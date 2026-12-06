@@ -7,6 +7,9 @@ jobs:
   build:
     name: Measure test coverage
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v3
       - name: Set up JDK
@@ -27,7 +30,7 @@ jobs:
             ${{ github.workspace }}/build/reports/kover/report.xml
 
           title: Code Coverage
-          token: ${{ secrets.CODE_COVERAGE_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           update-comment: true
           min-coverage-overall: 90
           min-coverage-changed-files: 90
