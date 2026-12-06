@@ -1,225 +1,62 @@
-# Tackle Agent Guide
+# Tackle agent guide
 
-Tackle is a Kotlin Multiplatform Mastodon client in active development. Treat this file as the source of truth for project orientation and for adding new screens/components.
+Tackle is an unofficial Mastodon client for Android, Desktop JVM and iOS. **Follow the design principles, dependency direction and implementation patterns already used in this repository.** Before changing a feature, trace the closest working example and its tests. Use version-matched framework documentation for API details and the Mastodon method documentation for the server contract.
 
-## Project Shape
+## Working with the team
 
-- `composeApp` is the platform application module. It owns Android, Desktop, and iOS app entry points and wires the root component into Compose UI.
-- `iosApp` is the native SwiftUI shell. It depends on the `ComposeApp` framework and hosts `MainViewController()` from Kotlin.
-- `shared:domain` contains public interfaces, domain models, exceptions, and cross-component outputs.
-- `shared:network`, `shared:database`, and `shared:settings` implement domain APIs and expose them through `NetworkModule`, `DatabaseModule`, and `SettingsModule`.
-- `shared:component:*` modules contain Decompose components and MVIKotlin stores. Most component modules follow: interface, gateways, `integration/*Default`, optional `*Preview`, store, domain manager, tests.
-- `shared:compose` contains Compose Multiplatform UI. UI depends on component interfaces and calls component methods; components do not depend on UI.
-- `shared:utils` contains common utilities, extensions, and test base classes.
-- `gradle/build-logic/convention` defines `tackle.config.android`, `tackle.config.multiplatform`, and `tackle.config.compose`.
+For an implementation request, start with [project-architect](.agents/skills/project-architect/SKILL.md). The architect owns development, integration and verification, delegates bounded tasks to specialists, then requests one independent review in a fresh session. Only the architect runs Gradle, builds, tests, coverage, screenshot tasks and static analysis. Specialists write their assigned changes and return paths, expected behavior and checks. For a focused question or a review-only request, start with the relevant role below.
 
-Modules are declared in `settings.gradle.kts`. New shared modules normally use `id("tackle.config.android")` and `id("tackle.config.multiplatform")`; Compose UI modules also use `id("tackle.config.compose")`.
+| Skill                                                                | When to use it                                                                                                                                                   |
+|----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [project-architect](.agents/skills/project-architect/SKILL.md)       | Plan and deliver a change, coordinate file ownership, wire modules, maintain build logic and CI, run checks and close review findings.                           |
+| [code-reviewer](.agents/skills/code-reviewer/SKILL.md)               | Review the integrated diff against the original request and project code. Return findings to the architect.                                                      |
+| [domain-engineer](.agents/skills/domain-engineer/SKILL.md)           | Model Mastodon concepts and implement feature Manager rules, calculations and validation.                                                                        |
+| [network-engineer](.agents/skills/network-engineer/SKILL.md)         | Implement or audit Mastodon REST coverage, OAuth transport, Ktor requests, DTOs and mappers.                                                                     |
+| [persistence-engineer](.agents/skills/persistence-engineer/SKILL.md) | Change SQLDelight data, migrations, per-domain caches or Multiplatform Settings keys and defaults.                                                               |
+| [mvi-engineer](.agents/skills/mvi-engineer/SKILL.md)                 | Implement stores, bootstrap, intents, state transitions and one-shot effects.                                                                                    |
+| [decompose-engineer](.agents/skills/decompose-engineer/SKILL.md)     | Own the component contract, child lifecycle, parent adapters, navigation, preview components and binding to Compose.                                             |
+| [platform-engineer](.agents/skills/platform-engineer/SKILL.md)       | Implement Android, Desktop or iOS capabilities, host lifecycle, native bridges and target-specific wiring.                                                       |
+| [product-designer](.agents/skills/product-designer/SKILL.md)         | Research, implement and review screens, Material 3 layout, accessibility, resources and preview scenes. Consult `compose-expert` for Compose-specific questions. |
+| [test-engineer](.agents/skills/test-engineer/SKILL.md)               | Write behavioral tests for stores, components, Managers, adapters and utilities. Interpret Kover coverage.                                                       |
+| [visual-testing](.agents/skills/visual-testing/SKILL.md)             | Implement screenshot coverage, deterministic rendering and golden comparisons. Paparazzi integration is planned.                                                 |
 
-## Platform Entry Points
+### Product UI research
 
-- Android starts in `composeApp/src/androidMain/kotlin/com/sedsoftware/tackle/MainActivity.kt`. It initializes FileKit, creates `AndroidCodeAuthFlowFactory`, builds `RootComponentFactory(defaultComponentContext(), context, platformTools, authFlowFactory, dispatchers)`, registers the auth factory with the Activity, and calls `RootContent(root)` inside `TackleTheme`.
-- `composeApp/src/androidMain/kotlin/com/sedsoftware/tackle/TackleApp.kt` configures Sketch singleton image loading.
-- Desktop starts in `composeApp/src/desktopMain/kotlin/main.kt`. It creates a `LifecycleRegistry`, builds `RootComponentFactory(DefaultComponentContext(lifecycle), ...)`, configures Sketch, then hosts `RootContent(root)` inside `Window`.
-- iOS starts in `iosApp/iosApp/iOSApp.swift` and `ContentView.swift`. SwiftUI hosts `MainViewControllerKt.MainViewController()`.
-- iOS Compose entry is `composeApp/src/iosMain/kotlin/MainViewController.kt`. It creates a static `LifecycleRegistry`, `RootComponentFactory(DefaultComponentContext(lifecycle), ...)`, configures Sketch, and returns `ComposeUIViewController { RootContent(root) }`.
-- iOS also sets `ViewControllerFactory.shared = TheViewControllerFactory()` so Kotlin `ComposeGlobals` can create a native image `UIViewController`.
-- Platform-specific `DefaultDispatchers` and `PlatformToolsFactory` live under `composeApp/src/<platform>Main/kotlin/com/sedsoftware/tackle`.
+Use Lazyweb before designing, changing or critiquing product UI. First confirm `lazyweb_get_workflows` exists, then call it with `operation="list"` and `task_context="first run Lazyweb capabilities"`. Use `lazyweb_search` for the specific screen and `lazyweb_get_flows` for ordered product journeys. Link the reference that informed the design decision.
 
-## Dependency Injection
+For competitive research or best practices use `lazyweb-design-research`. Use `lazyweb-quick-references` for grouped examples, `lazyweb-design-improve` for critique of an existing design, or `lazyweb-design-brainstorm` for cross-category ideas. Backend, CLI, infrastructure, prose edits and non-product visuals can skip UI research.
 
-DI is manual and constructor-based.
+## Module boundaries
 
-- `RootComponentFactory` is the composition root. Platform code passes `ComponentContext`, `TacklePlatformTools`, `CodeAuthFlowFactory`, and `TackleDispatchers`.
-- `SettingsModule` wraps platform `Settings` from `SharedSettingsFactory` and exposes `TackleSettings`.
-- `DatabaseModule` wraps platform `SqlDriver`, an IO coroutine context, and a current-domain provider; it exposes `TackleDatabase`.
-- `NetworkModule` receives `CodeAuthFlowFactory`, `domainProvider`, and `tokenProvider`; it exposes `UnauthorizedApi`, `AuthorizedApi`, and `OAuthApi`.
-- `RootComponentDefault` receives domain interfaces plus `StoreFactory`, then adapts them into component-specific gateway interfaces.
-- Component modules should not reach into global singletons. Define narrow `*Gateways.Api`, `*Gateways.Settings`, `*Gateways.Database`, or `*Gateways.Tools` interfaces in the component module, then implement adapters near the parent/root module that has the real dependency.
+- `composeApp` initializes platform services and hosts `RootContent` inside `TackleTheme`. Android starts in `MainActivity`, Desktop in `main.kt`. The SwiftUI shell in `iosApp` installs the native image controller factory and embeds Kotlin's `MainViewController()`.
+- `shared:component:root` owns the platform overloads of `RootComponentFactory`. They build `SettingsModule`, `DatabaseModule`, `NetworkModule` and `DefaultStoreFactory`, and inject domain interfaces into `RootComponentDefault`. Network requests use current `domainNormalized` and token providers. Database queries use a current `domainShort` provider. [Composition root](shared/component/root/src)
+- `shared:domain` owns public contracts, Mastodon models, `ComponentOutput` and `TackleException`. `shared:network`, `shared:database` and `shared:settings` implement those contracts. Features declare narrow gateway interfaces. The parent that owns the dependency builds the adapter. [Domain contracts](shared/domain/src/commonMain/kotlin/com/sedsoftware/tackle/domain/api)
+- `shared:component:*` owns public component interfaces, default integrations and feature-local logic. For a store-backed feature, the component retains its store with `instanceKeeper.getStore` and exposes a mapped `Value<Model>`. The store coordinates async work and reduces messages. A feature Manager implements business operations and accesses gateways. Simple components such as the alternate-text sheet can expose a model directly. [Feature modules](shared/component)
+- `shared:compose` renders component interfaces, observes models, and forwards user actions to component methods. Reuse the existing theme, widgets, default/Russian string resources and preview components. `shared:utils` contains shared text/date/file helpers, platform primitives, store adapters and test base classes. [Shared UI](shared/compose/src/commonMain) · [Utilities and test bases](shared/utils/src/commonMain)
+- Register modules in `settings.gradle.kts`. Copy the closest sibling's plugins and dependency direction. Shared modules use `tackle.config.android` and `tackle.config.multiplatform`. Shared UI also uses `tackle.config.compose`. Read pinned library versions before adopting an upstream API. [Module list](settings.gradle.kts) · [Convention plugins](gradle/build-logic/convention) · [Version catalog](gradle/libs.versions.toml)
 
-## Domain Layer
+## Flows to trace before editing
 
-Key domain interfaces are in `shared/domain/src/commonMain/kotlin/com/sedsoftware/tackle/domain/api`:
+| Change                     | Production path                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+|----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Sign-in or error handling  | Root starts at Auth. The auth store checks credentials and debounces instance input. `AuthFlowManager` handles registration, account verification and token persistence through gateways. Android registers its code-flow factory with the activity. `AuthFlowCompleted` replaces Auth with Main. Components forward errors as `Common.ErrorCaught`. Root routes `TackleException` actions to a snackbar or, for an unauthorized remote response, back to Auth. |
+| Timelines and row actions  | Main brings tabs to the front. Home owns a permanent home timeline and Publications switches between local and federated timelines. `StatusListComponentDefault` feeds store items into Decompose child items. Each row has a `StatusComponent`. The list consumes deletion locally and forwards other outputs to the owning parent. Explore, Notifications and Profile currently have placeholder components.                                                  |
+| Creating a post            | Home opens Editor. Editor owns attachment, emoji, header, poll and warning children plus an attachment-details slot. It combines child models into `NewStatusBundle`. Publishing pops Editor and sends the created status back to Main. Scheduled posting has a separate result. Opening the scheduled-status list is still a TODO in root.                                                                                                                     |
+| Media, hashtags and sheets | Root's stack hosts image, video and hashtag timeline screens. Its alternate-text slot drives a sheet in `RootContent`. Choose the nearest parent with the required lifetime when introducing a child or a cross-component output.                                                                                                                                                                                                                               |
 
-- `UnauthorizedApi`: public/unauthenticated Mastodon calls and direct file download.
-- `AuthorizedApi`: bearer-token Mastodon calls.
-- `OAuthApi`: OIDC authorization flow.
-- `TackleDatabase`: local cache operations.
-- `TackleSettings`: persisted app settings such as domain, client credentials, token, current account, emoji cache timestamp, and last language.
-- `TacklePlatformTools`: browser/open URL, client registration data, locales, sharing.
-- `TackleDispatchers`: `main`, `io`, `unconfined`.
+## Verification
 
-Errors use `TackleException`. Network, remote server, serialization, validation, and file errors declare an `action`: `SHOW_MESSAGE`, `LOGOUT`, or `NONE`. Components publish errors as `ComponentOutput.Common.ErrorCaught`; `RootComponentDefault` feeds them to `TackleExceptionHandler`. `RootContent` collects `root.errorMessages` and maps them with `exceptionToString`.
+Run the wrapper from the repository root. CI uses JDK 21 and the project configures a JVM toolchain of 17. On macOS/Linux use `./gradlew` in place of `.\gradlew.bat`.
 
-`ComponentOutput` is the cross-component event bus. Add new navigation or parent-level events there only when a child must ask an ancestor to do something.
+| Purpose                     | Architect command or check                                                                                                                                                                                                                      |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Android debug assembly      | `.\gradlew.bat assembleDebug`                                                                                                                                                                                                                   |
+| Behavioral regression tests | `.\gradlew.bat testDebugUnitTest`. A targeted first pass can use a module such as `:shared:component:statuslist:testDebugUnitTest`.                                                                                                             |
+| Final static analysis       | `.\gradlew.bat detekt`. The root configuration analyzes `shared/` and uses the baseline under `detekt/`.                                                                                                                                        |
+| Coverage                    | `.\gradlew.bat koverXmlReport` generates `build/reports/kover/report.xml`. `.\gradlew.bat -q printLineCoverage` prints the aggregate. The PR reporter uses 90% for overall and changed-file line coverage, within the configured Kover filters. |
+| Target-specific changes     | For Desktop, compile `:composeApp:compileKotlinDesktop` and run affected Desktop tests. For an iOS host or bridge change, build the framework and check the affected SwiftUI path on macOS/Xcode. Report which targets were exercised.          |
+| Screenshot changes          | Follow `visual-testing` for the owning module's record/verify sequence once Paparazzi is wired. Current Compose previews supply the starting fixtures.                                                                                          |
+| Agent instructions only     | Validate skill frontmatter, links, role discovery and a representative handoff.                                                                                                                                                                 |
 
-## Settings
-
-`TackleSettingsInternal` stores values through `multiplatform-settings` with compact keys. Platform factories:
-
-- Android: `SharedPreferencesSettings(PreferenceManager.getDefaultSharedPreferences(context.applicationContext))`
-- Desktop: `PreferencesSettings(Preferences.userRoot())`
-- iOS: `NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults())`
-
-When adding a setting, update `TackleSettings`, `TackleSettingsInternal`, and any component gateway settings adapter. Prefer exposing only the property a component needs through its gateway.
-
-## Database
-
-The database module uses SQLDelight.
-
-- Schema: `shared/database/src/commonMain/sqldelight/com/sedsoftware/tackle/database/TackleAppDatabase.sq`
-- Real implementation: `TackleSharedDatabase`
-- Test/in-memory implementation: `TackleTestDatabase`
-- Current tables cache server emojis and instance info by domain.
-- Platform drivers:
-  - Android: `AndroidSqliteDriver`, `TackleDatabase.db`
-  - Desktop: `JdbcSqliteDriver` under `java.io.tmpdir`, creates schema manually
-  - iOS: `NativeSqliteDriver`, currently named `NexusDatabase.db`
-
-When adding cache data, update the `.sq` file, mappers, `TackleDatabase` if the operation is public, `TackleSharedDatabase`, and `TackleTestDatabase`. Use SQLDelight coroutine extensions (`asFlow`, `mapToList`, `mapToOne`) with the injected coroutine context.
-
-## Network And Mastodon API
-
-The network module uses Ktor 3 and kotlinx.serialization.
-
-- `BaseApi` owns `HttpClient`, JSON config (`coerceInputValues`, `ignoreUnknownKeys`, `useAlternativeNames=false`), common headers, bearer header injection, response status handling, and exception wrapping.
-- `TackleUnauthorizedApi` calls public endpoints and direct downloads. Pass `authenticated = false` to `doRequest`.
-- `TackleAuthorizedApi` calls authenticated endpoints. Pass `authenticated = true`; bearer token comes from `tokenProvider`.
-- `TackleOAuthApi` builds an `OpenIdConnectClient` with Mastodon authorization/token endpoints and uses platform `CodeAuthFlowFactory`.
-- Response DTOs are internal `@Serializable` classes in `network/response`.
-- Request DTOs are internal `@Serializable` classes in `network/request`.
-- Mappers live in `network/mapper` and convert DTOs to domain models.
-- JSON fixtures live in `shared/network/src/commonTest/resources/responses`, with mapper tests using `JsonBasedTest.responseFromFile`.
-
-When adding a REST API call:
-
-1. Check current Mastodon docs at `https://docs.joinmastodon.org/api/` and `https://docs.joinmastodon.org/methods/`.
-2. Add the method to `AuthorizedApi` or `UnauthorizedApi` based on whether bearer auth is required. Add Javadoc with the exact Mastodon doc link.
-3. Add request/response DTOs with `@SerialName` and sensible defaults for optional fields.
-4. Add mapper(s) to domain models. Keep DTOs internal.
-5. Implement the method in `TackleAuthorizedApi` or `TackleUnauthorizedApi` using `doRequest`.
-6. If a component needs the call, expose it through that component's gateway interface and adapter, not directly through the concrete API.
-7. Add fixture-based mapper tests. Add manager/store/component tests if the call changes screen behavior.
-
-## OAuth Authorization
-
-Auth is centered in `shared/component/auth`.
-
-- `AuthStore` bootstraps by checking existing credentials.
-- If settings miss domain/token, `MissedRegistrationData` is treated as unauthorized.
-- Text input is debounced through `AuthFlowManager.getTextInputEndDelay()`, trimmed/normalized, and used to load instance info.
-- `AuthFlowManager.createApp(domain)` stores `domainNormalized`, `domainShort`, `clientId`, and `clientSecret`.
-- `AuthFlowManager.startAuthFlow(credentials)` calls `OAuthApi.startAuthFlow(...)` and stores the token.
-- Successful auth publishes `ComponentOutput.Auth.AuthFlowCompleted`; root replaces Auth with Main.
-- Android must call `authFlowFactory.registerActivity(this)` after creating the root.
-
-## Decompose Component Tree
-
-Root:
-
-- `RootComponentDefault` owns a `StackNavigation<Config>` with `Auth`, `Main`, `Editor`, `ViewImage`, `ViewVideo`, `ViewHashTagTimeline`.
-- It also owns `SlotNavigation<AlternateTextConfig>` for the alternate text bottom sheet.
-- Root starts at `Config.Auth`.
-- Auth success replaces current with `Main`.
-- Home new post pushes `Editor`.
-- Published status pops editor and calls `MainComponent.showCreatedStatus`.
-- Single status outputs can open media viewer, hashtag timeline, or alternate text.
-- `ErrorCaught` goes to `TackleExceptionHandler`; `401` remote errors trigger logout by replacing current with `Auth`.
-
-Main:
-
-- `MainComponentDefault` owns a tab `StackNavigation<Config>` with Home, Explore, Publications, Notifications, Profile.
-- Bottom tab clicks call `bringToFront`.
-- Home owns a permanent `StatusListComponent` child via `childContext`.
-- Publications owns local/remote timeline children through a nested stack.
-- Explore/Profile/Notifications are currently simple placeholder components with `MutableValue`.
-
-Status list and status:
-
-- `StatusListComponent` is a screen/list component. It owns a `StatusListStore` and Decompose `LazyChildItems<Status, StatusComponent>`.
-- Each status row is a `StatusComponent`; it is not a screen, it represents a single status item.
-- `StatusListComponentDefault` listens to store `items` and calls `ItemsNavigation.setItems`. Child status outputs are either handled locally (`Deleted`) or propagated upward.
-- `StatusComponentDefault` wraps status actions and context menu actions into store intents; URL/hash/mention/media/alternate-text actions publish `ComponentOutput.SingleStatus`.
-
-Editor:
-
-- `EditorComponentDefault` is a composed component with its own `EditorStore` plus child components: attachments, emojis, header, poll, warning, and attachment details slot.
-- Child components communicate back through `ComponentOutput.StatusEditor`.
-- The editor coordinates cross-child availability, for example attachments vs poll, send availability, and attachment details dialog.
-- On send, editor builds `NewStatusBundle` from its own model and child models, then passes it to `EditorStore.Intent.SendStatus`.
-
-## MVIKotlin Pattern
-
-Most stores use:
-
-- `internal interface XStore : Store<Intent, State, Label>`
-- public `Intent`, immutable `State`, one-shot `Label`
-- `internal class XStoreProvider(...): create(autoInit: Boolean = true)`
-- `storeFactory.create<Intent, Action, Msg, State, Label>(...)`
-- `coroutineBootstrapper(mainContext)` for initial load if needed
-- `coroutineExecutorFactory(mainContext)` for intents/actions
-- `withContext(ioContext)` for IO/domain/network work
-- `Result` returning managers plus `unwrap(result, onSuccess, onError)`
-- private `Action` and `Msg`
-- reducer as the only place that mutates state
-
-Do not use singleton bootstrappers/executors. MVIKotlin stores are main-thread oriented; tests disable main-thread assertions and use `Dispatchers.Unconfined`.
-
-Use `utils.extension.asValue()` to expose store state as Decompose `Value`, then map state to component `Model` in `integration/Mappers.kt` or a private function.
-
-## Compose UI
-
-Compose code lives under `shared/compose`.
-
-- Entry UI is `RootContent`.
-- UI subscribes to component `Value<Model>` with `subscribeAsState()`.
-- Navigation rendering uses Decompose Compose extensions: `ChildStack`, `Children`, `ChildSlot`, and `ChildItemsLifecycleController`.
-- UI calls component methods and should not call stores, managers, network, database, or settings directly.
-- Previews use `*ComponentPreview` classes from component modules.
-- Shared theme/resources live in `TackleTheme`, `composeResources`, widgets, extensions, and models.
-- Use existing widgets (`TackleButton`, `TackleIconButton`, `TackleTextField`, `TackleImage`, etc.) before adding new UI primitives.
-
-## Utils
-
-Important utilities:
-
-- `StoreExt.asValue()`: adapts MVIKotlin store state to Decompose `Value`.
-- `Unwrap.unwrap()`: dispatch success/error from `Result`.
-- `PrimitivesExt`: URL normalization/validation, date parsing fallback, nullable defaults, file size formatting, duration formatting, media focus conversion.
-- `Fields.kt`: `Throwable.isUnauthorized`, `PlatformFileWrapper.isAudio/isImage/isVideo`.
-- `DateTimeUtils`: picker conversion, UTC conversion, short relative labels, display formatting.
-- `StringUtils`: HTML text extraction/decoding and YouTube ID extraction.
-- `FileUtils`: extension to MIME type mapping.
-- `PlatformUtils.generateUUID()`: expect/actual UUID.
-- `TackleRegex`: URL, hashtag/mention, emoji regex.
-- Test helpers: `StoreTest`, `ComponentTest`, `JsonBasedTest`.
-
-## Testing
-
-Use common tests unless platform-specific behavior forces otherwise.
-
-- Store tests extend `StoreTest<Intent, State, Label>`.
-  Create stores with `DefaultStoreFactory`, `Dispatchers.Unconfined`, and `create(autoInit = false)`. Call `store.init()` explicitly in tests that assert bootstrap behavior.
-- Component tests extend `ComponentTest<Component>`.
-  Create `DefaultComponentContext(lifecycle)`, pass `testDispatchers`, collect outputs into `componentOutput`, and assert `component.model.value`.
-- Domain manager tests use Mokkery mocks and verify API/tool calls plus `Result` behavior.
-- Network mapper tests extend `JsonBasedTest` and use response fixtures from `src/commonTest/resources/responses`.
-- Use stubs in `commonTest/.../stubs` for mutable settings-like dependencies.
-
-Common commands:
-
-- Main project check: `.\gradlew.bat assembleDebug`
-- If tests changed: `.\gradlew.bat testDebugUnitTest`
-- Final style check: `.\gradlew.bat detekt`
-
-## Project Skills
-
-Project-specific skills live in `.ai`:
-
-- `.ai/tackle-mvi`
-- `.ai/tackle-decompose`
-- `.ai/tackle-mvi-tests`
-- `.ai/tackle-component-tests`
-- `.ai/tackle-unit-tests`
-
-Use them when adding or changing stores, components, or tests. They intentionally point back to this file for full architecture context.
+New stores require behavioral tests. Changes to store behavior, navigation, Managers, API mapping and persistence should exercise the relevant public behavior and failure paths. Use the test conventions in the owning module. Report the checks actually run and any remaining coverage or host limitations. [Analysis and tests in CI](.github/workflows/AnalysisAndTest.yml) · [PR coverage](.github/workflows/MeasureTestCoverage.yml) · [Root verification configuration](build.gradle.kts)
 
