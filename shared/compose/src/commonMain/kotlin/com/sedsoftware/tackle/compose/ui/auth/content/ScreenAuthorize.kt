@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -110,11 +110,6 @@ internal fun ScreenAuthorize(
                             } else {
                                 stringResource(resource = Res.string.auth_server_address_wrong)
                             },
-                            color = if (!model.isServerInfoError) {
-                                MaterialTheme.colorScheme.outline
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier
                                 .background(color = MaterialTheme.colorScheme.background)
@@ -133,7 +128,7 @@ internal fun ScreenAuthorize(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(height = 46.dp)
+                        .heightIn(min = 48.dp)
                 )
 
                 Row(modifier = Modifier.fillMaxWidth()) {

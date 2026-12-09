@@ -252,9 +252,6 @@ internal fun EditorContent(
                             Text(
                                 text = stringResource(resource = Res.string.editor_input_hint),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface.copy(
-                                    alpha = 0.5f,
-                                ),
                             )
                         },
                         modifier = Modifier

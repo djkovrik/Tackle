@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.brys.compose.blurhash.BlurHashImage
 import com.github.panpf.sketch.AsyncImageState
@@ -171,8 +172,9 @@ internal fun ImageViewerContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(alignment = Alignment.TopCenter)
+                        .zIndex(1f)
                         .animateContentSize()
-                        .background(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .background(color = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     AnimatedVisibility(visible = downloadInProgress || downloadCompleted) {
                         LinearProgressIndicator(
@@ -275,21 +277,23 @@ internal fun ImageViewerContent(
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 64.dp, max = 160.dp)
-                        .verticalScroll(state = rememberScrollState())
-                        .align(alignment = Alignment.BottomCenter)
-                        .animateContentSize()
-                        .background(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                ) {
-                    Text(
-                        text = displayedAttachment.description,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(all = 16.dp)
-                    )
+                if (displayedAttachment.description.isNotBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp, max = 160.dp)
+                            .verticalScroll(state = rememberScrollState())
+                            .align(alignment = Alignment.BottomCenter)
+                            .animateContentSize()
+                            .background(color = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Text(
+                            text = displayedAttachment.description,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(all = 16.dp)
+                        )
+                    }
                 }
             }
         }

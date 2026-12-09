@@ -52,6 +52,23 @@ private fun PreviewPostEditorPoll() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewPostEditorUnfinishedPoll() = ScreenPreview {
+    EditorContent(
+        EditorComponentPreview(
+            nickname = "tackle",
+            domain = "mastodon.social",
+            selectedLocale = AppLocale("English", "en"),
+            statusCharactersLeft = 500,
+            warningContentVisible = true,
+            pollContentVisible = true,
+            insertionAvailable = true,
+            pollOptions = listOf(PollChoiceOption("1", "Home"), PollChoiceOption("2", "")),
+        )
+    )
+}
+
+@Preview
+@Composable
 private fun PreviewAttachmentDetails() = ScreenPreview {
     EditorAttachmentDetailsContent(
         EditorAttachmentDetailsComponentPreview(description = "A view of the landscape", focus = 0.25f to 0.5f)

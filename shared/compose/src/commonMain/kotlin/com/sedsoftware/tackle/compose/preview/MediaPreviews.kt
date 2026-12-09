@@ -54,6 +54,13 @@ private fun PreviewImageViewer() = MediaPreview {
 
 @Preview
 @Composable
+private fun PreviewImageViewerWithoutCaption() = MediaPreview {
+    val image = attachment(MediaAttachmentType.IMAGE, "landscape.webp").copy(description = "")
+    ImageViewerContent(ViewMediaComponentPreview(image, progress = 0f))
+}
+
+@Preview
+@Composable
 private fun PreviewVideoViewer() = MediaPreview {
     VideoViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "landscape.mp4"), progress = 0.5f))
 }
