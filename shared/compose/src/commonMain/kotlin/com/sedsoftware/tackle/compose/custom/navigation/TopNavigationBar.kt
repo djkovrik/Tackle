@@ -1,7 +1,5 @@
 package com.sedsoftware.tackle.compose.custom.navigation
 
-import androidx.compose.foundation.interaction.Interaction
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -20,8 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.sedsoftware.tackle.compose.model.TopNavigationTab
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
@@ -65,7 +61,6 @@ internal fun TopNavigationBar(
                     )
                 },
                 selected = tabIndex == selectedTabIndex,
-                interactionSource = DisabledInteractionSource(),
                 onClick = { tab.onClick.invoke() },
                 modifier = Modifier
                     .clip(shape = tabShape)
@@ -73,12 +68,6 @@ internal fun TopNavigationBar(
             )
         }
     }
-}
-
-private class DisabledInteractionSource : MutableInteractionSource {
-    override val interactions: Flow<Interaction> = emptyFlow()
-    override suspend fun emit(interaction: Interaction) = Unit
-    override fun tryEmit(interaction: Interaction) = true
 }
 
 @Preview

@@ -18,6 +18,7 @@ class EditorHeaderComponentPreview(
     localePickerDisplayed: Boolean = false,
     statusVisibility: StatusVisibility = StatusVisibility.PUBLIC,
     statusVisibilityPickerDisplayed: Boolean = false,
+    sendButtonAvailable: Boolean = true,
 ) : EditorHeaderComponent {
 
     override val model: Value<Model> =
@@ -33,7 +34,7 @@ class EditorHeaderComponentPreview(
                 localePickerDisplayed = localePickerDisplayed,
                 statusVisibility = statusVisibility,
                 statusVisibilityPickerDisplayed = statusVisibilityPickerDisplayed,
-                sendButtonAvailable = true,
+                sendButtonAvailable = sendButtonAvailable,
             )
         )
 

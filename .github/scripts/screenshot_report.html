@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tackle screenshot changes</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.4 system-ui, sans-serif }
+  body { max-width: 70rem; margin: auto; padding: 1rem }
+  header, .toolbar { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem }
+  h1 { font-size: clamp(1.5rem, 5vw, 2rem) }
+  h2 { margin: 0; font-size: 1.15rem }
+  article { border-top: 1px solid GrayText; padding: 1.25rem 0 }
+  article p, figcaption { margin: .25rem 0 .6rem; font-size: .9rem }
+  .images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
+  figure { margin: 0 }
+  button, select { font: inherit; cursor: pointer }
+  .thumbnail { display: block; border: 0; padding: 0; background: none; cursor: zoom-in; max-width: 100% }
+  .thumbnail img { display: block; width: auto; max-width: 100%; max-height: 65vh }
+  dialog { max-width: 96vw; max-height: 96dvh; box-sizing: border-box; padding: 1rem }
+  dialog::backdrop { background: rgb(0 0 0 / .8) }
+  #full { display: block; margin: .5rem auto 0; max-width: 100%; max-height: 78dvh; object-fit: contain }
+  .toolbar button { min-height: 2.5rem; min-width: 2.5rem }
+</style>
+<header>
+  <h1>Tackle screenshot changes</h1>
+  <label>Theme
+    <select id="theme">
+      <option value="all">All themes</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+</header>
+<main>
+  <!-- cards -->
+  <p id="empty" hidden>No changed screenshots for this selection.</p>
+</main>
+<dialog aria-labelledby="caption">
+  <div class="toolbar">
+    <strong id="caption"></strong>
+    <div>
+      <button id="previous" aria-label="Previous screenshot">←</button>
+      <button id="next" aria-label="Next screenshot">→</button>
+      <button id="close" autofocus>Close</button>
+    </div>
+  </div>
+  <img id="full" alt="">
+</dialog>
+<script>
+  const dialog = document.querySelector('dialog');
+  const theme = document.querySelector('#theme');
+  const cards = [...document.querySelectorAll('article')];
+  let visible = [];
+  let index = 0;
+
+  function filter() {
+    for (const card of cards) {
+      card.hidden = theme.value !== 'all' && card.dataset.theme !== theme.value;
+    }
+    visible = [...document.querySelectorAll('article:not([hidden]) .thumbnail img')];
+    document.querySelector('#empty').hidden = visible.length > 0;
+  }
+  function show(position) {
+    index = (position + visible.length) % visible.length;
+    const image = visible[index];
+    document.querySelector('#caption').textContent = image.alt;
+    document.querySelector('#full').src = image.src;
+  }
+  document.querySelector('main').addEventListener('click', event => {
+    const button = event.target.closest('.thumbnail');
+    if (button) {
+      show(visible.indexOf(button.querySelector('img')));
+      dialog.showModal();
+    }
+  });
+  document.querySelector('#previous').onclick = () => show(index - 1);
+  document.querySelector('#next').onclick = () => show(index + 1);
+  document.querySelector('#close').onclick = () => dialog.close();
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      show(index + (event.key === 'ArrowLeft' ? -1 : 1));
+    }
+  });
+  theme.addEventListener('change', filter);
+  filter();
+</script>
+</html>

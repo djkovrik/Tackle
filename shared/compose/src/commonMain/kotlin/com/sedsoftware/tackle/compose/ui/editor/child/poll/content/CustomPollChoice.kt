@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -53,18 +53,11 @@ internal fun CustomPollChoice(
                 Text(
                     text = "${stringResource(resource = Res.string.editor_poll_option)} ${index + 1}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(
-                        alpha = 0.5f,
-                    ),
                 )
             },
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f),
-                focusedBorderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f),
-            ),
             modifier = Modifier
                 .weight(weight = 1f, true)
-                .height(height = 42.dp),
+                .heightIn(min = 48.dp),
         )
 
         AnimatedVisibility(

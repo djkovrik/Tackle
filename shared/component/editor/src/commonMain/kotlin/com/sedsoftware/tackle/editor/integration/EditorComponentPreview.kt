@@ -57,6 +57,7 @@ class EditorComponentPreview(
     suggestions: List<EditorInputHintItem> = emptyList(),
     scheduledDateLabel: String = "",
     sendingActive: Boolean = false,
+    sendButtonAvailable: Boolean = statusText.isNotEmpty() || attachments.isNotEmpty(),
 ) : EditorComponent {
 
     override val attachments: EditorAttachmentsComponent =
@@ -84,7 +85,8 @@ class EditorComponentPreview(
             localePickerAvailable = localePickerAvailable,
             localePickerDisplayed = localePickerDisplayed,
             statusVisibility = statusVisibility,
-            statusVisibilityPickerDisplayed = statusVisibilityPickerDisplayed
+            statusVisibilityPickerDisplayed = statusVisibilityPickerDisplayed,
+            sendButtonAvailable = sendButtonAvailable,
         )
 
     override val poll: EditorPollComponent =

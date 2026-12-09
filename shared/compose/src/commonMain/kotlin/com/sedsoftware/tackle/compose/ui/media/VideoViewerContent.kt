@@ -8,6 +8,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,8 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
@@ -48,10 +52,12 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openFileSaver
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.attachment_download_alt
 import tackle.shared.compose.generated.resources.editor_close
+import tackle.shared.compose.generated.resources.preview_sample
 import tackle.shared.compose.generated.resources.status_content_description_back
 import tackle.shared.compose.generated.resources.status_content_description_download
 import tackle.shared.compose.generated.resources.status_content_downloaded
@@ -140,8 +146,9 @@ internal fun VideoViewerContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(alignment = Alignment.TopCenter)
+                    .zIndex(1f)
                     .animateContentSize()
-                    .background(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    .background(color = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 AnimatedVisibility(visible = downloadInProgress || downloadCompleted) {
                     LinearProgressIndicator(
@@ -168,40 +175,52 @@ internal fun VideoViewerContent(
             }
 
             with(sharedTransitionScope) {
-                VideoPlayer(
-                    url = displayedAttachment.url,
-                    showControls = false,
-                    autoPlay = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(ratio = displayedAttachment.meta?.small?.aspect ?: 1f)
-                        .align(alignment = Alignment.Center)
-                        .sharedBounds(
-                            rememberSharedContentState(key = displayedAttachment.id),
-                            animatedVisibilityScope = animatedVisibilityScope,
-                            enter = fadeIn(),
-                            exit = fadeOut(),
-                            resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(),
-                            renderInOverlayDuringTransition = true,
-                        )
-                        .clip(shape = MaterialTheme.shapes.extraSmall),
-                )
+                val playerModifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(ratio = displayedAttachment.meta?.small?.aspect ?: 1f)
+                    .align(alignment = Alignment.Center)
+                    .sharedBounds(
+                        rememberSharedContentState(key = displayedAttachment.id),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(),
+                        renderInOverlayDuringTransition = true,
+                    )
+                    .clip(shape = MaterialTheme.shapes.extraSmall)
+                if (LocalInspectionMode.current) {
+                    Image(
+                        painter = painterResource(Res.drawable.preview_sample),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = playerModifier,
+                    )
+                } else {
+                    VideoPlayer(
+                        url = displayedAttachment.url,
+                        showControls = false,
+                        autoPlay = true,
+                        modifier = playerModifier,
+                    )
+                }
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp, max = 160.dp)
-                    .verticalScroll(state = rememberScrollState())
-                    .align(alignment = Alignment.BottomCenter)
-                    .background(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-            ) {
-                Text(
-                    text = displayedAttachment.description,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(all = 16.dp)
-                )
+            if (displayedAttachment.description.isNotBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp, max = 160.dp)
+                        .verticalScroll(state = rememberScrollState())
+                        .align(alignment = Alignment.BottomCenter)
+                        .background(color = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Text(
+                        text = displayedAttachment.description,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(all = 16.dp)
+                    )
+                }
             }
         }
     }

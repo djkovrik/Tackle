@@ -6,9 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -17,12 +14,9 @@ fun TackleTheme(
     content: @Composable() () -> Unit,
 ) {
 
-    val isDarkState = remember { mutableStateOf(systemIsDark) }
-
-    val isDark by isDarkState
-    SystemAppearance(!isDark)
+    SystemAppearance(!systemIsDark)
     MaterialTheme(
-        colorScheme = if (isDark) DarkColorScheme else LightColorScheme,
+        colorScheme = if (systemIsDark) DarkColorScheme else LightColorScheme,
         typography = TackleFonts.Typography(),
         shapes = Shapes(
             extraSmall = RoundedCornerShape(size = 8.dp),

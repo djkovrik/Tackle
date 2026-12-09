@@ -16,12 +16,13 @@ class StatusListComponentPreview(
     initialProgressVisible: Boolean = false,
     loadMoreProgressVisible: Boolean = false,
     emptyPlaceholderVisible: Boolean = false,
+    timeline: Timeline = Timeline.Home,
 ) : StatusListComponent {
 
     override val model: Value<StatusListComponent.Model> =
         MutableValue(
             initialValue = StatusListComponent.Model(
-                timeline = Timeline.Home,
+                timeline = timeline,
                 initialProgressVisible = initialProgressVisible,
                 loadMoreProgressVisible = loadMoreProgressVisible,
                 emptyPlaceholderVisible = emptyPlaceholderVisible,

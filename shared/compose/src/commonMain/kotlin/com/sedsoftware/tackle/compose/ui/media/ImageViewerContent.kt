@@ -7,6 +7,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
@@ -41,8 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.brys.compose.blurhash.BlurHashImage
 import com.github.panpf.sketch.AsyncImageState
@@ -63,10 +66,12 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openFileSaver
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.attachment_download_alt
 import tackle.shared.compose.generated.resources.editor_close
+import tackle.shared.compose.generated.resources.preview_sample
 import tackle.shared.compose.generated.resources.status_content_description_back
 import tackle.shared.compose.generated.resources.status_content_description_download
 import tackle.shared.compose.generated.resources.status_content_downloaded
@@ -167,8 +172,9 @@ internal fun ImageViewerContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(alignment = Alignment.TopCenter)
+                        .zIndex(1f)
                         .animateContentSize()
-                        .background(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .background(color = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     AnimatedVisibility(visible = downloadInProgress || downloadCompleted) {
                         LinearProgressIndicator(
@@ -223,7 +229,16 @@ internal fun ImageViewerContent(
                             modifier = Modifier
                                 .fillParentMaxWidth()
                                 .fillMaxHeight()
-                        ) {
+                        ) media@{
+                            if (LocalInspectionMode.current) {
+                                Image(
+                                    painter = painterResource(Res.drawable.preview_sample),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.FillWidth,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                return@media
+                            }
                             val imageState: AsyncImageState = rememberAsyncImageState()
                             val progress: Float = imageState.progress?.decimalProgress.orZero()
 
@@ -262,21 +277,23 @@ internal fun ImageViewerContent(
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 64.dp, max = 160.dp)
-                        .verticalScroll(state = rememberScrollState())
-                        .align(alignment = Alignment.BottomCenter)
-                        .animateContentSize()
-                        .background(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                ) {
-                    Text(
-                        text = displayedAttachment.description,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(all = 16.dp)
-                    )
+                if (displayedAttachment.description.isNotBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp, max = 160.dp)
+                            .verticalScroll(state = rememberScrollState())
+                            .align(alignment = Alignment.BottomCenter)
+                            .animateContentSize()
+                            .background(color = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Text(
+                            text = displayedAttachment.description,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(all = 16.dp)
+                        )
+                    }
                 }
             }
         }

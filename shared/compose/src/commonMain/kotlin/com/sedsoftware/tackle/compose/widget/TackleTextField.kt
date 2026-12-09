@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.compose.widget
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
@@ -39,13 +42,8 @@ internal fun TackleTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
     shape: Shape = OutlinedTextFieldDefaults.shape,
-    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(
-        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-    ),
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = MaterialTheme.colorScheme.onBackground,
-    ),
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
@@ -58,7 +56,8 @@ internal fun TackleTextField(
         onValueChange = onValueChange,
         enabled = enabled,
         readOnly = readOnly,
-        textStyle = textStyle,
+        textStyle = textStyle.withFieldColor(colors, interactionSource, enabled, isError),
+        cursorBrush = SolidColor(if (isError) colors.errorCursorColor else colors.cursorColor),
         visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -87,8 +86,6 @@ internal fun TackleTextField(
                         interactionSource = interactionSource,
                         colors = colors,
                         shape = shape,
-                        focusedBorderThickness = 1.dp,
-                        unfocusedBorderThickness = 1.dp,
                     )
                 }
             )
@@ -111,13 +108,8 @@ internal fun TackleTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
     shape: Shape = OutlinedTextFieldDefaults.shape,
-    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(
-        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-    ),
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = MaterialTheme.colorScheme.onBackground,
-    ),
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
 ) {
@@ -129,7 +121,8 @@ internal fun TackleTextField(
         onValueChange = onValueChange,
         enabled = enabled,
         readOnly = readOnly,
-        textStyle = textStyle,
+        textStyle = textStyle.withFieldColor(colors, interactionSource, enabled, isError),
+        cursorBrush = SolidColor(if (isError) colors.errorCursorColor else colors.cursorColor),
         visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -157,13 +150,29 @@ internal fun TackleTextField(
                         interactionSource = interactionSource,
                         colors = colors,
                         shape = shape,
-                        focusedBorderThickness = 1.dp,
-                        unfocusedBorderThickness = 1.dp,
                     )
                 }
             )
         }
     )
+}
+
+@Composable
+private fun TextStyle.withFieldColor(
+    colors: TextFieldColors,
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean,
+    isError: Boolean,
+): TextStyle {
+    val focused = interactionSource.collectIsFocusedAsState().value
+    return copy(color = color.takeOrElse {
+        when {
+            !enabled -> colors.disabledTextColor
+            isError -> colors.errorTextColor
+            focused -> colors.focusedTextColor
+            else -> colors.unfocusedTextColor
+        }
+    })
 }
 
 @Preview
@@ -218,7 +227,6 @@ private fun TackleTextFieldPreviewContent() {
             label = {
                 Text(
                     text = "Label text",
-                    color = MaterialTheme.colorScheme.outline,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier
                         .padding(horizontal = 4.dp)
@@ -236,7 +244,6 @@ private fun TackleTextFieldPreviewContent() {
             label = {
                 Text(
                     text = "Label text",
-                    color = MaterialTheme.colorScheme.outline,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier
                         .padding(horizontal = 4.dp)
@@ -254,7 +261,6 @@ private fun TackleTextFieldPreviewContent() {
             placeholder = {
                 Text(
                     text = "Placeholder text",
-                    color = MaterialTheme.colorScheme.outline,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier
                 )

@@ -18,7 +18,7 @@ For an implementation request, start with [project-architect](.agents/skills/pro
 | [platform-engineer](.agents/skills/platform-engineer/SKILL.md)       | Implement Android, Desktop or iOS capabilities, host lifecycle, native bridges and target-specific wiring.                                                       |
 | [product-designer](.agents/skills/product-designer/SKILL.md)         | Research, implement and review screens, Material 3 layout, accessibility, resources and preview scenes. Consult `compose-expert` for Compose-specific questions. |
 | [test-engineer](.agents/skills/test-engineer/SKILL.md)               | Write behavioral tests for stores, components, Managers, adapters and utilities. Interpret Kover coverage.                                                       |
-| [visual-testing](.agents/skills/visual-testing/SKILL.md)             | Implement screenshot coverage, deterministic rendering and golden comparisons. Paparazzi integration is planned.                                                 |
+| [visual-testing](.agents/skills/visual-testing/SKILL.md)             | Maintain scanner-discovered scenes, deterministic Paparazzi renders and Git LFS goldens.                                                 |
 
 ### Product UI research
 
@@ -55,7 +55,7 @@ Run the wrapper from the repository root. CI uses JDK 21 and the project configu
 | Final static analysis       | `.\gradlew.bat detekt`. The root configuration analyzes `shared/` and uses the baseline under `detekt/`.                                                                                                                                        |
 | Coverage                    | `.\gradlew.bat koverXmlReport` generates `build/reports/kover/report.xml`. `.\gradlew.bat -q printLineCoverage` prints the aggregate. The PR reporter uses 90% for overall and changed-file line coverage, within the configured Kover filters. |
 | Target-specific changes     | For Desktop, compile `:composeApp:compileKotlinDesktop` and run affected Desktop tests. For an iOS host or bridge change, build the framework and check the affected SwiftUI path on macOS/Xcode. Report which targets were exercised.          |
-| Screenshot changes          | Follow `visual-testing` for the owning module's record/verify sequence once Paparazzi is wired. Current Compose previews supply the starting fixtures.                                                                                          |
+| Screenshot changes          | Follow the visual-testing skill for the :shared:compose record/verify tasks and Git LFS goldens.                                                                                          |
 | Agent instructions only     | Validate skill frontmatter, links, role discovery and a representative handoff.                                                                                                                                                                 |
 
 New stores require behavioral tests. Changes to store behavior, navigation, Managers, API mapping and persistence should exercise the relevant public behavior and failure paths. Use the test conventions in the owning module. Report the checks actually run and any remaining coverage or host limitations. [Analysis and tests in CI](.github/workflows/AnalysisAndTest.yml) · [PR coverage](.github/workflows/MeasureTestCoverage.yml) · [Root verification configuration](build.gradle.kts)
