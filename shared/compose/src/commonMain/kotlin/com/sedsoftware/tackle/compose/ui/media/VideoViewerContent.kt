@@ -8,6 +8,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -48,10 +51,12 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openFileSaver
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.attachment_download_alt
 import tackle.shared.compose.generated.resources.editor_close
+import tackle.shared.compose.generated.resources.preview_sample
 import tackle.shared.compose.generated.resources.status_content_description_back
 import tackle.shared.compose.generated.resources.status_content_description_download
 import tackle.shared.compose.generated.resources.status_content_downloaded
@@ -168,24 +173,34 @@ internal fun VideoViewerContent(
             }
 
             with(sharedTransitionScope) {
-                VideoPlayer(
-                    url = displayedAttachment.url,
-                    showControls = false,
-                    autoPlay = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(ratio = displayedAttachment.meta?.small?.aspect ?: 1f)
-                        .align(alignment = Alignment.Center)
-                        .sharedBounds(
-                            rememberSharedContentState(key = displayedAttachment.id),
-                            animatedVisibilityScope = animatedVisibilityScope,
-                            enter = fadeIn(),
-                            exit = fadeOut(),
-                            resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(),
-                            renderInOverlayDuringTransition = true,
-                        )
-                        .clip(shape = MaterialTheme.shapes.extraSmall),
-                )
+                val playerModifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(ratio = displayedAttachment.meta?.small?.aspect ?: 1f)
+                    .align(alignment = Alignment.Center)
+                    .sharedBounds(
+                        rememberSharedContentState(key = displayedAttachment.id),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(),
+                        renderInOverlayDuringTransition = true,
+                    )
+                    .clip(shape = MaterialTheme.shapes.extraSmall)
+                if (LocalInspectionMode.current) {
+                    Image(
+                        painter = painterResource(Res.drawable.preview_sample),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = playerModifier,
+                    )
+                } else {
+                    VideoPlayer(
+                        url = displayedAttachment.url,
+                        showControls = false,
+                        autoPlay = true,
+                        modifier = playerModifier,
+                    )
+                }
             }
 
             Column(

@@ -7,6 +7,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -63,10 +65,12 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.openFileSaver
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.attachment_download_alt
 import tackle.shared.compose.generated.resources.editor_close
+import tackle.shared.compose.generated.resources.preview_sample
 import tackle.shared.compose.generated.resources.status_content_description_back
 import tackle.shared.compose.generated.resources.status_content_description_download
 import tackle.shared.compose.generated.resources.status_content_downloaded
@@ -223,7 +227,16 @@ internal fun ImageViewerContent(
                             modifier = Modifier
                                 .fillParentMaxWidth()
                                 .fillMaxHeight()
-                        ) {
+                        ) media@{
+                            if (LocalInspectionMode.current) {
+                                Image(
+                                    painter = painterResource(Res.drawable.preview_sample),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.FillWidth,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                return@media
+                            }
                             val imageState: AsyncImageState = rememberAsyncImageState()
                             val progress: Float = imageState.progress?.decimalProgress.orZero()
 

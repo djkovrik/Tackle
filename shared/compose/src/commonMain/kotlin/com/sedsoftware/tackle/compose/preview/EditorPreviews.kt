@@ -1,0 +1,77 @@
+package com.sedsoftware.tackle.compose.preview
+
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.ui.editor.EditorContent
+import com.sedsoftware.tackle.compose.ui.editor.child.details.EditorAttachmentDetailsContent
+import com.sedsoftware.tackle.compose.ui.editor.child.emoji.EditorEmojisContent
+import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.editor.details.integration.EditorAttachmentDetailsComponentPreview
+import com.sedsoftware.tackle.editor.emojis.integration.EditorEmojisComponentPreview
+import com.sedsoftware.tackle.editor.integration.EditorComponentPreview
+import com.sedsoftware.tackle.editor.poll.model.PollChoiceOption
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.ui.tooling.preview.Preview
+import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.emoji_sample
+import tackle.shared.compose.generated.resources.emoji_sample2
+
+@Preview
+@Composable
+private fun PreviewPostEditor() = ScreenPreview {
+    EditorContent(
+        EditorComponentPreview(
+            nickname = "tackle",
+            domain = "mastodon.social",
+            selectedLocale = AppLocale("English", "en"),
+            emojisButtonAvailable = true,
+            statusCharactersLeft = 500,
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewPostEditorPoll() = ScreenPreview {
+    EditorContent(
+        EditorComponentPreview(
+            nickname = "tackle",
+            domain = "mastodon.social",
+            selectedLocale = AppLocale("English", "en"),
+            statusText = "Which timeline do you read first?",
+            statusCharactersLeft = 467,
+            pollContentVisible = true,
+            insertionAvailable = true,
+            pollOptions = listOf(PollChoiceOption("1", "Home"), PollChoiceOption("2", "Local")),
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewAttachmentDetails() = ScreenPreview {
+    EditorAttachmentDetailsContent(
+        EditorAttachmentDetailsComponentPreview(description = "A view of the landscape", focus = 0.25f to 0.5f)
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewEmojiPickerSheet() = SheetPreview {
+    val component = EditorEmojisComponentPreview(
+        emojis = listOf(
+            CustomEmoji("wave", "wave", "", true, "Greetings"),
+            CustomEmoji("hello", "hello", "", true, "Greetings"),
+            CustomEmoji("smile", "smile", "", true, "Faces"),
+        ),
+    )
+    EditorEmojisContent(
+        emojis = component.model.value.emojis,
+        onClick = component::onEmojiClick,
+        modifier = Modifier.height(360.dp),
+        painter = { painterResource(if (it == "hello") Res.drawable.emoji_sample2 else Res.drawable.emoji_sample) },
+    )
+}

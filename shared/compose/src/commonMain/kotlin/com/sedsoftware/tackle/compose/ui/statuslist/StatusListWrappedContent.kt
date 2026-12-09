@@ -8,14 +8,12 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenDefaults
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
 import com.sedsoftware.tackle.domain.model.type.Timeline
-import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_back
 
 @Composable
 internal fun StatusWrappedListContent(
-    root: RootComponent,
     component: StatusListComponent,
     modifier: Modifier = Modifier,
 ) {
@@ -24,7 +22,7 @@ internal fun StatusWrappedListContent(
     TackleScreenTemplate(
         titleString = "#${(model.timeline as Timeline.HashTag).hashtag}",
         navigationIcon = Res.drawable.editor_back,
-        onNavigationClick = root::onBack,
+        onNavigationClick = component::onBack,
         colors = TackleScreenDefaults.colors(
             headerContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             headerContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

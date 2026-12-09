@@ -3,6 +3,7 @@ plugins {
     id("tackle.config.android")
     id("tackle.config.multiplatform")
     id("tackle.config.compose")
+    alias(libs.plugins.paparazzi)
 }
 
 kotlin {
@@ -15,6 +16,11 @@ kotlin {
         }
 
         val desktopMain by getting
+
+        androidUnitTest.dependencies {
+            implementation(libs.test.preview.scanner)
+            implementation(libs.test.junit4)
+        }
 
         commonMain.dependencies {
             implementation(project(":shared:domain"))
@@ -81,4 +87,8 @@ composeCompiler {
 
 dependencies {
     debugImplementation(libs.compose.ui.tooling)
+}
+
+android {
+    testOptions.unitTests.isIncludeAndroidResources = true
 }

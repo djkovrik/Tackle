@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 
 class PublicationsTabComponentPreview(
     statuses: List<Status> = emptyList(),
+    local: Boolean = true,
 ) : PublicationsTabComponent {
 
     override val childStack: Value<ChildStack<*, PublicationsTabComponent.Child>> =
@@ -17,9 +18,11 @@ class PublicationsTabComponentPreview(
             ChildStack(
                 active = Child.Created(
                     configuration = "0",
-                    instance = PublicationsTabComponent.Child.LocalTimeline(
-                        component = StatusListComponentPreview(statuses)
-                    )
+                    instance = if (local) {
+                        PublicationsTabComponent.Child.LocalTimeline(StatusListComponentPreview(statuses))
+                    } else {
+                        PublicationsTabComponent.Child.RemoteTimeline(StatusListComponentPreview(statuses))
+                    }
                 )
             )
         )

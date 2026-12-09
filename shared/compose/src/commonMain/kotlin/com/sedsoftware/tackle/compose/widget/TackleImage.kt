@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.DefaultAlpha
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope.Companion.DefaultFilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.brys.compose.blurhash.BlurHashImage
@@ -33,6 +34,7 @@ import com.sedsoftware.tackle.utils.extension.orZero
 import org.jetbrains.compose.resources.painterResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_attachment_broken
+import tackle.shared.compose.generated.resources.preview_sample
 
 /**
  * Image wrapper with LCE views and loading progress indicator.
@@ -72,6 +74,18 @@ internal fun TackleImage(
 ) {
     val blurhash: String = remember { imageParams?.blurhash.orEmpty() }
     val imageRatio: Float = remember { imageParams.takeIf { it != null }?.ratio ?: 1f }
+    if (LocalInspectionMode.current) {
+        Image(
+            painter = painterResource(Res.drawable.preview_sample),
+            contentDescription = contentDescription,
+            modifier = modifier.alsoIf(imageRatio != 1f, Modifier.aspectRatio(ratio = imageRatio)),
+            alignment = alignment,
+            contentScale = contentScale,
+            alpha = alpha,
+            colorFilter = colorFilter,
+        )
+        return
+    }
     val state: AsyncImageState = rememberAsyncImageState()
     val progress: Float = state.progress?.decimalProgress.orZero()
 

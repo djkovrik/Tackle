@@ -1,0 +1,61 @@
+package com.sedsoftware.tackle.compose.preview
+
+import androidx.compose.runtime.Composable
+import com.sedsoftware.tackle.compose.ui.main.MainContent
+import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
+import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
+import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.type.Timeline
+import com.sedsoftware.tackle.explore.integration.ExploreTabComponentPreview
+import com.sedsoftware.tackle.home.integration.HomeTabComponentPreview
+import com.sedsoftware.tackle.main.MainComponent
+import com.sedsoftware.tackle.main.integration.MainComponentPreview
+import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponentPreview
+import com.sedsoftware.tackle.profile.integration.ProfileTabComponentPreview
+import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentPreview
+import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
+import org.jetbrains.compose.ui.tooling.preview.Preview
+
+private val statuses: List<Status> = listOf(StatusPreviewStubs.status, StatusPreviewStubs.statusWithLongTexts)
+    .mapIndexed { index, status ->
+        status.copy(id = "preview-$index", account = status.account.copy(avatar = "", avatarStatic = ""))
+    }
+
+@Composable
+private fun MainTabPreview(child: MainComponent.Child) = ScreenPreview {
+    MainContent(MainComponentPreview(child))
+}
+
+@Preview
+@Composable
+private fun PreviewHomeTimeline() = MainTabPreview(MainComponent.Child.HomeTab(HomeTabComponentPreview(statuses)))
+
+@Preview
+@Composable
+private fun PreviewPublicationsLocal() = MainTabPreview(
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses, local = true))
+)
+
+@Preview
+@Composable
+private fun PreviewPublicationsFederated() = MainTabPreview(
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses, local = false))
+)
+
+@Preview
+@Composable
+private fun PreviewExploreTab() = MainTabPreview(MainComponent.Child.ExploreTab(ExploreTabComponentPreview()))
+
+@Preview
+@Composable
+private fun PreviewNotificationsTab() = MainTabPreview(MainComponent.Child.NotificationsTab(NotificationsTabComponentPreview()))
+
+@Preview
+@Composable
+private fun PreviewProfileTab() = MainTabPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview()))
+
+@Preview
+@Composable
+private fun PreviewHashtagTimeline() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.HashTag("mastodon")))
+}

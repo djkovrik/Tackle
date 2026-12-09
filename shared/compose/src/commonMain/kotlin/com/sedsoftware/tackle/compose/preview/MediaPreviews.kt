@@ -1,0 +1,65 @@
+package com.sedsoftware.tackle.compose.preview
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
+import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextContent
+import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
+import com.sedsoftware.tackle.compose.ui.media.VideoViewerContent
+import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentPreview
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import org.jetbrains.compose.ui.tooling.preview.Preview
+
+private const val DESCRIPTION = "A landscape photographed on a morning walk."
+
+private fun attachment(type: MediaAttachmentType, name: String) = MediaAttachment(
+    id = "preview",
+    type = type,
+    url = name,
+    previewUrl = "",
+    remoteUrl = "",
+    description = DESCRIPTION,
+    blurhash = "",
+    meta = null,
+)
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun MediaPreview(content: @Composable () -> Unit) = ScreenPreview {
+    SharedTransitionLayout {
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides this,
+            LocalFileKitDialogSettings provides remember { FileKitDialogSettings.createDefault() },
+        ) {
+            AnimatedVisibility(visible = true) {
+                CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) { content() }
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewImageViewer() = MediaPreview {
+    ImageViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.IMAGE, "landscape.webp"), progress = 0f))
+}
+
+@Preview
+@Composable
+private fun PreviewVideoViewer() = MediaPreview {
+    VideoViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "landscape.mp4"), progress = 0.5f))
+}
+
+@Preview
+@Composable
+private fun PreviewAlternateTextSheet() = SheetPreview {
+    AlternateTextContent(text = DESCRIPTION)
+}

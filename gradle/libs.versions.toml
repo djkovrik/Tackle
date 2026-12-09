@@ -43,11 +43,15 @@ blurhash = "0.0-4-ALPHA"
 ksoup = "0.5.0"
 
 # Testing
+paparazzi = "2.0.0-alpha02"
+previewScanner = "0.9.1"
 assertk = "0.28.1"
 kover = "0.8.1"
 mokkery = "2.6.1"
 
 [libraries]
+test-preview-scanner = { module = "io.github.sergio-sastre.ComposablePreviewScanner:common", version.ref = "previewScanner" }
+test-junit4 = { module = "junit:junit", version = "4.13.2" }
 
 kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
@@ -111,6 +115,7 @@ test-assertk = { module = "com.willowtreeapps.assertk:assertk", version.ref = "a
 mokkery-coroutines = { module = "dev.mokkery:mokkery-coroutines", version.ref = "mokkery" }
 
 [plugins]
+paparazzi = { id = "app.cash.paparazzi", version.ref = "paparazzi" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose-plugin" }

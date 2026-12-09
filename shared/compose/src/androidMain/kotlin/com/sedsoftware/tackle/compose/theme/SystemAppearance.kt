@@ -12,8 +12,8 @@ import androidx.core.view.WindowCompat
 internal actual fun SystemAppearance(isDark: Boolean) {
     val view = LocalView.current
     val systemBarColor = Color.TRANSPARENT
-    LaunchedEffect(isDark) {
-        val window = (view.context as Activity).window
+    val window = (view.context as? Activity)?.window ?: return
+    LaunchedEffect(window, isDark) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = systemBarColor
         window.navigationBarColor = systemBarColor

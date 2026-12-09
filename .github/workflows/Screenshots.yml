@@ -1,0 +1,73 @@
+name: Screenshots
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: .\gradlew.bat :shared:compose:verifyPaparazziDebug
+      - name: Upload failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: paparazzi-failures
+          path: |
+            shared/compose/build/paparazzi/failures/
+            shared/compose/build/reports/paparazzi/
+            shared/compose/build/reports/tests/testDebugUnitTest/
+
+  report:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact-url: ${{ steps.upload.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+      - name: Compare committed golden images
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/screenshot_report.py "$BASE" "$HEAD" screenshot-changes.html
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          path: screenshot-changes.html
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+
+  comment:
+    needs: report
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/ScreenshotComment.yml
+    with:
+      artifact-url: ${{ needs.report.outputs.artifact-url }}
