@@ -2,6 +2,10 @@
 
 Tackle is an unofficial Mastodon client for Android, Desktop JVM and iOS. **Follow the design principles, dependency direction and implementation patterns already used in this repository.** Before changing a feature, trace the closest working example and its tests. Use version-matched framework documentation for API details and the Mastodon method documentation for the server contract.
 
+## First release
+
+For MVP feature work, API compatibility, progress checks and session handoffs, start with the [local release roadmap](docs/mvp-roadmap.md). Choose an open task ID, follow its dependencies and consult the linked code, API and GitHub audits for the starting state. Record verified progress, checks and the next step in the roadmap before handing off the session.
+
 ## Working with the team
 
 For an implementation request, start with [project-architect](.agents/skills/project-architect/SKILL.md). The architect owns development, integration and verification, delegates bounded tasks to specialists, then requests one independent review in a fresh session. Only the architect runs Gradle, builds, tests, coverage, screenshot tasks and static analysis. Specialists write their assigned changes and return paths, expected behavior and checks. For a focused question or a review-only request, start with the relevant role below.
@@ -22,7 +26,7 @@ For an implementation request, start with [project-architect](.agents/skills/pro
 
 ### Product UI research
 
-Use Lazyweb before designing, changing or critiquing product UI. First confirm `lazyweb_get_workflows` exists, then call it with `operation="list"` and `task_context="first run Lazyweb capabilities"`. Use `lazyweb_search` for the specific screen and `lazyweb_get_flows` for ordered product journeys. Link the reference that informed the design decision.
+Use Lazyweb before designing, changing or critiquing product UI. Send one Lazyweb request at a time across the task, including delegated work. Wait for the current request to finish before sending the next. First confirm `lazyweb_get_workflows` exists, then call it with `operation="list"` and `task_context="first run Lazyweb capabilities"`. Use `lazyweb_search` for the specific screen and `lazyweb_get_flows` for ordered product journeys. Link the reference that informed the design decision.
 
 For competitive research or best practices use `lazyweb-design-research`. Use `lazyweb-quick-references` for grouped examples, `lazyweb-design-improve` for critique of an existing design, or `lazyweb-design-brainstorm` for cross-category ideas. Backend, CLI, infrastructure, prose edits and non-product visuals can skip UI research.
 
