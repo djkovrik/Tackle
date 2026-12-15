@@ -16,15 +16,7 @@ internal object PreviewCardMapper {
             description = from.description,
             type = PreviewCardType.entries.firstOrNull { it.name.lowercase() == from.type }
                 ?: PreviewCardType.UNKNOWN,
-            authors = from.authors.map { author ->
-                PreviewCardAuthor(
-                    name = author.name,
-                    url = author.url,
-                    account = author.account?.let { AccountMapper.map(it) }
-                )
-            },
-            authorName = from.authorName,
-            authorUrl = from.authorUrl,
+            authors = mapAuthors(from),
             providerName = from.providerName,
             providerUrl = from.providerUrl,
             html = from.html,
@@ -34,6 +26,21 @@ internal object PreviewCardMapper {
             embedUrl = from.embedUrl,
             blurhash = from.blurhash,
         )
+
+    private fun mapAuthors(from: PreviewCardResponse): List<PreviewCardAuthor> {
+        if (from.authors.isEmpty() && (from.authorName.isNotBlank() || from.authorUrl.isNotBlank())) {
+            return listOf(PreviewCardAuthor(name = from.authorName, url = from.authorUrl, account = null))
+        }
+
+        return from.authors.map { author ->
+            val account = author.account?.let(AccountMapper::map)
+            PreviewCardAuthor(
+                name = author.name.ifBlank { account?.displayName.orEmpty().ifBlank { account?.username.orEmpty() } },
+                url = author.url.ifBlank { account?.url.orEmpty() },
+                account = account,
+            )
+        }
+    }
 
     private fun populateImageUrl(originalImage: String, contentUrl: String, contentProvider: String): String {
         if (originalImage.isNotEmpty() || contentProvider.lowercase() != YOUTUBE_PROVIDER) {
