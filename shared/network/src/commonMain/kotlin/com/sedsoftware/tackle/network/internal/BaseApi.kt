@@ -60,12 +60,27 @@ internal abstract class BaseApi(
     )
 
     @Throws(Exception::class)
-    @Suppress("ThrowsCount", "SwallowedException")
     protected suspend inline fun <reified From, To> BaseApi.doRequestWithHeaders(
         requestUrl: String,
         requestMethod: HttpMethod,
         authenticated: Boolean,
         responseMapper: (From, Headers) -> To,
+        additionalConfig: HttpRequestBuilder.() -> Unit = {},
+    ): To = executeRequest(
+        requestUrl = requestUrl,
+        requestMethod = requestMethod,
+        authenticated = authenticated,
+        responseMapper = { response -> responseMapper(json.decodeFromString<From>(response.body()), response.headers) },
+        additionalConfig = additionalConfig,
+    )
+
+    @Throws(Exception::class)
+    @Suppress("ThrowsCount", "SwallowedException")
+    protected suspend inline fun <To> executeRequest(
+        requestUrl: String,
+        requestMethod: HttpMethod,
+        authenticated: Boolean,
+        responseMapper: (HttpResponse) -> To,
         additionalConfig: HttpRequestBuilder.() -> Unit = {},
     ): To {
         try {
@@ -87,7 +102,7 @@ internal abstract class BaseApi(
             }
 
             response.ensureSuccess()
-            return responseMapper(json.decodeFromString<From>(response.body()), response.headers)
+            return responseMapper(response)
         } catch (exception: SerializationException) {
             throw TackleException.SerializationException(exception)
         } catch (exception: IOException) {

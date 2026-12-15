@@ -13,7 +13,7 @@ class StatusComponentApi(
     private val authorizedApi: AuthorizedApi,
 ) : StatusComponentGateways.Api {
 
-    override suspend fun delete(statusId: String, deleteMedia: Boolean): Status =
+    override suspend fun delete(statusId: String, deleteMedia: Boolean) =
         authorizedApi.deleteStatus(statusId, deleteMedia)
 
     override suspend fun translate(statusId: String, lang: String): Translation =

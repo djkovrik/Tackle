@@ -11,7 +11,7 @@ import com.sedsoftware.tackle.domain.model.Translation
 interface StatusComponentGateways {
     @Suppress("TooManyFunctions")
     interface Api {
-        suspend fun delete(statusId: String, deleteMedia: Boolean): Status
+        suspend fun delete(statusId: String, deleteMedia: Boolean)
         suspend fun translate(statusId: String, lang: String): Translation
         suspend fun vote(pollId: String, choices: List<Int>): Poll
         suspend fun favourite(statusId: String): Status

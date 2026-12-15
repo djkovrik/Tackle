@@ -34,7 +34,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     private val testStatus: Status = Responses.status
 
     private val api: StatusComponentGateways.Api = mock {
-        everySuspend { delete(any(), any()) } returns testStatus
+        everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any()) } returns Responses.translation
         everySuspend { vote(any(), any()) } returns Responses.poll
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)

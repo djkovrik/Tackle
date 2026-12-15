@@ -4,7 +4,6 @@ package com.sedsoftware.tackle.statuslist.integration
 
 import assertk.assertThat
 import assertk.assertions.contains
-import assertk.assertions.doesNotContain
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotEqualTo
@@ -45,15 +44,13 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
 
     private val testUserId: String = "testUserId"
     private val timeline: Timeline = Timeline.Home
-    private val itemIndexToDelete: Int = 1
 
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { homeTimeline(any()) } returns StatusPage(
             items = List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") },
             nextMaxId = "server-next",
         )
-        everySuspend { delete(any(), any()) } returns
-                List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") }[itemIndexToDelete]
+        everySuspend { delete(any(), any()) } returns Unit
     }
 
     private val settings: StatusComponentGateways.Settings = mock {
@@ -147,15 +144,15 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
-    fun `status deletion should refresh active model`() = runTest {
-        // given
-        assertThat(activeComponents.items.size).isEqualTo(StatusListStoreProvider.DEFAULT_PAGE_SIZE)
-        val statusToDelete = activeComponents.items.first()
-        val componentToDelete = activeComponents.activeItems[statusToDelete]?.first
-        // when
-        componentToDelete?.onMenuActionClick(StatusContextAction.DELETE)
-        // then
-        assertThat(activeComponents.items).doesNotContain(componentToDelete)
+    fun `deleting a status from its menu removes only that row`() = runTest {
+        val original = activeComponents.items
+        val selected = original[1]
+        every { settings.ownUserId } returns selected.account.id
+
+        component.items[selected].onMenuActionClick(StatusContextAction.DELETE)
+
+        verifySuspend(exactly(1)) { api.delete(selected.id, true) }
+        assertThat(activeComponents.items.map { it.id }).isEqualTo(original.map { it.id } - selected.id)
     }
 
     @Test

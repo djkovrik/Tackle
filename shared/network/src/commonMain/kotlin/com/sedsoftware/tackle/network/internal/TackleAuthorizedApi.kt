@@ -251,12 +251,12 @@ internal class TackleAuthorizedApi(
             )
         }
 
-    override suspend fun deleteStatus(id: String, deleteMedia: Boolean): Status =
-        doRequest<StatusResponse, Status>(
+    override suspend fun deleteStatus(id: String, deleteMedia: Boolean) =
+        executeRequest(
             requestUrl = "$instanceUrl/api/v1/statuses",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
-            responseMapper = StatusMapper::map,
+            responseMapper = { Unit },
         ) {
             url {
                 appendPathSegments(id)
