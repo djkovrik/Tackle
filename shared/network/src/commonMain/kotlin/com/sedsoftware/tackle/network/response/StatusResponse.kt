@@ -78,7 +78,5 @@ internal class ScheduledStatusParamsResponse(
     @SerialName("visibility") val visibility: String = "",
     @SerialName("in_reply_to_id") val inReplyToId: Long = 0L,
     @SerialName("language") val language: String = "",
-    @SerialName("application_id") val applicationId: Int,
     @SerialName("idempotency") val idempotency: String = "",
-    @SerialName("with_rate_limit") val withRateLimit: Boolean = false,
 )

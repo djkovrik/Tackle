@@ -78,7 +78,5 @@ data class ScheduledStatusParams(
     val visibility: StatusVisibility = StatusVisibility.UNKNOWN,
     val inReplyToId: Long = 0L,
     val language: String = "",
-    val applicationId: Int,
     val idempotency: String = "",
-    val withRateLimit: Boolean = false,
 )
