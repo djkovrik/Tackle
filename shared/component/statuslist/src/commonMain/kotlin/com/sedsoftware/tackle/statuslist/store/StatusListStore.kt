@@ -22,9 +22,12 @@ interface StatusListStore : Store<Intent, State, Label> {
         val initialProgressVisible: Boolean = true,
         val loadMoreProgressVisible: Boolean = false,
         val emptyPlaceholderVisible: Boolean = false,
-        val hasMoreItems: Boolean = false,
-        val lastLoadedItemId: String = "",
-    )
+        val nextMaxId: String? = null,
+        val pageRevision: Long = 0,
+    ) {
+        val hasMoreItems: Boolean get() = nextMaxId != null
+        val isLoading: Boolean get() = initialProgressVisible || loadMoreProgressVisible
+    }
 
     sealed class Label {
         data class ErrorCaught(val exception: Throwable) : Label()

@@ -24,5 +24,7 @@ interface StatusListComponent {
         val initialProgressVisible: Boolean,
         val loadMoreProgressVisible: Boolean,
         val emptyPlaceholderVisible: Boolean,
+        val loadMoreKey: Long? = null,
+        val lastItemId: String? = null,
     )
 }

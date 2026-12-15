@@ -1,6 +1,6 @@
 package com.sedsoftware.tackle.statuslist.domain
 
-import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.Timeline
@@ -11,21 +11,14 @@ internal class StatusListManager(
     private val api: StatusComponentGateways.Api,
 ) {
 
-    suspend fun loadStatusList(pageSize: Int, maxId: String? = null): Result<List<Status>> =
+    suspend fun loadStatusList(pageSize: Int, maxId: String? = null): Result<StatusPage> =
         runCatching {
-            val result: List<Status> = when (timeline) {
-                is Timeline.Home -> api.homeTimeline(
-                    pagination = ParamsPagination(
-                        limit = pageSize,
-                        maxId = maxId,
-                    )
-                )
+            val pagination = ParamsPagination(limit = pageSize, maxId = maxId)
+            when (timeline) {
+                is Timeline.Home -> api.homeTimeline(pagination)
 
                 is Timeline.Public -> api.publicTimeline(
-                    pagination = ParamsPagination(
-                        limit = pageSize,
-                        maxId = maxId,
-                    ),
+                    pagination = pagination,
                     content = if (timeline.local) {
                         ParamsContent(
                             local = true,
@@ -41,22 +34,14 @@ internal class StatusListManager(
 
                 is Timeline.HashTag -> api.hashTagTimeline(
                     hashTag = timeline.hashtag,
-                    pagination = ParamsPagination(
-                        limit = pageSize,
-                        maxId = maxId,
-                    ),
+                    pagination = pagination,
                     content = null,
                 )
 
                 is Timeline.List -> api.listTimeline(
                     listId = timeline.listId,
-                    pagination = ParamsPagination(
-                        limit = pageSize,
-                        maxId = maxId,
-                    )
+                    pagination = pagination,
                 )
             }
-
-            return@runCatching result
         }
 }

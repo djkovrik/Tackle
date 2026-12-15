@@ -6,6 +6,7 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.statuslist.domain.StatusListManager
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Intent
@@ -34,35 +35,31 @@ internal class StatusListStoreProvider(
                 dispatch(Action.LoadNextTimelinePage(forceRefresh = true))
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
-                onAction<Action.LoadNextTimelinePage> {
+                onAction<Action.LoadNextTimelinePage> { action ->
+                    val maxId = if (action.forceRefresh) null else state().nextMaxId
+                    dispatch(Msg.TimelinePageLoadingStarted(action.forceRefresh))
                     launch {
-                        val lastLoadedItemId = if (!it.forceRefresh) state().lastLoadedItemId else null
-
-                        dispatch(Msg.TimelinePageLoadingStarted(it.forceRefresh))
-
                         unwrap(
-                            result = withContext(ioContext) { manager.loadStatusList(DEFAULT_PAGE_SIZE, lastLoadedItemId) },
-                            onSuccess = { items: List<Status> ->
-                                if (it.forceRefresh) {
-                                    dispatch(Msg.NewTimelinePageLoaded(items))
-                                } else {
-                                    dispatch(Msg.NextTimelinePageLoaded(items))
-                                }
+                            result = withContext(ioContext) { manager.loadStatusList(DEFAULT_PAGE_SIZE, maxId) },
+                            onSuccess = { page: StatusPage ->
+                                dispatch(Msg.TimelinePageLoaded(page, action.forceRefresh))
                             },
                             onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
                                 dispatch(Msg.TimelinePageLoadingFailed)
+                                publish(Label.ErrorCaught(throwable))
                             },
                         )
                     }
                 }
 
                 onIntent<Intent.OnPullToRefreshCalled> {
-                    forward(Action.LoadNextTimelinePage(forceRefresh = true))
+                    if (!state().isLoading) {
+                        forward(Action.LoadNextTimelinePage(forceRefresh = true))
+                    }
                 }
 
                 onIntent<Intent.OnLoadMoreRequested> {
-                    if (state().hasMoreItems) {
+                    if (state().hasMoreItems && !state().isLoading) {
                         forward(Action.LoadNextTimelinePage(forceRefresh = false))
                     }
                 }
@@ -82,22 +79,17 @@ internal class StatusListStoreProvider(
                         loadMoreProgressVisible = items.isNotEmpty() && !msg.forcedRefresh,
                     )
 
-                    is Msg.NewTimelinePageLoaded -> copy(
-                        initialProgressVisible = false,
-                        loadMoreProgressVisible = false,
-                        emptyPlaceholderVisible = msg.items.isEmpty(),
-                        items = msg.items,
-                        hasMoreItems = msg.items.size == DEFAULT_PAGE_SIZE,
-                        lastLoadedItemId = msg.items.lastOrNull()?.id.orEmpty(),
-                    )
-
-                    is Msg.NextTimelinePageLoaded -> copy(
-                        initialProgressVisible = false,
-                        loadMoreProgressVisible = false,
-                        items = (items + msg.items).distinctBy { it.id },
-                        hasMoreItems = msg.items.size == DEFAULT_PAGE_SIZE,
-                        lastLoadedItemId = msg.items.lastOrNull()?.id.orEmpty(),
-                    )
+                    is Msg.TimelinePageLoaded -> {
+                        val updated = if (msg.forcedRefresh) msg.page.items else (items + msg.page.items).distinctBy { it.id }
+                        copy(
+                            initialProgressVisible = false,
+                            loadMoreProgressVisible = false,
+                            emptyPlaceholderVisible = updated.isEmpty(),
+                            items = updated,
+                            nextMaxId = msg.page.nextMaxId?.takeUnless { !msg.forcedRefresh && it == nextMaxId },
+                            pageRevision = pageRevision + 1,
+                        )
+                    }
 
                     is Msg.TimelinePageLoadingFailed -> copy(
                         initialProgressVisible = false,
@@ -121,8 +113,7 @@ internal class StatusListStoreProvider(
 
     private sealed interface Msg {
         data class TimelinePageLoadingStarted(val forcedRefresh: Boolean) : Msg
-        data class NewTimelinePageLoaded(val items: List<Status>) : Msg
-        data class NextTimelinePageLoaded(val items: List<Status>) : Msg
+        data class TimelinePageLoaded(val page: StatusPage, val forcedRefresh: Boolean) : Msg
         data object TimelinePageLoadingFailed : Msg
         data class StatusDeleted(val statusId: String) : Msg
         data class NewStatusCreated(val status: Status) : Msg

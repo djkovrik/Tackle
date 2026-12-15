@@ -119,6 +119,8 @@ class StatusListComponentDefault(
             initialProgressVisible = from.initialProgressVisible,
             loadMoreProgressVisible = from.loadMoreProgressVisible,
             emptyPlaceholderVisible = from.emptyPlaceholderVisible,
+            loadMoreKey = from.pageRevision.takeIf { from.hasMoreItems },
+            lastItemId = from.items.lastOrNull()?.id,
         )
 
     internal fun createChild(status: Status, ctx: ComponentContext): StatusComponent {

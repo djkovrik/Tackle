@@ -23,9 +23,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,21 +57,13 @@ internal fun StatusListContent(
     val lazyListState: LazyListState = rememberLazyListState()
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
 
-    val isScrolledToBottom: Boolean by remember(lazyListState) {
-        derivedStateOf {
-            if (lazyListState.layoutInfo.totalItemsCount != 0) {
-                val layoutInfo = lazyListState.layoutInfo
-                val lastVisibleItem = layoutInfo.visibleItemsInfo.last()
-                lastVisibleItem.index + LOAD_MORE_THRESHOLD >= layoutInfo.totalItemsCount
-            } else {
-                false
-            }
-        }
-    }
-
-    LaunchedEffect(isScrolledToBottom) {
-        if (isScrolledToBottom) {
-            component.onLoadMoreRequest()
+    LaunchedEffect(component, model.loadMoreKey, model.lastItemId) {
+        if (model.loadMoreKey == null) return@LaunchedEffect
+        val lastItemId = model.lastItemId
+        snapshotFlow {
+            lastItemId == null || lazyListState.layoutInfo.visibleItemsInfo.lastOrNull()?.key == lastItemId
+        }.collect { atEnd ->
+            if (atEnd) component.onLoadMoreRequest()
         }
     }
 
@@ -148,8 +139,6 @@ internal fun StatusListContent(
         itemIndexConverter = { it },
     )
 }
-
-private const val LOAD_MORE_THRESHOLD = 1
 
 @Preview
 @Composable
