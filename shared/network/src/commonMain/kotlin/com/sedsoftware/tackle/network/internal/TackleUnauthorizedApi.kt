@@ -30,7 +30,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentLength
 import io.ktor.http.contentType
-import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.cancel
@@ -128,14 +127,7 @@ internal class TackleUnauthorizedApi(
                     }
                 },
             ).execute { response: HttpResponse ->
-                if (!response.status.isSuccess()) {
-                    cancel()
-                    throw TackleException.RemoteServerException(
-                        message = response.remoteErrorDetails()?.error,
-                        description = response.remoteErrorDetails()?.errorDescription,
-                        code = response.status.value,
-                    )
-                }
+                response.ensureSuccess()
 
                 val byteReadChannel: ByteReadChannel = response.bodyAsChannel()
                 val contentLength = response.contentLength()?.toInt().orZero()
