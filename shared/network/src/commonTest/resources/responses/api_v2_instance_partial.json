@@ -1,0 +1,9 @@
+{
+  "domain": "example.org",
+  "title": "Example",
+  "version": "4.5.0",
+  "source_url": "https://github.com/mastodon/mastodon",
+  "description": "",
+  "api_versions": { "other": 1 },
+  "configuration": { "translation": {} }
+}

@@ -22,11 +22,11 @@ internal object InstanceMapper {
             contactEmail = from.contact?.email.orEmpty(),
             contactAccountId = from.contact?.account?.id.orEmpty(),
             rules = from.rules.map(RuleMapper::map),
-            config = mapConfig(from.configuration),
+            config = mapConfig(from.configuration, from.apiVersions?.mastodon),
         )
 
-    private fun mapConfig(configuration: InstanceConfigurationResponse?): Instance.Config {
-        val from = configuration ?: return Instance.Config()
+    private fun mapConfig(configuration: InstanceConfigurationResponse?, mastodonApiVersion: Int?): Instance.Config {
+        val from = configuration ?: InstanceConfigurationResponse()
 
         return Instance.Config(
             accounts = Instance.Config.Accounts(
@@ -54,6 +54,7 @@ internal object InstanceMapper {
             ),
             streamingUrl = from.urls?.streaming.orEmpty(),
             translationEnabled = from.translation?.enabled.orFalse(),
+            mastodonApiVersion = mastodonApiVersion,
         )
     }
 }

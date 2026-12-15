@@ -13,12 +13,15 @@ import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.auth.model.InstanceInfoState
 import com.sedsoftware.tackle.auth.stubs.AuthComponentSettingsStub
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.utils.test.StoreTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -65,6 +68,38 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         store.init()
         // then
         assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.AUTHORIZED)
+        assertThat(labels).contains(AuthStore.Label.NavigateToMainScreen)
+    }
+
+    @Test
+    fun `failed instance refresh should still navigate for a verified session`() = runTest {
+        asAuthorized()
+        everySuspend { api.getServerInfo(any()) } throws IllegalStateException("Instance unavailable")
+
+        store.init()
+
+        verifySuspend(exactly(1)) { api.getServerInfo(Constants.DOMAIN) }
+        assertThat(store.state.credentialsState).isEqualTo(CredentialsState.AUTHORIZED)
+        assertThat(labels).isEqualTo(listOf(AuthStore.Label.NavigateToMainScreen))
+    }
+
+    @Test
+    fun `retry should refresh the instance after credentials recover`() = runTest {
+        asAuthorized()
+        everySuspend { api.verifyCredentials() } throws IllegalStateException("Offline")
+        val instance = Responses.validInstanceDetails.copy(
+            domain = settings.domainShort,
+            config = Instance.Config(statuses = Instance.Config.Statuses(maxCharacters = 1500)),
+        )
+        everySuspend { api.getServerInfo(Constants.DOMAIN) } returns instance
+        store.init()
+        assertThat(store.state.credentialsState).isEqualTo(CredentialsState.EXISTING_USER_CHECK_FAILED)
+
+        everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails
+        store.accept(AuthStore.Intent.OnRetryButtonClicked)
+
+        verifySuspend(exactly(1)) { database.cacheInstanceInfo(instance) }
+        assertThat(store.state.credentialsState).isEqualTo(CredentialsState.AUTHORIZED)
         assertThat(labels).contains(AuthStore.Label.NavigateToMainScreen)
     }
 
@@ -210,6 +245,7 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
 
     private fun asAuthorized() {
         settings.domainNormalized = Constants.DOMAIN
+        settings.domainShort = "mastodon.social"
         settings.token = Constants.TOKEN
     }
 

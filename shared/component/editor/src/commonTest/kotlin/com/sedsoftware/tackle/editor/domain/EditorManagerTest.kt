@@ -60,11 +60,14 @@ class EditorManagerTest {
     @Test
     fun `getCachedInstanceInfo should return instance info`() = runTest {
         // given
+        val config = Instances.instanceInfo.config.copy(mastodonApiVersion = 99, translationEnabled = false)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
         // when
         val result = manager.getCachedInstanceInfo()
         // then
         assertThat(result.isSuccess).isTrue()
         assertThat(result.getOrThrow().domain).isNotEmpty()
+        assertThat(result.getOrThrow().config).isEqualTo(config)
     }
 
     @Test

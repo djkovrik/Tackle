@@ -14,8 +14,14 @@ internal class InstanceResponse(
     @SerialName("thumbnail") val thumbnail: InstanceThumbnailResponse? = null,
     @SerialName("languages") val languages: List<String> = emptyList(),
     @SerialName("configuration") val configuration: InstanceConfigurationResponse? = null,
+    @SerialName("api_versions") val apiVersions: InstanceApiVersionsResponse? = null,
     @SerialName("contact") val contact: ContactAccountResponse? = null,
     @SerialName("rules") val rules: List<RuleItemResponse> = emptyList(),
+)
+
+@Serializable
+internal class InstanceApiVersionsResponse(
+    @SerialName("mastodon") val mastodon: Int? = null,
 )
 
 @Serializable
@@ -68,7 +74,7 @@ internal class InstanceConfigurationStatusesResponse(
 
 @Serializable
 internal class InstanceConfigurationTranslationResponse(
-    @SerialName("enabled") val enabled: Boolean = true,
+    @SerialName("enabled") val enabled: Boolean = false,
 )
 
 @Serializable

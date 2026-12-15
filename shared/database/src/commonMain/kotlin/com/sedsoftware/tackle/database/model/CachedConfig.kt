@@ -10,6 +10,7 @@ internal class CachedConfig(
     val statuses: CachedStatuses = CachedStatuses(),
     val streamingUrl: String = "",
     val translationEnabled: Boolean = false,
+    val mastodonApiVersion: Int? = null,
 ) {
 
     @Serializable

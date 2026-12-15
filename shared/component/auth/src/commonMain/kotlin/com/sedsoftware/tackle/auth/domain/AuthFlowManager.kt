@@ -8,6 +8,10 @@ import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.Application
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.utils.extension.toNormalizedUrl
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val INSTANCE_REFRESH_TIMEOUT_MS = 2_000L
 
 internal class AuthFlowManager(
     private val api: AuthComponentGateways.Api,
@@ -25,7 +29,7 @@ internal class AuthFlowManager(
         return@runCatching response
     }
 
-    suspend fun verifyCredentials(): Result<Boolean> = runCatching {
+    suspend fun verifyCredentials(refreshInstance: Boolean = true): Result<Boolean> = runCatching {
         if (settings.domainNormalized.isEmpty() || settings.token.isEmpty()) {
             throw TackleException.MissedRegistrationData
         }
@@ -37,6 +41,25 @@ internal class AuthFlowManager(
         settings.ownId = response.id
 
         return@runCatching response.acct.isNotEmpty()
+    }.onFailure {
+        if (it is CancellationException) throw it
+    }.onSuccess { valid ->
+        if (valid && refreshInstance) refreshCachedInstance()
+    }
+
+    private suspend fun refreshCachedInstance() {
+        // A failed refresh must leave the verified session and the last usable editor limits intact.
+        runCatching {
+            val instance = withTimeoutOrNull(INSTANCE_REFRESH_TIMEOUT_MS) {
+                api.getServerInfo(settings.domainNormalized)
+            } ?: return
+
+            if (instance.domain == settings.domainShort && instance.config.statuses.maxCharacters > 0) {
+                database.cacheInstanceInfo(instance)
+            }
+        }.onFailure {
+            if (it is CancellationException || it !is Exception) throw it
+        }
     }
 
     suspend fun createApp(domain: String): Result<ObtainedCredentials> = runCatching {
