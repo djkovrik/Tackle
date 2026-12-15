@@ -20,6 +20,8 @@ import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -145,6 +147,7 @@ class AuthComponentTest : ComponentTest<AuthComponent>() {
         assertThat(activeModel.credentialsState).isEqualTo(CredentialsState.AUTHORIZED)
         assertThat(settings.token).isNotEmpty()
         assertThat(componentOutput).contains(ComponentOutput.Auth.AuthFlowCompleted)
+        verifySuspend(exactly(1)) { api.getServerInfo(any()) }
     }
 
     @Test

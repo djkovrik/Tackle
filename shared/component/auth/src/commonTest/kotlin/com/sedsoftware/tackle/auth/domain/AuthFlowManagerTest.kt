@@ -10,12 +10,20 @@ import com.sedsoftware.tackle.auth.Responses
 import com.sedsoftware.tackle.auth.model.ObtainedCredentials
 import com.sedsoftware.tackle.auth.stubs.AuthComponentSettingsStub
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.Instance
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 
 class AuthFlowManagerTest {
 
@@ -39,6 +47,105 @@ class AuthFlowManagerTest {
     }
 
     private val manager: AuthFlowManager = AuthFlowManager(api, database, settings, tools)
+
+    private fun savedSession() {
+        settings.domainNormalized = Constants.DOMAIN
+        settings.domainShort = "mastodon.social"
+        settings.token = Constants.TOKEN
+    }
+
+    private fun serverInfo(limit: Int): Instance = Responses.validInstanceDetails.copy(
+        domain = settings.domainShort,
+        config = Instance.Config(statuses = Instance.Config.Statuses(maxCharacters = limit), mastodonApiVersion = 7),
+    )
+
+    @Test
+    fun `each verified session should cache the latest limits and API level`() = runTest {
+        savedSession()
+        listOf(500, 1500).forEach { limit ->
+            val info = serverInfo(limit)
+            everySuspend { api.getServerInfo(Constants.DOMAIN) } returns info
+
+            assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+
+            verifySuspend(exactly(1)) { database.cacheInstanceInfo(info) }
+        }
+        verifySuspend(exactly(2)) { api.getServerInfo(Constants.DOMAIN) }
+    }
+
+    @Test
+    fun `failed account verification should not request or cache instance details`() = runTest {
+        savedSession()
+        val failure = IllegalStateException("Verification failed")
+        everySuspend { api.verifyCredentials() } throws failure
+
+        assertThat(manager.verifyCredentials().exceptionOrNull()).isSameInstanceAs(failure)
+
+        verifySuspend(exactly(0)) { api.getServerInfo(any()) }
+        verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
+    }
+
+    @Test
+    fun `foreign or incomplete instance details should leave the cache untouched`() = runTest {
+        savedSession()
+        listOf(serverInfo(500).copy(domain = "other.example"), serverInfo(0)).forEach { info ->
+            everySuspend { api.getServerInfo(any()) } returns info
+            assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+        }
+        verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
+    }
+
+    @Test
+    fun `failed refresh should preserve the verified account and cached instance`() = runTest {
+        savedSession()
+        everySuspend { api.getServerInfo(any()) } throws IllegalStateException("Offline")
+
+        assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+
+        assertThat(settings.token).isEqualTo(Constants.TOKEN)
+        assertThat(settings.ownId).isEqualTo(Constants.OWN_USER_ID)
+        verifySuspend(exactly(1)) { api.getServerInfo(Constants.DOMAIN) }
+        verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
+    }
+
+    @Test
+    fun `cache failure should not invalidate the verified session`() = runTest {
+        savedSession()
+        everySuspend { api.getServerInfo(any()) } returns serverInfo(500)
+        everySuspend { database.cacheInstanceInfo(any()) } throws IllegalStateException("Disk full")
+
+        assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+
+        verifySuspend(exactly(1)) { database.cacheInstanceInfo(any()) }
+        assertThat(settings.token).isEqualTo(Constants.TOKEN)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `slow refresh should stop after two seconds and leave cache untouched`() = runTest {
+        savedSession()
+        val slowApi = object : AuthComponentGateways.Api by api {
+            override suspend fun getServerInfo(url: String): Instance {
+                delay(10_000L)
+                return serverInfo(500)
+            }
+        }
+        val slowManager = AuthFlowManager(slowApi, database, settings, tools)
+
+        assertThat(slowManager.verifyCredentials().getOrThrow()).isEqualTo(true)
+
+        assertThat(testScheduler.currentTime).isEqualTo(2_000L)
+        verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
+    }
+
+    @Test
+    fun `cancellation of refresh should propagate`() = runTest {
+        savedSession()
+        everySuspend { api.getServerInfo(any()) } throws CancellationException("Cancelled")
+
+        assertFailsWith<CancellationException> { manager.verifyCredentials() }
+        verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
+    }
 
     @Test
     fun `getInstanceInfo should load instance info`() = runTest {

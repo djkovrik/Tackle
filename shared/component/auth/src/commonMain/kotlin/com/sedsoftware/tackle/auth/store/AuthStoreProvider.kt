@@ -39,15 +39,15 @@ internal class AuthStoreProvider(
             initialState = State(),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {
-                dispatch(Action.CheckCurrentCredentials)
+                dispatch(Action.CheckCurrentCredentials(refreshInstance = true))
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 var job: Job? = null
 
-                onAction<Action.CheckCurrentCredentials> {
+                onAction<Action.CheckCurrentCredentials> { action ->
                     launch {
                         unwrap(
-                            result = withContext(ioContext) { manager.verifyCredentials() },
+                            result = withContext(ioContext) { manager.verifyCredentials(action.refreshInstance) },
                             onSuccess = { isCredentialsValid: Boolean ->
                                 if (isCredentialsValid) {
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.AUTHORIZED))
@@ -74,7 +74,7 @@ internal class AuthStoreProvider(
                             result = withContext(ioContext) { manager.startAuthFlow(it.credentials) },
                             onSuccess = { isAuthorized: Boolean ->
                                 if (isAuthorized) {
-                                    forward(Action.CheckCurrentCredentials)
+                                    forward(Action.CheckCurrentCredentials(refreshInstance = false))
                                 } else {
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.UNAUTHORIZED))
                                 }
@@ -120,7 +120,7 @@ internal class AuthStoreProvider(
 
                 onIntent<Intent.OnRetryButtonClicked> {
                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.RETRYING))
-                    forward(Action.CheckCurrentCredentials)
+                    forward(Action.CheckCurrentCredentials(refreshInstance = true))
                 }
 
                 onIntent<Intent.OnAuthenticateButtonClicked> {
@@ -184,7 +184,7 @@ internal class AuthStoreProvider(
         ) {}
 
     private sealed interface Action {
-        data object CheckCurrentCredentials : Action
+        data class CheckCurrentCredentials(val refreshInstance: Boolean) : Action
         data class StartOAuthFlow(val credentials: ObtainedCredentials) : Action
     }
 

@@ -23,6 +23,7 @@ data class Instance(
         val statuses: Statuses = Statuses(),
         val streamingUrl: String = "",
         val translationEnabled: Boolean = false,
+        val mastodonApiVersion: Int? = null,
     ) {
 
         data class Accounts(
