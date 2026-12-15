@@ -89,9 +89,7 @@ internal object Responses {
                 visibility = PUBLIC,
                 inReplyToId = 0L,
                 language = "en",
-                applicationId = 123,
                 idempotency = "kek",
-                withRateLimit = false,
             )
         )
 

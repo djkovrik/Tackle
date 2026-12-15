@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.Translation
 
 interface AuthorizedApi {
@@ -99,14 +100,14 @@ interface AuthorizedApi {
     suspend fun sendStatusScheduled(bundle: NewStatusBundle): ScheduledStatus
 
     /**
-     * Delete one of your own statuses
+     * Delete one of your own statuses. The caller does not need the deleted status body.
      *
      * @param id The ID of the Status in the database
      * @param deleteMedia Whether to immediately delete the post’s media attachments
      *
      * @see <a href="https://docs.joinmastodon.org/methods/statuses/#delete">Delete a status</a>
      */
-    suspend fun deleteStatus(id: String, deleteMedia: Boolean): Status
+    suspend fun deleteStatus(id: String, deleteMedia: Boolean)
 
     /**
      * Translate the status content into some language
@@ -233,7 +234,7 @@ interface AuthorizedApi {
         sinceId: String?,
         minId: String?,
         limit: Int?
-    ): List<Status>
+    ): StatusPage
 
     /**
      * View public statuses
@@ -256,7 +257,7 @@ interface AuthorizedApi {
         sinceId: String?,
         minId: String?,
         limit: Int?,
-    ): List<Status>
+    ): StatusPage
 
     /**
      * View public statuses containing the given hashtag
@@ -281,7 +282,7 @@ interface AuthorizedApi {
         sinceId: String?,
         minId: String?,
         limit: Int?,
-    ): List<Status>
+    ): StatusPage
 
     /**
      * View statuses in the given list timeline
@@ -300,5 +301,5 @@ interface AuthorizedApi {
         sinceId: String?,
         minId: String?,
         limit: Int?
-    ): List<Status>
+    ): StatusPage
 }

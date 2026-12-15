@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.main.gateway
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
@@ -12,7 +13,7 @@ class StatusComponentApi(
     private val authorizedApi: AuthorizedApi,
 ) : StatusComponentGateways.Api {
 
-    override suspend fun delete(statusId: String, deleteMedia: Boolean): Status =
+    override suspend fun delete(statusId: String, deleteMedia: Boolean) =
         authorizedApi.deleteStatus(statusId, deleteMedia)
 
     override suspend fun translate(statusId: String, lang: String): Translation =
@@ -51,7 +52,7 @@ class StatusComponentApi(
     override suspend fun unmute(statusId: String): Status =
         authorizedApi.unmuteStatus(statusId)
 
-    override suspend fun homeTimeline(pagination: ParamsPagination): List<Status> =
+    override suspend fun homeTimeline(pagination: ParamsPagination): StatusPage =
         authorizedApi.getHomeTimeline(
             maxId = pagination.maxId,
             sinceId = pagination.sinceId,
@@ -59,7 +60,7 @@ class StatusComponentApi(
             limit = pagination.limit,
         )
 
-    override suspend fun publicTimeline(pagination: ParamsPagination, content: ParamsContent?): List<Status> =
+    override suspend fun publicTimeline(pagination: ParamsPagination, content: ParamsContent?): StatusPage =
         authorizedApi.getPublicTimeline(
             local = content?.local,
             remote = content?.remote,
@@ -70,7 +71,7 @@ class StatusComponentApi(
             limit = pagination.limit,
         )
 
-    override suspend fun hashTagTimeline(hashTag: String, pagination: ParamsPagination, content: ParamsContent?): List<Status> =
+    override suspend fun hashTagTimeline(hashTag: String, pagination: ParamsPagination, content: ParamsContent?): StatusPage =
         authorizedApi.getHashTagTimeline(
             hashTag = hashTag,
             local = content?.local,
@@ -82,7 +83,7 @@ class StatusComponentApi(
             limit = pagination.limit,
         )
 
-    override suspend fun listTimeline(listId: String, pagination: ParamsPagination): List<Status> =
+    override suspend fun listTimeline(listId: String, pagination: ParamsPagination): StatusPage =
         authorizedApi.getListTimeline(
             listId = listId,
             maxId = pagination.maxId,

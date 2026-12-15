@@ -4,23 +4,24 @@ import assertk.assertThat
 import assertk.assertions.doesNotContain
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
-import assertk.assertions.isNotEmpty
 import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.statuslist.Responses
 import com.sedsoftware.tackle.statuslist.domain.StatusListManager
-import com.sedsoftware.tackle.utils.generateUUID
 import com.sedsoftware.tackle.utils.test.StoreTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -31,8 +32,12 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
 
     private val timeline: Timeline = Timeline.Home
 
+    private val firstPage = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+    private val nextPage = firstPage.copy(maxId = "server-next")
+    private val items = List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") }
+
     private val api: StatusComponentGateways.Api = mock {
-        everySuspend { homeTimeline(any()) } returns List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") }
+        everySuspend { homeTimeline(firstPage) } returns StatusPage(items, nextPage.maxId)
     }
 
     private val manager: StatusListManager = StatusListManager(
@@ -60,7 +65,7 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         assertThat(store.state.hasMoreItems).isTrue()
         assertThat(store.state.initialProgressVisible).isFalse()
         assertThat(store.state.loadMoreProgressVisible).isFalse()
-        assertThat(store.state.lastLoadedItemId).isNotEmpty()
+        assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
     }
 
     @Test
@@ -76,7 +81,7 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
     @Test
     fun `empty timeline should show no items placeholder`() = runTest {
         // given
-        everySuspend { api.homeTimeline(any()) } returns emptyList()
+        everySuspend { api.homeTimeline(any()) } returns StatusPage(emptyList(), null)
         // when
         store.init()
         // then
@@ -89,10 +94,14 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
     fun `OnPullToRefreshCalled should refresh items list`() = runTest {
         // given
         store.init()
+        val refreshed = listOf(Responses.status.copy(id = "new"))
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(refreshed, "new-cursor")
         // when
         store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
         // then
-        assertThat(store.state.items.size).isEqualTo(StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        assertThat(store.state.items).isEqualTo(refreshed)
+        assertThat(store.state.nextMaxId).isEqualTo("new-cursor")
+        verifySuspend(exactly(2)) { api.homeTimeline(firstPage) }
     }
 
     @Test
@@ -107,44 +116,61 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
     }
 
     @Test
-    fun `OnLoadMoreRequested should append items list`() = runTest {
-        // given
+    fun `short page follows server cursor and appends only new statuses`() = runTest {
+        val first = items.first()
+        val second = items.last()
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(listOf(first), nextPage.maxId)
+        everySuspend { api.homeTimeline(nextPage) } returns StatusPage(listOf(first, second), "third-page")
         store.init()
-        val params = ParamsPagination(maxId = "24", limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE )
-        everySuspend { api.homeTimeline(params) } returns List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) {
-            Responses.status.copy(id = generateUUID())
-        }
-        // when
+
         store.accept(StatusListStore.Intent.OnLoadMoreRequested)
-        // then
-        assertThat(store.state.items.size).isEqualTo(StatusListStoreProvider.DEFAULT_PAGE_SIZE * 2)
-        assertThat(store.state.hasMoreItems).isTrue()
+
+        assertThat(store.state.items).isEqualTo(listOf(first, second))
+        assertThat(store.state.nextMaxId).isEqualTo("third-page")
+        verifySuspend(exactly(1)) { api.homeTimeline(nextPage) }
     }
 
     @Test
-    fun `OnLoadMoreRequested should set hasMoreItems to false on last page`() = runTest {
-        // given
+    fun `full page without next cursor stops loading`() = runTest {
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(items, null)
         store.init()
-        // when
+
         store.accept(StatusListStore.Intent.OnLoadMoreRequested)
-        // then
-        assertThat(store.state.hasMoreItems).isTrue()
-        // when
-        everySuspend { api.homeTimeline(any()) } returns List(5) { Responses.status.copy(id = "$it") }
-        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
-        // then
+
         assertThat(store.state.hasMoreItems).isFalse()
+        verifySuspend(exactly(1)) { api.homeTimeline(any()) }
     }
 
     @Test
-    fun `OnLoadMoreRequested should publish ErrorCaught label on failure`() = runTest {
-        // given
+    fun `repeated cursor stops further requests`() = runTest {
+        everySuspend { api.homeTimeline(nextPage) } returns StatusPage(items, nextPage.maxId)
         store.init()
-        everySuspend { api.homeTimeline(any()) } throws IllegalStateException("Test")
-        // when
+
         store.accept(StatusListStore.Intent.OnLoadMoreRequested)
-        // then
+        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+
+        assertThat(store.state.hasMoreItems).isFalse()
+        verifySuspend(exactly(2)) { api.homeTimeline(any()) }
+    }
+
+    @Test
+    fun `failed append preserves items and retries the same cursor`() = runTest {
+        store.init()
+        everySuspend { api.homeTimeline(nextPage) } throws IllegalStateException("Test")
+        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+
         assertThat(labels.count { it is StatusListStore.Label.ErrorCaught }).isEqualTo(1)
+        assertThat(store.state.items).isEqualTo(items)
+        assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
+        assertThat(store.state.loadMoreProgressVisible).isFalse()
+
+        val last = Responses.status.copy(id = "last")
+        everySuspend { api.homeTimeline(nextPage) } returns StatusPage(listOf(last), null)
+        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+
+        verifySuspend(exactly(2)) { api.homeTimeline(nextPage) }
+        assertThat(store.state.items).isEqualTo(items + last)
+        assertThat(store.state.hasMoreItems).isFalse()
     }
 
     @Test

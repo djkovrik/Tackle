@@ -28,8 +28,6 @@ internal object ScheduledStatusMapper {
             visibility = StatusVisibility.entries.firstOrNull { it.name.lowercase() == from.visibility } ?: StatusVisibility.UNKNOWN,
             inReplyToId = from.inReplyToId,
             language = from.language,
-            applicationId = from.applicationId,
             idempotency = from.idempotency,
-            withRateLimit = from.withRateLimit,
         )
 }

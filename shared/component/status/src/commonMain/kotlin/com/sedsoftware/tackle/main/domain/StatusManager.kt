@@ -11,9 +11,8 @@ internal class StatusManager(
     private val api: StatusComponentGateways.Api,
     private val tools: StatusComponentGateways.Tools,
 ) {
-    suspend fun delete(statusId: String, deleteMedia: Boolean): Result<Boolean> = runCatching {
-        val response = api.delete(statusId, deleteMedia)
-        return@runCatching response.id == statusId
+    suspend fun delete(statusId: String, deleteMedia: Boolean): Result<Unit> = runCatching {
+        api.delete(statusId, deleteMedia)
     }
 
     suspend fun translate(statusId: String): Result<Translation> = runCatching {

@@ -22,7 +22,7 @@ import kotlin.test.Test
 class StatusManagerTest {
 
     private val api: StatusComponentGateways.Api = mock {
-        everySuspend { delete(any(), any()) } returns Responses.status
+        everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any()) } returns Responses.translation
         everySuspend { vote(any(), any()) } returns Responses.poll
         everySuspend { favourite(any()) } returns Responses.status.copy(favourited = true)
@@ -48,7 +48,7 @@ class StatusManagerTest {
         // given
         val testStatusId = "123"
         // when
-        manager.delete(testStatusId, false)
+        manager.delete(testStatusId, false).getOrThrow()
         // then
         verifySuspend { api.delete(testStatusId, false) }
     }

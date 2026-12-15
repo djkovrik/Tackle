@@ -8,8 +8,6 @@ data class PreviewCard(
     val description: String,
     val type: PreviewCardType,
     val authors: List<PreviewCardAuthor>,
-    val authorName: String,
-    val authorUrl: String,
     val providerName: String,
     val providerUrl: String,
     val html: String,
@@ -18,4 +16,7 @@ data class PreviewCard(
     val image: String,
     val embedUrl: String,
     val blurhash: String,
-)
+) {
+    val authorName: String
+        get() = authors.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
+}

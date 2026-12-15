@@ -1,0 +1,110 @@
+package com.sedsoftware.tackle.network.internal
+
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
+import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sun.net.httpserver.HttpServer
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import java.io.File
+import java.net.HttpURLConnection.HTTP_OK
+import java.net.InetSocketAddress
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.test.Test
+
+class TimelineApiTest {
+
+    @Test
+    fun homeTimelineShouldReuseOnlyTheNextCursorOnTheAuthenticatedInstance() = runTest {
+        checkPagination("home") { maxId ->
+            getHomeTimeline(maxId = maxId, sinceId = null, minId = null, limit = 2)
+        }
+    }
+
+    @Test
+    fun publicTimelineShouldKeepLocalAndRemoteFiltersOnTheirRespectivePages() = runTest {
+        checkPagination("public", listOf("local=true", "only_media=false")) { maxId ->
+            getPublicTimeline(local = true, remote = null, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
+        }
+        checkPagination("public", listOf("remote=true", "only_media=false")) { maxId ->
+            getPublicTimeline(local = null, remote = true, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
+        }
+    }
+
+    @Test
+    fun hashtagTimelineShouldKeepTheTagWithoutItsHashOnBothPages() = runTest {
+        checkPagination("tag/новости") { maxId ->
+            getHashTagTimeline(
+                hashTag = "#новости",
+                local = null,
+                remote = null,
+                onlyMedia = null,
+                maxId = maxId,
+                sinceId = null,
+                minId = null,
+                limit = 2,
+            )
+        }
+    }
+
+    @Test
+    fun listTimelineShouldKeepTheListIdOnBothPages() = runTest {
+        checkPagination("list/42") { maxId ->
+            getListTimeline(listId = "42", maxId = maxId, sinceId = null, minId = null, limit = 2)
+        }
+    }
+
+    private suspend fun checkPagination(
+        timeline: String,
+        filters: List<String> = emptyList(),
+        load: suspend TackleAuthorizedApi.(String?) -> StatusPage,
+    ) {
+        val fixture = File("src/commonTest/resources/responses/api_v1_timelines_home.json").readText()
+        val statuses = Json.parseToJsonElement(fixture).jsonArray
+        val previous = "<https://other.example/home?min_id=123>; rel=\"prev\""
+        val next = "<https://other.example/home?limit=1&max_id=00%37>; rel=\"next\""
+        val requests = ConcurrentLinkedQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val auth = exchange.requestHeaders.getFirst("Authorization")
+            val query = exchange.requestURI.query.split('&').sorted()
+            requests.add("${exchange.requestMethod} ${exchange.requestURI.path} $auth $query")
+            val first = requests.size == 1
+            exchange.responseHeaders.set("Link", if (first) "$previous, $next" else previous)
+            exchange.responseHeaders.set("Content-Type", "application/json")
+            val bytes = "[${statuses[if (first) 0 else 1]}]".encodeToByteArray()
+            exchange.sendResponseHeaders(HTTP_OK, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val api = TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" })
+            val first = api.load(null)
+            assertThat(first.items.single().id).isEqualTo("114675588373872069")
+            assertThat(first.nextMaxId).isEqualTo("007")
+
+            val second = api.load(first.nextMaxId)
+            assertThat(second.items.single().id).isEqualTo("114661298611318729")
+            assertThat(second.nextMaxId).isNull()
+            val prefix = "GET /api/v1/timelines/$timeline Bearer token"
+            val query = filters + "limit=2"
+            assertThat(requests.toList()).isEqualTo(
+                listOf("$prefix ${query.sorted()}", "$prefix ${(query + "max_id=007").sorted()}")
+            )
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun cursorShouldRequireAValidNextLinkAndSupportSeparateHeaders() {
+        assertThat(headersOf().nextMaxId()).isNull()
+        assertThat(headersOf("Link", "broken; rel=next").nextMaxId()).isNull()
+        assertThat(headersOf("Link", "<https://example.org/?max_id=>; rel=next").nextMaxId()).isNull()
+        val links = listOf("<https://example.org/?max_id=1>; rel=prev", "<https://example.org/?max_id=a%2Fb>; rel=next")
+        assertThat(headersOf("Link" to links).nextMaxId()).isEqualTo("a/b")
+    }
+}

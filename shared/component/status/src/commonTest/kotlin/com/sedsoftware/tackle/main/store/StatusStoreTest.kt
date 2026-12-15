@@ -36,7 +36,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     private val testStatus: Status = Responses.status
 
     private val api: StatusComponentGateways.Api = mock {
-        everySuspend { delete(any(), any()) } returns testStatus
+        everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any()) } returns Responses.translation
         everySuspend { vote(any(), any()) } returns Responses.poll.copy(voted = true)
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
@@ -108,6 +108,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnDeleteClicked)
         // then
         assertThat(labels.count { it is StatusStore.Label.ErrorCaught }).isEqualTo(1)
+        assertThat(labels.count { it is StatusStore.Label.StatusDeleted }).isEqualTo(0)
     }
 
     @Test

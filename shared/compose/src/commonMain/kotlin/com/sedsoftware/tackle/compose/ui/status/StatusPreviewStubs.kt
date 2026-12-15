@@ -272,8 +272,6 @@ internal object StatusPreviewStubs {
                     account = null,
                 )
             ),
-            authorName = "Tom Fenske Photography",
-            authorUrl = "https://www.flickr.com/photos/tomfenskephotography/",
             providerName = "Flickr",
             providerUrl = "https://www.flickr.com/",
             html = "",
@@ -297,8 +295,6 @@ internal object StatusPreviewStubs {
                     account = null,
                 )
             ),
-            authorName = "YOGSCAST Lewis & Simon",
-            authorUrl = "https://www.youtube.com/user/BlueXephos",
             providerName = "YouTube",
             providerUrl = "https://www.youtube.com/",
             html = "",
@@ -323,8 +319,6 @@ internal object StatusPreviewStubs {
                     account = null,
                 )
             ),
-            authorName = "NBC News",
-            authorUrl = "",
             providerName = "NBC News",
             providerUrl = "",
             html = "",

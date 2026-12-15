@@ -4,10 +4,11 @@ package com.sedsoftware.tackle.statuslist.integration
 
 import assertk.assertThat
 import assertk.assertions.contains
-import assertk.assertions.doesNotContain
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotEqualTo
+import assertk.assertions.isNotNull
+import assertk.assertions.isNull
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.items.ChildItems
@@ -15,6 +16,8 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
@@ -24,6 +27,7 @@ import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.store.StatusListStoreProvider
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -40,13 +44,13 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
 
     private val testUserId: String = "testUserId"
     private val timeline: Timeline = Timeline.Home
-    private val itemIndexToDelete: Int = 1
 
     private val api: StatusComponentGateways.Api = mock {
-        everySuspend { homeTimeline(any()) } returns
-                List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") }
-        everySuspend { delete(any(), any()) } returns
-                List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") }[itemIndexToDelete]
+        everySuspend { homeTimeline(any()) } returns StatusPage(
+            items = List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") },
+            nextMaxId = "server-next",
+        )
+        everySuspend { delete(any(), any()) } returns Unit
     }
 
     private val settings: StatusComponentGateways.Settings = mock {
@@ -98,28 +102,57 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun `refreshing the same empty page enables another load after failure`() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val next = first.copy(maxId = "more")
+        everySuspend { api.homeTimeline(first) } returns StatusPage(emptyList(), next.maxId)
+        everySuspend { api.homeTimeline(next) } throws IllegalStateException("Unavailable")
+        component.onPullToRefresh()
+        val key = requireNotNull(activeModel.loadMoreKey)
+        assertThat(activeModel.lastItemId).isNull()
+
+        component.onLoadMoreRequest()
+        assertThat(activeModel.loadMoreKey).isEqualTo(key)
+
+        component.onPullToRefresh()
+        assertThat(requireNotNull(activeModel.loadMoreKey)).isNotEqualTo(key)
+        everySuspend { api.homeTimeline(next) } returns StatusPage(listOf(Responses.status), null)
+        component.onLoadMoreRequest()
+        assertThat(activeComponents.items.single()).isEqualTo(Responses.status)
+        assertThat(activeModel.loadMoreKey).isNull()
+    }
+
+    @Test
     fun `onLoadMoreRequest should call for loading more components`() = runTest {
         // given
+        assertThat(activeModel.loadMoreKey).isNotNull()
+        assertThat(activeModel.lastItemId).isEqualTo(activeComponents.items.last().id)
         verifySuspend(exactly(1)) { api.homeTimeline(any()) }
         resetAnswers(api)
-        everySuspend { api.homeTimeline(any()) } returns List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it $it") }
+        val pagination = ParamsPagination(maxId = "server-next", limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        everySuspend { api.homeTimeline(pagination) } returns StatusPage(
+            items = List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it $it") },
+            nextMaxId = null,
+        )
         // when
         component.onLoadMoreRequest()
         // then
-        verifySuspend(exactly(1)) { api.homeTimeline(any()) }
+        verifySuspend(exactly(1)) { api.homeTimeline(pagination) }
+        assertThat(activeModel.loadMoreKey).isNull()
+        assertThat(activeModel.lastItemId).isEqualTo(activeComponents.items.last().id)
         assertThat(activeComponents.items.size).isEqualTo(StatusListStoreProvider.DEFAULT_PAGE_SIZE * 2)
     }
 
     @Test
-    fun `status deletion should refresh active model`() = runTest {
-        // given
-        assertThat(activeComponents.items.size).isEqualTo(StatusListStoreProvider.DEFAULT_PAGE_SIZE)
-        val statusToDelete = activeComponents.items.first()
-        val componentToDelete = activeComponents.activeItems[statusToDelete]?.first
-        // when
-        componentToDelete?.onMenuActionClick(StatusContextAction.DELETE)
-        // then
-        assertThat(activeComponents.items).doesNotContain(componentToDelete)
+    fun `deleting a status from its menu removes only that row`() = runTest {
+        val original = activeComponents.items
+        val selected = original[1]
+        every { settings.ownUserId } returns selected.account.id
+
+        component.items[selected].onMenuActionClick(StatusContextAction.DELETE)
+
+        verifySuspend(exactly(1)) { api.delete(selected.id, true) }
+        assertThat(activeComponents.items.map { it.id }).isEqualTo(original.map { it.id } - selected.id)
     }
 
     @Test

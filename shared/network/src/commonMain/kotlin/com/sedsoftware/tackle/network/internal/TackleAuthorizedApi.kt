@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.network.mapper.AccountMapper
 import com.sedsoftware.tackle.network.mapper.MediaAttachmentMapper
@@ -165,8 +166,8 @@ internal class TackleAuthorizedApi(
                     bundle.following?.let { append("following", "$it") }
                     bundle.accountId?.let { append("account_id", it) }
                     bundle.excludeUnreviewed?.let { append("exclude_unreviewed", "$it") }
-                    bundle.minId?.let { append("minId", it) }
-                    bundle.maxId?.let { append("maxId", it) }
+                    bundle.minId?.let { append("min_id", it) }
+                    bundle.maxId?.let { append("max_id", it) }
                     bundle.limit?.let { append("limit", "$it") }
                     bundle.offset?.let { append("offset", "$it") }
                 }
@@ -250,12 +251,12 @@ internal class TackleAuthorizedApi(
             )
         }
 
-    override suspend fun deleteStatus(id: String, deleteMedia: Boolean): Status =
-        doRequest<StatusResponse, Status>(
+    override suspend fun deleteStatus(id: String, deleteMedia: Boolean) =
+        executeRequest(
             requestUrl = "$instanceUrl/api/v1/statuses",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
-            responseMapper = StatusMapper::map,
+            responseMapper = { Unit },
         ) {
             url {
                 appendPathSegments(id)
@@ -376,12 +377,12 @@ internal class TackleAuthorizedApi(
         sinceId: String?,
         minId: String?,
         limit: Int?,
-    ): List<Status> =
-        doRequest<List<StatusResponse>, List<Status>>(
+    ): StatusPage =
+        doRequestWithHeaders<List<StatusResponse>, StatusPage>(
             requestUrl = "$instanceUrl/api/v1/timelines/home",
             requestMethod = HttpMethod.Get,
             authenticated = true,
-            responseMapper = StatusListMapper::map,
+            responseMapper = ::mapStatusPage,
         ) {
             url {
                 with(parameters) {
@@ -401,12 +402,12 @@ internal class TackleAuthorizedApi(
         sinceId: String?,
         minId: String?,
         limit: Int?,
-    ): List<Status> =
-        doRequest<List<StatusResponse>, List<Status>>(
+    ): StatusPage =
+        doRequestWithHeaders<List<StatusResponse>, StatusPage>(
             requestUrl = "$instanceUrl/api/v1/timelines/public",
             requestMethod = HttpMethod.Get,
             authenticated = true,
-            responseMapper = StatusListMapper::map,
+            responseMapper = ::mapStatusPage,
         ) {
             url {
                 with(parameters) {
@@ -430,12 +431,12 @@ internal class TackleAuthorizedApi(
         sinceId: String?,
         minId: String?,
         limit: Int?,
-    ): List<Status> =
-        doRequest<List<StatusResponse>, List<Status>>(
+    ): StatusPage =
+        doRequestWithHeaders<List<StatusResponse>, StatusPage>(
             requestUrl = "$instanceUrl/api/v1/timelines/tag",
             requestMethod = HttpMethod.Get,
             authenticated = true,
-            responseMapper = StatusListMapper::map,
+            responseMapper = ::mapStatusPage,
         ) {
             url {
                 val hashtag = hashTag.trimStart('#')
@@ -459,12 +460,12 @@ internal class TackleAuthorizedApi(
         sinceId: String?,
         minId: String?,
         limit: Int?,
-    ): List<Status> =
-        doRequest<List<StatusResponse>, List<Status>>(
+    ): StatusPage =
+        doRequestWithHeaders<List<StatusResponse>, StatusPage>(
             requestUrl = "$instanceUrl/api/v1/timelines/list",
             requestMethod = HttpMethod.Get,
             authenticated = true,
-            responseMapper = StatusListMapper::map,
+            responseMapper = ::mapStatusPage,
         ) {
             url {
                 appendPathSegments(listId)
@@ -477,6 +478,9 @@ internal class TackleAuthorizedApi(
                 }
             }
         }
+
+    private fun mapStatusPage(statuses: List<StatusResponse>, headers: Headers): StatusPage =
+        StatusPage(items = StatusListMapper.map(statuses), nextMaxId = headers.nextMaxId())
 
     private companion object {
         const val PROGRESS_STEP = 0.05f

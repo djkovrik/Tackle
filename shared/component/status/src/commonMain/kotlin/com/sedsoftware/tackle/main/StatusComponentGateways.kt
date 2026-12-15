@@ -5,12 +5,13 @@ import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.Translation
 
 interface StatusComponentGateways {
     @Suppress("TooManyFunctions")
     interface Api {
-        suspend fun delete(statusId: String, deleteMedia: Boolean): Status
+        suspend fun delete(statusId: String, deleteMedia: Boolean)
         suspend fun translate(statusId: String, lang: String): Translation
         suspend fun vote(pollId: String, choices: List<Int>): Poll
         suspend fun favourite(statusId: String): Status
@@ -23,10 +24,10 @@ interface StatusComponentGateways {
         suspend fun unpin(statusId: String): Status
         suspend fun mute(statusId: String): Status
         suspend fun unmute(statusId: String): Status
-        suspend fun homeTimeline(pagination: ParamsPagination): List<Status>
-        suspend fun publicTimeline(pagination: ParamsPagination, content: ParamsContent?): List<Status>
-        suspend fun hashTagTimeline(hashTag: String, pagination: ParamsPagination, content: ParamsContent?): List<Status>
-        suspend fun listTimeline(listId: String, pagination: ParamsPagination): List<Status>
+        suspend fun homeTimeline(pagination: ParamsPagination): StatusPage
+        suspend fun publicTimeline(pagination: ParamsPagination, content: ParamsContent?): StatusPage
+        suspend fun hashTagTimeline(hashTag: String, pagination: ParamsPagination, content: ParamsContent?): StatusPage
+        suspend fun listTimeline(listId: String, pagination: ParamsPagination): StatusPage
     }
 
     interface Settings {

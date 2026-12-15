@@ -19,6 +19,10 @@ sealed class TackleException(
         val description: String?,
         val code: Int?,
         message: String?,
+        /** Retry-After on HTTP 429, in seconds or as an HTTP date. */
+        val retryAfter: String? = null,
+        /** X-RateLimit-Reset on HTTP 429, as supplied by the instance. */
+        val rateLimitReset: String? = null,
     ) : TackleException(
         message = message,
         action = if (code == HTTP_CODE_UNAUTHORIZED) {
