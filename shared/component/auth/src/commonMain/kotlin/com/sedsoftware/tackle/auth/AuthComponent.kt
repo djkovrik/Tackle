@@ -11,6 +11,7 @@ interface AuthComponent : BackHandlerOwner {
     fun onTextInput(text: String)
     fun onRetryButtonClick()
     fun onAuthenticateClick()
+    fun onCancelAuthClick()
     fun onShowLearnMore()
     fun onHideLearnMore()
     fun onJoinMastodonClick()

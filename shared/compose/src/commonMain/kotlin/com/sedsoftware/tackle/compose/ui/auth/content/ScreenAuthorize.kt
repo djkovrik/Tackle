@@ -1,15 +1,13 @@
 package com.sedsoftware.tackle.compose.ui.auth.content
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,8 +17,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,14 +43,15 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.app_label
+import tackle.shared.compose.generated.resources.auth_cancel
+import tackle.shared.compose.generated.resources.auth_existing_account
 import tackle.shared.compose.generated.resources.auth_learn_more
 import tackle.shared.compose.generated.resources.auth_logo
 import tackle.shared.compose.generated.resources.auth_server_address
 import tackle.shared.compose.generated.resources.auth_server_address_wrong
 import tackle.shared.compose.generated.resources.auth_server_info_fetch
 import tackle.shared.compose.generated.resources.auth_server_recommended
-import tackle.shared.compose.generated.resources.common_continue
-import tackle.shared.compose.generated.resources.common_redirecting
+import tackle.shared.compose.generated.resources.auth_waiting
 import tackle.shared.compose.generated.resources.default_server
 
 @Composable
@@ -60,6 +61,7 @@ internal fun ScreenAuthorize(
     onTextInput: (String) -> Unit = {},
     onLearnMoreClick: () -> Unit = {},
     onAuthenticateClick: () -> Unit = {},
+    onCancelAuthClick: () -> Unit = {},
 ) {
     val focusManager: FocusManager = LocalFocusManager.current
     val keyboardController: SoftwareKeyboardController? = LocalSoftwareKeyboardController.current
@@ -90,13 +92,12 @@ internal fun ScreenAuthorize(
             )
         }
 
-        Column(
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(weight = 0.5f)
-        ) {
+        if (model.isOauthFlowActive) {
+            AwaitingSignIn(model.textInput, onCancelAuthClick, Modifier.weight(weight = 0.5f))
+            return@Column
+        }
+
+        ScrollableAuthForm(modifier = Modifier.weight(weight = 0.5f)) {
             Column(modifier = Modifier.width(width = inputAndInfoWidth)) {
                 TackleTextField(
                     value = model.textInput,
@@ -180,26 +181,47 @@ internal fun ScreenAuthorize(
 
             Spacer(modifier = Modifier.weight(weight = 1f))
 
-            AnimatedVisibility(
-                visible = model.isOauthFlowActive,
-                enter = fadeIn() + slideInVertically { it },
-                exit = fadeOut() + slideOutVertically { it },
-            ) {
-                LoadingDotsText(
-                    text = stringResource(resource = Res.string.common_redirecting),
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-
             TackleButton(
-                text = stringResource(resource = Res.string.common_continue),
-                enabled = model.isServerInfoLoaded && !model.isOauthFlowActive,
+                text = stringResource(resource = Res.string.auth_existing_account),
+                enabled = model.isServerInfoLoaded,
                 onClick = onAuthenticateClick,
                 modifier = Modifier
                     .padding(all = 16.dp)
                     .navigationBarsPadding(),
             )
         }
+    }
+}
+
+@Composable
+private fun ScrollableAuthForm(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(top = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun AwaitingSignIn(domain: String, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.auth_waiting),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Text(text = domain, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+        TackleButton(text = stringResource(Res.string.auth_cancel), onClick = onCancel)
     }
 }
 

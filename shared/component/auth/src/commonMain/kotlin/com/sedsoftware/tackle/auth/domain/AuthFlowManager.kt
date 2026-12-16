@@ -7,8 +7,11 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.Application
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.utils.extension.isUnauthorized
 import com.sedsoftware.tackle.utils.extension.toNormalizedUrl
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val INSTANCE_REFRESH_TIMEOUT_MS = 2_000L
@@ -27,6 +30,8 @@ internal class AuthFlowManager(
         val response = api.getServerInfo(url)
         database.cacheInstanceInfo(response)
         return@runCatching response
+    }.onFailure {
+        if (it is CancellationException) throw it
     }
 
     suspend fun verifyCredentials(refreshInstance: Boolean = true): Result<Boolean> = runCatching {
@@ -35,14 +40,19 @@ internal class AuthFlowManager(
         }
 
         val response: Account = api.verifyCredentials()
+        if (response.id.isBlank() || response.acct.isBlank()) {
+            clearCredentials()
+            return@runCatching false
+        }
 
         settings.ownAvatar = response.avatarStatic
         settings.ownUsername = response.acct
         settings.ownId = response.id
 
-        return@runCatching response.acct.isNotEmpty()
+        return@runCatching true
     }.onFailure {
         if (it is CancellationException) throw it
+        if (it.isUnauthorized) clearCredentials()
     }.onSuccess { valid ->
         if (valid && refreshInstance) refreshCachedInstance()
     }
@@ -62,11 +72,19 @@ internal class AuthFlowManager(
         }
     }
 
+    suspend fun authenticate(domain: String): Result<Boolean> =
+        createApp(domain).fold(
+            onSuccess = { startAuthFlow(it) },
+            onFailure = { Result.failure(it) },
+        )
+
     suspend fun createApp(domain: String): Result<ObtainedCredentials> = runCatching {
+        clearCredentials()
         settings.domainNormalized = domain.toNormalizedUrl()
         settings.domainShort = domain
 
         val response: Application = api.createApp(clientAppData)
+        currentCoroutineContext().ensureActive()
 
         settings.clientId = response.clientId
         settings.clientSecret = response.clientSecret
@@ -75,6 +93,8 @@ internal class AuthFlowManager(
             clientId = response.clientId,
             clientSecret = response.clientSecret,
         )
+    }.onFailure {
+        if (it is CancellationException) throw it
     }
 
     suspend fun startAuthFlow(credentials: ObtainedCredentials): Result<Boolean> = runCatching {
@@ -85,8 +105,25 @@ internal class AuthFlowManager(
             scopes = clientAppData.scopes,
         )
 
+        currentCoroutineContext().ensureActive()
+        if (accessToken.isBlank()) {
+            clearCredentials()
+            return@runCatching false
+        }
         settings.token = accessToken
-        return@runCatching accessToken.isNotEmpty()
+        true
+    }.onFailure {
+        clearCredentials()
+        if (it is CancellationException) throw it
+    }
+
+    fun clearCredentials() {
+        settings.token = ""
+        settings.clientId = ""
+        settings.clientSecret = ""
+        settings.ownId = ""
+        settings.ownUsername = ""
+        settings.ownAvatar = ""
     }
 
     fun getTextInputEndDelay(): Long = tools.getTextInputEndDelay()

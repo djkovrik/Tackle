@@ -92,7 +92,7 @@ class MainComponentDefault internal constructor(
         profileTabComponent = { childContext, componentOutput ->
             ProfileTabComponentDefault(
                 componentContext = childContext,
-                storeFactory = storeFactory,
+                accountLabel = "@${settings.ownUsername}@${settings.domainShort}",
                 output = componentOutput,
             )
         },

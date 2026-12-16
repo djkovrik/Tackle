@@ -2,15 +2,19 @@ package com.sedsoftware.tackle.main.integration
 
 import assertk.assertThat
 import assertk.assertions.hasClass
+import assertk.assertions.isEqualTo
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.model.MainScreenTab
 import com.sedsoftware.tackle.utils.test.ComponentTest
+import dev.mokkery.answering.returns
+import dev.mokkery.every
 import dev.mokkery.mock
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -77,12 +81,17 @@ class MainComponentTest : ComponentTest<MainComponent>() {
     }
 
     @Test
-    fun `click to PROFILE tab should switch to TabEditor`() {
+    fun `profile shows the current account and forwards confirmed logout`() {
         // given
         // when
+        every { settings.ownUsername } returns "alex"
+        every { settings.domainShort } returns "social.example"
         component.onTabClick(MainScreenTab.PROFILE)
         // then
-        assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.ProfileTab::class)
+        val profile = (component.childStack.active.instance as MainComponent.Child.ProfileTab).component
+        assertThat(profile.accountLabel).isEqualTo("@alex@social.example")
+        profile.onLogoutClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.ProfileTab.LogoutRequested)
     }
 
     override fun createComponent(): MainComponent =
@@ -93,6 +102,6 @@ class MainComponentTest : ComponentTest<MainComponent>() {
             settings = settings,
             platformTools = platformTools,
             dispatchers = testDispatchers,
-            mainOutput = {}
+            mainOutput = { componentOutput.add(it) }
         )
 }

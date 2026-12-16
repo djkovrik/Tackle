@@ -66,6 +66,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.ktor.client.desktop)
         }
+        getByName("desktopTest").dependencies {
+            implementation(libs.test.kotlin)
+        }
         iosMain.dependencies {
             implementation(libs.ktor.client.ios)
         }
@@ -112,6 +115,7 @@ compose.desktop {
         mainClass = "MainKt"
 
         nativeDistributions {
+            modules("jdk.httpserver")
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.sedsoftware.tackle"
             packageVersion = "1.0.0"

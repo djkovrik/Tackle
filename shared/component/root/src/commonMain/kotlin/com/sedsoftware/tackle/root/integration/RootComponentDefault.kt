@@ -13,8 +13,9 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.router.stack.pushToFront
-import com.arkivanov.decompose.router.stack.replaceCurrent
+import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.sedsoftware.tackle.auth.AuthComponent
@@ -55,14 +56,17 @@ import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentTools
 import com.sedsoftware.tackle.root.gateway.media.ViewMediaComponentApi
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 class RootComponentDefault internal constructor(
     componentContext: ComponentContext,
     dispatchers: TackleDispatchers,
+    private val session: SessionManager,
     private val authComponent: (ComponentContext, (ComponentOutput) -> Unit) -> AuthComponent,
     private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> MainComponent,
     private val editorComponent: (ComponentContext, (ComponentOutput) -> Unit) -> EditorComponent,
@@ -83,6 +87,7 @@ class RootComponentDefault internal constructor(
     ) : this(
         componentContext = componentContext,
         dispatchers = dispatchers,
+        session = SessionManager(settings, oauthApi),
         authComponent = { childContext, output ->
             AuthComponentDefault(
                 componentContext = childContext,
@@ -157,17 +162,6 @@ class RootComponentDefault internal constructor(
 
     private val alternateTextSlotNavigation: SlotNavigation<AlternateTextConfig> = SlotNavigation<AlternateTextConfig>()
 
-    private val stack: Value<ChildStack<Config, Child>> =
-        childStack(
-            source = childNavigation,
-            serializer = Config.serializer(),
-            initialConfiguration = Config.Auth,
-            handleBackButton = true,
-            childFactory = ::createChild,
-        )
-
-    override val childStack: Value<ChildStack<*, Child>> = stack
-
     override val alternateTextDialog: Value<ChildSlot<*, AlternateTextComponent>> =
         childSlot(
             source = alternateTextSlotNavigation,
@@ -182,8 +176,19 @@ class RootComponentDefault internal constructor(
         }
     private val exceptionHandler: TackleExceptionHandler =
         TackleExceptionHandler(
-            logoutAction = { childNavigation.replaceCurrent(Config.Auth) }
+            logoutAction = { signOut(revoke = false) }
         )
+
+    private val stack: Value<ChildStack<Config, Child>> =
+        childStack(
+            source = childNavigation,
+            serializer = Config.serializer(),
+            initialConfiguration = Config.Auth,
+            handleBackButton = true,
+            childFactory = ::createChild,
+        )
+
+    override val childStack: Value<ChildStack<*, Child>> = stack
 
     override val errorMessages: Flow<TackleException>
         get() = exceptionHandler.messaging
@@ -192,32 +197,55 @@ class RootComponentDefault internal constructor(
         childNavigation.pop()
     }
 
-    private fun createChild(config: Config, componentContext: ComponentContext): Child =
-        when (config) {
+    private fun createChild(config: Config, componentContext: ComponentContext): Child {
+        val output: (ComponentOutput) -> Unit = {
+            if (componentContext.lifecycle.state != Lifecycle.State.DESTROYED) onChildOutput(it)
+        }
+        return when (config) {
             is Config.Auth ->
-                Child.Auth(authComponent(componentContext, ::onChildOutput))
+                Child.Auth(authComponent(componentContext, output))
 
             is Config.Main ->
-                Child.Main(mainComponent(componentContext, ::onChildOutput))
+                Child.Main(mainComponent(componentContext, output))
 
             is Config.Editor ->
-                Child.Editor(editorComponent(componentContext, ::onChildOutput))
+                Child.Editor(editorComponent(componentContext, output))
 
             is Config.ViewImage ->
-                Child.ViewImage(mediaComponent(componentContext, config.attachments, config.index, childNavigation::pop, ::onChildOutput))
+                Child.ViewImage(mediaComponent(componentContext, config.attachments, config.index, childNavigation::pop, output))
 
             is Config.ViewVideo ->
-                Child.ViewVideo(mediaComponent(componentContext, listOf(config.attachment), 0, childNavigation::pop, ::onChildOutput))
+                Child.ViewVideo(mediaComponent(componentContext, listOf(config.attachment), 0, childNavigation::pop, output))
 
             is Config.ViewHashTagTimeline ->
-                Child.ViewHashTagTimeline(timelineComponent(componentContext, config.hashTag, ::onBack, ::onChildOutput))
+                Child.ViewHashTagTimeline(timelineComponent(componentContext, config.hashTag, ::onBack, output))
         }
+    }
+
+    private fun signOut(revoke: Boolean) {
+        val revokeToken = session.clear(revoke)
+        alternateTextSlotNavigation.dismiss()
+        childNavigation.replaceAll(Config.Auth)
+        if (revokeToken != null) {
+            scope.launch {
+                try {
+                    revokeToken()
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    exceptionHandler.consume(TackleException.TokenRevocationFailed, scope)
+                }
+            }
+        }
+    }
 
     private fun onChildOutput(output: ComponentOutput) {
         when (output) {
             is ComponentOutput.Auth.AuthFlowCompleted -> {
-                childNavigation.replaceCurrent(Config.Main)
+                childNavigation.replaceAll(Config.Main)
             }
+
+            is ComponentOutput.ProfileTab.LogoutRequested -> signOut(revoke = true)
 
             is ComponentOutput.HomeTab.EditorRequested -> {
                 childNavigation.pushNew(Config.Editor)

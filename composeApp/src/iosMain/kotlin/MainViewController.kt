@@ -10,6 +10,7 @@ import com.github.panpf.sketch.fetch.KtorHttpUriFetcher
 import com.github.panpf.sketch.fetch.internal.KtorHttpUriFetcherProvider
 import com.github.panpf.sketch.http.KtorStack
 import com.sedsoftware.tackle.DefaultDispatchers
+import com.sedsoftware.tackle.IosAuthFlowFactory
 import com.sedsoftware.tackle.PlatformToolsFactory
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
@@ -18,7 +19,6 @@ import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.RootComponentFactory
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.ktor.client.HttpClient
-import org.publicvalue.multiplatform.oidc.appsupport.IosCodeAuthFlowFactory
 import platform.UIKit.UIViewController
 
 private val lifecycle: LifecycleRegistry = LifecycleRegistry()
@@ -26,7 +26,7 @@ private val dialogSettings: FileKitDialogSettings = createDialogSettings()
 private val root: RootComponent = RootComponentFactory(
     componentContext = DefaultComponentContext(lifecycle),
     platformTools = PlatformToolsFactory(),
-    authFlowFactory = IosCodeAuthFlowFactory(),
+    authFlowFactory = IosAuthFlowFactory,
     dispatchers = DefaultDispatchers,
 )
 

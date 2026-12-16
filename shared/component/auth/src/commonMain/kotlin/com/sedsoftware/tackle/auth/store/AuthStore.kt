@@ -14,6 +14,7 @@ internal interface AuthStore : Store<Intent, State, Label> {
         data class OnTextInput(val text: String) : Intent
         data object OnRetryButtonClicked : Intent
         data object OnAuthenticateButtonClicked : Intent
+        data object OnCancelAuthClicked : Intent
         data class ShowLearnMore(val show: Boolean) : Intent
     }
 
