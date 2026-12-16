@@ -11,6 +11,7 @@ interface AuthComponent : BackHandlerOwner {
     fun onTextInput(text: String)
     fun onRetryButtonClick()
     fun onAuthenticateClick()
+    fun onRegisterClick()
     fun onCancelAuthClick()
     fun onShowLearnMore()
     fun onHideLearnMore()
@@ -27,5 +28,10 @@ interface AuthComponent : BackHandlerOwner {
         val isOauthFlowActive: Boolean,
         val isLearnMoreVisible: Boolean,
         val credentialsState: CredentialsState,
+        val registrationsOpen: Boolean? = null,
+        val hasInvitation: Boolean = false,
+        val approvalRequired: Boolean = false,
+        val registrationStarted: Boolean = false,
+        val registrationActive: Boolean = false,
     )
 }

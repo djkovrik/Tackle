@@ -38,7 +38,7 @@
     <string name="common_time_years">y</string>
 
     <!-- Auth component -->
-    <string name="auth_server_address">Server address</string>
+    <string name="auth_server_address">Server address or invite link</string>
     <string name="auth_server_address_wrong">Incorrect address</string>
     <string name="auth_server_recommended">Recommended</string>
     <string name="auth_learn_more">Learn more</string>
@@ -60,6 +60,14 @@
     <string name="profile_logout_details">Tackle will sign you out here even if the server can’t revoke access.</string>
     <string name="profile_revocation_failed">Logged out here. Revocation unconfirmed. Check authorized apps on your server.</string>
     <string name="auth_existing_account">Sign in with an existing account</string>
+    <string name="auth_registration_closed">Registration is closed on this server. Paste an invite link above or choose another server.</string>
+    <string name="auth_register">Create an account</string>
+    <string name="auth_register_invite">Join with invite link</string>
+    <string name="auth_register_retry">Reopen registration</string>
+    <string name="auth_registration_approval">The server team reviews new accounts before you can sign in.</string>
+    <string name="auth_registration_pending">If you signed up, check your email and wait for any required approval. Then sign in here.</string>
+    <string name="auth_registration_waiting">Finish creating your account in your browser</string>
+    <string name="auth_registration_cancel">Return to sign-in</string>
     <string name="auth_waiting">Complete sign-in in your browser</string>
     <string name="auth_cancel">Cancel sign-in</string>
 

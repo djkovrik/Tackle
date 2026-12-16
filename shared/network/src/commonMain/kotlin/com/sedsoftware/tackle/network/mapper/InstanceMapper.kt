@@ -23,6 +23,10 @@ internal object InstanceMapper {
             contactAccountId = from.contact?.account?.id.orEmpty(),
             rules = from.rules.map(RuleMapper::map),
             config = mapConfig(from.configuration, from.apiVersions?.mastodon),
+            registrationsOpen = from.registrations?.enabled,
+            registrationUrl = from.registrations?.url,
+            registrationOAuth = from.registrations?.oauth == true,
+            approvalRequired = from.registrations?.approvalRequired == true,
         )
 
     private fun mapConfig(configuration: InstanceConfigurationResponse?, mastodonApiVersion: Int?): Instance.Config {

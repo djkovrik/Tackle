@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.network.internal
 
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.OAuthApi
+import com.sedsoftware.tackle.domain.model.OAuthRegistration
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpMethod
@@ -22,11 +23,18 @@ internal class TackleOAuthApi(
 ) : BaseApi(domainProvider, tokenProvider = { "" }), OAuthApi {
 
     @Suppress("SwallowedException") // Explicit browser cancellation is a normal result.
-    override suspend fun startAuthFlow(id: String, secret: String, uri: String, scopes: String): String {
+    override suspend fun startAuthFlow(id: String, secret: String, uri: String, scopes: String, registration: OAuthRegistration?): String {
         val client: OpenIdConnectClient = buildOAuthClient(id, secret, uri, scopes)
         val flow: CodeAuthFlow = authFlowFactory.createAuthFlow(client)
         return try {
-            flow.getAccessToken(configureAuthUrl = { parameters.append("force_login", "true") }).access_token
+            flow.getAccessToken(configureAuthUrl = {
+                if (registration == null) {
+                    parameters.append("force_login", "true")
+                } else {
+                    parameters.append("prompt", "create")
+                    registration.inviteCode?.takeIf { it.isNotBlank() }?.let { parameters.append("invite_code", it) }
+                }
+            }).access_token
         } catch (exception: OpenIdConnectException.AuthenticationFailure) {
             // OIDC 0.12.1 wraps both coroutine cancellation and platform callback failures.
             val cause = exception.cause

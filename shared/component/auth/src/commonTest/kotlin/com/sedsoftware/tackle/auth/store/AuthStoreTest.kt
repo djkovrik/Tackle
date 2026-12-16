@@ -32,7 +32,7 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
     private val api: AuthComponentGateways.Api = mock {
         everySuspend { getServerInfo(any()) } returns Responses.validInstanceDetails
         everySuspend { createApp(any()) } returns Responses.validApplicationDetails
-        everySuspend { startAuthFlow(any(), any(), any(), any()) } returns Responses.TOKEN
+        everySuspend { startAuthFlow(any(), any(), any(), any(), any()) } returns Responses.TOKEN
         everySuspend { verifyCredentials() } returns Responses.validAccountDetails
     }
 
@@ -57,6 +57,26 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun `registration should require a loaded server allowing sign-up or an invitation`() = runTest {
+        asUnauthorized()
+        store.init()
+        store.accept(AuthStore.Intent.OnRegisterClicked)
+        store.accept(AuthStore.Intent.OnTextInput("mastodon.social"))
+        store.accept(AuthStore.Intent.OnRegisterClicked)
+        everySuspend { api.getServerInfo(any()) } returns Responses.validInstanceDetails.copy(
+            registrationsOpen = false,
+            registrationOAuth = true,
+        )
+        store.accept(AuthStore.Intent.OnTextInput("mastodon.social"))
+        store.accept(AuthStore.Intent.OnRegisterClicked)
+
+        verifySuspend(exactly(0)) { tools.openUrl(any()) }
+        verifySuspend(exactly(0)) { api.createApp(any()) }
+        assertThat(store.state.credentialsState).isEqualTo(CredentialsState.UNAUTHORIZED)
+        assertThat(labels.size).isEqualTo(0)
     }
 
     @Test
@@ -200,7 +220,7 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
     fun `OnAuthenticateButtonClicked should show an error if api throws an exception`() {
         // given
         asUnauthorized()
-        everySuspend { api.startAuthFlow(any(), any(), any(), any()) } throws IllegalStateException("Test")
+        everySuspend { api.startAuthFlow(any(), any(), any(), any(), any()) } throws IllegalStateException("Test")
         // when
         store.init()
         // then
@@ -226,7 +246,7 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
 
         everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails
         store.accept(AuthStore.Intent.OnRetryButtonClicked)
-        verifySuspend(exactly(1)) { api.startAuthFlow(any(), any(), any(), any()) }
+        verifySuspend(exactly(1)) { api.startAuthFlow(any(), any(), any(), any(), any()) }
         assertThat(labels.last()).isEqualTo(AuthStore.Label.NavigateToMainScreen)
     }
 

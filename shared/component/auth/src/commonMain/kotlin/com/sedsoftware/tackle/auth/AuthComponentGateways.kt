@@ -4,12 +4,13 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.Application
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.OAuthRegistration
 
 interface AuthComponentGateways {
     interface Api {
         suspend fun getServerInfo(url: String): Instance
         suspend fun createApp(data: AppClientData): Application
-        suspend fun startAuthFlow(id: String, secret: String, uri: String, scopes: String): String
+        suspend fun startAuthFlow(id: String, secret: String, uri: String, scopes: String, registration: OAuthRegistration? = null): String
         suspend fun verifyCredentials(): Account
     }
 
@@ -30,7 +31,7 @@ interface AuthComponentGateways {
 
     interface Tools {
         fun getClientData(): AppClientData
-        fun openUrl(url: String?)
+        suspend fun openUrl(url: String)
         fun getTextInputEndDelay(): Long
     }
 }

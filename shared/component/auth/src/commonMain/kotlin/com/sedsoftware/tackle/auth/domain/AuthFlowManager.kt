@@ -7,6 +7,7 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.Application
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.OAuthRegistration
 import com.sedsoftware.tackle.utils.extension.isUnauthorized
 import com.sedsoftware.tackle.utils.extension.toNormalizedUrl
 import kotlinx.coroutines.CancellationException
@@ -72,9 +73,9 @@ internal class AuthFlowManager(
         }
     }
 
-    suspend fun authenticate(domain: String): Result<Boolean> =
+    suspend fun authenticate(domain: String, registration: OAuthRegistration? = null): Result<Boolean> =
         createApp(domain).fold(
-            onSuccess = { startAuthFlow(it) },
+            onSuccess = { startAuthFlow(it, registration) },
             onFailure = { Result.failure(it) },
         )
 
@@ -97,12 +98,13 @@ internal class AuthFlowManager(
         if (it is CancellationException) throw it
     }
 
-    suspend fun startAuthFlow(credentials: ObtainedCredentials): Result<Boolean> = runCatching {
+    suspend fun startAuthFlow(credentials: ObtainedCredentials, registration: OAuthRegistration? = null): Result<Boolean> = runCatching {
         val accessToken = api.startAuthFlow(
             id = credentials.clientId,
             secret = credentials.clientSecret,
             uri = clientAppData.uri,
             scopes = clientAppData.scopes,
+            registration = registration,
         )
 
         currentCoroutineContext().ensureActive()
@@ -117,6 +119,16 @@ internal class AuthFlowManager(
         if (it is CancellationException) throw it
     }
 
+    suspend fun openRegistration(url: String, instance: Instance, inviteCode: String?): Result<Unit> = runCatching {
+        val target = when {
+            inviteCode != null -> "$url/invite/$inviteCode"
+            else -> instance.registrationUrl?.takeIf { REGISTRATION_URL.matches(it) } ?: "$url/auth/sign_up"
+        }
+        tools.openUrl(target)
+    }.onFailure {
+        if (it is CancellationException) throw it
+    }
+
     fun clearCredentials() {
         settings.token = ""
         settings.clientId = ""
@@ -127,4 +139,8 @@ internal class AuthFlowManager(
     }
 
     fun getTextInputEndDelay(): Long = tools.getTextInputEndDelay()
+
+    private companion object {
+        val REGISTRATION_URL = Regex("""https://[a-zA-Z0-9.-]+(?::[0-9]+)?(?:[/?#][^\s\\]*)?""")
+    }
 }

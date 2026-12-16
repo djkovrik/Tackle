@@ -15,8 +15,17 @@ internal class InstanceResponse(
     @SerialName("languages") val languages: List<String> = emptyList(),
     @SerialName("configuration") val configuration: InstanceConfigurationResponse? = null,
     @SerialName("api_versions") val apiVersions: InstanceApiVersionsResponse? = null,
+    @SerialName("registrations") val registrations: InstanceRegistrationsResponse? = null,
     @SerialName("contact") val contact: ContactAccountResponse? = null,
     @SerialName("rules") val rules: List<RuleItemResponse> = emptyList(),
+)
+
+@Serializable
+internal class InstanceRegistrationsResponse(
+    @SerialName("enabled") val enabled: Boolean? = null,
+    @SerialName("url") val url: String? = null,
+    @SerialName("oauth") val oauth: Boolean? = null,
+    @SerialName("approval_required") val approvalRequired: Boolean? = null,
 )
 
 @Serializable

@@ -9,7 +9,7 @@ internal class AuthComponentTools(
 ) : AuthComponentGateways.Tools {
 
     override fun getClientData(): AppClientData = platformTools.getClientData()
-    override fun openUrl(url: String?) = platformTools.openUrl(url)
+    override suspend fun openUrl(url: String) = platformTools.openUrlAndAwaitResult(url)
     override fun getTextInputEndDelay(): Long = INPUT_ENDED_DELAY
 
     private companion object {

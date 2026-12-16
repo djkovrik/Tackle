@@ -30,7 +30,7 @@ class AuthFlowManagerTest {
     private val api: AuthComponentGateways.Api = mock {
         everySuspend { getServerInfo(any()) } returns Responses.validInstanceDetails
         everySuspend { createApp(any()) } returns Responses.validApplicationDetails
-        everySuspend { startAuthFlow(any(), any(), any(), any()) } returns Responses.TOKEN
+        everySuspend { startAuthFlow(any(), any(), any(), any(), any()) } returns Responses.TOKEN
         everySuspend { verifyCredentials() } returns Responses.validAccountDetails
     }
 
@@ -222,7 +222,7 @@ class AuthFlowManagerTest {
 
     @Test
     fun `cancelling login should propagate and discard temporary credentials`() = runTest {
-        everySuspend { api.startAuthFlow(any(), any(), any(), any()) } throws CancellationException("Stopped")
+        everySuspend { api.startAuthFlow(any(), any(), any(), any(), any()) } throws CancellationException("Stopped")
         assertFailsWith<CancellationException> { manager.authenticate("mastodon.social") }
         assertThat(settings.clientSecret).isEqualTo("")
         assertThat(settings.token).isEqualTo("")
@@ -249,7 +249,7 @@ class AuthFlowManagerTest {
             clientId = Constants.CLIENT_ID,
             clientSecret = Constants.CLIENT_SECRET,
         )
-        everySuspend { api.startAuthFlow(any(), any(), any(), any()) } returns ""
+        everySuspend { api.startAuthFlow(any(), any(), any(), any(), any()) } returns ""
         // when
         val result = manager.startAuthFlow(credentials)
         // then

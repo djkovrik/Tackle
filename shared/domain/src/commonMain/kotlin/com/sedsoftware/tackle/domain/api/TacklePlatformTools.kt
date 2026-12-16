@@ -12,6 +12,9 @@ interface TacklePlatformTools {
      */
     fun openUrl(url: String?)
 
+    /** Complete when the platform accepts the request, or throw if the URL cannot be opened. */
+    suspend fun openUrlAndAwaitResult(url: String) = openUrl(url)
+
     /**
      * Get current application client data
      */

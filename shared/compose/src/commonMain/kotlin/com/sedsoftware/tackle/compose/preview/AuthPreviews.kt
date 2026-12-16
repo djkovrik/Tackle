@@ -21,6 +21,71 @@ private fun PreviewAuthServerDetails() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewAuthRegistrationClosed() = ScreenPreview {
+    AuthContent(AuthComponentPreview(textInput = "mastodon.social", isServerInfoLoaded = true, registrationsOpen = false))
+}
+
+@Preview
+@Composable
+private fun PreviewAuthRegistrationOpen() = ScreenPreview {
+    AuthContent(AuthComponentPreview(textInput = "mastodon.social", isServerInfoLoaded = true, registrationsOpen = true))
+}
+
+@Preview
+@Composable
+private fun PreviewAuthRegistrationApproval() = ScreenPreview {
+    AuthContent(
+        AuthComponentPreview(
+            textInput = "community.example",
+            isServerInfoLoaded = true,
+            registrationsOpen = true,
+            approvalRequired = true,
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewAuthRegistrationInvite() = ScreenPreview {
+    AuthContent(
+        AuthComponentPreview(
+            textInput = "https://m.example/invite/code",
+            isServerInfoLoaded = true,
+            registrationsOpen = false,
+            hasInvitation = true,
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewAuthRegistrationPending() = ScreenPreview {
+    AuthContent(
+        AuthComponentPreview(
+            textInput = "community.example",
+            isServerInfoLoaded = true,
+            registrationsOpen = true,
+            registrationStarted = true,
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewAuthRegistrationWaiting() = ScreenPreview {
+    AuthContent(
+        AuthComponentPreview(
+            textInput = "community.example",
+            isServerInfoLoaded = true,
+            registrationsOpen = true,
+            isOauthFlowActive = true,
+            registrationActive = true,
+        )
+    )
+}
+
+@Preview
+@Composable
 private fun PreviewAuthWaiting() = ScreenPreview {
     AuthContent(AuthComponentPreview(textInput = "mastodon.social", isServerInfoLoaded = true, isOauthFlowActive = true))
 }
