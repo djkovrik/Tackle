@@ -34,6 +34,7 @@ fun TackleStatusRichText(
     overflow: TextOverflow = TextOverflow.Clip,
     maxLines: Int = Int.MAX_VALUE,
     inlinedContent: @Composable (String) -> Unit = {},
+    onPlainTextClick: () -> Unit = {},
     onClick: (String) -> Unit = {},
 ) {
     val inlineContent: Map<String, InlineTextContent> = remember {
@@ -67,9 +68,11 @@ fun TackleStatusRichText(
         overflow = overflow,
         maxLines = maxLines,
         onClick = { position ->
-            val annotatedStringRange = annotatedStringData.second.firstOrNull { it.start < position && position < it.end }
+            val annotatedStringRange = annotatedStringData.second.firstOrNull { position in it.start until it.end }
             if (annotatedStringRange?.tag == "link") {
                 onClick.invoke(annotatedStringRange.item)
+            } else {
+                onPlainTextClick()
             }
         }
     )

@@ -173,6 +173,26 @@ internal class EditorHeaderStoreTest : StoreTest<EditorHeaderStore.Intent, Edito
         assertThat(store.state.sendingAvailable).isFalse()
     }
 
+    @Test
+    fun replyAllowsOnlyParentVisibilityOrNarrower() {
+        val replyStore = EditorHeaderStoreProvider(
+            storeFactory = DefaultStoreFactory(),
+            manager = manager,
+            mainContext = Dispatchers.Unconfined,
+            ioContext = Dispatchers.Unconfined,
+            replyVisibility = StatusVisibility.PRIVATE,
+        ).create()
+        try {
+            assertThat(replyStore.state.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+            replyStore.accept(EditorHeaderStore.Intent.OnVisibilityPickerSelected(StatusVisibility.PUBLIC))
+            assertThat(replyStore.state.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+            replyStore.accept(EditorHeaderStore.Intent.OnVisibilityPickerSelected(StatusVisibility.DIRECT))
+            assertThat(replyStore.state.statusVisibility).isEqualTo(StatusVisibility.DIRECT)
+        } finally {
+            replyStore.dispose()
+        }
+    }
+
     override fun createStore(): Store<EditorHeaderStore.Intent, EditorHeaderStore.State, EditorHeaderStore.Label> =
         EditorHeaderStoreProvider(
             storeFactory = DefaultStoreFactory(),

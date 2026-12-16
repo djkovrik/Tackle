@@ -76,7 +76,7 @@ data class ScheduledStatusParams(
     val sensitive: Boolean = false,
     val spoilerText: String = "",
     val visibility: StatusVisibility = StatusVisibility.UNKNOWN,
-    val inReplyToId: Long = 0L,
+    val inReplyToId: String = "",
     val language: String = "",
     val idempotency: String = "",
 )

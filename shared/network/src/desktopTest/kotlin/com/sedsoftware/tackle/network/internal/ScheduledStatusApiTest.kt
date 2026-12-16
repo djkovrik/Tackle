@@ -7,6 +7,7 @@ import assertk.assertions.isNotEmpty
 import assertk.assertions.isNull
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
@@ -14,8 +15,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_NO_CONTENT
 import java.net.HttpURLConnection.HTTP_OK
@@ -28,6 +32,55 @@ import kotlin.test.assertFailsWith
 private const val HTTP_UNPROCESSABLE_ENTITY = 422
 
 class ScheduledStatusApiTest {
+
+    @Test
+    fun replyShouldKeepParentAndVisibilityForImmediateAndScheduledPosts() = runTest {
+        val bundle = NewStatusBundle.Builder()
+            .status("@alex Hello")
+            .inReplyToId("007")
+            .visibility(StatusVisibility.DIRECT)
+            .build()
+        val response = File("src/commonTest/resources/responses/api_v1_statuses_normal.json").readText()
+            .replaceFirst("\"in_reply_to_id\": null", "\"in_reply_to_id\": \"007\"")
+        val now = checkRequest("POST", HTTP_OK, response, "/api/v1/statuses") {
+            assertThat(sendStatus(bundle).inReplyToId).isEqualTo("007")
+        }
+        val date = Instant.parse("2030-01-01T00:00:00Z").toEpochMilliseconds()
+        val scheduled = bundle.copy(scheduledAtDate = date, scheduledAtHour = 12, scheduledAtMinute = 0)
+        val later = checkRequest("POST", HTTP_OK, scheduledReply("\"007\""), "/api/v1/statuses") {
+            assertThat(sendStatusScheduled(scheduled).params.inReplyToId).isEqualTo("007")
+        }
+        listOf(now, later).forEach { body ->
+            val request = Json.parseToJsonElement(body).jsonObject
+            assertThat(request["in_reply_to_id"]).isEqualTo(JsonPrimitive("007"))
+            assertThat(request["visibility"]).isEqualTo(JsonPrimitive("direct"))
+            assertThat(request["status"]).isEqualTo(JsonPrimitive("@alex Hello"))
+        }
+        assertThat(Json.parseToJsonElement(now).jsonObject["scheduled_at"]?.jsonPrimitive?.contentOrNull).isNull()
+        assertThat(Json.parseToJsonElement(later).jsonObject.getValue("scheduled_at").jsonPrimitive.content).isNotEmpty()
+    }
+
+    @Test
+    fun standalonePostShouldNotSendAnEmptyParentId() = runTest {
+        val response = File("src/commonTest/resources/responses/api_v1_statuses_normal.json").readText()
+        val body = checkRequest("POST", HTTP_OK, response, "/api/v1/statuses") {
+            sendStatus(NewStatusBundle.Builder().status("Hello").build())
+        }
+        assertThat(Json.parseToJsonElement(body).jsonObject["in_reply_to_id"]?.jsonPrimitive?.contentOrNull).isNull()
+    }
+
+    @Test
+    fun scheduledParentShouldAcceptNumericAndNullValues() = runTest {
+        checkRequest("GET", HTTP_OK, scheduledReply("113033510050960664")) {
+            assertThat(getScheduledStatus("42").params.inReplyToId).isEqualTo("113033510050960664")
+        }
+        checkRequest("GET", HTTP_OK, scheduledReply("null")) {
+            assertThat(getScheduledStatus("42").params.inReplyToId).isEmpty()
+        }
+    }
+
+    private fun scheduledReply(parent: String) =
+        scheduledResponse.replace("\"text\":\"Later\"", "\"text\":\"Later\",\"in_reply_to_id\":$parent")
 
     @Test
     fun scheduledStatusShouldLoadByIdAndReportWhenNoLongerAvailable() = runTest {
@@ -78,6 +131,7 @@ class ScheduledStatusApiTest {
         method: String,
         code: Int,
         response: String,
+        path: String = "/api/v1/scheduled_statuses/42",
         action: suspend TackleAuthorizedApi.() -> Unit,
     ): String {
         val requests = ConcurrentLinkedQueue<Request>()
@@ -95,7 +149,7 @@ class ScheduledStatusApiTest {
         try {
             TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).action()
             val request = requests.single()
-            assertThat(request.route).isEqualTo("$method /api/v1/scheduled_statuses/42")
+            assertThat(request.route).isEqualTo("$method $path")
             assertThat(request.auth).isEqualTo("Bearer token")
             return request.body
         } finally {
@@ -192,6 +246,7 @@ class ScheduledStatusApiTest {
             assertThat(first.auth).isEqualTo("Bearer token")
             assertThat(first.key).isNotEmpty()
             val body = Json.parseToJsonElement(first.body).jsonObject
+            assertThat(body["in_reply_to_id"]?.jsonPrimitive?.contentOrNull).isNull()
             assertThat(body.getValue("status").jsonPrimitive.content).isEqualTo("Later")
             assertThat(body.getValue("scheduled_at").jsonPrimitive.content).isEqualTo(instant.toString())
         } finally {

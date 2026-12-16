@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusContext
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.Translation
 
@@ -126,6 +127,16 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/scheduled_statuses/#cancel">Cancel a scheduled status</a>
      */
     suspend fun deleteScheduledStatus(id: String)
+
+    /**
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#get">View a single status</a>
+     */
+    suspend fun getStatus(id: String): Status
+
+    /**
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#context">Get parent and child statuses</a>
+     */
+    suspend fun getStatusContext(id: String): StatusContext
 
     /**
      * Delete one of your own statuses. The caller does not need the deleted status body.

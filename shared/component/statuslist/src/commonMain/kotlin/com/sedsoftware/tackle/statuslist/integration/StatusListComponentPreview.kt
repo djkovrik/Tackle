@@ -17,6 +17,7 @@ class StatusListComponentPreview(
     loadMoreProgressVisible: Boolean = false,
     emptyPlaceholderVisible: Boolean = false,
     timeline: Timeline = Timeline.Home,
+    extendedStatusId: String? = null,
 ) : StatusListComponent {
 
     override val model: Value<StatusListComponent.Model> =
@@ -32,12 +33,13 @@ class StatusListComponentPreview(
     override val items: LazyChildItems<Status, StatusComponent> =
         SimpleLazyChildItems(
             items = statuses
-                .map { status -> StatusComponentPreview(status = status) }
+                .map { status -> StatusComponentPreview(status = status, extendedInfo = status.id == extendedStatusId) }
                 .associateBy { component -> component.status }
         )
 
     override fun onBack() = Unit
     override fun onPullToRefresh() = Unit
     override fun onLoadMoreRequest() = Unit
+    override fun removeStatus(statusId: String) = Unit
     override fun showCreatedStatus(status: Status) = Unit
 }

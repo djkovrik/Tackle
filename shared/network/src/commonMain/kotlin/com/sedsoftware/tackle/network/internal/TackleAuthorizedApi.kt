@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusContext
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.network.mapper.AccountMapper
@@ -30,6 +31,7 @@ import com.sedsoftware.tackle.network.response.MediaAttachmentResponse
 import com.sedsoftware.tackle.network.response.PollResponse
 import com.sedsoftware.tackle.network.response.ScheduledStatusResponse
 import com.sedsoftware.tackle.network.response.SearchResponse
+import com.sedsoftware.tackle.network.response.StatusContextResponse
 import com.sedsoftware.tackle.network.response.StatusResponse
 import com.sedsoftware.tackle.network.response.TranslationResponse
 import com.sedsoftware.tackle.utils.DateTimeUtils
@@ -203,7 +205,7 @@ internal class TackleAuthorizedApi(
                     } else {
                         null
                     },
-                    inReplyToId = null,
+                    inReplyToId = bundle.inReplyToId.takeIf { it.isNotBlank() },
                     sensitive = bundle.sensitive,
                     spoilerText = bundle.spoilerText.takeIf { it.isNotEmpty() },
                     visibility = bundle.visibility.name.lowercase(),
@@ -243,7 +245,7 @@ internal class TackleAuthorizedApi(
                     } else {
                         null
                     },
-                    inReplyToId = null,
+                    inReplyToId = bundle.inReplyToId.takeIf { it.isNotBlank() },
                     sensitive = bundle.sensitive,
                     spoilerText = bundle.spoilerText.takeIf { it.isNotEmpty() },
                     visibility = bundle.visibility.name.lowercase(),
@@ -295,6 +297,31 @@ internal class TackleAuthorizedApi(
             responseMapper = { Unit },
         ) {
             url { appendPathSegments(id) }
+        }
+
+    override suspend fun getStatus(id: String): Status =
+        doRequest<StatusResponse, Status>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = StatusMapper::map,
+        ) {
+            url { appendPathSegments(id) }
+        }
+
+    override suspend fun getStatusContext(id: String): StatusContext =
+        doRequest<StatusContextResponse, StatusContext>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { context ->
+                StatusContext(
+                    ancestors = context.ancestors.map(StatusMapper::map),
+                    descendants = context.descendants.map(StatusMapper::map),
+                )
+            },
+        ) {
+            url { appendPathSegments(id, "context") }
         }
 
     override suspend fun deleteStatus(id: String, deleteMedia: Boolean) =

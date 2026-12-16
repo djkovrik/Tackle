@@ -80,7 +80,6 @@ import com.sedsoftware.tackle.editor.poll.EditorPollComponent
 import com.sedsoftware.tackle.editor.poll.model.PollChoiceOption
 import com.sedsoftware.tackle.editor.poll.model.PollDuration
 import com.sedsoftware.tackle.editor.warning.EditorWarningComponent
-import com.sedsoftware.tackle.utils.TackleRegex
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.compose.PickerResultLauncher
@@ -94,6 +93,11 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_input_hint
+import tackle.shared.compose.generated.resources.editor_reply_to
+
+private val editorTags = Regex(
+    """#[\p{L}\p{N}_]+|(?<![\p{L}\p{N}_@])@[\p{L}\p{N}_]+(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*)?"""
+)
 
 @Composable
 internal fun EditorContent(
@@ -146,10 +150,9 @@ internal fun EditorContent(
     )
 
     val annotatedText: AnnotatedString = buildAnnotatedString {
-        val regex: Regex = TackleRegex.hashtagAndMentions
         var lastIndex = 0
 
-        regex.findAll(editorModel.statusText).forEach { result ->
+        editorTags.findAll(editorModel.statusText).forEach { result ->
             append(editorModel.statusText.substring(lastIndex, result.range.first))
             pushStringAnnotation(tag = "USER_TAG", annotation = result.value)
 
@@ -183,6 +186,7 @@ internal fun EditorContent(
             // Header
             EditorHeaderContent(
                 model = headerModel,
+                isReply = editorModel.replyAuthor != null,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -207,6 +211,16 @@ internal fun EditorContent(
                 verticalArrangement = Arrangement.Top,
                 modifier = Modifier.weight(weight = 1f, fill = true),
             ) {
+                editorModel.replyAuthor?.let { author ->
+                    item {
+                        Text(
+                            text = stringResource(Res.string.editor_reply_to, author),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        )
+                    }
+                }
                 // Warning
                 item {
                     AnimatedVisibility(visible = warningModel.warningContentVisible) {
@@ -388,6 +402,7 @@ internal fun EditorContent(
     // Visibility dialog
     if (headerModel.statusVisibilityPickerDisplayed) {
         VisibilitySelectorDialog(
+            replyVisibility = editorModel.replyVisibility,
             modifier = Modifier,
             onDismissRequest = {
                 component.header.onStatusVisibilityPickerRequest(false)

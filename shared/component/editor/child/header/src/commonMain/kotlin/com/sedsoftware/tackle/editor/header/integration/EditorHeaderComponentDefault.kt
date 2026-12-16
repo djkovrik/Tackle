@@ -30,6 +30,7 @@ class EditorHeaderComponentDefault(
     private val tools: EditorHeaderComponentGateways.Tools,
     private val dispatchers: TackleDispatchers,
     private val output: (ComponentOutput) -> Unit,
+    replyVisibility: StatusVisibility? = null,
 ) : EditorHeaderComponent, ComponentContext by componentContext {
 
     private val store: EditorHeaderStore =
@@ -38,6 +39,7 @@ class EditorHeaderComponentDefault(
                 storeFactory = storeFactory,
                 manager = EditorHeaderManager(settings, tools),
                 mainContext = dispatchers.main,
+                replyVisibility = replyVisibility,
                 ioContext = dispatchers.io,
             ).create()
         }

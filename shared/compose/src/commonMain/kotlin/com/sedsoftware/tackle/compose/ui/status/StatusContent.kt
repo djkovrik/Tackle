@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.compose.ui.status
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -23,7 +24,10 @@ import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.StatusAction
+import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.thread_open
 
 @Composable
 internal fun StatusContent(
@@ -47,7 +51,10 @@ internal fun StatusContent(
 
     StatusContentWrapper(
         model = model,
-        modifier = modifier,
+        modifier = if (model.extendedInfo) modifier else modifier.clickable(
+            onClickLabel = stringResource(Res.string.thread_open),
+            onClick = component::onStatusClick,
+        ),
         showExtendedInfo = model.extendedInfo,
         onFavouriteClick = { component.onStatusAction(StatusAction.FAVOURITE) },
         onReblogClick = { component.onStatusAction(StatusAction.REBLOG) },
@@ -63,6 +70,7 @@ internal fun StatusContent(
                 onHashTagClick = component::onHashTagClick,
                 onMentionClick = component::onMentionClick,
                 onUrlClick = component::onUrlClick,
+                onPlainTextClick = { if (!model.extendedInfo) component.onStatusClick() },
                 inlinedContent = inlinedContent,
             )
         }

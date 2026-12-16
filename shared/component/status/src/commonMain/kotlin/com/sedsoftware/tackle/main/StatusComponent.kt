@@ -11,6 +11,7 @@ interface StatusComponent {
 
     val model: Value<Model>
 
+    fun onStatusClick()
     fun onStatusAction(action: StatusAction)
     fun onMenuActionClick(action: StatusContextAction)
     fun onMenuRequest(visible: Boolean)

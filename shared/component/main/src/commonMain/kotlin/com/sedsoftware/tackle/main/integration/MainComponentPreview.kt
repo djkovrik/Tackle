@@ -13,5 +13,6 @@ class MainComponentPreview(child: MainComponent.Child) : MainComponent {
         MutableValue(ChildStack(active = Child.Created(configuration = Unit, instance = child)))
 
     override fun onTabClick(tab: MainScreenTab) = Unit
+    override fun removeStatus(statusId: String) = Unit
     override fun showCreatedStatus(status: Status) = Unit
 }

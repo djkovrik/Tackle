@@ -12,6 +12,11 @@
     <!-- Common -->
     <string name="common_continue">Continue</string>
     <string name="common_retry">Retry</string>
+    <string name="thread_open">Open thread</string>
+    <string name="thread_title">Thread</string>
+    <string name="thread_focus">Selected post</string>
+    <string name="thread_error">Could not load the thread.</string>
+    <string name="thread_unavailable">This post was deleted or is unavailable.</string>
     <string name="common_retrying">Retrying</string>
     <string name="common_redirecting">Redirecting</string>
     <string name="common_wait">Please, wait</string>
@@ -73,6 +78,8 @@
 
     <!-- Editor component -->
     <string name="editor_title">New post</string>
+    <string name="editor_reply_title">Reply</string>
+    <string name="editor_reply_to">Replying to @%1$s</string>
     <string name="editor_input_hint">What's on your mind?</string>
     <string name="editor_warning_hint">Content warning</string>
     <string name="editor_language_default">Default</string>

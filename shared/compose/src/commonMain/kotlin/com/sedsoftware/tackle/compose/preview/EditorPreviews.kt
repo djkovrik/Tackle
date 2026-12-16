@@ -9,6 +9,7 @@ import com.sedsoftware.tackle.compose.ui.editor.child.details.EditorAttachmentDe
 import com.sedsoftware.tackle.compose.ui.editor.child.emoji.EditorEmojisContent
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.details.integration.EditorAttachmentDetailsComponentPreview
 import com.sedsoftware.tackle.editor.emojis.integration.EditorEmojisComponentPreview
 import com.sedsoftware.tackle.editor.integration.EditorComponentPreview
@@ -29,6 +30,23 @@ private fun PreviewPostEditor() = ScreenPreview {
             selectedLocale = AppLocale("English", "en"),
             emojisButtonAvailable = true,
             statusCharactersLeft = 500,
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewPostEditorReply() = ScreenPreview {
+    EditorContent(
+        EditorComponentPreview(
+            nickname = "tackle",
+            domain = "mastodon.social",
+            selectedLocale = AppLocale("English", "en"),
+            emojisButtonAvailable = true,
+            replyAuthor = "alex@example.org",
+            statusText = "@alex@example.org @jo ",
+            statusVisibility = StatusVisibility.PRIVATE,
+            statusCharactersLeft = 490,
         )
     )
 }

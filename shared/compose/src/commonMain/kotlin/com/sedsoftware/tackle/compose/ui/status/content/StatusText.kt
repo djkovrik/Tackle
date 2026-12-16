@@ -29,12 +29,14 @@ internal fun StatusText(
     onHashTagClick: (String) -> Unit = {},
     onMentionClick: (String) -> Unit = {},
     onUrlClick: (String) -> Unit = {},
+    onPlainTextClick: () -> Unit = {},
     inlinedContent: @Composable (String) -> Unit = {},
 ) {
     if (model.translation != null && model.translationDisplayed) {
         Column(modifier = modifier) {
             TackleStatusRichText(
                 content = model.translation?.content.orEmpty(),
+                onPlainTextClick = onPlainTextClick,
                 emojis = model.status.emojis,
                 style = style,
                 textColor = textColor,
@@ -60,6 +62,7 @@ internal fun StatusText(
         Column {
             TackleStatusRichText(
                 content = model.status.contentAsPlainText,
+                onPlainTextClick = onPlainTextClick,
                 emojis = model.status.emojis,
                 style = style,
                 textColor = textColor,

@@ -121,6 +121,25 @@ class MainComponentDefault internal constructor(
         }
     }
 
+    override fun removeStatus(statusId: String) {
+        stack.value.items.forEach { entry ->
+            when (val tab = entry.instance) {
+                is Child.HomeTab -> tab.component.homeTimeline.removeStatus(statusId)
+                is Child.PublicationsTab -> tab.component.removeStatus(statusId)
+                else -> Unit
+            }
+        }
+    }
+
+    private fun PublicationsTabComponent.removeStatus(statusId: String) {
+        childStack.value.items.forEach {
+            when (val timeline = it.instance) {
+                is PublicationsTabComponent.Child.LocalTimeline -> timeline.component.removeStatus(statusId)
+                is PublicationsTabComponent.Child.RemoteTimeline -> timeline.component.removeStatus(statusId)
+            }
+        }
+    }
+
     override fun showCreatedStatus(status: Status) {
         (stack.active.instance as? Child.HomeTab)?.component?.showCreatedStatus(status)
     }

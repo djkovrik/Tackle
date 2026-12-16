@@ -486,6 +486,15 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         assertThat(store.state.sendingActive).isFalse()
     }
 
+    @Test
+    fun repeatedSendAfterSuccessDoesNotSubmitAnotherPost() = runTest {
+        val bundle = NewStatusBundle.Builder().status("Reply").inReplyToId("042").build()
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        repeat(2) { store.accept(EditorStore.Intent.SendStatus(bundle)) }
+        assertThat(labels.count { it is EditorStore.Label.StatusSent }).isEqualTo(1)
+    }
+
     override fun createStore(): Store<EditorStore.Intent, EditorStore.State, EditorStore.Label> =
         EditorStoreProvider(
             storeFactory = DefaultStoreFactory(),

@@ -97,7 +97,7 @@ internal class StatusListStoreProvider(
                     )
 
                     is Msg.StatusDeleted -> copy(
-                        items = items.filterNot { it.id == msg.statusId },
+                        items = items.filterNot { it.id == msg.statusId || it.reblog?.id == msg.statusId },
                     )
 
                     is Msg.NewStatusCreated -> copy(

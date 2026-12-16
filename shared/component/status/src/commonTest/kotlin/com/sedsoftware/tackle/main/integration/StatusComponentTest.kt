@@ -10,6 +10,8 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusMention
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.Responses
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
@@ -24,10 +26,10 @@ import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlinx.coroutines.test.runTest
 
 class StatusComponentTest : ComponentTest<StatusComponent>() {
 
@@ -66,6 +68,19 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun statusClickRequestsItsThread() {
+        component.onStatusClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ThreadRequested(testStatus.id))
+    }
+
+    @Test
+    fun boostClickRequestsOriginalThread() {
+        val boost = createRow(testStatus.copy(id = "boost", reblog = testStatus))
+        boost.onStatusClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ThreadRequested(testStatus.id))
     }
 
     @Test
@@ -212,7 +227,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         component.onStatusAction(StatusAction.REPLY)
         // then
         val output = componentOutput.firstOrNull { it is ComponentOutput.SingleStatus.ReplyCalled } as ComponentOutput.SingleStatus.ReplyCalled
-        assertThat(output.statusId).isEqualTo(testStatus.id)
+        assertThat(output.target.statusId).isEqualTo(testStatus.id)
     }
 
     @Test
@@ -248,7 +263,30 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
 
-    override fun createComponent(): StatusComponent =
+    @Test
+    fun replyingToBoostUsesOriginalAuthorAndOtherParticipantsOnce() {
+        val parent = testStatus.copy(
+            id = "parent",
+            account = testStatus.account.copy(id = "author", acct = "alex@example.org"),
+            visibility = StatusVisibility.PRIVATE,
+            mentions = listOf(
+                StatusMention(testStatus.account.id, "me", "", "me"),
+                StatusMention("author", "alex", "", "alex@example.org"),
+                StatusMention("guest", "jo", "", "jo"),
+                StatusMention("guest", "jo", "", "Jo"),
+            ),
+        )
+        createRow(testStatus.copy(reblog = parent)).onStatusAction(StatusAction.REPLY)
+        val target = (componentOutput.single() as ComponentOutput.SingleStatus.ReplyCalled).target
+        assertThat(target.statusId).isEqualTo(parent.id)
+        assertThat(target.author).isEqualTo("alex@example.org")
+        assertThat(target.recipients).isEqualTo(listOf("alex@example.org", "jo"))
+        assertThat(target.visibility).isEqualTo(StatusVisibility.PRIVATE)
+    }
+
+    override fun createComponent(): StatusComponent = createRow(testStatus)
+
+    private fun createRow(status: Status): StatusComponent =
         StatusComponentDefault(
             componentContext = DefaultComponentContext(lifecycle),
             storeFactory = DefaultStoreFactory(),
@@ -256,8 +294,8 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
             tools = tools,
             dispatchers = testDispatchers,
             output = { componentOutput.add(it) },
-            status = testStatus,
+            status = status,
             extendedInfo = false,
-            isOwn = true,
+            ownId = testStatus.account.id,
         )
 }
