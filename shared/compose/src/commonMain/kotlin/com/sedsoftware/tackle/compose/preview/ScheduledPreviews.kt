@@ -81,3 +81,10 @@ private fun PreviewScheduledSaveError() = DetailsPreview(ScheduledDetailsCompone
 private fun PreviewScheduledConfirmDelete() = ScreenPreview {
     ScheduledDetailsContent(ScheduledDetailsComponentPreview(ScheduledDetailsComponent.Model(status = posts.first())), confirming = true)
 }
+
+@Preview
+@Composable
+private fun PreviewScheduledConfirmAfterError() = ScreenPreview {
+    val model = ScheduledDetailsComponent.Model(status = posts.first(), failed = true)
+    ScheduledDetailsContent(ScheduledDetailsComponentPreview(model), confirming = true)
+}

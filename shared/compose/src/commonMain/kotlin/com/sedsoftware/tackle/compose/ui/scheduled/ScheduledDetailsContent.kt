@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -50,6 +51,8 @@ import tackle.shared.compose.generated.resources.scheduled_local
 import tackle.shared.compose.generated.resources.scheduled_reschedule
 import tackle.shared.compose.generated.resources.scheduled_save_error
 import tackle.shared.compose.generated.resources.status_content_description_back
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 @Composable
 internal fun ScheduledDetailsContent(
@@ -131,13 +134,16 @@ internal fun ScheduledDetailsContent(
 
 @Composable
 private fun ConfirmDelete(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    // A previous error can shift the initial delete action onto the confirmation target.
+    val opened = remember { TimeSource.Monotonic.markNow() }
+    val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis.milliseconds
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(Res.string.scheduled_confirm), textAlign = TextAlign.Center)
         TackleButton(text = stringResource(Res.string.scheduled_keep), onClick = onDismiss)
-        TextButton(onClick = onConfirm, modifier = Modifier.align(Alignment.End)) {
+        TextButton(onClick = { if (opened.elapsedNow() >= doubleTapTimeout) onConfirm() }) {
             Text(stringResource(Res.string.common_delete), color = MaterialTheme.colorScheme.error)
         }
     }
