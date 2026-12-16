@@ -41,6 +41,7 @@ import com.sedsoftware.tackle.compose.ui.editor.EditorContent
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
 import com.sedsoftware.tackle.compose.ui.media.VideoViewerContent
+import com.sedsoftware.tackle.compose.ui.scheduled.ScheduledContent
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
 import com.sedsoftware.tackle.compose.widget.TackleSnackbar
 import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
@@ -89,6 +90,7 @@ fun RootContent(
                                 is Child.Auth -> AuthContent(child.component)
                                 is Child.Main -> MainContent(child.component)
                                 is Child.Editor -> EditorContent(child.component)
+                                is Child.Scheduled -> ScheduledContent(child.component)
                                 is Child.ViewImage -> ImageViewerContent(child.component)
                                 is Child.ViewVideo -> VideoViewerContent(child.component)
                                 is Child.ViewHashTagTimeline -> StatusWrappedListContent(child.component)
