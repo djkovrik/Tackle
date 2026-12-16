@@ -15,14 +15,11 @@ import com.sedsoftware.tackle.editor.model.EditorInputHintRequest
 import com.sedsoftware.tackle.editor.model.toEditorInputHintAccount
 import com.sedsoftware.tackle.editor.model.toEditorInputHintEmoji
 import com.sedsoftware.tackle.editor.model.toEditorInputHintHashTag
-import com.sedsoftware.tackle.utils.DateTimeUtils
+import com.sedsoftware.tackle.utils.ScheduledTime
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.Clock.System
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 
 internal class EditorManager(
     private val api: EditorComponentGateways.Api,
@@ -73,23 +70,14 @@ internal class EditorManager(
     }
 
     suspend fun sendScheduledStatus(bundle: NewStatusBundle): Result<ScheduledStatus> = runCatching {
-        val timeZone: TimeZone = timeZoneProvider.invoke()
-        val now: Instant = nowInstantProvider.invoke()
-        val scheduled: Instant = if (bundle.hasScheduledDate) {
-            DateTimeUtils
-                .getDateTimeFromPickers(bundle.scheduledAtDate, bundle.scheduledAtHour, bundle.scheduledAtMinute, timeZone)
-                .toInstant(timeZone)
-        } else {
-            now
-        }
-
-        val duration: Duration = scheduled - now
-        val hasValidScheduleDate: Boolean = duration > SCHEDULED_STATUS_MIN_PERIOD.minutes
-
-        println("Now $now, schedule $scheduled, duration $duration")
-
-        if (bundle.hasScheduledDate && !hasValidScheduleDate) {
-            throw TackleException.ScheduleDateTooShort
+        if (bundle.hasScheduledDate) {
+            ScheduledTime.resolve(
+                dateMillis = bundle.scheduledAtDate,
+                hour = bundle.scheduledAtHour,
+                minute = bundle.scheduledAtMinute,
+                now = nowInstantProvider(),
+                timeZone = timeZoneProvider(),
+            ) ?: throw TackleException.ScheduleDateTooShort
         }
 
         val response = api.sendStatusScheduled(bundle)
@@ -161,6 +149,5 @@ internal class EditorManager(
         const val EMOJI_MARKER = ':'
         const val HASHTAG_MARKER = '#'
         const val MINIMAL_INPUT_HELP_LENGTH = 3
-        const val SCHEDULED_STATUS_MIN_PERIOD = 10
     }
 }

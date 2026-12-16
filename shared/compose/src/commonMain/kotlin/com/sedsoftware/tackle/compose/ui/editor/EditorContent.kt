@@ -81,7 +81,6 @@ import com.sedsoftware.tackle.editor.poll.model.PollChoiceOption
 import com.sedsoftware.tackle.editor.poll.model.PollDuration
 import com.sedsoftware.tackle.editor.warning.EditorWarningComponent
 import com.sedsoftware.tackle.utils.TackleRegex
-import com.sedsoftware.tackle.utils.extension.orZero
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.compose.PickerResultLauncher
@@ -89,12 +88,12 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import kotlinx.datetime.Clock.System
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_input_hint
-import kotlin.time.Duration.Companion.hours
 
 @Composable
 internal fun EditorContent(
@@ -106,7 +105,7 @@ internal fun EditorContent(
     }
 
     val thresholdMillis: Long by lazy {
-        System.now().minus(24.hours).toEpochMilliseconds()
+        todayDateTime.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
     }
 
     val editorModel: EditorComponent.Model by component.model.subscribeAsState()
@@ -407,8 +406,8 @@ internal fun EditorContent(
             onDismissRequest = {
                 component.onScheduleDatePickerRequest(false)
             },
-            onConfirmation = {
-                component.onScheduleDateSelect(datePickerState.selectedDateMillis.orZero())
+            onConfirmation = { dateMillis ->
+                component.onScheduleDateSelect(dateMillis)
                 component.onScheduleDatePickerRequest(false)
                 component.onScheduleTimePickerRequest(true)
             }

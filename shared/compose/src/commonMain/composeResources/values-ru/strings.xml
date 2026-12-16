@@ -22,7 +22,7 @@
     <string name="common_error_file_type_unknown">Данный тип файлов не поддерживается</string>
     <string name="common_error_file_not_available">Файл недоступен</string>
     <string name="common_error_attachments_limit">Достигнуто максимальное количество вложений</string>
-    <string name="common_error_schedule_date">Дата должна быть хотя бы на 10 минут впереди</string>
+    <string name="common_error_schedule_date">Выберите время минимум на 5 минут позже текущего. При переводе часов избегайте пропущенного или повторяющегося часа.</string>
     <string name="common_error_attachment_type">Вложенные файлы должны быть одного типа</string>
     <string name="common_error_empty_download">Не удалось скачать файл</string>
     <string name="common_error_unknown">Что-то пошло не так</string>
@@ -121,6 +121,21 @@
 
     <!-- Home component -->
     <string name="home_scheduled_posts">Запланированные посты</string>
+    <string name="scheduled_empty">Нет запланированных постов</string>
+    <string name="scheduled_hint">Выберите дату и время публикации в редакторе, и пост появится здесь.</string>
+    <string name="scheduled_error">Не удалось загрузить запланированные посты</string>
+    <string name="scheduled_media">Пост с вложениями</string>
+    <string name="scheduled_refresh">Обновить</string>
+    <string name="scheduled_open">Открыть запланированный пост</string>
+    <string name="scheduled_details">Запланированный пост</string>
+    <string name="scheduled_reschedule">Изменить время</string>
+    <string name="scheduled_delete">Удалить запланированный пост</string>
+    <string name="scheduled_confirm">Удалить пост? Он больше не будет опубликован.</string>
+    <string name="scheduled_keep">Оставить пост</string>
+    <string name="scheduled_gone">Поста больше нет в очереди. Возможно, его уже опубликовали или удалили.</string>
+    <string name="scheduled_load_error">Не удалось загрузить пост</string>
+    <string name="scheduled_save_error">Не удалось сохранить изменения. Попробуйте ещё раз.</string>
+    <string name="scheduled_local">Местное время</string>
     <string name="home_new_post">Новый пост</string>
 
     <!-- Status -->

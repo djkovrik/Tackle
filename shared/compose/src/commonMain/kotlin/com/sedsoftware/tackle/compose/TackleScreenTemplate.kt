@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,6 +46,7 @@ internal fun TackleScreenTemplate(
     titleResource: StringResource? = null,
     titleString: String? = null,
     navigationIcon: DrawableResource? = null,
+    navigationDescription: String? = null,
     onNavigationClick: () -> Unit = {},
     colors: TackleScreenColors = TackleScreenDefaults.colors(),
     actions: @Composable RowScope.() -> Unit = {},
@@ -79,6 +82,9 @@ internal fun TackleScreenTemplate(
                     if (navigationIcon != null) {
                         TackleIconButton(
                             iconRes = navigationIcon,
+                            modifier = Modifier.semantics {
+                                if (navigationDescription != null) contentDescription = navigationDescription
+                            },
                             containerColor = colors.headerContainerColor,
                             contentColor = colors.headerContentColor,
                             onClick = onNavigationClick,

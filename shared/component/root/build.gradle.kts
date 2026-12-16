@@ -21,6 +21,7 @@ kotlin {
                 implementation(project(":shared:component:main:child:viewmedia"))
                 implementation(project(":shared:component:editor"))
                 implementation(project(":shared:component:status"))
+                implementation(project(":shared:component:scheduled"))
                 implementation(project(":shared:component:statuslist"))
 
                 implementation(libs.ark.decompose.core)

@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
+import com.sedsoftware.tackle.scheduled.ScheduledComponent
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import kotlinx.coroutines.flow.Flow
 
@@ -26,6 +27,7 @@ interface RootComponent : BackHandlerOwner {
     sealed class Child {
         data class Auth(val component: AuthComponent) : Child()
         data class Main(val component: MainComponent) : Child()
+        data class Scheduled(val component: ScheduledComponent) : Child()
         data class Editor(val component: EditorComponent) : Child()
         data class ViewImage(val component: ViewMediaComponent) : Child()
         data class ViewVideo(val component: ViewMediaComponent) : Child()

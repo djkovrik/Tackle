@@ -14,6 +14,7 @@ import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.router.stack.pushToFront
 import com.arkivanov.decompose.router.stack.replaceAll
+import com.arkivanov.decompose.router.stack.replaceCurrent
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
@@ -31,6 +32,7 @@ import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.integration.EditorComponentDefault
@@ -54,6 +56,9 @@ import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentDatabase
 import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentSettings
 import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentTools
 import com.sedsoftware.tackle.root.gateway.media.ViewMediaComponentApi
+import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
+import com.sedsoftware.tackle.scheduled.ScheduledComponent
+import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
 import kotlinx.coroutines.CancellationException
@@ -62,6 +67,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 class RootComponentDefault internal constructor(
     componentContext: ComponentContext,
@@ -71,6 +77,7 @@ class RootComponentDefault internal constructor(
     private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> MainComponent,
     private val editorComponent: (ComponentContext, (ComponentOutput) -> Unit) -> EditorComponent,
     private val mediaComponent: (ComponentContext, List<MediaAttachment>, Int, () -> Unit, (ComponentOutput) -> Unit) -> ViewMediaComponent,
+    private val scheduledComponent: (ComponentContext, ScheduledStatus?, () -> Unit, (ComponentOutput) -> Unit) -> ScheduledComponent,
     private val timelineComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
 ) : RootComponent, ComponentContext by componentContext {
 
@@ -133,6 +140,17 @@ class RootComponentDefault internal constructor(
                 onBackClicked = onBackClicked,
                 dispatchers = dispatchers,
                 viewMediaOutput = componentOutput,
+            )
+        },
+        scheduledComponent = { childContext, initial, back, output ->
+            ScheduledComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = ScheduledComponentApi(authorizedApi),
+                onBack = back,
+                output = output,
+                dispatchers = dispatchers,
+                initialStatus = initial,
             )
         },
         timelineComponent = { childContext, hashTag, onBackClicked, componentOutput ->
@@ -208,6 +226,9 @@ class RootComponentDefault internal constructor(
             is Config.Main ->
                 Child.Main(mainComponent(componentContext, output))
 
+            is Config.Scheduled ->
+                Child.Scheduled(scheduledComponent(componentContext, config.initialStatus, ::onBack, output))
+
             is Config.Editor ->
                 Child.Editor(editorComponent(componentContext, output))
 
@@ -252,7 +273,7 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.HomeTab.ScheduledStatusesRequested -> {
-                TODO("Open scheduled statuses")
+                childNavigation.pushNew(Config.Scheduled())
             }
 
             is ComponentOutput.StatusEditor.BackButtonClicked -> {
@@ -265,7 +286,7 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.StatusEditor.ScheduledStatusPublished -> {
-                childNavigation.pop()
+                childNavigation.replaceCurrent(Config.Scheduled(output.status))
             }
 
             is ComponentOutput.Common.ErrorCaught -> {
@@ -303,6 +324,9 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data object Editor : Config
+
+        @Serializable
+        data class Scheduled(@Transient val initialStatus: ScheduledStatus? = null) : Config
 
         @Serializable
         data class ViewImage(val attachments: List<MediaAttachment>, val index: Int) : Config

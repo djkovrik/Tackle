@@ -5,6 +5,7 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.domain.model.type.ShortDateUnit
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -49,17 +50,28 @@ class DateTimeUtilsTest {
     }
 
     @Test
-    fun `getAsDateTimeUTC should convert date to UTC timezone`() = runTest {
-        // given
-        val millis = 1724976000000L
-        val hour = 12
-        val minute = 34
-        val sourceDate = DateTimeUtils.getDateTimeFromPickers(millis, hour, minute, TimeZone.of("GMT+3"))
-        val expectedDate = LocalDateTime(2024, 8, 30, 9, 34)
-        // when
-        val resultingDate = DateTimeUtils.getAsDateTimeUTC(fromDate = sourceDate, fromTimeZone = TimeZone.of("GMT+3"))
-        // then
-        assertThat(resultingDate).isEqualTo(expectedDate)
+    fun pickerDateStaysOnSelectedDayInBothHemispheres() {
+        val midnight = Instant.parse("2026-12-16T00:00:00Z").toEpochMilliseconds()
+        val now = Instant.parse("2026-12-14T00:00:00Z")
+        assertThat(ScheduledTime.resolve(midnight, 23, 30, now, TimeZone.of("America/New_York")))
+            .isEqualTo("2026-12-17T04:30:00Z")
+        assertThat(ScheduledTime.resolve(midnight, 0, 30, now, TimeZone.of("Asia/Tokyo")))
+            .isEqualTo("2026-12-15T15:30:00Z")
+    }
+
+    @Test
+    fun repeatedHourRequiresAnUnambiguousChoice() {
+        val date = Instant.parse("2026-11-01T00:00:00Z")
+        val zone = TimeZone.of("America/New_York")
+        assertThat(ScheduledTime.resolve(date.toEpochMilliseconds(), 1, 30, date, zone)).isEqualTo(null)
+        assertThat(ScheduledTime.resolve(date.toEpochMilliseconds(), 2, 30, date, zone)).isEqualTo("2026-11-01T07:30:00Z")
+    }
+
+    @Test
+    fun skippedHourIsNotSilentlyRescheduled() {
+        val date = Instant.parse("2026-03-08T00:00:00Z")
+        assertThat(ScheduledTime.resolve(date.toEpochMilliseconds(), 2, 30, date, TimeZone.of("America/New_York")))
+            .isEqualTo(null)
     }
 
     @Test

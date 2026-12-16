@@ -7,6 +7,7 @@ import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
+import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
@@ -98,6 +99,33 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/statuses/#create">Post a new status</a>
      */
     suspend fun sendStatusScheduled(bundle: NewStatusBundle): ScheduledStatus
+
+    /**
+     * List the current user's scheduled statuses (Mastodon 2.7.0+, read:statuses).
+     *
+     * @param maxId The previous page's next cursor, or null for the first page.
+     * @see <a href="https://docs.joinmastodon.org/methods/scheduled_statuses/">View scheduled statuses</a>
+     */
+    suspend fun getScheduledStatuses(maxId: String?): ScheduledStatusPage
+
+    /**
+     * Load the current user's scheduled post by ID (Mastodon 2.7.0+, read:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/scheduled_statuses/#get-one">View a single scheduled status</a>
+     */
+    suspend fun getScheduledStatus(id: String): ScheduledStatus
+
+    /**
+     * Reschedule a post (Mastodon 2.7.0+, write:statuses).
+     * @param scheduledAt ISO 8601 UTC instant at least five minutes in the future.
+     * @see <a href="https://docs.joinmastodon.org/methods/scheduled_statuses/#update">Update a scheduled status</a>
+     */
+    suspend fun updateScheduledStatus(id: String, scheduledAt: String): ScheduledStatus
+
+    /**
+     * Cancel a scheduled post (Mastodon 2.7.0+, write:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/scheduled_statuses/#cancel">Cancel a scheduled status</a>
+     */
+    suspend fun deleteScheduledStatus(id: String)
 
     /**
      * Delete one of your own statuses. The caller does not need the deleted status body.

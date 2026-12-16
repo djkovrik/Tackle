@@ -27,8 +27,9 @@ object DateTimeUtils {
         }
     }
 
-    fun getDateTimeFromPickers(millis: Long, hour: Int, minute: Int, timeZone: TimeZone = TimeZone.currentSystemDefault()): LocalDateTime {
-        val selected: LocalDate = Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone = timeZone).date
+    fun getDateTimeFromPickers(millis: Long, hour: Int, minute: Int): LocalDateTime {
+        // Material DatePicker encodes a calendar date as midnight UTC, independent of the device zone.
+        val selected: LocalDate = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
         return with(selected) { LocalDateTime(year, month, dayOfMonth, hour, minute) }
     }
 
@@ -36,10 +37,6 @@ object DateTimeUtils {
         if (millis < 0L || hour < 0 || minute < 0) return ""
         val selectedDateTime: LocalDateTime = getDateTimeFromPickers(millis, hour, minute)
         return selectedDateTime.format(dateTimeFormatter)
-    }
-
-    fun getAsDateTimeUTC(fromDate: LocalDateTime, fromTimeZone: TimeZone = TimeZone.currentSystemDefault()): LocalDateTime {
-        return fromDate.toInstant(timeZone = fromTimeZone).toLocalDateTime(timeZone = TimeZone.UTC)
     }
 
     fun getDateShortLabel(date: LocalDateTime, now: LocalDateTime, timeZone: TimeZone = TimeZone.currentSystemDefault()): ShortDateUnit {

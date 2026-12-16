@@ -441,11 +441,11 @@ class EditorManagerTest {
     }
 
     @Test
-    fun `sendStatus should send scheduled status if date is over 10 minutes`() = runTest {
+    fun `sendStatus should send scheduled status exactly five minutes ahead`() = runTest {
         // given
         val timeZone: TimeZone = TimeZone.UTC
-        val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:56.120")
-        val scheduled: LocalDateTime = LocalDateTime.parse("2024-08-12T12:45:56.120")
+        val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:00")
+        val scheduled: LocalDateTime = LocalDateTime.parse("2024-08-12T12:39:00")
         val scheduledMillis: Long = scheduled.toInstant(timeZone).toEpochMilliseconds()
         val bundle = NewStatusBundle.Builder()
             .status("Status text")
@@ -462,11 +462,11 @@ class EditorManagerTest {
     }
 
     @Test
-    fun `sendStatus should throw an exception if date is under 10 minutes`() = runTest {
+    fun `sendStatus should throw an exception if date is under five minutes`() = runTest {
         // given
         val timeZone: TimeZone = TimeZone.UTC
-        val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:56.120")
-        val scheduled: LocalDateTime = LocalDateTime.parse("2024-08-12T12:44:52.120")
+        val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:00")
+        val scheduled: LocalDateTime = LocalDateTime.parse("2024-08-12T12:38:00")
         val scheduledMillis: Long = scheduled.toInstant(timeZone).toEpochMilliseconds()
         val bundle = NewStatusBundle.Builder()
             .status("Status text")

@@ -7,6 +7,7 @@ import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
+import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
@@ -23,6 +24,7 @@ import com.sedsoftware.tackle.network.mapper.TranslationMapper
 import com.sedsoftware.tackle.network.request.CreateStatusRequest
 import com.sedsoftware.tackle.network.request.CreateStatusRequestPoll
 import com.sedsoftware.tackle.network.request.PollVoteRequest
+import com.sedsoftware.tackle.network.request.UpdateScheduledStatusRequest
 import com.sedsoftware.tackle.network.response.AccountResponse
 import com.sedsoftware.tackle.network.response.MediaAttachmentResponse
 import com.sedsoftware.tackle.network.response.PollResponse
@@ -42,8 +44,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.format
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 
 internal class TackleAuthorizedApi(
     domainProvider: () -> String,
@@ -219,7 +221,7 @@ internal class TackleAuthorizedApi(
             responseMapper = ScheduledStatusMapper::map,
         ) {
             val scheduledAt = DateTimeUtils.getDateTimeFromPickers(bundle.scheduledAtDate, bundle.scheduledAtHour, bundle.scheduledAtMinute)
-            val convertedDate = DateTimeUtils.getAsDateTimeUTC(scheduledAt).format(LocalDateTime.Formats.ISO)
+            val convertedDate = scheduledAt.toInstant(TimeZone.currentSystemDefault()).toString()
 
             headers {
                 append("Idempotency-Key", "${bundle.hashCode()}")
@@ -249,6 +251,50 @@ internal class TackleAuthorizedApi(
                     scheduledAt = convertedDate,
                 )
             )
+        }
+
+    override suspend fun getScheduledStatuses(maxId: String?): ScheduledStatusPage =
+        doRequestWithHeaders<List<ScheduledStatusResponse>, ScheduledStatusPage>(
+            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { statuses, headers ->
+                ScheduledStatusPage(items = statuses.map(ScheduledStatusMapper::map), nextMaxId = headers.nextMaxId())
+            },
+        ) {
+            url { maxId?.let { parameters.append("max_id", it) } }
+        }
+
+    override suspend fun getScheduledStatus(id: String): ScheduledStatus =
+        doRequest<ScheduledStatusResponse, ScheduledStatus>(
+            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = ScheduledStatusMapper::map,
+        ) {
+            url { appendPathSegments(id) }
+        }
+
+    override suspend fun updateScheduledStatus(id: String, scheduledAt: String): ScheduledStatus =
+        doRequest<ScheduledStatusResponse, ScheduledStatus>(
+            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestMethod = HttpMethod.Put,
+            authenticated = true,
+            responseMapper = ScheduledStatusMapper::map,
+        ) {
+            url { appendPathSegments(id) }
+            contentType(ContentType.Application.Json)
+            setBody(UpdateScheduledStatusRequest(scheduledAt))
+        }
+
+    override suspend fun deleteScheduledStatus(id: String) =
+        executeRequest(
+            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestMethod = HttpMethod.Delete,
+            authenticated = true,
+            responseMapper = { Unit },
+        ) {
+            url { appendPathSegments(id) }
         }
 
     override suspend fun deleteStatus(id: String, deleteMedia: Boolean) =

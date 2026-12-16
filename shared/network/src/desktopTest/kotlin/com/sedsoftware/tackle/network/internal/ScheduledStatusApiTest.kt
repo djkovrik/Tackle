@@ -1,18 +1,23 @@
 package com.sedsoftware.tackle.network.internal
 
 import assertk.assertThat
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEmpty
+import assertk.assertions.isNull
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_NO_CONTENT
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
 import java.net.InetSocketAddress
@@ -20,7 +25,124 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
+private const val HTTP_UNPROCESSABLE_ENTITY = 422
+
 class ScheduledStatusApiTest {
+
+    @Test
+    fun scheduledStatusShouldLoadByIdAndReportWhenNoLongerAvailable() = runTest {
+        checkRequest("GET", HTTP_OK, scheduledResponse) {
+            val status = getScheduledStatus("42")
+            assertThat(status.id).isEqualTo("42")
+            assertThat(status.params.text).isEqualTo("Later")
+        }
+        checkRequest("GET", HTTP_NOT_FOUND, missingResponse) {
+            val error = assertFailsWith<TackleException.RemoteServerException> { getScheduledStatus("42") }
+            assertThat(error.code).isEqualTo(HTTP_NOT_FOUND)
+        }
+    }
+
+    @Test
+    fun updateShouldSendOnlyUtcTimeAndReturnServerTimeOrValidationFailure() = runTest {
+        val timestamp = "2030-02-01T01:02:00Z"
+        val body = checkRequest("PUT", HTTP_OK, scheduledResponse) {
+            val status = updateScheduledStatus("42", timestamp)
+            val serverTime = Instant.parse("2030-02-01T01:03:00Z").toLocalDateTime(TimeZone.currentSystemDefault())
+            assertThat(status.scheduledAt).isEqualTo(serverTime)
+        }
+        assertThat(Json.parseToJsonElement(body)).isEqualTo(Json.parseToJsonElement("""{"scheduled_at":"$timestamp"}"""))
+        checkRequest("PUT", HTTP_UNPROCESSABLE_ENTITY, """{"error":"Validation failed"}""") {
+            val error = assertFailsWith<TackleException.RemoteServerException> { updateScheduledStatus("42", timestamp) }
+            assertThat(error.code).isEqualTo(HTTP_UNPROCESSABLE_ENTITY)
+        }
+        checkRequest("PUT", HTTP_NOT_FOUND, missingResponse) {
+            val error = assertFailsWith<TackleException.RemoteServerException> { updateScheduledStatus("42", timestamp) }
+            assertThat(error.code).isEqualTo(HTTP_NOT_FOUND)
+        }
+    }
+
+    @Test
+    fun cancelShouldAcceptEmptySuccessAndReportMissingPost() = runTest {
+        checkRequest("DELETE", HTTP_OK, "{}") { deleteScheduledStatus("42") }
+        checkRequest("DELETE", HTTP_NO_CONTENT, "") { deleteScheduledStatus("42") }
+        checkRequest("DELETE", HTTP_NOT_FOUND, missingResponse) {
+            val error = assertFailsWith<TackleException.RemoteServerException> { deleteScheduledStatus("42") }
+            assertThat(error.code).isEqualTo(HTTP_NOT_FOUND)
+        }
+    }
+
+    private val scheduledResponse = """{"id":"42","scheduled_at":"2030-02-01T01:03:00Z","params":{"text":"Later"},"media_attachments":[]}"""
+    private val missingResponse = """{"error":"Record not found"}"""
+
+    private suspend fun checkRequest(
+        method: String,
+        code: Int,
+        response: String,
+        action: suspend TackleAuthorizedApi.() -> Unit,
+    ): String {
+        val requests = ConcurrentLinkedQueue<Request>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val auth = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            val body = exchange.requestBody.bufferedReader().use { it.readText() }
+            requests.add(Request("${exchange.requestMethod} ${exchange.requestURI}", auth, "", body))
+            val bytes = response.encodeToByteArray()
+            exchange.responseHeaders.set("Content-Type", "application/json")
+            exchange.sendResponseHeaders(code, if (bytes.isEmpty()) -1L else bytes.size.toLong())
+            exchange.responseBody.use { if (bytes.isNotEmpty()) it.write(bytes) }
+        }
+        server.start()
+        try {
+            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).action()
+            val request = requests.single()
+            assertThat(request.route).isEqualTo("$method /api/v1/scheduled_statuses/42")
+            assertThat(request.auth).isEqualTo("Bearer token")
+            return request.body
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun scheduledStatusesShouldRetryTheNextLinkCursorOnTheAuthenticatedInstance() = runTest {
+        val requests = ConcurrentLinkedQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val auth = exchange.requestHeaders.getFirst("Authorization")
+            requests.add("${exchange.requestMethod} ${exchange.requestURI} $auth")
+            val (code, body) = when (requests.size) {
+                1 -> {
+                    exchange.responseHeaders.set("Link", "<https://other.example/?max_id=007>; rel=\"next\"")
+                    HTTP_OK to """[{"id":"42","scheduled_at":"2030-01-15T13:19:00Z",
+                        "params":{"text":"Later","media_ids":null,"sensitive":null},"media_attachments":[]}]"""
+                }
+                2 -> HTTP_UNAVAILABLE to """{"error":"Unavailable"}"""
+                else -> HTTP_OK to "[]"
+            }
+            val bytes = body.encodeToByteArray()
+            exchange.responseHeaders.set("Content-Type", "application/json")
+            exchange.sendResponseHeaders(code, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val api = TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" })
+            val first = api.getScheduledStatuses(null)
+            assertThat(first.items.single().id).isEqualTo("42")
+            assertThat(first.items.single().params.text).isEqualTo("Later")
+            assertThat(first.nextMaxId).isEqualTo("007")
+            val error = assertFailsWith<TackleException.RemoteServerException> { api.getScheduledStatuses(first.nextMaxId) }
+            assertThat(error.code).isEqualTo(HTTP_UNAVAILABLE)
+            val last = api.getScheduledStatuses(first.nextMaxId)
+            assertThat(last.items).isEmpty()
+            assertThat(last.nextMaxId).isNull()
+            val route = "GET /api/v1/scheduled_statuses"
+            val next = "$route?max_id=007 Bearer token"
+            assertThat(requests.toList()).isEqualTo(listOf("$route Bearer token", next, next))
+        } finally {
+            server.stop(0)
+        }
+    }
 
     @Test
     fun scheduledPostShouldKeepItsIdempotencyKeyOnRetryAndAcceptPublicParams() = runTest {
@@ -28,7 +150,7 @@ class ScheduledStatusApiTest {
         val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
         val bundle = NewStatusBundle.Builder()
             .status("Later")
-            .scheduledAtDate(instant.toEpochMilliseconds())
+            .scheduledAtDate(local.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds())
             .scheduledAtHour(local.hour)
             .scheduledAtMinute(local.minute)
             .build()
@@ -71,7 +193,7 @@ class ScheduledStatusApiTest {
             assertThat(first.key).isNotEmpty()
             val body = Json.parseToJsonElement(first.body).jsonObject
             assertThat(body.getValue("status").jsonPrimitive.content).isEqualTo("Later")
-            assertThat(body.getValue("scheduled_at").jsonPrimitive.content).isEqualTo("2030-01-15T13:19:00")
+            assertThat(body.getValue("scheduled_at").jsonPrimitive.content).isEqualTo(instant.toString())
         } finally {
             server.stop(0)
         }
