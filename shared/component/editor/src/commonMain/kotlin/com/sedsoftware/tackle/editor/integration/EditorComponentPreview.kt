@@ -56,6 +56,7 @@ class EditorComponentPreview(
     statusCharactersLeft: Int = -1,
     suggestions: List<EditorInputHintItem> = emptyList(),
     scheduledDateLabel: String = "",
+    replyAuthor: String? = null,
     sendingActive: Boolean = false,
     sendButtonAvailable: Boolean = statusText.isNotEmpty() || attachments.isNotEmpty(),
 ) : EditorComponent {
@@ -123,6 +124,8 @@ class EditorComponentPreview(
                 scheduledIn24hrFormat = false,
                 scheduledDateLabel = scheduledDateLabel,
                 sending = sendingActive,
+                replyAuthor = replyAuthor,
+                replyVisibility = statusVisibility.takeIf { replyAuthor != null },
             )
         )
 

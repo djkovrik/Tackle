@@ -15,6 +15,7 @@ interface MainComponent {
     val childStack: Value<ChildStack<*, Child>>
 
     fun onTabClick(tab: MainScreenTab)
+    fun removeStatus(statusId: String)
     fun showCreatedStatus(status: Status)
 
     sealed class Child {

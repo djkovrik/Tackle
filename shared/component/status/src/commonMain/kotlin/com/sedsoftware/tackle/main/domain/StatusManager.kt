@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.main.domain
 
 import com.sedsoftware.tackle.domain.model.Poll
+import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.main.StatusComponentGateways
@@ -11,6 +12,15 @@ internal class StatusManager(
     private val api: StatusComponentGateways.Api,
     private val tools: StatusComponentGateways.Tools,
 ) {
+    fun replyTarget(status: Status, ownId: String): ReplyTarget {
+        val parent = status.reblog ?: status
+        val recipients = buildList {
+            if (parent.account.id != ownId) add(parent.account.acct)
+            parent.mentions.filterNot { it.id == ownId }.forEach { add(it.acct) }
+        }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+        return ReplyTarget(parent.id, parent.account.acct, recipients, parent.visibility)
+    }
+
     suspend fun delete(statusId: String, deleteMedia: Boolean): Result<Unit> = runCatching {
         api.delete(statusId, deleteMedia)
     }

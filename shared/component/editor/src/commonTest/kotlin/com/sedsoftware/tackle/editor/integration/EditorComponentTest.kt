@@ -9,6 +9,7 @@ import assertk.assertions.isNotEmpty
 import assertk.assertions.isTrue
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.child
@@ -17,8 +18,11 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.model.Instance.Config.Statuses
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
+import com.sedsoftware.tackle.domain.model.ReplyTarget
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.EditorComponentGateways
 import com.sedsoftware.tackle.editor.Instances
@@ -41,7 +45,10 @@ import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.matching
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -443,9 +450,103 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
             onDismiss = navigation::dismiss,
         )
 
-    override fun createComponent(): EditorComponentDefault =
+    @Test
+    fun replyPrefillsMentionsAndPreservesEditedRecipientsOnRetry() = runTest {
+        val target = ReplyTarget("042", "alex@example.org", listOf("alex@example.org", "jo"), StatusVisibility.PRIVATE)
+        val editor = createEditor(target)
+        val text = "@alex@example.org @jo "
+        val initial = editor.model.value
+        assertThat(initial.replyAuthor).isEqualTo(target.author)
+        assertThat(initial.replyVisibility).isEqualTo(StatusVisibility.PRIVATE)
+        assertThat(initial.statusText).isEqualTo(text)
+        assertThat(initial.statusTextSelection).isEqualTo(text.length to text.length)
+        assertThat(initial.statusCharactersLeft).isEqualTo(Instances.instanceConfig.statuses.maxCharacters - text.length)
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        val edited = "@alex@example.org Hello!"
+        editor.onTextInput(edited, edited.length to edited.length)
+        everySuspend { api.sendStatus(any()) } throws IllegalStateException("Offline")
+        editor.onSendButtonClick()
+        assertThat(editor.model.value.statusText).isEqualTo(edited)
+        assertThat(editor.model.value.sending).isFalse()
+        assertThat(componentOutput.last() is ComponentOutput.Common.ErrorCaught).isTrue()
+        everySuspend { api.sendStatus(any()) } returns Responses.statusNormal
+        repeat(2) { editor.onSendButtonClick() }
+        verifySuspend(exactly(2)) {
+            api.sendStatus(matching {
+                it.inReplyToId == "042" && it.visibility == StatusVisibility.DIRECT && it.status == edited
+            })
+        }
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.StatusEditor.StatusPublished(Responses.statusNormal))
+        assertThat(component.model.value.statusText).isEmpty()
+        assertThat(component.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PUBLIC)
+    }
+
+    @Test
+    fun longReplyKeepsRecipientsAndBlocksSendingEvenWithUploadedMedia() = runTest {
+        val config = Instances.instanceConfig
+        val small = config.copy(statuses = Statuses(maxCharacters = 12, maxMediaAttachments = 4))
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = small))
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex", "jo@example.org"), StatusVisibility.DIRECT))
+        val initial = "@alex @jo@example.org "
+        editor.onTextInput(initial, 2 to 2)
+        assertThat(editor.model.value.statusText).isEqualTo(initial)
+        assertThat(editor.model.value.statusTextSelection).isEqualTo(2 to 2)
+        assertThat(editor.model.value.statusCharactersLeft).isEqualTo(12 - initial.length)
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        val file = PlatformFileWrapper(
+            name = "image.jpg",
+            extension = "jpg",
+            path = "",
+            mimeType = "image/jpeg",
+            size = 12345L,
+            sizeLabel = "",
+            readBytes = { ByteArray(0) },
+        )
+        editor.attachments.onWrappedFilesSelect(listOf(file))
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        val revised = "@alex Thanks"
+        editor.onTextInput(revised, revised.length to revised.length)
+        assertThat(editor.model.value.statusCharactersLeft).isEqualTo(0)
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.status == revised && it.inReplyToId == "42" }) }
+    }
+
+    @Test
+    fun scheduledReplyKeepsParentAndDirectVisibility() = runTest {
+        val editor = createEditor(ReplyTarget("15", "alex", listOf("alex"), StatusVisibility.DIRECT))
+        editor.header.onStatusVisibilitySelect(StatusVisibility.UNLISTED)
+        val text = "@alex Thanks"
+        editor.onTextInput(text, text.length to text.length)
+        editor.onScheduleDateSelect(4_102_444_800_000L)
+        editor.onScheduleTimeSelect(12, 0, true)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatusScheduled(matching {
+                it.inReplyToId == "15" && it.status == text && it.visibility == StatusVisibility.DIRECT
+            })
+        }
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.StatusEditor.ScheduledStatusPublished(Responses.statusScheduled))
+    }
+
+    @Test
+    fun unknownVisibilityDoesNotDefaultToPublic() {
+        val editor = createEditor(ReplyTarget("16", "me", emptyList(), StatusVisibility.UNKNOWN))
+        assertThat(editor.model.value.statusText).isEmpty()
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.DIRECT)
+    }
+
+    override fun createComponent(): EditorComponentDefault = createEditor(null)
+
+    private fun createEditor(reply: ReplyTarget?): EditorComponentDefault =
         EditorComponentDefault(
-            componentContext = context,
+            componentContext = if (reply == null) context else context.childContext("reply"),
+            reply = reply,
             storeFactory = storeFactory,
             api = api,
             database = database,

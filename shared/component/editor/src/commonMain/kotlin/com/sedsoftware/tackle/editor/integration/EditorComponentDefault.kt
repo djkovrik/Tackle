@@ -16,8 +16,10 @@ import com.arkivanov.mvikotlin.extensions.coroutines.labels
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
+import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.EditorComponent.Model
@@ -62,6 +64,7 @@ class EditorComponentDefault(
     private val tools: EditorComponentGateways.Tools,
     private val dispatchers: TackleDispatchers,
     private val editorOutput: (ComponentOutput) -> Unit,
+    private val reply: ReplyTarget? = null,
 ) : EditorComponent, ComponentContext by componentContext {
 
     override val attachments: EditorAttachmentsComponent =
@@ -84,12 +87,18 @@ class EditorComponentDefault(
             output = ::onChildOutput,
         )
 
+    private val replyVisibility = when (reply?.visibility) {
+        StatusVisibility.UNKNOWN -> StatusVisibility.DIRECT
+        else -> reply?.visibility
+    }
+
     override val header: EditorHeaderComponent =
         EditorHeaderComponentDefault(
             componentContext = childContext(key = "Editor header"),
             storeFactory = storeFactory,
             settings = EditorHeaderComponentSettings(settings),
             tools = EditorHeaderComponentTools(tools),
+            replyVisibility = replyVisibility,
             dispatchers = dispatchers,
             output = ::onChildOutput,
         )
@@ -119,6 +128,7 @@ class EditorComponentDefault(
             EditorStoreProvider(
                 storeFactory = storeFactory,
                 manager = EditorManager(api, database, tools),
+                initialText = reply?.recipients.orEmpty().joinToString("") { "@$it " },
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,
             ).create()
@@ -133,11 +143,11 @@ class EditorComponentDefault(
                     is Label.InstanceConfigLoaded -> {
                         attachments.updateInstanceConfig(label.config)
                         poll.updateInstanceConfig(label.config)
+                        updateSendingAvailability()
                     }
 
                     is Label.TextUpdated -> {
-                        val inputIsNotEmpty = label.text.isNotEmpty()
-                        header.changeSendingAvailability(inputIsNotEmpty)
+                        updateSendingAvailability()
                     }
 
                     is Label.StatusSent -> {
@@ -162,7 +172,9 @@ class EditorComponentDefault(
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
     }
 
-    override val model: Value<Model> = store.asValue().map(stateToModel)
+    override val model: Value<Model> = store.asValue().map {
+        stateToModel(it).copy(replyAuthor = reply?.author, replyVisibility = replyVisibility)
+    }
 
     private val attachmentDetailsNavigation: SlotNavigation<AttachmentDetailsConfig> = SlotNavigation()
 
@@ -224,6 +236,7 @@ class EditorComponentDefault(
 
     override fun onSendButtonClick() {
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
+            reply?.let { inReplyToId(it.statusId) }
             applyStatus(this)
             applyLanguage(this)
             applyVisibility(this)
@@ -320,6 +333,15 @@ class EditorComponentDefault(
         attachmentDetailsNavigation.activate(config)
     }
 
+    private fun updateSendingAvailability(
+        hasAttachments: Boolean = attachmentsModel.attachments.any { !it.serverCopy?.id.isNullOrEmpty() },
+    ) {
+        val state = store.state
+        header.changeSendingAvailability(
+            available = state.statusText.length <= state.statusCharactersLimit && (state.statusText.isNotEmpty() || hasAttachments),
+        )
+    }
+
     private fun onChildOutput(output: ComponentOutput) {
         when (output) {
             is ComponentOutput.StatusEditor.PendingAttachmentsCountUpdated -> {
@@ -327,7 +349,7 @@ class EditorComponentDefault(
             }
 
             is ComponentOutput.StatusEditor.LoadedAttachmentsCountUpdated -> {
-                header.changeSendingAvailability(available = output.count != 0)
+                updateSendingAvailability(hasAttachments = output.count != 0)
             }
 
             is ComponentOutput.StatusEditor.EmojiSelected -> {

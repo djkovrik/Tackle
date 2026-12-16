@@ -1,0 +1,158 @@
+@file:OptIn(ExperimentalDecomposeApi::class)
+
+package com.sedsoftware.tackle.thread.integration
+
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isTrue
+import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.main.StatusComponentGateways
+import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.thread.ThreadComponent
+import com.sedsoftware.tackle.thread.ThreadGateway
+import com.sedsoftware.tackle.utils.test.ComponentTest
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.runTest
+
+class ThreadComponentTest : ComponentTest<ThreadComponent>() {
+    private val focus = ThreadFixtures.status.copy(id = "42")
+    private val ancestor = focus.copy(id = "40")
+    private val reply = focus.copy(id = "43")
+    private val context = StatusContext(listOf(ancestor), listOf(reply))
+    private val pending = CompletableDeferred<Status>()
+    private val statusRequests = mutableListOf<String>()
+    private val contextRequests = mutableListOf<String>()
+    private var fetchContext: suspend () -> StatusContext = { context }
+    private var backs = 0
+    private val rows get() = component.items.value.items
+    private val model get() = component.model.value
+
+    @BeforeTest
+    fun beforeTest() = setUp()
+
+    @AfterTest
+    fun afterTest() {
+        lifecycle.destroy()
+        tearDown()
+    }
+
+    @Test
+    fun repeatedRetryDuringLoadKeepsOneRequestAndOnlyTheTargetIsExpanded() = runTest {
+        assertThat(model.loading).isTrue()
+        repeat(2) { component.onRetry() }
+        pending.complete(focus)
+        assertThat(statusRequests).isEqualTo(listOf("42"))
+        assertThat(contextRequests).isEqualTo(listOf("42"))
+        assertThat(model.loading).isFalse()
+        assertThat(rows).isEqualTo(listOf(ancestor, focus, reply))
+        assertThat(model.focusIndex).isEqualTo(1)
+        assertThat(rows.map { component.items[it].model.value.extendedInfo }).isEqualTo(listOf(false, true, false))
+        component.items[reply].onStatusClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ThreadRequested(reply.id))
+    }
+
+    @Test
+    fun publishedReplyAppearsOnceUnderItsParentAndSkipsSiblingBranches() = runTest {
+        pending.complete(focus)
+        val child = focus.copy(id = "44", inReplyToId = reply.id)
+        repeat(2) { assertThat(component.showReply(child)).isTrue() }
+        assertThat(component.showReply(child.copy(id = "45", inReplyToId = ancestor.id))).isFalse()
+        assertThat(component.showReply(child.copy(id = "46", inReplyToId = "missing"))).isFalse()
+        assertThat(rows).isEqualTo(listOf(ancestor, focus, reply, child))
+    }
+
+    @Test
+    fun contextFailureAllowsRetryWithNoReplies() = runTest {
+        fetchContext = { error("Offline") }
+        pending.complete(focus)
+        assertThat(model.failed).isTrue()
+        assertThat(model.loading).isFalse()
+        assertThat(model.unavailable).isFalse()
+        fetchContext = { StatusContext(emptyList(), emptyList()) }
+        component.onRetry()
+        assertThat(model.failed).isFalse()
+        assertThat(rows).isEqualTo(listOf(focus))
+        assertThat(model.focusIndex).isEqualTo(0)
+        assertThat(contextRequests).isEqualTo(listOf("42", "42"))
+    }
+
+    @Test
+    fun gonePostAllowsReturningToTimeline() = runTest {
+        pending.completeExceptionally(TackleException.RemoteServerException(null, 410, null))
+        assertThat(model.unavailable).isTrue()
+        assertThat(model.loading).isFalse()
+        assertThat(rows.isEmpty()).isTrue()
+        component.onBack()
+        assertThat(backs).isEqualTo(1)
+    }
+
+    @Test
+    fun unauthorizedErrorReachesParent() = runTest {
+        val error = TackleException.RemoteServerException(null, 401, null)
+        pending.completeExceptionally(error)
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.Common.ErrorCaught(error))
+    }
+
+    @Test
+    fun deletingFocusedPostMakesItUnavailableAndNotifiesParent() = runTest {
+        pending.complete(focus)
+        component.items[focus].onMenuActionClick(StatusContextAction.DELETE)
+        assertThat(model.unavailable).isTrue()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.Deleted(focus.id))
+    }
+
+    @Test
+    fun deletingAncestorPreservesFocusedPost() = runTest {
+        pending.complete(focus)
+        component.items[ancestor].onMenuActionClick(StatusContextAction.DELETE)
+        assertThat(rows).isEqualTo(listOf(focus, reply))
+        assertThat(model.focusIndex).isEqualTo(0)
+    }
+
+    override fun createComponent(): ThreadComponent =
+        ThreadComponentDefault(
+            componentContext = DefaultComponentContext(lifecycle),
+            storeFactory = DefaultStoreFactory(),
+            api = mock<StatusComponentGateways.Api> {
+                everySuspend { delete(any(), any()) } returns Unit
+            },
+            settings = mock<StatusComponentGateways.Settings> {
+                every { ownUserId } returns focus.account.id
+            },
+            tools = mock<StatusComponentGateways.Tools> {
+                every { getCurrentLocale() } returns AppLocale("English", "en")
+            },
+            dispatchers = testDispatchers,
+            output = { componentOutput.add(it) },
+            onBackClicked = { backs++ },
+            statusId = focus.id,
+            gateway = object : ThreadGateway {
+                override suspend fun getStatus(id: String): Status {
+                    statusRequests.add(id)
+                    return pending.await()
+                }
+
+                override suspend fun getStatusContext(id: String): StatusContext {
+                    contextRequests.add(id)
+                    return fetchContext()
+                }
+            },
+        )
+}

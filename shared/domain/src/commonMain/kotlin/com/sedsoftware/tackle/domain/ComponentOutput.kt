@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.domain
 
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
 
@@ -33,7 +34,8 @@ sealed class ComponentOutput {
 
     sealed class SingleStatus : ComponentOutput() {
         data class Deleted(val statusId: String) : SingleStatus()
-        data class ReplyCalled(val statusId: String) : SingleStatus()
+        data class ThreadRequested(val statusId: String) : SingleStatus()
+        data class ReplyCalled(val target: ReplyTarget) : SingleStatus()
         data class HashTagClicked(val hashTag: String) : SingleStatus()
         data class MentionClicked(val mention: String) : SingleStatus()
         data class AlternateTextClicked(val text: String) : SingleStatus()

@@ -48,6 +48,7 @@ class StatusComponentPreview(
     override fun onPollSelect(index: Int, multiselect: Boolean) = Unit
     override fun onVoteClick() = Unit
     override fun onUrlClick(url: String) = Unit
+    override fun onStatusClick() = Unit
     override fun onHashTagClick(hashTag: String) = Unit
     override fun onMentionClick(mention: String) = Unit
     override fun onAlternateTextRequest(text: String) = Unit

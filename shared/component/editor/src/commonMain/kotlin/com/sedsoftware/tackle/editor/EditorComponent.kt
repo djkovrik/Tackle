@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.editor
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent
 import com.sedsoftware.tackle.editor.emojis.EditorEmojisComponent
@@ -49,5 +50,7 @@ interface EditorComponent {
         val scheduledIn24hrFormat: Boolean,
         val scheduledDateLabel: String,
         val sending: Boolean,
+        val replyAuthor: String? = null,
+        val replyVisibility: StatusVisibility? = null,
     )
 }

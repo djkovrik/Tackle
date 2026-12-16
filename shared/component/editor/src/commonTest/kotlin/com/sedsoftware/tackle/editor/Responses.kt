@@ -87,7 +87,7 @@ internal object Responses {
                 sensitive = false,
                 spoilerText = "",
                 visibility = PUBLIC,
-                inReplyToId = 0L,
+                inReplyToId = "",
                 language = "en",
                 idempotency = "kek",
             )

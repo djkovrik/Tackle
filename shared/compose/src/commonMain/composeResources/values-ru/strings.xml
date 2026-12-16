@@ -9,6 +9,11 @@
     <!-- Common -->
     <string name="common_continue">Продолжить</string>
     <string name="common_retry">Повторить</string>
+    <string name="thread_open">Открыть обсуждение</string>
+    <string name="thread_title">Обсуждение</string>
+    <string name="thread_focus">Выбранный пост</string>
+    <string name="thread_error">Не удалось загрузить обсуждение.</string>
+    <string name="thread_unavailable">Пост удалён или недоступен.</string>
     <string name="common_retrying">Повторная попытка</string>
     <string name="common_redirecting">Перенаправление</string>
     <string name="common_wait">Пожалуйста, подождите</string>
@@ -70,6 +75,8 @@
 
     <!-- Editor component -->
     <string name="editor_title">Новый пост</string>
+    <string name="editor_reply_title">Ответ</string>
+    <string name="editor_reply_to">В ответ на пост @%1$s</string>
     <string name="editor_input_hint">О чем думаете?</string>
     <string name="editor_warning_hint">Предупреждение о контенте</string>
     <string name="editor_language_default">По умолчанию</string>

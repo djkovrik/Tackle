@@ -22,13 +22,14 @@ internal class EditorHeaderStoreProvider(
     private val manager: EditorHeaderManager,
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
+    private val replyVisibility: StatusVisibility? = null,
 ) {
 
     @StoreCreate
     fun create(autoInit: Boolean = true): EditorHeaderStore =
         object : EditorHeaderStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
             name = "EditorHeaderStore",
-            initialState = State(),
+            initialState = State(statusVisibility = replyVisibility ?: StatusVisibility.PUBLIC),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {
                 dispatch(Action.FetchProfileData)
@@ -96,7 +97,11 @@ internal class EditorHeaderStoreProvider(
 
                 onIntent<Intent.OnVisibilityPickerRequested> { dispatch(Msg.StatusDialogVisibilityChanged(it.show)) }
 
-                onIntent<Intent.OnVisibilityPickerSelected> { dispatch(Msg.VisibilitySelected(it.visibility)) }
+                onIntent<Intent.OnVisibilityPickerSelected> {
+                    if (replyVisibility == null || it.visibility in replyVisibility..StatusVisibility.DIRECT) {
+                        dispatch(Msg.VisibilitySelected(it.visibility))
+                    }
+                }
 
                 onIntent<Intent.ChangeSendingAvailability> { dispatch(Msg.SendingAvailabilityChanged(it.available)) }
             },

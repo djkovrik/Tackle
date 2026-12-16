@@ -109,6 +109,10 @@ class StatusListComponentDefault(
         store.accept(StatusListStore.Intent.OnLoadMoreRequested)
     }
 
+    override fun removeStatus(statusId: String) {
+        store.accept(StatusListStore.Intent.StatusDeleted(statusId))
+    }
+
     override fun showCreatedStatus(status: Status) {
         store.accept(StatusListStore.Intent.StatusCreated(status))
     }
@@ -134,13 +138,13 @@ class StatusListComponentDefault(
             output = ::onStatusComponentOutput,
             status = status,
             extendedInfo = false,
-            isOwn = status.account.id == ownId,
+            ownId = ownId,
         )
     }
 
     internal fun onStatusComponentOutput(statusOutput: ComponentOutput) {
         if (statusOutput is ComponentOutput.SingleStatus.Deleted) {
-            store.accept(StatusListStore.Intent.StatusDeleted(statusOutput.statusId))
+            removeStatus(statusOutput.statusId)
         } else {
             output(statusOutput)
         }

@@ -10,7 +10,6 @@ import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.editor.domain.EditorManager
-import com.sedsoftware.tackle.editor.extension.getNewLength
 import com.sedsoftware.tackle.editor.extension.getNewPosition
 import com.sedsoftware.tackle.editor.extension.hasScheduledDate
 import com.sedsoftware.tackle.editor.extension.insertEmoji
@@ -38,6 +37,7 @@ internal class EditorStoreProvider(
     private val manager: EditorManager,
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
+    private val initialText: String = "",
     private val today: () -> LocalDateTime = { System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault()) },
 ) {
     private val todayDateTime: LocalDateTime by lazy {
@@ -48,7 +48,10 @@ internal class EditorStoreProvider(
     fun create(autoInit: Boolean = true): EditorStore =
         object : EditorStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
             name = "EditorStore",
-            initialState = State(),
+            initialState = State(
+                statusText = initialText,
+                statusTextSelection = initialText.length to initialText.length,
+            ),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {
                 dispatch(Action.InitCurrentTime)
@@ -181,9 +184,9 @@ internal class EditorStoreProvider(
                 onIntent<Intent.OnScheduledDateTimeReset> { dispatch(Msg.ScheduledDateTimeReset) }
 
                 onIntent<Intent.SendStatus> {
+                    if (state().sendingActive || state().statusText.length > state().statusCharactersLimit) return@onIntent
+                    dispatch(Msg.TryToSendStatus)
                     launch {
-                        dispatch(Msg.TryToSendStatus)
-
                         if (it.bundle.hasScheduledDate) {
                             unwrap(
                                 result = withContext(ioContext) { manager.sendScheduledStatus(it.bundle) },
@@ -221,7 +224,7 @@ internal class EditorStoreProvider(
                     )
 
                     is Msg.StatusCharactersLimitAvailable -> copy(
-                        statusCharactersLeft = msg.limit,
+                        statusCharactersLeft = msg.limit - statusText.length,
                     )
 
                     is Msg.CurrentTimeLoaded -> copy(
@@ -230,24 +233,11 @@ internal class EditorStoreProvider(
                         scheduledIn24hFormat = true,
                     )
 
-                    is Msg.TextInput -> copy(
-                        statusText = msg.text.take(statusCharactersLimit),
-                        statusTextSelection = if (msg.exceedTheLimit(statusCharactersLimit)) {
-                            statusCharactersLimit to statusCharactersLimit
-                        } else {
-                            msg.selection
-                        },
-                        statusCharactersLeft = if (msg.underTheLimit(statusCharactersLimit)) {
-                            statusCharactersLimit - msg.text.length
-                        } else {
-                            0
-                        },
-                    )
+                    is Msg.TextInput -> withInput(msg.text, msg.selection)
 
-                    is Msg.EmojiSelected -> copy(
-                        statusText = statusText.insertEmoji(msg.emoji, this),
-                        statusTextSelection = statusText.getNewPosition(msg.emoji, this),
-                        statusCharactersLeft = statusCharactersLimit - statusText.getNewLength(msg.emoji, this),
+                    is Msg.EmojiSelected -> withInput(
+                        statusText.insertEmoji(msg.emoji, editingState),
+                        statusText.getNewPosition(msg.emoji, editingState),
                     )
 
                     is Msg.InputHintRequestUpdated -> copy(
@@ -263,10 +253,9 @@ internal class EditorStoreProvider(
                         suggestions = msg.suggestions,
                     )
 
-                    is Msg.InputHintSelected -> copy(
-                        statusText = statusText.insertHint(msg.hint, this),
-                        statusTextSelection = statusText.getNewPosition(msg.hint, this),
-                        statusCharactersLeft = statusCharactersLimit - statusText.getNewLength(msg.hint, this),
+                    is Msg.InputHintSelected -> withInput(
+                        statusText.insertHint(msg.hint, editingState),
+                        statusText.getNewPosition(msg.hint, editingState),
                     )
 
                     is Msg.DateDialogVisibilityChanged -> copy(
@@ -345,8 +334,18 @@ internal class EditorStoreProvider(
         data object StatusSendFailed : Msg
     }
 
-    private fun Msg.TextInput.exceedTheLimit(limit: Int): Boolean = limit - text.length < 0
-    private fun Msg.TextInput.underTheLimit(limit: Int): Boolean = !exceedTheLimit(limit)
+    // Truncating a reply at the server limit can turn a remote address into a different local mention.
+    private val State.editingState: State
+        get() = if (initialText.isNotEmpty() || statusCharactersLimit < 0) copy(statusCharactersLimit = Int.MAX_VALUE) else this
+
+    private fun State.withInput(text: String, selection: Pair<Int, Int>): State {
+        val accepted = text.take(editingState.statusCharactersLimit)
+        return copy(
+            statusText = accepted,
+            statusTextSelection = if (accepted.length == text.length) selection else accepted.length to accepted.length,
+            statusCharactersLeft = statusCharactersLimit - accepted.length,
+        )
+    }
 
     private companion object {
         const val SCHEDULED_POST_GAP = 15

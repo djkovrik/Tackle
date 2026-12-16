@@ -32,12 +32,14 @@ import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.editor_language
 import tackle.shared.compose.generated.resources.editor_send
+import tackle.shared.compose.generated.resources.editor_reply_title
 import tackle.shared.compose.generated.resources.editor_title
 
 @Composable
 internal fun EditorHeaderContent(
     model: EditorHeaderComponent.Model,
     modifier: Modifier = Modifier,
+    isReply: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     onLocalePickerRequest: () -> Unit = {},
@@ -65,7 +67,7 @@ internal fun EditorHeaderContent(
                 Spacer(modifier = Modifier.width(width = 16.dp))
 
                 Text(
-                    text = stringResource(resource = Res.string.editor_title),
+                    text = stringResource(if (isReply) Res.string.editor_reply_title else Res.string.editor_title),
                     color = MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.titleSmall,
                 )

@@ -23,6 +23,7 @@ kotlin {
                 implementation(project(":shared:component:status"))
                 implementation(project(":shared:component:scheduled"))
                 implementation(project(":shared:component:statuslist"))
+                implementation(project(":shared:component:thread"))
 
                 implementation(libs.ark.decompose.core)
                 implementation(libs.ark.decompose.extensions)

@@ -27,12 +27,14 @@ import tackle.shared.compose.generated.resources.common_cancel
 @Composable
 internal fun VisibilitySelectorDialog(
     modifier: Modifier = Modifier,
+    replyVisibility: StatusVisibility? = null,
     onDismissRequest: () -> Unit = {},
     onConfirmation: (StatusVisibility) -> Unit = {},
 ) {
     Dialog(onDismissRequest = { onDismissRequest() }) {
         VisibilitySelectorDialogContent(
             modifier = modifier,
+            replyVisibility = replyVisibility,
             onDismissRequest = onDismissRequest,
             onConfirmation = onConfirmation,
         )
@@ -42,6 +44,7 @@ internal fun VisibilitySelectorDialog(
 @Composable
 private fun VisibilitySelectorDialogContent(
     modifier: Modifier = Modifier,
+    replyVisibility: StatusVisibility? = null,
     onDismissRequest: () -> Unit = {},
     onConfirmation: (StatusVisibility) -> Unit = {},
 ) {
@@ -58,7 +61,7 @@ private fun VisibilitySelectorDialogContent(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 StatusVisibility.entries.forEachIndexed { index, visibility ->
-                    if (visibility != StatusVisibility.UNKNOWN) {
+                    if (visibility != StatusVisibility.UNKNOWN && (replyVisibility == null || visibility >= replyVisibility)) {
                         item(key = visibility.name) {
                             VisibilitySelectorItem(
                                 iconRes = visibility.getIcon(),

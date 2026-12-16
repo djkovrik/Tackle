@@ -32,7 +32,9 @@ import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
+import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.integration.EditorComponentDefault
@@ -47,6 +49,8 @@ import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentDefault
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.RootComponent.Child
+import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
+import com.sedsoftware.tackle.root.gateway.ThreadComponentApi
 import com.sedsoftware.tackle.root.gateway.auth.AuthComponentApi
 import com.sedsoftware.tackle.root.gateway.auth.AuthComponentDatabase
 import com.sedsoftware.tackle.root.gateway.auth.AuthComponentSettings
@@ -56,11 +60,12 @@ import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentDatabase
 import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentSettings
 import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentTools
 import com.sedsoftware.tackle.root.gateway.media.ViewMediaComponentApi
-import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
 import com.sedsoftware.tackle.scheduled.ScheduledComponent
 import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
+import com.sedsoftware.tackle.thread.ThreadComponent
+import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -75,9 +80,10 @@ class RootComponentDefault internal constructor(
     private val session: SessionManager,
     private val authComponent: (ComponentContext, (ComponentOutput) -> Unit) -> AuthComponent,
     private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> MainComponent,
-    private val editorComponent: (ComponentContext, (ComponentOutput) -> Unit) -> EditorComponent,
+    private val editorComponent: (ComponentContext, ReplyTarget?, (ComponentOutput) -> Unit) -> EditorComponent,
     private val mediaComponent: (ComponentContext, List<MediaAttachment>, Int, () -> Unit, (ComponentOutput) -> Unit) -> ViewMediaComponent,
     private val scheduledComponent: (ComponentContext, ScheduledStatus?, () -> Unit, (ComponentOutput) -> Unit) -> ScheduledComponent,
+    private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
     private val timelineComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
 ) : RootComponent, ComponentContext by componentContext {
 
@@ -118,7 +124,7 @@ class RootComponentDefault internal constructor(
                 mainOutput = output,
             )
         },
-        editorComponent = { childContext, componentOutput ->
+        editorComponent = { childContext, reply, componentOutput ->
             EditorComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
@@ -128,6 +134,7 @@ class RootComponentDefault internal constructor(
                 tools = EditorTabComponentTools(platformTools),
                 dispatchers = dispatchers,
                 editorOutput = componentOutput,
+                reply = reply,
             )
         },
         mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
@@ -151,6 +158,20 @@ class RootComponentDefault internal constructor(
                 output = output,
                 dispatchers = dispatchers,
                 initialStatus = initial,
+            )
+        },
+        threadComponent = { childContext, statusId, onBackClicked, componentOutput ->
+            ThreadComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = StatusComponentApi(authorizedApi),
+                settings = StatusComponentSettings(settings),
+                tools = StatusComponentTools(platformTools),
+                dispatchers = dispatchers,
+                output = componentOutput,
+                onBackClicked = onBackClicked,
+                gateway = ThreadComponentApi(authorizedApi),
+                statusId = statusId,
             )
         },
         timelineComponent = { childContext, hashTag, onBackClicked, componentOutput ->
@@ -230,13 +251,16 @@ class RootComponentDefault internal constructor(
                 Child.Scheduled(scheduledComponent(componentContext, config.initialStatus, ::onBack, output))
 
             is Config.Editor ->
-                Child.Editor(editorComponent(componentContext, output))
+                Child.Editor(editorComponent(componentContext, config.reply, output))
 
             is Config.ViewImage ->
                 Child.ViewImage(mediaComponent(componentContext, config.attachments, config.index, childNavigation::pop, output))
 
             is Config.ViewVideo ->
                 Child.ViewVideo(mediaComponent(componentContext, listOf(config.attachment), 0, childNavigation::pop, output))
+
+            is Config.Thread ->
+                Child.Thread(threadComponent(componentContext, config.statusId, ::onBack, output))
 
             is Config.ViewHashTagTimeline ->
                 Child.ViewHashTagTimeline(timelineComponent(componentContext, config.hashTag, ::onBack, output))
@@ -260,6 +284,30 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private fun onPublished(status: Status) {
+        val editor = stack.active.configuration as? Config.Editor ?: return
+        if (editor.reply == null) {
+            childNavigation.pop()
+            (stack.active.instance as? Child.Main)?.component?.showCreatedStatus(status)
+            return
+        }
+
+        val history = stack.value.backStack
+        val previous = history.lastOrNull()?.instance
+        var returnToThread = false
+        history.forEach { entry ->
+            val child = entry.instance
+            if (child is Child.Thread && child.component.showReply(status) && child === previous) {
+                returnToThread = true
+            }
+        }
+        if (returnToThread) {
+            childNavigation.pop()
+        } else {
+            childNavigation.replaceCurrent(Config.Thread(status.id))
+        }
+    }
+
     private fun onChildOutput(output: ComponentOutput) {
         when (output) {
             is ComponentOutput.Auth.AuthFlowCompleted -> {
@@ -269,7 +317,11 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.ProfileTab.LogoutRequested -> signOut(revoke = true)
 
             is ComponentOutput.HomeTab.EditorRequested -> {
-                childNavigation.pushNew(Config.Editor)
+                childNavigation.pushNew(Config.Editor())
+            }
+
+            is ComponentOutput.SingleStatus.ReplyCalled -> {
+                if (stack.active.instance !is Child.Editor) childNavigation.pushNew(Config.Editor(output.target))
             }
 
             is ComponentOutput.HomeTab.ScheduledStatusesRequested -> {
@@ -281,8 +333,7 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.StatusEditor.StatusPublished -> {
-                childNavigation.pop()
-                (stack.active.instance as? Child.Main)?.component?.showCreatedStatus(output.status)
+                onPublished(output.status)
             }
 
             is ComponentOutput.StatusEditor.ScheduledStatusPublished -> {
@@ -305,6 +356,21 @@ class RootComponentDefault internal constructor(
                 childNavigation.pushToFront(Config.ViewVideo(output.attachment))
             }
 
+            is ComponentOutput.SingleStatus.Deleted -> {
+                stack.value.items.forEach {
+                    when (val child = it.instance) {
+                        is Child.Main -> child.component.removeStatus(output.statusId)
+                        is Child.Thread -> child.component.removeStatus(output.statusId)
+                        is Child.ViewHashTagTimeline -> child.component.removeStatus(output.statusId)
+                        else -> Unit
+                    }
+                }
+            }
+
+            is ComponentOutput.SingleStatus.ThreadRequested -> {
+                childNavigation.pushToFront(Config.Thread(output.statusId))
+            }
+
             is ComponentOutput.SingleStatus.HashTagClicked -> {
                 childNavigation.pushToFront(Config.ViewHashTagTimeline(output.hashTag))
             }
@@ -323,7 +389,7 @@ class RootComponentDefault internal constructor(
         data object Main : Config
 
         @Serializable
-        data object Editor : Config
+        data class Editor(val reply: ReplyTarget? = null) : Config
 
         @Serializable
         data class Scheduled(@Transient val initialStatus: ScheduledStatus? = null) : Config
@@ -333,6 +399,9 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class ViewVideo(val attachment: MediaAttachment) : Config
+
+        @Serializable
+        data class Thread(val statusId: String) : Config
 
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config

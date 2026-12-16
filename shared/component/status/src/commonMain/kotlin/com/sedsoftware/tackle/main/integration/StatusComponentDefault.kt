@@ -35,19 +35,20 @@ class StatusComponentDefault(
     private val output: (ComponentOutput) -> Unit,
     private val status: Status,
     private val extendedInfo: Boolean,
-    private val isOwn: Boolean,
+    private val ownId: String,
 ) : StatusComponent, ComponentContext by componentContext {
 
+    private val manager = StatusManager(api, tools)
     private val store: StatusStore =
         instanceKeeper.getStore {
             StatusStoreProvider(
                 storeFactory = storeFactory,
-                manager = StatusManager(api, tools),
+                manager = manager,
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,
                 status = status,
                 extendedInfo = extendedInfo,
-                isOwn = isOwn,
+                isOwn = status.account.id == ownId,
             ).create()
         }
 
@@ -70,12 +71,17 @@ class StatusComponentDefault(
 
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
+    override fun onStatusClick() {
+        val status = model.value.status
+        output(ComponentOutput.SingleStatus.ThreadRequested(status.reblog?.id ?: status.id))
+    }
+
     override fun onStatusAction(action: StatusAction) {
         when (action) {
             StatusAction.FAVOURITE -> store.accept(StatusStore.Intent.OnFavouriteClicked)
             StatusAction.REBLOG -> store.accept(StatusStore.Intent.OnReblogClicked)
             StatusAction.SHARE -> store.accept(StatusStore.Intent.OnShareClicked)
-            StatusAction.REPLY -> output(ComponentOutput.SingleStatus.ReplyCalled(model.value.status.id))
+            StatusAction.REPLY -> output(ComponentOutput.SingleStatus.ReplyCalled(manager.replyTarget(status, ownId)))
         }
     }
 

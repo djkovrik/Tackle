@@ -7,6 +7,7 @@ import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.network.response.ScheduledStatusParamsResponse
 import com.sedsoftware.tackle.network.response.ScheduledStatusResponse
 import com.sedsoftware.tackle.utils.extension.toLocalDateTimeCustom
+import kotlinx.serialization.json.contentOrNull
 
 internal object ScheduledStatusMapper {
 
@@ -26,7 +27,7 @@ internal object ScheduledStatusMapper {
             sensitive = from.sensitive,
             spoilerText = from.spoilerText,
             visibility = StatusVisibility.entries.firstOrNull { it.name.lowercase() == from.visibility } ?: StatusVisibility.UNKNOWN,
-            inReplyToId = from.inReplyToId,
+            inReplyToId = from.inReplyToId?.contentOrNull.orEmpty(),
             language = from.language,
             idempotency = from.idempotency,
         )

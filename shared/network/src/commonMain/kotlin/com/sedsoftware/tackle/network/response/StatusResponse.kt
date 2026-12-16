@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.network.response
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable
 internal class StatusResponse(
@@ -76,7 +77,7 @@ internal class ScheduledStatusParamsResponse(
     @SerialName("sensitive") val sensitive: Boolean = false,
     @SerialName("spoiler_text") val spoilerText: String = "",
     @SerialName("visibility") val visibility: String = "",
-    @SerialName("in_reply_to_id") val inReplyToId: Long = 0L,
+    @SerialName("in_reply_to_id") val inReplyToId: JsonPrimitive? = null,
     @SerialName("language") val language: String = "",
     @SerialName("idempotency") val idempotency: String = "",
 )

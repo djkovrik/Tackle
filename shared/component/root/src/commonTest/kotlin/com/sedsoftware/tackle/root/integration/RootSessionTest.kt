@@ -14,20 +14,27 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.ScheduledStatusParams
+import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
+import com.sedsoftware.tackle.root.gateway.ThreadComponentApi
 import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
+import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
+import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlin.test.AfterTest
@@ -48,6 +55,8 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     private val oauth = mock<OAuthApi>()
     private lateinit var authOutput: (ComponentOutput) -> Unit
     private lateinit var mainOutput: (ComponentOutput) -> Unit
+    private lateinit var threadOutput: (ComponentOutput) -> Unit
+    private var editorReply: ReplyTarget? = null
     private lateinit var editorOutput: (ComponentOutput) -> Unit
 
     @BeforeTest
@@ -61,6 +70,101 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     fun close() {
         lifecycle.destroy()
         tearDown()
+    }
+
+    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    @Test
+    fun publicationReturnsToLoadedThreadWithNewReply() {
+        val parent = ReplyFixtures.status.copy(id = "42")
+        val answer = parent.copy(id = "43", inReplyToId = parent.id)
+        everySuspend { authorized.getStatus(parent.id) } returns parent
+        everySuspend { authorized.getStatusContext(parent.id) } returns StatusContext(emptyList(), emptyList())
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(parent.id))
+        val thread = component.childStack.active.instance as RootComponent.Child.Thread
+        val target = ReplyTarget(parent.id, parent.account.acct, listOf(parent.account.acct), parent.visibility)
+        threadOutput(ComponentOutput.SingleStatus.ReplyCalled(target))
+        editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
+        assertThat(component.childStack.active.instance).isEqualTo(thread)
+        assertThat(thread.component.items.value.items).isEqualTo(listOf(parent, answer))
+    }
+
+    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    @Test
+    fun replyInNestedThreadAlsoUpdatesOuterDiscussion() {
+        val outer = ReplyFixtures.status.copy(id = "41")
+        val parent = outer.copy(id = "42", inReplyToId = outer.id)
+        val answer = outer.copy(id = "43", inReplyToId = parent.id)
+        everySuspend { authorized.getStatus(outer.id) } returns outer
+        everySuspend { authorized.getStatusContext(outer.id) } returns StatusContext(emptyList(), listOf(parent))
+        everySuspend { authorized.getStatus(parent.id) } returns parent
+        everySuspend { authorized.getStatusContext(parent.id) } returns StatusContext(listOf(outer), emptyList())
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(outer.id))
+        threadOutput(ComponentOutput.SingleStatus.ThreadRequested(parent.id))
+        val target = ReplyTarget(parent.id, parent.account.acct, listOf(parent.account.acct), parent.visibility)
+        threadOutput(ComponentOutput.SingleStatus.ReplyCalled(target))
+        editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
+        val nested = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        assertThat(nested.items.value.items).isEqualTo(listOf(outer, parent, answer))
+        nested.onBack()
+        val original = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        assertThat(original.model.value.statusId).isEqualTo(outer.id)
+        assertThat(original.items.value.items).isEqualTo(listOf(outer, parent, answer))
+    }
+
+    @Test
+    fun replyFromTimelineOpensPublishedBranchAndBackReturnsToMain() {
+        val main = component.childStack.active.instance
+        val parent = ReplyFixtures.status.copy(id = "42")
+        val answer = parent.copy(id = "43", inReplyToId = parent.id)
+        everySuspend { authorized.getStatus(answer.id) } returns answer
+        everySuspend { authorized.getStatusContext(answer.id) } returns StatusContext(listOf(parent), emptyList())
+        val target = ReplyTarget(parent.id, parent.account.acct, listOf(parent.account.acct), parent.visibility)
+        mainOutput(ComponentOutput.SingleStatus.ReplyCalled(target))
+        editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
+        val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        assertThat(thread.model.value.statusId).isEqualTo(answer.id)
+        assertThat(thread.model.value.focusIndex).isEqualTo(1)
+        thread.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+    }
+
+    @Test
+    fun replyFromThreadPreservesTargetAndBackClearsItForANewPost() {
+        everySuspend { authorized.getStatus("42") } throws TackleException.RemoteServerException(null, 404, null)
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested("42"))
+        val thread = component.childStack.active.instance as RootComponent.Child.Thread
+        val target = ReplyTarget("42", "jo", listOf("jo", "alex@remote.org"), StatusVisibility.DIRECT)
+        repeat(2) { threadOutput(ComponentOutput.SingleStatus.ReplyCalled(target)) }
+        assertThat(component.childStack.active.instance).hasClass(RootComponent.Child.Editor::class)
+        assertThat(editorReply).isEqualTo(target)
+        editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
+        assertThat(component.childStack.active.instance).isEqualTo(thread)
+        thread.component.onBack()
+        mainOutput(ComponentOutput.HomeTab.EditorRequested)
+        assertThat(editorReply).isNull()
+    }
+
+    @Test
+    fun deletingReplyFromThreadRemovesItFromRetainedMain() {
+        val main = (component.childStack.active.instance as RootComponent.Child.Main).component
+        every { main.removeStatus("43") } returns Unit
+        everySuspend { authorized.getStatus("42") } throws TackleException.RemoteServerException(null, 404, null)
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested("42"))
+        threadOutput(ComponentOutput.SingleStatus.Deleted("43"))
+        verify(exactly(1)) { main.removeStatus("43") }
+    }
+
+    @Test
+    fun missingPostOpensOneThreadAndBackRestoresTheSameMain() = runTest {
+        everySuspend { authorized.getStatus("42") } throws TackleException.RemoteServerException(null, 404, null)
+        val main = component.childStack.active.instance
+        repeat(2) { mainOutput(ComponentOutput.SingleStatus.ThreadRequested("42")) }
+        val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        assertThat(thread.model.value.statusId).isEqualTo("42")
+        assertThat(thread.model.value.unavailable).isEqualTo(true)
+        verifySuspend(exactly(1)) { authorized.getStatus("42") }
+        thread.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
     }
 
     @Test
@@ -180,7 +284,11 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         session = SessionManager(settings, oauth),
         authComponent = { _, output -> authOutput = output; mock<AuthComponent>() },
         mainComponent = { _, output -> mainOutput = output; mock<MainComponent>() },
-        editorComponent = { _, output -> editorOutput = output; mock<EditorComponent>() },
+        editorComponent = { _, reply, output ->
+            editorReply = reply
+            editorOutput = output
+            mock<EditorComponent>()
+        },
         mediaComponent = { _, _, _, _, _ -> error("Unexpected media") },
         scheduledComponent = { context, initial, back, output ->
             ScheduledComponentDefault(
@@ -194,6 +302,21 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             )
         },
         timelineComponent = { _, _, _, _ -> error("Unexpected timeline") },
+        threadComponent = { context, id, back, output ->
+            threadOutput = output
+            ThreadComponentDefault(
+                componentContext = context,
+                storeFactory = DefaultStoreFactory(),
+                api = mock(),
+                settings = mock(),
+                tools = mock(),
+                dispatchers = testDispatchers,
+                output = output,
+                onBackClicked = back,
+                statusId = id,
+                gateway = ThreadComponentApi(authorized),
+            )
+        },
     )
 
     private class SessionSettings : TackleSettings {
