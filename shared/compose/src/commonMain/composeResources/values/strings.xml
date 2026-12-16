@@ -55,6 +55,13 @@
     <string name="main_tab_publications">Publications</string>
     <string name="main_tab_notifications">Notifications</string>
     <string name="main_tab_profile">Profile</string>
+    <string name="profile_logout">Log out</string>
+    <string name="profile_logout_title">Log out on this device?</string>
+    <string name="profile_logout_details">Tackle will sign you out here even if the server can’t revoke access.</string>
+    <string name="profile_revocation_failed">Logged out here. Revocation unconfirmed. Check authorized apps on your server.</string>
+    <string name="auth_existing_account">Sign in with an existing account</string>
+    <string name="auth_waiting">Complete sign-in in your browser</string>
+    <string name="auth_cancel">Cancel sign-in</string>
 
     <!-- Editor component -->
     <string name="editor_title">New post</string>

@@ -12,7 +12,6 @@ import com.sedsoftware.tackle.auth.domain.AuthFlowManager
 import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.auth.model.InstanceInfoState
 import com.sedsoftware.tackle.auth.stubs.AuthComponentSettingsStub
-import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.utils.test.StoreTest
 import dev.mokkery.answering.returns
@@ -122,7 +121,7 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         store.init()
         // then
         assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.UNAUTHORIZED)
-        assertThat(labels.first()).isEqualTo(AuthStore.Label.ErrorCaught(TackleException.MissedRegistrationData))
+        assertThat(labels.size).isEqualTo(0)
     }
 
     @Test
@@ -190,7 +189,7 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         // then
         assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.UNAUTHORIZED)
         // and when
-        asAuthorized()
+        store.accept(AuthStore.Intent.OnTextInput("mastodon.social"))
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
         // then
         assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.AUTHORIZED)
@@ -207,11 +206,28 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         // then
         assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.UNAUTHORIZED)
         // and when
-        asAuthorized()
+        store.accept(AuthStore.Intent.OnTextInput("mastodon.social"))
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
         // then
         assertThat(store.state.oauthFlowActive, "Credentials state").isEqualTo(false)
-        assertThat(labels).isNotEmpty()
+        assertThat((labels.last() as AuthStore.Label.ErrorCaught).exception.message).isEqualTo("Test")
+        assertThat(settings.clientSecret).isEqualTo("")
+    }
+
+    @Test
+    fun `verification failure should stop progress and retry the new token without a second login`() {
+        everySuspend { api.verifyCredentials() } throws IllegalStateException("Offline")
+        store.init()
+        store.accept(AuthStore.Intent.OnTextInput("mastodon.social"))
+        store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
+        assertThat(store.state.oauthFlowActive).isEqualTo(false)
+        assertThat(store.state.credentialsState).isEqualTo(CredentialsState.EXISTING_USER_CHECK_FAILED)
+        assertThat(settings.token).isEqualTo(Responses.TOKEN)
+
+        everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails
+        store.accept(AuthStore.Intent.OnRetryButtonClicked)
+        verifySuspend(exactly(1)) { api.startAuthFlow(any(), any(), any(), any()) }
+        assertThat(labels.last()).isEqualTo(AuthStore.Label.NavigateToMainScreen)
     }
 
     @Test

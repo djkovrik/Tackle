@@ -11,6 +11,10 @@ sealed class ComponentOutput {
         data object AuthFlowCompleted : Auth()
     }
 
+    sealed class ProfileTab : ComponentOutput() {
+        data object LogoutRequested : ProfileTab()
+    }
+
     sealed class HomeTab : ComponentOutput() {
         data object EditorRequested : HomeTab()
         data object ScheduledStatusesRequested : HomeTab()

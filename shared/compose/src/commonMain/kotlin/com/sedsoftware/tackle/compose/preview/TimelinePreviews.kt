@@ -1,7 +1,11 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.sedsoftware.tackle.compose.custom.navigation.BottomNavigationBar
 import com.sedsoftware.tackle.compose.ui.main.MainContent
+import com.sedsoftware.tackle.compose.ui.profile.ProfileContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
 import com.sedsoftware.tackle.domain.model.Status
@@ -10,6 +14,7 @@ import com.sedsoftware.tackle.explore.integration.ExploreTabComponentPreview
 import com.sedsoftware.tackle.home.integration.HomeTabComponentPreview
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.integration.MainComponentPreview
+import com.sedsoftware.tackle.main.model.MainScreenTab
 import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponentPreview
 import com.sedsoftware.tackle.profile.integration.ProfileTabComponentPreview
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentPreview
@@ -53,6 +58,15 @@ private fun PreviewNotificationsTab() = MainTabPreview(MainComponent.Child.Notif
 @Preview
 @Composable
 private fun PreviewProfileTab() = MainTabPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview()))
+
+@Preview
+@Composable
+private fun PreviewProfileLogout() = ScreenPreview {
+    Column {
+        ProfileContent(ProfileTabComponentPreview(), confirming = true, onConfirmationChange = {}, modifier = Modifier.weight(1f))
+        BottomNavigationBar(activeTab = MainScreenTab.PROFILE)
+    }
+}
 
 @Preview
 @Composable

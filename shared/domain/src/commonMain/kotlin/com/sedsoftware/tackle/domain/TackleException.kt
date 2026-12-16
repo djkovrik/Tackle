@@ -39,6 +39,8 @@ sealed class TackleException(
         action = Action.SHOW_MESSAGE,
     )
 
+    data object TokenRevocationFailed : TackleException(action = Action.SHOW_MESSAGE)
+
     data object FileSizeExceeded : TackleException(action = Action.SHOW_MESSAGE)
 
     data object FileTypeNotSupported : TackleException(action = Action.SHOW_MESSAGE)

@@ -7,7 +7,6 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.auth.domain.AuthFlowManager
 import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.auth.model.InstanceInfoState
-import com.sedsoftware.tackle.auth.model.ObtainedCredentials
 import com.sedsoftware.tackle.auth.store.AuthStore.Intent
 import com.sedsoftware.tackle.auth.store.AuthStore.Label
 import com.sedsoftware.tackle.auth.store.AuthStore.State
@@ -43,6 +42,7 @@ internal class AuthStoreProvider(
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 var job: Job? = null
+                var authJob: Job? = null
 
                 onAction<Action.CheckCurrentCredentials> { action ->
                     launch {
@@ -62,32 +62,26 @@ internal class AuthStoreProvider(
                                 } else {
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.EXISTING_USER_CHECK_FAILED))
                                 }
-                                publish(Label.ErrorCaught(throwable))
+                                if (throwable !is MissedRegistrationData) publish(Label.ErrorCaught(throwable))
                             },
                         )
                     }
                 }
 
-                onAction<Action.StartOAuthFlow> {
+                onIntent<Intent.OnCancelAuthClicked> {
+                    if (!state().oauthFlowActive) return@onIntent
+                    val pending = authJob ?: return@onIntent
+                    authJob = null
+                    pending.cancel()
                     launch {
-                        unwrap(
-                            result = withContext(ioContext) { manager.startAuthFlow(it.credentials) },
-                            onSuccess = { isAuthorized: Boolean ->
-                                if (isAuthorized) {
-                                    forward(Action.CheckCurrentCredentials(refreshInstance = false))
-                                } else {
-                                    dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.UNAUTHORIZED))
-                                }
-                            },
-                            onError = { throwable: Throwable ->
-                                dispatch(Msg.OAuthFlowStateChanged(active = false))
-                                publish(Label.ErrorCaught(throwable))
-                            }
-                        )
+                        pending.join()
+                        withContext(ioContext) { manager.clearCredentials() }
+                        dispatch(Msg.OAuthFlowStateChanged(active = false))
                     }
                 }
 
                 onIntent<Intent.OnTextInput> {
+                    if (state().oauthFlowActive) return@onIntent
                     dispatch(Msg.TextInput(text = it.text))
                     job?.cancel()
                     job = launch {
@@ -119,19 +113,28 @@ internal class AuthStoreProvider(
                 }
 
                 onIntent<Intent.OnRetryButtonClicked> {
+                    if (state().oauthFlowActive || state().credentialsState == CredentialsState.RETRYING) return@onIntent
                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.RETRYING))
                     forward(Action.CheckCurrentCredentials(refreshInstance = true))
                 }
 
                 onIntent<Intent.OnAuthenticateButtonClicked> {
+                    if (state().oauthFlowActive || state().credentialsState != CredentialsState.UNAUTHORIZED ||
+                        state().instanceInfoState != InstanceInfoState.LOADED
+                    ) return@onIntent
                     dispatch(Msg.OAuthFlowStateChanged(active = true))
                     val domain = state().instanceInfo.domain
 
-                    launch {
+                    authJob = launch {
                         unwrap(
-                            result = withContext(ioContext) { manager.createApp(domain) },
-                            onSuccess = { credentials: ObtainedCredentials ->
-                                forward(Action.StartOAuthFlow(credentials))
+                            result = withContext(ioContext) { manager.authenticate(domain) },
+                            onSuccess = { isAuthorized: Boolean ->
+                                if (isAuthorized) {
+                                    dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.NOT_CHECKED))
+                                    forward(Action.CheckCurrentCredentials(refreshInstance = false))
+                                } else {
+                                    dispatch(Msg.OAuthFlowStateChanged(active = false))
+                                }
                             },
                             onError = { throwable: Throwable ->
                                 dispatch(Msg.OAuthFlowStateChanged(active = false))
@@ -174,6 +177,7 @@ internal class AuthStoreProvider(
 
                     is Msg.CredentialsStateChanged -> copy(
                         credentialsState = msg.newState,
+                        oauthFlowActive = false,
                     )
 
                     is Msg.OAuthFlowStateChanged -> copy(
@@ -185,7 +189,6 @@ internal class AuthStoreProvider(
 
     private sealed interface Action {
         data class CheckCurrentCredentials(val refreshInstance: Boolean) : Action
-        data class StartOAuthFlow(val credentials: ObtainedCredentials) : Action
     }
 
     private sealed interface Msg {

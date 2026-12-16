@@ -221,6 +221,14 @@ class AuthFlowManagerTest {
     }
 
     @Test
+    fun `cancelling login should propagate and discard temporary credentials`() = runTest {
+        everySuspend { api.startAuthFlow(any(), any(), any(), any()) } throws CancellationException("Stopped")
+        assertFailsWith<CancellationException> { manager.authenticate("mastodon.social") }
+        assertThat(settings.clientSecret).isEqualTo("")
+        assertThat(settings.token).isEqualTo("")
+    }
+
+    @Test
     fun `startAuthFlow should return true on valid response`() = runTest {
         // given
         val credentials = ObtainedCredentials(

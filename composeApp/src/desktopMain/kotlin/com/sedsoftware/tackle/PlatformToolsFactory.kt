@@ -23,7 +23,7 @@ fun PlatformToolsFactory(): TacklePlatformTools =
         override fun getClientData(): AppClientData {
             return AppClientData(
                 name = "Tackle",
-                uri = "http://localhost:8080/redirect",
+                uri = "http://127.0.0.1:8080/redirect",
                 scopes = "read write push",
                 website = "https://sedsoftware.com/"
             )

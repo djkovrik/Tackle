@@ -21,6 +21,12 @@ private fun PreviewAuthServerDetails() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewAuthWaiting() = ScreenPreview {
+    AuthContent(AuthComponentPreview(textInput = "mastodon.social", isServerInfoLoaded = true, isOauthFlowActive = true))
+}
+
+@Preview
+@Composable
 private fun PreviewAuthConnectionFailed() = ScreenPreview {
     AuthContent(AuthComponentPreview(credentialsState = CredentialsState.EXISTING_USER_CHECK_FAILED))
 }

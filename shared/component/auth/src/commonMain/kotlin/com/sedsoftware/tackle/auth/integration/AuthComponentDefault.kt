@@ -6,7 +6,7 @@ import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
-import com.arkivanov.mvikotlin.extensions.coroutines.labels
+import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
 import com.sedsoftware.tackle.auth.AuthComponent
 import com.sedsoftware.tackle.auth.AuthComponent.Model
 import com.sedsoftware.tackle.auth.AuthComponentGateways
@@ -39,14 +39,15 @@ class AuthComponentDefault(
                 manager = AuthFlowManager(api, database, settings, tools),
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,
-            ).create()
+            ).create(autoInit = false)
         }
 
     init {
         val scope = CoroutineScope(dispatchers.main)
+        val labels = store.labelsChannel(scope)
 
         scope.launch {
-            store.labels.collect { label ->
+            for (label in labels) {
                 when (label) {
                     is Label.NavigateToMainScreen -> authOutput(ComponentOutput.Auth.AuthFlowCompleted)
                     is Label.ErrorCaught -> authOutput(ComponentOutput.Common.ErrorCaught(label.exception))
@@ -57,6 +58,8 @@ class AuthComponentDefault(
         lifecycle.doOnDestroy {
             scope.cancel()
         }
+
+        store.init()
     }
 
     override val model: Value<Model> = store.asValue().map(stateToModel)
@@ -71,6 +74,10 @@ class AuthComponentDefault(
 
     override fun onAuthenticateClick() {
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
+    }
+
+    override fun onCancelAuthClick() {
+        store.accept(AuthStore.Intent.OnCancelAuthClicked)
     }
 
     override fun onShowLearnMore() {

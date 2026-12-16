@@ -13,6 +13,7 @@ import tackle.shared.compose.generated.resources.common_error_schedule_date
 import tackle.shared.compose.generated.resources.common_error_serialization
 import tackle.shared.compose.generated.resources.common_error_server
 import tackle.shared.compose.generated.resources.common_error_unknown
+import tackle.shared.compose.generated.resources.profile_revocation_failed
 
 internal suspend fun exceptionToString(e: TackleException): String = when (e) {
     is TackleException.NetworkException -> getString(Res.string.common_error_no_internet)
@@ -27,4 +28,5 @@ internal suspend fun exceptionToString(e: TackleException): String = when (e) {
     is TackleException.DownloadableFileEmpty -> getString(Res.string.common_error_attachment_type)
     is TackleException.Unknown -> getString(Res.string.common_error_unknown)
     is TackleException.MissedRegistrationData -> ""
+    is TackleException.TokenRevocationFailed -> getString(Res.string.profile_revocation_failed)
 }

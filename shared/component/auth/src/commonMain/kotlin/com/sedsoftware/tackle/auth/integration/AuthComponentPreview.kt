@@ -46,6 +46,7 @@ class AuthComponentPreview(
     override fun onTextInput(text: String) = Unit
     override fun onRetryButtonClick() = Unit
     override fun onAuthenticateClick() = Unit
+    override fun onCancelAuthClick() = Unit
     override fun onShowLearnMore() = Unit
     override fun onHideLearnMore() = Unit
     override fun onJoinMastodonClick() = Unit
