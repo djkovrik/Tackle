@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.OAuthRegistration
 import com.sun.net.httpserver.HttpServer
 import io.ktor.http.Url
 import io.ktor.http.parseQueryString
@@ -45,6 +46,26 @@ class OAuthApiTest {
             val verifier = requireNotNull(parseQueryString(fixture.tokenRequests.single())["code_verifier"])
             val digest = MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray())
             assertThat(url.parameters["code_challenge"]).isEqualTo(Base64.getUrlEncoder().withoutPadding().encodeToString(digest))
+        }
+    }
+
+    @Test
+    fun registrationShouldSendAnOptionalInviteOnlyDuringSignUp() = runTest {
+        Fixture().use { fixture ->
+            fixture.login(HTTP_OK, "{}", registration = OAuthRegistration("abc123"))
+            fixture.login(HTTP_OK, "{}", registration = OAuthRegistration())
+            fixture.login(HTTP_OK, "{}")
+            val (invited, open, login) = fixture.authorizations
+            assertThat(invited.parameters["prompt"]).isEqualTo("create")
+            assertThat(invited.parameters["invite_code"]).isEqualTo("abc123")
+            assertThat(invited.parameters["force_login"]).isNull()
+            assertThat(open.parameters["prompt"]).isEqualTo("create")
+            assertThat(open.parameters["invite_code"]).isNull()
+            assertThat(open.parameters["force_login"]).isNull()
+            assertThat(login.parameters["prompt"]).isNull()
+            assertThat(login.parameters["invite_code"]).isNull()
+            assertThat(login.parameters["force_login"]).isEqualTo("true")
+            assertThat(fixture.tokenRequests.size).isEqualTo(fixture.authorizations.size)
         }
     }
 
@@ -141,10 +162,10 @@ class OAuthApiTest {
             server.start()
         }
 
-        suspend fun login(status: Int, body: String, expected: String = "token") {
+        suspend fun login(status: Int, body: String, expected: String = "token", registration: OAuthRegistration? = null) {
             responses.add(status to body)
             try {
-                assertThat(api.startAuthFlow("id", "secret", "tackle://callback", "read")).isEqualTo(expected)
+                assertThat(api.startAuthFlow("id", "secret", "tackle://callback", "read", registration)).isEqualTo(expected)
             } finally {
                 assertThat(discoveryRequests.poll()).isEqualTo("GET /.well-known/oauth-authorization-server null")
             }

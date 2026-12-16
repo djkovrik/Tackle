@@ -17,6 +17,7 @@ import com.sedsoftware.tackle.auth.store.AuthStoreProvider
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.utils.extension.asValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -42,8 +43,9 @@ class AuthComponentDefault(
             ).create(autoInit = false)
         }
 
+    private val scope = CoroutineScope(dispatchers.main)
+
     init {
-        val scope = CoroutineScope(dispatchers.main)
         val labels = store.labelsChannel(scope)
 
         scope.launch {
@@ -76,6 +78,10 @@ class AuthComponentDefault(
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
     }
 
+    override fun onRegisterClick() {
+        store.accept(AuthStore.Intent.OnRegisterClicked)
+    }
+
     override fun onCancelAuthClick() {
         store.accept(AuthStore.Intent.OnCancelAuthClicked)
     }
@@ -90,7 +96,12 @@ class AuthComponentDefault(
 
     override fun onJoinMastodonClick() {
         store.accept(AuthStore.Intent.ShowLearnMore(false))
-        tools.openUrl(JOIN_MASTODON_URL)
+        scope.launch {
+            runCatching { tools.openUrl(JOIN_MASTODON_URL) }.onFailure {
+                if (it is CancellationException) throw it
+                authOutput(ComponentOutput.Common.ErrorCaught(it))
+            }
+        }
     }
 
     private companion object {

@@ -8,6 +8,7 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.Application
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.OAuthRegistration
 
 internal class AuthComponentApi(
     private val unauthorizedApi: UnauthorizedApi,
@@ -21,8 +22,8 @@ internal class AuthComponentApi(
     override suspend fun createApp(data: AppClientData): Application =
         unauthorizedApi.createApp(data.name, data.uri, data.scopes, data.website)
 
-    override suspend fun startAuthFlow(id: String, secret: String, uri: String, scopes: String): String =
-        oauthApi.startAuthFlow(id, secret, uri, scopes)
+    override suspend fun startAuthFlow(id: String, secret: String, uri: String, scopes: String, registration: OAuthRegistration?): String =
+        oauthApi.startAuthFlow(id, secret, uri, scopes, registration)
 
     override suspend fun verifyCredentials(): Account =
         authorizedApi.verifyCredentials()

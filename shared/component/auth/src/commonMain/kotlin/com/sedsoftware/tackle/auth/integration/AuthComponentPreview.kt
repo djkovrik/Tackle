@@ -16,6 +16,11 @@ class AuthComponentPreview(
     isOauthFlowActive: Boolean = false,
     isLearnMoreVisible: Boolean = false,
     credentialsState: CredentialsState = CredentialsState.UNAUTHORIZED,
+    registrationsOpen: Boolean? = null,
+    hasInvitation: Boolean = false,
+    approvalRequired: Boolean = false,
+    registrationStarted: Boolean = false,
+    registrationActive: Boolean = false,
 ) : AuthComponent {
 
     override val backHandler: BackHandler =
@@ -38,6 +43,11 @@ class AuthComponentPreview(
                     "The original server operated by the Mastodon gGmbH non-profit" +
                     "The original server operated by the Mastodon gGmbH non-profit",
                 serverUsers = 123123123,
+                registrationsOpen = registrationsOpen,
+                hasInvitation = hasInvitation,
+                approvalRequired = approvalRequired,
+                registrationStarted = registrationStarted,
+                registrationActive = registrationActive,
                 isOauthFlowActive = isOauthFlowActive,
                 isLearnMoreVisible = isLearnMoreVisible,
             )
@@ -46,6 +56,7 @@ class AuthComponentPreview(
     override fun onTextInput(text: String) = Unit
     override fun onRetryButtonClick() = Unit
     override fun onAuthenticateClick() = Unit
+    override fun onRegisterClick() = Unit
     override fun onCancelAuthClick() = Unit
     override fun onShowLearnMore() = Unit
     override fun onHideLearnMore() = Unit

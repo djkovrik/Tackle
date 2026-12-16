@@ -14,6 +14,7 @@ internal interface AuthStore : Store<Intent, State, Label> {
         data class OnTextInput(val text: String) : Intent
         data object OnRetryButtonClicked : Intent
         data object OnAuthenticateButtonClicked : Intent
+        data object OnRegisterClicked : Intent
         data object OnCancelAuthClicked : Intent
         data class ShowLearnMore(val show: Boolean) : Intent
     }
@@ -23,6 +24,9 @@ internal interface AuthStore : Store<Intent, State, Label> {
         val instanceInfo: Instance = Instance.empty(),
         val learnMoreVisible: Boolean = false,
         val instanceUrl: String = "",
+        val inviteCode: String? = null,
+        val registrationStarted: Boolean = false,
+        val registrationActive: Boolean = false,
         val oauthFlowActive: Boolean = false,
         val instanceInfoState: InstanceInfoState = InstanceInfoState.IDLE,
         val credentialsState: CredentialsState = CredentialsState.NOT_CHECKED,

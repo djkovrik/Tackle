@@ -38,6 +38,7 @@ internal fun AuthContent(
                 onTextInput = component::onTextInput,
                 onLearnMoreClick = component::onShowLearnMore,
                 onAuthenticateClick = component::onAuthenticateClick,
+                onRegisterClick = component::onRegisterClick,
                 onCancelAuthClick = component::onCancelAuthClick,
             )
         }

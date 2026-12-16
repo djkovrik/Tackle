@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,6 +48,14 @@ import tackle.shared.compose.generated.resources.auth_cancel
 import tackle.shared.compose.generated.resources.auth_existing_account
 import tackle.shared.compose.generated.resources.auth_learn_more
 import tackle.shared.compose.generated.resources.auth_logo
+import tackle.shared.compose.generated.resources.auth_register
+import tackle.shared.compose.generated.resources.auth_register_invite
+import tackle.shared.compose.generated.resources.auth_register_retry
+import tackle.shared.compose.generated.resources.auth_registration_approval
+import tackle.shared.compose.generated.resources.auth_registration_cancel
+import tackle.shared.compose.generated.resources.auth_registration_closed
+import tackle.shared.compose.generated.resources.auth_registration_pending
+import tackle.shared.compose.generated.resources.auth_registration_waiting
 import tackle.shared.compose.generated.resources.auth_server_address
 import tackle.shared.compose.generated.resources.auth_server_address_wrong
 import tackle.shared.compose.generated.resources.auth_server_info_fetch
@@ -61,6 +70,7 @@ internal fun ScreenAuthorize(
     onTextInput: (String) -> Unit = {},
     onLearnMoreClick: () -> Unit = {},
     onAuthenticateClick: () -> Unit = {},
+    onRegisterClick: () -> Unit = {},
     onCancelAuthClick: () -> Unit = {},
 ) {
     val focusManager: FocusManager = LocalFocusManager.current
@@ -68,6 +78,7 @@ internal fun ScreenAuthorize(
     val clearFocus = remember { { focusManager.clearFocus() } }
     val hideKeyboard = remember { { keyboardController?.hide() } }
     val defaultServer: String = stringResource(resource = Res.string.default_server)
+    val canRegister = model.isServerInfoLoaded && (model.registrationsOpen == true || model.hasInvitation)
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -93,11 +104,11 @@ internal fun ScreenAuthorize(
         }
 
         if (model.isOauthFlowActive) {
-            AwaitingSignIn(model.textInput, onCancelAuthClick, Modifier.weight(weight = 0.5f))
+            AwaitingSignIn(model, onCancelAuthClick, Modifier.weight(weight = 0.5f))
             return@Column
         }
 
-        ScrollableAuthForm(modifier = Modifier.weight(weight = 0.5f)) {
+        ScrollableAuthForm(modifier = Modifier.weight(weight = if (canRegister) 0.75f else 0.5f)) {
             Column(modifier = Modifier.width(width = inputAndInfoWidth)) {
                 TackleTextField(
                     value = model.textInput,
@@ -179,7 +190,20 @@ internal fun ScreenAuthorize(
                 )
             }
 
+            if (model.isServerInfoLoaded) RegistrationNotice(model)
+
             Spacer(modifier = Modifier.weight(weight = 1f))
+
+            if (canRegister) {
+                TextButton(onClick = onRegisterClick) {
+                    val label = when {
+                        model.registrationStarted -> Res.string.auth_register_retry
+                        model.hasInvitation -> Res.string.auth_register_invite
+                        else -> Res.string.auth_register
+                    }
+                    Text(text = stringResource(label))
+                }
+            }
 
             TackleButton(
                 text = stringResource(resource = Res.string.auth_existing_account),
@@ -191,6 +215,22 @@ internal fun ScreenAuthorize(
             )
         }
     }
+}
+
+@Composable
+private fun RegistrationNotice(model: AuthComponent.Model) {
+    val notice = when {
+        model.registrationStarted -> Res.string.auth_registration_pending
+        model.registrationsOpen == false && !model.hasInvitation -> Res.string.auth_registration_closed
+        model.approvalRequired -> Res.string.auth_registration_approval
+        else -> return
+    }
+    Text(
+        text = stringResource(notice),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.width(inputAndInfoWidth).padding(horizontal = 16.dp),
+    )
 }
 
 @Composable
@@ -209,19 +249,22 @@ private fun ScrollableAuthForm(modifier: Modifier = Modifier, content: @Composab
 }
 
 @Composable
-private fun AwaitingSignIn(domain: String, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+private fun AwaitingSignIn(model: AuthComponent.Model, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = stringResource(Res.string.auth_waiting),
+            text = stringResource(if (model.registrationActive) Res.string.auth_registration_waiting else Res.string.auth_waiting),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
-        Text(text = domain, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
-        TackleButton(text = stringResource(Res.string.auth_cancel), onClick = onCancel)
+        Text(text = model.textInput, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+        TackleButton(
+            text = stringResource(if (model.registrationActive) Res.string.auth_registration_cancel else Res.string.auth_cancel),
+            onClick = onCancel,
+        )
     }
 }
 

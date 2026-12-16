@@ -14,6 +14,10 @@ data class Instance(
     val contactAccountId: String = "",
     val rules: List<Rule> = emptyList(),
     val config: Config = Config(),
+    val registrationsOpen: Boolean? = null,
+    val registrationUrl: String? = null,
+    val registrationOAuth: Boolean = false,
+    val approvalRequired: Boolean = false,
 ) {
 
     data class Config(

@@ -34,6 +34,7 @@ class InstanceMapperTest : JsonBasedTest() {
         assertThat(mapped.contactEmail).isNotEmpty()
         assertThat(mapped.contactAccountId).isNotEmpty()
         assertThat(mapped.rules).isNotEmpty()
+        assertThat(mapped.registrationsOpen).isEqualTo(true)
         assertThat(mapped.config.mastodonApiVersion).isNull()
         assertThat(mapped.config.accounts.maxFeatureTags).isNotZero()
         assertThat(mapped.config.accounts.maxPinnedStatuses).isNotZero()
@@ -52,6 +53,32 @@ class InstanceMapperTest : JsonBasedTest() {
         assertThat(mapped.config.statuses.charactersReservedPerUrl).isNotZero()
         assertThat(mapped.config.streamingUrl).isNotEmpty()
         assertThat(mapped.config.translationEnabled).isTrue()
+    }
+
+    @Test
+    fun `only explicit disabled registrations should indicate closed sign-up`() {
+        val partial: InstanceResponse = responseFromFile("src/commonTest/resources/responses/api_v2_instance_partial.json")
+        val missing = InstanceMapper.map(partial)
+        assertThat(missing.registrationsOpen).isNull()
+        assertThat(missing.registrationOAuth).isFalse()
+        assertThat(missing.approvalRequired).isFalse()
+        assertThat(missing.registrationUrl).isNull()
+
+        assertThat(mapRegistrations("""{"enabled":false}""").registrationsOpen).isEqualTo(false)
+        assertThat(mapRegistrations("""{"approval_required":true}""").registrationsOpen).isNull()
+        assertThat(mapRegistrations("""{"enabled":null}""").registrationsOpen).isNull()
+    }
+
+    @Test
+    fun `registration options should preserve approval and advertised routes`() {
+        val oauth = mapRegistrations("""{"enabled":true,"oauth":true,"approval_required":true,"url":null}""")
+        assertThat(oauth.registrationOAuth).isTrue()
+        assertThat(oauth.approvalRequired).isTrue()
+        assertThat(oauth.registrationUrl).isNull()
+
+        val external = mapRegistrations("""{"enabled":true,"url":"https://example.org/register"}""")
+        assertThat(external.registrationOAuth).isFalse()
+        assertThat(external.registrationUrl).isEqualTo("https://example.org/register")
     }
 
     @Test
@@ -85,5 +112,12 @@ class InstanceMapperTest : JsonBasedTest() {
 
         assertThat(config.mastodonApiVersion).isNull()
         assertThat(config.translationEnabled).isFalse()
+    }
+
+    private fun mapRegistrations(registrations: String): Instance {
+        val response = json.decodeFromString<InstanceResponse>(
+            """{"domain":"example.org","title":"","version":"","source_url":"","description":"","registrations":$registrations}"""
+        )
+        return InstanceMapper.map(response)
     }
 }

@@ -35,7 +35,7 @@
     <string name="common_time_years">г</string>
 
     <!-- Auth component -->
-    <string name="auth_server_address">Адрес сервера</string>
+    <string name="auth_server_address">Адрес сервера или ссылка-приглашение</string>
     <string name="auth_server_address_wrong">Некорректный адрес</string>
     <string name="auth_server_recommended">Рекомендуемый</string>
     <string name="auth_learn_more">Узнать больше</string>
@@ -57,6 +57,14 @@
     <string name="profile_logout_details">Вы выйдете из Tackle на этом устройстве, даже если сервер не сможет отозвать доступ.</string>
     <string name="profile_revocation_failed">Вы вышли. Отзыв доступа не подтверждён. Проверьте список приложений на сервере.</string>
     <string name="auth_existing_account">Войти в существующий аккаунт</string>
+    <string name="auth_registration_closed">Регистрация на этом сервере закрыта. Вставьте ссылку-приглашение в поле выше или выберите другой сервер.</string>
+    <string name="auth_register">Создать аккаунт</string>
+    <string name="auth_register_invite">Принять приглашение</string>
+    <string name="auth_register_retry">Снова открыть регистрацию</string>
+    <string name="auth_registration_approval">Войти можно будет после одобрения заявки администрацией сервера.</string>
+    <string name="auth_registration_pending">Если вы отправили заявку, проверьте почту и дождитесь одобрения, если оно требуется. Затем войдите здесь.</string>
+    <string name="auth_registration_waiting">Завершите регистрацию в браузере</string>
+    <string name="auth_registration_cancel">Вернуться ко входу</string>
     <string name="auth_waiting">Завершите вход в браузере</string>
     <string name="auth_cancel">Отменить вход</string>
 

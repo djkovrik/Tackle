@@ -3,6 +3,7 @@ package com.sedsoftware.tackle
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.AppLocale
+import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.Foundation.ISOLanguageCodes
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleLanguageCode
@@ -11,6 +12,7 @@ import platform.Foundation.currentLocale
 import platform.Foundation.languageCode
 import platform.UIKit.UIApplication
 import platform.UIKit.UIActivityViewController
+import kotlin.coroutines.resume
 
 @Suppress("FunctionName")
 fun PlatformToolsFactory(): TacklePlatformTools =
@@ -20,6 +22,16 @@ fun PlatformToolsFactory(): TacklePlatformTools =
         override fun openUrl(url: String?) {
             val nsUrl = url?.let { NSURL.URLWithString(it) } ?: return
             UIApplication.sharedApplication.openURL(nsUrl)
+        }
+
+        override suspend fun openUrlAndAwaitResult(url: String) {
+            val nsUrl = requireNotNull(NSURL.URLWithString(url))
+            val opened = suspendCancellableCoroutine<Boolean> { continuation ->
+                UIApplication.sharedApplication.openURL(nsUrl, options = emptyMap()) { success ->
+                    continuation.resume(success)
+                }
+            }
+            check(opened) { "Cannot open browser" }
         }
 
         override fun getClientData(): AppClientData {
