@@ -93,6 +93,41 @@ private fun PreviewProfileFollowing() = ScreenPreview {
     ReactionsContent(ReactionsComponentPreview(model))
 }
 
+@Preview
+@Composable
+private fun PreviewProfileEndorsements() = ScreenPreview {
+    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, hasMore = true)
+    ReactionsContent(ReactionsComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileEndorsementsEmpty() = ScreenPreview {
+    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, loading = false)
+    ReactionsContent(ReactionsComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileEndorsementsError() = ScreenPreview {
+    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, loading = false, failed = true)
+    ReactionsContent(ReactionsComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileEndorsementsChangeError() = ScreenPreview {
+    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, changeFailed = true)
+    ReactionsContent(ReactionsComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileEndorsementsSaving() = ScreenPreview {
+    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, busy = true)
+    ReactionsContent(ReactionsComponentPreview(model))
+}
+
 private const val RIVERSIDE_VOTES = 73L
 private const val FOREST_VOTES = 27L
 

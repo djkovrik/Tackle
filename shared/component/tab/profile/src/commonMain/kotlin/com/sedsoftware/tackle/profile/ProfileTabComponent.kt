@@ -17,6 +17,8 @@ interface ProfileTabComponent {
 
     val accountLabel: String
     fun onProfileClick()
+    fun onEndorsementsClick()
+    fun onFeaturedTagsClick()
     fun onAddressSubmit(address: String): Boolean
     fun onLogoutClick()
 }

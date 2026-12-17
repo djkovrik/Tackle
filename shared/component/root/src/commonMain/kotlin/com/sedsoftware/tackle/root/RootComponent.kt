@@ -38,6 +38,7 @@ interface RootComponent : BackHandlerOwner {
         data class ViewVideo(val component: ViewMediaComponent) : Child()
         data class Quotes(val component: QuotesComponent) : Child()
         data class Reactions(val component: ReactionsComponent) : Child()
+        data class FeaturedTags(val component: FeaturedTagsComponent) : Child()
         data class AccountProfile(val component: AccountProfileComponent) : Child()
         data class Edit(val component: EditComponent) : Child()
         data class Thread(val component: ThreadComponent) : Child()

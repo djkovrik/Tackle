@@ -7,4 +7,5 @@ enum class ProfileSection {
     PINNED,
     FOLLOWING,
     FOLLOWERS,
+    ENDORSEMENTS,
 }

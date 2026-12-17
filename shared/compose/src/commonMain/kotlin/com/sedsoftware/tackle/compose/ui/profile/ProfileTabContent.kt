@@ -60,6 +60,8 @@ import tackle.shared.compose.generated.resources.profile_invalid
 import tackle.shared.compose.generated.resources.profile_find
 import tackle.shared.compose.generated.resources.profile_my
 import tackle.shared.compose.generated.resources.profile_edit
+import tackle.shared.compose.generated.resources.profile_endorsements
+import tackle.shared.compose.generated.resources.profile_featured_tags
 import tackle.shared.compose.generated.resources.tab_profile
 
 @Composable
@@ -130,6 +132,12 @@ internal fun ProfileContent(
             )
             OutlinedButton(onClick = component.editor::onOpen, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
                 Text(stringResource(Res.string.profile_edit))
+            }
+            OutlinedButton(onClick = component::onEndorsementsClick, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+                Text(stringResource(Res.string.profile_endorsements), textAlign = TextAlign.Center)
+            }
+            OutlinedButton(onClick = component::onFeaturedTagsClick, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+                Text(stringResource(Res.string.profile_featured_tags), textAlign = TextAlign.Center)
             }
             FollowApproval(component)
             ProfileLookup(component)

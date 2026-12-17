@@ -18,7 +18,7 @@ internal class AccountResponse(
     @SerialName("fields") val fields: List<FieldResponse>,
     @SerialName("emojis") val emojis: List<CustomEmojiResponse>,
     @SerialName("bot") val bot: Boolean,
-    @SerialName("group") val group: Boolean,
+    @SerialName("group") val group: Boolean = false,
     @SerialName("discoverable") val discoverable: Boolean = false,
     @SerialName("noindex") val noIndex: Boolean = false,
     @SerialName("moved") val moved: AccountResponse? = null,

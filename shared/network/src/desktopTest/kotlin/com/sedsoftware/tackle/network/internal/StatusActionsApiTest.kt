@@ -49,6 +49,37 @@ class StatusActionsApiTest {
     }
 
     @Test
+    fun endorsementsFollowTheServerCursor() = runTest {
+        checkPages("endorsements") { cursor -> getEndorsements(cursor) }
+    }
+
+    @Test
+    fun endorsementsAcceptAccountsWithoutGroupFlag() = runTest {
+        val legacy = JsonObject(Json.parseToJsonElement(account).jsonObject - "group")
+        checkRequests(mapOf("/api/v1/endorsements" to "[$legacy]")) {
+            assertThat(getEndorsements().items.single().group).isEqualTo(false)
+        }
+    }
+
+    @Test
+    fun emptyEndorsementsHaveNoNextPage() = runTest {
+        checkRequests(mapOf("/api/v1/endorsements" to "[]")) {
+            val page = getEndorsements()
+            assertThat(page.items).isEmpty()
+            assertThat(page.nextMaxId).isNull()
+        }
+    }
+
+    @Test
+    fun unavailableEndorsementsKeepTheServerCode() = runTest {
+        val error = """{"error":"Record not found"}"""
+        checkRequests(mapOf("/api/v1/endorsements" to error), HTTP_NOT_FOUND) {
+            val failure = assertFailsWith<TackleException.RemoteServerException> { getEndorsements() }
+            assertThat(failure.code).isEqualTo(HTTP_NOT_FOUND)
+        }
+    }
+
+    @Test
     fun bothAccountListsUseTheRelationshipCursorInsteadOfAnAccountId() = runTest {
         checkPages("accounts/003/followers") { cursor -> accountConnections("003", followers = true, maxId = cursor) }
         checkPages("accounts/003/following") { cursor -> accountConnections("003", followers = false, maxId = cursor) }

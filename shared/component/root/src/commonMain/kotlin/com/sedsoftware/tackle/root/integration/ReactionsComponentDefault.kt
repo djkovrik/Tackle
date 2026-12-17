@@ -20,6 +20,7 @@ internal class ReactionsComponentDefault(
     private val dispatchers: TackleDispatchers,
     reblogs: Boolean,
     section: ProfileSection?,
+    private val profiles: ProfileManager,
     private val load: suspend (String?) -> AccountPage,
     private val openAccount: (String) -> Unit,
     private val close: () -> Unit,
@@ -30,6 +31,7 @@ internal class ReactionsComponentDefault(
     override val model: Value<Model> = state
     private var next: String? = null
     private val seenCursors = mutableSetOf<String>()
+    private var retryChange: (suspend (Model) -> Model)? = null
 
     init {
         lifecycle.doOnDestroy { scope.cancel() }
@@ -43,11 +45,57 @@ internal class ReactionsComponentDefault(
     }
 
     override fun onRetry() {
-        if (state.value.failed) requestPage()
+        if (state.value.failed && !state.value.busy) requestPage()
     }
 
     override fun onLoadMore() {
-        if (next != null && !state.value.loading && !state.value.failed) requestPage()
+        val current = state.value
+        if (next != null && current.ready) requestPage()
+    }
+
+    override fun onAdd(address: String) {
+        val acct = address.trim().removePrefix("@")
+        if (acct.isBlank()) return
+        change { current ->
+            val accounts = current.accounts
+            val account = profiles.endorse(acct, accounts)
+            current.copy(
+                accounts = (listOf(account) + accounts).distinctBy { it.id },
+                successCount = current.successCount + 1,
+            )
+        }
+    }
+
+    override fun onRemove(id: String) {
+        if (state.value.accounts.none { it.id == id }) return
+        change { current ->
+            profiles.unendorse(id)
+            current.copy(accounts = current.accounts.filterNot { it.id == id })
+        }
+    }
+
+    override fun onRetryChange() {
+        retryChange?.let(::change)
+    }
+
+    private val Model.ready: Boolean get() = !loading && !busy && !failed
+
+    private fun change(operation: suspend (Model) -> Model) {
+        val current = state.value
+        if (current.section != ProfileSection.ENDORSEMENTS || !current.canChange) return
+        retryChange = null
+        state.value = current.copy(busy = true, changeFailed = false)
+        scope.launch {
+            val result = withContext(dispatchers.io) { runCatching { operation(current) } }
+            val updated = result.getOrElse { error ->
+                if (error is CancellationException) throw error
+                retryChange = operation
+                state.value = current.copy(changeFailed = true)
+                onError(error)
+                return@launch
+            }
+            state.value = updated.copy(changeFailed = false)
+        }
     }
 
     private fun requestPage() {

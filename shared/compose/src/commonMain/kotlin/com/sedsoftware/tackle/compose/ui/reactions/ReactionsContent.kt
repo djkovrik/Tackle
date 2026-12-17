@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -22,12 +23,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -54,6 +57,9 @@ import tackle.shared.compose.generated.resources.reactions_empty
 import tackle.shared.compose.generated.resources.reactions_error
 import tackle.shared.compose.generated.resources.reactions_favourites
 import tackle.shared.compose.generated.resources.reactions_followers
+import tackle.shared.compose.generated.resources.profile_endorsements
+import tackle.shared.compose.generated.resources.profile_address
+import tackle.shared.compose.generated.resources.profile_endorsements_empty
 import tackle.shared.compose.generated.resources.reactions_following
 import tackle.shared.compose.generated.resources.reactions_load_more
 import tackle.shared.compose.generated.resources.reactions_posts
@@ -63,6 +69,12 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 @Composable
 internal fun ReactionsContent(component: ReactionsComponent) {
     val model by component.model.subscribeAsState()
+    val endorsements = model.section == ProfileSection.ENDORSEMENTS
+    val state = rememberLazyListState()
+    val draft = rememberFeatureDraft(model.successCount)
+    LaunchedEffect(model.changeFailed) {
+        if (model.changeFailed) state.scrollToItem(0)
+    }
     TackleScreenTemplate(
         titleResource = model.section?.title() ?: if (model.reblogs) Res.string.reactions_boosts else Res.string.reactions_favourites,
         navigationIcon = Res.drawable.editor_back,
@@ -70,26 +82,54 @@ internal fun ReactionsContent(component: ReactionsComponent) {
         onNavigationClick = component::onBack,
     ) {
         LazyColumn(
+            state = state,
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (model.accounts.isEmpty()) Arrangement.Center else Arrangement.Top,
+            verticalArrangement = if (model.accounts.isEmpty() && !endorsements) Arrangement.Center else Arrangement.Top,
         ) {
-            items(model.accounts, key = { it.id }) { account ->
-                Identity(
-                    account = account,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button) { component.onAccountClick(account.id) }
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+            if (endorsements) item {
+                FeatureInput(
+                    draft = draft,
+                    label = Res.string.profile_address,
+                    enabled = model.canChange,
+                    valid = draft.text.trim().removePrefix("@").isNotBlank(),
+                    busy = model.busy,
+                    failed = model.changeFailed,
+                    add = {
+                        draft.markAction(model.successCount)
+                        component.onAdd(it)
+                    },
+                    retry = component::onRetryChange,
                 )
+            }
+            items(model.accounts, key = { it.id }) { account ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Identity(
+                        account = account,
+                        modifier = Modifier.weight(1f)
+                            .clickable(role = Role.Button) { component.onAccountClick(account.id) }
+                            .padding(start = 20.dp, end = if (endorsements) 4.dp else 20.dp, top = 12.dp, bottom = 12.dp),
+                    )
+                    if (endorsements) {
+                        RemoveFeature("@${account.acct}", model.canChange) {
+                            draft.markAction()
+                            component.onRemove(account.id)
+                        }
+                    }
+                }
             }
             item {
                 when {
                     model.loading -> CircularProgressIndicator(Modifier.padding(16.dp))
                     model.failed -> Retry(stringResource(Res.string.reactions_error), component::onRetry)
-                    model.hasMore -> TextButton(onClick = component::onLoadMore) {
+                    model.hasMore -> TextButton(onClick = component::onLoadMore, enabled = !model.busy) {
                         Text(stringResource(Res.string.reactions_load_more))
                     }
+                    model.accounts.isEmpty() && model.section == ProfileSection.ENDORSEMENTS -> Text(
+                        text = stringResource(Res.string.profile_endorsements_empty),
+                        modifier = Modifier.padding(20.dp),
+                        textAlign = TextAlign.Center,
+                    )
                     model.accounts.isEmpty() -> Text(stringResource(Res.string.reactions_empty))
                 }
             }
@@ -192,6 +232,7 @@ private fun Identity(account: Account, modifier: Modifier = Modifier, expanded: 
 private fun ProfileSections(account: Account, open: (ProfileSection) -> Unit) {
     Column {
         ProfileSection.entries.forEach { section ->
+            if (section == ProfileSection.ENDORSEMENTS) return@forEach
             if (section == ProfileSection.FOLLOWING) HorizontalDivider()
             val count = when (section) {
                 ProfileSection.POSTS -> account.statusesCount
@@ -220,10 +261,11 @@ internal fun ProfileSection.title(): StringResource = when (this) {
     ProfileSection.PINNED -> Res.string.profile_pinned
     ProfileSection.FOLLOWING -> Res.string.reactions_following
     ProfileSection.FOLLOWERS -> Res.string.reactions_followers
+    ProfileSection.ENDORSEMENTS -> Res.string.profile_endorsements
 }
 
 @Composable
-private fun Retry(message: String, onRetry: () -> Unit) {
+internal fun Retry(message: String, onRetry: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),

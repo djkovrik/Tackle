@@ -4,6 +4,7 @@ package com.sedsoftware.tackle.domain.api
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.EditableProfile
+import com.sedsoftware.tackle.domain.model.FeaturedTag
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -97,6 +98,45 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/accounts/#following">Get followed accounts</a>
      */
     suspend fun accountConnections(id: String, followers: Boolean, maxId: String?): AccountPage
+
+    /**
+     * Accounts featured by the signed-in user. Requires read:accounts (Mastodon 2.5.0+).
+     * @see <a href="https://docs.joinmastodon.org/methods/endorsements/">View endorsements</a>
+     */
+    suspend fun getEndorsements(maxId: String? = null): AccountPage
+
+    /**
+     * Requires write:accounts. Use pin/unpin on servers before 4.4.0 (supported since 2.5.0).
+     * @see <a href="https://docs.joinmastodon.org/methods/accounts/#endorse">Endorse account</a>
+     * @see <a href="https://docs.joinmastodon.org/methods/accounts/#unendorse">Remove endorsement</a>
+     * @see <a href="https://docs.joinmastodon.org/methods/accounts/#pin">Pin account</a>
+     * @see <a href="https://docs.joinmastodon.org/methods/accounts/#unpin">Unpin account</a>
+     */
+    suspend fun setEndorsed(id: String, endorsed: Boolean)
+
+    /**
+     * Requires read:accounts (Mastodon 3.0.0+).
+     * @see <a href="https://docs.joinmastodon.org/methods/featured_tags/#get">View featured tags</a>
+     */
+    suspend fun getFeaturedTags(): List<FeaturedTag>
+
+    /**
+     * Requires read:accounts (Mastodon 3.0.0+).
+     * @see <a href="https://docs.joinmastodon.org/methods/featured_tags/#suggestions">Suggested tags to feature</a>
+     */
+    suspend fun getFeaturedTagSuggestions(): List<String>
+
+    /**
+     * Requires write:accounts (Mastodon 3.0.0+).
+     * @see <a href="https://docs.joinmastodon.org/methods/featured_tags/#feature">Feature a tag</a>
+     */
+    suspend fun addFeaturedTag(name: String): FeaturedTag
+
+    /**
+     * Requires write:accounts (Mastodon 3.0.0+).
+     * @see <a href="https://docs.joinmastodon.org/methods/featured_tags/#unfeature-a-tag-unfeature">Unfeature a tag</a>
+     */
+    suspend fun removeFeaturedTag(id: String)
 
     /**
      * Refresh poll results, including the signed-in user's votes. Private statuses require read:statuses.

@@ -301,6 +301,33 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun featuredTagsOpenFromProfileAndReturnToMain() {
+        val main = component.childStack.active.instance
+        everySuspend { authorized.getFeaturedTags() } returns emptyList()
+        everySuspend { authorized.getFeaturedTagSuggestions() } returns listOf("kotlin")
+        mainOutput(ComponentOutput.ProfileTab.FeaturedTagsRequested)
+        val screen = component.childStack.active.instance as RootComponent.Child.FeaturedTags
+        assertThat(screen.component.model.value.suggestions).isEqualTo(listOf("kotlin"))
+        screen.component.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+    }
+
+    @Test
+    fun endorsementsRetryAndReturnFromProfileWithBothPages() = runTest {
+        val main = component.childStack.active.instance
+        everySuspend { authorized.getEndorsements(null) } throws TackleException.RemoteServerException(null, 503, null)
+        mainOutput(ComponentOutput.ProfileTab.EndorsementsRequested)
+        val list = component.childStack.active.instance as RootComponent.Child.Reactions
+        assertThat(list.component.model.value.section).isEqualTo(ProfileSection.ENDORSEMENTS)
+        assertThat(list.component.model.value.failed).isEqualTo(true)
+        component.checkEndorsementsRetry(authorized, list)
+        list.component.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+        verifySuspend(exactly(2)) { authorized.getEndorsements(null) }
+        verifySuspend(exactly(1)) { authorized.getEndorsements("007") }
+    }
+
+    @Test
     fun followersKeepPagesAcrossRetryAndNestedNavigationAndStopAtRepeatedCursor() = runTest {
         val own = ReplyFixtures.status.account.copy(id = settings.ownId)
         val first = own.copy(id = "first")
@@ -471,7 +498,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     fun unauthorizedReactionRequestClearsSession() = runTest {
         everySuspend { authorized.getFavouritedBy("42", null) } throws TackleException.RemoteServerException(null, 401, null)
         mainOutput(ComponentOutput.SingleStatus.ReactionsRequested("42", reblogs = false))
-        assertSignedOut()
+        component.assertSignedOut(settings)
         verifySuspend(exactly(1)) { authorized.getFavouritedBy("42", null) }
     }
 
@@ -513,7 +540,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     fun unauthorizedHistoryRequestClearsSessionAndClosesHistory() = runTest {
         everySuspend { authorized.getStatusHistory("42") } throws TackleException.RemoteServerException(null, 401, null)
         mainOutput(ComponentOutput.SingleStatus.HistoryRequested("42"))
-        assertSignedOut()
+        component.assertSignedOut(settings)
         verifySuspend(exactly(1)) { authorized.getStatusHistory("42") }
     }
 
@@ -586,7 +613,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         everySuspend { oauth.revokeToken(any(), any(), any(), any()) } returns Unit
         val oldMain = mainOutput
         oldMain(ComponentOutput.ProfileTab.LogoutRequested)
-        assertSignedOut()
+        component.assertSignedOut(settings)
         settings.token = "second"
         authOutput(ComponentOutput.Auth.AuthFlowCompleted)
         oldMain(ComponentOutput.ProfileTab.LogoutRequested)
@@ -601,7 +628,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         everySuspend { oauth.revokeToken(any(), any(), any(), any()) } throws IllegalStateException()
         val message = async(start = CoroutineStart.UNDISPATCHED) { component.errorMessages.first() }
         mainOutput(ComponentOutput.ProfileTab.LogoutRequested)
-        assertSignedOut()
+        component.assertSignedOut(settings)
         assertThat(message.await()).isEqualTo(TackleException.TokenRevocationFailed)
     }
 
@@ -610,24 +637,13 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         mainOutput(ComponentOutput.HomeTab.EditorRequested)
         editorOutput(ComponentOutput.SingleStatus.AlternateTextClicked("description"))
         editorOutput(unauthorized())
-        assertSignedOut()
+        component.assertSignedOut(settings)
         verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
     }
 
     private fun unauthorized() = ComponentOutput.Common.ErrorCaught(
         TackleException.RemoteServerException(null, 401, null)
     )
-
-    private fun assertSignedOut() {
-        assertThat(component.childStack.value.items.single().instance).hasClass(RootComponent.Child.Auth::class)
-        assertThat(component.alternateTextDialog.value.child).isNull()
-        assertThat(component.historyDialog.value.child).isNull()
-        with(settings) {
-            assertThat(listOf(token, clientId, clientSecret, ownId, ownUsername, ownAvatar, domainShort, domainNormalized,
-                emojiLastCachedTimestamp).all { it.isEmpty() }).isEqualTo(true)
-            assertThat(lastSelectedLanguageCode).isEqualTo("en")
-        }
-    }
 
     override fun createComponent(): RootComponent = RootComponentDefault(
         componentContext = DefaultComponentContext(lifecycle),
@@ -686,18 +702,45 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             )
         },
     )
+}
 
-    private class SessionSettings : TackleSettings {
-        override var domainNormalized = "https://example.org"
-        override var domainShort = "example.org"
-        override var clientId = "id"
-        override var clientSecret = "secret"
-        override var token = "first"
-        override var ownAvatar = "avatar"
-        override var ownUsername = "alex"
-        override var ownId = "account"
-        override var emojiLastCachedTimestamp = "yesterday"
-        override var lastSelectedLanguageName = "English"
-        override var lastSelectedLanguageCode = "en"
+private fun RootComponent.checkEndorsementsRetry(authorized: AuthorizedApi, list: RootComponent.Child.Reactions) {
+    val first = ReplyFixtures.status.account.copy(id = "first")
+    val second = first.copy(id = "second")
+    everySuspend { authorized.getEndorsements(null) } returns AccountPage(listOf(first), "007")
+    everySuspend { authorized.getEndorsements("007") } returns AccountPage(listOf(second), null)
+    everySuspend { authorized.getAccount(second.id) } returns second
+    repeat(2) { list.component.onRetry() }
+    repeat(2) { list.component.onLoadMore() }
+    list.component.onAccountClick(second.id)
+    val profile = childStack.active.instance as RootComponent.Child.AccountProfile
+    assertThat(profile.component.model.value.account).isEqualTo(second)
+    profile.component.onBack()
+    assertThat(childStack.active.instance).isEqualTo(list)
+    assertThat(list.component.model.value.accounts).isEqualTo(listOf(first, second))
+}
+
+private fun RootComponent.assertSignedOut(settings: SessionSettings) {
+    assertThat(childStack.value.items.single().instance).hasClass(RootComponent.Child.Auth::class)
+    assertThat(alternateTextDialog.value.child).isNull()
+    assertThat(historyDialog.value.child).isNull()
+    with(settings) {
+        assertThat(listOf(token, clientId, clientSecret, ownId, ownUsername, ownAvatar, domainShort, domainNormalized,
+            emojiLastCachedTimestamp).all { it.isEmpty() }).isEqualTo(true)
+        assertThat(lastSelectedLanguageCode).isEqualTo("en")
     }
+}
+
+private class SessionSettings : TackleSettings {
+    override var domainNormalized = "https://example.org"
+    override var domainShort = "example.org"
+    override var clientId = "id"
+    override var clientSecret = "secret"
+    override var token = "first"
+    override var ownAvatar = "avatar"
+    override var ownUsername = "alex"
+    override var ownId = "account"
+    override var emojiLastCachedTimestamp = "yesterday"
+    override var lastSelectedLanguageName = "English"
+    override var lastSelectedLanguageCode = "en"
 }
