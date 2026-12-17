@@ -24,6 +24,7 @@ import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
@@ -455,6 +456,81 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
         )
 
     @Test
+    fun quoteKeepsPolicyAndTargetAfterFailureAndPreventsDuplicateSubmission() = runTest {
+        val target = QuoteTarget("048", "alex@example.org", StatusVisibility.PUBLIC, manual = true)
+        val editor = quoteEditor(target)
+        assertThat(editor.model.value.quoteTarget).isEqualTo(target)
+        assertThat(editor.model.value.quotesSupported).isTrue()
+        editor.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PUBLIC)
+        editor.onTextInput("Hello", 5 to 5)
+        editor.onQuoteApprovalPolicySelect("followers")
+        everySuspend { api.sendStatus(any()) } throws IllegalStateException("Offline")
+        editor.onSendButtonClick()
+        assertThat(editor.model.value.quoteApprovalPolicy).isEqualTo("followers")
+        assertThat(editor.model.value.statusText).isEqualTo("Hello")
+        assertThat(componentOutput.last() is ComponentOutput.Common.ErrorCaught).isTrue()
+        everySuspend { api.sendStatus(any()) } returns Responses.statusNormal
+        repeat(2) { editor.onSendButtonClick() }
+        verifySuspend(exactly(2)) {
+            api.sendStatus(matching {
+                it.quotedStatusId == target.id && it.quoteApprovalPolicy == "followers" && it.inReplyToId.isEmpty()
+            })
+        }
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.StatusEditor.StatusPublished(Responses.statusNormal))
+    }
+
+    @Test
+    fun scheduledPrivateQuoteCannotWidenVisibilityOrOverridePolicy() = runTest {
+        val editor = quoteEditor(QuoteTarget("19", "alex", StatusVisibility.PRIVATE, manual = false))
+        editor.header.onStatusVisibilitySelect(StatusVisibility.UNLISTED)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+        editor.onQuoteApprovalPolicySelect("public")
+        editor.onTextInput("Hello", 5 to 5)
+        editor.onScheduleDateSelect(4_102_444_800_000L)
+        editor.onScheduleTimeSelect(12, 0, true)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatusScheduled(matching {
+                it.quotedStatusId == "19" && it.visibility == StatusVisibility.PRIVATE && it.quoteApprovalPolicy == null
+            })
+        }
+    }
+
+    @Test
+    fun quoteBlocksPollAndAttachedMediaEvenForScheduledSubmission() = runTest {
+        val editor = quoteEditor(QuoteTarget("19", "alex", StatusVisibility.PUBLIC, manual = false))
+        editor.onTextInput("Hello", 5 to 5)
+        editor.onPollButtonClick()
+        assertThat(editor.poll.model.value.pollContentVisible).isFalse()
+        editor.poll.toggleComponentVisibility()
+        assertThat(editor.poll.model.value.pollContentVisible).isTrue()
+        editor.onSendButtonClick()
+        editor.poll.toggleComponentVisibility()
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        editor.attachments.onWrappedFilesSelect(listOf(file))
+        assertThat(editor.attachments.model.value.attachments).isNotEmpty()
+        editor.onSendButtonClick()
+        editor.onScheduleDateSelect(4_102_444_800_000L)
+        editor.onScheduleTimeSelect(12, 0, true)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+    }
+
+    @Test
+    fun unsupportedServerCannotPublishQuoteAsOrdinaryPost() = runTest {
+        val editor = quoteEditor(QuoteTarget("19", "alex", StatusVisibility.PUBLIC, manual = false), version = 6)
+        editor.onTextInput("Hello", 5 to 5)
+        editor.onQuoteApprovalPolicySelect("public")
+        assertThat(editor.model.value.quotesSupported).isFalse()
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
     fun replyPrefillsMentionsAndPreservesEditedRecipientsOnRetry() = runTest {
         val target = ReplyTarget("042", "alex@example.org", listOf("alex@example.org", "jo"), StatusVisibility.PRIVATE)
         val editor = createEditor(target)
@@ -659,10 +735,21 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
 
     override fun createComponent(): EditorComponentDefault = createEditor(null)
 
-    private fun createEditor(reply: ReplyTarget?, gateway: EditorComponentGateways.Api = api): EditorComponentDefault =
+    private fun quoteEditor(target: QuoteTarget, version: Int = 7): EditorComponentDefault {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = version)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        return createEditor(null, quoteTarget = target)
+    }
+
+    private fun createEditor(
+        reply: ReplyTarget?,
+        gateway: EditorComponentGateways.Api = api,
+        quoteTarget: QuoteTarget? = null,
+    ): EditorComponentDefault =
         EditorComponentDefault(
-            componentContext = if (reply == null) context else context.childContext("reply"),
+            componentContext = if (reply == null && quoteTarget == null) context else context.childContext("response"),
             reply = reply,
+            quoteTarget = quoteTarget,
             storeFactory = storeFactory,
             api = gateway,
             database = database,

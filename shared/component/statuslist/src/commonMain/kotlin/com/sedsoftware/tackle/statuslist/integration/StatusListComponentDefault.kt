@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.statuslist.integration
 
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.items.Items
@@ -143,6 +144,10 @@ class StatusListComponentDefault(
             status = status,
             extendedInfo = false,
             ownId = ownId,
+            filterContext = when (timeline) {
+                is Timeline.Home, is Timeline.List -> FilterContext.HOME
+                is Timeline.Public, is Timeline.HashTag -> FilterContext.PUBLIC
+            },
         )
     }
 

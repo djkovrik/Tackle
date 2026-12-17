@@ -1,6 +1,9 @@
 package com.sedsoftware.tackle.main.model
 
 enum class StatusContextAction {
+    QUOTE,
+    REQUEST_QUOTE,
+    QUOTES,
     FAVOURITED_BY,
     REBLOGGED_BY,
     TRANSLATE,

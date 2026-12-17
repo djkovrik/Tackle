@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.domain
 
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.ReplyTarget
@@ -39,6 +40,8 @@ sealed class ComponentOutput {
         data class HistoryRequested(val statusId: String) : SingleStatus()
         data class ReactionsRequested(val statusId: String, val reblogs: Boolean) : SingleStatus()
         data class EditRequested(val status: Status) : SingleStatus()
+        data class QuoteCalled(val target: QuoteTarget) : SingleStatus()
+        data class QuotesRequested(val statusId: String) : SingleStatus()
         data class ReplyCalled(val target: ReplyTarget) : SingleStatus()
         data class HashTagClicked(val hashTag: String) : SingleStatus()
         data class MentionClicked(val mention: String) : SingleStatus()

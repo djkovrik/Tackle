@@ -184,6 +184,12 @@ internal class EditorStoreProvider(
 
                 onIntent<Intent.OnScheduledDateTimeReset> { dispatch(Msg.ScheduledDateTimeReset) }
 
+                onIntent<Intent.OnQuotePolicySelected> {
+                    if (state().quotesSupported && !state().sendingActive && it.policy in quotePolicies) {
+                        dispatch(Msg.QuotePolicySelected(it.policy))
+                    }
+                }
+
                 onIntent<Intent.SendStatus> {
                     if (state().sendingActive || state().statusText.length > state().statusCharactersLimit) return@onIntent
                     val submission = state().pendingSubmission?.takeIf { previous -> previous == it.bundle } ?: it.bundle
@@ -284,6 +290,8 @@ internal class EditorStoreProvider(
                         scheduledMinute = -1,
                     )
 
+                    is Msg.QuotePolicySelected -> copy(quoteApprovalPolicy = msg.policy)
+
                     is Msg.TryToSendStatus -> copy(
                         pendingSubmission = msg.submission,
                         sendingActive = true,
@@ -333,6 +341,7 @@ internal class EditorStoreProvider(
         data class TimeDialogVisibilityChanged(val visible: Boolean) : Msg
         data class ScheduleTimeSelected(val hour: Int, val minute: Int, val formatIn24hr: Boolean) : Msg
         data object ScheduledDateTimeReset : Msg
+        data class QuotePolicySelected(val policy: String?) : Msg
         data class TryToSendStatus(val submission: NewStatusBundle) : Msg
         data object StatusSent : Msg
         data object StatusSendFailed : Msg
@@ -353,5 +362,6 @@ internal class EditorStoreProvider(
 
     private companion object {
         const val SCHEDULED_POST_GAP = 15
+        val quotePolicies = setOf(null, "public", "followers", "nobody")
     }
 }

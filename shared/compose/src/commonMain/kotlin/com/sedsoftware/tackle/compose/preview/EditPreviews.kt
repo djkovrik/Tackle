@@ -84,12 +84,15 @@ private fun PreviewEditSaving() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewAuthorMenu() = MenuPreview(
-    reactions + listOf(StatusContextAction.EDIT, StatusContextAction.DELETE, StatusContextAction.PIN) + readerActions,
+    listOf(StatusContextAction.QUOTE, StatusContextAction.QUOTES) + reactions +
+        listOf(StatusContextAction.EDIT, StatusContextAction.DELETE, StatusContextAction.PIN) + readerActions,
 )
 
 @Preview
 @Composable
-private fun PreviewReaderMenu() = MenuPreview(reactions + readerActions)
+private fun PreviewReaderMenu() = MenuPreview(
+    listOf(StatusContextAction.REQUEST_QUOTE, StatusContextAction.QUOTES) + reactions + readerActions,
+)
 
 @Preview
 @Composable

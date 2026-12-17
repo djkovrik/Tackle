@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.domain.model.QuoteTarget
+import com.sedsoftware.tackle.quotes.integration.QuotesComponentDefault
+import com.sedsoftware.tackle.root.gateway.QuotesApi
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.router.slot.SlotNavigation
@@ -80,6 +83,7 @@ import kotlinx.serialization.Transient
 
 internal class StatusDependencies(
     val api: AuthorizedApi,
+    val ownId: () -> String,
     val createEditor: (ComponentContext, String, (ComponentOutput) -> Unit) -> EditComponent,
 )
 
@@ -89,7 +93,7 @@ class RootComponentDefault internal constructor(
     private val session: SessionManager,
     private val authComponent: (ComponentContext, (ComponentOutput) -> Unit) -> AuthComponent,
     private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> MainComponent,
-    private val editorComponent: (ComponentContext, ReplyTarget?, (ComponentOutput) -> Unit) -> EditorComponent,
+    private val editorComponent: (ComponentContext, ReplyTarget?, QuoteTarget?, (ComponentOutput) -> Unit) -> EditorComponent,
     private val mediaComponent: (ComponentContext, List<MediaAttachment>, Int, () -> Unit, (ComponentOutput) -> Unit) -> ViewMediaComponent,
     private val scheduledComponent: (ComponentContext, ScheduledStatus?, () -> Unit, (ComponentOutput) -> Unit) -> ScheduledComponent,
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
@@ -111,7 +115,7 @@ class RootComponentDefault internal constructor(
         componentContext = componentContext,
         dispatchers = dispatchers,
         session = SessionManager(settings, oauthApi),
-        actions = StatusDependencies(authorizedApi) { context, id, output ->
+        actions = StatusDependencies(authorizedApi, { settings.ownId }) { context, id, output ->
             val api = EditComponentApi(authorizedApi, settings, database)
             EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
         },
@@ -139,7 +143,7 @@ class RootComponentDefault internal constructor(
                 mainOutput = output,
             )
         },
-        editorComponent = { childContext, reply, componentOutput ->
+        editorComponent = { childContext, reply, quote, componentOutput ->
             EditorComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
@@ -150,6 +154,7 @@ class RootComponentDefault internal constructor(
                 dispatchers = dispatchers,
                 editorOutput = componentOutput,
                 reply = reply,
+                quoteTarget = quote,
             )
         },
         mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
@@ -286,6 +291,20 @@ class RootComponentDefault internal constructor(
 
             is Config.Edit -> Child.Edit(actions.createEditor(componentContext, config.id, output))
 
+            is Config.Quotes -> Child.Quotes(
+                QuotesComponentDefault(
+                    componentContext = componentContext,
+                    dispatchers = dispatchers,
+                    statusId = config.id,
+                    ownId = actions.ownId(),
+                    gateway = QuotesApi(actions.api),
+                    openThread = { id -> if (stack.active.configuration == config) childNavigation.pushToFront(Config.Thread(id)) },
+                    close = ::onBack,
+                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                    onUpdated = ::updateRows,
+                )
+            )
+
             is Config.Reactions -> Child.Reactions(reactions(config, componentContext, output))
 
             is Config.AccountProfile -> Child.AccountProfile(
@@ -299,7 +318,7 @@ class RootComponentDefault internal constructor(
             )
 
             is Config.Editor ->
-                Child.Editor(editorComponent(componentContext, config.reply, output))
+                Child.Editor(editorComponent(componentContext, config.reply, config.quote, output))
 
             is Config.ViewImage ->
                 Child.ViewImage(mediaComponent(componentContext, config.attachments, config.index, childNavigation::pop, output))
@@ -351,6 +370,11 @@ class RootComponentDefault internal constructor(
 
     private fun onUpdated(status: Status) {
         if ((stack.active.configuration as? Config.Edit)?.id != status.id) return
+        updateRows(status)
+        childNavigation.pop()
+    }
+
+    private fun updateRows(status: Status) {
         stack.value.backStack.forEach { entry ->
             when (val child = entry.instance) {
                 is Child.Main -> child.component.updateStatus(status)
@@ -359,7 +383,6 @@ class RootComponentDefault internal constructor(
                 else -> Unit
             }
         }
-        childNavigation.pop()
     }
 
     private fun onPublished(status: Status) {
@@ -397,6 +420,10 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private fun openEditor(config: Config.Editor) {
+        if (stack.active.instance !is Child.Editor) childNavigation.pushNew(config)
+    }
+
     private fun onChildOutput(output: ComponentOutput) {
         when (output) {
             is ComponentOutput.Auth.AuthFlowCompleted -> {
@@ -406,7 +433,7 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.ProfileTab.LogoutRequested -> signOut(revoke = true)
 
             is ComponentOutput.HomeTab.EditorRequested -> {
-                childNavigation.pushNew(Config.Editor())
+                openEditor(Config.Editor())
             }
 
             is ComponentOutput.SingleStatus.EditRequested -> {
@@ -415,8 +442,14 @@ class RootComponentDefault internal constructor(
 
             is ComponentOutput.StatusEditor.StatusUpdated -> onUpdated(output.status)
 
+            is ComponentOutput.SingleStatus.QuoteCalled -> {
+                openEditor(Config.Editor(quote = output.target))
+            }
+
+            is ComponentOutput.SingleStatus.QuotesRequested -> childNavigation.pushToFront(Config.Quotes(output.statusId))
+
             is ComponentOutput.SingleStatus.ReplyCalled -> {
-                if (stack.active.instance !is Child.Editor) childNavigation.pushNew(Config.Editor(output.target))
+                openEditor(Config.Editor(output.target))
             }
 
             is ComponentOutput.HomeTab.ScheduledStatusesRequested -> {
@@ -481,10 +514,13 @@ class RootComponentDefault internal constructor(
         data object Main : Config
 
         @Serializable
-        data class Editor(val reply: ReplyTarget? = null) : Config
+        data class Editor(val reply: ReplyTarget? = null, val quote: QuoteTarget? = null) : Config
 
         @Serializable
         data class Edit(val id: String) : Config
+
+        @Serializable
+        data class Quotes(val id: String) : Config
 
         @Serializable
         data class Reactions(val id: String, val reblogs: Boolean) : Config

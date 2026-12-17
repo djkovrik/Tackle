@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
@@ -37,6 +38,7 @@ class StatusComponentDefault(
     private val status: Status,
     private val extendedInfo: Boolean,
     private val ownId: String,
+    private val filterContext: FilterContext = FilterContext.HOME,
 ) : StatusComponent, ComponentContext by componentContext {
 
     private val manager = StatusManager(api, tools)
@@ -70,11 +72,16 @@ class StatusComponentDefault(
         }
     }
 
-    override val model: Value<Model> = store.asValue().map(stateToModel)
+    override val model: Value<Model> = store.asValue().map { state ->
+        val row = stateToModel(state)
+        val quote = row.status.quote
+        if (quote == null) row else row.copy(status = row.status.copy(quote = quote.forContext(filterContext)))
+    }
 
-    override fun onStatusClick() {
+    override fun onStatusClick(quoted: Boolean) {
         val status = model.value.status
-        output(ComponentOutput.SingleStatus.ThreadRequested(status.reblog?.id ?: status.id))
+        val id = if (quoted) status.quote?.openableId ?: return else status.reblog?.id ?: status.id
+        output(ComponentOutput.SingleStatus.ThreadRequested(id))
     }
 
     override fun onHistoryClick() {
@@ -95,8 +102,16 @@ class StatusComponentDefault(
     }
 
     override fun onMenuActionClick(action: StatusContextAction) {
+        val available = action in model.value.menuActions
         onMenuRequest(false)
         when (action) {
+            StatusContextAction.QUOTE, StatusContextAction.REQUEST_QUOTE -> {
+                if (!available) return
+                manager.quoteTarget(model.value.status)?.let { output(ComponentOutput.SingleStatus.QuoteCalled(it)) }
+            }
+            StatusContextAction.QUOTES -> if (available) {
+                output(ComponentOutput.SingleStatus.QuotesRequested(model.value.status.id))
+            }
             StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY -> {
                 output(ComponentOutput.SingleStatus.ReactionsRequested(model.value.status.id, action == StatusContextAction.REBLOGGED_BY))
             }

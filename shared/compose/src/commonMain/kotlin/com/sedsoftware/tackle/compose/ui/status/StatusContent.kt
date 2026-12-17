@@ -17,6 +17,7 @@ import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.status.content.StatusAttachment
 import com.sedsoftware.tackle.compose.ui.status.content.StatusPoll
 import com.sedsoftware.tackle.compose.ui.status.content.StatusPreviewCard
+import com.sedsoftware.tackle.compose.ui.status.content.StatusQuoteCard
 import com.sedsoftware.tackle.compose.ui.status.content.StatusText
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.PreviewCard
@@ -53,7 +54,7 @@ internal fun StatusContent(
         model = model,
         modifier = if (model.extendedInfo) modifier else modifier.clickable(
             onClickLabel = stringResource(Res.string.thread_open),
-            onClick = component::onStatusClick,
+            onClick = { component.onStatusClick() },
         ),
         showExtendedInfo = model.extendedInfo,
         onHistoryClick = component::onHistoryClick,
@@ -96,6 +97,10 @@ internal fun StatusContent(
                 onContentAltClick = component::onAlternateTextRequest,
                 onSensitiveClick = component::onSensitiveContentToggle,
             )
+        }
+
+        model.status.quote?.let { quote ->
+            StatusQuoteCard(quote = quote, onOpen = { component.onStatusClick(quoted = true) })
         }
 
         model.status.card?.let { previewCard: PreviewCard ->

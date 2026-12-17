@@ -17,6 +17,17 @@ import kotlin.test.Test
 
 class StatusComponentApiTest {
     @Test
+    fun quoteActionsRequireApiSeven() = runTest {
+        val database = mock<TackleDatabase>()
+        val gateway = StatusComponentApi(mock<AuthorizedApi>(), database)
+        listOf(null, 6, 7, 10).forEach { level ->
+            val instance = Instance("server", config = Instance.Config(mastodonApiVersion = level))
+            everySuspend { database.getCachedInstanceInfo() } returns flowOf(instance)
+            assertThat(gateway.supportsQuotes()).isEqualTo(level != null && level >= 7)
+        }
+    }
+
+    @Test
     fun translationRequiresServerOptInAndCachesPairsOnlyForThatDomain() = runTest {
         val api = mock<AuthorizedApi>()
         val database = mock<TackleDatabase>()

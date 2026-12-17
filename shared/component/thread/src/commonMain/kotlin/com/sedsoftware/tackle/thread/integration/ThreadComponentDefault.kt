@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.thread.integration
 
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.items.Items
@@ -99,6 +100,7 @@ class ThreadComponentDefault(
             status = status,
             extendedInfo = status.id == statusId,
             ownId = ownId,
+            filterContext = FilterContext.THREAD,
         )
     }
 

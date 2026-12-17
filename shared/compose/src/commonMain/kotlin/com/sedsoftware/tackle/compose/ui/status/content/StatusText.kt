@@ -35,7 +35,9 @@ internal fun StatusText(
     if (model.translation != null && model.translationDisplayed) {
         Column(modifier = modifier) {
             TackleStatusRichText(
-                content = model.translation?.content.orEmpty(),
+                content = model.translation?.let {
+                    if (model.status.quote == null) it.content else it.contentWithoutInlineQuote
+                }.orEmpty(),
                 onPlainTextClick = onPlainTextClick,
                 emojis = model.status.emojis,
                 style = style,

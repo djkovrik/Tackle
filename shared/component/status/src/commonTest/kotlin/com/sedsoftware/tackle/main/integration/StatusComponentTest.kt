@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.domain.model.QuoteApproval
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -10,6 +12,8 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.QuoteState
+import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusMention
@@ -21,6 +25,7 @@ import com.sedsoftware.tackle.main.model.StatusAction
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -74,6 +79,43 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun missingInstanceCachePreservesOtherMenuActions() {
+        everySuspend { api.supportsQuotes() } throws IllegalStateException("No cached instance")
+        val row = createRow(testStatus.copy(quoteApproval = QuoteApproval(currentUser = "automatic")))
+        row.onMenuRequest(true)
+        assertThat(StatusContextAction.QUOTE in row.model.value.menuActions).isFalse()
+        assertThat(StatusContextAction.FAVOURITED_BY in row.model.value.menuActions).isTrue()
+    }
+
+    @Test
+    fun quoteActionsRespectServerAndAuthorPermissions() {
+        val post = testStatus.copy(visibility = StatusVisibility.PUBLIC, quoteApproval = QuoteApproval(currentUser = "manual"))
+        everySuspend { api.supportsQuotes() } returns false
+        val old = createRow(post)
+        old.onMenuRequest(true)
+        assertThat(StatusContextAction.QUOTES in old.model.value.menuActions).isFalse()
+        old.onMenuActionClick(StatusContextAction.REQUEST_QUOTE)
+        assertThat(componentOutput.isEmpty()).isTrue()
+
+        everySuspend { api.supportsQuotes() } returns true
+        val denied = createRow(post.copy(quoteApproval = QuoteApproval(currentUser = "denied")))
+        denied.onMenuRequest(true)
+        assertThat(StatusContextAction.QUOTE in denied.model.value.menuActions).isFalse()
+        assertThat(StatusContextAction.QUOTES in denied.model.value.menuActions).isTrue()
+        val row = createRow(post.copy(id = "boost", reblog = post))
+        row.onMenuRequest(true)
+        row.onMenuActionClick(StatusContextAction.REQUEST_QUOTE)
+        row.onMenuRequest(true)
+        row.onMenuActionClick(StatusContextAction.QUOTES)
+        assertThat(componentOutput.toList()).isEqualTo(
+            listOf(
+                ComponentOutput.SingleStatus.QuoteCalled(QuoteTarget(post.id, post.account.acct, post.visibility, true)),
+                ComponentOutput.SingleStatus.QuotesRequested(post.id),
+            )
+        )
+    }
+
+    @Test
     fun reactionListsAndPollRefreshUseTheOriginalPost() = runTest {
         val boost = createRow(testStatus.copy(id = "boost", reblog = testStatus, poll = null))
         listOf(StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY).forEach { action ->
@@ -121,6 +163,33 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     fun statusClickRequestsItsThread() {
         component.onStatusClick()
         assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ThreadRequested(testStatus.id))
+    }
+
+    @Test
+    fun quoteClickRequestsQuotedThreadEvenInsideBoost() {
+        val quote = StatusQuote(QuoteState.ACCEPTED, quotedStatus = testStatus.copy(id = "quoted"))
+        val post = testStatus.copy(quote = quote)
+        val boost = createRow(testStatus.copy(id = "boost", reblog = post))
+        boost.onStatusClick(quoted = true)
+        boost.onStatusClick()
+        createRow(testStatus.copy(quote = StatusQuote(QuoteState.ACCEPTED, quotedStatusId = "nested"))).onStatusClick(quoted = true)
+
+        assertThat(componentOutput.toList()).isEqualTo(
+            listOf(
+                ComponentOutput.SingleStatus.ThreadRequested("quoted"),
+                ComponentOutput.SingleStatus.ThreadRequested(post.id),
+                ComponentOutput.SingleStatus.ThreadRequested("nested"),
+            )
+        )
+    }
+
+    @Test
+    fun missingOrUnavailableQuoteCannotOpenThread() {
+        component.onStatusClick(quoted = true)
+        createRow(testStatus.copy(quote = StatusQuote(QuoteState.ACCEPTED))).onStatusClick(quoted = true)
+        val blocked = StatusQuote(QuoteState.BLOCKED_ACCOUNT, quotedStatusId = "hidden")
+        createRow(testStatus.copy(quote = blocked)).onStatusClick(quoted = true)
+        assertThat(componentOutput.isEmpty()).isTrue()
     }
 
     @Test

@@ -20,6 +20,9 @@ class StatusComponentApi(
     private val languageLock = Mutex()
     private val languages = mutableMapOf<String, Map<String, List<String>>>()
 
+    override suspend fun supportsQuotes(): Boolean =
+        (database.getCachedInstanceInfo().first().config.mastodonApiVersion ?: 0) >= QUOTES_API_VERSION
+
     override suspend fun translationLanguages(): Map<String, List<String>> = languageLock.withLock {
         val instance = database.getCachedInstanceInfo().first()
         if (!instance.config.translationEnabled) return@withLock emptyMap()
@@ -107,3 +110,5 @@ class StatusComponentApi(
             limit = pagination.limit,
         )
 }
+
+private const val QUOTES_API_VERSION = 7

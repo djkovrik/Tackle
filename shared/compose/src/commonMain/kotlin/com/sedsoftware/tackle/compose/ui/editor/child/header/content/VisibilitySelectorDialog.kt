@@ -28,6 +28,7 @@ import tackle.shared.compose.generated.resources.common_cancel
 internal fun VisibilitySelectorDialog(
     modifier: Modifier = Modifier,
     replyVisibility: StatusVisibility? = null,
+    quoteVisibility: StatusVisibility? = null,
     onDismissRequest: () -> Unit = {},
     onConfirmation: (StatusVisibility) -> Unit = {},
 ) {
@@ -35,6 +36,7 @@ internal fun VisibilitySelectorDialog(
         VisibilitySelectorDialogContent(
             modifier = modifier,
             replyVisibility = replyVisibility,
+            quoteVisibility = quoteVisibility,
             onDismissRequest = onDismissRequest,
             onConfirmation = onConfirmation,
         )
@@ -45,6 +47,7 @@ internal fun VisibilitySelectorDialog(
 private fun VisibilitySelectorDialogContent(
     modifier: Modifier = Modifier,
     replyVisibility: StatusVisibility? = null,
+    quoteVisibility: StatusVisibility? = null,
     onDismissRequest: () -> Unit = {},
     onConfirmation: (StatusVisibility) -> Unit = {},
 ) {
@@ -60,8 +63,14 @@ private fun VisibilitySelectorDialogContent(
                     .wrapContentWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                StatusVisibility.entries.forEachIndexed { index, visibility ->
-                    if (visibility != StatusVisibility.UNKNOWN && (replyVisibility == null || visibility >= replyVisibility)) {
+                val widest = replyVisibility ?: if (quoteVisibility == StatusVisibility.PRIVATE) {
+                    StatusVisibility.PRIVATE
+                } else {
+                    StatusVisibility.PUBLIC
+                }
+                val narrowest = if (quoteVisibility != null) StatusVisibility.PRIVATE else StatusVisibility.DIRECT
+                StatusVisibility.entries.forEach { visibility ->
+                    if (visibility in widest..narrowest) {
                         item(key = visibility.name) {
                             VisibilitySelectorItem(
                                 iconRes = visibility.getIcon(),
@@ -70,7 +79,7 @@ private fun VisibilitySelectorDialogContent(
                                 onClick = { onConfirmation.invoke(visibility) }
                             )
 
-                            if (index != StatusVisibility.entries.lastIndex - 1) {
+                            if (visibility != narrowest) {
                                 HorizontalDivider(
                                     thickness = 1.dp,
                                     modifier = Modifier.padding(start = 32.dp),

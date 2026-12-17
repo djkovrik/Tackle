@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.editor
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent
@@ -34,6 +35,7 @@ interface EditorComponent {
     fun onScheduleTimePickerRequest(show: Boolean)
     fun onScheduleTimeSelect(hour: Int, minute: Int, formatIn24hr: Boolean)
     fun resetScheduledDateTime()
+    fun onQuoteApprovalPolicySelect(policy: String?)
     fun onSendButtonClick()
     fun onBackButtonClick()
 
@@ -52,5 +54,8 @@ interface EditorComponent {
         val sending: Boolean,
         val replyAuthor: String? = null,
         val replyVisibility: StatusVisibility? = null,
+        val quoteTarget: QuoteTarget? = null,
+        val quotesSupported: Boolean = false,
+        val quoteApprovalPolicy: String? = null,
     )
 }
