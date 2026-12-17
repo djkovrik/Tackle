@@ -76,7 +76,7 @@ internal class AccountProfileComponentDefault(
 
     override fun onFollowOptions(options: FollowOptions) {
         val relation = state.value.relationship ?: return
-        if (relation.following && relation.options != options) change { relationships.follow(it, options) }
+        if (relation.following && relation.options != options) change(edit = true) { relationships.follow(it, options) }
     }
 
     override fun onRemoveFollower() {
@@ -84,7 +84,7 @@ internal class AccountProfileComponentDefault(
     }
 
     override fun onSaveNote(note: String) {
-        if (state.value.relationship?.note != note) change { relationships.saveNote(it, note) }
+        if (state.value.relationship?.note != note) change(edit = true) { relationships.saveNote(it, note) }
     }
 
     override fun onFamiliarClick(id: String) {
@@ -135,6 +135,7 @@ internal class AccountProfileComponentDefault(
                 relationshipBusy = false,
                 relationshipFailed = result.isFailure,
                 changeFailed = retryChange != null,
+                editFailed = current.editFailed && retryChange != null,
             )
             result.exceptionOrNull()?.let(onError)
         }
@@ -153,18 +154,18 @@ internal class AccountProfileComponentDefault(
         }
     }
 
-    private fun change(operation: suspend (String) -> Relationship) {
+    private fun change(edit: Boolean = false, operation: suspend (String) -> Relationship) {
         val current = state.value
         val account = current.account ?: return
         val before = current.relationship ?: return
         if (current.relationshipBusy || current.relationshipFailed) return
         retryChange = null
-        state.value = current.copy(relationshipBusy = true, changeFailed = false)
+        state.value = current.copy(relationshipBusy = true, changeFailed = false, editFailed = false)
         scope.launch {
             val result = request { operation(account.id).also { require(it.id == account.id) } }
             val after = result.getOrElse {
-                retryChange = { change(operation) }
-                state.value = state.value.copy(relationshipBusy = false, changeFailed = true)
+                retryChange = { change(edit, operation) }
+                state.value = state.value.copy(relationshipBusy = false, changeFailed = true, editFailed = edit)
                 onError(it)
                 return@launch
             }

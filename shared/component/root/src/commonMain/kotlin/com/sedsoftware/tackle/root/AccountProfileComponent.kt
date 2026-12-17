@@ -31,6 +31,8 @@ interface AccountProfileComponent {
         val relationshipBusy: Boolean = false,
         val relationshipFailed: Boolean = false,
         val changeFailed: Boolean = false,
+        // Edits are retried via the current draft, never via a generic button with a potentially stale value.
+        val editFailed: Boolean = false,
         val successCount: Int = 0,
         val familiarFollowers: List<Account> = emptyList(),
         val familiarBusy: Boolean = false,

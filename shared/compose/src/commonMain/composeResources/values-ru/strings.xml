@@ -307,4 +307,35 @@
     <string name="profile_load_failed">Не удалось загрузить профиль.</string>
     <string name="profile_refresh">Изменения сохранены. Не удалось загрузить профиль.</string>
     <string name="profile_saved">Изменения сохранены</string>
+
+    <string name="requests_title">Заявки на подписку</string>
+    <string name="requests_incoming">Входящие</string>
+    <string name="requests_accept">Принять</string>
+    <string name="requests_reject">Отклонить</string>
+    <string name="requests_accepted">Заявка принята</string>
+    <string name="requests_rejected">Заявка отклонена</string>
+    <string name="requests_inactive">Заявка больше не активна</string>
+    <string name="requests_check">Проверить входящие заявки</string>
+    <string name="requests_empty">Нет входящих заявок на подписку</string>
+    <string name="requests_notifications_empty">Нет уведомлений о заявках на подписку</string>
+    <string name="requests_error">Не удалось загрузить заявки на подписку</string>
+    <string name="social_follow">Подписаться</string>
+    <string name="social_request">Запросить подписку</string>
+    <string name="social_pending">Заявка отправлена</string>
+    <string name="social_cancel_request">Отозвать заявку</string>
+    <string name="social_following">Вы подписаны</string>
+    <string name="social_followed_by">Подписан на вас</string>
+    <string name="social_unfollow">Отписаться</string>
+    <string name="social_remove">Удалить из подписчиков</string>
+    <string name="social_details">Личная заметка и настройки</string>
+    <string name="social_note">Личная заметка</string>
+    <string name="social_save_note">Сохранить заметку</string>
+    <string name="social_reblogs">Показывать репосты</string>
+    <string name="social_notify">Уведомлять о новых постах</string>
+    <string name="social_languages">Языки постов</string>
+    <string name="social_language_hint">Укажите двухбуквенные коды (ru, en). Оставьте поле пустым для всех языков.</string>
+    <string name="social_save_options">Сохранить настройки подписки</string>
+    <string name="social_familiar">Кто из ваших подписок читает этот профиль</string>
+    <string name="social_familiar_error">Не удалось загрузить знакомых подписчиков</string>
+    <string name="social_load_error">Не удалось загрузить сведения о подписке</string>
 </resources>
