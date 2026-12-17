@@ -36,7 +36,7 @@ internal class StatusStoreProvider(
                 baseStatus = status,
                 extendedInfo = extendedInfo,
                 isOwn = isOwn,
-                hideSensitiveContent = status.sensitive,
+                hideSensitiveContent = (status.reblog ?: status).sensitive,
             ),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {

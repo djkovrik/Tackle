@@ -7,42 +7,21 @@ import com.mohamedrejeb.ksoup.html.parser.KsoupHtmlParser
 
 object StringUtils {
 
-    private var parsedString: String = ""
-
-    private val ksoupHtmlHandler: KsoupHtmlHandler =
-        KsoupHtmlHandler
-            .Builder()
-            .onText { text -> parsedString += text }
-            .onOpenTag { name: String, attributes: Map<String, String>, isImplied: Boolean ->
-                if (name == LINE_BREAK) {
-                    parsedString += '\n'
-                }
-                if (name == PARAGRAPH) {
-                    parsedString += '\n'
-                }
+    fun decodeHtml(html: String): String {
+        val text = StringBuilder()
+        val handler = KsoupHtmlHandler.Builder()
+            .onText { text.append(it) }
+            .onOpenTag { name, _, _ ->
+                if (name == LINE_BREAK || name == PARAGRAPH) text.append('\n')
             }
-            .onCloseTag { name: String, isImplied: Boolean ->
-                if (name == PARAGRAPH) {
-                    parsedString += '\n'
-                }
+            .onCloseTag { name, _ ->
+                if (name == PARAGRAPH) text.append('\n')
             }
             .build()
-
-    private val ksoupHtmlParser: KsoupHtmlParser =
-        KsoupHtmlParser(
-            handler = ksoupHtmlHandler,
-            options = KsoupHtmlOptions(
-
-            )
-        )
-
-    fun decodeHtml(html: String): String {
-        parsedString = ""
-        ksoupHtmlParser.reset()
-        ksoupHtmlParser.write(html)
-        ksoupHtmlParser.end()
-        val resultingString = parsedString.trim('\n')
-        return KsoupEntities.decodeHtml(resultingString)
+        val parser = KsoupHtmlParser(handler = handler, options = KsoupHtmlOptions())
+        parser.write(html)
+        parser.end()
+        return KsoupEntities.decodeHtml(text.toString().trim('\n'))
     }
 
     fun extractYoutubeId(videoUrl: String): String {

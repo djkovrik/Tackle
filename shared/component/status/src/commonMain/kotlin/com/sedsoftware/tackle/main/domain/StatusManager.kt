@@ -106,6 +106,7 @@ internal class StatusManager(
             }
 
             if (isOwn) {
+                add(StatusContextAction.EDIT)
                 add(StatusContextAction.DELETE)
 
                 if (status.pinned) {

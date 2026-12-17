@@ -80,6 +80,25 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun editsRefreshOriginalAndBoostWithoutReloadingOrMovingRows() = runTest {
+        val original = activeComponents.items[1]
+        val boost = original.copy(id = "boost", reblog = original, sensitive = false)
+        component.showCreatedStatus(boost)
+        val before = activeComponents.items
+        val model = activeModel
+        val edited = original.copy(content = "revised", contentAsPlainText = "revised", sensitive = true)
+        repeat(2) { component.updateStatus(edited) }
+        assertThat(activeComponents.items.map { it.id }).isEqualTo(before.map { it.id })
+        assertThat(activeComponents.items.first()).isEqualTo(boost.copy(reblog = edited))
+        val boostedModel = component.items[activeComponents.items.first()].model.value
+        assertThat(boostedModel.status).isEqualTo(edited)
+        assertThat(boostedModel.hideSensitiveContent).isEqualTo(true)
+        assertThat(activeComponents.items[2]).isEqualTo(edited)
+        assertThat(activeModel).isEqualTo(model)
+        verifySuspend(exactly(1)) { api.homeTimeline(any()) }
+    }
+
+    @Test
     fun `component creation loads timeline`() = runTest {
         // given
         // when

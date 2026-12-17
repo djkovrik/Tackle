@@ -12,7 +12,10 @@ import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.StatusEdit
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.StatusSource
+import com.sedsoftware.tackle.domain.model.StatusUpdate
 import com.sedsoftware.tackle.domain.model.Translation
 
 interface AuthorizedApi {
@@ -137,6 +140,24 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/statuses/#context">Get parent and child statuses</a>
      */
     suspend fun getStatusContext(id: String): StatusContext
+
+    /**
+     * Returns all known revisions in server order, including the original and current versions.
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#history">View edit history of a status</a>
+     */
+    suspend fun getStatusHistory(id: String): List<StatusEdit>
+
+    /**
+     * Fetch the author's unformatted text and content warning (Mastodon 3.5+, read:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#source">View status source</a>
+     */
+    suspend fun getStatusSource(id: String): StatusSource
+
+    /**
+     * Replace editable fields of an existing status (Mastodon 3.5+, write:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#edit">Edit a status</a>
+     */
+    suspend fun updateStatus(id: String, edit: StatusUpdate): Status
 
     /**
      * Delete one of your own statuses. The caller does not need the deleted status body.

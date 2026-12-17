@@ -2,11 +2,26 @@ package com.sedsoftware.tackle.utils
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class StringUtilsTest {
+
+    @Test
+    fun concurrentHtmlDecodesKeepEachRevisionSeparate() = runTest {
+        repeat(4) { worker ->
+            launch(Dispatchers.Default) {
+                repeat(50) { revision ->
+                    val id = "$worker-$revision"
+                    val decoded = StringUtils.decodeHtml("<p>$id &amp; <strong>$id</strong></p><p>$id</p>")
+                    assertThat(decoded).isEqualTo("$id & $id\n\n$id")
+                }
+            }
+        }
+    }
 
     @Test
     fun `decodeHtml should return plain text string from html`() = runTest {

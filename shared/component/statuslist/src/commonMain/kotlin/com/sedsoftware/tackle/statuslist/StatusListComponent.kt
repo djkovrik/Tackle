@@ -18,6 +18,7 @@ interface StatusListComponent {
     fun onPullToRefresh()
     fun onLoadMoreRequest()
     fun removeStatus(statusId: String)
+    fun updateStatus(status: Status)
     fun showCreatedStatus(status: Status)
 
     data class Model(

@@ -15,6 +15,7 @@ data class Poll(
     val voted: Boolean,
     val hideTotals: Boolean,
     val ownVotes: List<Int>,
+    val expiresAtEpochMillis: Long? = null,
 )
 
 data class PollOption(

@@ -49,6 +49,7 @@ class StatusComponentPreview(
     override fun onVoteClick() = Unit
     override fun onUrlClick(url: String) = Unit
     override fun onStatusClick() = Unit
+    override fun onHistoryClick() = Unit
     override fun onHashTagClick(hashTag: String) = Unit
     override fun onMentionClick(mention: String) = Unit
     override fun onAlternateTextRequest(text: String) = Unit

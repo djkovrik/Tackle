@@ -69,6 +69,28 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     }
 
     @Test
+    fun delayedThreadLoadKeepsEditsSavedWhileWaitingForContext() = runTest {
+        val updated = ancestor.copy(content = "revised")
+        component.updateStatus(updated)
+        pending.complete(focus)
+        assertThat(rows).isEqualTo(listOf(updated, focus, reply))
+        assertThat(model.focusIndex).isEqualTo(1)
+    }
+
+    @Test
+    fun editingFocusUpdatesItsCardWithoutReloadingOrMovingIt() = runTest {
+        pending.complete(focus)
+        assertThat(component.items[focus].model.value.status).isEqualTo(focus)
+        val updated = focus.copy(content = "edited", contentAsPlainText = "edited")
+        component.updateStatus(updated)
+        assertThat(rows).isEqualTo(listOf(ancestor, updated, reply))
+        assertThat(model.focusIndex).isEqualTo(1)
+        assertThat(component.items[updated].model.value.status).isEqualTo(updated)
+        assertThat(statusRequests).isEqualTo(listOf("42"))
+        assertThat(contextRequests).isEqualTo(listOf("42"))
+    }
+
+    @Test
     fun publishedReplyAppearsOnceUnderItsParentAndSkipsSiblingBranches() = runTest {
         pending.complete(focus)
         val child = focus.copy(id = "44", inReplyToId = reply.id)

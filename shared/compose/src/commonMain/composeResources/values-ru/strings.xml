@@ -169,6 +169,17 @@
     <!-- Status context menu -->
     <string name="status_menu_translate">Перевести</string>
     <string name="status_menu_show_original">Показать оригинал</string>
+    <string name="status_menu_edit">Редактировать</string>
+    <string name="edit_title">Правка поста</string>
+    <string name="edit_save">Сохранить</string>
+    <string name="edit_body">Текст поста</string>
+    <string name="edit_sensitive">Чувствительный контент</string>
+    <string name="edit_poll_locked">Опрос завершён или скоро завершится. Сохранить правки без изменения срока нельзя. Текст можно скопировать.</string>
+    <string name="edit_load_failed">Не удалось загрузить исходный пост.</string>
+    <string name="edit_save_failed">Не удалось сохранить изменения. Текст остался в редакторе. Попробуйте сохранить ещё раз.</string>
+    <string name="edit_attachments">Вложения останутся без изменений</string>
+    <string name="edit_poll">Варианты опроса останутся без изменений</string>
+    <string name="edit_saving">Сохранение…</string>
     <string name="status_menu_delete">Удалить</string>
     <string name="status_menu_pin">Закрепить</string>
     <string name="status_menu_unpin">Открепить</string>
@@ -182,4 +193,12 @@
     <!-- Publications component -->
     <string name="publications_tab_local">Локальные</string>
     <string name="publications_tab_global">Глобальные</string>
+    <string name="history_link">Правки</string>
+    <string name="history_title">История правок</string>
+    <string name="history_latest">Текущая версия</string>
+    <string name="history_original">Исходная версия</string>
+    <string name="history_error">Не удалось загрузить историю правок.</string>
+    <string name="history_sensitive">Чувствительный контент</string>
+    <string name="history_close">Закрыть</string>
+    <string name="history_empty">Нет доступных версий.</string>
 </resources>

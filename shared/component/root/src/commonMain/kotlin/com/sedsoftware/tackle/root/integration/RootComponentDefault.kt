@@ -36,6 +36,9 @@ import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
+import com.sedsoftware.tackle.editor.EditComponent
+import com.sedsoftware.tackle.editor.integration.EditComponentDefault
+import com.sedsoftware.tackle.root.gateway.EditComponentApi
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.integration.EditorComponentDefault
 import com.sedsoftware.tackle.main.MainComponent
@@ -47,6 +50,7 @@ import com.sedsoftware.tackle.main.gateway.StatusComponentTools
 import com.sedsoftware.tackle.main.integration.MainComponentDefault
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentDefault
+import com.sedsoftware.tackle.root.HistoryComponent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.RootComponent.Child
 import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
@@ -74,9 +78,14 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
+internal class StatusDependencies(
+    val api: AuthorizedApi,
+    val createEditor: (ComponentContext, String, (ComponentOutput) -> Unit) -> EditComponent,
+)
+
 class RootComponentDefault internal constructor(
     componentContext: ComponentContext,
-    dispatchers: TackleDispatchers,
+    private val dispatchers: TackleDispatchers,
     private val session: SessionManager,
     private val authComponent: (ComponentContext, (ComponentOutput) -> Unit) -> AuthComponent,
     private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> MainComponent,
@@ -85,6 +94,7 @@ class RootComponentDefault internal constructor(
     private val scheduledComponent: (ComponentContext, ScheduledStatus?, () -> Unit, (ComponentOutput) -> Unit) -> ScheduledComponent,
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
     private val timelineComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
+    private val actions: StatusDependencies,
 ) : RootComponent, ComponentContext by componentContext {
 
     constructor(
@@ -101,6 +111,10 @@ class RootComponentDefault internal constructor(
         componentContext = componentContext,
         dispatchers = dispatchers,
         session = SessionManager(settings, oauthApi),
+        actions = StatusDependencies(authorizedApi) { context, id, output ->
+            val api = EditComponentApi(authorizedApi, settings, database)
+            EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
+        },
         authComponent = { childContext, output ->
             AuthComponentDefault(
                 componentContext = childContext,
@@ -218,6 +232,24 @@ class RootComponentDefault internal constructor(
             logoutAction = { signOut(revoke = false) }
         )
 
+    private val historyNavigation = SlotNavigation<String>()
+
+    override val historyDialog: Value<ChildSlot<*, HistoryComponent>> =
+        childSlot(
+            source = historyNavigation,
+            serializer = null,
+            key = "StatusHistory",
+            handleBackButton = true,
+        ) { id, context ->
+            HistoryComponentDefault(
+                componentContext = context,
+                dispatchers = dispatchers,
+                load = { actions.api.getStatusHistory(id) },
+                onError = { exceptionHandler.consume(it, scope) },
+                dismiss = historyNavigation::dismiss,
+            )
+        }
+
     private val stack: Value<ChildStack<Config, Child>> =
         childStack(
             source = childNavigation,
@@ -233,7 +265,8 @@ class RootComponentDefault internal constructor(
         get() = exceptionHandler.messaging
 
     override fun onBack() {
-        childNavigation.pop()
+        val edit = stack.active.instance as? Child.Edit
+        if (edit != null) edit.component.onBack() else childNavigation.pop()
     }
 
     private fun createChild(config: Config, componentContext: ComponentContext): Child {
@@ -249,6 +282,8 @@ class RootComponentDefault internal constructor(
 
             is Config.Scheduled ->
                 Child.Scheduled(scheduledComponent(componentContext, config.initialStatus, ::onBack, output))
+
+            is Config.Edit -> Child.Edit(actions.createEditor(componentContext, config.id, output))
 
             is Config.Editor ->
                 Child.Editor(editorComponent(componentContext, config.reply, output))
@@ -270,6 +305,7 @@ class RootComponentDefault internal constructor(
     private fun signOut(revoke: Boolean) {
         val revokeToken = session.clear(revoke)
         alternateTextSlotNavigation.dismiss()
+        historyNavigation.dismiss()
         childNavigation.replaceAll(Config.Auth)
         if (revokeToken != null) {
             scope.launch {
@@ -282,6 +318,19 @@ class RootComponentDefault internal constructor(
                 }
             }
         }
+    }
+
+    private fun onUpdated(status: Status) {
+        if ((stack.active.configuration as? Config.Edit)?.id != status.id) return
+        stack.value.backStack.forEach { entry ->
+            when (val child = entry.instance) {
+                is Child.Main -> child.component.updateStatus(status)
+                is Child.Thread -> child.component.updateStatus(status)
+                is Child.ViewHashTagTimeline -> child.component.updateStatus(status)
+                else -> Unit
+            }
+        }
+        childNavigation.pop()
     }
 
     private fun onPublished(status: Status) {
@@ -308,6 +357,17 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private fun onDeleted(id: String) {
+        stack.value.items.forEach {
+            when (val child = it.instance) {
+                is Child.Main -> child.component.removeStatus(id)
+                is Child.Thread -> child.component.removeStatus(id)
+                is Child.ViewHashTagTimeline -> child.component.removeStatus(id)
+                else -> Unit
+            }
+        }
+    }
+
     private fun onChildOutput(output: ComponentOutput) {
         when (output) {
             is ComponentOutput.Auth.AuthFlowCompleted -> {
@@ -319,6 +379,12 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.HomeTab.EditorRequested -> {
                 childNavigation.pushNew(Config.Editor())
             }
+
+            is ComponentOutput.SingleStatus.EditRequested -> {
+                if (stack.active.instance !is Child.Edit) childNavigation.pushNew(Config.Edit(output.status.id))
+            }
+
+            is ComponentOutput.StatusEditor.StatusUpdated -> onUpdated(output.status)
 
             is ComponentOutput.SingleStatus.ReplyCalled -> {
                 if (stack.active.instance !is Child.Editor) childNavigation.pushNew(Config.Editor(output.target))
@@ -356,16 +422,9 @@ class RootComponentDefault internal constructor(
                 childNavigation.pushToFront(Config.ViewVideo(output.attachment))
             }
 
-            is ComponentOutput.SingleStatus.Deleted -> {
-                stack.value.items.forEach {
-                    when (val child = it.instance) {
-                        is Child.Main -> child.component.removeStatus(output.statusId)
-                        is Child.Thread -> child.component.removeStatus(output.statusId)
-                        is Child.ViewHashTagTimeline -> child.component.removeStatus(output.statusId)
-                        else -> Unit
-                    }
-                }
-            }
+            is ComponentOutput.SingleStatus.Deleted -> onDeleted(output.statusId)
+
+            is ComponentOutput.SingleStatus.HistoryRequested -> historyNavigation.activate(output.statusId)
 
             is ComponentOutput.SingleStatus.ThreadRequested -> {
                 childNavigation.pushToFront(Config.Thread(output.statusId))
@@ -390,6 +449,9 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class Editor(val reply: ReplyTarget? = null) : Config
+
+        @Serializable
+        data class Edit(val id: String) : Config
 
         @Serializable
         data class Scheduled(@Transient val initialStatus: ScheduledStatus? = null) : Config

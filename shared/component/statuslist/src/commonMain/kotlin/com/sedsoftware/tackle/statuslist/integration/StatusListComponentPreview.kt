@@ -41,5 +41,6 @@ class StatusListComponentPreview(
     override fun onPullToRefresh() = Unit
     override fun onLoadMoreRequest() = Unit
     override fun removeStatus(statusId: String) = Unit
+    override fun updateStatus(status: Status) = Unit
     override fun showCreatedStatus(status: Status) = Unit
 }

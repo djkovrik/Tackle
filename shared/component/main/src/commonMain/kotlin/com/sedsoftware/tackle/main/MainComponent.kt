@@ -16,6 +16,7 @@ interface MainComponent {
 
     fun onTabClick(tab: MainScreenTab)
     fun removeStatus(statusId: String)
+    fun updateStatus(status: Status)
     fun showCreatedStatus(status: Status)
 
     sealed class Child {
