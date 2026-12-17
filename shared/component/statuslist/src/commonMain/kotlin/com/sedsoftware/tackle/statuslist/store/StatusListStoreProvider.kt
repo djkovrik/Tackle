@@ -7,6 +7,8 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.filterContext
+import com.sedsoftware.tackle.domain.model.isHiddenIn
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.statuslist.domain.StatusListManager
@@ -15,6 +17,8 @@ import com.sedsoftware.tackle.statuslist.store.StatusListStore.Label
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Request
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.State
 import com.sedsoftware.tackle.utils.extension.unwrap
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -37,12 +41,21 @@ internal class StatusListStoreProvider(
                 dispatch(Action.LoadNextTimelinePage(forceRefresh = true))
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
+                var pageJob: Job? = null
+                onIntent<Intent.SafetyChanged> {
+                    pageJob?.cancel()
+                    dispatch(Msg.Reset)
+                    forward(Action.LoadNextTimelinePage(forceRefresh = true))
+                }
+
                 onAction<Action.LoadNextTimelinePage> { action ->
                     val maxId = if (action.forceRefresh) null else state().nextMaxId
                     dispatch(Msg.TimelinePageLoadingStarted(action.forceRefresh))
-                    launch {
+                    pageJob = launch {
+                        val result = withContext(ioContext) { manager.loadStatusList(DEFAULT_PAGE_SIZE, maxId) }
+                        ensureActive()
                         unwrap(
-                            result = withContext(ioContext) { manager.loadStatusList(DEFAULT_PAGE_SIZE, maxId) },
+                            result = result,
                             onSuccess = { page: StatusPage ->
                                 dispatch(Msg.TimelinePageLoaded(page, action.forceRefresh))
                             },
@@ -84,6 +97,8 @@ internal class StatusListStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
+                    Msg.Reset -> State(timeline = timeline, pageRevision = pageRevision)
+
                     is Msg.TimelinePageLoadingStarted -> copy(
                         failedRequest = null,
                         initialProgressVisible = items.isEmpty() || msg.forcedRefresh,
@@ -92,6 +107,7 @@ internal class StatusListStoreProvider(
 
                     is Msg.TimelinePageLoaded -> {
                         val incoming = editsDuringLoad.values.fold(msg.page.items) { rows, edit -> rows.withUpdatedStatus(edit) }
+                            .filterNot { it.isHiddenIn(timeline.filterContext) }
                         val updated = if (msg.forcedRefresh) incoming else (items + incoming).distinctBy { it.id }
                         copy(
                             editsDuringLoad = emptyMap(),
@@ -111,10 +127,14 @@ internal class StatusListStoreProvider(
                         loadMoreProgressVisible = false,
                     )
 
-                    is Msg.StatusUpdated -> copy(
-                        items = items.withUpdatedStatus(msg.status),
-                        editsDuringLoad = if (isLoading) editsDuringLoad + (msg.status.id to msg.status) else emptyMap(),
-                    )
+                    is Msg.StatusUpdated -> {
+                        val visible = items.withUpdatedStatus(msg.status).filterNot { it.isHiddenIn(timeline.filterContext) }
+                        copy(
+                            items = visible,
+                            emptyPlaceholderVisible = visible.isEmpty() && (items.isNotEmpty() || emptyPlaceholderVisible),
+                            editsDuringLoad = if (isLoading) editsDuringLoad + (msg.status.id to msg.status) else emptyMap(),
+                        )
+                    }
 
                     is Msg.StatusDeleted -> {
                         val remaining = items.filterNot { it.id == msg.statusId || it.reblog?.id == msg.statusId }
@@ -124,10 +144,10 @@ internal class StatusListStoreProvider(
                         )
                     }
 
-                    is Msg.NewStatusCreated -> copy(
-                        items = listOf(msg.status) + items,
-                        emptyPlaceholderVisible = false,
-                    )
+                    is Msg.NewStatusCreated -> {
+                        if (msg.status.isHiddenIn(timeline.filterContext)) this
+                        else copy(items = listOf(msg.status) + items, emptyPlaceholderVisible = false)
+                    }
                 }
             }
         ) {}
@@ -137,6 +157,7 @@ internal class StatusListStoreProvider(
     }
 
     private sealed interface Msg {
+        data object Reset : Msg
         data class TimelinePageLoadingStarted(val forcedRefresh: Boolean) : Msg
         data class TimelinePageLoaded(val page: StatusPage, val forcedRefresh: Boolean) : Msg
         data class TimelinePageLoadingFailed(val request: Request) : Msg

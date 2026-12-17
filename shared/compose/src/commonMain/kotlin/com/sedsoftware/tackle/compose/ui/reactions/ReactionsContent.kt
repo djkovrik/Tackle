@@ -47,6 +47,7 @@ import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.main_tab_profile
+import tackle.shared.compose.generated.resources.moderation_account
 import tackle.shared.compose.generated.resources.profile_moved
 import tackle.shared.compose.generated.resources.profile_new
 import tackle.shared.compose.generated.resources.profile_replies
@@ -142,6 +143,13 @@ internal fun AccountProfileContent(component: AccountProfileComponent) {
     val model by component.model.subscribeAsState()
     TackleScreenTemplate(
         titleResource = Res.string.main_tab_profile,
+        actions = {
+            if (model.canModerate) {
+                TextButton(onClick = component::onSafetyClick, enabled = !model.relationshipBusy) {
+                    Text(stringResource(Res.string.moderation_account))
+                }
+            }
+        },
         navigationIcon = Res.drawable.editor_back,
         navigationDescription = stringResource(Res.string.status_content_description_back),
         onNavigationClick = component::onBack,

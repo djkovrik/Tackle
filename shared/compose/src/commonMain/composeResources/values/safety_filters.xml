@@ -1,0 +1,37 @@
+<resources>
+    <string name="filters_title">Content filters</string>
+    <string name="filters_new">New filter</string>
+    <string name="filters_edit">Edit filter</string>
+    <string name="filters_empty">Create a filter, then add keywords or individual posts.</string>
+    <string name="filters_failed">Could not load filters. Check your connection and try again.</string>
+    <string name="filters_change_failed">Could not update the filter. Try again.</string>
+    <string name="filters_delete">Delete “%1$s”?</string>
+    <string name="filters_name">Filter name</string>
+    <string name="filters_contexts">Apply in at least one place</string>
+    <string name="filters_home">Home and lists</string>
+    <string name="filters_public">Public timelines</string>
+    <string name="filters_account">Profiles</string>
+    <string name="filters_thread">Threads</string>
+    <string name="filters_notifications">Notifications</string>
+    <string name="filters_action">For matching posts</string>
+    <string name="filters_warn">Show a warning</string>
+    <string name="filters_hide">Hide post</string>
+    <string name="filters_blur">Blur media</string>
+    <string name="filters_unsupported">Unsupported filter option</string>
+    <string name="filters_duration">Duration</string>
+    <string name="filters_until">Until %1$s</string>
+    <string name="filters_keep">Keep current end date</string>
+    <string name="filters_never">No end date</string>
+    <string name="filters_hour">1 hour</string>
+    <string name="filters_day">1 day</string>
+    <string name="filters_week">1 week</string>
+    <string name="filters_keyword">Keyword or phrase</string>
+    <string name="filters_whole">Whole words only</string>
+    <string name="filters_add_keyword">Add keyword</string>
+    <string name="filters_add_post">Add post</string>
+    <string name="filters_post">Post ID</string>
+    <string name="filters_hint">Enter the numeric ID from the post URL on your server.</string>
+    <string name="filters_duplicate">Already in this filter</string>
+    <string name="filters_none">No rules yet. Add a keyword or post to start filtering.</string>
+    <string name="filters_summary">Keywords · %1$d   Posts · %2$d</string>
+</resources>

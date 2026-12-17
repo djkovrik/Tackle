@@ -16,4 +16,5 @@ enum class StatusContextAction {
     UNBOOKMARK,
     MUTE,
     UNMUTE,
+    REPORT,
 }

@@ -1,6 +1,5 @@
 package com.sedsoftware.tackle.thread.integration
 
-import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.items.Items
@@ -16,6 +15,8 @@ import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.isHiddenIn
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.integration.StatusComponentDefault
@@ -26,7 +27,9 @@ import com.sedsoftware.tackle.thread.ThreadGateway
 import com.sedsoftware.tackle.thread.domain.ThreadManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,6 +49,7 @@ class ThreadComponentDefault(
 
     private val manager = ThreadManager(gateway)
     private val scope = CoroutineScope(dispatchers.main)
+    private var loadJob: Job? = null
     private val navigation = ItemsNavigation<Status>()
     private val editsDuringLoad = mutableMapOf<String, Status>()
     private val state = MutableValue(Model(statusId, loading = true))
@@ -69,10 +73,18 @@ class ThreadComponentDefault(
         if (state.value.failed) load()
     }
 
+    override fun refreshAfterSafetyChange() {
+        loadJob?.cancel()
+        editsDuringLoad.clear()
+        navigation.setItems { emptyList() }
+        load()
+    }
+
     private fun load() {
         state.value = Model(statusId, loading = true)
-        scope.launch {
+        loadJob = scope.launch {
             val result = withContext(dispatchers.io) { manager.load(statusId) }
+            ensureActive()
             val edits = editsDuringLoad.values.toList()
             editsDuringLoad.clear()
             val rows = result.getOrElse { error ->
@@ -83,8 +95,7 @@ class ThreadComponentDefault(
                 if (remote?.action == TackleException.Action.LOGOUT) output(ComponentOutput.Common.ErrorCaught(error))
                 return@launch
             }
-            navigation.setItems { edits.fold(rows) { current, edit -> current.withUpdatedStatus(edit) } }
-            state.value = Model(statusId, focusIndex = rows.indexOfFirst { it.id == statusId }.coerceAtLeast(0))
+            showRows(edits.fold(rows) { current, edit -> current.withUpdatedStatus(edit) })
         }
     }
 
@@ -113,7 +124,7 @@ class ThreadComponentDefault(
         val rows = items.value.items
         val parent = rows.indexOfFirst { it.id == reply.inReplyToId }
         // A reply to an ancestor starts a sibling branch outside this focused discussion.
-        if (parent < model.value.focusIndex || model.value.unavailable) return false
+        if (parent < model.value.focusIndex || model.value.unavailable || reply.isHiddenIn(FilterContext.THREAD)) return false
         if (rows.none { it.id == reply.id }) {
             navigation.setItems { rows.toMutableList().apply { add(parent + 1, reply) } }
         }
@@ -121,17 +132,25 @@ class ThreadComponentDefault(
     }
 
     override fun updateStatus(status: Status) {
-        if (state.value.loading) editsDuringLoad[status.id] = status
-        navigation.setItems { items.value.items.withUpdatedStatus(status) }
+        if (state.value.loading) {
+            editsDuringLoad[status.id] = status
+        } else if (!state.value.failed && !state.value.unavailable) {
+            showRows(items.value.items.withUpdatedStatus(status))
+        }
     }
 
     override fun removeStatus(statusId: String) {
         val rows = items.value.items
         val remaining = rows.filterNot { it.id == statusId || it.reblog?.id == statusId }
         if (remaining.size == rows.size) return
-        navigation.setItems { remaining }
-        val index = remaining.indexOfFirst { it.id == this.statusId }
-        state.value = Model(this.statusId, unavailable = index < 0, focusIndex = index.coerceAtLeast(0))
+        showRows(remaining)
+    }
+
+    private fun showRows(rows: List<Status>) {
+        val visible = rows.filterNot { it.isHiddenIn(FilterContext.THREAD) }
+        navigation.setItems { visible }
+        val index = visible.indexOfFirst { it.id == statusId }
+        state.value = Model(statusId, unavailable = index < 0, focusIndex = index.coerceAtLeast(0))
     }
 
     private companion object {

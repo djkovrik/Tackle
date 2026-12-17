@@ -5,6 +5,7 @@ import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility.PUBLIC
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility.UNLISTED
 import com.sedsoftware.tackle.main.StatusComponent
@@ -58,5 +59,6 @@ class StatusComponentPreview(
     override fun onMentionClick(mention: String) = Unit
     override fun onAlternateTextRequest(text: String) = Unit
     override fun onAttachmentClick(attachment: MediaAttachment) = Unit
+    override fun onFilterToggle(action: FilterAction) = Unit
     override fun onSensitiveContentToggle() = Unit
 }

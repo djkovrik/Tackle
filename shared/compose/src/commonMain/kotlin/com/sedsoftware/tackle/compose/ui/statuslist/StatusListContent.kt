@@ -64,7 +64,7 @@ internal fun StatusListContent(
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
     val lazyListState: LazyListState = rememberLazyListState()
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
-    val showRetry = model.failed && model.timeline is Timeline.Account
+    val showRetry = model.failed && (model.timeline is Timeline.Account || childItems.items.isEmpty())
 
     LaunchedEffect(component, model.loadMoreKey, model.lastItemId) {
         if (model.loadMoreKey == null) return@LaunchedEffect

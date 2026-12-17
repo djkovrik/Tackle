@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.root
 
+import com.sedsoftware.tackle.profile.safety.FiltersComponent
+import com.sedsoftware.tackle.profile.safety.ModerationComponent
 import com.sedsoftware.tackle.quotes.QuotesComponent
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.router.stack.ChildStack
@@ -38,6 +40,8 @@ interface RootComponent : BackHandlerOwner {
         data class ViewVideo(val component: ViewMediaComponent) : Child()
         data class Quotes(val component: QuotesComponent) : Child()
         data class Reactions(val component: ReactionsComponent) : Child()
+        data class Filters(val component: FiltersComponent) : Child()
+        data class Moderation(val component: ModerationComponent) : Child()
         data class FeaturedTags(val component: FeaturedTagsComponent) : Child()
         data class AccountProfile(val component: AccountProfileComponent) : Child()
         data class Edit(val component: EditComponent) : Child()

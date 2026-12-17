@@ -9,6 +9,7 @@ import com.sedsoftware.tackle.notifications.store.RequestsStore.State
 internal interface RequestsStore : Store<Intent, State, Throwable> {
     sealed interface Intent {
         data class Load(val notifications: Boolean, val append: Boolean = false) : Intent
+        data class AccountBlocked(val id: String) : Intent
         data class Respond(val id: String, val accept: Boolean) : Intent
         data object Retry : Intent
     }
@@ -20,6 +21,7 @@ internal interface RequestsStore : Store<Intent, State, Throwable> {
         val nextMaxId: String? = null,
         val failedLoad: Intent.Load? = null,
         val notified: Set<String> = emptySet(),
+        val blockedSinceRefresh: Set<String> = emptySet(),
         val handled: Map<String, Decision> = emptyMap(),
     ) {
         val busy: Boolean get() = model.loading || model.busyId != null

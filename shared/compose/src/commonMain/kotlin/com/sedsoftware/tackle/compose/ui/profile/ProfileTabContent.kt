@@ -51,7 +51,9 @@ import tackle.shared.compose.generated.resources.profile_approval_load_error
 import tackle.shared.compose.generated.resources.profile_approval_loading
 import tackle.shared.compose.generated.resources.profile_approval_disable_error
 import tackle.shared.compose.generated.resources.profile_approval_enable_error
+import tackle.shared.compose.generated.resources.filters_title
 import tackle.shared.compose.generated.resources.main_tab_profile
+import tackle.shared.compose.generated.resources.moderation_title
 import tackle.shared.compose.generated.resources.profile_logout
 import tackle.shared.compose.generated.resources.profile_logout_details
 import tackle.shared.compose.generated.resources.profile_logout_title
@@ -138,6 +140,12 @@ internal fun ProfileContent(
             }
             OutlinedButton(onClick = component::onFeaturedTagsClick, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
                 Text(stringResource(Res.string.profile_featured_tags), textAlign = TextAlign.Center)
+            }
+            OutlinedButton(onClick = component::onFiltersClick, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+                Text(stringResource(Res.string.filters_title), textAlign = TextAlign.Center)
+            }
+            OutlinedButton(onClick = component::onModerationClick, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+                Text(stringResource(Res.string.moderation_title), textAlign = TextAlign.Center)
             }
             FollowApproval(component)
             ProfileLookup(component)

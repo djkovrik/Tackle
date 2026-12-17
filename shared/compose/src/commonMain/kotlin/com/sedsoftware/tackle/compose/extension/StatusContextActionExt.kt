@@ -13,6 +13,7 @@ import tackle.shared.compose.generated.resources.status_menu_delete
 import tackle.shared.compose.generated.resources.status_menu_edit
 import tackle.shared.compose.generated.resources.status_menu_mute
 import tackle.shared.compose.generated.resources.status_menu_pin
+import tackle.shared.compose.generated.resources.status_menu_report
 import tackle.shared.compose.generated.resources.status_menu_show_original
 import tackle.shared.compose.generated.resources.status_menu_translate
 import tackle.shared.compose.generated.resources.status_menu_unbookmark
@@ -35,4 +36,5 @@ internal fun StatusContextAction.getTitle(): StringResource = when (this) {
     StatusContextAction.UNBOOKMARK -> Res.string.status_menu_unbookmark
     StatusContextAction.MUTE -> Res.string.status_menu_mute
     StatusContextAction.UNMUTE -> Res.string.status_menu_unmute
+    StatusContextAction.REPORT -> Res.string.status_menu_report
 }

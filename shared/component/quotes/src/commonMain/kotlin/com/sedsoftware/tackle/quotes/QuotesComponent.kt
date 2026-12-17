@@ -3,6 +3,9 @@ package com.sedsoftware.tackle.quotes
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.activeFilters
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 
 interface QuotesGateway {
     suspend fun getStatus(id: String): Status
@@ -32,5 +35,10 @@ interface QuotesComponent {
         val policy: String? = null,
         val revokingId: String? = null,
         val saving: Boolean = false,
-    )
+    ) {
+        // These summaries contain no attachments. Media-only filters leave the text readable.
+        fun warnsAboutText(status: Status): Boolean = status.activeFilters(FilterContext.THREAD).any {
+            it.filter.filterAction == FilterAction.WARN || it.filter.filterAction == FilterAction.UNKNOWN
+        }
+    }
 }

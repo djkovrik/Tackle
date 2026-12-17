@@ -1,0 +1,37 @@
+<resources>
+    <string name="filters_title">Фильтры контента</string>
+    <string name="filters_new">Новый фильтр</string>
+    <string name="filters_edit">Изменить фильтр</string>
+    <string name="filters_empty">Создайте фильтр и добавьте ключевые слова или отдельные посты.</string>
+    <string name="filters_failed">Не удалось загрузить фильтры. Проверьте подключение и повторите попытку.</string>
+    <string name="filters_change_failed">Не удалось обновить фильтр. Повторите попытку.</string>
+    <string name="filters_delete">Удалить «%1$s»?</string>
+    <string name="filters_name">Название фильтра</string>
+    <string name="filters_contexts">Выберите хотя бы один раздел</string>
+    <string name="filters_home">Домашняя лента и списки</string>
+    <string name="filters_public">Публичные ленты</string>
+    <string name="filters_account">Профили</string>
+    <string name="filters_thread">Ветки</string>
+    <string name="filters_notifications">Уведомления</string>
+    <string name="filters_action">При совпадении</string>
+    <string name="filters_warn">Предупреждать</string>
+    <string name="filters_hide">Скрывать пост</string>
+    <string name="filters_blur">Размывать медиа</string>
+    <string name="filters_unsupported">Неподдерживаемый параметр фильтра</string>
+    <string name="filters_duration">Срок действия</string>
+    <string name="filters_until">До %1$s</string>
+    <string name="filters_keep">Не менять срок</string>
+    <string name="filters_never">Бессрочно</string>
+    <string name="filters_hour">1 час</string>
+    <string name="filters_day">1 день</string>
+    <string name="filters_week">1 неделя</string>
+    <string name="filters_keyword">Слово или фраза</string>
+    <string name="filters_whole">Только слова целиком</string>
+    <string name="filters_add_keyword">Добавить слово</string>
+    <string name="filters_add_post">Добавить пост</string>
+    <string name="filters_post">ID поста</string>
+    <string name="filters_hint">Введите числовой ID из адреса поста на вашем сервере.</string>
+    <string name="filters_duplicate">Уже добавлено в фильтр</string>
+    <string name="filters_none">Правил пока нет. Добавьте слово или пост, чтобы фильтр начал работать.</string>
+    <string name="filters_summary">Слова · %1$d   Посты · %2$d</string>
+</resources>

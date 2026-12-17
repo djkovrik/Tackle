@@ -68,6 +68,7 @@ private fun PreviewProfileRequestSent() = ScreenPreview {
     val model = AccountProfileComponent.Model(
         account = account,
         loading = false,
+        canModerate = true,
         relationship = Relationship(account.id, requested = true),
         familiarFollowers = readers.drop(1),
     )
@@ -81,6 +82,7 @@ private fun PreviewProfileFollowSettings() = ScreenPreview {
     val model = AccountProfileComponent.Model(
         account = account,
         loading = false,
+        canModerate = true,
         relationship = Relationship(
             id = account.id,
             following = true,
@@ -101,6 +103,7 @@ private fun PreviewProfileFollowError() = ScreenPreview {
     val model = AccountProfileComponent.Model(
         account = account,
         loading = false,
+        canModerate = true,
         relationship = Relationship(account.id),
         changeFailed = true,
         familiarFailed = true,

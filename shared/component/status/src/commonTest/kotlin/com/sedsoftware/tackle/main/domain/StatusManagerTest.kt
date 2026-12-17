@@ -245,6 +245,8 @@ class StatusManagerTest {
         val actionsMuted = manager.buildContextActions(status = statusMuted, isOwn = false, translated = false).getOrThrow()
         val actionsNotMuted = manager.buildContextActions(status = statusNotMuted, isOwn = false, translated = false).getOrThrow()
         // then
+        assertThat(StatusContextAction.REPORT in actionsPinned).isFalse()
+        assertThat(actionsNotMuted).contains(StatusContextAction.REPORT)
         assertThat(actionsPinned).contains(StatusContextAction.UNPIN)
         assertThat(actionsNotPinned).contains(StatusContextAction.PIN)
         assertThat(actionsBookmarked).contains(StatusContextAction.UNBOOKMARK)

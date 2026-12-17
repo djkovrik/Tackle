@@ -11,6 +11,7 @@ interface AccountProfileComponent {
     fun onBack()
     fun onRetry()
     fun onMovedClick()
+    fun onSafetyClick()
     fun onSectionClick(section: ProfileSection)
 
     fun onFollow()
@@ -37,6 +38,7 @@ interface AccountProfileComponent {
         val familiarFollowers: List<Account> = emptyList(),
         val familiarBusy: Boolean = false,
         val familiarFailed: Boolean = false,
+        val canModerate: Boolean = false,
     )
 
     companion object {

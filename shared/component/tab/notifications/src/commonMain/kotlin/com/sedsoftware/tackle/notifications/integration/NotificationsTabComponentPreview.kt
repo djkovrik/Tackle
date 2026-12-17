@@ -10,6 +10,7 @@ class NotificationsTabComponentPreview(initial: Model = Model()) : Notifications
     override fun onSourceClick(notifications: Boolean) = Unit
     override fun onAccountClick(id: String) = Unit
     override fun onDecision(id: String, accept: Boolean) = Unit
+    override fun onAccountBlocked(accountId: String) = Unit
     override fun onRefresh() = Unit
     override fun onLoadMore() = Unit
     override fun onRetry() = Unit

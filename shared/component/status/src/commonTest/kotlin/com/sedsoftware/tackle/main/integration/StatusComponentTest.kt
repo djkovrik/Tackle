@@ -1,7 +1,5 @@
 package com.sedsoftware.tackle.main.integration
 
-import com.sedsoftware.tackle.domain.model.QuoteApproval
-import com.sedsoftware.tackle.domain.model.QuoteTarget
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -11,12 +9,18 @@ import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.QuoteApproval
 import com.sedsoftware.tackle.domain.model.QuoteState
-import com.sedsoftware.tackle.domain.model.StatusQuote
-import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusMention
+import com.sedsoftware.tackle.domain.model.StatusQuote
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.Responses
 import com.sedsoftware.tackle.main.StatusComponent
@@ -76,6 +80,81 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun reportMenuTargetsOriginalPostAndAuthorEvenOnMyBoost() {
+        val author = testStatus.account.copy(id = "other", acct = "alex@example.org")
+        val post = testStatus.copy(id = "post", account = author)
+        val boost = testStatus.copy(id = "boost", reblog = post)
+        val expected = ComponentOutput.SingleStatus.ReportRequested(author.id, author.acct, post.id)
+        listOf(post, boost).forEach {
+            val row = createRow(it)
+            row.onMenuRequest(true)
+            assertThat(StatusContextAction.REPORT in row.model.value.menuActions).isTrue()
+            row.onMenuActionClick(StatusContextAction.REPORT)
+            assertThat(row.model.value.menuVisible).isFalse()
+        }
+        assertThat(componentOutput).isEqualTo(listOf(expected, expected))
+    }
+
+    @Test
+    fun ownPostCannotBeReportedEvenWhenBoostedByAnotherAccount() {
+        val boost = testStatus.copy(id = "boost", account = testStatus.account.copy(id = "other"), reblog = testStatus)
+        listOf(testStatus, boost).forEach {
+            val row = createRow(it)
+            row.onMenuRequest(true)
+            assertThat(StatusContextAction.REPORT in row.model.value.menuActions).isFalse()
+            row.onMenuActionClick(StatusContextAction.REPORT)
+        }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun warningOnBoostAndBlurOnOriginalRequireSeparateActions() {
+        val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
+        val warning = FilterResult(filter, emptyList(), emptyList())
+        val blur = warning.copy(filter = filter.copy(id = "2", title = "Photos", filterAction = FilterAction.BLUR))
+        val image = MediaAttachment("1", MediaAttachmentType.IMAGE, "https://example.org/image", "", "", "", "", null)
+        val post = testStatus.copy(filtered = listOf(blur), mediaAttachments = listOf(image))
+        val boost = testStatus.copy(id = "boost", reblog = post, filtered = listOf(warning))
+        val row = createRow(boost)
+
+        assertThat(row.model.value.postWarnings).isEqualTo(listOf("Sports"))
+        assertThat(row.model.value.mediaWarnings).isEqualTo(listOf("Photos"))
+        assertThat(row.model.value.postVisible).isFalse()
+        row.onStatusClick()
+        row.onFilterToggle(FilterAction.WARN)
+        assertThat(row.model.value.postVisible).isTrue()
+        assertThat(row.model.value.mediaVisible).isFalse()
+        row.onAttachmentClick(image)
+        assertThat(componentOutput.isEmpty()).isTrue()
+        row.onFilterToggle(FilterAction.BLUR)
+        assertThat(row.model.value.mediaVisible).isTrue()
+        row.onAttachmentClick(image)
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0))
+        row.onFilterToggle(FilterAction.WARN)
+        assertThat(row.model.value.mediaVisible).isFalse()
+        assertThat(createRow(boost, FilterContext.ACCOUNT).model.value.mediaVisible).isTrue()
+    }
+
+    @Test
+    fun notificationCardsWarnForUnknownActionsAndNeverRevealHiddenMatches() {
+        val context = FilterContext.NOTIFICATIONS
+        val filter = Filter("1", "New action", listOf(context), null, FilterAction.UNKNOWN, emptyList(), emptyList())
+        val warning = FilterResult(filter, emptyList(), emptyList())
+        val post = testStatus.copy(filtered = listOf(warning))
+        val row = createRow(post, context)
+        assertThat(row.model.value.postVisible).isFalse()
+        row.onFilterToggle(FilterAction.WARN)
+        assertThat(row.model.value.postVisible).isTrue()
+        val hide = warning.copy(filter = filter.copy(id = "2", filterAction = FilterAction.HIDE))
+        val hidden = createRow(post.copy(filtered = listOf(warning, hide)), context)
+        hidden.onFilterToggle(FilterAction.WARN)
+        hidden.onFilterToggle(FilterAction.HIDE)
+        assertThat(hidden.model.value.postVisible).isFalse()
+        hidden.onStatusClick()
+        assertThat(componentOutput.isEmpty()).isTrue()
     }
 
     @Test
@@ -475,7 +554,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
 
     override fun createComponent(): StatusComponent = createRow(testStatus)
 
-    private fun createRow(status: Status): StatusComponent =
+    private fun createRow(status: Status, context: FilterContext = FilterContext.HOME): StatusComponent =
         StatusComponentDefault(
             componentContext = DefaultComponentContext(lifecycle),
             storeFactory = DefaultStoreFactory(),
@@ -486,5 +565,6 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
             status = status,
             extendedInfo = false,
             ownId = testStatus.account.id,
+            filterContext = context,
         )
 }

@@ -98,6 +98,10 @@ private fun PreviewReaderMenu() = MenuPreview(
 @Composable
 private fun PreviewTranslationMenu() = MenuPreview(listOf(StatusContextAction.TRANSLATE) + reactions + readerActions)
 
+@Preview
+@Composable
+private fun PreviewReportPostMenu() = MenuPreview(reactions + readerActions + StatusContextAction.REPORT)
+
 private val reactions = listOf(StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY)
 
 private val readerActions = listOf(StatusContextAction.BOOKMARK, StatusContextAction.MUTE)

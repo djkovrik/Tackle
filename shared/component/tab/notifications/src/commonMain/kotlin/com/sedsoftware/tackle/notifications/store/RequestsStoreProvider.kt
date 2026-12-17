@@ -13,6 +13,8 @@ import com.sedsoftware.tackle.notifications.store.RequestsStore.Decision
 import com.sedsoftware.tackle.notifications.store.RequestsStore.Intent
 import com.sedsoftware.tackle.notifications.store.RequestsStore.State
 import com.sedsoftware.tackle.utils.extension.unwrap
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -28,6 +30,11 @@ internal class RequestsStoreProvider(
             initialState = State(),
             autoInit = autoInit,
             executorFactory = coroutineExecutorFactory(dispatchers.main) {
+                var decisionJob: Job? = null
+                onIntent<Intent.AccountBlocked> { intent ->
+                    if (state().model.busyId == intent.id) decisionJob?.cancel()
+                    dispatch(Msg.Blocked(intent.id))
+                }
                 onIntent<Intent.Load> { load ->
                     val current = state()
                     if (!current.busy && (!load.append || current.nextMaxId != null)) forward(load)
@@ -37,7 +44,7 @@ internal class RequestsStoreProvider(
                 }
                 onAction<Intent.Load> { load ->
                     val cursor = if (load.append) state().nextMaxId else null
-                    dispatch(Msg.Loading(load.notifications))
+                    dispatch(Msg.Loading(load))
                     launch {
                         unwrap(
                             result = withContext(dispatchers.io) { manager.load(load.notifications, cursor) },
@@ -52,9 +59,11 @@ internal class RequestsStoreProvider(
                 onIntent<Intent.Respond> { intent ->
                     if (!state().busy && state().actionable(intent.id)) {
                         dispatch(Msg.Responding(intent.id))
-                        launch {
+                        decisionJob = launch {
+                            val result = withContext(dispatchers.io) { manager.respond(intent.id, intent.accept) }
+                            ensureActive()
                             unwrap(
-                                result = withContext(dispatchers.io) { manager.respond(intent.id, intent.accept) },
+                                result = result,
                                 onSuccess = { dispatch(Msg.Handled(intent)) },
                                 onError = {
                                     if (it is RemoteServerException && it.code == NOT_FOUND) {
@@ -71,14 +80,26 @@ internal class RequestsStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
+                    is Msg.Blocked -> copy(
+                        model = model.copy(
+                            busyId = model.busyId?.takeUnless { it == msg.id },
+                            inactive = if (model.items.any { it.id == msg.id }) model.inactive + msg.id else model.inactive,
+                            unverified = model.unverified - msg.id,
+                        ),
+                        blockedSinceRefresh = blockedSinceRefresh + msg.id,
+                    )
                     is Msg.Loading -> {
-                        val sameSource = model.notifications == msg.notifications
+                        val sameSource = model.notifications == msg.load.notifications
                         val base = if (sameSource) this else State(
-                            model = Model(notifications = msg.notifications),
+                            model = Model(notifications = msg.load.notifications),
                             handled = handled,
                             notified = notified,
                         )
-                        base.copy(model = base.model.copy(loading = true, failed = false), failedLoad = null)
+                        base.copy(
+                            model = base.model.copy(loading = true, failed = false),
+                            failedLoad = null,
+                            blockedSinceRefresh = if (msg.load.append) blockedSinceRefresh else emptySet(),
+                        )
                     }
                     is Msg.Loaded -> loaded(msg.page, msg.cursor)
                     is Msg.Failed -> copy(model = model.copy(loading = false, failed = true), failedLoad = msg.load)
@@ -102,7 +123,8 @@ internal class RequestsStoreProvider(
 
     private sealed interface Msg {
         data class Expired(val id: String) : Msg
-        data class Loading(val notifications: Boolean) : Msg
+        data class Blocked(val id: String) : Msg
+        data class Loading(val load: Intent.Load) : Msg
         data class Loaded(val page: Page, val cursor: String?) : Msg
         data class Failed(val load: Intent.Load) : Msg
         data class Responding(val id: String?) : Msg
@@ -115,13 +137,15 @@ private fun State.loaded(page: Page, cursor: String?): State {
     val base = if (cursor == null) Model(notifications = model.notifications) else model
     val incoming = page.accounts.items
     val ids = incoming.map { it.id }.toSet()
-    val pending = ids - page.accepted - page.inactive - page.unverified
+    // A page already in flight at block time can still include the invalidated request.
+    val blocked = ids.intersect(blockedSinceRefresh)
+    val pending = ids - page.accepted - page.inactive - page.unverified - blocked
     val history = handled - pending
     // Mastodon deletes the corresponding notification after a decision, even if made in the pending list.
     val seen = if (base.notifications) notified + ids else notified
     val visible = history.filterKeys { !base.notifications || it in seen }
     val rows = (base.items + incoming + visible.values.map { it.account }).distinctBy { it.id }
-    val outcomes = (base.outcomes - ids) + visible.mapValues { it.value.accepted } + page.accepted.associateWith { true }
+    val outcomes = (base.outcomes - ids) + visible.mapValues { it.value.accepted } + (page.accepted - blocked).associateWith { true }
     val next = page.accounts.nextMaxId?.takeUnless { it == cursor }
     return copy(
         model = base.copy(
@@ -129,8 +153,8 @@ private fun State.loaded(page: Page, cursor: String?): State {
             outcomes = outcomes,
             loading = false,
             hasMore = next != null,
-            inactive = (base.inactive - ids) + page.inactive - outcomes.keys,
-            unverified = (base.unverified - ids) + page.unverified - outcomes.keys,
+            inactive = (base.inactive - ids) + page.inactive + blocked - outcomes.keys,
+            unverified = (base.unverified - ids) + page.unverified - blocked - outcomes.keys,
         ),
         nextMaxId = next,
         handled = history,

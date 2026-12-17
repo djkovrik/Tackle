@@ -30,7 +30,11 @@ internal class RequestsStoreTest : StoreTest<Intent, State, Throwable>() {
     private val first = Instances.account
     private val second = first.copy(id = "other")
     private val pending = CompletableDeferred<Relationship>()
+    private var delayedPage: CompletableDeferred<AccountPage>? = null
     private val manager = RequestsManager(object : NotificationsApi by api {
+        override suspend fun getFollowRequests(maxId: String?): AccountPage =
+            delayedPage?.await() ?: api.getFollowRequests(maxId)
+
         override suspend fun respondToFollowRequest(id: String, accept: Boolean): Relationship =
             if (id == first.id && accept) pending.await() else api.respondToFollowRequest(id, accept)
     })
@@ -55,6 +59,44 @@ internal class RequestsStoreTest : StoreTest<Intent, State, Throwable>() {
     @AfterTest
     fun after() {
         tearDown()
+    }
+
+    @Test
+    fun blockedRequestCannotBeRestoredByAnEarlierRefreshOrItsNextPage() = runTest {
+        val old = CompletableDeferred<AccountPage>()
+        delayedPage = old
+        store.accept(Intent.Load(false))
+        store.accept(Intent.AccountBlocked(first.id))
+        old.complete(AccountPage(listOf(first), "cursor"))
+        assertThat(store.state.actionable(first.id)).isEqualTo(false)
+        delayedPage = null
+        everySuspend { api.getFollowRequests("cursor") } returns AccountPage(listOf(first, second), null)
+        store.accept(Intent.Load(false, append = true))
+        assertThat(store.state.actionable(first.id)).isEqualTo(false)
+        assertThat(store.state.actionable(second.id)).isEqualTo(true)
+        // A fresh server-confirmed request after an unblock can be acted on again.
+        store.accept(Intent.Load(false))
+        assertThat(store.state.actionable(first.id)).isEqualTo(true)
+    }
+
+    @Test
+    fun blockingTheApplicantSupersedesPendingDecisionWithoutPublishingFailure() = runTest {
+        store.accept(Intent.Respond(first.id, true))
+        store.accept(Intent.AccountBlocked(first.id))
+        pending.complete(Relationship(first.id, followedBy = true))
+        assertThat(store.state.busy).isEqualTo(false)
+        assertThat(store.state.model.inactive).isEqualTo(setOf(first.id))
+        assertThat(store.state.model.outcomes.isEmpty()).isEqualTo(true)
+        assertThat(labels.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
+    fun blockingAnotherAccountLeavesPendingDecisionAlone() = runTest {
+        store.accept(Intent.Respond(first.id, true))
+        store.accept(Intent.AccountBlocked(second.id))
+        assertThat(store.state.model.busyId).isEqualTo(first.id)
+        pending.complete(Relationship(first.id, followedBy = true))
+        assertThat(store.state.model.outcomes).isEqualTo(mapOf(first.id to true))
     }
 
     @Test

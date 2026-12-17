@@ -26,6 +26,7 @@ internal class AccountProfileComponentDefault(
     private val relationships: RelationshipManager,
     private val openAccount: (String) -> Unit,
     private val openSection: (String, ProfileSection) -> Unit,
+    private val onSafety: (Account) -> Unit,
     private val load: suspend () -> Account,
     private val close: () -> Unit,
     private val onError: (Throwable) -> Unit,
@@ -50,6 +51,11 @@ internal class AccountProfileComponentDefault(
     }
 
     override fun onBack() = close()
+
+    override fun onSafetyClick() {
+        val current = state.value
+        if (current.canModerate && !current.relationshipBusy) current.account?.let(onSafety)
+    }
 
     override fun onMovedClick() {
         val account = state.value.account ?: return
@@ -100,7 +106,12 @@ internal class AccountProfileComponentDefault(
         scope.launch {
             val result = request {
                 val account = load()
-                Model(account, StringUtils.decodeHtml(account.note), loading = false)
+                Model(
+                    account = account,
+                    bio = StringUtils.decodeHtml(account.note),
+                    loading = false,
+                    canModerate = ownId.isNotBlank() && account.id.isNotBlank() && account.id != ownId,
+                )
             }
             state.value = result.getOrElse { error ->
                 onError(error)

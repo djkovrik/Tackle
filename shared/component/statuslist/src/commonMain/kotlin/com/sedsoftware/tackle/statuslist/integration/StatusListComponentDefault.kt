@@ -1,6 +1,5 @@
 package com.sedsoftware.tackle.statuslist.integration
 
-import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.items.Items
@@ -18,6 +17,7 @@ import com.arkivanov.mvikotlin.extensions.coroutines.states
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.filterContext
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
@@ -118,6 +118,10 @@ class StatusListComponentDefault(
         store.accept(StatusListStore.Intent.StatusUpdated(status))
     }
 
+    override fun refreshAfterSafetyChange() {
+        store.accept(StatusListStore.Intent.SafetyChanged)
+    }
+
     override fun removeStatus(statusId: String) {
         store.accept(StatusListStore.Intent.StatusDeleted(statusId))
     }
@@ -149,11 +153,7 @@ class StatusListComponentDefault(
             status = status,
             extendedInfo = false,
             ownId = ownId,
-            filterContext = when (timeline) {
-                is Timeline.Account -> FilterContext.ACCOUNT
-                is Timeline.Home, is Timeline.List -> FilterContext.HOME
-                is Timeline.Public, is Timeline.HashTag -> FilterContext.PUBLIC
-            },
+            filterContext = timeline.filterContext,
         )
     }
 

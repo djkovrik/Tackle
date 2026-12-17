@@ -8,6 +8,7 @@ interface NotificationsTabComponent {
     fun onSourceClick(notifications: Boolean)
     fun onAccountClick(id: String)
     fun onDecision(id: String, accept: Boolean)
+    fun onAccountBlocked(accountId: String)
     fun onRefresh()
     fun onLoadMore()
     fun onRetry()

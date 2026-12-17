@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.status_more_actions
 import tackle.shared.compose.generated.resources.common_time_now
 import tackle.shared.compose.generated.resources.history_link
 import tackle.shared.compose.generated.resources.history_title
@@ -277,10 +280,11 @@ internal fun StatusContentWrapper(
                 modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
             )
 
-            // More button
+            val moreActions = stringResource(Res.string.status_more_actions)
             Box {
                 TackleStatusButton(
                     iconRes = Res.drawable.status_more,
+                    modifier = Modifier.semantics { contentDescription = moreActions },
                     normalColor = contentColor,
                     showCounter = false,
                     onClick = { onMenuRequest.invoke(true) },
