@@ -27,7 +27,9 @@ import com.sedsoftware.tackle.thread.ThreadGateway
 import com.sedsoftware.tackle.thread.domain.ThreadManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -47,6 +49,7 @@ class ThreadComponentDefault(
 
     private val manager = ThreadManager(gateway)
     private val scope = CoroutineScope(dispatchers.main)
+    private var loadJob: Job? = null
     private val navigation = ItemsNavigation<Status>()
     private val editsDuringLoad = mutableMapOf<String, Status>()
     private val state = MutableValue(Model(statusId, loading = true))
@@ -70,10 +73,18 @@ class ThreadComponentDefault(
         if (state.value.failed) load()
     }
 
+    override fun refreshAfterSafetyChange() {
+        loadJob?.cancel()
+        editsDuringLoad.clear()
+        navigation.setItems { emptyList() }
+        load()
+    }
+
     private fun load() {
         state.value = Model(statusId, loading = true)
-        scope.launch {
+        loadJob = scope.launch {
             val result = withContext(dispatchers.io) { manager.load(statusId) }
+            ensureActive()
             val edits = editsDuringLoad.values.toList()
             editsDuringLoad.clear()
             val rows = result.getOrElse { error ->

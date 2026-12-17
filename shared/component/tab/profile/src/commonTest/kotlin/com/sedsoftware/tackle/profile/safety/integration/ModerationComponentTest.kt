@@ -44,6 +44,7 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
     private val flags = SafetyRelationship(id, blocking = false, muting = false, mutingNotifications = false, domainBlocking = false)
     private val error = TackleException.RemoteServerException(null, 401, "Unauthorized")
     private val errors = mutableListOf<Throwable>()
+    private val blocked = mutableListOf<String>()
     private var changes = 0
     private val api: SafetyModerationApi = mock {
         everySuspend { getSafetyRelationship(id) } returns flags
@@ -65,12 +66,15 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
 
     override fun createComponent(): ModerationComponent = create(own = false)
 
-    private fun create(own: Boolean): ModerationComponent = ModerationComponentDefault(
+    private fun create(own: Boolean, initialPostId: String? = null): ModerationComponent = ModerationComponentDefault(
         componentContext = DefaultComponentContext(lifecycle),
         api = api,
-        account = if (own) null else account,
+        accountId = if (own) null else account.id,
+        handle = if (own) null else account.acct,
+        initialPostId = initialPostId,
         dispatcher = testDispatchers.main,
         onError = { errors += it },
+        onAccountBlocked = { blocked += it },
         onChanged = { changes++ },
     )
 
@@ -96,6 +100,7 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
             onAction(Action.UNBLOCK_DOMAIN)
             assertThat(model.value.relationship).isEqualTo(flags)
             assertThat(changes).isEqualTo(7)
+            assertThat(blocked).isEqualTo(listOf(id))
         }
         verifySuspend(exactly(1)) { api.setDomainBlocked("social.example.org", true) }
         verifySuspend(exactly(1)) { api.setDomainBlocked("social.example.org", false) }
@@ -185,5 +190,76 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
             onSend()
         }
         verifySuspend(exactly(1)) { api.reportAccount(AccountReport(id, "spam", "", emptyList(), emptyList())) }
+    }
+
+    @Test
+    fun reportFromCardPreselectsPostOutsideFirstPageAndAllowsRemoval() = runTest {
+        everySuspend { api.reportAccount(any()) } returns Unit
+        everySuspend { api.reportStatuses(id, null) } returns StatusPage(listOf(post), "older")
+        everySuspend { api.reportStatuses(id, "older") } returns StatusPage(listOf(post.copy(id = "42")), null)
+        with(create(own = false, initialPostId = "42")) {
+            assertThat(model.value.report?.postIds).isEqualTo(setOf("42"))
+            onPost("42")
+            onLoadMore()
+            assertThat(model.value.report?.postIds).isEqualTo(emptySet<String>())
+            onPost(post.id)
+            onReason(Reason.SPAM)
+            onSend()
+            assertThat(model.value.feedback).isEqualTo(Feedback.SENT)
+            assertThat(model.value.relationship).isEqualTo(flags)
+        }
+        verifySuspend(exactly(1)) { api.reportAccount(AccountReport(id, "spam", "", emptyList(), listOf(post.id))) }
+    }
+
+    @Test
+    fun reportFromCardCanBeSentWithoutLoadingOlderPosts() = runTest {
+        everySuspend { api.reportAccount(any()) } returns Unit
+        with(create(own = false, initialPostId = "42")) {
+            onReason(Reason.SPAM)
+            onSend()
+        }
+        verifySuspend(exactly(1)) { api.reportAccount(AccountReport(id, "spam", "", emptyList(), listOf("42"))) }
+        with(create(own = false, initialPostId = post.id)) {
+            onCloseReport()
+            assertThat(model.value.report).isNull()
+            assertThat(model.value.relationship).isEqualTo(flags)
+        }
+    }
+
+    @Test
+    fun sentReportKeepsConfirmationWhileRetryingOnlyTheRelationship() = runTest {
+        everySuspend { api.reportAccount(any()) } returns Unit
+        everySuspend { api.getSafetyRelationship(id) } throws IllegalStateException("Offline")
+        with(create(own = false, initialPostId = "42")) {
+            onReason(Reason.SPAM)
+            onSend()
+            assertThat(model.value.feedback).isEqualTo(Feedback.SENT)
+            assertThat(model.value.needsRelationship).isTrue()
+            assertThat(model.value.report).isNull()
+            everySuspend { api.getSafetyRelationship(id) } returns flags
+            onRetry()
+            onRetry()
+            onSend()
+            assertThat(model.value.relationship).isEqualTo(flags)
+            assertThat(model.value.needsRelationship).isFalse()
+            assertThat(model.value.feedback).isEqualTo(Feedback.SENT)
+        }
+        verifySuspend(exactly(1)) { api.reportAccount(any()) }
+    }
+
+    @Test
+    fun unconfirmedChangesDoNotSignalSuccessOrNotifySocial() = runTest {
+        everySuspend { api.setAccountBlocked(id, true) } returns flags
+        everySuspend { api.muteAccount(id, true) } returns flags.copy(muting = true)
+        everySuspend { api.muteAccount(id, false) } returns flags.copy(muting = true, mutingNotifications = true)
+        everySuspend { api.unmuteAccount(id) } returns flags.copy(muting = true)
+        everySuspend { api.setAccountBlocked(id, false) } returns flags.copy(blocking = true)
+        listOf(Action.BLOCK, Action.MUTE_WITH_NOTIFICATIONS, Action.MUTE, Action.UNMUTE, Action.UNBLOCK).forEach {
+            component.onAction(it)
+            assertThat(component.model.value.feedback).isEqualTo(Feedback.SAVE_FAILED)
+            assertThat(component.model.value.relationship).isEqualTo(flags)
+        }
+        assertThat(blocked.isEmpty()).isTrue()
+        assertThat(changes).isEqualTo(0)
     }
 }

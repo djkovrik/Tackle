@@ -26,8 +26,8 @@ internal class ModerationManager(private val api: SafetyModerationApi) {
 
     suspend fun undo(section: Section, id: String) {
         when (section) {
-            Section.MUTED -> check(!api.unmuteAccount(id).muting)
-            Section.BLOCKED -> check(!api.setAccountBlocked(id, false).blocking)
+            Section.MUTED -> api.unmuteAccount(id).verify(id, Action.UNMUTE)
+            Section.BLOCKED -> api.setAccountBlocked(id, false).verify(id, Action.UNBLOCK)
             Section.DOMAINS -> api.setDomainBlocked(id, false)
         }
     }
@@ -46,8 +46,20 @@ internal class ModerationManager(private val api: SafetyModerationApi) {
                 current.copy(domainBlocking = blocked)
             }
         }
-        check(updated.id == id)
+        updated.verify(id, action)
         return updated
+    }
+
+    private fun SafetyRelationship.verify(expectedId: String, action: Action) {
+        check(id == expectedId)
+        when (action) {
+            Action.MUTE -> check(muting && !mutingNotifications)
+            Action.MUTE_WITH_NOTIFICATIONS -> check(muting && mutingNotifications)
+            Action.UNMUTE -> check(!muting && !mutingNotifications)
+            Action.BLOCK, Action.UNBLOCK -> check(blocking == (action == Action.BLOCK))
+            // The domain endpoint returns no relationship, only HTTP success.
+            Action.BLOCK_DOMAIN, Action.UNBLOCK_DOMAIN -> Unit
+        }
     }
 
     suspend fun evidence(id: String, draft: Report, cursor: String?): Page<Report> {

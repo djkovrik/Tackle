@@ -65,6 +65,7 @@ class NotificationsTabComponentDefault(
     }
 
     override fun onDecision(id: String, accept: Boolean) = store.accept(Intent.Respond(id, accept))
+    override fun onAccountBlocked(accountId: String) = store.accept(Intent.AccountBlocked(accountId))
     override fun onRefresh() = store.accept(Intent.Load(model.value.notifications))
     override fun onLoadMore() = store.accept(Intent.Load(model.value.notifications, append = true))
     override fun onRetry() = store.accept(Intent.Retry)

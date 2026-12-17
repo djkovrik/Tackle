@@ -19,6 +19,7 @@ interface ModerationComponent {
         val posts: List<Entry> = emptyList(),
         val ruleIds: Set<String> = emptySet(),
         val postIds: Set<String> = emptySet(),
+        val initialPostId: String? = null,
     ) {
         val valid: Boolean
             get() = when (reason) {
@@ -38,6 +39,9 @@ interface ModerationComponent {
         val hasMore: Boolean = false,
         val feedback: Feedback? = null,
     ) {
+        val needsRelationship: Boolean
+            get() = feedback == Feedback.SENT && relationship == null && !busy
+
         val domain: String?
             get() = handle?.substringAfter('@', "")?.takeIf { it.isNotBlank() }
     }

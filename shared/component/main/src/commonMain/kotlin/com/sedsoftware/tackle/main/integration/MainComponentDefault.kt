@@ -131,6 +131,16 @@ class MainComponentDefault internal constructor(
         }
     }
 
+    override fun onAccountBlocked(accountId: String) {
+        stack.value.items.forEach { entry ->
+            (entry.instance as? Child.NotificationsTab)?.component?.onAccountBlocked(accountId)
+        }
+    }
+
+    override fun refreshAfterSafetyChange() {
+        forEachTimeline { it.refreshAfterSafetyChange() }
+    }
+
     override fun removeStatus(statusId: String) {
         forEachTimeline { it.removeStatus(statusId) }
     }

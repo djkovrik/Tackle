@@ -1,4 +1,5 @@
 <resources>
     <string name="status_filtered_post">Filtered post</string>
     <string name="status_filtered_media">Filtered attachments</string>
+    <string name="status_menu_report">Report post</string>
 </resources>

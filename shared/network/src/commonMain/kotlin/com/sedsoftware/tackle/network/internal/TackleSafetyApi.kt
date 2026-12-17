@@ -22,7 +22,7 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.parametersOf
 import kotlinx.serialization.SerializationException
 
-internal class TackleSafetyApi(
+internal open class TackleSafetyApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
 ) : TackleSafetyFiltersApi(domainProvider, tokenProvider), SafetyApi {

@@ -18,6 +18,7 @@ interface StatusListComponent {
     fun onRetry()
     fun onPullToRefresh()
     fun onLoadMoreRequest()
+    fun refreshAfterSafetyChange()
     fun removeStatus(statusId: String)
     fun updateStatus(status: Status)
     fun showCreatedStatus(status: Status)

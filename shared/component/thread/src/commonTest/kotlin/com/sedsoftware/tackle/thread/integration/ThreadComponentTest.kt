@@ -86,6 +86,28 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     }
 
     @Test
+    fun safetyChangesDiscardDelayedContextAndEditsBeforeRetryingFromEmpty() = runTest {
+        pending.complete(focus)
+        assertThat(rows).isEqualTo(listOf(ancestor, focus, reply))
+        val delayed = CompletableDeferred<StatusContext>()
+        fetchContext = { delayed.await() }
+        component.refreshAfterSafetyChange()
+        assertThat(model.loading).isTrue()
+        assertThat(rows.isEmpty()).isTrue()
+        component.updateStatus(focus.copy(content = "stale"))
+        fetchContext = { error("offline") }
+        component.refreshAfterSafetyChange()
+        assertThat(model.failed).isTrue()
+        assertThat(rows.isEmpty()).isTrue()
+        fetchContext = { StatusContext(emptyList(), emptyList()) }
+        component.onRetry()
+        delayed.complete(context)
+        assertThat(model.failed).isFalse()
+        assertThat(rows).isEqualTo(listOf(focus))
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
     fun delayedThreadLoadKeepsEditsSavedWhileWaitingForContext() = runTest {
         val updated = ancestor.copy(content = "revised")
         component.updateStatus(updated)

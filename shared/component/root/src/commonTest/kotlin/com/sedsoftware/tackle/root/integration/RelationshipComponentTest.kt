@@ -33,6 +33,8 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     private val account = ReplyFixtures.status.account
     private val id = account.id
     private val initial = Relationship(id)
+    private var ownId = "me"
+    private val safetyTargets = mutableListOf<String>()
     private val failure = TackleException.RemoteServerException(null, 503, null)
     private val errors = mutableListOf<Throwable>()
     private val model get() = component.model.value
@@ -40,7 +42,8 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     override fun createComponent(): AccountProfileComponent = AccountProfileComponentDefault(
         componentContext = DefaultComponentContext(lifecycle),
         dispatchers = testDispatchers,
-        ownId = "me",
+        ownId = ownId,
+        onSafety = { safetyTargets.add(it.id) },
         relationships = RelationshipManager(api),
         address = account.acct,
         load = { account },
@@ -60,6 +63,29 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     fun close() {
         lifecycle.destroy()
         tearDown()
+    }
+
+    @Test
+    fun safetyUnavailableOnOwnProfile() = runTest {
+        ownId = id
+        setUp()
+        assertThat(model.canModerate).isEqualTo(false)
+        component.onSafetyClick()
+        assertThat(safetyTargets).isEmpty()
+    }
+
+    @Test
+    fun returningFromSafetyRefreshesTheRelationshipAfterABlock() = runTest {
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(following = true))
+        setUp()
+        assertThat(model.canModerate).isEqualTo(true)
+        component.onSafetyClick()
+        assertThat(safetyTargets).isEqualTo(listOf(id))
+        lifecycle.pause()
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial)
+        lifecycle.resume()
+        assertThat(model.relationship).isEqualTo(initial)
+        verifySuspend(exactly(2)) { api.getRelationships(listOf(id)) }
     }
 
     @Test
@@ -139,6 +165,8 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         setUp()
         repeat(2) { component.onFollow() }
         component.onSaveNote("ignored")
+        component.onSafetyClick()
+        assertThat(safetyTargets).isEmpty()
         assertThat(model.relationshipBusy).isEqualTo(true)
         assertThat(model.relationship).isEqualTo(initial)
         result.complete(initial.copy(requested = true))

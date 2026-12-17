@@ -119,6 +119,27 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
 
 
     @Test
+    fun safetyRefreshSupersedesAppendAndDropsItsEditsAndCursor() = runTest {
+        store.init()
+        val old = CompletableDeferred<StatusPage>()
+        pending = old
+        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+        store.accept(StatusListStore.Intent.StatusUpdated(items.first().copy(content = "stale")))
+        val fresh = CompletableDeferred<StatusPage>()
+        pending = fresh
+        store.accept(StatusListStore.Intent.SafetyChanged)
+        assertThat(store.state.items.isEmpty()).isTrue()
+        assertThat(store.state.initialProgressVisible).isTrue()
+        assertThat(store.state.hasMoreItems).isFalse()
+        assertThat(store.state.loadMoreProgressVisible).isFalse()
+        fresh.complete(StatusPage(listOf(items.first()), "new"))
+        old.complete(StatusPage(items, "old"))
+        assertThat(store.state.items).isEqualTo(listOf(items.first()))
+        assertThat(store.state.nextMaxId).isEqualTo("new")
+        assertThat(labels.isEmpty()).isTrue()
+    }
+
+    @Test
     fun delayedRefreshKeepsLatestEditOnlyUntilRequestCompletes() = runTest {
         store.init()
         val original = items.first()

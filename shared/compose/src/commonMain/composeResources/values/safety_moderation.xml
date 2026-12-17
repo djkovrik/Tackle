@@ -33,4 +33,5 @@
     <string name="moderation_load_error">Could not load data.</string>
     <string name="moderation_save_error">Could not confirm this change. Check the current state before trying again.</string>
     <string name="moderation_send_error">Delivery unconfirmed. Your draft is still here.</string>
+    <string name="moderation_initial_post">Original post #%1$s</string>
 </resources>

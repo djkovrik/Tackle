@@ -22,13 +22,13 @@ import kotlinx.coroutines.launch
 class FiltersComponentDefault(
     componentContext: ComponentContext,
     private val api: SafetyFiltersApi,
-    apiVersion: Int?,
+    private val apiVersion: suspend () -> Int?,
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val onError: (Throwable) -> Unit = {},
     private val onChanged: () -> Unit,
 ) : FiltersComponent, ComponentContext by componentContext {
     private val scope = CoroutineScope(dispatcher)
-    private val state = MutableValue(Model(supportsBlur = (apiVersion ?: 0) >= BLUR_VERSION))
+    private val state = MutableValue(Model())
     override val model: Value<Model> = state
 
     init {
@@ -44,7 +44,10 @@ class FiltersComponentDefault(
     }
 
     override fun onReload() {
-        if (state.value.atRoot) request { it.copy(filters = api.getFilters()) }
+        if (state.value.atRoot) request {
+            val version = runCatching { apiVersion() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            it.copy(filters = api.getFilters(), supportsBlur = (version ?: 0) >= BLUR_VERSION)
+        }
     }
 
     override fun onOpen(id: String) {

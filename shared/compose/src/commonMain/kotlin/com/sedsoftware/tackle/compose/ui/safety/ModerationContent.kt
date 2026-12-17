@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +74,7 @@ import tackle.shared.compose.generated.resources.moderation_mute_all
 import tackle.shared.compose.generated.resources.moderation_mute_all_state
 import tackle.shared.compose.generated.resources.moderation_mute_state
 import tackle.shared.compose.generated.resources.moderation_muted
+import tackle.shared.compose.generated.resources.moderation_initial_post
 import tackle.shared.compose.generated.resources.moderation_no_posts
 import tackle.shared.compose.generated.resources.moderation_other
 import tackle.shared.compose.generated.resources.moderation_posts
@@ -113,6 +115,7 @@ internal fun ModerationContent(component: ModerationComponent, onBack: () -> Uni
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 ModerationFeedback(model.feedback, component::onRetry)
+                if (model.needsRelationship) ModerationFeedback(Feedback.LOAD_FAILED, component::onRetry)
                 key(model.section, report != null) {
                     LazyColumn(
                         contentPadding = PaddingValues(vertical = 12.dp),
@@ -267,9 +270,19 @@ private fun LazyListScope.reportForm(component: ModerationComponent, report: Rep
     }
     item {
         Text(stringResource(Res.string.moderation_posts), style = MaterialTheme.typography.titleSmall)
-        if (report.posts.isEmpty() && enabled) Text(stringResource(Res.string.moderation_no_posts))
+        if (report.posts.isEmpty() && report.initialPostId == null && enabled) {
+            Text(stringResource(Res.string.moderation_no_posts))
+        }
+        report.initialPostId?.let { id ->
+            FilterChip(
+                selected = id in report.postIds,
+                onClick = { component.onPost(id) },
+                enabled = enabled,
+                label = { Text(stringResource(Res.string.moderation_initial_post, id)) },
+            )
+        }
     }
-    items(report.posts, key = { it.id }) { post ->
+    items(report.posts.filterNot { it.id == report.initialPostId }, key = { it.id }) { post ->
         CheckRow(post.label, post.id in report.postIds, enabled) { component.onPost(post.id) }
     }
 }

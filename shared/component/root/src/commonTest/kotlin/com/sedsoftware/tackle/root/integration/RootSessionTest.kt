@@ -1,5 +1,12 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.domain.model.AccountReport
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.SafetyRelationship
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
+import com.sedsoftware.tackle.profile.safety.FiltersComponent
+import com.sedsoftware.tackle.profile.safety.ModerationComponent
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import assertk.assertThat
@@ -195,6 +202,21 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         mainOutput(ComponentOutput.SingleStatus.ThreadRequested("42"))
         threadOutput(ComponentOutput.SingleStatus.Deleted("43"))
         verify(exactly(1)) { main.removeStatus("43") }
+    }
+
+    @Test
+    fun filterChangesInvalidateHomeAndBackClosesDetailsBeforeLeaving() = runTest {
+        component.checkFilterChangesInvalidateHomeAndBackClosesDetailsBeforeLeaving(authorized, mainOutput)
+    }
+
+    @Test
+    fun accountMuteCanBeReversedFromOwnSafetyList() = runTest {
+        component.checkAccountMuteCanBeReversedFromOwnSafetyList(authorized, mainOutput)
+    }
+
+    @Test
+    fun threadMenuPreselectsTheReportedPostAndReturnsToTheDiscussion() = runTest {
+        component.checkThreadMenuPreselectsTheReportedPostAndReturnsToTheDiscussion(authorized, mainOutput)
     }
 
     @Test
@@ -788,4 +810,89 @@ private class SessionSettings : TackleSettings {
     override var emojiLastCachedTimestamp = "yesterday"
     override var lastSelectedLanguageName = "English"
     override var lastSelectedLanguageCode = "en"
+}
+
+private fun RootComponent.checkFilterChangesInvalidateHomeAndBackClosesDetailsBeforeLeaving(
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+) {
+    val main = (childStack.active.instance as RootComponent.Child.Main).component
+    every { main.refreshAfterSafetyChange() } returns Unit
+    val draft = FiltersComponent.Draft.Group("Sports")
+    val saved = Filter("8", draft.title, listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
+    everySuspend { authorized.getFilters() } returns emptyList()
+    everySuspend { authorized.createFilter(draft.update()) } returns saved
+    mainOutput(ComponentOutput.ProfileTab.FiltersRequested)
+    val filters = (childStack.active.instance as RootComponent.Child.Filters).component
+    filters.onEdit(draft)
+    filters.onSave()
+    assertThat(filters.model.value.selected).isEqualTo(saved)
+    verify(exactly(1)) { main.refreshAfterSafetyChange() }
+    onBack()
+    assertThat(filters.model.value.atRoot).isEqualTo(true)
+    onBack()
+    assertThat(childStack.active.instance).hasClass(RootComponent.Child.Main::class)
+}
+
+private fun RootComponent.checkAccountMuteCanBeReversedFromOwnSafetyList(
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+) {
+    val main = (childStack.active.instance as RootComponent.Child.Main).component
+    every { main.refreshAfterSafetyChange() } returns Unit
+    val other = ReplyFixtures.status.account.copy(id = "other", acct = "alex@social.example")
+    val flags = SafetyRelationship(other.id, false, false, false, false)
+    everySuspend { authorized.getAccount(other.id) } returns other
+    everySuspend { authorized.getSafetyRelationship(other.id) } returns flags
+    everySuspend { authorized.muteAccount(other.id, true) } returns flags.copy(muting = true, mutingNotifications = true)
+    mainOutput(ComponentOutput.SingleStatus.AuthorRequested(other.id))
+    val profile = (childStack.active.instance as RootComponent.Child.AccountProfile).component
+    profile.onSafetyClick()
+    val account = (childStack.active.instance as RootComponent.Child.Moderation).component
+    assertThat(account.model.value.handle).isEqualTo(other.acct)
+    account.onAction(ModerationComponent.Action.MUTE_WITH_NOTIFICATIONS)
+    assertThat(account.model.value.relationship?.mutingNotifications).isEqualTo(true)
+    every { main.onAccountBlocked(other.id) } returns Unit
+    everySuspend { authorized.setAccountBlocked(other.id, true) } returns flags.copy(blocking = true)
+    account.onAction(ModerationComponent.Action.BLOCK)
+    verify(exactly(1)) { main.onAccountBlocked(other.id) }
+    onBack()
+    profile.onBack()
+    everySuspend { authorized.getMutes(null) } returns AccountPage(listOf(other), null)
+    everySuspend { authorized.unmuteAccount(other.id) } returns flags
+    mainOutput(ComponentOutput.ProfileTab.ModerationRequested)
+    val lists = (childStack.active.instance as RootComponent.Child.Moderation).component
+    lists.onUndo(lists.model.value.entries.single())
+    assertThat(lists.model.value.entries.isEmpty()).isEqualTo(true)
+    verify(exactly(3)) { main.refreshAfterSafetyChange() }
+}
+
+@OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+private fun RootComponent.checkThreadMenuPreselectsTheReportedPostAndReturnsToTheDiscussion(
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+) {
+    val post = ReplyFixtures.status.copy(id = "44")
+    val id = post.account.id
+    everySuspend { authorized.getStatus(post.id) } returns post
+    everySuspend { authorized.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
+    everySuspend { authorized.getRules() } returns emptyList()
+    everySuspend { authorized.reportStatuses(id, null) } returns StatusPage(emptyList(), null)
+    everySuspend { authorized.getSafetyRelationship(id) } returns SafetyRelationship(id, false, false, false, false)
+    val report = AccountReport(id, "spam", "", emptyList(), listOf(post.id))
+    everySuspend { authorized.reportAccount(report) } returns Unit
+    mainOutput(ComponentOutput.SingleStatus.ThreadRequested(post.id))
+    val thread = childStack.active.instance as RootComponent.Child.Thread
+    val card = thread.component.items[post]
+    card.onMenuRequest(true)
+    card.onMenuActionClick(StatusContextAction.REPORT)
+    val safety = (childStack.active.instance as RootComponent.Child.Moderation).component
+    assertThat(safety.model.value.report?.postIds).isEqualTo(setOf(post.id))
+    verifySuspend(exactly(0)) { authorized.reportAccount(any()) }
+    safety.onReason(ModerationComponent.Reason.SPAM)
+    safety.onSend()
+    verifySuspend(exactly(1)) { authorized.reportAccount(report) }
+    assertThat(safety.model.value.relationship?.id).isEqualTo(id)
+    onBack()
+    assertThat(childStack.active.instance).isEqualTo(thread)
 }

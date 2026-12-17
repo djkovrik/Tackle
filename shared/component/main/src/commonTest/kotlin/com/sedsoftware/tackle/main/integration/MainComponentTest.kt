@@ -18,8 +18,11 @@ import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.ProfileField
 import com.sedsoftware.tackle.domain.model.ProfileImage
 import com.sedsoftware.tackle.domain.model.ProfileUpdate
+import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.model.MainScreenTab
+import com.sedsoftware.tackle.notifications.NotificationsTabComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 import com.sedsoftware.tackle.utils.test.ComponentTest
@@ -53,6 +56,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         every { settings.domainShort } returns "social.example"
         every { settings.ownAvatar = any() } returns Unit
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(instance)
+        everySuspend { authorizedApi.getHomeTimeline(null, null, null, any()) } returns StatusPage(emptyList(), null)
         everySuspend { authorizedApi.getProfileLocked(8) } returns false
         setUp()
     }
@@ -111,6 +115,51 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         assertThat(tab.model.value.notifications).isEqualTo(true)
         verifySuspend(exactly(1)) { authorizedApi.getFollowRequestNotifications(null) }
         assertThat(componentOutput.size).isEqualTo(0)
+    }
+
+    @Test
+    fun accountBlockReachesRetainedNotificationsTabWithoutNavigating() {
+        val notifications = mock<NotificationsTabComponent>()
+        every { notifications.onAccountBlocked("applicant") } returns Unit
+        val tabs = MainComponentDefault(
+            componentContext = DefaultComponentContext(lifecycle),
+            mainComponentOutput = componentOutput::add,
+            homeTabComponent = { _, _ -> mock<HomeTabComponent>() },
+            exploreTabComponent = { _, _ -> error("Unexpected Explore") },
+            publicationsTabComponent = { _, _ -> error("Unexpected Publications") },
+            notificationsTabComponent = { _, _ -> notifications },
+            profileTabComponent = { _, _ -> error("Unexpected Profile") },
+        )
+        tabs.onAccountBlocked("applicant")
+        tabs.onTabClick(MainScreenTab.NOTIFICATIONS)
+        tabs.onTabClick(MainScreenTab.HOME)
+        tabs.onAccountBlocked("applicant")
+        verify(exactly(1)) { notifications.onAccountBlocked("applicant") }
+        assertThat(tabs.childStack.active.instance).hasClass(MainComponent.Child.HomeTab::class)
+    }
+
+    @Test
+    fun profileOpensFiltersAndModeration() {
+        val profile = component.openProfile()
+        profile.onFiltersClick()
+        profile.onModerationClick()
+        assertThat(componentOutput).isEqualTo(
+            listOf(ComponentOutput.ProfileTab.FiltersRequested, ComponentOutput.ProfileTab.ModerationRequested)
+        )
+    }
+
+    @Test
+    fun safetyChangesReloadHomeAndBothRetainedPublicTimelinesFromProfile() {
+        everySuspend { authorizedApi.getPublicTimeline(any(), any(), false, null, null, null, any()) } returns StatusPage(emptyList(), null)
+        component.onTabClick(MainScreenTab.PUBLICATIONS)
+        val tab = (component.childStack.active.instance as MainComponent.Child.PublicationsTab).component
+        tab.onRemoteTabClick()
+        component.openProfile()
+        component.refreshAfterSafetyChange()
+        verifySuspend(exactly(2)) { authorizedApi.getHomeTimeline(null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(true, null, false, null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, true, false, null, null, null, any()) }
+        assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.ProfileTab::class)
     }
 
     @Test

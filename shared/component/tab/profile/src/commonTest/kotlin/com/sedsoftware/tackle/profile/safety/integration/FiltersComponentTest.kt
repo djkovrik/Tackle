@@ -54,7 +54,7 @@ class FiltersComponentTest : ComponentTest<FiltersComponent>() {
         api = object : SafetyFiltersApi by api {
             override suspend fun createFilter(update: FilterUpdate): Filter = pending?.await() ?: api.createFilter(update)
         },
-        apiVersion = version,
+        apiVersion = { version },
         dispatcher = testDispatchers.main,
         onError = { errors.add(it) },
         onChanged = { changes++ },

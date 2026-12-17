@@ -31,7 +31,8 @@ private fun PreviewSafetyReport() = ScreenPreview {
         rules = listOf(Rule("1", "Respect other members", ""), Rule("2", "No harassment", "")),
         ruleIds = setOf("2"),
         posts = listOf(Entry("3", "14.04.2026 18:20\nAnother unsolicited message")),
-        postIds = setOf("3"),
+        postIds = setOf("2", "3"),
+        initialPostId = "2",
     )
     ModerationContent(ModerationComponentPreview(moderated.copy(report = report))) {}
 }

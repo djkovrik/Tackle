@@ -182,7 +182,7 @@ class SafetyApiTest {
 
     private data class Reply(val body: String, val next: String? = null, val code: Int = HTTP_OK)
 
-    private suspend fun requests(vararg replies: Reply, block: suspend TackleSafetyApi.() -> Unit): List<String> {
+    private suspend fun requests(vararg replies: Reply, block: suspend TackleAuthorizedApi.() -> Unit): List<String> {
         val queue = ConcurrentLinkedQueue(replies.toList())
         val calls = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -200,7 +200,7 @@ class SafetyApiTest {
         }
         server.start()
         try {
-            TackleSafetyApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
             assertThat(calls.size).isEqualTo(replies.size)
             return calls.toList()
         } finally {

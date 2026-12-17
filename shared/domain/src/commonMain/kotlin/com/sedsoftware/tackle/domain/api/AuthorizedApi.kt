@@ -27,7 +27,7 @@ import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
-interface AuthorizedApi {
+interface AuthorizedApi : SafetyApi {
 
     /**
      * Confirms that the user token works.

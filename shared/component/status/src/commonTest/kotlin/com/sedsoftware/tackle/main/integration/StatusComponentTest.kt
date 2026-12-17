@@ -83,6 +83,34 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun reportMenuTargetsOriginalPostAndAuthorEvenOnMyBoost() {
+        val author = testStatus.account.copy(id = "other", acct = "alex@example.org")
+        val post = testStatus.copy(id = "post", account = author)
+        val boost = testStatus.copy(id = "boost", reblog = post)
+        val expected = ComponentOutput.SingleStatus.ReportRequested(author.id, author.acct, post.id)
+        listOf(post, boost).forEach {
+            val row = createRow(it)
+            row.onMenuRequest(true)
+            assertThat(StatusContextAction.REPORT in row.model.value.menuActions).isTrue()
+            row.onMenuActionClick(StatusContextAction.REPORT)
+            assertThat(row.model.value.menuVisible).isFalse()
+        }
+        assertThat(componentOutput).isEqualTo(listOf(expected, expected))
+    }
+
+    @Test
+    fun ownPostCannotBeReportedEvenWhenBoostedByAnotherAccount() {
+        val boost = testStatus.copy(id = "boost", account = testStatus.account.copy(id = "other"), reblog = testStatus)
+        listOf(testStatus, boost).forEach {
+            val row = createRow(it)
+            row.onMenuRequest(true)
+            assertThat(StatusContextAction.REPORT in row.model.value.menuActions).isFalse()
+            row.onMenuActionClick(StatusContextAction.REPORT)
+        }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
     fun warningOnBoostAndBlurOnOriginalRequireSeparateActions() {
         val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
         val warning = FilterResult(filter, emptyList(), emptyList())

@@ -33,7 +33,7 @@ import kotlinx.serialization.SerializationException
 internal abstract class TackleProfileApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
-) : BaseApi(domainProvider = domainProvider, tokenProvider = tokenProvider), AuthorizedApi {
+) : TackleSafetyApi(domainProvider = domainProvider, tokenProvider = tokenProvider), AuthorizedApi {
 
     override suspend fun verifyCredentials(): Account =
         doRequest<AccountResponse, Account>(

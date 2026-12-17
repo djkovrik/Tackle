@@ -194,6 +194,10 @@ internal class StatusManager(
             } else {
                 add(StatusContextAction.MUTE)
             }
+
+            if (!isOwn && status.account.id.isNotBlank() && status.id.isNotBlank()) {
+                add(StatusContextAction.REPORT)
+            }
         }
     }
 }

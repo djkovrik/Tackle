@@ -15,6 +15,8 @@ interface MainComponent {
     val childStack: Value<ChildStack<*, Child>>
 
     fun onTabClick(tab: MainScreenTab)
+    fun onAccountBlocked(accountId: String)
+    fun refreshAfterSafetyChange()
     fun removeStatus(statusId: String)
     fun updateStatus(status: Status)
     fun showCreatedStatus(status: Status)

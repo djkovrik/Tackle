@@ -118,6 +118,10 @@ class StatusListComponentDefault(
         store.accept(StatusListStore.Intent.StatusUpdated(status))
     }
 
+    override fun refreshAfterSafetyChange() {
+        store.accept(StatusListStore.Intent.SafetyChanged)
+    }
+
     override fun removeStatus(statusId: String) {
         store.accept(StatusListStore.Intent.StatusDeleted(statusId))
     }

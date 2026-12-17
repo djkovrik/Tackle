@@ -7,7 +7,6 @@ import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.SafetyModerationApi
-import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.profile.safety.ModerationComponent
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Action
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Entry
@@ -28,15 +27,24 @@ import kotlinx.coroutines.launch
 class ModerationComponentDefault(
     componentContext: ComponentContext,
     api: SafetyModerationApi,
-    account: Account?,
+    private val accountId: String?,
+    handle: String?,
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val onError: (Throwable) -> Unit = {},
+    initialPostId: String? = null,
+    private val onAccountBlocked: (String) -> Unit = {},
     private val onChanged: () -> Unit,
 ) : ModerationComponent, ComponentContext by componentContext {
     private val manager = ModerationManager(api)
     private val scope = CoroutineScope(dispatcher)
-    private val accountId = account?.id
-    private val state = MutableValue(Model(handle = account?.acct))
+    private val state = MutableValue(
+        Model(
+            handle = handle?.removePrefix("@"),
+            report = initialPostId?.takeIf { accountId != null && it.isNotBlank() }?.let {
+                Report(postIds = setOf(it), initialPostId = it)
+            },
+        )
+    )
     private val seen = mutableSetOf<String>()
     private var next: String? = null
     override val model: Value<Model> = state
@@ -65,6 +73,15 @@ class ModerationComponentDefault(
 
     override fun onRetry() {
         if (state.value.feedback == Feedback.LOAD_FAILED) load(next)
+        if (state.value.needsRelationship) refreshAfterReport()
+    }
+
+    private fun refreshAfterReport() {
+        if (accountId == null || !state.value.needsRelationship) return
+        // Sending succeeded. Only repeat the relationship read, preserving the confirmation.
+        request(Feedback.SENT) { current ->
+            current.copy(relationship = manager.relationship(accountId), feedback = Feedback.SENT)
+        }
     }
 
     private fun load(cursor: String? = null) {
@@ -98,7 +115,9 @@ class ModerationComponentDefault(
     override fun onAction(action: Action) {
         val relationship = state.value.relationship ?: return
         if (state.value.report != null) return
-        request(Feedback.SAVE_FAILED) { current ->
+        request(Feedback.SAVE_FAILED, onSuccess = {
+            if (action == Action.BLOCK) onAccountBlocked(relationship.id)
+        }) { current ->
             val updated = manager.change(relationship, current.domain, action)
             current.copy(relationship = updated, feedback = Feedback.SAVED)
         }
@@ -124,7 +143,7 @@ class ModerationComponentDefault(
     }
 
     override fun onPost(id: String) = edit {
-        if (posts.any { it.id == id }) copy(postIds = postIds.toggle(id)) else this
+        if (id == initialPostId || posts.any { it.id == id }) copy(postIds = postIds.toggle(id)) else this
     }
 
     private fun edit(change: Report.() -> Report) {
@@ -135,16 +154,20 @@ class ModerationComponentDefault(
     override fun onSend() {
         val report = state.value.report ?: return
         if (!report.valid || accountId == null) return
-        request(Feedback.SEND_FAILED) { current ->
+        request(Feedback.SEND_FAILED, onSuccess = ::refreshAfterReport) { current ->
             manager.send(accountId, report)
             current.copy(report = null, hasMore = false, feedback = Feedback.SENT)
         }
     }
 
-    private fun request(failure: Feedback, operation: suspend (Model) -> Model) {
+    private fun request(
+        failure: Feedback,
+        onSuccess: () -> Unit = {},
+        operation: suspend (Model) -> Model,
+    ) {
         val current = state.value
         if (current.busy) return
-        state.value = current.copy(busy = true, feedback = null)
+        state.value = current.copy(busy = true, feedback = current.feedback?.takeIf { current.needsRelationship })
         scope.launch {
             val result = runCatching { operation(current.copy(feedback = null)) }
             ensureActive()
@@ -153,7 +176,8 @@ class ModerationComponentDefault(
                 if (it is TackleException && it.action == TackleException.Action.LOGOUT) onError(it)
                 current.copy(feedback = failure)
             }
-            if (state.value.feedback == Feedback.SAVED) onChanged()
+            if (result.isSuccess) onSuccess()
+            if (result.getOrNull()?.feedback == Feedback.SAVED) onChanged()
         }
     }
 }

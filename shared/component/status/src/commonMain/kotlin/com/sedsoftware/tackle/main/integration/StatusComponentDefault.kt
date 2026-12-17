@@ -130,6 +130,7 @@ class StatusComponentDefault(
             }
             StatusContextAction.TRANSLATE -> store.accept(StatusStore.Intent.OnTranslateClicked)
             StatusContextAction.SHOW_ORIGINAL -> store.accept(StatusStore.Intent.OnShowOriginalClicked)
+            StatusContextAction.REPORT -> if (available) requestReport()
             StatusContextAction.EDIT -> {
                 val original = model.value.status
                 if (ownId.isNotBlank() && original.account.id == ownId) {
@@ -143,6 +144,14 @@ class StatusComponentDefault(
             StatusContextAction.UNBOOKMARK -> store.accept(StatusStore.Intent.OnBookmarkClicked)
             StatusContextAction.MUTE -> store.accept(StatusStore.Intent.OnMuteClicked)
             StatusContextAction.UNMUTE -> store.accept(StatusStore.Intent.OnMuteClicked)
+        }
+    }
+
+    private fun requestReport() {
+        val row = model.value
+        val post = row.status
+        if (row.postVisible && post.account.id != ownId) {
+            output(ComponentOutput.SingleStatus.ReportRequested(post.account.id, post.account.acct, post.id))
         }
     }
 

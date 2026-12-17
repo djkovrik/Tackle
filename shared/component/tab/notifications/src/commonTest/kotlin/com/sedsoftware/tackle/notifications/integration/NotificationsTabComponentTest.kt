@@ -91,6 +91,30 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
     }
 
     @Test
+    fun blockedApplicantIsInactiveOnReturnWithoutLosingPagesOrOtherDecisions() {
+        val later = account.copy(id = "later")
+        everySuspend { api.getFollowRequests(null) } returns AccountPage(listOf(account), "next")
+        everySuspend { api.getFollowRequests("next") } returns AccountPage(listOf(later), "more")
+        everySuspend { api.respondToFollowRequest(account.id, false) } returns Relationship(account.id)
+        component.onRefresh()
+        component.onLoadMore()
+        component.onDecision(account.id, false)
+        component.onAccountClick(later.id)
+        lifecycle.pause()
+        component.onAccountBlocked(later.id)
+        lifecycle.resume()
+        assertThat(component.model.value.items).isEqualTo(listOf(account, later))
+        assertThat(component.model.value.outcomes).isEqualTo(mapOf(account.id to false))
+        assertThat(component.model.value.inactive).isEqualTo(setOf(later.id))
+        assertThat(component.model.value.hasMore).isEqualTo(true)
+        component.onDecision(later.id, true)
+        verifySuspend(exactly(0)) { api.respondToFollowRequest(later.id, true) }
+        everySuspend { api.getFollowRequests("more") } returns empty
+        component.onLoadMore()
+        verifySuspend(exactly(1)) { api.getFollowRequests("more") }
+    }
+
+    @Test
     fun returningFromProfileKeepsLaterPagesAndExpiredRequestCannotBeResubmitted() {
         val later = account.copy(id = "later")
         everySuspend { api.getFollowRequests(null) } returns AccountPage(listOf(account), "next")

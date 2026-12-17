@@ -90,6 +90,19 @@ class QuotesComponentTest : ComponentTest<QuotesComponent>() {
     fun after() = tearDown()
 
     @Test
+    fun quotingTextOnlyUsesActiveThreadWarnings() {
+        val warning = Filter("1", "Sports", listOf(FilterContext.THREAD), null, FilterAction.WARN, emptyList(), emptyList())
+        fun warns(filter: Filter): Boolean =
+            model.warnsAboutText(first.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList()))))
+
+        assertThat(warns(warning)).isTrue()
+        assertThat(warns(warning.copy(filterAction = FilterAction.UNKNOWN))).isTrue()
+        assertThat(warns(warning.copy(filterAction = FilterAction.BLUR))).isFalse()
+        assertThat(warns(warning.copy(context = listOf(FilterContext.HOME)))).isFalse()
+        assertThat(warns(warning.copy(expiresAt = kotlinx.datetime.Instant.DISTANT_PAST))).isFalse()
+    }
+
+    @Test
     fun hiddenQuoteCannotOpenThreadButNextPageIsAvailable() = runTest {
         val filter = Filter("1", "Sports", listOf(FilterContext.THREAD), null, FilterAction.HIDE, emptyList(), emptyList())
         first = first.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))

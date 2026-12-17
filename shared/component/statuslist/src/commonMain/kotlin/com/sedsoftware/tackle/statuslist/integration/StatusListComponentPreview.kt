@@ -43,6 +43,7 @@ class StatusListComponentPreview(
     override fun onRetry() = Unit
     override fun onPullToRefresh() = Unit
     override fun onLoadMoreRequest() = Unit
+    override fun refreshAfterSafetyChange() = Unit
     override fun removeStatus(statusId: String) = Unit
     override fun updateStatus(status: Status) = Unit
     override fun showCreatedStatus(status: Status) = Unit

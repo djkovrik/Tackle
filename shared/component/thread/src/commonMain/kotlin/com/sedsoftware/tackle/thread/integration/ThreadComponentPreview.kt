@@ -19,6 +19,7 @@ class ThreadComponentPreview(
     override val model = MutableValue(ThreadComponent.Model(id, loading, failed, unavailable, focusIndex))
     override val items = StatusListComponentPreview(statuses, extendedStatusId = id).items
     override fun showReply(reply: Status) = false
+    override fun refreshAfterSafetyChange() = Unit
     override fun removeStatus(statusId: String) = Unit
     override fun updateStatus(status: Status) = Unit
     override fun onBack() = back()

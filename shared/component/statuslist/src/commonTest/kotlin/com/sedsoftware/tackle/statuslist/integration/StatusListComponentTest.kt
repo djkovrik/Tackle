@@ -110,6 +110,23 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun failedSafetyRefreshRemovesRowsUntilRetryWhilePullRefreshPreservesThem() = runTest {
+        val old = activeComponents.items
+        everySuspend { api.homeTimeline(any()) } throws IllegalStateException("Offline")
+        component.onPullToRefresh()
+        assertThat(activeComponents.items).isEqualTo(old)
+        component.refreshAfterSafetyChange()
+        assertThat(activeModel.failed).isEqualTo(true)
+        assertThat(activeModel.loadMoreKey).isNull()
+        assertThat(activeComponents.items.isEmpty()).isEqualTo(true)
+        val fresh = Responses.status.copy(id = "fresh")
+        everySuspend { api.homeTimeline(any()) } returns StatusPage(listOf(fresh), null)
+        component.onRetry()
+        assertThat(activeModel.failed).isFalse()
+        assertThat(activeComponents.items).isEqualTo(listOf(fresh))
+    }
+
+    @Test
     fun profileUsesAccountFiltersAndRetriesFailedPageWithoutLosingPosts() = runTest {
         val account = Timeline.Account("42", ProfileSection.MEDIA)
         val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
