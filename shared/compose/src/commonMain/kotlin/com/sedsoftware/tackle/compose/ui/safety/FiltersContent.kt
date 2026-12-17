@@ -245,7 +245,10 @@ private fun FilterConfirmation(title: String, action: StringResource, decide: (B
 
 @Composable
 private fun FilterForm(model: Model, draft: Draft, component: FiltersComponent) {
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         val enabled = !model.busy
         when (draft) {
             is Draft.Group -> GroupForm(model, draft, component::onEdit)
