@@ -3,7 +3,7 @@ package com.sedsoftware.tackle.domain.model
 import com.sedsoftware.tackle.domain.model.params.ParamsList
 
 /** [List settings](https://docs.joinmastodon.org/methods/lists/#create) available on this instance. */
-data class ListCapabilities private constructor(
+class ListCapabilities private constructor(
     val lists: Boolean,
     val repliesPolicy: Boolean,
     val exclusive: Boolean,
