@@ -7,6 +7,7 @@ import assertk.assertions.isNotEmpty
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
+import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.editor.EditorComponentGateways
 import com.sedsoftware.tackle.editor.Instances
 import com.sedsoftware.tackle.editor.Responses
@@ -17,6 +18,7 @@ import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Clock.System
@@ -76,6 +78,7 @@ class EditorManagerTest {
         val query = "query"
         // when
         val result = manager.searchForAccounts(query)
+        verifySuspend { api.search(SearchRequestBundle(query, "accounts", resolve = false, limit = 10)) }
         // then
         assertThat(result.isSuccess).isTrue()
         assertThat(result.getOrThrow()).isNotEmpty()
@@ -110,6 +113,7 @@ class EditorManagerTest {
         val query = "query"
         // when
         val result = manager.searchForHashTags(query)
+        verifySuspend { api.search(SearchRequestBundle(query, "hashtags", excludeUnreviewed = true, limit = 10)) }
         // then
         assertThat(result.isSuccess).isTrue()
         assertThat(result.getOrThrow()).isNotEmpty()

@@ -212,7 +212,7 @@ internal class TackleAuthorizedApi(
             url {
                 with(parameters) {
                     append("q", bundle.query)
-                    append("type", bundle.type)
+                    bundle.type?.let { append("type", it) }
 
                     bundle.resolve?.let { append("resolve", "$it") }
                     bundle.following?.let { append("following", "$it") }
