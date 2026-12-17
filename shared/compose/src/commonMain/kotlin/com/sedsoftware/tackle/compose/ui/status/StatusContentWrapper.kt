@@ -67,6 +67,7 @@ import tackle.shared.compose.generated.resources.status_info_created
 import tackle.shared.compose.generated.resources.status_info_edited
 import tackle.shared.compose.generated.resources.status_more
 import tackle.shared.compose.generated.resources.status_muted
+import tackle.shared.compose.generated.resources.status_open_profile
 import tackle.shared.compose.generated.resources.status_pinned
 import tackle.shared.compose.generated.resources.status_reblog
 import tackle.shared.compose.generated.resources.status_reply
@@ -77,6 +78,7 @@ import tackle.shared.compose.generated.resources.status_share
 @Composable
 internal fun StatusContentWrapper(
     model: StatusComponent.Model,
+    onAuthorClick: () -> Unit,
     modifier: Modifier = Modifier,
     showExtendedInfo: Boolean = false,
     contentColor: Color = MaterialTheme.colorScheme.onBackground,
@@ -129,62 +131,72 @@ internal fun StatusContentWrapper(
                 .padding(bottom = 16.dp)
                 .fillMaxWidth(),
         ) {
-            // Avatar
-            TackleImage(
-                imageUrl = model.status.account.avatar,
-                imageParams = null,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .size(size = 54.dp)
-                    .clip(shape = CircleShape)
-            )
-
-            Column(
-                verticalArrangement = Arrangement.SpaceEvenly,
-                modifier = Modifier
-                    .padding(start = 16.dp)
-                    .weight(weight = 1f, fill = true)
+                    .weight(1f)
+                    .clickable(
+                        onClickLabel = stringResource(Res.string.status_open_profile),
+                        onClick = onAuthorClick,
+                    ),
             ) {
-                // Name
-                Text(
-                    text = model.status.account.displayName.takeIf { it.isNotEmpty() }
-                        ?: model.status.account.username,
-                    color = contentColor,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier,
+                // Avatar
+                TackleImage(
+                    imageUrl = model.status.account.avatar,
+                    imageParams = null,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(size = 54.dp)
+                        .clip(shape = CircleShape)
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier,
+                Column(
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                    modifier = Modifier
+                        .padding(start = 16.dp)
+                        .fillMaxWidth()
                 ) {
-                    // Visibility
-                    Image(
-                        painter = painterResource(resource = model.status.visibility.getIcon()),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(
-                            color = contentColor.copy(
-                                alpha = 0.75f
-                            )
-                        ),
-                        modifier = Modifier.size(size = 14.dp),
-                    )
-
-                    // Tag
+                    // Name
                     Text(
-                        text = "@${model.status.account.acct}",
-                        color = contentColor.copy(
-                            alpha = 0.75f,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = model.status.account.displayName.takeIf { it.isNotEmpty() }
+                            ?: model.status.account.username,
+                        color = contentColor,
+                        style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier,
                     )
 
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier,
+                    ) {
+                        // Visibility
+                        Image(
+                            painter = painterResource(resource = model.status.visibility.getIcon()),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(
+                                color = contentColor.copy(
+                                    alpha = 0.75f
+                                )
+                            ),
+                            modifier = Modifier.size(size = 14.dp),
+                        )
+
+                        // Tag
+                        Text(
+                            text = "@${model.status.account.acct}",
+                            color = contentColor.copy(
+                                alpha = 0.75f,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+
+                    }
                 }
             }
 

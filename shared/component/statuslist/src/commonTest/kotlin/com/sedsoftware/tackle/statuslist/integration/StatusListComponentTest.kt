@@ -15,9 +15,16 @@ import com.arkivanov.decompose.router.items.ChildItems
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.FilterResult
+import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
@@ -77,6 +84,33 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun profileUsesAccountFiltersAndRetriesFailedPageWithoutLosingPosts() = runTest {
+        val account = Timeline.Account("42", ProfileSection.MEDIA)
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val next = first.copy(maxId = "profile-cursor")
+        val filter = Filter("1", "private", listOf(FilterContext.ACCOUNT), null, FilterAction.HIDE, emptyList(), emptyList())
+        val quoted = Responses.status.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        val post = Responses.status.copy(id = "post", quote = StatusQuote(QuoteState.ACCEPTED, quoted))
+        everySuspend { api.accountStatuses(account.id, account.section, first) } returns StatusPage(listOf(post), next.maxId)
+        val profile = createList(account)
+        assertThat(profile.model.value.timeline).isEqualTo(account)
+        assertThat(profile.items[post].model.value.status.quote?.openableId).isNull()
+
+        everySuspend { api.accountStatuses(account.id, account.section, next) } throws IllegalStateException("Offline")
+        profile.onLoadMoreRequest()
+        assertThat(profile.model.value.failed).isEqualTo(true)
+        assertThat(profile.items.value.items).isEqualTo(listOf(post))
+        val last = Responses.status.copy(id = "last")
+        everySuspend { api.accountStatuses(account.id, account.section, next) } returns StatusPage(listOf(post, last), null)
+        profile.onRetry()
+        profile.onLoadMoreRequest()
+        assertThat(profile.model.value.failed).isFalse()
+        assertThat(profile.model.value.loadMoreKey).isNull()
+        assertThat(profile.items.value.items).isEqualTo(listOf(post, last))
+        verifySuspend(exactly(2)) { api.accountStatuses(account.id, account.section, next) }
     }
 
     @Test
@@ -211,7 +245,7 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     fun `onStatusComponentOutput should call for outer output`() = runTest {
         // given
         val comp = component as StatusListComponentDefault
-        val statusOutput = ComponentOutput.SingleStatus.MentionClicked("")
+        val statusOutput = ComponentOutput.SingleStatus.AuthorRequested("42")
         // when
         comp.onStatusComponentOutput(statusOutput)
         // then
@@ -219,7 +253,9 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
 
-    override fun createComponent(): StatusListComponent =
+    override fun createComponent(): StatusListComponent = createList(timeline)
+
+    private fun createList(timeline: Timeline): StatusListComponent =
         StatusListComponentDefault(
             componentContext = DefaultComponentContext(lifecycle),
             storeFactory = DefaultStoreFactory(),

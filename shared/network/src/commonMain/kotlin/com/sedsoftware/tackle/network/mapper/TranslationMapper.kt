@@ -9,12 +9,16 @@ import com.sedsoftware.tackle.utils.StringUtils
 
 internal object TranslationMapper {
 
-    fun map(from: TranslationResponse): Translation {
-        val translationPlainText: String = StringUtils.decodeHtml(from.content)
+    fun map(from: TranslationResponse, mentions: Map<String, String> = emptyMap()): Translation {
+        val translationPlainText: String = StringUtils.decodeHtml(from.content, mentions)
         val withoutQuote = StatusMapper.removeInlineQuote(from.content)
         return Translation(
             content = translationPlainText,
-            contentWithoutInlineQuote = if (withoutQuote == from.content) translationPlainText else StringUtils.decodeHtml(withoutQuote),
+            contentWithoutInlineQuote = if (withoutQuote == from.content) {
+                translationPlainText
+            } else {
+                StringUtils.decodeHtml(withoutQuote, mentions)
+            },
             spoilerText = from.spoilerText,
             poll = from.poll?.let {
                 TranslatedPoll(

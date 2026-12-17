@@ -41,6 +41,6 @@ interface RootComponent : BackHandlerOwner {
         data class AccountProfile(val component: AccountProfileComponent) : Child()
         data class Edit(val component: EditComponent) : Child()
         data class Thread(val component: ThreadComponent) : Child()
-        data class ViewHashTagTimeline(val component: StatusListComponent): Child()
+        data class ViewTimeline(val component: StatusListComponent): Child()
     }
 }

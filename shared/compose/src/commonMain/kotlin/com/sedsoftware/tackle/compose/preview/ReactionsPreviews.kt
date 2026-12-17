@@ -6,6 +6,7 @@ import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.model.PollOption
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
@@ -62,6 +63,34 @@ private fun PreviewAccountProfile() = ScreenPreview {
 @Composable
 private fun PreviewAccountProfileError() = ScreenPreview {
     AccountProfileContent(AccountProfileComponentPreview(AccountProfileComponent.Model(loading = false, failed = true)))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileMoved() = ScreenPreview {
+    val model = AccountProfileComponent.Model(account = readers.first().copy(moved = readers[2]), loading = false)
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileLookupError() = ScreenPreview {
+    val model = AccountProfileComponent.Model(address = "@alex@cycling.social", loading = false, failed = true)
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileFollowers() = ScreenPreview {
+    val model = ReactionsComponent.Model(section = ProfileSection.FOLLOWERS, accounts = readers, loading = false, hasMore = true)
+    ReactionsContent(ReactionsComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileFollowing() = ScreenPreview {
+    val model = ReactionsComponent.Model(section = ProfileSection.FOLLOWING, accounts = readers, loading = false, failed = true)
+    ReactionsContent(ReactionsComponentPreview(model))
 }
 
 private const val RIVERSIDE_VOTES = 73L

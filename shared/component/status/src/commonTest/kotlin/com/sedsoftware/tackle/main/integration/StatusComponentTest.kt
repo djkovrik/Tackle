@@ -44,7 +44,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
 
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
-        everySuspend { translate(any(), any()) } returns Responses.translation
+        everySuspend { translate(any(), any(), any()) } returns Responses.translation
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
         everySuspend { vote(any(), any()) } returns Responses.poll
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
@@ -156,6 +156,21 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
             assertThat(StatusContextAction.EDIT in row.model.value.menuActions).isFalse()
             row.onMenuActionClick(StatusContextAction.EDIT)
         }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun authorClickRequestsTheOriginalAccountEvenInsideABoost() {
+        val original = testStatus.copy(account = testStatus.account.copy(id = "original"))
+        createRow(original).onAuthorClick()
+        createRow(testStatus.copy(id = "boost", reblog = original)).onAuthorClick()
+        assertThat(componentOutput).isEqualTo(List(2) { ComponentOutput.SingleStatus.AuthorRequested("original") })
+    }
+
+    @Test
+    fun blankOriginalAuthorIdCannotOpenTheBoostingAccount() {
+        val original = testStatus.copy(account = testStatus.account.copy(id = " "))
+        createRow(testStatus.copy(id = "boost", reblog = original)).onAuthorClick()
         assertThat(componentOutput.isEmpty()).isTrue()
     }
 
@@ -391,6 +406,28 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         // then
         val output = componentOutput.firstOrNull { it is ComponentOutput.SingleStatus.HashTagClicked } as ComponentOutput.SingleStatus.HashTagClicked
         assertThat(output.hashTag).isEqualTo(hashtag)
+    }
+
+    @Test
+    fun mentionsInBoostUseLocalIdsEvenWithIdenticalUsernames() {
+        val original = testStatus.copy(
+            mentions = listOf(
+                StatusMention("91", "jo", "", "jo@a.example"),
+                StatusMention("83", "jo", "", "jo@b.example"),
+                StatusMention("52", "jo", "", "jo"),
+            )
+        )
+        val boost = createRow(testStatus.copy(id = "boost", reblog = original))
+        boost.onMentionClick("@JO@b.example")
+        boost.onMentionClick("@jo")
+        boost.onMentionClick("@jo@c.example")
+        assertThat(componentOutput).isEqualTo(
+            listOf(
+                ComponentOutput.SingleStatus.AuthorRequested("83"),
+                ComponentOutput.SingleStatus.AuthorRequested("52"),
+                ComponentOutput.SingleStatus.MentionClicked("@jo@c.example"),
+            )
+        )
     }
 
     @Test

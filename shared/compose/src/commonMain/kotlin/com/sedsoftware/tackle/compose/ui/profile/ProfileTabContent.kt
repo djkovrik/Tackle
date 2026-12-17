@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,8 +27,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.widget.TackleButton
+import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.profile.ProfileTabComponent
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -35,6 +41,10 @@ import tackle.shared.compose.generated.resources.main_tab_profile
 import tackle.shared.compose.generated.resources.profile_logout
 import tackle.shared.compose.generated.resources.profile_logout_details
 import tackle.shared.compose.generated.resources.profile_logout_title
+import tackle.shared.compose.generated.resources.profile_address
+import tackle.shared.compose.generated.resources.profile_invalid
+import tackle.shared.compose.generated.resources.profile_find
+import tackle.shared.compose.generated.resources.profile_my
 import tackle.shared.compose.generated.resources.tab_profile
 
 @Composable
@@ -87,11 +97,59 @@ internal fun ProfileContent(
             TextButton(onClick = { onConfirmationChange(false) }) {
                 Text(stringResource(Res.string.common_cancel))
             }
+            TackleButton(
+                text = stringResource(Res.string.profile_logout),
+                onClick = component::onLogoutClick,
+                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+            )
+        } else {
+            TackleButton(
+                text = stringResource(Res.string.profile_my),
+                onClick = component::onProfileClick,
+                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+            )
+            ProfileLookup(component)
+            TextButton(onClick = { onConfirmationChange(true) }) {
+                Text(stringResource(Res.string.profile_logout), color = MaterialTheme.colorScheme.error)
+            }
         }
-        TackleButton(
-            text = stringResource(Res.string.profile_logout),
-            onClick = { if (confirming) component.onLogoutClick() else onConfirmationChange(true) },
-            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+    }
+}
+
+@Composable
+private fun ProfileLookup(component: ProfileTabComponent) {
+    var address by rememberSaveable(component.accountLabel) { mutableStateOf("") }
+    var invalid by rememberSaveable(component.accountLabel) { mutableStateOf(false) }
+    val submit = { invalid = !component.onAddressSubmit(address.trim()) }
+    Column(
+        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TackleTextField(
+            value = address,
+            onValueChange = {
+                address = it
+                invalid = false
+            },
+            modifier = Modifier.fillMaxWidth(),
+            isError = invalid,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { submit() }),
+            label = { Text(stringResource(Res.string.profile_address)) },
+            placeholder = { Text("@user@example.org") },
         )
+        if (invalid) {
+            Text(
+                text = stringResource(Res.string.profile_invalid),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        TextButton(onClick = submit, enabled = address.isNotBlank()) {
+            Text(stringResource(Res.string.profile_find))
+        }
     }
 }

@@ -90,6 +90,17 @@
     <string name="main_tab_publications">Publications</string>
     <string name="main_tab_notifications">Notifications</string>
     <string name="main_tab_profile">Profile</string>
+    <string name="profile_my">View my profile</string>
+    <string name="profile_address">Account address</string>
+    <string name="profile_find">Find profile</string>
+    <string name="profile_invalid">Enter an address like @user@example.org</string>
+    <string name="profile_new">Open new profile</string>
+    <string name="profile_moved">This account moved to @%1$s</string>
+    <string name="profile_replies">Posts and replies</string>
+    <string name="profile_media">Media</string>
+    <string name="profile_pinned">Pinned posts</string>
+    <string name="profile_no_posts">No posts to show</string>
+    <string name="profile_posts_error">Couldn’t load posts</string>
     <string name="profile_logout">Log out</string>
     <string name="profile_logout_title">Log out on this device?</string>
     <string name="profile_logout_details">Tackle will sign you out here even if the server can’t revoke access.</string>
@@ -246,6 +257,7 @@
     <string name="publications_tab_local">Local</string>
     <string name="publications_tab_global">Global</string>
     <string name="history_link">Edits</string>
+    <string name="status_open_profile">Open author profile</string>
     <string name="history_title">Edit history</string>
     <string name="history_latest">Current</string>
     <string name="history_original">Original</string>

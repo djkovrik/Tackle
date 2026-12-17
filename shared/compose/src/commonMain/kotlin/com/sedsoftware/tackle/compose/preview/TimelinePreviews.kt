@@ -6,14 +6,17 @@ import androidx.compose.ui.Modifier
 import com.sedsoftware.tackle.compose.custom.navigation.BottomNavigationBar
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.profile.ProfileContent
+import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.explore.integration.ExploreTabComponentPreview
 import com.sedsoftware.tackle.home.integration.HomeTabComponentPreview
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.integration.MainComponentPreview
+import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.MainScreenTab
 import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponentPreview
 import com.sedsoftware.tackle.profile.integration.ProfileTabComponentPreview
@@ -34,6 +37,12 @@ private fun MainTabPreview(child: MainComponent.Child) = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewHomeTimeline() = MainTabPreview(MainComponent.Child.HomeTab(HomeTabComponentPreview(statuses)))
+
+@Preview
+@Composable
+private fun PreviewStatusBoostedAuthor() = ScreenPreview {
+    StatusContent(StatusComponentPreview(status = statuses.first(), rebloggedBy = "Alex Reed"))
+}
 
 @Preview
 @Composable
@@ -72,4 +81,32 @@ private fun PreviewProfileLogout() = ScreenPreview {
 @Composable
 private fun PreviewHashtagTimeline() = ScreenPreview {
     StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.HashTag("mastodon")))
+}
+
+@Preview
+@Composable
+private fun PreviewProfilePosts() = ScreenPreview {
+    val text = "Thank you @alex@cycling.social and @alex@studio.social for sharing the route!"
+    val post = statuses.first().copy(content = text, contentAsPlainText = text, text = text)
+    StatusWrappedListContent(StatusListComponentPreview(listOf(post), timeline = Timeline.Account("1", ProfileSection.POSTS)))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileReplies() = ScreenPreview {
+    val timeline = Timeline.Account("1", ProfileSection.REPLIES)
+    StatusWrappedListContent(StatusListComponentPreview(statuses.take(1), timeline = timeline, failed = true))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileMedia() = ScreenPreview {
+    val timeline = Timeline.Account("1", ProfileSection.MEDIA)
+    StatusWrappedListContent(StatusListComponentPreview(timeline = timeline, emptyPlaceholderVisible = true))
+}
+
+@Preview
+@Composable
+private fun PreviewProfilePinned() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Account("1", ProfileSection.PINNED), failed = true))
 }

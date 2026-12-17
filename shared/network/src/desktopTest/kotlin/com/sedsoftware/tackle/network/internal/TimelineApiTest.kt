@@ -4,6 +4,8 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sun.net.httpserver.HttpServer
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
@@ -19,24 +21,24 @@ class TimelineApiTest {
 
     @Test
     fun homeTimelineShouldReuseOnlyTheNextCursorOnTheAuthenticatedInstance() = runTest {
-        checkPagination("home") { maxId ->
+        checkPagination("timelines/home") { maxId ->
             getHomeTimeline(maxId = maxId, sinceId = null, minId = null, limit = 2)
         }
     }
 
     @Test
     fun publicTimelineShouldKeepLocalAndRemoteFiltersOnTheirRespectivePages() = runTest {
-        checkPagination("public", listOf("local=true", "only_media=false")) { maxId ->
+        checkPagination("timelines/public", listOf("local=true", "only_media=false")) { maxId ->
             getPublicTimeline(local = true, remote = null, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
         }
-        checkPagination("public", listOf("remote=true", "only_media=false")) { maxId ->
+        checkPagination("timelines/public", listOf("remote=true", "only_media=false")) { maxId ->
             getPublicTimeline(local = null, remote = true, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
         }
     }
 
     @Test
     fun hashtagTimelineShouldKeepTheTagWithoutItsHashOnBothPages() = runTest {
-        checkPagination("tag/новости") { maxId ->
+        checkPagination("timelines/tag/новости") { maxId ->
             getHashTagTimeline(
                 hashTag = "#новости",
                 local = null,
@@ -52,13 +54,28 @@ class TimelineApiTest {
 
     @Test
     fun listTimelineShouldKeepTheListIdOnBothPages() = runTest {
-        checkPagination("list/42") { maxId ->
+        checkPagination("timelines/list/42") { maxId ->
             getListTimeline(listId = "42", maxId = maxId, sinceId = null, minId = null, limit = 2)
         }
     }
 
+    @Test
+    fun accountSectionsKeepTheirFilterAndLocalAccountIdAcrossPages() = runTest {
+        val filters = mapOf(
+            ProfileSection.POSTS to "exclude_replies=true",
+            ProfileSection.REPLIES to "exclude_replies=false",
+            ProfileSection.MEDIA to "only_media=true",
+            ProfileSection.PINNED to "pinned=true",
+        )
+        filters.forEach { (section, filter) ->
+            checkPagination("accounts/003/statuses", listOf(filter)) { maxId ->
+                accountStatuses("003", section, ParamsPagination(maxId = maxId, limit = 2))
+            }
+        }
+    }
+
     private suspend fun checkPagination(
-        timeline: String,
+        path: String,
         filters: List<String> = emptyList(),
         load: suspend TackleAuthorizedApi.(String?) -> StatusPage,
     ) {
@@ -89,7 +106,7 @@ class TimelineApiTest {
             val second = api.load(first.nextMaxId)
             assertThat(second.items.single().id).isEqualTo("114661298611318729")
             assertThat(second.nextMaxId).isNull()
-            val prefix = "GET /api/v1/timelines/$timeline Bearer token"
+            val prefix = "GET /api/v1/$path Bearer token"
             val query = filters + "limit=2"
             assertThat(requests.toList()).isEqualTo(
                 listOf("$prefix ${query.sorted()}", "$prefix ${(query + "max_id=007").sorted()}")

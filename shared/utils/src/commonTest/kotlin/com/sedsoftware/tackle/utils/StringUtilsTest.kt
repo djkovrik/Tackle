@@ -11,6 +11,15 @@ import kotlin.test.assertEquals
 class StringUtilsTest {
 
     @Test
+    fun mentionLinksKeepTheirFullAddressAndTrailingText() {
+        val mentions = mapOf("https://a.example/@jo" to "jo@a.example", "https://b.example/@jo" to "jo@b.example")
+        val html = mentions.keys.joinToString(" &amp; ") { """<a class="u-url mention" href="$it">@<span>jo</span></a>""" }
+        val text = StringUtils.decodeHtml("<p>$html, #hello!</p>", mentions)
+        assertEquals("@jo@a.example & @jo@b.example, #hello!", text)
+        assertEquals(listOf("@jo@a.example", "@jo@b.example", "#hello"), TackleRegex.hashtagAndMentions.findAll(text).map { it.value }.toList())
+    }
+
+    @Test
     fun concurrentHtmlDecodesKeepEachRevisionSeparate() = runTest {
         repeat(4) { worker ->
             launch(Dispatchers.Default) {

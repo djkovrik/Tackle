@@ -7,6 +7,9 @@ import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenDefaults
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.ui.reactions.title
+import org.jetbrains.compose.resources.stringResource
+import tackle.shared.compose.generated.resources.status_content_description_back
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import tackle.shared.compose.generated.resources.Res
@@ -20,7 +23,12 @@ internal fun StatusWrappedListContent(
     val model: StatusListComponent.Model by component.model.subscribeAsState()
 
     TackleScreenTemplate(
-        titleString = "#${(model.timeline as Timeline.HashTag).hashtag}",
+        titleString = when (val timeline = model.timeline) {
+            is Timeline.HashTag -> "#${timeline.hashtag}"
+            is Timeline.Account -> stringResource(timeline.section.title())
+            else -> ""
+        },
+        navigationDescription = stringResource(Res.string.status_content_description_back),
         navigationIcon = Res.drawable.editor_back,
         onNavigationClick = component::onBack,
         colors = TackleScreenDefaults.colors(

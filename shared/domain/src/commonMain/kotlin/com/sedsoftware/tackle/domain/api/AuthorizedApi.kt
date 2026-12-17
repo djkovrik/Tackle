@@ -18,6 +18,8 @@ import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.StatusSource
 import com.sedsoftware.tackle.domain.model.StatusUpdate
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
 interface AuthorizedApi {
 
@@ -44,6 +46,18 @@ interface AuthorizedApi {
 
     /** @see <a href="https://docs.joinmastodon.org/methods/accounts/#get">Get account by local ID</a> */
     suspend fun getAccount(id: String): Account
+
+    /** @see <a href="https://docs.joinmastodon.org/methods/accounts/#lookup">Look up a known account without WebFinger</a> */
+    suspend fun lookupAccount(acct: String): Account
+
+    /** @see <a href="https://docs.joinmastodon.org/methods/accounts/#statuses">Get account statuses</a> */
+    suspend fun accountStatuses(id: String, section: ProfileSection, pagination: ParamsPagination): StatusPage
+
+    /**
+     * @see <a href="https://docs.joinmastodon.org/methods/accounts/#followers">Get followers</a>
+     * @see <a href="https://docs.joinmastodon.org/methods/accounts/#following">Get followed accounts</a>
+     */
+    suspend fun accountConnections(id: String, followers: Boolean, maxId: String?): AccountPage
 
     /**
      * Refresh poll results, including the signed-in user's votes. Private statuses require read:statuses.
@@ -232,7 +246,7 @@ interface AuthorizedApi {
      *
      * @see <a href="https://docs.joinmastodon.org/methods/statuses/#translate">Translate a status</a>
      */
-    suspend fun translateStatus(id: String, lang: String) : Translation
+    suspend fun translateStatus(id: String, lang: String, mentions: Map<String, String>) : Translation
 
     /**
      * Add a status to your favourites list.

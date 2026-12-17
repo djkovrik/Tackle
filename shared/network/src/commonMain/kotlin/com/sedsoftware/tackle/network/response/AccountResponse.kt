@@ -21,7 +21,7 @@ internal class AccountResponse(
     @SerialName("group") val group: Boolean,
     @SerialName("discoverable") val discoverable: Boolean = false,
     @SerialName("noindex") val noIndex: Boolean = false,
-    @SerialName("moved ") val moved: AccountResponse? = null,
+    @SerialName("moved") val moved: AccountResponse? = null,
     @SerialName("suspended") val suspended: Boolean = false,
     @SerialName("limited") val limited: Boolean = false,
     @SerialName("created_at") val createdAt: String = "",

@@ -38,6 +38,7 @@ import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.editor.EditComponent
 import com.sedsoftware.tackle.editor.integration.EditComponentDefault
@@ -97,7 +98,7 @@ class RootComponentDefault internal constructor(
     private val mediaComponent: (ComponentContext, List<MediaAttachment>, Int, () -> Unit, (ComponentOutput) -> Unit) -> ViewMediaComponent,
     private val scheduledComponent: (ComponentContext, ScheduledStatus?, () -> Unit, (ComponentOutput) -> Unit) -> ScheduledComponent,
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
-    private val timelineComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
+    private val timelineComponent: (ComponentContext, Timeline, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
     private val actions: StatusDependencies,
 ) : RootComponent, ComponentContext by componentContext {
 
@@ -194,7 +195,7 @@ class RootComponentDefault internal constructor(
                 statusId = statusId,
             )
         },
-        timelineComponent = { childContext, hashTag, onBackClicked, componentOutput ->
+        timelineComponent = { childContext, timeline, onBackClicked, componentOutput ->
             StatusListComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
@@ -204,7 +205,7 @@ class RootComponentDefault internal constructor(
                 dispatchers = dispatchers,
                 output = componentOutput,
                 onBackClicked = onBackClicked,
-                timeline = Timeline.HashTag(hashTag),
+                timeline = timeline,
             )
         }
     )
@@ -277,7 +278,9 @@ class RootComponentDefault internal constructor(
 
     private fun createChild(config: Config, componentContext: ComponentContext): Child {
         val output: (ComponentOutput) -> Unit = {
-            if (componentContext.lifecycle.state != Lifecycle.State.DESTROYED) onChildOutput(it)
+            if (componentContext.lifecycle.state != Lifecycle.State.DESTROYED) {
+                if (it !is ComponentOutput.ProfileTab || stack.active.configuration == config) onChildOutput(it)
+            }
         }
         return when (config) {
             is Config.Auth ->
@@ -311,7 +314,15 @@ class RootComponentDefault internal constructor(
                 AccountProfileComponentDefault(
                     componentContext = componentContext,
                     dispatchers = dispatchers,
-                    load = { actions.api.getAccount(config.id) },
+                    address = config.address,
+                    load = {
+                        if (config.address.isEmpty()) actions.api.getAccount(config.id)
+                        else ProfileManager(actions.api).resolve(config.address)
+                    },
+                    openAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
+                    openSection = { id, section ->
+                        if (stack.active.configuration == config) openSection(id, section)
+                    },
                     close = ::onBack,
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                 )
@@ -330,8 +341,27 @@ class RootComponentDefault internal constructor(
                 Child.Thread(threadComponent(componentContext, config.statusId, ::onBack, output))
 
             is Config.ViewHashTagTimeline ->
-                Child.ViewHashTagTimeline(timelineComponent(componentContext, config.hashTag, ::onBack, output))
+                Child.ViewTimeline(timelineComponent(componentContext, Timeline.HashTag(config.hashTag), ::onBack, output))
+
+            is Config.AccountTimeline -> Child.ViewTimeline(
+                timelineComponent(componentContext, Timeline.Account(config.id, config.section), ::onBack, output)
+            )
         }
+    }
+
+    private fun openProfile(id: String = "", address: String = "") {
+        if (id.isNotBlank() || address.isNotBlank()) {
+            childNavigation.pushNew(Config.AccountProfile(id, address, stack.value.items.size))
+        }
+    }
+
+    private fun openSection(id: String, section: ProfileSection) {
+        val depth = stack.value.items.size
+        val target = when (section) {
+            ProfileSection.FOLLOWERS, ProfileSection.FOLLOWING -> Config.Reactions(id, false, section, depth)
+            else -> Config.AccountTimeline(id, section, depth)
+        }
+        childNavigation.pushNew(target)
     }
 
     private fun reactions(config: Config.Reactions, context: ComponentContext, output: (ComponentOutput) -> Unit) =
@@ -339,12 +369,14 @@ class RootComponentDefault internal constructor(
             componentContext = context,
             dispatchers = dispatchers,
             reblogs = config.reblogs,
+            section = config.section,
             load = { cursor ->
-                if (config.reblogs) actions.api.getRebloggedBy(config.id, cursor)
+                if (config.section != null) actions.api.accountConnections(config.id, config.section == ProfileSection.FOLLOWERS, cursor)
+                else if (config.reblogs) actions.api.getRebloggedBy(config.id, cursor)
                 else actions.api.getFavouritedBy(config.id, cursor)
             },
             openAccount = { id ->
-                if (stack.active.configuration == config) childNavigation.pushNew(Config.AccountProfile(id))
+                if (stack.active.configuration == config) openProfile(id)
             },
             close = ::onBack,
             onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
@@ -379,7 +411,7 @@ class RootComponentDefault internal constructor(
             when (val child = entry.instance) {
                 is Child.Main -> child.component.updateStatus(status)
                 is Child.Thread -> child.component.updateStatus(status)
-                is Child.ViewHashTagTimeline -> child.component.updateStatus(status)
+                is Child.ViewTimeline -> child.component.updateStatus(status)
                 else -> Unit
             }
         }
@@ -414,7 +446,7 @@ class RootComponentDefault internal constructor(
             when (val child = it.instance) {
                 is Child.Main -> child.component.removeStatus(id)
                 is Child.Thread -> child.component.removeStatus(id)
-                is Child.ViewHashTagTimeline -> child.component.removeStatus(id)
+                is Child.ViewTimeline -> child.component.removeStatus(id)
                 else -> Unit
             }
         }
@@ -430,27 +462,17 @@ class RootComponentDefault internal constructor(
                 childNavigation.replaceAll(Config.Main)
             }
 
+            is ComponentOutput.ProfileTab.OwnProfileRequested -> openProfile(actions.ownId())
+
+            is ComponentOutput.ProfileTab.AddressRequested -> openProfile(address = output.address)
+
             is ComponentOutput.ProfileTab.LogoutRequested -> signOut(revoke = true)
 
             is ComponentOutput.HomeTab.EditorRequested -> {
                 openEditor(Config.Editor())
             }
 
-            is ComponentOutput.SingleStatus.EditRequested -> {
-                if (stack.active.instance !is Child.Edit) childNavigation.pushNew(Config.Edit(output.status.id))
-            }
-
             is ComponentOutput.StatusEditor.StatusUpdated -> onUpdated(output.status)
-
-            is ComponentOutput.SingleStatus.QuoteCalled -> {
-                openEditor(Config.Editor(quote = output.target))
-            }
-
-            is ComponentOutput.SingleStatus.QuotesRequested -> childNavigation.pushToFront(Config.Quotes(output.statusId))
-
-            is ComponentOutput.SingleStatus.ReplyCalled -> {
-                openEditor(Config.Editor(output.target))
-            }
 
             is ComponentOutput.HomeTab.ScheduledStatusesRequested -> {
                 childNavigation.pushNew(Config.Scheduled())
@@ -470,6 +492,28 @@ class RootComponentDefault internal constructor(
 
             is ComponentOutput.Common.ErrorCaught -> {
                 exceptionHandler.consume(output.throwable, scope)
+            }
+
+            is ComponentOutput.SingleStatus -> onStatusOutput(output)
+
+            else -> Unit
+        }
+    }
+
+    private fun onStatusOutput(output: ComponentOutput.SingleStatus) {
+        when (output) {
+            is ComponentOutput.SingleStatus.EditRequested -> {
+                if (stack.active.instance !is Child.Edit) childNavigation.pushNew(Config.Edit(output.status.id))
+            }
+
+            is ComponentOutput.SingleStatus.QuoteCalled -> {
+                openEditor(Config.Editor(quote = output.target))
+            }
+
+            is ComponentOutput.SingleStatus.QuotesRequested -> childNavigation.pushToFront(Config.Quotes(output.statusId))
+
+            is ComponentOutput.SingleStatus.ReplyCalled -> {
+                openEditor(Config.Editor(output.target))
             }
 
             is ComponentOutput.SingleStatus.AlternateTextClicked -> {
@@ -492,6 +536,12 @@ class RootComponentDefault internal constructor(
 
             is ComponentOutput.SingleStatus.HistoryRequested -> historyNavigation.activate(output.statusId)
 
+            is ComponentOutput.SingleStatus.AuthorRequested -> {
+                if (stack.active.instance !is Child.AccountProfile) {
+                    openProfile(output.accountId)
+                }
+            }
+
             is ComponentOutput.SingleStatus.ThreadRequested -> {
                 childNavigation.pushToFront(Config.Thread(output.statusId))
             }
@@ -500,7 +550,9 @@ class RootComponentDefault internal constructor(
                 childNavigation.pushToFront(Config.ViewHashTagTimeline(output.hashTag))
             }
 
-            else -> Unit
+            is ComponentOutput.SingleStatus.MentionClicked -> {
+                if (stack.active.instance !is Child.AccountProfile) openProfile(address = output.mention.removePrefix("@"))
+            }
         }
     }
 
@@ -523,10 +575,18 @@ class RootComponentDefault internal constructor(
         data class Quotes(val id: String) : Config
 
         @Serializable
-        data class Reactions(val id: String, val reblogs: Boolean) : Config
+        data class Reactions(
+            val id: String,
+            val reblogs: Boolean,
+            val section: ProfileSection? = null,
+            val depth: Int = 0,
+        ) : Config
 
         @Serializable
-        data class AccountProfile(val id: String) : Config
+        data class AccountProfile(val id: String, val address: String, val depth: Int) : Config
+
+        @Serializable
+        data class AccountTimeline(val id: String, val section: ProfileSection, val depth: Int) : Config
 
         @Serializable
         data class Scheduled(@Transient val initialStatus: ScheduledStatus? = null) : Config

@@ -17,6 +17,8 @@ internal class StatusListManager(
             when (timeline) {
                 is Timeline.Home -> api.homeTimeline(pagination)
 
+                is Timeline.Account -> api.accountStatuses(timeline.id, timeline.section, pagination)
+
                 is Timeline.Public -> api.publicTimeline(
                     pagination = pagination,
                     content = if (timeline.local) {

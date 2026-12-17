@@ -198,6 +198,20 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
     }
 
     @Test
+    fun retryRefreshIgnoresOldCursorAndRepeatedRetryAfterSuccess() = runTest {
+        store.init()
+        everySuspend { api.homeTimeline(firstPage) } throws IllegalStateException("Unavailable")
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        assertThat(store.state.failedRequest).isEqualTo(StatusListStore.Request.REFRESH)
+        assertThat(store.state.items).isEqualTo(items)
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(emptyList(), null)
+        repeat(2) { store.accept(StatusListStore.Intent.Retry) }
+        assertThat(store.state.failedRequest).isEqualTo(null)
+        assertThat(store.state.items.isEmpty()).isTrue()
+        verifySuspend(exactly(3)) { api.homeTimeline(firstPage) }
+    }
+
+    @Test
     fun `failed append preserves items and retries the same cursor`() = runTest {
         store.init()
         everySuspend { api.homeTimeline(nextPage) } throws IllegalStateException("Test")

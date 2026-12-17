@@ -57,6 +57,7 @@ internal fun StatusContent(
             onClick = { component.onStatusClick() },
         ),
         showExtendedInfo = model.extendedInfo,
+        onAuthorClick = component::onAuthorClick,
         onHistoryClick = component::onHistoryClick,
         onFavouriteClick = { component.onStatusAction(StatusAction.FAVOURITE) },
         onReblogClick = { component.onStatusAction(StatusAction.REBLOG) },

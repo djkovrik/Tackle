@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
@@ -39,12 +43,16 @@ import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.content.StatusLoadMoreIndicator
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.profile_no_posts
+import tackle.shared.compose.generated.resources.profile_posts_error
+import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.status_home_timeline_empty
 
 @Composable
@@ -56,6 +64,7 @@ internal fun StatusListContent(
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
     val lazyListState: LazyListState = rememberLazyListState()
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
+    val showRetry = model.failed && model.timeline is Timeline.Account
 
     LaunchedEffect(component, model.loadMoreKey, model.lastItemId) {
         if (model.loadMoreKey == null) return@LaunchedEffect
@@ -83,7 +92,7 @@ internal fun StatusListContent(
         },
     ) {
         AnimatedVisibility(
-            visible = model.emptyPlaceholderVisible,
+            visible = model.emptyPlaceholderVisible && !showRetry,
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
@@ -92,7 +101,9 @@ internal fun StatusListContent(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Text(
-                    text = stringResource(resource = Res.string.status_home_timeline_empty),
+                    text = stringResource(
+                        if (model.timeline is Timeline.Account) Res.string.profile_no_posts else Res.string.status_home_timeline_empty
+                    ),
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
@@ -120,6 +131,10 @@ internal fun StatusListContent(
                     )
                 }
 
+                if (showRetry && index == childItems.items.lastIndex) {
+                    PostsRetry(component::onRetry)
+                }
+
                 AnimatedVisibility(
                     visible = model.loadMoreProgressVisible,
                     enter = fadeIn() + slideInVertically { it },
@@ -128,6 +143,9 @@ internal fun StatusListContent(
                     StatusLoadMoreIndicator()
                 }
             }
+        }
+        if (showRetry && childItems.items.isEmpty()) {
+            PostsRetry(component::onRetry, Modifier.align(Alignment.Center))
         }
     }
 
@@ -138,6 +156,18 @@ internal fun StatusListContent(
         backwardPreloadCount = 1,
         itemIndexConverter = { it },
     )
+}
+
+@Composable
+private fun PostsRetry(retry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(Res.string.profile_posts_error))
+        TextButton(onClick = retry) { Text(stringResource(Res.string.common_retry)) }
+    }
 }
 
 @Preview

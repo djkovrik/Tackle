@@ -5,4 +5,5 @@ sealed class Timeline {
     data class Public(val local: Boolean) : Timeline()
     data class HashTag(val hashtag: String) : Timeline()
     data class List(val listId: String) : Timeline()
+    data class Account(val id: String, val section: ProfileSection) : Timeline()
 }

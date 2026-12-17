@@ -7,14 +7,23 @@ import com.mohamedrejeb.ksoup.html.parser.KsoupHtmlParser
 
 object StringUtils {
 
-    fun decodeHtml(html: String): String {
+    fun decodeHtml(html: String, mentions: Map<String, String> = emptyMap()): String {
+        var inMention = false
         val text = StringBuilder()
         val handler = KsoupHtmlHandler.Builder()
-            .onText { text.append(it) }
-            .onOpenTag { name, _, _ ->
+            .onText { if (!inMention) text.append(it) }
+            .onOpenTag { name, attributes, _ ->
+                if (name == "a" && "mention" in attributes["class"].orEmpty().split(' ')) {
+                    val acct = mentions[attributes["href"]]
+                    if (!acct.isNullOrBlank()) {
+                        text.append('@').append(acct)
+                        inMention = true
+                    }
+                }
                 if (name == LINE_BREAK || name == PARAGRAPH) text.append('\n')
             }
             .onCloseTag { name, _ ->
+                if (name == "a") inMention = false
                 if (name == PARAGRAPH) text.append('\n')
             }
             .build()

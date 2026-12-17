@@ -44,7 +44,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
 
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
-        everySuspend { translate(any(), any()) } returns Responses.translation.copy(language = "en")
+        everySuspend { translate(any(), any(), any()) } returns Responses.translation.copy(language = "en")
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
         everySuspend { vote(any(), any()) } returns Responses.poll.copy(voted = true)
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
@@ -66,8 +66,8 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     private var pendingTranslation: CompletableDeferred<Translation>? = null
     private val manager = StatusManager(
         api = object : StatusComponentGateways.Api by api {
-            override suspend fun translate(statusId: String, lang: String): Translation =
-                pendingTranslation?.await() ?: api.translate(statusId, lang)
+            override suspend fun translate(statusId: String, lang: String, mentions: Map<String, String>): Translation =
+                pendingTranslation?.await() ?: api.translate(statusId, lang, mentions)
         },
         tools = tools,
     )
@@ -111,7 +111,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         val poll = requireNotNull(testStatus.poll)
         val updated = poll.copy(options = poll.options.reversed())
         val translated = translatedPoll()
-        everySuspend { api.translate(any(), any()) } returns translated
+        everySuspend { api.translate(any(), any(), any()) } returns translated
         everySuspend { api.getPoll(poll.id) } returns updated
         store.init()
         store.accept(StatusStore.Intent.OnTranslateClicked)
@@ -241,13 +241,13 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnTranslateClicked)
         // then
         assertThat(store.state.translationDisplayed).isTrue()
-        verifySuspend(exactly(1)) { api.translate(any(), any()) }
+        verifySuspend(exactly(1)) { api.translate(any(), any(), any()) }
     }
 
     @Test
     fun `OnTranslateClicked should publish ErrorCaught label on failure`() = runTest {
         // given
-        everySuspend { api.translate(any(), any()) } throws IllegalStateException("Test")
+        everySuspend { api.translate(any(), any(), any()) } throws IllegalStateException("Test")
         store.init()
         // when
         store.accept(StatusStore.Intent.OnTranslateClicked)

@@ -6,6 +6,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.AccountPage
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.root.ReactionsComponent.Model
 import kotlinx.coroutines.CancellationException
@@ -18,13 +19,14 @@ internal class ReactionsComponentDefault(
     componentContext: ComponentContext,
     private val dispatchers: TackleDispatchers,
     reblogs: Boolean,
+    section: ProfileSection?,
     private val load: suspend (String?) -> AccountPage,
     private val openAccount: (String) -> Unit,
     private val close: () -> Unit,
     private val onError: (Throwable) -> Unit,
 ) : ReactionsComponent, ComponentContext by componentContext {
     private val scope = CoroutineScope(dispatchers.main)
-    private val state = MutableValue(Model(reblogs = reblogs))
+    private val state = MutableValue(Model(reblogs = reblogs, section = section))
     override val model: Value<Model> = state
     private var next: String? = null
     private val seenCursors = mutableSetOf<String>()

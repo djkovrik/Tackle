@@ -31,6 +31,7 @@ class SearchApiTest {
                 HTTP_UNAUTHORIZED to """{"error":"Unauthorized"}""",
                 HTTP_OK to page(0),
                 HTTP_OK to page(1),
+                HTTP_OK to page(0),
             )
         )
         val requests = ConcurrentLinkedQueue<String>()
@@ -55,6 +56,8 @@ class SearchApiTest {
             val second = api.search(next).accounts.single()
             val newer = api.search(query.copy(minId = second.id)).accounts.single()
 
+            val remote = api.search(SearchRequestBundle(query = "jo@remote.example", type = "accounts", resolve = true))
+            assertThat(remote.accounts.single().id).isEqualTo(second.id)
             assertThat(first.id).isEqualTo("109740005384377857")
             assertThat(second.id).isEqualTo("109360379831758566")
             assertThat(newer.id).isEqualTo(first.id)
@@ -65,6 +68,7 @@ class SearchApiTest {
                     "$prefix [limit=1, max_id=${first.id}, q=test, type=accounts]",
                     "$prefix [limit=1, max_id=${first.id}, q=test, type=accounts]",
                     "$prefix [limit=1, min_id=${second.id}, q=test, type=accounts]",
+                    "$prefix [q=jo@remote.example, resolve=true, type=accounts]",
                 )
             )
         } finally {

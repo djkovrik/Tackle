@@ -7,7 +7,14 @@ import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.main.model.StatusAction
 import com.sedsoftware.tackle.main.model.StatusContextAction
 
-interface StatusComponent {
+interface StatusLinks {
+    fun onAuthorClick()
+    fun onUrlClick(url: String)
+    fun onHashTagClick(hashTag: String)
+    fun onMentionClick(mention: String)
+}
+
+interface StatusComponent : StatusLinks {
 
     val model: Value<Model>
 
@@ -19,9 +26,6 @@ interface StatusComponent {
     fun onPollSelect(index: Int, multiselect: Boolean)
     fun onVoteClick()
     fun onRefreshPollClick()
-    fun onUrlClick(url: String)
-    fun onHashTagClick(hashTag: String)
-    fun onMentionClick(mention: String)
     fun onAlternateTextRequest(text: String)
     fun onAttachmentClick(attachment: MediaAttachment)
     fun onSensitiveContentToggle()
