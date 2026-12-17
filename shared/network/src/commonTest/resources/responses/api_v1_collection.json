@@ -1,0 +1,31 @@
+{
+  "collection": {
+    "id": "007",
+    "account_id": "003",
+    "name": "Artists",
+    "description": null,
+    "url": null,
+    "discoverable": true,
+    "sensitive": false,
+    "items": [
+      {"id": "014", "account_id": "008", "state": "pending"},
+      {"id": "015", "state": "revoked"},
+      {"id": "016", "account_id": null, "state": "rejected"}
+    ]
+  },
+  "accounts": [
+    {
+      "id": "003", "username": "owner", "acct": "owner", "display_name": "Owner", "note": "",
+      "avatar": "", "avatar_static": "", "header": "", "header_static": "",
+      "locked": false, "fields": [], "emojis": [], "bot": false,
+      "followers_count": 0, "following_count": 0, "statuses_count": 0
+    },
+    {
+      "id": "008", "username": "artist", "acct": "artist", "display_name": "Artist", "note": "",
+      "avatar": "", "avatar_static": "", "header": "", "header_static": "",
+      "locked": false, "fields": [], "emojis": [], "bot": false,
+      "followers_count": 0, "following_count": 0, "statuses_count": 0,
+      "feature_approval": {"current_user": "manual", "automatic": [], "manual": ["public"]}
+    }
+  ]
+}
