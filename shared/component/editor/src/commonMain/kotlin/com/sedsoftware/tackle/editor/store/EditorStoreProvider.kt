@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.editor.domain.EditorManager
 import com.sedsoftware.tackle.editor.extension.getNewPosition
 import com.sedsoftware.tackle.editor.extension.hasScheduledDate
@@ -39,6 +40,7 @@ internal class EditorStoreProvider(
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
     private val initialText: String = "",
+    private val preferences: UserPreferences = UserPreferences(),
     private val today: () -> LocalDateTime = { System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault()) },
 ) {
     private val todayDateTime: LocalDateTime by lazy {
@@ -51,6 +53,8 @@ internal class EditorStoreProvider(
             name = "EditorStore",
             initialState = State(
                 statusText = initialText,
+                sensitive = preferences.sensitive,
+                quoteApprovalPolicy = preferences.quoteApprovalPolicy?.takeIf { it in quotePolicies },
                 statusTextSelection = initialText.length to initialText.length,
             ),
             autoInit = autoInit,

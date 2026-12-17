@@ -12,6 +12,7 @@ import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.editor.EditorComponentGateways
 import com.sedsoftware.tackle.editor.Instances
 import com.sedsoftware.tackle.editor.Responses
@@ -80,6 +81,29 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun serverDefaultsOnlySeedANewDraft() = runTest {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = 7)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        val configured = EditorStoreProvider(
+            storeFactory = DefaultStoreFactory(),
+            manager = manager,
+            mainContext = Dispatchers.Unconfined,
+            ioContext = Dispatchers.Unconfined,
+            preferences = UserPreferences(sensitive = true, quoteApprovalPolicy = "nobody"),
+        ).create()
+        try {
+            configured.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+            assertThat(configured.state.sensitive).isTrue()
+            assertThat(configured.state.quoteApprovalPolicy).isEqualTo("nobody")
+            configured.accept(EditorStore.Intent.OnQuotePolicySelected(null))
+            configured.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+            assertThat(configured.state.quoteApprovalPolicy).isEqualTo(null)
+        } finally {
+            configured.dispose()
+        }
     }
 
     @Test

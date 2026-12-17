@@ -9,6 +9,7 @@ import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponentGateways
 import com.sedsoftware.tackle.editor.header.domain.EditorHeaderManager
@@ -19,6 +20,7 @@ import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -44,6 +46,43 @@ internal class EditorHeaderStoreTest : StoreTest<EditorHeaderStore.Intent, Edito
     }
 
     private val manager: EditorHeaderManager = EditorHeaderManager(settings, tools)
+
+    @Test
+    fun localeIsSavedBeforeTheNextSessionCanStart() = runTest {
+        val configured = EditorHeaderStoreProvider(
+            storeFactory = DefaultStoreFactory(),
+            manager = manager,
+            mainContext = Dispatchers.Unconfined,
+            ioContext = StandardTestDispatcher(testScheduler),
+        ).create()
+        try {
+            val locale = AppLocale("Russian", "ru")
+            configured.accept(EditorHeaderStore.Intent.OnLocaleSelected(locale))
+            assertThat(settings.lastSelectedName).isEqualTo("Russian")
+            assertThat(settings.lastSelectedCode).isEqualTo("ru")
+            assertThat(configured.state.selectedLocale).isEqualTo(locale)
+        } finally {
+            configured.dispose()
+        }
+    }
+
+    @Test
+    fun defaultAudienceDoesNotRestrictManualSelection() {
+        val preferences = UserPreferences(visibility = StatusVisibility.PRIVATE)
+        val configured = EditorHeaderStoreProvider(
+            storeFactory = DefaultStoreFactory(),
+            manager = EditorHeaderManager(settings, tools, preferences),
+            mainContext = Dispatchers.Unconfined,
+            ioContext = Dispatchers.Unconfined,
+        ).create()
+        try {
+            assertThat(configured.state.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+            configured.accept(EditorHeaderStore.Intent.OnVisibilityPickerSelected(StatusVisibility.PUBLIC))
+            assertThat(configured.state.statusVisibility).isEqualTo(StatusVisibility.PUBLIC)
+        } finally {
+            configured.dispose()
+        }
+    }
 
     @Test
     fun `store creation should fetch all required data`() = runTest {

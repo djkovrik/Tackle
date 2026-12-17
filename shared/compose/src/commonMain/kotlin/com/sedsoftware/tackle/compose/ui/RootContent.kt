@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.compose.ui
 
+import com.sedsoftware.tackle.compose.ui.preferences.PreferencesContent
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.compose.ui.quotes.QuotesContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -35,6 +37,7 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.sedsoftware.tackle.compose.core.exceptionToString
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
 import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextContent
 import com.sedsoftware.tackle.compose.ui.auth.AuthContent
@@ -63,6 +66,10 @@ fun RootContent(
     component: RootComponent,
     modifier: Modifier = Modifier,
 ) {
+    val stack by component.childStack.subscribeAsState()
+    val preferences = stack.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences }
+    val defaults = preferences?.model?.subscribeAsState()?.value
+    val reading = defaults?.takeIf { it.useServerPreferences }?.preferences ?: UserPreferences()
     val snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
     val alternateTextDialog: ChildSlot<*, AlternateTextComponent> by component.alternateTextDialog.subscribeAsState()
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -79,7 +86,7 @@ fun RootContent(
 
         Box(modifier = Modifier.fillMaxSize()) {
             SharedTransitionLayout {
-                CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                CompositionLocalProvider(LocalSharedTransitionScope provides this, LocalReadingPreferences provides reading) {
                     ChildStack(
                         stack = component.childStack,
                         animation = stackAnimation(
@@ -101,6 +108,7 @@ fun RootContent(
                                 is Child.Edit -> EditContent(child.component)
                                 is Child.Quotes -> QuotesContent(child.component)
                                 is Child.Reactions -> ReactionsContent(child.component)
+                                Child.Preferences -> preferences?.let { PreferencesContent(it, component::onBack) }
                                 is Child.Filters -> FiltersContent(child.component, component::onBack)
                                 is Child.Moderation -> ModerationContent(child.component, component::onBack)
                                 is Child.FeaturedTags -> FeaturedTagsContent(child.component)

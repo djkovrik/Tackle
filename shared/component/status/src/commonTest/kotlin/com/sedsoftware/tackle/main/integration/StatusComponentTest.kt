@@ -18,6 +18,7 @@ import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusMention
 import com.sedsoftware.tackle.domain.model.StatusQuote
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
@@ -521,13 +522,32 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
-    fun `onSensitiveContentToggle should toggle sensitive flag`() = runTest {
-        // given
-        assertThat(activeModel.hideSensitiveContent).isFalse()
-        // when
-        component.onSensitiveContentToggle()
-        // then
-        assertThat(activeModel.hideSensitiveContent).isTrue()
+    fun explicitChoicesOverrideReadingDefaultsForTheOriginalPostInABoost() {
+        val post = testStatus.copy(sensitive = true, spoilerText = "Spoilers")
+        val row = createRow(testStatus.copy(id = "boost", reblog = post))
+        val open = UserPreferences(expandMedia = "show_all", expandSpoilers = true)
+        val closed = UserPreferences(expandMedia = "hide_all")
+        assertThat(row.model.value.hideMedia(UserPreferences())).isTrue()
+        assertThat(row.model.value.hideMedia(open)).isFalse()
+        assertThat(row.model.value.expandPost(open)).isTrue()
+        assertThat(row.model.value.expandPost(closed)).isFalse()
+        row.onMediaHiddenChange(true)
+        row.onSpoilerExpandedChange(false)
+        assertThat(row.model.value.hideMedia(open)).isTrue()
+        assertThat(row.model.value.expandPost(open)).isFalse()
+        row.onMediaHiddenChange(false)
+        row.onSpoilerExpandedChange(true)
+        assertThat(row.model.value.hideMedia(closed)).isFalse()
+        assertThat(row.model.value.expandPost(closed)).isTrue()
+    }
+
+    @Test
+    fun hideAllAlsoCoversOrdinaryMedia() {
+        val preferences = UserPreferences(expandMedia = "hide_all")
+        assertThat(activeModel.hideMedia(UserPreferences())).isFalse()
+        assertThat(activeModel.hideMedia(preferences)).isTrue()
+        component.onMediaHiddenChange(false)
+        assertThat(activeModel.hideMedia(preferences)).isFalse()
     }
 
 

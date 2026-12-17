@@ -1,8 +1,11 @@
 package com.sedsoftware.tackle.editor.stubs
 
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.editor.EditorComponentGateways
 
-class EditorComponentSettingsStub : EditorComponentGateways.Settings {
+class EditorComponentSettingsStub(
+    override val preferences: UserPreferences = UserPreferences(),
+) : EditorComponentGateways.Settings {
     private var lastCachedTimestampStub: String = "2024-07-17"
     private var lastSelectedLanguageNameStub: String = "English"
     private var lastSelectedLanguageCodeStub: String = "en"

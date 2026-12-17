@@ -17,6 +17,7 @@ class ProfileTabComponentPreview(
     override fun onProfileClick() = Unit
     override fun onEndorsementsClick() = Unit
     override fun onFeaturedTagsClick() = Unit
+    override fun onPreferencesClick() = Unit
     override fun onFiltersClick() = Unit
     override fun onModerationClick() = Unit
     override fun onAddressSubmit(address: String): Boolean = true

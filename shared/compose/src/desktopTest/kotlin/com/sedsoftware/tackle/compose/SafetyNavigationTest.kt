@@ -4,6 +4,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +26,7 @@ import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Filter
@@ -44,6 +47,17 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 class SafetyNavigationTest {
+    @Test
+    fun preferencesSurviveClosingAndReopeningTheScreen() = withProfile {
+        onNodeWithText("App settings").performScrollTo().performClick()
+        onNodeWithText("Use server preferences").assertIsOn().performClick()
+        onNodeWithText("Clear image cache").performScrollTo().performClick()
+        onNodeWithText("Image cache cleared.").performScrollTo().assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithText("App settings").performScrollTo().performClick()
+        onNodeWithText("Use server preferences").assertIsOff()
+    }
+
     @Test
     fun signedInProfileOpensFiltersAndBlockedAccounts() = withProfile {
         onNodeWithText("Content filters").performScrollTo().performClick()
@@ -113,6 +127,8 @@ class SafetyNavigationTest {
         val settings = fake<TackleSettings>(
             "getDomainNormalized" to "https://example.org", "getDomainShort" to instance.domain,
             "getToken" to "test", "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
+            "getUseServerPreferences" to true, "getPreferences" to UserPreferences(),
+            "setUseServerPreferences" to Unit, "setPreferences" to Unit,
             "setOwnAvatar" to Unit, "setOwnUsername" to Unit, "setOwnId" to Unit,
         )
         val other = own.copy(id = "2", acct = "alex@example.org", header = "", headerStatic = "")
@@ -122,6 +138,7 @@ class SafetyNavigationTest {
             id = "42", account = other, filtered = listOf(FilterResult(warning, emptyList(), emptyList())),
         )
         val api = fake<AuthorizedApi>(
+            "getPreferences" to UserPreferences(expandSpoilers = true, expandMedia = "show_all"),
             "lookupAccount" to other,
             "getRelationships" to listOf(Relationship(other.id)),
             "getFamiliarFollowers" to emptyList<Any>(),
@@ -146,7 +163,7 @@ class SafetyNavigationTest {
         }
         return RootComponentDefault(
             DefaultComponentContext(lifecycle), DefaultStoreFactory(), publicApi, api, fake(), database, settings,
-            fake("getCurrentLocale" to AppLocale("English", "en")), dispatchers,
+            fake("getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit), dispatchers,
         )
     }
 

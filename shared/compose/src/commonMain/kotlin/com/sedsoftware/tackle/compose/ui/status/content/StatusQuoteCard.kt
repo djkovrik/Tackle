@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.StatusQuote
 import org.jetbrains.compose.resources.stringResource
@@ -54,14 +55,15 @@ internal fun StatusQuoteCard(quote: StatusQuote, onOpen: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                 )
+                val expanded = post.spoilerText.isEmpty() || LocalReadingPreferences.current.expandSpoilers
                 Text(
-                    text = post.spoilerText.ifEmpty { post.contentAsPlainText.ifBlank { openLabel } },
+                    text = if (expanded) post.contentAsPlainText.ifBlank { openLabel } else post.spoilerText,
                     style = MaterialTheme.typography.bodyMedium,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 4,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                if (post.quote != null && post.spoilerText.isEmpty()) {
+                if (post.quote != null && expanded) {
                     Text(
                         text = stringResource(Res.string.quote_nested),
                         style = MaterialTheme.typography.labelMedium,

@@ -1,7 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.status
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -26,12 +24,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,11 +38,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sedsoftware.tackle.compose.extension.alsoIf
 import com.sedsoftware.tackle.compose.extension.clickableOnce
 import com.sedsoftware.tackle.compose.extension.getIcon
 import com.sedsoftware.tackle.compose.extension.getSimplifiedDate
 import com.sedsoftware.tackle.compose.extension.getTitle
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.compose.widget.TackleStatusButton
 import com.sedsoftware.tackle.compose.widget.TackleWarningContainer
@@ -82,6 +75,7 @@ import tackle.shared.compose.generated.resources.status_share
 internal fun StatusContentWrapper(
     model: StatusComponent.Model,
     onAuthorClick: () -> Unit,
+    onSpoilerExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     showExtendedInfo: Boolean = false,
     contentColor: Color = MaterialTheme.colorScheme.onBackground,
@@ -95,9 +89,7 @@ internal fun StatusContentWrapper(
     content: @Composable () -> Unit = {},
 ) {
     val simplifiedDate: Pair<Int, StringResource> = remember { model.status.createdAtShort.getSimplifiedDate() }
-    var expanded by remember(model.status.id, model.status.spoilerText) { mutableStateOf(model.status.spoilerText.isEmpty()) }
-    val currentContent by rememberUpdatedState(content)
-    val content = remember { movableContentOf { currentContent() } }
+    val expanded = model.expandPost(LocalReadingPreferences.current)
 
     Column(
         modifier = modifier
@@ -312,7 +304,7 @@ internal fun StatusContentWrapper(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(color = MaterialTheme.colorScheme.secondaryContainer)
-                        .clickableOnce { expanded = !expanded }
+                        .clickableOnce { onSpoilerExpandedChange(!expanded) }
                         .padding(all = 8.dp)
                 ) {
                     Text(
@@ -332,17 +324,9 @@ internal fun StatusContentWrapper(
                     )
                 }
             }
-
-            Box(
-                modifier = Modifier
-                    .animateContentSize()
-                    .alsoIf(!expanded, Modifier.height(height = 0.dp))
-            ) {
-                content()
-            }
-        } else {
-            content()
         }
+
+        if (expanded) content()
 
         // Extended info footer
         if (showExtendedInfo) {

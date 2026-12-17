@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.auth.domain
 
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.auth.AuthComponentGateways
 import com.sedsoftware.tackle.auth.model.ObtainedCredentials
 import com.sedsoftware.tackle.domain.TackleException
@@ -49,6 +50,16 @@ internal class AuthFlowManager(
         settings.ownAvatar = response.avatarStatic
         settings.ownUsername = response.acct
         settings.ownId = response.id
+        // Use verified posting defaults until /preferences returns. Older instances expose these in source.
+        response.source?.let { source ->
+            val saved = settings.preferences
+            val visibility = StatusVisibility.entries.firstOrNull { it.name == source.privacy.name && it != StatusVisibility.UNKNOWN }
+            settings.preferences = saved.copy(
+                visibility = visibility ?: saved.visibility,
+                sensitive = if (visibility != null) source.sensitive else saved.sensitive,
+                language = source.language.ifBlank { saved.language },
+            )
+        }
 
         return@runCatching true
     }.onFailure {

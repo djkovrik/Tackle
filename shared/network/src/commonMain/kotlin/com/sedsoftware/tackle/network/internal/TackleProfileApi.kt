@@ -9,14 +9,17 @@ import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.ProfileField
 import com.sedsoftware.tackle.domain.model.ProfileImage
 import com.sedsoftware.tackle.domain.model.ProfileUpdate
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.network.mapper.AccountMapper
 import com.sedsoftware.tackle.network.mapper.EditableProfileMapper
+import com.sedsoftware.tackle.network.mapper.UserPreferencesMapper
 import com.sedsoftware.tackle.network.response.AccountResponse
 import com.sedsoftware.tackle.network.response.EditableProfileResponse
 import com.sedsoftware.tackle.network.response.EndorsementResponse
 import com.sedsoftware.tackle.network.response.FeaturedTagResponse
 import com.sedsoftware.tackle.network.response.ProfileLockResponse
 import com.sedsoftware.tackle.network.response.StatusTagResponse
+import com.sedsoftware.tackle.network.response.UserPreferencesResponse
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -41,6 +44,14 @@ internal abstract class TackleProfileApi(
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = AccountMapper::map,
+        )
+
+    override suspend fun getPreferences(): UserPreferences =
+        doRequest<UserPreferencesResponse, UserPreferences>(
+            requestUrl = "$instanceUrl/api/v1/preferences",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = UserPreferencesMapper::map,
         )
 
     override suspend fun getProfileLocked(mastodonApiVersion: Int?): Boolean =

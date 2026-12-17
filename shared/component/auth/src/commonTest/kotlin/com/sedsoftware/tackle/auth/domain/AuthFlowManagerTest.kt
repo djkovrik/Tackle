@@ -11,6 +11,10 @@ import com.sedsoftware.tackle.auth.model.ObtainedCredentials
 import com.sedsoftware.tackle.auth.stubs.AuthComponentSettingsStub
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.CredentialAccountSource
+import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.sedsoftware.tackle.domain.model.type.CredentialPrivacy
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
@@ -52,6 +56,19 @@ class AuthFlowManagerTest {
         settings.domainNormalized = Constants.DOMAIN
         settings.domainShort = "mastodon.social"
         settings.token = Constants.TOKEN
+    }
+
+    @Test
+    fun verifiedPostingDefaultsKeepReadingPreferencesForTheSameAccount() = runTest {
+        savedSession()
+        val cached = UserPreferences(expandMedia = "hide_all")
+        settings.preferences = cached
+        val source = CredentialAccountSource("", emptyList(), CredentialPrivacy.PRIVATE, true, "ru", 0)
+        everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails.copy(source = source)
+        manager.verifyCredentials().getOrThrow()
+        assertThat(settings.preferences).isEqualTo(
+            cached.copy(visibility = StatusVisibility.PRIVATE, language = "ru", sensitive = true)
+        )
     }
 
     private fun serverInfo(limit: Int): Instance = Responses.validInstanceDetails.copy(

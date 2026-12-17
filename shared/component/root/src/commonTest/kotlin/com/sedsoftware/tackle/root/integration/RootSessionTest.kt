@@ -13,7 +13,11 @@ import assertk.assertThat
 import assertk.assertions.hasClass
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.DefaultComponentContext
+import com.sedsoftware.tackle.domain.api.TackleDispatchers
+import kotlinx.coroutines.CompletableDeferred
+import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
@@ -23,6 +27,10 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.domain.api.TacklePlatformTools
+import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.sedsoftware.tackle.profile.preferences.integration.PreferencesComponentDefault
+import com.sedsoftware.tackle.root.gateway.PreferencesAdapter
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Relationship
@@ -78,9 +86,17 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 
 class RootSessionTest : ComponentTest<RootComponent>() {
+    @Test
+    fun openingEditorWaitsForPostingDefaults() = component.checkDelayedPreferences(authorized, mainOutput, settings)
+
+    @Test
+    fun cacheClearingKeepsSessionAndPreferencesAndRefreshHandlesUnauthorized() =
+        component.checkPreferences(settings, mainOutput, tools, authorized)
+
     private val settings = SessionSettings()
     private val authorized = mock<AuthorizedApi>()
     private val oauth = mock<OAuthApi>()
+    private val tools = mock<TacklePlatformTools>()
     private lateinit var authOutput: (ComponentOutput) -> Unit
     private lateinit var mainOutput: (ComponentOutput) -> Unit
     private lateinit var threadOutput: (ComponentOutput) -> Unit
@@ -93,6 +109,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         everySuspend { authorized.getRelationships(any()) } calls { (ids: List<String>) -> ids.map { Relationship(it) } }
         everySuspend { authorized.getFamiliarFollowers(any()) } returns emptyList()
         everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(emptyList(), null)
+        everySuspend { authorized.getPreferences() } returns UserPreferences(language = "fr")
         setUp()
         authOutput(ComponentOutput.Auth.AuthFlowCompleted)
     }
@@ -658,7 +675,17 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             EditComponentDefault(context, DefaultStoreFactory(), api, id, testDispatchers, output)
         },
         authComponent = { _, output -> authOutput = output; mock<AuthComponent>() },
-        mainComponent = { _, output -> mainOutput = output; mock<MainComponent>() },
+        mainComponent = { context, output ->
+            mainOutput = output
+            RootComponent.Child.Main(
+                mock<MainComponent>(),
+                PreferencesComponentDefault(
+                    context.childContext("preferences"), DefaultStoreFactory(), testDispatchers,
+                    PreferencesAdapter(settings, authorized, tools),
+                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                ),
+            )
+        },
         editorComponent = { _, reply, quote, output ->
             editorQuote = quote
             editorReply = reply
@@ -668,27 +695,11 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         mediaComponent = { _, _, _, _, _ -> error("Unexpected media") },
         scheduledComponent = { context, initial, back, output ->
             ScheduledComponentDefault(
-                componentContext = context,
-                storeFactory = DefaultStoreFactory(),
-                api = ScheduledComponentApi(authorized),
-                onBack = back,
-                output = output,
-                dispatchers = testDispatchers,
-                initialStatus = initial,
+                context, DefaultStoreFactory(), ScheduledComponentApi(authorized), back, output, testDispatchers, initial,
             )
         },
         timelineComponent = { context, timeline, back, output ->
-            StatusListComponentDefault(
-                componentContext = context,
-                storeFactory = DefaultStoreFactory(),
-                api = StatusComponentApi(authorized, mock()),
-                settings = mock<StatusComponentGateways.Settings> { every { ownUserId } returns settings.ownId },
-                tools = mock<StatusComponentGateways.Tools> { every { getCurrentLocale() } returns AppLocale("English", "en") },
-                dispatchers = testDispatchers,
-                output = output,
-                onBackClicked = back,
-                timeline = timeline,
-            )
+            testTimeline(context, authorized, settings, testDispatchers, timeline, back, output)
         },
         threadComponent = { context, id, back, output ->
             threadOutput = output
@@ -798,7 +809,7 @@ private fun RootComponent.assertSignedOut(settings: SessionSettings) {
     }
 }
 
-private class SessionSettings : TackleSettings {
+internal class SessionSettings : TackleSettings {
     override var domainNormalized = "https://example.org"
     override var domainShort = "example.org"
     override var clientId = "id"
@@ -810,6 +821,8 @@ private class SessionSettings : TackleSettings {
     override var emojiLastCachedTimestamp = "yesterday"
     override var lastSelectedLanguageName = "English"
     override var lastSelectedLanguageCode = "en"
+    override var preferences = UserPreferences()
+    override var useServerPreferences = true
 }
 
 private fun RootComponent.checkFilterChangesInvalidateHomeAndBackClosesDetailsBeforeLeaving(
@@ -895,4 +908,65 @@ private fun RootComponent.checkThreadMenuPreselectsTheReportedPostAndReturnsToTh
     assertThat(safety.model.value.relationship?.id).isEqualTo(id)
     onBack()
     assertThat(childStack.active.instance).isEqualTo(thread)
+}
+
+private fun RootComponent.checkPreferences(
+    settings: SessionSettings,
+    mainOutput: (ComponentOutput) -> Unit,
+    tools: TacklePlatformTools,
+    authorized: AuthorizedApi,
+) {
+    val main = childStack.active.instance as RootComponent.Child.Main
+    assertThat(settings.preferences.language).isEqualTo("fr")
+    mainOutput(ComponentOutput.ProfileTab.PreferencesRequested)
+    assertThat(childStack.active.instance).isEqualTo(RootComponent.Child.Preferences)
+    everySuspend { tools.clearImageCaches() } returns Unit
+    main.preferences.onUseServerPreferencesChange(false)
+    main.preferences.onClearCache()
+    verifySuspend(exactly(1)) { tools.clearImageCaches() }
+    assertThat(settings.token).isEqualTo("first")
+    assertThat(settings.preferences.language).isEqualTo("fr")
+    assertThat(settings.useServerPreferences).isEqualTo(false)
+    onBack()
+    assertThat(childStack.active.instance).isEqualTo(main)
+    everySuspend { authorized.getPreferences() } throws TackleException.RemoteServerException(null, 401, null)
+    main.preferences.onRefresh()
+    assertSignedOut(settings)
+}
+
+private fun testTimeline(
+    context: ComponentContext,
+    authorized: AuthorizedApi,
+    settings: SessionSettings,
+    dispatchers: TackleDispatchers,
+    timeline: Timeline,
+    back: () -> Unit,
+    output: (ComponentOutput) -> Unit,
+) = StatusListComponentDefault(
+    componentContext = context,
+    storeFactory = DefaultStoreFactory(),
+    api = StatusComponentApi(authorized, mock()),
+    settings = mock<StatusComponentGateways.Settings> { every { ownUserId } returns settings.ownId },
+    tools = mock<StatusComponentGateways.Tools> { every { getCurrentLocale() } returns AppLocale("English", "en") },
+    dispatchers = dispatchers,
+    output = output,
+    onBackClicked = back,
+    timeline = timeline,
+)
+
+private fun RootComponent.checkDelayedPreferences(
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+    settings: SessionSettings,
+) {
+    val main = childStack.active.instance as RootComponent.Child.Main
+    val pending = CompletableDeferred<UserPreferences>()
+    everySuspend { authorized.getPreferences() } calls { pending.await() }
+    main.preferences.onRefresh()
+    mainOutput(ComponentOutput.HomeTab.EditorRequested)
+    assertThat(childStack.active.instance).isEqualTo(main)
+    val defaults = UserPreferences(visibility = StatusVisibility.PRIVATE, language = "ru", sensitive = true)
+    pending.complete(defaults)
+    assertThat(childStack.active.instance).hasClass(RootComponent.Child.Editor::class)
+    assertThat(settings.preferences).isEqualTo(defaults)
 }

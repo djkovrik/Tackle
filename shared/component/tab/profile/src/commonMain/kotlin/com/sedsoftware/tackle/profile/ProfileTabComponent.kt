@@ -19,6 +19,7 @@ interface ProfileTabComponent {
     fun onProfileClick()
     fun onEndorsementsClick()
     fun onFeaturedTagsClick()
+    fun onPreferencesClick()
     fun onFiltersClick()
     fun onModerationClick()
     fun onAddressSubmit(address: String): Boolean

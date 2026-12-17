@@ -23,7 +23,7 @@ class StatusComponentPreview(
     val translation: Translation? = null,
     val translationInProgress: Boolean = false,
     val translationDisplayed: Boolean = false,
-    val hideSensitiveContent: Boolean = false,
+    val mediaHiddenOverride: Boolean? = null,
     val pollInProgress: Boolean = false,
 ) : StatusComponent {
 
@@ -40,7 +40,7 @@ class StatusComponentPreview(
                 translation = translation,
                 translationInProgress = translationInProgress,
                 translationDisplayed = translationDisplayed,
-                hideSensitiveContent = hideSensitiveContent,
+                mediaHiddenOverride = mediaHiddenOverride,
                 pollInProgress = pollInProgress,
             )
         )
@@ -60,5 +60,6 @@ class StatusComponentPreview(
     override fun onAlternateTextRequest(text: String) = Unit
     override fun onAttachmentClick(attachment: MediaAttachment) = Unit
     override fun onFilterToggle(action: FilterAction) = Unit
-    override fun onSensitiveContentToggle() = Unit
+    override fun onMediaHiddenChange(hidden: Boolean) = Unit
+    override fun onSpoilerExpandedChange(expanded: Boolean) = Unit
 }

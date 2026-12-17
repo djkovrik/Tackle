@@ -5,6 +5,7 @@ import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.main.model.StatusAction
 import com.sedsoftware.tackle.main.model.StatusContextAction
@@ -30,7 +31,8 @@ interface StatusComponent : StatusLinks {
     fun onRefreshPollClick()
     fun onAlternateTextRequest(text: String)
     fun onAttachmentClick(attachment: MediaAttachment)
-    fun onSensitiveContentToggle()
+    fun onMediaHiddenChange(hidden: Boolean)
+    fun onSpoilerExpandedChange(expanded: Boolean)
     fun onFilterToggle(action: FilterAction)
 
     data class Model(
@@ -44,11 +46,21 @@ interface StatusComponent : StatusLinks {
         val translation: Translation?,
         val translationInProgress: Boolean,
         val translationDisplayed: Boolean,
-        val hideSensitiveContent: Boolean,
+        val mediaHiddenOverride: Boolean? = null,
+        val spoilerExpandedOverride: Boolean? = null,
         val pollInProgress: Boolean = false,
         val filters: List<FilterResult> = status.filtered,
         val expandedFilters: Set<FilterAction> = emptySet(),
     ) {
+        fun hideMedia(preferences: UserPreferences): Boolean = mediaHiddenOverride ?: when (preferences.expandMedia) {
+            "show_all" -> false
+            "hide_all" -> true
+            else -> status.sensitive
+        }
+
+        fun expandPost(preferences: UserPreferences): Boolean =
+            status.spoilerText.isEmpty() || (spoilerExpandedOverride ?: preferences.expandSpoilers)
+
         val hidden = filters.any { it.filter.filterAction == FilterAction.HIDE }
         val postWarnings = filters.map { it.filter }
             .filter { it.filterAction == FilterAction.WARN || it.filterAction == FilterAction.UNKNOWN }

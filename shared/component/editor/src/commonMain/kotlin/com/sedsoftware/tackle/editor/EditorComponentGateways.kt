@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
 
 interface EditorComponentGateways {
@@ -46,6 +47,7 @@ interface EditorComponentGateways {
     }
 
     interface Settings {
+        val preferences: UserPreferences
         val ownAvatar: String
         val ownNickname: String
         val domainShort: String

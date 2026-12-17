@@ -23,13 +23,14 @@ internal class EditorHeaderStoreProvider(
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
     private val replyVisibility: StatusVisibility? = null,
+    private val allowDirect: Boolean = true,
 ) {
 
     @StoreCreate
     fun create(autoInit: Boolean = true): EditorHeaderStore =
         object : EditorHeaderStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
             name = "EditorHeaderStore",
-            initialState = State(statusVisibility = replyVisibility ?: StatusVisibility.PUBLIC),
+            initialState = State(statusVisibility = manager.initialVisibility(replyVisibility, allowDirect)),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {
                 dispatch(Action.FetchProfileData)
@@ -82,17 +83,12 @@ internal class EditorHeaderStoreProvider(
                 onIntent<Intent.OnLocalePickerRequested> { dispatch(Msg.LocaleDialogVisibilityChanged(it.show)) }
 
                 onIntent<Intent.OnLocaleSelected> {
-                    launch {
-                        unwrap(
-                            result = withContext(ioContext) { manager.saveSelectedLocale(it.language) },
-                            onSuccess = { locale: AppLocale ->
-                                dispatch(Msg.LocaleSelected(locale))
-                            },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
-                            }
-                        )
-                    }
+                    // Keep both account-scoped writes on the same main-thread turn as the selection.
+                    unwrap(
+                        result = manager.saveSelectedLocale(it.language),
+                        onSuccess = { locale -> dispatch(Msg.LocaleSelected(locale)) },
+                        onError = { throwable -> publish(Label.ErrorCaught(throwable)) },
+                    )
                 }
 
                 onIntent<Intent.OnVisibilityPickerRequested> { dispatch(Msg.StatusDialogVisibilityChanged(it.show)) }
@@ -115,7 +111,7 @@ internal class EditorHeaderStoreProvider(
 
                     is Msg.RecommendedLocaleLoaded -> copy(
                         recommendedLocale = msg.locale,
-                        selectedLocale = msg.locale,
+                        selectedLocale = if (selectedLocale.languageCode.isEmpty()) msg.locale else selectedLocale,
                     )
 
                     is Msg.LocaleSelected -> copy(

@@ -5,6 +5,8 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponentGateways
 import com.sedsoftware.tackle.editor.header.stubs.EditorHeaderSettingsStub
 import dev.mokkery.answering.returns
@@ -63,6 +65,25 @@ class EditorHeaderManagerTest {
         assertThat(result.isSuccess).isTrue()
         assertThat(result.getOrThrow().languageName).isEqualTo("ab")
         assertThat(result.getOrThrow().languageCode).isEqualTo("cd")
+    }
+
+    @Test
+    fun explicitLanguageOverridesServerThenDeviceDefault() {
+        val configured = EditorHeaderManager(settings, tools, UserPreferences(language = "ru"))
+        assertThat(configured.getRecommendedLocale().getOrThrow()).isEqualTo(AppLocale("Russian", "ru"))
+        val regional = EditorHeaderManager(settings, tools, UserPreferences(language = "pt-BR"))
+        assertThat(regional.getRecommendedLocale().getOrThrow().languageCode).isEqualTo("pt-BR")
+        configured.saveSelectedLocale(AppLocale("English", "en")).getOrThrow()
+        assertThat(configured.getRecommendedLocale().getOrThrow()).isEqualTo(AppLocale("English", "en"))
+    }
+
+    @Test
+    fun initialAudienceRespectsReplyAndQuoteLimits() {
+        val followers = EditorHeaderManager(settings, tools, UserPreferences(visibility = StatusVisibility.PRIVATE))
+        assertThat(followers.initialVisibility(StatusVisibility.PUBLIC, true)).isEqualTo(StatusVisibility.PRIVATE)
+        assertThat(followers.initialVisibility(StatusVisibility.DIRECT, true)).isEqualTo(StatusVisibility.DIRECT)
+        val direct = EditorHeaderManager(settings, tools, UserPreferences(visibility = StatusVisibility.DIRECT))
+        assertThat(direct.initialVisibility(null, false)).isEqualTo(StatusVisibility.PRIVATE)
     }
 
     @Test

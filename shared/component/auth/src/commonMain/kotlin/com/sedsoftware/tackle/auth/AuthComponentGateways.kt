@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.auth
 
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.Application
@@ -27,6 +28,7 @@ interface AuthComponentGateways {
         var ownAvatar: String
         var ownUsername: String
         var ownId: String
+        var preferences: UserPreferences
     }
 
     interface Tools {

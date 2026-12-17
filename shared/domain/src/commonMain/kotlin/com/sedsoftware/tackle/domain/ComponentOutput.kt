@@ -16,6 +16,7 @@ sealed class ComponentOutput {
     sealed class ProfileTab : ComponentOutput() {
         data object OwnProfileRequested : ProfileTab()
         data object EndorsementsRequested : ProfileTab()
+        data object PreferencesRequested : ProfileTab()
         data object FiltersRequested : ProfileTab()
         data object ModerationRequested : ProfileTab()
         data object FeaturedTagsRequested : ProfileTab()

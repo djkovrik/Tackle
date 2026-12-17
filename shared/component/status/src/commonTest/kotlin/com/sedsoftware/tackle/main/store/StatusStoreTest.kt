@@ -86,13 +86,13 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     @Test
     fun expandingPostAndMediaDoesNotToggleSensitiveContent() = runTest {
         store.init()
-        store.accept(StatusStore.Intent.OnSensitiveContentToggled)
+        store.accept(StatusStore.Intent.SetMediaHidden(true))
         store.accept(StatusStore.Intent.ToggleFilter(FilterAction.WARN))
         store.accept(StatusStore.Intent.ToggleFilter(FilterAction.BLUR))
         assertThat(store.state.expandedFilters).isEqualTo(setOf(FilterAction.WARN, FilterAction.BLUR))
         store.accept(StatusStore.Intent.ToggleFilter(FilterAction.WARN))
         assertThat(store.state.expandedFilters).isEqualTo(setOf(FilterAction.BLUR))
-        assertThat(store.state.hideSensitiveContent).isTrue()
+        assertThat(store.state.mediaHiddenOverride).isEqualTo(true)
     }
 
     @Test
@@ -509,15 +509,14 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     }
 
     @Test
-    fun `OnSensitiveContentToggled should toggle sensitive flag`() = runTest {
-        // given
-        // when
+    fun readingChoicesAreIndependentAndUnsetUntilRequested() = runTest {
         store.init()
-        // then
-        assertThat(store.state.hideSensitiveContent).isFalse()
-        // when
-        store.accept(StatusStore.Intent.OnSensitiveContentToggled)
-        assertThat(store.state.hideSensitiveContent).isTrue()
+        assertThat(store.state.mediaHiddenOverride).isNull()
+        assertThat(store.state.spoilerExpandedOverride).isNull()
+        store.accept(StatusStore.Intent.SetMediaHidden(false))
+        store.accept(StatusStore.Intent.SetSpoilerExpanded(true))
+        assertThat(store.state.mediaHiddenOverride).isEqualTo(false)
+        assertThat(store.state.spoilerExpandedOverride).isEqualTo(true)
     }
 
 

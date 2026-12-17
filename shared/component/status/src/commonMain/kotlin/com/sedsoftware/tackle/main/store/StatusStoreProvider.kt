@@ -38,7 +38,6 @@ internal class StatusStoreProvider(
                 baseStatus = status,
                 extendedInfo = extendedInfo,
                 isOwn = isOwn,
-                hideSensitiveContent = (status.reblog ?: status).sensitive,
             ),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {
@@ -286,8 +285,12 @@ internal class StatusStoreProvider(
                     dispatch(Msg.FilterToggled(it.action))
                 }
 
-                onIntent<Intent.OnSensitiveContentToggled> {
-                    dispatch(Msg.SensitiveContentToggled)
+                onIntent<Intent.SetMediaHidden> {
+                    dispatch(Msg.MediaHiddenChanged(it.hidden))
+                }
+
+                onIntent<Intent.SetSpoilerExpanded> {
+                    dispatch(Msg.SpoilerExpandedChanged(it.expanded))
                 }
             },
             reducer = { msg ->
@@ -390,9 +393,8 @@ internal class StatusStoreProvider(
                         expandedFilters = if (msg.action in expandedFilters) expandedFilters - msg.action else expandedFilters + msg.action,
                     )
 
-                    is Msg.SensitiveContentToggled -> copy(
-                        hideSensitiveContent = !hideSensitiveContent,
-                    )
+                    is Msg.MediaHiddenChanged -> copy(mediaHiddenOverride = msg.hidden)
+                    is Msg.SpoilerExpandedChanged -> copy(spoilerExpandedOverride = msg.expanded)
                 }
             }
         ) {}
@@ -435,7 +437,8 @@ internal class StatusStoreProvider(
         data object PollFailed : Msg
         data class PollUpdated(val updatedPoll: Poll, val choicesChanged: Boolean) : Msg
         data class FilterToggled(val action: FilterAction) : Msg
-        data object SensitiveContentToggled : Msg
+        data class MediaHiddenChanged(val hidden: Boolean) : Msg
+        data class SpoilerExpandedChanged(val expanded: Boolean) : Msg
     }
 
     private val CoroutineExecutorScope<State, Msg, Action, Label>.targetStatus: Status

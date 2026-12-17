@@ -54,6 +54,7 @@ import tackle.shared.compose.generated.resources.profile_approval_enable_error
 import tackle.shared.compose.generated.resources.filters_title
 import tackle.shared.compose.generated.resources.main_tab_profile
 import tackle.shared.compose.generated.resources.moderation_title
+import tackle.shared.compose.generated.resources.preferences_title
 import tackle.shared.compose.generated.resources.profile_logout
 import tackle.shared.compose.generated.resources.profile_logout_details
 import tackle.shared.compose.generated.resources.profile_logout_title
@@ -95,7 +96,7 @@ internal fun ProfileContent(
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(if (confirming) 16.dp else 10.dp, Alignment.CenterVertically),
     ) {
         Icon(
             painter = painterResource(Res.drawable.tab_profile),
@@ -146,6 +147,9 @@ internal fun ProfileContent(
             }
             OutlinedButton(onClick = component::onModerationClick, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
                 Text(stringResource(Res.string.moderation_title), textAlign = TextAlign.Center)
+            }
+            OutlinedButton(onClick = component::onPreferencesClick, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+                Text(stringResource(Res.string.preferences_title), textAlign = TextAlign.Center)
             }
             FollowApproval(component)
             ProfileLookup(component)

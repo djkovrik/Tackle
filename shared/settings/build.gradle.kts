@@ -9,6 +9,7 @@ kotlin {
             dependencies {
                 implementation(project(":shared:domain"))
 
+                implementation(libs.lib.okio)
                 implementation(libs.lib.settings.core)
                 implementation(libs.lib.settings.test)
             }
