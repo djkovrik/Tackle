@@ -26,6 +26,7 @@ internal class AccountProfileComponentDefault(
     private val relationships: RelationshipManager,
     private val openAccount: (String) -> Unit,
     private val openSection: (String, ProfileSection) -> Unit,
+    private val onLists: (Account, Boolean) -> Unit = { _, _ -> },
     private val onSafety: (Account) -> Unit,
     private val load: suspend () -> Account,
     private val close: () -> Unit,
@@ -51,6 +52,11 @@ internal class AccountProfileComponentDefault(
     }
 
     override fun onBack() = close()
+
+    override fun onListsClick() {
+        val current = state.value
+        if (current.canOpenLists) current.account?.let { onLists(it, current.relationship?.following == true) }
+    }
 
     override fun onSafetyClick() {
         val current = state.value

@@ -351,4 +351,5 @@
     <string name="social_familiar">Followed by people you follow</string>
     <string name="social_familiar_error">Couldn’t load familiar followers</string>
     <string name="social_load_error">Couldn’t load follow details</string>
+    <string name="list_timeline_empty">No posts in this list yet.</string>
 </resources>

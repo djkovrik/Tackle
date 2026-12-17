@@ -127,7 +127,7 @@ internal class StatusListStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
-                    Msg.Reset -> State(timeline = timeline, pageRevision = pageRevision)
+                    Msg.Reset -> State(timeline = timeline, pageRevision = pageRevision, failedPosition = failedPosition)
 
                     is Msg.TimelinePageLoadingStarted -> copy(
                         failedRequest = null,

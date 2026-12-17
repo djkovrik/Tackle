@@ -11,9 +11,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
@@ -33,6 +35,8 @@ import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
+import com.sedsoftware.tackle.domain.model.MastodonList
+import com.sedsoftware.tackle.domain.model.type.ListRepliesPolicy
 import com.sedsoftware.tackle.domain.model.Marker
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.Relationship
@@ -126,6 +130,47 @@ class SafetyNavigationTest {
     }
 
     @Test
+    fun listsOpenMembersAndAnEmptyTimelineFromHome() = withSession {
+        onNodeWithContentDescription("Lists").performClick()
+        onNodeWithText("Members").performClick()
+        onNodeWithContentDescription("Remove @alex@example.org").performClick()
+        onNodeWithText("No members yet").assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithText("Friends").performClick()
+        onNodeWithText("No posts in this list yet.").assertIsDisplayed()
+        onNodeWithText("Friends").assertIsDisplayed()
+    }
+
+    @Test
+    fun listEditorCreatesRenamesAndConfirmsDeletion() = withSession {
+        onNodeWithContentDescription("Lists").performClick()
+        onNodeWithText("New list").performClick()
+        onNodeWithText("List name").performTextInput("Nature")
+        onNodeWithText("No replies").performScrollTo().performClick()
+        onNodeWithText("Hide members’ posts from Home").performScrollTo().performClick()
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithContentDescription("Edit Nature").performScrollTo().performClick()
+        onNode(hasSetTextAction()).performTextReplacement("Birds")
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithContentDescription("Edit Birds").performScrollTo().performClick()
+        onNodeWithText("Delete list").performScrollTo().performClick()
+        onNodeWithText("Delete").performClick()
+        onNodeWithText("Birds").assertDoesNotExist()
+        onNodeWithText("Friends").assertIsDisplayed()
+    }
+
+    @Test
+    fun followedProfileCanJoinAndLeaveAList() = withProfile {
+        onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
+        onNodeWithText("Find profile").performScrollTo().performClick()
+        onNodeWithText("Lists").performScrollTo().performClick()
+        val membership = onNodeWithContentDescription("Membership in Friends")
+        membership.assertIsOff().performClick()
+        membership.assertIsOn().performClick()
+        membership.assertIsOff()
+    }
+
+    @Test
     fun openPublicTimelinesFromMain() = withSession {
         onNodeWithContentDescription("Publications").performClick()
         for (tab in listOf("All", "Local", "Remote")) {
@@ -209,10 +254,22 @@ class SafetyNavigationTest {
         val rows = if (writes == null) listOf(post) else ids.map { id ->
             post.copy(id = id.toString(), account = other.copy(displayName = "Author $id"), filtered = emptyList())
         }
+        val friends = MastodonList("7", "Friends", ListRepliesPolicy.LIST, false)
+        val nature = MastodonList("8", "Nature", ListRepliesPolicy.NONE, true)
         val api = fake<AuthorizedApi>(
+            "getLists" to listOf(friends),
+            "getList" to friends,
+            "getAccountLists" to emptyList<Any>(),
+            "getListAccounts" to AccountPage(listOf(other), null),
+            "addListAccounts" to Unit,
+            "removeListAccounts" to Unit,
+            "getListTimeline" to StatusPage(emptyList(), null),
+            "createList" to nature,
+            "updateList" to nature.copy(title = "Birds"),
+            "deleteList" to Unit,
             "getPreferences" to UserPreferences(expandSpoilers = true, expandMedia = "show_all"),
             "lookupAccount" to other,
-            "getRelationships" to listOf(Relationship(other.id)),
+            "getRelationships" to listOf(Relationship(other.id, following = true)),
             "getFamiliarFollowers" to emptyList<Any>(),
             "getSafetyRelationship" to flags,
             "muteAccount" to flags.copy(muting = true, mutingNotifications = true),

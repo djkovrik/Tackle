@@ -56,11 +56,21 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.home_bookmarks_empty
 import tackle.shared.compose.generated.resources.home_favourites_empty
+import tackle.shared.compose.generated.resources.list_timeline_empty
 import tackle.shared.compose.generated.resources.publications_empty
 import tackle.shared.compose.generated.resources.profile_no_posts
 import tackle.shared.compose.generated.resources.profile_posts_error
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.status_home_timeline_empty
+
+private fun Timeline.emptyMessage() = when (this) {
+    is Timeline.Account -> Res.string.profile_no_posts
+    is Timeline.List -> Res.string.list_timeline_empty
+    Timeline.Bookmarks -> Res.string.home_bookmarks_empty
+    Timeline.Favourites -> Res.string.home_favourites_empty
+    is Timeline.Public -> Res.string.publications_empty
+    else -> Res.string.status_home_timeline_empty
+}
 
 private const val POSITION_SETTLE_MS = 500L
 
@@ -138,15 +148,7 @@ internal fun StatusListContent(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Text(
-                    text = stringResource(
-                        when (model.timeline) {
-                            is Timeline.Account -> Res.string.profile_no_posts
-                            Timeline.Bookmarks -> Res.string.home_bookmarks_empty
-                            Timeline.Favourites -> Res.string.home_favourites_empty
-                            is Timeline.Public -> Res.string.publications_empty
-                            else -> Res.string.status_home_timeline_empty
-                        }
-                    ),
+                    text = stringResource(model.timeline.emptyMessage()),
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,

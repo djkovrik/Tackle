@@ -43,6 +43,10 @@ class HomeTabComponentDefault(
         output(ComponentOutput.HomeTab.FavouritesRequested)
     }
 
+    override fun onListsClick() {
+        output(ComponentOutput.HomeTab.ListsRequested)
+    }
+
     override fun onBookmarksClick() {
         output(ComponentOutput.HomeTab.BookmarksRequested)
     }

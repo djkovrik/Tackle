@@ -1,0 +1,20 @@
+package com.sedsoftware.tackle.root.integration
+
+import com.arkivanov.decompose.value.MutableValue
+import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.model.params.ParamsList
+import com.sedsoftware.tackle.root.ListsComponent
+
+class ListsComponentPreview(model: ListsComponent.Model) : ListsComponent {
+    override val model: Value<ListsComponent.Model> = MutableValue(model)
+    override fun onBack() = Unit
+    override fun onInvalidate() = Unit
+    override fun onRetry() = Unit
+    override fun onSave(id: String?, params: ParamsList) = Unit
+    override fun onDelete(id: String) = Unit
+    override fun onOpen(id: String) = Unit
+    override fun onMembers(id: String) = Unit
+    override fun onLoadMore() = Unit
+    override fun onRemoveMember(accountId: String) = Unit
+    override fun onSetMembership(id: String, member: Boolean) = Unit
+}

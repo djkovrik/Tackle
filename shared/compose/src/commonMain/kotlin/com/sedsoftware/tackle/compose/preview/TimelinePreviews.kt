@@ -194,3 +194,18 @@ private fun PreviewProfileMedia() = ScreenPreview {
 private fun PreviewProfilePinned() = ScreenPreview {
     StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Account("1", ProfileSection.PINNED), failed = true))
 }
+
+@Preview
+@Composable
+private fun PreviewListTimeline() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.List("7")), title = "Photography")
+}
+
+@Preview
+@Composable
+private fun PreviewListTimelineEmpty() = ScreenPreview {
+    StatusWrappedListContent(
+        StatusListComponentPreview(timeline = Timeline.List("7"), emptyPlaceholderVisible = true),
+        title = "Photography",
+    )
+}
