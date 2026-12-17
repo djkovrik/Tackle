@@ -65,7 +65,7 @@ import kotlinx.serialization.SerializationException
 internal class TackleAuthorizedApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
-) : TackleSocialApi(domainProvider, tokenProvider) {
+) : TackleListsApi(domainProvider, tokenProvider) {
 
     override suspend fun sendFile(
         file: PlatformFileWrapper,
@@ -348,6 +348,9 @@ internal class TackleAuthorizedApi(
 
     override suspend fun accountConnections(id: String, followers: Boolean, maxId: String?): AccountPage =
         getAccountPage(maxId, "accounts", id, if (followers) "followers" else "following")
+
+    override suspend fun getListAccounts(id: String, maxId: String?): AccountPage =
+        getAccountPage(maxId, "lists", id, "accounts")
 
     override suspend fun getFollowRequests(maxId: String?): AccountPage =
         getAccountPage(maxId, "follow_requests")
