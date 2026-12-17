@@ -16,37 +16,26 @@ import com.sedsoftware.tackle.network.response.ApplicationResponse
 import com.sedsoftware.tackle.network.response.CustomEmojiResponse
 import com.sedsoftware.tackle.network.response.InstanceResponse
 import com.sedsoftware.tackle.network.response.TokenResponse
-import com.sedsoftware.tackle.utils.extension.orZero
 import com.sedsoftware.tackle.utils.extension.roundToDecimals
-import io.github.aakira.napier.DebugAntilog
-import io.github.aakira.napier.Napier
 import io.ktor.client.plugins.onDownload
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
-import io.ktor.http.contentLength
 import io.ktor.http.contentType
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration.Companion.minutes
 
 internal class TackleUnauthorizedApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
 ) : BaseApi(domainProvider = domainProvider, tokenProvider = tokenProvider), UnauthorizedApi {
-
-    init {
-        Napier.base(DebugAntilog())
-    }
 
     override suspend fun getServerInfo(url: String): Instance =
         doRequest<InstanceResponse, Instance>(
@@ -103,53 +92,45 @@ internal class TackleUnauthorizedApi(
             responseMapper = CustomEmojiMapper::map,
         )
 
-    override suspend fun downloadFile(url: String, onDone: suspend (ByteArray) -> Unit): Flow<Float> {
-        val fileName = url.substringAfterLast("/")
-        return callbackFlow {
-            httpClient.prepareGet(
-                urlString = url,
-                block = {
-                    val timeout = 10.minutes.inWholeMilliseconds
-                    timeout {
-                        requestTimeoutMillis = timeout
-                        connectTimeoutMillis = timeout
-                        socketTimeoutMillis = timeout
-                    }
-
-                    onDownload { bytesReceived: Long, contentLength: Long? ->
-                        if (contentLength != null) {
-                            val received = bytesReceived.toFloat()
-                            val length = contentLength.toFloat()
-                            val progress = (received / length).roundToDecimals(2)
-                            Napier.d(tag = "network_debug", message = "${fileName}: got $received bytes from $length, progress $progress")
-                            trySendBlocking(progress)
-                        }
-                    }
-                },
-            ).execute { response: HttpResponse ->
-                response.ensureSuccess()
-
-                val byteReadChannel: ByteReadChannel = response.bodyAsChannel()
-                val contentLength = response.contentLength()?.toInt().orZero()
-                if (contentLength == 0) {
-                    cancel()
-                    throw TackleException.DownloadableFileEmpty
+    override suspend fun downloadFile(url: String, write: suspend (Flow<ByteArray>) -> Unit): Flow<Float> =
+        channelFlow {
+            httpClient.prepareGet(url) {
+                val timeout = 10.minutes.inWholeMilliseconds
+                timeout {
+                    requestTimeoutMillis = timeout
+                    connectTimeoutMillis = timeout
+                    socketTimeoutMillis = timeout
                 }
-
-                val result = ByteArray(contentLength)
-                var offset = 0
-
-                do {
-                    val currentRead = byteReadChannel.readAvailable(result, offset)
-                    Napier.d(tag = "network_debug", message = "${fileName}: read $currentRead bytes from total $contentLength")
-                    offset += currentRead
-                } while (currentRead > 0)
-
-                onDone.invoke(result)
-                channel.close()
+                onDownload { received, length ->
+                    if (length != null && length > 0L) {
+                        val progress = (received.toFloat() / length).roundToDecimals(2)
+                        if (progress < 1f) trySend(progress)
+                    }
+                }
+            }.execute { response ->
+                response.ensureSuccess()
+                val source = response.bodyAsChannel()
+                val first = source.nextChunk() ?: throw TackleException.DownloadableFileEmpty
+                write(flow {
+                    emit(first)
+                    while (true) emit(source.nextChunk() ?: break)
+                })
+                send(1f)
             }
-
-            awaitClose {}
         }
+
+    private suspend fun ByteReadChannel.nextChunk(): ByteArray? {
+        val bytes = ByteArray(CHUNK_SIZE)
+        val count = readAvailable(bytes)
+        closedCause?.let { throw it }
+        return when {
+            count < 0 -> null
+            count == bytes.size -> bytes
+            else -> bytes.copyOf(count)
+        }
+    }
+
+    private companion object {
+        const val CHUNK_SIZE = 64 * 1024
     }
 }

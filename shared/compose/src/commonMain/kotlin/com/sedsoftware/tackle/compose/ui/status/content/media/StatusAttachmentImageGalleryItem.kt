@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.brys.compose.blurhash.BlurHashImage
 import com.sedsoftware.tackle.compose.extension.clickableOnce
+import com.sedsoftware.tackle.compose.extension.displayRatio
 import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -37,12 +38,10 @@ internal fun StatusAttachmentImageGalleryItem(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val galleryItemParams: TackleImageParams = remember {
+    val galleryItemParams: TackleImageParams = remember(galleryItem) {
         TackleImageParams(
             blurhash = galleryItem.blurhash,
-            ratio = galleryItem.meta?.small?.aspect
-                ?: galleryItem.meta?.original?.aspect
-                ?: 1f,
+            ratio = galleryItem.displayRatio,
         )
     }
 
@@ -63,9 +62,9 @@ internal fun StatusAttachmentImageGalleryItem(
         Crossfade(targetState = !sensitive) { showImage: Boolean ->
             if (showImage) {
                 TackleImage(
-                    imageUrl = galleryItem.url,
+                    imageUrl = galleryItem.previewUrl.ifBlank { galleryItem.url },
                     imageParams = galleryItemParams,
-                    contentDescription = null,
+                    contentDescription = galleryItem.description,
                     showProgress = true,
                     progressSize = 24.dp,
                     modifier = Modifier

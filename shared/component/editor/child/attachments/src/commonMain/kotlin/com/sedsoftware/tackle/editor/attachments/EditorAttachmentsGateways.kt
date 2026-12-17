@@ -11,6 +11,9 @@ interface EditorAttachmentsGateways {
             thumbnail: PlatformFileWrapper? = null,
             description: String? = null,
             focus: String? = null,
+            onAccepted: (String) -> Unit = {},
         ): MediaAttachment
+
+        suspend fun deleteFile(id: String)
     }
 }

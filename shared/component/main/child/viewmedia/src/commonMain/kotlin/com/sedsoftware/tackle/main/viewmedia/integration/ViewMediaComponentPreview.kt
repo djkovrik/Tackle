@@ -10,12 +10,13 @@ import io.github.vinceglb.filekit.PlatformFile
 class ViewMediaComponentPreview(
     attachment: MediaAttachment,
     progress: Float,
+    downloading: Boolean = progress > 0f && progress < 1f,
 ) : ViewMediaComponent {
     override val model: Value<Model> = MutableValue(
         Model(
             attachments = listOf(attachment),
             selectedIndex = 0,
-            downloadInProgress = listOf(progress > 0f && progress < 1f),
+            downloadInProgress = listOf(downloading),
             downloadProgress = listOf(progress),
             downloadCompleted = listOf(progress == 1f),
         )

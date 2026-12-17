@@ -14,6 +14,7 @@ interface EditorAttachmentsComponent {
     fun onFilesSelect(files: List<PlatformFile>)
     fun onWrappedFilesSelect(files: List<PlatformFileWrapper>)
     fun onFileDelete(id: String)
+    fun setSubmissionActive(active: Boolean)
     fun onFileRetry(id: String)
     fun onFileEdit(attachment: MediaAttachment)
     fun changeComponentAvailability(available: Boolean)

@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.editor.attachments.store.EditorAttachmentsStore.St
 internal interface EditorAttachmentsStore : Store<Intent, State, Label> {
 
     sealed interface Intent {
+        data class SetSubmissionActive(val active: Boolean) : Intent
         data class OnFilesSelected(val files: List<PlatformFileWrapper>) : Intent
         data class OnFileDeleted(val id: String) : Intent
         data class OnFileRetryClicked(val id: String) : Intent

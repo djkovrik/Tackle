@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.network.internal
 
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountPage
@@ -43,6 +44,7 @@ import com.sedsoftware.tackle.network.response.StatusResponse
 import com.sedsoftware.tackle.network.response.StatusSourceResponse
 import com.sedsoftware.tackle.network.response.TranslationResponse
 import com.sedsoftware.tackle.utils.DateTimeUtils
+import io.ktor.client.call.body
 import io.ktor.client.plugins.onUpload
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -52,10 +54,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
+import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import kotlinx.serialization.SerializationException
 
 internal class TackleAuthorizedApi(
     domainProvider: () -> String,
@@ -76,12 +81,22 @@ internal class TackleAuthorizedApi(
         thumbnail: PlatformFileWrapper?,
         description: String?,
         focus: String?,
+        onAccepted: (String) -> Unit,
     ): MediaAttachment =
-        doRequest<MediaAttachmentResponse, MediaAttachment>(
+        executeRequest(
             requestUrl = "$instanceUrl/api/v2/media",
             requestMethod = HttpMethod.Post,
             authenticated = true,
-            responseMapper = MediaAttachmentMapper::map,
+            responseMapper = { response ->
+                val media = json.decodeFromString<MediaAttachmentResponse>(response.body())
+                if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.Accepted) {
+                    throw SerializationException("Unexpected upload status: ${response.status}")
+                }
+                if (media.id.isBlank()) throw SerializationException("Missing upload ID")
+                onAccepted(media.id)
+                onUpload(1f)
+                if (response.status == HttpStatusCode.Accepted) awaitProcessing(media.id) else media.readyAttachment()
+            },
         ) {
             val fileData = file.readBytes.invoke()
             val thumbnailData = thumbnail?.readBytes?.invoke()
@@ -108,29 +123,52 @@ internal class TackleAuthorizedApi(
             )
 
             var currentProgress = 0f
-            var realProgress = 0f
 
             onUpload { sendTotal: Long, contentLength: Long? ->
-                realProgress = sendTotal.toFloat() / (contentLength?.toFloat() ?: 1f)
-                if (sendTotal == contentLength || realProgress >= currentProgress + PROGRESS_STEP) {
-                    currentProgress += PROGRESS_STEP
-                    if (currentProgress > 1f) currentProgress = 1f
+                if (contentLength == null || contentLength <= 0L) return@onUpload
+                val realProgress = sendTotal.toFloat() / contentLength
+                if (realProgress < 1f && realProgress >= currentProgress + PROGRESS_STEP) {
+                    currentProgress = realProgress
                     onUpload.invoke(currentProgress)
                 }
             }
         }
 
+    private suspend fun awaitProcessing(id: String): MediaAttachment {
+        repeat(MEDIA_POLL_ATTEMPTS) {
+            delay(MEDIA_POLL_INTERVAL_MS)
+            getProcessedFile(id)?.let { return it }
+        }
+        throw TackleException.FileNotAvailable
+    }
+
     override suspend fun getFile(id: String): MediaAttachment =
-        doRequest<MediaAttachmentResponse, MediaAttachment>(
+        getProcessedFile(id) ?: throw TackleException.FileNotAvailable
+
+    private suspend fun getProcessedFile(id: String): MediaAttachment? =
+        executeRequest(
             requestUrl = "$instanceUrl/api/v1/media",
             requestMethod = HttpMethod.Get,
             authenticated = true,
-            responseMapper = MediaAttachmentMapper::map,
+            responseMapper = { response ->
+                when (response.status) {
+                    HttpStatusCode.OK -> json.decodeFromString<MediaAttachmentResponse>(response.body()).readyAttachment(id)
+                    HttpStatusCode.PartialContent -> null
+                    else -> throw SerializationException("Unexpected media status: ${response.status}")
+                }
+            },
         ) {
             url {
                 appendPathSegments(id)
             }
         }
+
+    private fun MediaAttachmentResponse.readyAttachment(expectedId: String = id): MediaAttachment {
+        if (id.isBlank() || id != expectedId || url.isBlank()) {
+            throw SerializationException("Invalid processed media attachment")
+        }
+        return MediaAttachmentMapper.map(this)
+    }
 
     override suspend fun updateFile(id: String, thumbnail: PlatformFileWrapper?, description: String?, focus: String?): MediaAttachment =
         doRequest<MediaAttachmentResponse, MediaAttachment>(
@@ -160,6 +198,16 @@ internal class TackleAuthorizedApi(
                     },
                 )
             )
+        }
+
+    override suspend fun deleteFile(id: String) =
+        executeRequest(
+            requestUrl = "$instanceUrl/api/v1/media",
+            requestMethod = HttpMethod.Delete,
+            authenticated = true,
+            responseMapper = { Unit },
+        ) {
+            url { appendPathSegments(id) }
         }
 
     override suspend fun search(bundle: SearchRequestBundle): Search =
@@ -645,6 +693,8 @@ internal class TackleAuthorizedApi(
         StatusPage(items = StatusListMapper.map(statuses), nextMaxId = headers.nextMaxId())
 
     private companion object {
+        const val MEDIA_POLL_ATTEMPTS = 60
+        const val MEDIA_POLL_INTERVAL_MS = 1_000L
         const val PROGRESS_STEP = 0.05f
     }
 }

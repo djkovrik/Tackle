@@ -7,17 +7,22 @@ import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsGateways
 import com.sedsoftware.tackle.editor.details.Responses
 import com.sedsoftware.tackle.editor.details.domain.EditorAttachmentDetailsManager
 import com.sedsoftware.tackle.editor.details.model.AttachmentParams
+import com.sedsoftware.tackle.editor.details.store.EditorAttachmentDetailsStore.Intent
+import com.sedsoftware.tackle.editor.details.store.EditorAttachmentDetailsStore.Label
 import com.sedsoftware.tackle.utils.test.StoreTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -37,7 +42,17 @@ internal class EditorAttachmentDetailsStoreTest :
         everySuspend { updateFile(any(), any(), any()) } returns Responses.basicResponse
     }
 
-    private val manager: EditorAttachmentDetailsManager = EditorAttachmentDetailsManager(api)
+    private var pendingLoad: CompletableDeferred<MediaAttachment>? = null
+    private var pendingSave: CompletableDeferred<MediaAttachment>? = null
+    private var saves = 0
+    private val manager = EditorAttachmentDetailsManager(object : EditorAttachmentDetailsGateways.Api {
+        override suspend fun getFile(id: String): MediaAttachment = pendingLoad?.await() ?: api.getFile(id)
+
+        override suspend fun updateFile(id: String, description: String?, focus: String?): MediaAttachment {
+            saves++
+            return pendingSave?.await() ?: api.updateFile(id, description, focus)
+        }
+    })
 
     @BeforeTest
     fun beforeTest() {
@@ -79,6 +94,59 @@ internal class EditorAttachmentDetailsStoreTest :
         store.init()
         // then
         assertThat(labels.count { it is EditorAttachmentDetailsStore.Label.ErrorCaught }).isEqualTo(1)
+        assertThat(store.state.loadFailed).isTrue()
+        store.accept(Intent.OnAlternateTextInput("ignored"))
+        store.accept(Intent.SendAttachmentUpdate)
+        assertThat(saves).isEqualTo(0)
+        everySuspend { api.getFile(any()) } returns Responses.basicResponse
+        store.accept(Intent.RetryLoad)
+        assertThat(store.state.loadFailed).isFalse()
+        assertThat(store.state.description).isEqualTo(Responses.basicResponse.description)
+    }
+
+    @Test
+    fun `clearing description should not update focus`() = runTest {
+        store.init()
+        store.accept(Intent.OnAlternateTextInput(""))
+        store.accept(Intent.SendAttachmentUpdate)
+        verifySuspend { api.updateFile(attachmentId, "", null) }
+    }
+
+    @Test
+    fun `resetting focus should omit unchanged description`() = runTest {
+        store.init()
+        store.accept(Intent.OnFocusInput(0f, 0f))
+        store.accept(Intent.SendAttachmentUpdate)
+        verifySuspend { api.updateFile(attachmentId, null, "0.0,0.0") }
+    }
+
+    @Test
+    fun `edits and duplicate saves should be ignored during requests`() = runTest {
+        val load = CompletableDeferred<MediaAttachment>().also { pendingLoad = it }
+        val save = CompletableDeferred<MediaAttachment>().also { pendingSave = it }
+        store.init()
+        assertThat(store.state.loading).isTrue()
+        store.accept(Intent.OnAlternateTextInput("ignored"))
+        store.accept(Intent.SendAttachmentUpdate)
+        assertThat(store.state.description).isEqualTo("")
+        load.complete(Responses.basicResponse)
+        store.accept(Intent.SendAttachmentUpdate)
+        assertThat(saves).isEqualTo(0)
+        store.accept(Intent.OnAlternateTextInput("changed"))
+        store.accept(Intent.SendAttachmentUpdate)
+        store.accept(Intent.OnFocusInput(0f, 0f))
+        store.accept(Intent.OnAlternateTextInput("ignored"))
+        store.accept(Intent.SendAttachmentUpdate)
+        assertThat(store.state.loading).isTrue()
+        assertThat(store.state.dataChanged).isFalse()
+        assertThat(store.state.description).isEqualTo("changed")
+        assertThat(store.state.focus).isEqualTo(1f to 1f)
+        save.complete(Responses.basicResponse.copy(description = "changed"))
+        store.accept(Intent.SendAttachmentUpdate)
+        assertThat(store.state.loading).isFalse()
+        assertThat(store.state.dataChanged).isFalse()
+        assertThat(saves).isEqualTo(1)
+        assertThat(labels.single()).isEqualTo(Label.AttachmentDataUpdated)
     }
 
     @Test
@@ -132,6 +200,13 @@ internal class EditorAttachmentDetailsStoreTest :
         store.accept(EditorAttachmentDetailsStore.Intent.SendAttachmentUpdate)
         // then
         assertThat(labels.count { it is EditorAttachmentDetailsStore.Label.ErrorCaught }).isEqualTo(1)
+        assertThat(store.state.description).isEqualTo(alternateText)
+        assertThat(store.state.focus).isEqualTo(alternateFocus)
+        assertThat(store.state.dataChanged).isTrue()
+        everySuspend { api.updateFile(any(), any(), any()) } returns Responses.basicResponse
+        store.accept(Intent.SendAttachmentUpdate)
+        assertThat(labels.last()).isEqualTo(Label.AttachmentDataUpdated)
+        assertThat(saves).isEqualTo(2)
     }
 
     override fun createStore():

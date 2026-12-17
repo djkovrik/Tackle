@@ -85,6 +85,10 @@ class EditorAttachmentsComponentDefault(
         }
     }
 
+    override fun setSubmissionActive(active: Boolean) {
+        store.accept(EditorAttachmentsStore.Intent.SetSubmissionActive(active))
+    }
+
     override fun onFileDelete(id: String) {
         store.accept(EditorAttachmentsStore.Intent.OnFileDeleted(id))
     }

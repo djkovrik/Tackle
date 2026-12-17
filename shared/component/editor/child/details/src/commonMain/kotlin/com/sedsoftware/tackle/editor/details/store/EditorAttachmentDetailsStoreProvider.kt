@@ -45,68 +45,73 @@ internal class EditorAttachmentDetailsStoreProvider(
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 onAction<Action.LoadAttachmentData> {
+                    dispatch(Msg.Loading)
                     launch {
-                        dispatch(Msg.LoadingActive(true))
-
                         unwrap(
                             result = withContext(ioContext) { manager.getFile(attachmentId) },
                             onSuccess = { attachment: MediaAttachment ->
-                                dispatch(Msg.LoadingActive(false))
                                 dispatch(Msg.AttachmentLoaded(attachment))
                             },
                             onError = { throwable: Throwable ->
-                                dispatch(Msg.LoadingActive(false))
+                                dispatch(Msg.LoadFailed)
                                 publish(Label.ErrorCaught(throwable))
                             }
                         )
                     }
+                }
+
+                onIntent<Intent.RetryLoad> {
+                    if (state().loadFailed) forward(Action.LoadAttachmentData)
                 }
 
                 onIntent<Intent.SendAttachmentUpdate> {
+                    val current = state()
+                    if (!current.dataChanged) return@onIntent
+                    dispatch(Msg.Loading)
                     launch {
-                        val state = state()
-                        dispatch(Msg.LoadingActive(true))
-
                         unwrap(
-                            result = withContext(ioContext) { manager.updateFile(state.id, state.description, state.focus) },
-                            onSuccess = { _: MediaAttachment ->
-                                dispatch(Msg.LoadingActive(false))
+                            result = withContext(ioContext) {
+                                manager.updateFile(
+                                    id = current.id,
+                                    description = current.description.takeIf { it != current.initialDescription },
+                                    focus = current.focus.takeIf { it != current.initialFocus },
+                                )
+                            },
+                            onSuccess = { attachment: MediaAttachment ->
+                                dispatch(Msg.AttachmentLoaded(attachment))
                                 publish(Label.AttachmentDataUpdated)
                             },
                             onError = { throwable: Throwable ->
-                                dispatch(Msg.LoadingActive(false))
+                                dispatch(Msg.SaveFailed)
                                 publish(Label.ErrorCaught(throwable))
                             }
                         )
                     }
                 }
 
-                onIntent<Intent.OnAlternateTextInput> { dispatch(Msg.DescriptionInput(it.text)) }
+                onIntent<Intent.OnAlternateTextInput> {
+                    if (state().editable) dispatch(Msg.DescriptionInput(it.text))
+                }
 
-                onIntent<Intent.OnFocusInput> { dispatch(Msg.FocusInput(it.x to it.y)) }
+                onIntent<Intent.OnFocusInput> {
+                    if (state().editable && it.x in -1f..1f && it.y in -1f..1f) dispatch(Msg.FocusInput(it.x to it.y))
+                }
             },
             reducer = { msg ->
                 when (msg) {
                     is Msg.AttachmentLoaded -> copy(
+                        loading = false,
                         initialDescription = msg.attachment.description,
                         description = msg.attachment.description,
                         initialFocus = msg.attachment.meta?.focus?.let { it.x to it.y } ?: (0f to 0f),
                         focus = msg.attachment.meta?.focus?.let { it.x to it.y } ?: (0f to 0f),
                     )
 
-                    is Msg.DescriptionInput -> copy(
-                        description = msg.text,
-                        dataChanged = msg.text != initialDescription || focus != initialFocus,
-                    )
-
-                    is Msg.FocusInput -> copy(
-                        focus = msg.focus,
-                        dataChanged = msg.focus != initialFocus || description != initialDescription,
-                    )
-
-                    is Msg.LoadingActive -> copy(
-                        loading = msg.active,
-                    )
+                    is Msg.DescriptionInput -> copy(description = msg.text)
+                    is Msg.FocusInput -> copy(focus = msg.focus)
+                    Msg.Loading -> copy(loading = true, loadFailed = false)
+                    Msg.LoadFailed -> copy(loading = false, loadFailed = true)
+                    Msg.SaveFailed -> copy(loading = false)
                 }
             },
         ) {}
@@ -119,6 +124,8 @@ internal class EditorAttachmentDetailsStoreProvider(
         data class AttachmentLoaded(val attachment: MediaAttachment) : Msg
         data class DescriptionInput(val text: String) : Msg
         data class FocusInput(val focus: Pair<Float, Float>) : Msg
-        data class LoadingActive(val active: Boolean) : Msg
+        data object Loading : Msg
+        data object LoadFailed : Msg
+        data object SaveFailed : Msg
     }
 }

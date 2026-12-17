@@ -59,12 +59,13 @@ interface AuthorizedApi {
 
     /**
      * Creates a media attachment to be used with a new status.
-     * The full sized media will be processed asynchronously in the background for large uploads.
+     * Waits for asynchronous processing to finish before returning the full-sized media.
      *
      * Requires Authorization Bearer header with the access token and write:media scope
      *
      * @param file The file to be attached, encoded using multipart form data. The file must have a MIME type.
-     * @param onUpload Callback being called during file uploading, triggered with the current uploading progress in percents
+     * @param onUpload Transfer progress from 0 to 1. At 1 the server has accepted the upload and may still be processing it.
+     * @param onAccepted Receives the server ID before waiting for processing, including for immediate uploads.
      * @param thumbnail The custom thumbnail of the media to be attached, encoded using multipart form data.
      * @param description A plain-text description of the media, for accessibility purposes.
      * @param focus Two floating points (x,y), comma-delimited, ranging from -1.0 to 1.0
@@ -78,6 +79,7 @@ interface AuthorizedApi {
         thumbnail: PlatformFileWrapper? = null,
         description: String? = null,
         focus: String? = null,
+        onAccepted: (String) -> Unit = {},
     ): MediaAttachment
 
     /**
@@ -104,6 +106,13 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/media/#update">Update media attachment</a>
      */
     suspend fun updateFile(id: String, thumbnail: PlatformFileWrapper?, description: String?, focus: String?): MediaAttachment
+
+    /**
+     * Delete an unattached upload. Requires write:media and Mastodon 4.4 (API version 4).
+     *
+     * @see <a href="https://docs.joinmastodon.org/methods/media/#delete">Delete media attachment</a>
+     */
+    suspend fun deleteFile(id: String)
 
     /**
      * Search for content in accounts, statuses and hashtags.

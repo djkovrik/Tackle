@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.sedsoftware.tackle.compose.extension.displayRatio
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
@@ -83,8 +83,7 @@ internal fun VideoViewerContent(
     val dialogSettings: FileKitDialogSettings =
         LocalFileKitDialogSettings.current ?: error("No dialog settings found")
 
-    val fullName = remember { displayedAttachment.url.substringAfterLast("/") }
-    val (name, extension) = fullName.split(".")
+    val (name, extension) = displayedAttachment.downloadName()
     var dialogVisible: Boolean by remember { mutableStateOf(false) }
 
     LaunchedEffect(dialogVisible) {
@@ -151,14 +150,7 @@ internal fun VideoViewerContent(
                     .background(color = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 AnimatedVisibility(visible = downloadInProgress || downloadCompleted) {
-                    LinearProgressIndicator(
-                        progress = { currentProgress },
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                    )
+                    MediaDownloadProgress(currentProgress)
                 }
 
                 AnimatedVisibility(visible = downloadCompleted) {
@@ -177,7 +169,7 @@ internal fun VideoViewerContent(
             with(sharedTransitionScope) {
                 val playerModifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(ratio = displayedAttachment.meta?.small?.aspect ?: 1f)
+                    .aspectRatio(ratio = displayedAttachment.displayRatio)
                     .align(alignment = Alignment.Center)
                     .sharedBounds(
                         rememberSharedContentState(key = displayedAttachment.id),

@@ -11,6 +11,7 @@ interface EditorAttachmentDetailsComponent {
     fun onAttachmentDescriptionInput(text: String)
     fun onAttachmentFocusInput(x: Float, y: Float)
     fun onUpdateButtonClick()
+    fun onRetryClick()
     fun onBackButtonClick()
 
     data class Model(
@@ -21,5 +22,6 @@ interface EditorAttachmentDetailsComponent {
         val focus: Pair<Float, Float>,
         val dataChanged: Boolean,
         val loading: Boolean,
+        val loadFailed: Boolean = false,
     )
 }

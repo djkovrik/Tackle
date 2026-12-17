@@ -13,6 +13,7 @@ internal interface EditorAttachmentDetailsStore : Store<Intent, State, Label> {
         data class OnAlternateTextInput(val text: String) : Intent
         data class OnFocusInput(val x: Float, val y: Float) : Intent
         data object SendAttachmentUpdate : Intent
+        data object RetryLoad : Intent
     }
 
     data class State(
@@ -24,9 +25,12 @@ internal interface EditorAttachmentDetailsStore : Store<Intent, State, Label> {
         val description: String = "",
         val initialFocus: Pair<Float, Float> = 0f to 0f,
         val focus: Pair<Float, Float> = 0f to 0f,
-        val dataChanged: Boolean = false,
-        val loading: Boolean = false,
-    )
+        val loading: Boolean = true,
+        val loadFailed: Boolean = false,
+    ) {
+        val editable: Boolean get() = !loading && !loadFailed
+        val dataChanged: Boolean get() = editable && (description != initialDescription || focus != initialFocus)
+    }
 
     sealed class Label {
         data object AttachmentDataUpdated : Label()

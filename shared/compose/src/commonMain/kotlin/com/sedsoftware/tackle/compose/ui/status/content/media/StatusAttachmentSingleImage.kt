@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.brys.compose.blurhash.BlurHashImage
 import com.sedsoftware.tackle.compose.extension.clickableOnce
+import com.sedsoftware.tackle.compose.extension.displayRatio
 import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
@@ -28,6 +29,7 @@ import com.sedsoftware.tackle.domain.model.MediaAttachment
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.status_image_alt
+import tackle.shared.compose.generated.resources.status_open_image
 import tackle.shared.compose.generated.resources.status_sensitive_content
 import tackle.shared.compose.generated.resources.status_sensitive_hide
 import tackle.shared.compose.generated.resources.status_sensitive_show
@@ -43,12 +45,10 @@ internal fun StatusAttachmentSingleImage(
     onSensitiveClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val displayedAttachmentParams: TackleImageParams = remember {
+    val displayedAttachmentParams: TackleImageParams = remember(displayedAttachment) {
         TackleImageParams(
             blurhash = displayedAttachment.blurhash,
-            ratio = displayedAttachment.meta?.small?.aspect
-                ?: displayedAttachment.meta?.original?.aspect
-                ?: 1f,
+            ratio = displayedAttachment.displayRatio,
         )
     }
 
@@ -73,9 +73,9 @@ internal fun StatusAttachmentSingleImage(
             Crossfade(targetState = !hideSensitiveContent) { showImage: Boolean ->
                 if (showImage) {
                     TackleImage(
-                        imageUrl = displayedAttachment.previewUrl,
+                        imageUrl = displayedAttachment.previewUrl.ifBlank { displayedAttachment.url },
                         imageParams = displayedAttachmentParams,
-                        contentDescription = displayedAttachment.description,
+                        contentDescription = displayedAttachment.description.ifBlank { stringResource(Res.string.status_open_image) },
                         showProgress = true,
                         progressSize = 32.dp,
                         modifier = Modifier

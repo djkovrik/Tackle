@@ -123,6 +123,13 @@
     <string name="editor_attachment_image">Image</string>
     <string name="editor_attachment_video">Video</string>
     <string name="editor_attachment_unknown">File</string>
+    <string name="status_content_downloading">Downloading…</string>
+    <string name="status_open_file">Open file %1$d</string>
+    <string name="status_file_unavailable">File %1$d unavailable</string>
+    <string name="status_play_video">Play video</string>
+    <string name="status_open_image">Open image</string>
+    <string name="editor_attachment_load_failed">Couldn’t load attachment details.</string>
+    <string name="editor_attachment_reset_focus">Center focus</string>
     <string name="editor_attachment_failed">Upload error</string>
     <string name="editor_attachment_processing">Processing</string>
     <string name="editor_attachment_alternate_text">Alternate text</string>

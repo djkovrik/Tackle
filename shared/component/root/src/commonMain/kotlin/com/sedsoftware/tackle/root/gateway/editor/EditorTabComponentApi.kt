@@ -25,7 +25,10 @@ internal class EditorTabComponentApi(
         thumbnail: PlatformFileWrapper?,
         description: String?,
         focus: String?,
-    ): MediaAttachment = authorizedApi.sendFile(file, onUpload, thumbnail, description)
+        onAccepted: (String) -> Unit,
+    ): MediaAttachment = authorizedApi.sendFile(file, onUpload, thumbnail, description, focus, onAccepted)
+
+    override suspend fun deleteFile(id: String) = authorizedApi.deleteFile(id)
 
     override suspend fun search(bundle: SearchRequestBundle): Search = authorizedApi.search(bundle)
 

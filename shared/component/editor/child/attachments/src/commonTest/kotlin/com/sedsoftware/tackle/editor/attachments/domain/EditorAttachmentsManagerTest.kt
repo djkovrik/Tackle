@@ -22,7 +22,7 @@ import kotlin.test.Test
 class EditorAttachmentsManagerTest {
 
     private val api: EditorAttachmentsGateways.Api = mock {
-        everySuspend { sendFile(any(), any(), any()) } returns Responses.sendFileCorrectResponse
+        everySuspend { sendFile(any(), any(), any(), onAccepted = any()) } returns Responses.sendFileCorrectResponse
     }
 
     private val manager: EditorAttachmentsManager = EditorAttachmentsManager(api)
@@ -60,7 +60,7 @@ class EditorAttachmentsManagerTest {
             ),
             status = AttachedFile.Status.PENDING,
         )
-        everySuspend { api.sendFile(any(), any(), any()) } throws IllegalStateException("Test")
+        everySuspend { api.sendFile(any(), any(), any(), onAccepted = any()) } throws IllegalStateException("Test")
         // when
         val result = manager.upload(attachment)
         // then

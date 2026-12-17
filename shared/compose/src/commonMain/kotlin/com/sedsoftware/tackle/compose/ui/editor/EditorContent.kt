@@ -122,7 +122,7 @@ internal fun EditorContent(
     val attachmentDetailsSlot: ChildSlot<*, EditorAttachmentDetailsComponent> by component.attachmentDetailsDialog.subscribeAsState()
 
     val launcher: PickerResultLauncher = rememberFilePickerLauncher(mode = FileKitMode.Multiple()) { files: List<PlatformFile>? ->
-        files?.let { component.attachments.onFilesSelect(it) }
+        if (!component.model.value.sending) files?.let { component.attachments.onFilesSelect(it) }
     }
 
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -278,6 +278,7 @@ internal fun EditorContent(
                     AnimatedVisibility(visible = attachmentsModel.attachmentsContentVisible) {
                         EditorAttachmentsContent(
                             model = attachmentsModel,
+                            enabled = !editorModel.sending,
                             onDelete = component.attachments::onFileDelete,
                             onRetry = component.attachments::onFileRetry,
                             onEdit = component.attachments::onFileEdit,

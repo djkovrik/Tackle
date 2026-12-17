@@ -32,7 +32,7 @@ import kotlin.test.Test
 internal class EditorAttachmentsStoreTest : StoreTest<EditorAttachmentsStore.Intent, EditorAttachmentsStore.State, EditorAttachmentsStore.Label>() {
 
     private val api: EditorAttachmentsGateways.Api = mock {
-        everySuspend { sendFile(any(), any(), any()) } returns Responses.sendFileCorrectResponse
+        everySuspend { sendFile(any(), any(), any(), onAccepted = any()) } returns Responses.sendFileCorrectResponse
     }
 
     private val manager: EditorAttachmentsManager = EditorAttachmentsManager(api)
@@ -172,7 +172,7 @@ internal class EditorAttachmentsStoreTest : StoreTest<EditorAttachmentsStore.Int
             Instances.imageNormal.copy(name = "test3.jpg"),
             Instances.imageNormal.copy(name = "test4.jpg"),
         )
-        everySuspend { api.sendFile(any(), any(), any()) } throws IllegalStateException("Test")
+        everySuspend { api.sendFile(any(), any(), any(), onAccepted = any()) } throws IllegalStateException("Test")
         // when
         store.init()
         store.accept(EditorAttachmentsStore.Intent.UpdateInstanceConfig(Instances.config))
@@ -226,14 +226,14 @@ internal class EditorAttachmentsStoreTest : StoreTest<EditorAttachmentsStore.Int
         store.init()
         store.accept(EditorAttachmentsStore.Intent.UpdateInstanceConfig(Instances.config))
         store.accept(EditorAttachmentsStore.Intent.OnFilesSelected(files1))
-        everySuspend { api.sendFile(any(), any(), any()) } throws IllegalStateException("Test")
+        everySuspend { api.sendFile(any(), any(), any(), onAccepted = any()) } throws IllegalStateException("Test")
         store.accept(EditorAttachmentsStore.Intent.OnFilesSelected(files2))
         // then
         assertThat(store.state.selectedFiles.count { it.status == AttachedFile.Status.ERROR }).isEqualTo(
             files2.size
         )
         // and when
-        everySuspend { api.sendFile(any(), any(), any()) } returns Responses.sendFileCorrectResponse
+        everySuspend { api.sendFile(any(), any(), any(), onAccepted = any()) } returns Responses.sendFileCorrectResponse
         val target = store.state.selectedFiles.first { it.status == AttachedFile.Status.ERROR }
         store.accept(EditorAttachmentsStore.Intent.OnFileRetryClicked(target.id))
         // then
@@ -259,14 +259,14 @@ internal class EditorAttachmentsStoreTest : StoreTest<EditorAttachmentsStore.Int
         store.init()
         store.accept(EditorAttachmentsStore.Intent.UpdateInstanceConfig(Instances.config))
         store.accept(EditorAttachmentsStore.Intent.OnFilesSelected(files1))
-        everySuspend { api.sendFile(any(), any(), any()) } throws IllegalStateException("Test")
+        everySuspend { api.sendFile(any(), any(), any(), onAccepted = any()) } throws IllegalStateException("Test")
         store.accept(EditorAttachmentsStore.Intent.OnFilesSelected(files2))
         // then
         assertThat(store.state.selectedFiles.count { it.status == AttachedFile.Status.ERROR }).isEqualTo(
             files2.size
         )
         // and when
-        everySuspend { api.sendFile(any(), any(), any()) } throws IllegalStateException("Test")
+        everySuspend { api.sendFile(any(), any(), any(), onAccepted = any()) } throws IllegalStateException("Test")
         val target = store.state.selectedFiles.first { it.status == AttachedFile.Status.ERROR }
         store.accept(EditorAttachmentsStore.Intent.OnFileRetryClicked(target.id))
         // then

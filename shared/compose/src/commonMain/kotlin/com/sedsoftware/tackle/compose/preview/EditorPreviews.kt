@@ -9,7 +9,11 @@ import com.sedsoftware.tackle.compose.ui.editor.child.details.EditorAttachmentDe
 import com.sedsoftware.tackle.compose.ui.editor.child.emoji.EditorEmojisContent
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
 import com.sedsoftware.tackle.editor.details.integration.EditorAttachmentDetailsComponentPreview
 import com.sedsoftware.tackle.editor.emojis.integration.EditorEmojisComponentPreview
 import com.sedsoftware.tackle.editor.integration.EditorComponentPreview
@@ -30,6 +34,41 @@ private fun PreviewPostEditor() = ScreenPreview {
             selectedLocale = AppLocale("English", "en"),
             emojisButtonAvailable = true,
             statusCharactersLeft = 500,
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewPostEditorProcessingVideo() = PostEditorVideoPreview(sending = false)
+
+@Preview
+@Composable
+private fun PreviewPostEditorSendingMedia() = PostEditorVideoPreview(sending = true)
+
+@Composable
+private fun PostEditorVideoPreview(sending: Boolean) = ScreenPreview {
+    val video = PlatformFileWrapper("sunset.mp4", "mp4", "", "video/mp4", 2097152L, "2 MB") { ByteArray(0) }
+    val uploaded = if (sending) {
+        MediaAttachment("video", MediaAttachmentType.VIDEO, "https://example.org/sunset.mp4", "", "", "", "", null)
+    } else {
+        null
+    }
+    val status = if (sending) AttachedFile.Status.LOADED else AttachedFile.Status.LOADING
+    EditorContent(
+        EditorComponentPreview(
+            nickname = "tackle",
+            domain = "mastodon.social",
+            selectedLocale = AppLocale("English", "en"),
+            emojisButtonAvailable = true,
+            statusText = "Sunset at the lake",
+            sendingActive = sending,
+            statusCharactersLeft = 482,
+            attachments = listOf(AttachedFile("video", video, status, uploadProgress = 1f, serverCopy = uploaded)),
+            attachmentsContentVisible = true,
+            attachmentsButtonAvailable = false,
+            pollButtonAvailable = false,
+            sendButtonAvailable = false,
         )
     )
 }
@@ -108,5 +147,23 @@ private fun PreviewEmojiPickerSheet() = SheetPreview {
         onClick = component::onEmojiClick,
         modifier = Modifier.height(360.dp),
         painter = { painterResource(if (it == "hello") Res.drawable.emoji_sample2 else Res.drawable.emoji_sample) },
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewAttachmentDetailsLoadFailed() = ScreenPreview {
+    EditorAttachmentDetailsContent(EditorAttachmentDetailsComponentPreview(loadFailed = true))
+}
+
+@Preview
+@Composable
+private fun PreviewAttachmentDetailsVideoWithoutPreview() = ScreenPreview {
+    EditorAttachmentDetailsContent(
+        EditorAttachmentDetailsComponentPreview(
+            type = MediaAttachmentType.VIDEO,
+            url = "",
+            description = "A small boat crosses the lake at sunset.",
+        )
     )
 }

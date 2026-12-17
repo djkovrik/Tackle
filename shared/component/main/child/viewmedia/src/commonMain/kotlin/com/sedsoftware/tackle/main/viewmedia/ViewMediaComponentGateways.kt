@@ -4,6 +4,6 @@ import kotlinx.coroutines.flow.Flow
 
 interface ViewMediaComponentGateways {
     interface Api {
-        suspend fun downloadFile(url: String, onDone: suspend (ByteArray) -> Unit): Flow<Float>
+        suspend fun downloadFile(url: String, write: suspend (Flow<ByteArray>) -> Unit): Flow<Float>
     }
 }

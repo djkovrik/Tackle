@@ -1,76 +1,48 @@
 package com.sedsoftware.tackle.compose.ui.status.content.media
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.sedsoftware.tackle.compose.widget.TackleFileProgress
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.utils.extension.openableUrl
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.editor_attachment_unknown
+import tackle.shared.compose.generated.resources.status_file_unavailable
+import tackle.shared.compose.generated.resources.status_open_file
 
 @Composable
 internal fun StatusAttachmentUnknownFiles(
     attachments: List<MediaAttachment>,
     onFileClick: (MediaAttachment) -> Unit,
-    onDownloadClick: () -> Unit,
-    onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(modifier = modifier) {
-        itemsIndexed(
-            items = attachments,
-            key = { index: Int, _ -> index }
-        ) { index: Int, item: MediaAttachment ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(shape = MaterialTheme.shapes.extraSmall)
-                    .background(color = MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(start = 8.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .clip(shape = CircleShape)
-                        .background(
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = CircleShape
-                        )
-                        .size(size = 32.dp)
+    Column(modifier = modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        attachments.forEachIndexed { index, item ->
+            if (item.openableUrl != null) {
+                OutlinedButton(
+                    onClick = { onFileClick(item) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
-                    TackleFileProgress(
-                        progress = 0f,
-                        indicatorColor = MaterialTheme.colorScheme.onSurface,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        onDownloadClick = onDownloadClick,
-                        onCancelClick = onCancelClick,
-                        onDoneClick = { onFileClick.invoke(item) },
-                    )
+                    Text(stringResource(Res.string.status_open_file, index + 1))
                 }
+            } else {
                 Text(
-                    text = "${stringResource(resource = Res.string.editor_attachment_unknown)} #$index",
+                    text = stringResource(Res.string.status_file_unavailable, index + 1),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 )
             }
-
-            Spacer(modifier = Modifier.width(width = 4.dp))
         }
     }
 }

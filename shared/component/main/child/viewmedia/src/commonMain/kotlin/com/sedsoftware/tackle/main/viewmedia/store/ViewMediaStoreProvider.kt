@@ -10,6 +10,8 @@ import com.sedsoftware.tackle.main.viewmedia.store.ViewMediaStore.Intent
 import com.sedsoftware.tackle.main.viewmedia.store.ViewMediaStore.Label
 import com.sedsoftware.tackle.main.viewmedia.store.ViewMediaStore.State
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
@@ -37,10 +39,12 @@ internal class ViewMediaStoreProvider(
                 }
 
                 onIntent<Intent.OnDownloadClicked> {
+                    val index = state().selectedIndex
+                    if (state().downloadInProgress[index] || state().downloadCompleted[index]) return@onIntent
+                    val url = state().attachments[index].url
+                    dispatch(Msg.DownloadProgressChanged(index, 0f))
                     launch {
-                        val index = state().selectedIndex
-                        val url = state().attachments[index].url
-                        manager.downloadFile(url = url, destination = it.destination)
+                        flow { emitAll(manager.downloadFile(url = url, destination = it.destination)) }
                             .flowOn(ioContext)
                             .catch { throwable: Throwable ->
                                 dispatch(Msg.DownloadFailed(index))
@@ -55,7 +59,7 @@ internal class ViewMediaStoreProvider(
             reducer = { msg ->
                 when (msg) {
                     is Msg.DownloadProgressChanged -> copy(
-                        downloadInProgress = downloadInProgress.update(msg.index, msg.progress > 0f && msg.progress < 1f),
+                        downloadInProgress = downloadInProgress.update(msg.index, msg.progress < 1f),
                         downloadProgress = downloadProgress.update(msg.index, msg.progress),
                         downloadCompleted = downloadCompleted.update(msg.index, msg.progress == 1f),
                     )

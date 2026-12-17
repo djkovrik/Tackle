@@ -26,6 +26,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 internal fun EditorAttachmentsContent(
     model: EditorAttachmentsComponent.Model,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     onDelete: (String) -> Unit = {},
@@ -40,6 +41,7 @@ internal fun EditorAttachmentsContent(
         model.attachments.forEachIndexed { index: Int, attachment: AttachedFile ->
             AttachedFileContent(
                 attachment = attachment,
+                enabled = enabled,
                 onDelete = { onDelete.invoke(attachment.id) },
                 onRetry = { onRetry.invoke(attachment.id) },
                 onEdit = { attachment.serverCopy?.let { onEdit.invoke(it) } },

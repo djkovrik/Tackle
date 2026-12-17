@@ -1,8 +1,11 @@
 package com.sedsoftware.tackle.compose.ui.status.content
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -13,6 +16,10 @@ import com.sedsoftware.tackle.compose.ui.status.content.media.StatusAttachmentUn
 import com.sedsoftware.tackle.compose.ui.status.content.media.StatusAttachmentVideo
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import org.jetbrains.compose.resources.stringResource
+import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.status_sensitive_hide
+import tackle.shared.compose.generated.resources.status_sensitive_show
 
 @Composable
 internal fun StatusAttachment(
@@ -22,14 +29,31 @@ internal fun StatusAttachment(
     onContentClick: (MediaAttachment) -> Unit,
     onContentAltClick: (String) -> Unit,
     onSensitiveClick: () -> Unit,
-    onDownloadClick: () -> Unit,
-    onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     require(attachments.isNotEmpty()) { "Attachments list should not be empty" }
 
-    val attachmentsType: MediaAttachmentType = remember { attachments.first().type }
-    var displayedAttachment: MediaAttachment by remember { mutableStateOf(attachments.first()) }
+    if (attachments.any { it.type == MediaAttachmentType.UNKNOWN }) {
+        Column(modifier = modifier) {
+            if (hasSensitiveContent) {
+                TextButton(onClick = onSensitiveClick) {
+                    Text(stringResource(if (hideSensitiveContent) Res.string.status_sensitive_show else Res.string.status_sensitive_hide))
+                }
+            }
+            if (!hideSensitiveContent) {
+                val (files, media) = attachments.partition { it.type == MediaAttachmentType.UNKNOWN }
+                if (media.isNotEmpty()) {
+                    StatusAttachment(media, false, false, onContentClick, onContentAltClick, onSensitiveClick)
+                }
+                StatusAttachmentUnknownFiles(files, onContentClick)
+            }
+        }
+        return
+    }
+
+    val attachmentsType = attachments.first().type
+    var selectedIndex by remember(attachments) { mutableIntStateOf(0) }
+    val displayedAttachment = attachments[selectedIndex]
 
     when {
         attachmentsType == MediaAttachmentType.AUDIO ->
@@ -47,7 +71,7 @@ internal fun StatusAttachment(
                 onImageClick = { onContentClick.invoke(displayedAttachment) },
                 onImageAltClick = onContentAltClick,
                 onSensitiveClick = onSensitiveClick,
-                onGalleryItemSelect = { displayedAttachment = attachments[it] },
+                onGalleryItemSelect = { selectedIndex = it },
                 modifier = modifier,
             )
 
@@ -72,15 +96,6 @@ internal fun StatusAttachment(
                 onVideoClick  = { onContentClick.invoke(displayedAttachment) },
                 onVideoAltClick = onContentAltClick,
                 onSensitiveClick = onSensitiveClick,
-                modifier = modifier,
-            )
-
-        attachmentsType == MediaAttachmentType.UNKNOWN ->
-            StatusAttachmentUnknownFiles(
-                attachments = attachments,
-                onFileClick = onContentClick,
-                onDownloadClick = onDownloadClick,
-                onCancelClick = onCancelClick,
                 modifier = modifier,
             )
     }

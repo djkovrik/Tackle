@@ -20,6 +20,9 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.Instance.Config.Statuses
 import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.NewStatusBundle
+import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
@@ -49,6 +52,7 @@ import dev.mokkery.matcher.matching
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -77,7 +81,7 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
 
     private val api: EditorComponentGateways.Api = mock {
         everySuspend { getServerEmojis() } returns Responses.emojis
-        everySuspend { sendFile(any(), any()) } returns Responses.buildAttachmentResponse(null, null)
+        everySuspend { sendFile(any(), any(), onAccepted = any()) } returns Responses.buildAttachmentResponse(null, null)
         everySuspend { search(any()) } returns Responses.searchResponseDefault
         everySuspend { sendStatus(any()) } returns Responses.statusNormal
         everySuspend { sendStatusScheduled(any()) } returns Responses.statusScheduled
@@ -485,6 +489,118 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
     }
 
     @Test
+    fun submissionProtectsMediaUntilFailureOrPublication() = runTest {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = 4)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        everySuspend { api.deleteFile(any()) } returns Unit
+        var response = CompletableDeferred<Status>()
+        val gateway = object : EditorComponentGateways.Api by api {
+            override suspend fun sendStatus(bundle: NewStatusBundle): Status = response.await()
+        }
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex"), StatusVisibility.PUBLIC), gateway)
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        val files = editor.attachments
+        files.onWrappedFilesSelect(listOf(file))
+        val original = files.model.value.attachments.single()
+        editor.onSendButtonClick()
+        files.onFileDelete(original.id)
+        files.onWrappedFilesSelect(listOf(file.copy(name = "second.jpg")))
+        files.onFileEdit(original.serverCopy!!)
+        assertThat(editor.attachmentDetailsDialog.child == null).isTrue()
+        assertThat(files.model.value.attachments.single()).isEqualTo(original)
+        verifySuspend(exactly(0)) { api.deleteFile(any()) }
+
+        response.completeExceptionally(IllegalStateException("Offline"))
+        files.onFileDelete(original.id)
+        verifySuspend(exactly(1)) { api.deleteFile(original.serverCopy!!.id) }
+        files.onWrappedFilesSelect(listOf(file))
+        response = CompletableDeferred()
+        editor.onSendButtonClick()
+        response.complete(Responses.statusNormal)
+        files.onFileDelete(files.model.value.attachments.single().id)
+        verifySuspend(exactly(0)) { api.deleteFile(any()) }
+    }
+
+    @Test
+    fun publishingUsesTheEditedFileEvenWhenItHasNoPreview() = runTest {
+        val image = Responses.buildAttachmentResponse(null, null).copy(previewUrl = "", meta = null)
+        everySuspend { api.sendFile(any(), any(), onAccepted = any()) } returns image
+        everySuspend { api.getFile(image.id) } returns image
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        component.attachments.onWrappedFilesSelect(listOf(file))
+        component.attachments.onFileEdit(attachmentsActiveModel.attachments.single().serverCopy!!)
+        val details = component.attachmentDetailsDialog.child!!.instance
+        assertThat(details.model.value.url).isEqualTo(image.url)
+        assertThat(details.model.value.params.ratio).isEqualTo(1f)
+        details.onAttachmentDescriptionInput("Forest")
+        details.onAttachmentFocusInput(-0.25f, 0.5f)
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        details.onUpdateButtonClick()
+        verifySuspend(exactly(1)) { api.updateFile(image.id, "Forest", "-0.25,0.5") }
+        assertThat(component.attachmentDetailsDialog.child == null).isTrue()
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.mediaIds == listOf(image.id) }) }
+    }
+
+    @Test
+    fun postWaitsForAllFilesAndKeepsSelectionOrder() = runTest {
+        val pending = CompletableDeferred<MediaAttachment>()
+        val ready = Responses.buildAttachmentResponse(null, null)
+        val uploads = object : EditorComponentGateways.Api by api {
+            override suspend fun sendFile(
+                file: PlatformFileWrapper,
+                onUpload: (Float) -> Unit,
+                thumbnail: PlatformFileWrapper?,
+                description: String?,
+                focus: String?,
+                onAccepted: (String) -> Unit,
+            ): MediaAttachment = if (file.name == "first.jpg") pending.await() else ready
+        }
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex"), StatusVisibility.PUBLIC), uploads)
+        val first = PlatformFileWrapper("first.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        editor.attachments.onWrappedFilesSelect(listOf(first, first.copy(name = "second.jpg")))
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        pending.complete(ready.copy(id = "first"))
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.mediaIds == listOf("first", ready.id) }) }
+    }
+
+    @Test
+    fun failedAttachmentBlocksTextPostUntilRetrySucceeds() = runTest {
+        val file = PlatformFileWrapper(
+            name = "image.jpg",
+            extension = "jpg",
+            path = "",
+            mimeType = "image/jpeg",
+            size = 12345L,
+            sizeLabel = "",
+            readBytes = { ByteArray(0) },
+        )
+        everySuspend { api.sendFile(any(), any(), onAccepted = any()) } throws IllegalStateException("Processing failed")
+        component.onTextInput("Text", 4 to 4)
+        assertThat(headerActiveModel.sendButtonAvailable).isTrue()
+        component.attachments.onWrappedFilesSelect(listOf(file))
+        assertThat(headerActiveModel.sendButtonAvailable).isFalse()
+        component.onTextInput("Edited", 6 to 6)
+        assertThat(headerActiveModel.sendButtonAvailable).isFalse()
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+
+        val ready = Responses.buildAttachmentResponse(null, null)
+        everySuspend { api.sendFile(any(), any(), onAccepted = any()) } returns ready
+        component.attachments.onFileRetry(attachmentsActiveModel.attachments.single().id)
+        assertThat(headerActiveModel.sendButtonAvailable).isTrue()
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching { it.status == "Edited" && it.mediaIds == listOf(ready.id) })
+        }
+    }
+
+    @Test
     fun longReplyKeepsRecipientsAndBlocksSendingEvenWithUploadedMedia() = runTest {
         val config = Instances.instanceConfig
         val small = config.copy(statuses = Statuses(maxCharacters = 12, maxMediaAttachments = 4))
@@ -543,12 +659,12 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
 
     override fun createComponent(): EditorComponentDefault = createEditor(null)
 
-    private fun createEditor(reply: ReplyTarget?): EditorComponentDefault =
+    private fun createEditor(reply: ReplyTarget?, gateway: EditorComponentGateways.Api = api): EditorComponentDefault =
         EditorComponentDefault(
             componentContext = if (reply == null) context else context.childContext("reply"),
             reply = reply,
             storeFactory = storeFactory,
-            api = api,
+            api = gateway,
             database = database,
             settings = EditorComponentSettingsStub(),
             tools = tools,

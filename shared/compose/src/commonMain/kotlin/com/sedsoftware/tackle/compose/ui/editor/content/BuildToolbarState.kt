@@ -17,7 +17,7 @@ internal fun buildToolbarState(
     EditorToolbarItem(
         type = EditorToolbarItem.Type.ATTACH,
         active = attachments.attachmentsContentVisible,
-        enabled = attachments.attachmentsButtonAvailable,
+        enabled = attachments.attachmentsButtonAvailable && !editor.sending,
     ),
     EditorToolbarItem(
         type = EditorToolbarItem.Type.EMOJIS,
