@@ -20,14 +20,23 @@ import kotlin.test.Test
 class TimelineApiTest {
 
     @Test
-    fun homeTimelineShouldReuseOnlyTheNextCursorOnTheAuthenticatedInstance() = runTest {
+    fun homeTimelineShouldReuseTheNextCursorOnTheAuthenticatedInstance() = runTest {
         checkPagination("timelines/home") { maxId ->
             getHomeTimeline(maxId = maxId, sinceId = null, minId = null, limit = 2)
         }
     }
 
     @Test
+    fun savedTimelinesUseRelationIdsInsteadOfStatusIds() = runTest {
+        checkPagination("favourites") { maxId -> favourites(ParamsPagination(maxId = maxId, limit = 2)) }
+        checkPagination("bookmarks") { maxId -> bookmarks(ParamsPagination(maxId = maxId, limit = 2)) }
+    }
+
+    @Test
     fun publicTimelineShouldKeepLocalAndRemoteFiltersOnTheirRespectivePages() = runTest {
+        checkPagination("timelines/public", listOf("only_media=false")) { maxId ->
+            getPublicTimeline(local = null, remote = null, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
+        }
         checkPagination("timelines/public", listOf("local=true", "only_media=false")) { maxId ->
             getPublicTimeline(local = true, remote = null, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
         }
@@ -102,6 +111,7 @@ class TimelineApiTest {
             val first = api.load(null)
             assertThat(first.items.single().id).isEqualTo("114675588373872069")
             assertThat(first.nextMaxId).isEqualTo("007")
+            assertThat(first.prevMinId).isEqualTo("123")
 
             val second = api.load(first.nextMaxId)
             assertThat(second.items.single().id).isEqualTo("114661298611318729")

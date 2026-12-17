@@ -8,12 +8,14 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenDefaults
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
 import com.sedsoftware.tackle.compose.ui.reactions.title
-import org.jetbrains.compose.resources.stringResource
-import tackle.shared.compose.generated.resources.status_content_description_back
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.statuslist.StatusListComponent
+import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_back
+import tackle.shared.compose.generated.resources.home_bookmarks
+import tackle.shared.compose.generated.resources.home_favourites
+import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
 internal fun StatusWrappedListContent(
@@ -24,6 +26,8 @@ internal fun StatusWrappedListContent(
 
     TackleScreenTemplate(
         titleString = when (val timeline = model.timeline) {
+            Timeline.Favourites -> stringResource(Res.string.home_favourites)
+            Timeline.Bookmarks -> stringResource(Res.string.home_bookmarks)
             is Timeline.HashTag -> "#${timeline.hashtag}"
             is Timeline.Account -> stringResource(timeline.section.title())
             else -> ""

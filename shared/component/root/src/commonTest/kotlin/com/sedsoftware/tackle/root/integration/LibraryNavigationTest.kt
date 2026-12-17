@@ -1,0 +1,176 @@
+package com.sedsoftware.tackle.root.integration
+
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.arkivanov.decompose.router.stack.active
+import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.TackleDatabase
+import com.sedsoftware.tackle.domain.api.TacklePlatformTools
+import com.sedsoftware.tackle.domain.api.UnauthorizedApi
+import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
+import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.Timeline
+import com.sedsoftware.tackle.home.HomeTabComponent
+import com.sedsoftware.tackle.main.MainComponent
+import com.sedsoftware.tackle.main.model.StatusAction
+import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.root.RootComponent
+import com.sedsoftware.tackle.utils.test.ComponentTest
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.flowOf
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+
+@OptIn(ExperimentalDecomposeApi::class)
+class LibraryNavigationTest : ComponentTest<RootComponent>() {
+    private val api = mock<AuthorizedApi>()
+    private val server = mock<UnauthorizedApi>()
+    private val database = mock<TackleDatabase>()
+    private val tools = mock<TacklePlatformTools>()
+    private val post = ReplyFixtures.status.copy(id = "42", favourited = true, bookmarked = true)
+    private val first = ParamsPagination(limit = 25)
+    private val next = first.copy(maxId = "cursor")
+    private val home: HomeTabComponent
+        get() {
+            val main = component.childStack.active.instance as RootComponent.Child.Main
+            return (main.component.childStack.active.instance as MainComponent.Child.HomeTab).component
+        }
+
+    @BeforeTest
+    fun signIn() {
+        val credentials = CompletableDeferred<Account>()
+        everySuspend { api.verifyCredentials() } calls { credentials.await() }
+        everySuspend { server.getServerInfo(any()) } returns Instance()
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance())
+        everySuspend { api.getPreferences() } returns UserPreferences()
+        everySuspend { api.getMarker(MarkerTimeline.HOME) } returns null
+        everySuspend { api.getHomeTimeline(null, null, null, any()) } returns StatusPage(listOf(post), null)
+        every { tools.getCurrentLocale() } returns AppLocale("English", "en")
+        setUp()
+        credentials.complete(post.account.copy(id = "own"))
+    }
+
+    @AfterTest
+    fun close() {
+        lifecycle.destroy()
+        tearDown()
+    }
+
+    @Test
+    fun favouritesRetrySecondPageAndRemoveFromRetainedHomeCard() {
+        val origin = home
+        val newer = post.copy(id = "50")
+        val removed = post.copy(favourited = false, favouritesCount = 1)
+        everySuspend { api.favourites(first) } returns StatusPage(listOf(newer), "cursor")
+        everySuspend { api.favourites(next) } throws IllegalStateException("offline")
+        everySuspend { api.unfavouriteStatus(post.id) } returns removed
+        origin.onFavouritesClick()
+        val list = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        assertThat(list.model.value.timeline).isEqualTo(Timeline.Favourites)
+        list.onLoadMoreRequest()
+        assertThat(list.model.value.failed).isEqualTo(true)
+        assertThat(list.items.value.items).isEqualTo(listOf(newer))
+        everySuspend { api.favourites(next) } returns StatusPage(listOf(post), null)
+        list.onRetry()
+        assertThat(list.items.value.items).isEqualTo(listOf(newer, post))
+        list.items[post].onStatusAction(StatusAction.FAVOURITE)
+        assertThat(list.items.value.items).isEqualTo(listOf(newer))
+        list.onBack()
+        assertThat(home).isEqualTo(origin)
+        assertThat(home.homeTimeline.items.value.items.single()).isEqualTo(removed)
+        verifySuspend(exactly(2)) { api.favourites(next) }
+    }
+
+    @Test
+    fun bookmarkRemovalIsConfirmedBeforeLeavingAnEmptyCollection() {
+        val origin = home
+        val removed = post.copy(bookmarked = false)
+        everySuspend { api.bookmarks(first) } returns StatusPage(listOf(post), null)
+        everySuspend { api.unbookmarkStatus(post.id) } throws IllegalStateException("offline")
+        origin.onBookmarksClick()
+        val list = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        assertThat(list.model.value.timeline).isEqualTo(Timeline.Bookmarks)
+        list.items[post].onMenuActionClick(StatusContextAction.UNBOOKMARK)
+        assertThat(list.items.value.items.single()).isEqualTo(post)
+        assertThat(origin.homeTimeline.items.value.items.single()).isEqualTo(post)
+        everySuspend { api.unbookmarkStatus(post.id) } returns removed
+        list.items[post].onMenuActionClick(StatusContextAction.UNBOOKMARK)
+        assertThat(list.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(list.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        component.onBack()
+        assertThat(home.homeTimeline.items.value.items.single()).isEqualTo(removed)
+        verifySuspend(exactly(2)) { api.unbookmarkStatus(post.id) }
+    }
+
+    @Test
+    fun deletingOwnBookmarkedPostRemovesItFromHomeAndSavedRows() {
+        val origin = home
+        val ownPost = post.copy(account = post.account.copy(id = "own"))
+        origin.homeTimeline.updateStatus(ownPost)
+        everySuspend { api.bookmarks(first) } returns StatusPage(listOf(ownPost), null)
+        everySuspend { api.deleteStatus(ownPost.id, true) } returns Unit
+        origin.onBookmarksClick()
+        val saved = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        saved.items[ownPost].onMenuActionClick(StatusContextAction.DELETE)
+        verifySuspend(exactly(1)) { api.deleteStatus(ownPost.id, true) }
+        assertThat(saved.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        saved.onBack()
+        assertThat(home.homeTimeline.items.value.items.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
+    fun togglingBookmarkInThreadUpdatesBothRetainedTimelines() {
+        val origin = home
+        val removed = post.copy(bookmarked = false)
+        everySuspend { api.bookmarks(first) } returns StatusPage(listOf(post), null)
+        everySuspend { api.getStatus(post.id) } returns post
+        everySuspend { api.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { api.unbookmarkStatus(post.id) } returns removed
+        everySuspend { api.bookmarkStatus(post.id) } returns post
+        origin.onBookmarksClick()
+        val saved = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        saved.items[post].onStatusClick()
+        val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        thread.items[post].onMenuActionClick(StatusContextAction.UNBOOKMARK)
+        assertThat(saved.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(origin.homeTimeline.items.value.items.single()).isEqualTo(removed)
+        thread.items[removed].onMenuActionClick(StatusContextAction.BOOKMARK)
+        thread.onBack()
+        assertThat(saved.items.value.items).isEqualTo(listOf(post))
+        assertThat(saved.model.value.emptyPlaceholderVisible).isEqualTo(false)
+        saved.onBack()
+        assertThat(home.homeTimeline.items.value.items.single()).isEqualTo(post)
+    }
+
+    override fun createComponent(): RootComponent = RootComponentDefault(
+        componentContext = DefaultComponentContext(lifecycle),
+        storeFactory = DefaultStoreFactory(),
+        unauthorizedApi = server,
+        authorizedApi = api,
+        oauthApi = mock(),
+        database = database,
+        settings = SessionSettings(),
+        platformTools = tools,
+        dispatchers = testDispatchers,
+    )
+}

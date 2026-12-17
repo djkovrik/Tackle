@@ -160,12 +160,7 @@ class MainComponentDefault internal constructor(
     }
 
     private fun PublicationsTabComponent.forEachTimeline(action: (StatusListComponent) -> Unit) {
-        childStack.value.items.forEach {
-            when (val timeline = it.instance) {
-                is PublicationsTabComponent.Child.LocalTimeline -> action(timeline.component)
-                is PublicationsTabComponent.Child.RemoteTimeline -> action(timeline.component)
-            }
-        }
+        childStack.value.items.forEach { action(it.instance.component) }
     }
 
     override fun showCreatedStatus(status: Status) {

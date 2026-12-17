@@ -12,6 +12,8 @@ interface StatusListStore : Store<Intent, State, Label> {
     sealed interface Intent {
         data object SafetyChanged : Intent
         data object Retry : Intent
+        data object Restored : Intent
+        data class PositionChanged(val statusId: String) : Intent
         data object OnPullToRefreshCalled : Intent
         data object OnLoadMoreRequested : Intent
         data class StatusDeleted(val statusId: String) : Intent
@@ -31,6 +33,11 @@ interface StatusListStore : Store<Intent, State, Label> {
         val pageRevision: Long = 0,
         val editsDuringLoad: Map<String, Status> = emptyMap(),
         val failedRequest: Request? = null,
+        val restoreId: String? = null,
+        val hasMarker: Boolean = false,
+        val restoreFailed: Boolean = false,
+        val newestId: String? = null,
+        val failedPosition: String? = null,
     ) {
         val hasMoreItems: Boolean get() = nextMaxId != null
         val isLoading: Boolean get() = initialProgressVisible || loadMoreProgressVisible

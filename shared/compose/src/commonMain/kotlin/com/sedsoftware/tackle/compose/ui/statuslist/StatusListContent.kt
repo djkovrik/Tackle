@@ -47,13 +47,22 @@ import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.home_bookmarks_empty
+import tackle.shared.compose.generated.resources.home_favourites_empty
+import tackle.shared.compose.generated.resources.publications_empty
 import tackle.shared.compose.generated.resources.profile_no_posts
 import tackle.shared.compose.generated.resources.profile_posts_error
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.status_home_timeline_empty
+
+private const val POSITION_SETTLE_MS = 500L
 
 @Composable
 internal fun StatusListContent(
@@ -64,7 +73,35 @@ internal fun StatusListContent(
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
     val lazyListState: LazyListState = rememberLazyListState()
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
-    val showRetry = model.failed && (model.timeline is Timeline.Account || childItems.items.isEmpty())
+    val showRetry = model.failed && !model.positionFailed
+
+    if (model.timeline == Timeline.Home) {
+        val target = model.restoreId
+        val index = if (target == null) -1 else childItems.items.indexOfFirst { it.id == target }
+        LaunchedEffect(component, target, index, model.hasMarker) {
+            if (target != null) {
+                // Decompose can publish the model before its child items.
+                if (index >= 0) {
+                    lazyListState.scrollToItem(index)
+                    component.onRestored()
+                }
+            } else {
+                snapshotFlow {
+                    if (lazyListState.isScrollInProgress) null
+                    else lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
+                }
+                    // A short list can clamp scrollToItem to a newer row. Do not advance on layout alone.
+                    .dropWhile { it == null }
+                    .drop(if (model.hasMarker) 1 else 0)
+                    .collectLatest { id ->
+                        if (id != null) {
+                            delay(POSITION_SETTLE_MS)
+                            component.onPositionChanged(id)
+                        }
+                    }
+            }
+        }
+    }
 
     LaunchedEffect(component, model.loadMoreKey, model.lastItemId) {
         if (model.loadMoreKey == null) return@LaunchedEffect
@@ -102,7 +139,13 @@ internal fun StatusListContent(
             ) {
                 Text(
                     text = stringResource(
-                        if (model.timeline is Timeline.Account) Res.string.profile_no_posts else Res.string.status_home_timeline_empty
+                        when (model.timeline) {
+                            is Timeline.Account -> Res.string.profile_no_posts
+                            Timeline.Bookmarks -> Res.string.home_bookmarks_empty
+                            Timeline.Favourites -> Res.string.home_favourites_empty
+                            is Timeline.Public -> Res.string.publications_empty
+                            else -> Res.string.status_home_timeline_empty
+                        }
                     ),
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyLarge,
@@ -136,7 +179,7 @@ internal fun StatusListContent(
                 }
 
                 AnimatedVisibility(
-                    visible = model.loadMoreProgressVisible,
+                    visible = model.loadMoreProgressVisible && index == childItems.items.lastIndex,
                     enter = fadeIn() + slideInVertically { it },
                     exit = fadeOut() + slideOutVertically { it },
                 ) {

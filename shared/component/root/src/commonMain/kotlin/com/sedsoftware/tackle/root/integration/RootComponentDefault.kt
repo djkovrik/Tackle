@@ -399,6 +399,9 @@ class RootComponentDefault internal constructor(
             is Config.Thread ->
                 Child.Thread(threadComponent(componentContext, config.statusId, ::onBack, output))
 
+            Config.Favourites -> Child.ViewTimeline(timelineComponent(componentContext, Timeline.Favourites, ::onBack, output))
+            Config.Bookmarks -> Child.ViewTimeline(timelineComponent(componentContext, Timeline.Bookmarks, ::onBack, output))
+
             is Config.ViewHashTagTimeline ->
                 Child.ViewTimeline(timelineComponent(componentContext, Timeline.HashTag(config.hashTag), ::onBack, output))
 
@@ -497,7 +500,7 @@ class RootComponentDefault internal constructor(
     }
 
     private fun updateRows(status: Status) {
-        stack.value.backStack.forEach { entry ->
+        stack.value.items.forEach { entry ->
             when (val child = entry.instance) {
                 is Child.Main -> child.component.updateStatus(status)
                 is Child.Thread -> child.component.updateStatus(status)
@@ -594,6 +597,9 @@ class RootComponentDefault internal constructor(
 
             is ComponentOutput.StatusEditor.StatusUpdated -> onUpdated(output.status)
 
+            ComponentOutput.HomeTab.FavouritesRequested -> childNavigation.pushNew(Config.Favourites)
+            ComponentOutput.HomeTab.BookmarksRequested -> childNavigation.pushNew(Config.Bookmarks)
+
             is ComponentOutput.HomeTab.ScheduledStatusesRequested -> {
                 childNavigation.pushNew(Config.Scheduled())
             }
@@ -653,6 +659,8 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.SingleStatus.ViewVideo -> {
                 childNavigation.pushToFront(Config.ViewVideo(output.attachment))
             }
+
+            is ComponentOutput.SingleStatus.Updated -> updateRows(output.status)
 
             is ComponentOutput.SingleStatus.Deleted -> onDeleted(output.statusId)
 
@@ -741,6 +749,12 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class Thread(val statusId: String) : Config
+
+        @Serializable
+        data object Favourites : Config
+
+        @Serializable
+        data object Bookmarks : Config
 
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config
