@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.search.integration
 
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.search.SearchComponent
 import com.sedsoftware.tackle.search.SearchComponent.Model
@@ -17,6 +18,8 @@ class SearchComponentPreview(model: Model) : SearchComponent {
     override fun onAccountClicked(id: String) = Unit
     override fun onStatusClicked(id: String) = Unit
     override fun onTagClicked(name: String) = Unit
+    override fun onCollectionClicked(id: String) = Unit
+    override fun onCollectionChanged(id: String, collection: AccountCollection?) = Unit
     override fun invalidateResults() = Unit
     override fun updateStatus(status: Status) = Unit
     override fun removeStatus(statusId: String) = Unit

@@ -7,7 +7,14 @@ import com.sedsoftware.tackle.domain.model.CollectionDraft
 import com.sedsoftware.tackle.domain.model.CollectionItem
 import com.sedsoftware.tackle.domain.model.FeatureApproval
 
-interface CollectionsComponent {
+interface CollectionEditor {
+    fun onEdit(draft: CollectionDraft)
+    fun onAddressChange(address: String)
+    fun onCreate(draft: CollectionDraft)
+    fun onUpdate(draft: CollectionDraft)
+}
+
+interface CollectionsComponent : CollectionEditor {
     enum class Section { PROFILE, FEATURED }
     enum class Feedback { LOAD_FAILED, LOOKUP_FAILED, SAVE_FAILED, INVALID_DRAFT, SAVED }
 
@@ -20,17 +27,20 @@ interface CollectionsComponent {
         val nextOffset: Int? = null,
         val detailId: String? = null,
         val selected: AccountCollection? = null,
+        val draft: CollectionDraft? = null,
+        val address: String = "",
         val candidate: Account? = null,
         val busy: Boolean = false,
         val feedback: Feedback? = null,
     ) {
+        val inputPaused: Boolean get() = !available && (draft != null || selected != null)
         val hasMore: Boolean get() = nextOffset != null && detailId == null
         val ownCollection: Boolean get() = selected?.accountId == viewerId
         val membership: CollectionItem?
             get() = selected?.items?.singleOrNull { it.accountId == viewerId && it.state == "accepted" }
         val canRevoke: Boolean get() = membership != null
         val canAdd: Boolean
-            get() = ownCollection && candidate != null && candidate.allowed() &&
+            get() = available && ownCollection && candidate != null && candidate.allowed() &&
                 selected != null && selected.items.count { it.state == "pending" || it.state == "accepted" } < MAX_MEMBERS &&
                 selected.items.none { it.accountId == candidate.id }
 
@@ -39,13 +49,12 @@ interface CollectionsComponent {
     }
 
     val model: Value<Model>
+    fun onAccountBlocked(accountId: String)
     fun onSection(section: Section)
     fun onLoadMore()
     fun onOpen(id: String)
     fun onClose()
     fun onRetry()
-    fun onCreate(draft: CollectionDraft)
-    fun onUpdate(draft: CollectionDraft)
     fun onDelete()
     fun onLookup(handle: String)
     fun onAdd()

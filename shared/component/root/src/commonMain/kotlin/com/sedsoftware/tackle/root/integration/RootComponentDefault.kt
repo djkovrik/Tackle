@@ -1,5 +1,11 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.domain.api.DiscoveryApi
+import com.sedsoftware.tackle.domain.api.CollectionsApi
+import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
+import com.sedsoftware.tackle.discover.discovery.integration.DiscoveryComponentDefault
+import com.sedsoftware.tackle.discover.collections.CollectionsComponent
+import com.sedsoftware.tackle.discover.collections.integration.CollectionsComponentDefault
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.quotes.integration.QuotesComponentDefault
 import com.sedsoftware.tackle.root.gateway.QuotesApi
@@ -98,9 +104,142 @@ private const val EDITOR_DEFAULTS_WAIT_MS = 1_500L
 internal class StatusDependencies(
     val api: AuthorizedApi,
     val ownId: () -> String,
+    val discovery: DiscoveryApi,
+    val collections: CollectionsApi,
     val instance: suspend () -> Instance? = { null },
     val createEditor: (ComponentContext, String, (ComponentOutput) -> Unit) -> EditComponent,
 )
+
+@Suppress("FunctionName")
+fun RootComponentDefault(
+    componentContext: ComponentContext,
+    storeFactory: StoreFactory,
+    unauthorizedApi: UnauthorizedApi,
+    authorizedApi: AuthorizedApi,
+    discoveryApi: DiscoveryApi,
+    collectionsApi: CollectionsApi,
+    oauthApi: OAuthApi,
+    database: TackleDatabase,
+    settings: TackleSettings,
+    platformTools: TacklePlatformTools,
+    dispatchers: TackleDispatchers,
+): RootComponentDefault = RootComponentDefault(
+    componentContext = componentContext,
+    dispatchers = dispatchers,
+    session = SessionManager(settings, oauthApi),
+    actions = StatusDependencies(authorizedApi, { settings.ownId }, discoveryApi, collectionsApi, {
+        database.getCachedInstanceInfo().firstOrNull()
+    }) { context, id, output ->
+        val api = EditComponentApi(authorizedApi, settings, database)
+        EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
+    },
+    authComponent = { childContext, output ->
+        AuthComponentDefault(
+            componentContext = childContext,
+            storeFactory = storeFactory,
+            api = AuthComponentApi(unauthorizedApi, authorizedApi, oauthApi),
+            database = AuthComponentDatabase(database),
+            settings = AuthComponentSettings(settings),
+            tools = AuthComponentTools(platformTools),
+            dispatchers = dispatchers,
+            authOutput = output,
+        )
+    },
+    mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers),
+    editorComponent = { childContext, reply, quote, componentOutput ->
+        EditorComponentDefault(
+            componentContext = childContext,
+            storeFactory = storeFactory,
+            api = EditorTabComponentApi(unauthorizedApi, authorizedApi),
+            database = EditorTabComponentDatabase(database),
+            settings = EditorTabComponentSettings(settings),
+            tools = EditorTabComponentTools(platformTools),
+            dispatchers = dispatchers,
+            editorOutput = componentOutput,
+            reply = reply,
+            quoteTarget = quote,
+        )
+    },
+    mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
+        ViewMediaComponentDefault(
+            componentContext = childContext,
+            storeFactory = storeFactory,
+            api = ViewMediaComponentApi(unauthorizedApi),
+            attachments = attachments,
+            selectedIndex = index,
+            onBackClicked = onBackClicked,
+            dispatchers = dispatchers,
+            viewMediaOutput = componentOutput,
+        )
+    },
+    scheduledComponent = { childContext, initial, back, output ->
+        ScheduledComponentDefault(
+            componentContext = childContext,
+            storeFactory = storeFactory,
+            api = ScheduledComponentApi(authorizedApi),
+            onBack = back,
+            output = output,
+            dispatchers = dispatchers,
+            initialStatus = initial,
+        )
+    },
+    threadComponent = { childContext, statusId, onBackClicked, componentOutput ->
+        ThreadComponentDefault(
+            componentContext = childContext,
+            storeFactory = storeFactory,
+            api = StatusComponentApi(authorizedApi, database),
+            settings = StatusComponentSettings(settings),
+            tools = StatusComponentTools(platformTools),
+            dispatchers = dispatchers,
+            output = componentOutput,
+            onBackClicked = onBackClicked,
+            gateway = ThreadComponentApi(authorizedApi),
+            statusId = statusId,
+        )
+    },
+    timelineComponent = { childContext, timeline, onBackClicked, componentOutput ->
+        StatusListComponentDefault(
+            componentContext = childContext,
+            storeFactory = storeFactory,
+            api = StatusComponentApi(authorizedApi, database),
+            settings = StatusComponentSettings(settings),
+            tools = StatusComponentTools(platformTools),
+            dispatchers = dispatchers,
+            output = componentOutput,
+            onBackClicked = onBackClicked,
+            timeline = timeline,
+        )
+    }
+)
+
+private fun mainFactory(
+    storeFactory: StoreFactory,
+    authorizedApi: AuthorizedApi,
+    discoveryApi: DiscoveryApi,
+    database: TackleDatabase,
+    settings: TackleSettings,
+    platformTools: TacklePlatformTools,
+    dispatchers: TackleDispatchers,
+): (ComponentContext, (ComponentOutput) -> Unit) -> Child.Main = { context, output ->
+    Child.Main(
+        MainComponentDefault(
+            componentContext = context,
+            storeFactory = storeFactory,
+            database = database,
+            authorizedApi = authorizedApi,
+            discoveryApi = discoveryApi,
+            settings = settings,
+            platformTools = platformTools,
+            dispatchers = dispatchers,
+            mainOutput = output,
+        ),
+        PreferencesComponentDefault(
+            context.childContext("preferences"), storeFactory, dispatchers,
+            PreferencesAdapter(settings, authorizedApi, platformTools),
+            onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+        ),
+    )
+}
 
 class RootComponentDefault internal constructor(
     componentContext: ComponentContext,
@@ -115,123 +254,6 @@ class RootComponentDefault internal constructor(
     private val timelineComponent: (ComponentContext, Timeline, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
     private val actions: StatusDependencies,
 ) : RootComponent, ComponentContext by componentContext {
-
-    constructor(
-        componentContext: ComponentContext,
-        storeFactory: StoreFactory,
-        unauthorizedApi: UnauthorizedApi,
-        authorizedApi: AuthorizedApi,
-        oauthApi: OAuthApi,
-        database: TackleDatabase,
-        settings: TackleSettings,
-        platformTools: TacklePlatformTools,
-        dispatchers: TackleDispatchers,
-    ) : this(
-        componentContext = componentContext,
-        dispatchers = dispatchers,
-        session = SessionManager(settings, oauthApi),
-        actions = StatusDependencies(authorizedApi, { settings.ownId }, {
-            database.getCachedInstanceInfo().firstOrNull()
-        }) { context, id, output ->
-            val api = EditComponentApi(authorizedApi, settings, database)
-            EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
-        },
-        authComponent = { childContext, output ->
-            AuthComponentDefault(
-                componentContext = childContext,
-                storeFactory = storeFactory,
-                api = AuthComponentApi(unauthorizedApi, authorizedApi, oauthApi),
-                database = AuthComponentDatabase(database),
-                settings = AuthComponentSettings(settings),
-                tools = AuthComponentTools(platformTools),
-                dispatchers = dispatchers,
-                authOutput = output,
-            )
-        },
-        mainComponent = { context, output ->
-            Child.Main(
-                MainComponentDefault(
-                    componentContext = context,
-                    storeFactory = storeFactory,
-                    database = database,
-                    authorizedApi = authorizedApi,
-                    settings = settings,
-                    platformTools = platformTools,
-                    dispatchers = dispatchers,
-                    mainOutput = output,
-                ),
-                PreferencesComponentDefault(
-                    context.childContext("preferences"), storeFactory, dispatchers,
-                    PreferencesAdapter(settings, authorizedApi, platformTools),
-                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
-                ),
-            )
-        },
-        editorComponent = { childContext, reply, quote, componentOutput ->
-            EditorComponentDefault(
-                componentContext = childContext,
-                storeFactory = storeFactory,
-                api = EditorTabComponentApi(unauthorizedApi, authorizedApi),
-                database = EditorTabComponentDatabase(database),
-                settings = EditorTabComponentSettings(settings),
-                tools = EditorTabComponentTools(platformTools),
-                dispatchers = dispatchers,
-                editorOutput = componentOutput,
-                reply = reply,
-                quoteTarget = quote,
-            )
-        },
-        mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
-            ViewMediaComponentDefault(
-                componentContext = childContext,
-                storeFactory = storeFactory,
-                api = ViewMediaComponentApi(unauthorizedApi),
-                attachments = attachments,
-                selectedIndex = index,
-                onBackClicked = onBackClicked,
-                dispatchers = dispatchers,
-                viewMediaOutput = componentOutput,
-            )
-        },
-        scheduledComponent = { childContext, initial, back, output ->
-            ScheduledComponentDefault(
-                componentContext = childContext,
-                storeFactory = storeFactory,
-                api = ScheduledComponentApi(authorizedApi),
-                onBack = back,
-                output = output,
-                dispatchers = dispatchers,
-                initialStatus = initial,
-            )
-        },
-        threadComponent = { childContext, statusId, onBackClicked, componentOutput ->
-            ThreadComponentDefault(
-                componentContext = childContext,
-                storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi, database),
-                settings = StatusComponentSettings(settings),
-                tools = StatusComponentTools(platformTools),
-                dispatchers = dispatchers,
-                output = componentOutput,
-                onBackClicked = onBackClicked,
-                gateway = ThreadComponentApi(authorizedApi),
-                statusId = statusId,
-            )
-        },
-        timelineComponent = { childContext, timeline, onBackClicked, componentOutput ->
-            StatusListComponentDefault(
-                componentContext = childContext,
-                storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi, database),
-                settings = StatusComponentSettings(settings),
-                tools = StatusComponentTools(platformTools),
-                dispatchers = dispatchers,
-                output = componentOutput,
-                onBackClicked = onBackClicked,
-                timeline = timeline,
-            )
-        }
-    )
 
     private val scope: CoroutineScope = CoroutineScope(dispatchers.main)
 
@@ -298,6 +320,7 @@ class RootComponentDefault internal constructor(
         when (val child = stack.active.instance) {
             is Child.Edit -> child.component.onBack()
             is Child.Lists -> child.component.onBack()
+            is Child.Collections -> child.component.onClose()
             is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()
             is Child.Moderation -> {
                 val model = child.component.model.value
@@ -392,13 +415,67 @@ class RootComponentDefault internal constructor(
             Config.Favourites -> Child.ViewTimeline(timelineComponent(componentContext, Timeline.Favourites, ::onBack, output))
             Config.Bookmarks -> Child.ViewTimeline(timelineComponent(componentContext, Timeline.Bookmarks, ::onBack, output))
 
-            is Config.ViewHashTagTimeline ->
-                Child.ViewTimeline(timelineComponent(componentContext, Timeline.HashTag(config.hashTag), ::onBack, output))
+            is Config.Discovery -> discoverChild(config, componentContext, output)
+
+            is Config.ViewHashTagTimeline -> Child.ViewTimeline(
+                timelineComponent(componentContext, Timeline.HashTag(config.hashTag), ::onBack, output),
+                tag = discovery(componentContext.childContext("Tag details"), Section.Tag(config.hashTag), output),
+            )
 
             is Config.AccountTimeline -> Child.ViewTimeline(
                 timelineComponent(componentContext, Timeline.Account(config.id, config.section), ::onBack, output)
             )
         }
+    }
+
+    private fun discoverChild(
+        config: Config.Discovery,
+        context: ComponentContext,
+        output: (ComponentOutput) -> Unit,
+    ): Child = when (config) {
+        is Config.Collections -> collections(config, context, output)
+        Config.FollowedTags -> Child.FollowedTags(discovery(context, Section.FollowedTags, output))
+    }
+
+    private suspend fun apiVersion(): Int? = actions.instance()?.config?.mastodonApiVersion
+
+    private fun discovery(
+        context: ComponentContext,
+        section: Section,
+        output: (ComponentOutput) -> Unit,
+    ) = DiscoveryComponentDefault(context, actions.discovery, ::apiVersion, section, dispatchers.main, onTagChanged = { tag ->
+        stack.value.backStack.forEach { entry ->
+            (entry.instance as? Child.FollowedTags)?.component?.onTagChanged(tag)
+        }
+    }, output = output)
+
+    private fun collections(
+        config: Config.Collections,
+        context: ComponentContext,
+        output: (ComponentOutput) -> Unit,
+    ): Child.Collections = Child.Collections(
+        component = CollectionsComponentDefault(
+            componentContext = context,
+            api = actions.collections,
+            viewerId = actions.ownId(),
+            mastodonApiVersion = ::apiVersion,
+            lookupAccount = { ProfileManager(actions.api).resolve(it, allowLocalSearch = true) },
+            dispatcher = dispatchers.main,
+            profileId = config.profileId,
+            initialCollectionId = config.collectionId,
+            onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+            onDismiss = { if (stack.active.configuration == config) childNavigation.pop() },
+            onChanged = { id, collection ->
+                stack.value.backStack.forEach { entry ->
+                    (entry.instance as? Child.Main)?.component?.onCollectionChanged(id, collection)
+                }
+            },
+        ),
+        onAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
+    )
+
+    private fun openCollections(profileId: String, collectionId: String? = null) {
+        childNavigation.pushNew(Config.Collections(profileId, collectionId, stack.value.items.size))
     }
 
     private fun accountProfile(
@@ -413,6 +490,8 @@ class RootComponentDefault internal constructor(
                 address = config.address,
                 ownId = actions.ownId(),
                 relationships = RelationshipManager(actions.api),
+                supportsCollections = { CollectionsComponent.supported(apiVersion()) },
+                openCollections = { id -> if (stack.active.configuration == config) openCollections(id) },
                 onLists = { account, following ->
                     if (stack.active.configuration == config) {
                         childNavigation.pushNew(Config.Lists(stack.value.items.size, account.id, account.acct, following))
@@ -525,7 +604,11 @@ class RootComponentDefault internal constructor(
 
     private fun onAccountBlocked(accountId: String) {
         stack.value.backStack.forEach { entry ->
-            (entry.instance as? Child.Main)?.component?.onAccountBlocked(accountId)
+            when (val child = entry.instance) {
+                is Child.Main -> child.component.onAccountBlocked(accountId)
+                is Child.Collections -> child.component.onAccountBlocked(accountId)
+                else -> Unit
+            }
         }
     }
 
@@ -623,27 +706,28 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private fun onProfileOutput(output: ComponentOutput.ProfileTab) {
+        when (output) {
+            ComponentOutput.ProfileTab.CollectionsRequested -> openCollections(actions.ownId())
+            ComponentOutput.ProfileTab.FollowedTagsRequested -> childNavigation.pushNew(Config.FollowedTags)
+            is ComponentOutput.ProfileTab.OwnProfileRequested -> openProfile(actions.ownId())
+            is ComponentOutput.ProfileTab.EndorsementsRequested -> openSection(actions.ownId(), ProfileSection.ENDORSEMENTS)
+            ComponentOutput.ProfileTab.PreferencesRequested -> childNavigation.pushNew(Config.Preferences)
+            ComponentOutput.ProfileTab.FiltersRequested -> childNavigation.pushNew(Config.Filters)
+            ComponentOutput.ProfileTab.ModerationRequested -> childNavigation.pushNew(Config.Moderation())
+            is ComponentOutput.ProfileTab.FeaturedTagsRequested -> childNavigation.pushNew(Config.FeaturedTags)
+            is ComponentOutput.ProfileTab.AddressRequested -> openProfile(address = output.address)
+            is ComponentOutput.ProfileTab.LogoutRequested -> signOut(revoke = true)
+        }
+    }
+
     private fun onChildOutput(output: ComponentOutput) {
         when (output) {
             is ComponentOutput.Auth.AuthFlowCompleted -> {
                 childNavigation.replaceAll(Config.Main)
             }
 
-            is ComponentOutput.ProfileTab.OwnProfileRequested -> openProfile(actions.ownId())
-
-            is ComponentOutput.ProfileTab.EndorsementsRequested -> openSection(actions.ownId(), ProfileSection.ENDORSEMENTS)
-
-            ComponentOutput.ProfileTab.PreferencesRequested -> childNavigation.pushNew(Config.Preferences)
-
-            ComponentOutput.ProfileTab.FiltersRequested -> childNavigation.pushNew(Config.Filters)
-
-            ComponentOutput.ProfileTab.ModerationRequested -> childNavigation.pushNew(Config.Moderation())
-
-            is ComponentOutput.ProfileTab.FeaturedTagsRequested -> childNavigation.pushNew(Config.FeaturedTags)
-
-            is ComponentOutput.ProfileTab.AddressRequested -> openProfile(address = output.address)
-
-            is ComponentOutput.ProfileTab.LogoutRequested -> signOut(revoke = true)
+            is ComponentOutput.ProfileTab -> onProfileOutput(output)
 
             is ComponentOutput.HomeTab.EditorRequested -> {
                 openEditor(Config.Editor())
@@ -685,6 +769,8 @@ class RootComponentDefault internal constructor(
 
     private fun onStatusOutput(output: ComponentOutput.SingleStatus) {
         when (output) {
+            is ComponentOutput.SingleStatus.CollectionRequested -> openCollections(actions.ownId(), output.id)
+
             is ComponentOutput.SingleStatus.ReportRequested -> {
                 if (output.accountId != actions.ownId() && output.statusId.isNotBlank()) {
                     childNavigation.pushNew(Config.Moderation(output.accountId, output.handle, output.statusId))
@@ -771,6 +857,15 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data object FeaturedTags : Config
+
+        @Serializable
+        sealed interface Discovery : Config
+
+        @Serializable
+        data object FollowedTags : Discovery
+
+        @Serializable
+        data class Collections(val profileId: String, val collectionId: String?, val depth: Int) : Discovery
 
         @Serializable
         data class Editor(val reply: ReplyTarget? = null, val quote: QuoteTarget? = null) : Config

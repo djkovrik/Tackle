@@ -242,6 +242,40 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
     }
 
     @Test
+    fun updatedAndDeletedPostsStayConsistentWhenReturningToDiscover() = runTest {
+        everySuspend { api.getTrendingStatuses(0, 20) } returns listOf(post)
+        component.onSection(Section.Posts)
+        val edited = post.copy(contentAsPlainText = "Edited")
+        component.updateStatus(edited)
+        assertThat(state.statuses).isEqualTo(listOf(edited))
+        component.removeStatus(post.id)
+        assertThat(state.statuses).isEmpty()
+        everySuspend { api.getTrendingStatuses(0, 20) } throws offline
+        component.invalidateResults()
+        assertThat(state.statuses).isEmpty()
+        assertThat(state.feedback).isEqualTo(Feedback.LOAD_FAILED)
+    }
+
+    @Test
+    fun concurrentRowActionsPreservePendingPageAndDiscardDeletedPosts() = runTest {
+        val first = CompletableDeferred<List<com.sedsoftware.tackle.domain.model.Status>>()
+        val more = CompletableDeferred<List<com.sedsoftware.tackle.domain.model.Status>>()
+        everySuspend { api.getTrendingStatuses(0, 20) } calls { first.await() }
+        everySuspend { api.getTrendingStatuses(20, 20) } calls { more.await() }
+        component.onSection(Section.Posts)
+        component.updateStatus(post.copy(id = "unrelated"))
+        assertThat(state.busy).isTrue()
+        first.complete(List(20) { post })
+        assertThat(state.statuses).isEqualTo(listOf(post))
+        component.onLoadMore()
+        component.removeStatus(post.id)
+        val next = post.copy(id = "next")
+        more.complete(listOf(post, next))
+        assertThat(state.statuses).isEqualTo(listOf(next))
+        assertThat(state.busy).isFalse()
+    }
+
+    @Test
     fun followedTagsForwardSessionErrorsAndStopOnMissingLink() = runTest {
         val expired = TackleException.RemoteServerException(null, 401, null)
         everySuspend { api.getFollowedTags(null, 200) } throws expired

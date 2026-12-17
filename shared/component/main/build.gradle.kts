@@ -8,6 +8,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":shared:domain"))
+                implementation(project(":shared:component:discover"))
                 implementation(project(":shared:database"))
                 implementation(project(":shared:network"))
                 implementation(project(":shared:settings"))

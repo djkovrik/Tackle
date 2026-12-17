@@ -15,6 +15,10 @@ interface ProfileTabComponent {
     fun onApprovalChange(locked: Boolean)
     fun onApprovalRetry()
 
+    val supportsCollections: Value<Boolean>
+    fun onCollectionsClick()
+    fun onFollowedTagsClick()
+
     val accountLabel: String
     fun onProfileClick()
     fun onEndorsementsClick()

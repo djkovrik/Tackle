@@ -1,0 +1,22 @@
+<resources>
+    <string name="discovery_trending">Trending</string>
+    <string name="discovery_links">Links</string>
+    <string name="discovery_directory">Directory</string>
+    <string name="discovery_suggestions">Who to follow</string>
+    <string name="discovery_active">Recently active</string>
+    <string name="discovery_recent">New accounts</string>
+    <string name="discovery_local">Local only</string>
+    <string name="discovery_hide">Hide suggestion for @%1$s</string>
+    <string name="discovery_followed_tags">Followed hashtags</string>
+    <string name="discovery_history">Posts in the last 7 days: %1$s</string>
+    <string name="discovery_no_history">No activity data</string>
+    <string name="discovery_empty">Nothing to show yet</string>
+    <string name="discovery_empty_followed">Open a hashtag to follow it here.</string>
+    <string name="discovery_load_error">Couldn’t load this section.</string>
+    <string name="discovery_save_error">Couldn’t save the change.</string>
+    <string name="discovery_tag_error">Couldn’t load hashtag details.</string>
+    <string name="discovery_link_error">Posts for this link are no longer available.</string>
+    <string name="discovery_link_posts">View posts sharing this link</string>
+    <string name="discovery_links_disabled">Link timelines aren’t available on this server.</string>
+    <string name="discovery_back_links">Back to links</string>
+</resources>

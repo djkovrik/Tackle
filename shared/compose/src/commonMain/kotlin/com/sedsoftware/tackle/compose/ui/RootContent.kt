@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.compose.ui
 
+import com.sedsoftware.tackle.compose.ui.discover.CollectionsContent
+import com.sedsoftware.tackle.compose.ui.discover.FollowedTagsContent
 import com.sedsoftware.tackle.compose.ui.lists.ListsContent
 import com.sedsoftware.tackle.compose.ui.preferences.PreferencesContent
 import com.sedsoftware.tackle.domain.model.UserPreferences
@@ -60,6 +62,7 @@ import com.sedsoftware.tackle.compose.ui.thread.ThreadContent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.compose.ui.history.HistoryContent
 import com.sedsoftware.tackle.root.RootComponent.Child
+import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import org.jetbrains.compose.resources.rememberResourceEnvironment
 
 @Composable
@@ -105,25 +108,7 @@ fun RootContent(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                            when (val child = it.instance) {
-                                is Child.Auth -> AuthContent(child.component)
-                                is Child.Main -> MainContent(child.component)
-                                is Child.Edit -> EditContent(child.component)
-                                is Child.Quotes -> QuotesContent(child.component)
-                                is Child.Reactions -> ReactionsContent(child.component)
-                                Child.Preferences -> preferences?.let { PreferencesContent(it, component::onBack) }
-                                is Child.Filters -> FiltersContent(child.component, component::onBack)
-                                is Child.Moderation -> ModerationContent(child.component, component::onBack)
-                                is Child.FeaturedTags -> FeaturedTagsContent(child.component)
-                                is Child.AccountProfile -> AccountProfileContent(child.component)
-                                is Child.Editor -> EditorContent(child.component)
-                                is Child.Scheduled -> ScheduledContent(child.component)
-                                is Child.ViewImage -> ImageViewerContent(child.component)
-                                is Child.ViewVideo -> VideoViewerContent(child.component)
-                                is Child.Thread -> ThreadContent(child.component)
-                                is Child.Lists -> ListsContent(child.component)
-                                is Child.ViewTimeline -> StatusWrappedListContent(child.component, title = child.title)
-                            }
+                            RootChild(it.instance, preferences, component::onBack)
                         }
                     }
                 }
@@ -168,5 +153,31 @@ fun RootContent(
         LaunchedEffect(Unit) {
             bottomSheetState.show()
         }
+    }
+}
+
+
+@Composable
+private fun RootChild(child: Child, preferences: PreferencesComponent?, onBack: () -> Unit) {
+    when (child) {
+        is Child.Auth -> AuthContent(child.component)
+        is Child.Main -> MainContent(child.component)
+        is Child.Edit -> EditContent(child.component)
+        is Child.Quotes -> QuotesContent(child.component)
+        is Child.Reactions -> ReactionsContent(child.component)
+        Child.Preferences -> preferences?.let { PreferencesContent(it, onBack) }
+        is Child.Filters -> FiltersContent(child.component, onBack)
+        is Child.Moderation -> ModerationContent(child.component, onBack)
+        is Child.FeaturedTags -> FeaturedTagsContent(child.component)
+        is Child.AccountProfile -> AccountProfileContent(child.component)
+        is Child.Editor -> EditorContent(child.component)
+        is Child.Scheduled -> ScheduledContent(child.component)
+        is Child.ViewImage -> ImageViewerContent(child.component)
+        is Child.ViewVideo -> VideoViewerContent(child.component)
+        is Child.Thread -> ThreadContent(child.component)
+        is Child.Lists -> ListsContent(child.component)
+        is Child.Collections -> CollectionsContent(child.component, child.onAccount)
+        is Child.FollowedTags -> FollowedTagsContent(child.component, onBack)
+        is Child.ViewTimeline -> StatusWrappedListContent(child.component, title = child.title, tag = child.tag)
     }
 }

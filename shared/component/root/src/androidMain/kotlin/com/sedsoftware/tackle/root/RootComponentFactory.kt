@@ -64,6 +64,8 @@ fun RootComponentFactory(
         storeFactory = DefaultStoreFactory(),
         unauthorizedApi = networkModule.unauthorized,
         authorizedApi = networkModule.authorized,
+        discoveryApi = networkModule.discovery,
+        collectionsApi = networkModule.collections,
         oauthApi = networkModule.oauth,
         database = databaseModule.database,
         settings = settingsModule.settings,

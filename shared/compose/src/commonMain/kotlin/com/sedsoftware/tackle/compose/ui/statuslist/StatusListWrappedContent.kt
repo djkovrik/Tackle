@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.compose.ui.statuslist
 
+import androidx.compose.foundation.layout.Column
+import com.sedsoftware.tackle.compose.ui.discover.TagHeader
+import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +25,7 @@ internal fun StatusWrappedListContent(
     component: StatusListComponent,
     modifier: Modifier = Modifier,
     title: String = "",
+    tag: DiscoveryComponent? = null,
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
 
@@ -43,8 +47,9 @@ internal fun StatusWrappedListContent(
         ),
         modifier = modifier,
     ) {
-        StatusListContent(
-            component = component,
-        )
+        Column {
+            if (tag != null) TagHeader(tag)
+            StatusListContent(component = component)
+        }
     }
 }

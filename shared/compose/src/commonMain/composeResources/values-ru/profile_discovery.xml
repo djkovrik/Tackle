@@ -1,0 +1,5 @@
+<resources>
+    <string name="profile_followed_tags">Мои подписки на теги</string>
+    <string name="profile_collections">Коллекции</string>
+    <string name="profile_collections_consent">Если включить эту настройку, другие люди смогут добавлять ваш профиль в коллекции.</string>
+</resources>

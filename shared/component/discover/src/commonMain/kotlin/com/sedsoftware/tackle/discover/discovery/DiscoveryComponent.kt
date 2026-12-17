@@ -6,7 +6,14 @@ import com.sedsoftware.tackle.domain.model.HashTag
 import com.sedsoftware.tackle.domain.model.PreviewCard
 import com.sedsoftware.tackle.domain.model.Status
 
-interface DiscoveryComponent {
+interface DiscoveryUpdates {
+    fun invalidateResults()
+    fun updateStatus(status: Status)
+    fun removeStatus(statusId: String)
+    fun onTagChanged(tag: HashTag)
+}
+
+interface DiscoveryComponent : DiscoveryUpdates {
     sealed interface Section {
         data object Tags : Section
         data object Posts : Section

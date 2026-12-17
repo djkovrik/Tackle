@@ -9,11 +9,14 @@ import com.sedsoftware.tackle.domain.model.CollectionDraft
 
 class CollectionsComponentPreview(initial: Model) : CollectionsComponent {
     override val model: Value<Model> = MutableValue(initial)
+    override fun onAccountBlocked(accountId: String) = Unit
     override fun onSection(section: Section) = Unit
     override fun onLoadMore() = Unit
     override fun onOpen(id: String) = Unit
     override fun onClose() = Unit
     override fun onRetry() = Unit
+    override fun onEdit(draft: CollectionDraft) = Unit
+    override fun onAddressChange(address: String) = Unit
     override fun onCreate(draft: CollectionDraft) = Unit
     override fun onUpdate(draft: CollectionDraft) = Unit
     override fun onDelete() = Unit

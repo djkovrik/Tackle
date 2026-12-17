@@ -189,6 +189,33 @@ class MainComponentTest : ComponentTest<MainComponent>() {
     }
 
     @Test
+    fun profileOpensFollowedTagsOnOlderServersWithoutOfferingCollections() {
+        val profile = component.openProfile()
+        assertThat(profile.supportsCollections.value).isEqualTo(false)
+        profile.onCollectionsClick()
+        profile.onFollowedTagsClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.ProfileTab.FollowedTagsRequested)
+        everySuspend { authorizedApi.getEditableProfile(8) } returns EditableProfile(discoverable = true)
+        profile.editor.onOpen()
+        assertThat(profile.editor.model.value.supportsCollections).isEqualTo(false)
+    }
+
+    @Test
+    fun profileOffersCollectionsAndExplainsConsentOnApiTen() {
+        val version = 10
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance(config = Instance.Config(mastodonApiVersion = version)))
+        everySuspend { authorizedApi.getProfileLocked(version) } returns false
+        everySuspend { authorizedApi.getEditableProfile(version) } returns EditableProfile(discoverable = false)
+        val profile = component.openProfile()
+        assertThat(profile.supportsCollections.value).isEqualTo(true)
+        profile.onCollectionsClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.ProfileTab.CollectionsRequested)
+        profile.editor.onOpen()
+        assertThat(profile.editor.model.value.supportsCollections).isEqualTo(true)
+        verifySuspend(exactly(0)) { authorizedApi.updateProfile(any(), any()) }
+    }
+
+    @Test
     fun profileOpensOwnAccountAndSubmitsOnlyValidAddresses() {
         val profile = component.openProfile()
         profile.onProfileClick()
@@ -234,6 +261,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         everySuspend { authorizedApi.updateProfileLocked(null, true) } returns true
 
         val profile = component.openProfile()
+        assertThat(profile.supportsCollections.value).isEqualTo(false)
         assertThat(profile.approval.value).isEqualTo(Approval(locked = false))
         profile.onApprovalChange(true)
         assertThat(profile.approval.value).isEqualTo(Approval(locked = true))
@@ -510,6 +538,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
             componentContext = DefaultComponentContext(lifecycle),
             storeFactory = DefaultStoreFactory(),
             authorizedApi = authorizedApi,
+            discoveryApi = mock(),
             database = database,
             settings = settings,
             platformTools = platformTools,

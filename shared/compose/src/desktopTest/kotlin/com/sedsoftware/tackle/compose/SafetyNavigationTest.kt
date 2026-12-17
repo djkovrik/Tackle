@@ -1,5 +1,13 @@
 package com.sedsoftware.tackle.compose
 
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
+import com.sedsoftware.tackle.domain.api.DiscoveryApi
+import com.sedsoftware.tackle.domain.api.CollectionsApi
+import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AccountCollection
+import com.sedsoftware.tackle.domain.model.CollectionItem
+import com.sedsoftware.tackle.domain.model.CollectionsPage
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -273,8 +281,8 @@ class ExploreNavigationTest : NavigationTestSession() {
         val tag = HashTag("cycling", "https://example.org/tags/cycling", emptyList(), false, true, true, false)
         withSession(search = { Search(emptyList(), emptyList(), listOf(tag)) }) {
             onNodeWithContentDescription("Explore").performClick()
-            onNodeWithText("Hashtags").performClick()
             onNode(hasSetTextAction()).performTextInput("cycling")
+            onNodeWithText("Hashtags").performClick()
             onNode(hasSetTextAction()).performImeAction()
             onNodeWithText("#cycling").performClick()
             onNodeWithContentDescription("Close screen").assertIsDisplayed()
@@ -310,16 +318,108 @@ class ExploreNavigationTest : NavigationTestSession() {
 }
 
 @OptIn(ExperimentalTestApi::class)
+class DiscoveryNavigationTest : NavigationTestSession() {
+    @Test
+    fun resolveExactCollectionUrlOpenDetailsAndReturnToResult() {
+        val url = "https://remote.example/@alex/collections/984"
+        val requests = mutableListOf<SearchRequestBundle>()
+        withSession(version = 10, search = { request ->
+            requests.add(request)
+            val result = AccountCollection("7", "2", "Trail guides", url = url)
+            Search(emptyList(), emptyList(), emptyList(), listOf(result))
+        }) {
+            onNodeWithContentDescription("Explore").performClick()
+            onNode(hasSetTextAction()).performTextInput(url)
+            onNodeWithContentDescription("Search").performClick()
+            onNodeWithText("Trail guides").performClick()
+            onNodeWithText("Details from the local instance").assertIsDisplayed()
+            onNodeWithText("Leave collection").assertIsDisplayed()
+            onNodeWithContentDescription("Close screen").performClick()
+            onNodeWithText("Trail guides").assertIsDisplayed()
+            assertEquals(listOf(SearchRequestBundle(url, resolve = true, limit = 20)), requests)
+        }
+    }
+
+    @Test
+    fun blockedMemberIsGoneWhenReturningFromSafetyToCollection() = withSession(version = 10) {
+        onNodeWithContentDescription("Profile").performClick()
+        onNodeWithText("Collections").performScrollTo().performClick()
+        onNodeWithText("Weekend rides").performClick()
+        onNodeWithText("@alex@example.org").performScrollTo().performClick()
+        onNodeWithText("Account safety").performClick()
+        onNodeWithText("Block account").performClick()
+        onNode(hasText("Block account") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        onNodeWithText("Unblock account").assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithText("Weekend rides").assertIsDisplayed()
+        onNodeWithText("@alex@example.org").assertDoesNotExist()
+    }
+
+    @Test
+    fun unsupportedServerDoesNotOfferCollectionsEvenIfSearchContainsOne() {
+        withSession(search = {
+            Search(emptyList(), emptyList(), emptyList(), listOf(AccountCollection("7", "2", "Trail guides")))
+        }) {
+            onNodeWithContentDescription("Explore").performClick()
+            onNode(hasSetTextAction()).performTextInput("https://remote.example/@alex/collections/984")
+            onNodeWithContentDescription("Search").performClick()
+            onNodeWithText("No results").assertIsDisplayed()
+            onNodeWithText("Trail guides").assertDoesNotExist()
+            onNodeWithContentDescription("Profile").performClick()
+            onNodeWithText("Collections").assertDoesNotExist()
+            onNodeWithText("Followed hashtags").performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun trendingTagOpensFollowControlAndSuggestionsCanBeDismissed() = withSession {
+        onNodeWithContentDescription("Explore").performClick()
+        onNodeWithText("#cycling").performClick()
+        onNodeWithText("Follow").performClick()
+        onNodeWithText("Unfollow").assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithText("Who to follow").performClick()
+        onNodeWithContentDescription("Hide suggestion for @alex@example.org").performClick()
+        onNodeWithText("Nothing to show yet").assertIsDisplayed()
+        onNode(hasText("Directory") and hasClickAction()).performClick()
+        onNodeWithText("Local only").performClick()
+        onNodeWithText("@alex@example.org").performClick()
+        onNodeWithText("Account safety").assertIsDisplayed()
+    }
+
+    @Test
+    fun profileCollectionFormSurvivesInvalidInputAndMissingConsentBlocksAdding() = withSession(version = 10) {
+        onNodeWithContentDescription("Profile").performClick()
+        onNodeWithText("Collections").performScrollTo().performClick()
+        onNodeWithText("New collection").performClick()
+        val label = "Name (up to 40 characters)"
+        val tooLong = "a".repeat(41)
+        onNodeWithText(label).performTextInput(tooLong)
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("Enter a name and check the length of both fields.").assertIsDisplayed()
+        onNodeWithText(tooLong).performTextReplacement("Friends")
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("Account address").performTextInput("alex@example.org")
+        onNodeWithText("Find account").performScrollTo().performClick()
+        onNodeWithText("This account has not granted permission to be featured.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Add account").assertDoesNotExist()
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
 abstract class NavigationTestSession {
     protected fun withSession(
         library: Boolean = false,
+        version: Int? = 5,
         writes: MutableList<String>? = null,
         ids: IntProgression = IntRange.EMPTY,
         search: ((SearchRequestBundle) -> Search)? = null,
         block: androidx.compose.ui.test.ComposeUiTest.() -> Unit,
     ) = runComposeUiTest {
         val lifecycle = LifecycleRegistry()
-        val root = runOnUiThread { createRoot(lifecycle, library, writes, ids, search).also { lifecycle.resume() } }
+        val root = runOnUiThread { createRoot(lifecycle, library, writes, ids, search, version).also { lifecycle.resume() } }
         val locale = Locale.getDefault()
         try {
             Locale.setDefault(Locale.ENGLISH)
@@ -334,22 +434,25 @@ abstract class NavigationTestSession {
         }
     }
 
-    private fun createRoot(
-        lifecycle: LifecycleRegistry,
-        library: Boolean,
-        writes: MutableList<String>?,
-        ids: IntProgression,
-        search: ((SearchRequestBundle) -> Search)?,
-    ): RootComponentDefault {
-        val own = StatusPreviewStubs.status.account.copy(id = "1", acct = "me", avatar = "", avatarStatic = "")
-        val instance = Instance("example.org", config = Instance.Config(mastodonApiVersion = 5))
-        val settings = fake<TackleSettings>(
+    private fun testSettings(instance: Instance, own: Account): TackleSettings = fake<TackleSettings>(
             "getDomainNormalized" to "https://example.org", "getDomainShort" to instance.domain,
             "getToken" to "test", "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
             "getUseServerPreferences" to true, "getPreferences" to UserPreferences(),
             "setUseServerPreferences" to Unit, "setPreferences" to Unit,
             "setOwnAvatar" to Unit, "setOwnUsername" to Unit, "setOwnId" to Unit,
         )
+
+    private fun createRoot(
+        lifecycle: LifecycleRegistry,
+        library: Boolean,
+        writes: MutableList<String>?,
+        ids: IntProgression,
+        search: ((SearchRequestBundle) -> Search)?,
+        version: Int?,
+    ): RootComponentDefault {
+        val own = StatusPreviewStubs.status.account.copy(id = "1", acct = "me", avatar = "", avatarStatic = "")
+        val instance = Instance("example.org", config = Instance.Config(mastodonApiVersion = version))
+        val settings = testSettings(instance, own)
         val other = own.copy(id = "2", acct = "alex@example.org", header = "", headerStatic = "")
         val flags = SafetyRelationship(other.id, false, false, false, false)
         val warning = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
@@ -381,6 +484,7 @@ abstract class NavigationTestSession {
             "getRelationships" to listOf(Relationship(other.id, following = true)),
             "getFamiliarFollowers" to emptyList<Any>(),
             "getSafetyRelationship" to flags,
+            "setAccountBlocked" to flags.copy(blocking = true),
             "muteAccount" to flags.copy(muting = true, mutingNotifications = true),
             "getRules" to emptyList<Any>(),
             "reportStatuses" to StatusPage(emptyList(), null),
@@ -408,8 +512,26 @@ abstract class NavigationTestSession {
             override val io = Dispatchers.Unconfined
             override val unconfined = Dispatchers.Unconfined
         }
+        val tag = HashTag("cycling", "https://example.org/tags/cycling", emptyList(), false, true, true, false)
+        val details = AccountCollection(
+            "7", other.id, "Trail guides", "Details from the local instance",
+            items = listOf(CollectionItem("3", own.id, "accepted")), accounts = listOf(other, own),
+        )
+        val discovery = fake<DiscoveryApi>(
+            "getTrendingTags" to listOf(tag), "getTag" to tag, "followTag" to tag.copy(following = true),
+            "getDirectory" to listOf(other), "getSuggestions" to listOf(other), "dismissSuggestion" to Unit,
+        )
+        val mine = AccountCollection(
+            "8", own.id, "Weekend rides", items = listOf(CollectionItem("44", other.id, "accepted")), accounts = listOf(other),
+        )
+        val collections = fake<CollectionsApi>(
+            "getCollection" to if (search == null) mine else details,
+            "getCollections" to CollectionsPage(listOf(mine), null),
+            "createCollection" to AccountCollection("9", own.id, "Friends"),
+        )
         return RootComponentDefault(
-            DefaultComponentContext(lifecycle), DefaultStoreFactory(), publicApi, api, fake(), database, settings,
+            DefaultComponentContext(lifecycle), DefaultStoreFactory(), publicApi, api,
+            discovery, collections, fake(), database, settings,
             fake("getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit), dispatchers,
         )
     }

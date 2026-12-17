@@ -52,6 +52,13 @@ private fun PreviewReactionsEmpty() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewAccountProfileCollections() = ScreenPreview {
+    val model = AccountProfileComponent.Model(account = readers.first(), loading = false, canOpenCollections = true)
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
 private fun PreviewAccountProfile() = ScreenPreview {
     val model = AccountProfileComponent.Model(
         account = readers.first(),

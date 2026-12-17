@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.arkivanov.decompose.Child
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.MutableValue
@@ -13,6 +14,7 @@ class MainComponentPreview(child: MainComponent.Child) : MainComponent {
         MutableValue(ChildStack(active = Child.Created(configuration = Unit, instance = child)))
 
     override fun onTabClick(tab: MainScreenTab) = Unit
+    override fun onCollectionChanged(id: String, collection: AccountCollection?) = Unit
     override fun onAccountBlocked(accountId: String) = Unit
     override fun reloadHomeAfterListChange() = Unit
     override fun refreshAfterSafetyChange() = Unit

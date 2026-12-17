@@ -7,9 +7,13 @@ import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 
 class ProfileTabComponentPreview(
     override val accountLabel: String = "@alex@mastodon.social",
+    collectionsAvailable: Boolean = false,
     approvalState: Approval = Approval(locked = false),
     editorState: ProfileEditorComponent.Model = ProfileEditorComponent.Model(),
 ) : ProfileTabComponent {
+    override val supportsCollections = MutableValue(collectionsAvailable)
+    override fun onCollectionsClick() = Unit
+    override fun onFollowedTagsClick() = Unit
     override val editor = ProfileEditorComponentPreview(editorState)
     override val approval = MutableValue(approvalState)
     override fun onApprovalChange(locked: Boolean) = Unit

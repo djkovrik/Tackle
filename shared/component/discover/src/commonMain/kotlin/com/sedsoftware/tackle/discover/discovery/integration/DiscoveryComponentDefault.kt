@@ -1,5 +1,10 @@
 package com.sedsoftware.tackle.discover.discovery.integration
 
+import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.HashTag
+import com.sedsoftware.tackle.domain.model.isHiddenIn
+import com.sedsoftware.tackle.domain.model.type.FilterContext
+import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
@@ -31,12 +36,15 @@ class DiscoveryComponentDefault(
     mastodonApiVersion: suspend () -> Int?,
     initialSection: Section = Section.Tags,
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val onTagChanged: (HashTag) -> Unit = {},
     private val output: (ComponentOutput) -> Unit,
 ) : DiscoveryComponent, ComponentContext by componentContext {
     private val manager = DiscoveryManager(api, mastodonApiVersion)
     private val scope = CoroutineScope(dispatcher)
     private val state = MutableValue(Model(section = initialSection))
     override val model: Value<Model> = state
+    // Row actions can finish on another screen while a page is in flight.
+    private val pendingChanges = mutableListOf<(List<Status>) -> List<Status>>()
     private var next: Cursor? = null
     private val seen = mutableSetOf<Cursor>()
     private var retry: (() -> Unit)? = null
@@ -63,6 +71,39 @@ class DiscoveryComponentDefault(
         onRefresh()
     }
 
+    override fun invalidateResults() {
+        pending?.cancel()
+        onCloseLink()
+        next = null
+        state.value = Model(section = state.value.section)
+        onRefresh()
+    }
+
+    override fun updateStatus(status: Status) {
+        changePosts { it.withUpdatedStatus(status).filterNot { post -> post.isHiddenIn(FilterContext.PUBLIC) } }
+    }
+
+    override fun removeStatus(statusId: String) {
+        changePosts { it.filterNot { post -> post.id == statusId || post.reblog?.id == statusId } }
+    }
+
+    private fun changePosts(transform: (List<Status>) -> List<Status>) {
+        val current = state.value
+        if (current.section != Section.Posts && current.section !is Section.Link) return
+        if (current.busy) pendingChanges += transform
+        state.value = current.copy(statuses = transform(current.statuses))
+    }
+
+    override fun onTagChanged(tag: HashTag) {
+        val current = state.value
+        if (current.section != Section.FollowedTags) return
+        pending?.cancel()
+        retry = null
+        val others = current.tags.filterNot { it.name.equals(tag.name, ignoreCase = true) }
+        val tags = if (tag.following) listOf(tag) + others else others
+        state.value = current.copy(tags = tags, busy = false, feedback = null)
+    }
+
     override fun onRefresh() = load(null)
 
     override fun onLoadMore() {
@@ -80,7 +121,7 @@ class DiscoveryComponentDefault(
             currentCoroutineContext().ensureActive()
             if (cursor == null) seen.clear()
             next = page.next?.takeIf { seen.add(it) }
-            page.model.copy(hasMore = next != null)
+            page.model.copy(hasMore = next != null, statuses = pendingChanges.fold(page.model.statuses) { posts, apply -> apply(posts) })
         }
     }
 
@@ -131,7 +172,10 @@ class DiscoveryComponentDefault(
         val tag = state.value.tag ?: return
         if (tag.following == following) return
         request(Feedback.SAVE_FAILED) {
-            it.copy(tag = manager.setFollowing(tag, following))
+            val updated = manager.setFollowing(tag, following)
+            currentCoroutineContext().ensureActive()
+            onTagChanged.invoke(updated)
+            it.copy(tag = updated)
         }
     }
 
@@ -139,17 +183,19 @@ class DiscoveryComponentDefault(
         val current = state.value
         if (current.busy) return
         retry = null
+        pendingChanges.clear()
         state.value = current.copy(busy = true, feedback = null)
         pending = scope.launch {
             val result = runCatching { operation(current.copy(feedback = null)) }
             ensureActive()
+            pendingChanges.clear()
             state.value = result.getOrElse { error ->
                 if (error is CancellationException) throw error
                 if (error is TackleException && error.action == TackleException.Action.LOGOUT) {
                     output(ComponentOutput.Common.ErrorCaught(error))
                 }
                 retry = { request(failure, operation) }
-                current.copy(feedback = failure)
+                state.value.copy(busy = false, feedback = failure)
             }
         }
     }

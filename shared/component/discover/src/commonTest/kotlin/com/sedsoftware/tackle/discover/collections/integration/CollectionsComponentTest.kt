@@ -40,6 +40,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
     private val draft = CollectionDraft(second.name, discoverable = true)
     private val failure = IllegalStateException("Offline")
     private val errors = mutableListOf<Throwable>()
+    private val changes = mutableListOf<Pair<String, AccountCollection?>>()
     private var dismissed = false
     private var capabilityEnabled = true
     private var candidate = account()
@@ -66,6 +67,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         onDismiss = { dismissed = true },
         profileId = profile,
         initialCollectionId = detail,
+        onChanged = { id, value -> changes += id to value },
     )
 
     @BeforeTest
@@ -222,6 +224,104 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
             assertThat(model.value.nextOffset).isEqualTo(7)
         }
         verifySuspend(exactly(2)) { api.createCollection(draft) }
+        assertThat(changes).isEqualTo(listOf(second.id to second, second.id to updated, second.id to null))
+    }
+
+    @Test
+    fun missingCapabilityKeepsEditorAndAddressUntilExplicitResubmission() = runTest {
+        with(component) {
+            onOpen(first.id)
+            onAddressChange("alex")
+            onEdit(draft)
+            capabilityEnabled = false
+            onUpdate(draft)
+            assertThat(model.value.inputPaused).isTrue()
+            assertThat(model.value.draft).isEqualTo(draft)
+            assertThat(model.value.address).isEqualTo("alex")
+            onRetry()
+            assertThat(model.value.available).isFalse()
+            capabilityEnabled = true
+            onRetry()
+            assertThat(model.value.available).isTrue()
+            assertThat(model.value.draft).isEqualTo(draft)
+            assertThat(model.value.address).isEqualTo("alex")
+            assertThat(changes).isEmpty()
+            verifySuspend(exactly(0)) { api.updateCollection(any(), any()) }
+            everySuspend { api.updateCollection(first.id, draft) } returns first.copy(name = draft.name)
+            onUpdate(draft)
+            assertThat(changes.single().first).isEqualTo(first.id)
+            capabilityEnabled = false
+            onLookup("alex")
+            assertThat(model.value.address).isEqualTo("alex")
+            assertThat(model.value.inputPaused).isTrue()
+        }
+    }
+
+    @Test
+    fun blockedMembersDisappearFromDetailListCandidateAndLateResponses() = runTest {
+        val original = first.copy(
+            accounts = listOf(candidate),
+            items = listOf(CollectionItem("item", candidate.id, "accepted")),
+        )
+        everySuspend { api.getCollection(first.id) } returns original
+        with(component) {
+            onOpen(first.id)
+            onLookup(candidate.acct)
+            onAccountBlocked(candidate.id)
+            assertThat(model.value.candidate).isNull()
+            assertThat(model.value.selected).isEqualTo(first)
+            assertThat(model.value.collections).isEqualTo(listOf(first))
+            onClose()
+            onOpen(first.id)
+            assertThat(model.value.selected).isEqualTo(first)
+            onLookup(candidate.acct)
+            assertThat(model.value.candidate).isNull()
+            assertThat(model.value.feedback).isEqualTo(Feedback.LOOKUP_FAILED)
+        }
+    }
+
+    @Test
+    fun blockingOwnerDuringLoadDoesNotDismissAnotherRouteOrRestoreTheirCollection() = runTest {
+        val entry = first.copy(accountId = "other")
+        val pending = CompletableDeferred<AccountCollection>()
+        everySuspend { api.getCollection(first.id) } calls { pending.await() }
+        with(create(detail = entry.id)) {
+            onAccountBlocked(entry.accountId)
+            pending.complete(entry)
+            assertThat(model.value.selected).isNull()
+            assertThat(model.value.detailId).isNull()
+            assertThat(model.value.collections).isEmpty()
+            assertThat(dismissed).isFalse()
+            onClose()
+            assertThat(dismissed).isTrue()
+        }
+    }
+
+    @Test
+    fun editorRetainsDraftOnFailureAndBackOnlyDismissesTheEditor() = runTest {
+        everySuspend { api.createCollection(draft) } throws failure
+        with(component) {
+            onEdit(draft)
+            onCreate(draft)
+            assertThat(model.value.draft).isEqualTo(draft)
+            onClose()
+            assertThat(model.value.draft).isNull()
+            assertThat(dismissed).isFalse()
+            onOpen(first.id)
+            onAddressChange("alex")
+            onLookup(model.value.address)
+            assertThat(model.value.candidate).isEqualTo(candidate)
+            onAddressChange("different")
+            assertThat(model.value.candidate).isNull()
+            onEdit(draft)
+            onClose()
+            assertThat(model.value.selected).isEqualTo(first)
+            onEdit(draft)
+            everySuspend { api.updateCollection(first.id, draft) } returns first.copy(name = draft.name)
+            onUpdate(draft)
+            assertThat(model.value.draft).isNull()
+            assertThat(model.value.selected?.name).isEqualTo(draft.name)
+        }
     }
 
     @Test

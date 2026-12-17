@@ -26,6 +26,7 @@ interface ProfileEditorComponent {
         val busy: Boolean = false,
         val failed: Boolean = false,
         val canDelete: Boolean = false,
+        val supportsCollections: Boolean = false,
         val dirty: Boolean = false,
         val saved: Boolean = false,
         val refreshFailed: Boolean = false,

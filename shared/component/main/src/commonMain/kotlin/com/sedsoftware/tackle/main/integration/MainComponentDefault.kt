@@ -1,5 +1,9 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.domain.model.AccountCollection
+import com.sedsoftware.tackle.domain.api.DiscoveryApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.firstOrNull
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
@@ -34,7 +38,6 @@ import com.sedsoftware.tackle.profile.integration.ProfileTabComponentDefault
 import com.sedsoftware.tackle.publications.PublicationsTabComponent
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentDefault
 import com.sedsoftware.tackle.search.SearchApi
-import com.sedsoftware.tackle.search.SearchComponent
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import kotlinx.serialization.Serializable
 
@@ -52,6 +55,7 @@ class MainComponentDefault internal constructor(
         componentContext: ComponentContext,
         storeFactory: StoreFactory,
         authorizedApi: AuthorizedApi,
+        discoveryApi: DiscoveryApi,
         database: TackleDatabase,
         settings: TackleSettings,
         platformTools: TacklePlatformTools,
@@ -76,6 +80,11 @@ class MainComponentDefault internal constructor(
                 componentContext = childContext,
                 storeFactory = storeFactory,
                 api = SearchApi(authorizedApi::search),
+                discoveryApi = discoveryApi,
+                apiVersion = {
+                    kotlin.runCatching { database.getCachedInstanceInfo().firstOrNull()?.config?.mastodonApiVersion }
+                        .onFailure { if (it is CancellationException) throw it }.getOrNull()
+                },
                 dispatchers = dispatchers,
                 output = componentOutput,
             )
@@ -135,8 +144,13 @@ class MainComponentDefault internal constructor(
         }
     }
 
+    override fun onCollectionChanged(id: String, collection: AccountCollection?) {
+        explore?.search?.onCollectionChanged(id, collection)
+    }
+
     override fun onAccountBlocked(accountId: String) {
-        search?.invalidateResults()
+        explore?.search?.invalidateResults()
+        explore?.discovery?.invalidateResults()
         stack.value.items.forEach { entry ->
             (entry.instance as? Child.NotificationsTab)?.component?.onAccountBlocked(accountId)
         }
@@ -149,21 +163,24 @@ class MainComponentDefault internal constructor(
         }
     }
 
-    private val search: SearchComponent?
-        get() = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.ExploreTab)?.component?.search }
+    private val explore: ExploreTabComponent?
+        get() = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.ExploreTab)?.component }
 
     override fun refreshAfterSafetyChange() {
-        search?.invalidateResults()
+        explore?.search?.invalidateResults()
+        explore?.discovery?.invalidateResults()
         forEachTimeline { it.refreshAfterSafetyChange() }
     }
 
     override fun removeStatus(statusId: String) {
-        search?.removeStatus(statusId)
+        explore?.search?.removeStatus(statusId)
+        explore?.discovery?.removeStatus(statusId)
         forEachTimeline { it.removeStatus(statusId) }
     }
 
     override fun updateStatus(status: Status) {
-        search?.updateStatus(status)
+        explore?.search?.updateStatus(status)
+        explore?.discovery?.updateStatus(status)
         forEachTimeline { it.updateStatus(status) }
     }
 

@@ -49,6 +49,7 @@ import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.main_tab_profile
 import tackle.shared.compose.generated.resources.moderation_account
+import tackle.shared.compose.generated.resources.profile_collections
 import tackle.shared.compose.generated.resources.profile_moved
 import tackle.shared.compose.generated.resources.profile_new
 import tackle.shared.compose.generated.resources.profile_replies
@@ -172,6 +173,11 @@ internal fun AccountProfileContent(component: AccountProfileComponent) {
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Identity(account, expanded = true)
+                    if (model.canOpenCollections) {
+                        TextButton(onClick = component::onCollectionsClick) {
+                            Text(stringResource(Res.string.profile_collections))
+                        }
+                    }
                     if (model.canModerate) {
                         TextButton(onClick = component::onListsClick, enabled = model.canOpenLists) {
                             Text(stringResource(Res.string.lists_title))

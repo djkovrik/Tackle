@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.search.store
 
 import com.arkivanov.mvikotlin.core.store.Store
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.search.domain.SearchResults
@@ -19,6 +20,7 @@ internal interface SearchStore : Store<Intent, State, Label> {
         data object Invalidate : Intent
         data class Update(val status: Status) : Intent
         data class Remove(val id: String) : Intent
+        data class CollectionChanged(val id: String, val collection: AccountCollection?) : Intent
     }
 
     data class State(

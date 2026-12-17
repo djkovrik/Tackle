@@ -14,6 +14,8 @@ sealed class ComponentOutput {
     }
 
     sealed class ProfileTab : ComponentOutput() {
+        data object FollowedTagsRequested : ProfileTab()
+        data object CollectionsRequested : ProfileTab()
         data object OwnProfileRequested : ProfileTab()
         data object EndorsementsRequested : ProfileTab()
         data object PreferencesRequested : ProfileTab()
@@ -48,6 +50,7 @@ sealed class ComponentOutput {
         data class Deleted(val statusId: String) : SingleStatus()
         data class Updated(val status: Status) : SingleStatus()
         data class ReportRequested(val accountId: String, val handle: String, val statusId: String) : SingleStatus()
+        data class CollectionRequested(val id: String) : SingleStatus()
         data class AuthorRequested(val accountId: String) : SingleStatus()
         data class ThreadRequested(val statusId: String) : SingleStatus()
         data class HistoryRequested(val statusId: String) : SingleStatus()

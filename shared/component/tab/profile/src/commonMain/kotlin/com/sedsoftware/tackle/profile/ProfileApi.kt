@@ -6,7 +6,14 @@ import com.sedsoftware.tackle.domain.model.ProfileImage
 import com.sedsoftware.tackle.domain.model.ProfileUpdate
 
 interface ProfileApi {
-    data class Snapshot(val profile: EditableProfile, val canDelete: Boolean, val maxFields: Int?)
+    data class Snapshot(
+        val profile: EditableProfile,
+        val canDelete: Boolean,
+        val maxFields: Int?,
+        val supportsCollections: Boolean,
+    )
+
+    suspend fun supportsCollections(): Boolean
 
     suspend fun loadEditor(): Snapshot
     suspend fun update(update: ProfileUpdate)

@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.profile.integration
 
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.childContext
+import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
@@ -17,9 +18,11 @@ import com.sedsoftware.tackle.profile.domain.ProfileManager
 import com.sedsoftware.tackle.profile.store.ApprovalStore
 import com.sedsoftware.tackle.profile.store.ApprovalStoreProvider
 import com.sedsoftware.tackle.utils.extension.asValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val accountAddress = Regex("""[\w]+(?:@[\p{L}\d](?:[\p{L}\d-]*[\p{L}\d])?(?:\.[\p{L}\d](?:[\p{L}\d-]*[\p{L}\d])?)+)?""")
 
@@ -40,8 +43,18 @@ class ProfileTabComponentDefault(
         ApprovalStoreProvider(storeFactory, ProfileManager(api), dispatchers).create()
     }
 
+    private val collectionsAvailable = MutableValue(false)
+    override val supportsCollections: Value<Boolean> = collectionsAvailable
+
     init {
         val scope = CoroutineScope(dispatchers.main)
+        scope.launch {
+            collectionsAvailable.value = withContext(dispatchers.io) {
+                runCatching { api.supportsCollections() }
+                    .onFailure { if (it is CancellationException) throw it }
+                    .getOrDefault(false)
+            }
+        }
         val labels = store.labelsChannel(scope)
         scope.launch {
             for (error in labels) output(ComponentOutput.Common.ErrorCaught(error))
@@ -61,6 +74,12 @@ class ProfileTabComponentDefault(
     override fun onEndorsementsClick() = output(ComponentOutput.ProfileTab.EndorsementsRequested)
 
     override fun onFeaturedTagsClick() = output(ComponentOutput.ProfileTab.FeaturedTagsRequested)
+
+    override fun onFollowedTagsClick() = output(ComponentOutput.ProfileTab.FollowedTagsRequested)
+
+    override fun onCollectionsClick() {
+        if (supportsCollections.value) output(ComponentOutput.ProfileTab.CollectionsRequested)
+    }
 
     override fun onPreferencesClick() = output(ComponentOutput.ProfileTab.PreferencesRequested)
     override fun onFiltersClick() = output(ComponentOutput.ProfileTab.FiltersRequested)

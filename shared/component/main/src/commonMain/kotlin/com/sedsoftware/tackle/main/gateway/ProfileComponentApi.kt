@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.main.gateway
 
+import com.sedsoftware.tackle.discover.collections.CollectionsComponent
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleSettings
@@ -15,11 +16,18 @@ internal class ProfileComponentApi(
     private val database: TackleDatabase,
     private val settings: TackleSettings,
 ) : ProfileApi {
+    override suspend fun supportsCollections(): Boolean = CollectionsComponent.supported(apiVersion())
+
     override suspend fun loadEditor(): ProfileApi.Snapshot {
         val server = instance()
         val profile = api.getEditableProfile(server?.config?.mastodonApiVersion)
         settings.ownAvatar = profile.avatarStatic
-        return ProfileApi.Snapshot(profile, server?.supportsImageDeletion() == true, server?.config?.accounts?.maxProfileFields)
+        return ProfileApi.Snapshot(
+            profile = profile,
+            canDelete = server?.supportsImageDeletion() == true,
+            maxFields = server?.config?.accounts?.maxProfileFields,
+            supportsCollections = CollectionsComponent.supported(server?.config?.mastodonApiVersion),
+        )
     }
 
     override suspend fun update(update: ProfileUpdate) = api.updateProfile(apiVersion(), update)
