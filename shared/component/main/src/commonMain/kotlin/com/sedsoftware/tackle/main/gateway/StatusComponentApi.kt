@@ -8,6 +8,7 @@ import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -34,8 +35,8 @@ class StatusComponentApi(
     override suspend fun delete(statusId: String, deleteMedia: Boolean) =
         authorizedApi.deleteStatus(statusId, deleteMedia)
 
-    override suspend fun translate(statusId: String, lang: String): Translation =
-        authorizedApi.translateStatus(statusId, lang)
+    override suspend fun translate(statusId: String, lang: String, mentions: Map<String, String>): Translation =
+        authorizedApi.translateStatus(statusId, lang, mentions)
 
     override suspend fun vote(pollId: String, choices: List<Int>): Poll =
         authorizedApi.votePoll(pollId, choices)
@@ -100,6 +101,9 @@ class StatusComponentApi(
             minId = pagination.minId,
             limit = pagination.limit,
         )
+
+    override suspend fun accountStatuses(id: String, section: ProfileSection, pagination: ParamsPagination): StatusPage =
+        authorizedApi.accountStatuses(id, section, pagination)
 
     override suspend fun listTimeline(listId: String, pagination: ParamsPagination): StatusPage =
         authorizedApi.getListTimeline(

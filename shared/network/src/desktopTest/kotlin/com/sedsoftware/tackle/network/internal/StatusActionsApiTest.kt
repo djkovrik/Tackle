@@ -8,6 +8,10 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_OK
@@ -36,16 +40,48 @@ class StatusActionsApiTest {
 
     @Test
     fun favouritesUseTheServerCursorInsteadOfAnAccountId() = runTest {
-        checkPages("favourited_by") { cursor -> getFavouritedBy("003", cursor) }
+        checkPages("statuses/003/favourited_by") { cursor -> getFavouritedBy("003", cursor) }
     }
 
     @Test
     fun boostsUseTheServerCursorInsteadOfAnAccountId() = runTest {
-        checkPages("reblogged_by") { cursor -> getRebloggedBy("003", cursor) }
+        checkPages("statuses/003/reblogged_by") { cursor -> getRebloggedBy("003", cursor) }
     }
 
-    private suspend fun checkPages(action: String, load: suspend TackleAuthorizedApi.(String?) -> AccountPage) {
-        val path = "/api/v1/statuses/003/$action"
+    @Test
+    fun bothAccountListsUseTheRelationshipCursorInsteadOfAnAccountId() = runTest {
+        checkPages("accounts/003/followers") { cursor -> accountConnections("003", followers = true, maxId = cursor) }
+        checkPages("accounts/003/following") { cursor -> accountConnections("003", followers = false, maxId = cursor) }
+    }
+
+    @Test
+    fun lookupReturnsLocalIdsForBothMovedAccountAndDestination() = runTest {
+        val acct = "old@remote.example"
+        val destination = Json.parseToJsonElement(account).jsonObject
+        val original = JsonObject(destination + mapOf(
+            "id" to JsonPrimitive("003"),
+            "acct" to JsonPrimitive(acct),
+            "moved" to destination,
+        ))
+        checkRequests(mapOf("/api/v1/accounts/lookup?acct=$acct" to original.toString())) {
+            val result = lookupAccount(acct)
+            assertThat(result.id).isEqualTo("003")
+            assertThat(result.moved?.id).isEqualTo("111111111111111")
+            assertThat(result.moved?.moved).isNull()
+        }
+    }
+
+    @Test
+    fun missingAccountKeepsTheCodeForRemoteResolution() = runTest {
+        val error = """{"error":"Record not found"}"""
+        checkRequests(mapOf("/api/v1/accounts/lookup?acct=unknown@remote.example" to error), HTTP_NOT_FOUND) {
+            val failure = assertFailsWith<TackleException.RemoteServerException> { lookupAccount("unknown@remote.example") }
+            assertThat(failure.code).isEqualTo(HTTP_NOT_FOUND)
+        }
+    }
+
+    private suspend fun checkPages(resource: String, load: suspend TackleAuthorizedApi.(String?) -> AccountPage) {
+        val path = "/api/v1/$resource"
         checkRequests(mapOf(path to "[$account]", "$path?max_id=007" to "[]")) {
             val first = load(null)
             assertThat(first.items.single().id).isEqualTo("111111111111111")
@@ -93,10 +129,10 @@ class StatusActionsApiTest {
         val requests = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
-            val path = exchange.requestURI.toString()
+            val path = exchange.requestURI.path + exchange.requestURI.query?.let { "?$it" }.orEmpty()
             val auth = exchange.requestHeaders.getFirst("Authorization")
             requests.add("${exchange.requestMethod} $path $auth")
-            if (path.startsWith("/api/v1/statuses/") && exchange.requestURI.query == null) {
+            if (exchange.requestURI.query == null && responses.containsKey("$path?max_id=007")) {
                 exchange.responseHeaders.set("Link", """<https://example.org$path?max_id=007>; rel="next"""")
             }
             exchange.responseHeaders.set("Content-Type", "application/json")

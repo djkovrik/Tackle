@@ -13,6 +13,16 @@ import kotlin.test.Test
 class TranslationMapperTest : JsonBasedTest() {
 
     @Test
+    fun translatedMentionsKeepDistinctProfilesWithAndWithoutQuote() {
+        val mentions = mapOf("https://a.example/@jo" to "jo@a.example", "https://b.example/@jo" to "jo@b.example")
+        val links = mentions.keys.joinToString(" ") { """<a href="$it" class="mention">@jo</a>""" }
+        val html = """<p class="quote-inline">RE: original</p><p>$links</p>"""
+        val mapped = TranslationMapper.map(TranslationResponse(content = html), mentions)
+        assertThat(mapped.content.endsWith("@jo@a.example @jo@b.example")).isEqualTo(true)
+        assertThat(mapped.contentWithoutInlineQuote.trim()).isEqualTo("@jo@a.example @jo@b.example")
+    }
+
+    @Test
     fun `translation preserves the fallback for legacy posts only`() {
         val html = """<p class="quote-inline">RE: example</p><p>Comment</p>"""
         val translation = TranslationMapper.map(TranslationResponse(content = html))

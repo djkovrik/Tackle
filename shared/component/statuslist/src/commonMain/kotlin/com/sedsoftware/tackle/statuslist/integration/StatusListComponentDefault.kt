@@ -102,6 +102,10 @@ class StatusListComponentDefault(
         onBackClicked()
     }
 
+    override fun onRetry() {
+        store.accept(StatusListStore.Intent.Retry)
+    }
+
     override fun onPullToRefresh() {
         store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
     }
@@ -130,6 +134,7 @@ class StatusListComponentDefault(
             emptyPlaceholderVisible = from.emptyPlaceholderVisible,
             loadMoreKey = from.pageRevision.takeIf { from.hasMoreItems },
             lastItemId = from.items.lastOrNull()?.id,
+            failed = from.failedRequest != null,
         )
 
     internal fun createChild(status: Status, ctx: ComponentContext): StatusComponent {
@@ -145,6 +150,7 @@ class StatusListComponentDefault(
             extendedInfo = false,
             ownId = ownId,
             filterContext = when (timeline) {
+                is Timeline.Account -> FilterContext.ACCOUNT
                 is Timeline.Home, is Timeline.List -> FilterContext.HOME
                 is Timeline.Public, is Timeline.HashTag -> FilterContext.PUBLIC
             },
@@ -152,7 +158,7 @@ class StatusListComponentDefault(
     }
 
     internal fun onStatusComponentOutput(statusOutput: ComponentOutput) {
-        if (statusOutput is ComponentOutput.SingleStatus.Deleted) {
+        if (statusOutput is ComponentOutput.SingleStatus.Deleted && timeline !is Timeline.Account) {
             removeStatus(statusOutput.statusId)
         } else {
             output(statusOutput)

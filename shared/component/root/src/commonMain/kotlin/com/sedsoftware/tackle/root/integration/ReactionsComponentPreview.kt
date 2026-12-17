@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.root.integration
 
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
 
@@ -14,6 +15,8 @@ class ReactionsComponentPreview(model: ReactionsComponent.Model) : ReactionsComp
 }
 
 class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : AccountProfileComponent {
+    override fun onMovedClick() = Unit
+    override fun onSectionClick(section: ProfileSection) = Unit
     override val model: Value<AccountProfileComponent.Model> = MutableValue(model)
     override fun onBack() = Unit
     override fun onRetry() = Unit

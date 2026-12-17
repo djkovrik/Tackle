@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.statuslist.Responses
@@ -22,6 +23,18 @@ class StatusListManagerTest {
 
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { homeTimeline(any()) } returns StatusPage(listOf(Responses.status), "server-next")
+    }
+
+    @Test
+    fun profilePagesPreserveAccountSectionAndCursor() = runTest {
+        val pagination = ParamsPagination(limit = 2, maxId = "server-cursor")
+        val page = StatusPage(listOf(Responses.status), "next")
+        listOf(ProfileSection.POSTS, ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED).forEach { section ->
+            val manager = StatusListManager(Timeline.Account("42", section), api)
+            everySuspend { api.accountStatuses("42", section, pagination) } returns page
+            assertThat(manager.loadStatusList(2, pagination.maxId).getOrThrow()).isEqualTo(page)
+            verifySuspend(exactly(1)) { api.accountStatuses("42", section, pagination) }
+        }
     }
 
     @Test

@@ -104,7 +104,7 @@ fun RootContent(
                                 is Child.ViewImage -> ImageViewerContent(child.component)
                                 is Child.ViewVideo -> VideoViewerContent(child.component)
                                 is Child.Thread -> ThreadContent(child.component)
-                                is Child.ViewHashTagTimeline -> StatusWrappedListContent(child.component)
+                                is Child.ViewTimeline -> StatusWrappedListContent(child.component)
                             }
                         }
                     }

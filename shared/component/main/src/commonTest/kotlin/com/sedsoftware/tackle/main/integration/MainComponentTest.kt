@@ -81,6 +81,27 @@ class MainComponentTest : ComponentTest<MainComponent>() {
     }
 
     @Test
+    fun profileOpensOwnAccountAndSubmitsOnlyValidAddresses() {
+        every { settings.ownUsername } returns "alex"
+        every { settings.domainShort } returns "social.example"
+        component.onTabClick(MainScreenTab.PROFILE)
+        val profile = (component.childStack.active.instance as MainComponent.Child.ProfileTab).component
+        profile.onProfileClick()
+        listOf("", "@", "x@@remote.example", "x@-remote.example", "two words", "https://remote.example/@x").forEach {
+            assertThat(profile.onAddressSubmit(it)).isEqualTo(false)
+        }
+        assertThat(profile.onAddressSubmit("local_user")).isEqualTo(true)
+        assertThat(profile.onAddressSubmit(" @x@remote.example ")).isEqualTo(true)
+        assertThat(componentOutput).isEqualTo(
+            listOf(
+                ComponentOutput.ProfileTab.OwnProfileRequested,
+                ComponentOutput.ProfileTab.AddressRequested("local_user"),
+                ComponentOutput.ProfileTab.AddressRequested("x@remote.example"),
+            )
+        )
+    }
+
+    @Test
     fun `profile shows the current account and forwards confirmed logout`() {
         // given
         // when

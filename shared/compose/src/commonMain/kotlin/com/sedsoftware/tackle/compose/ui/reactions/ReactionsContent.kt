@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,13 +35,20 @@ import com.sedsoftware.tackle.compose.TackleScreenTemplate
 import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.main_tab_profile
+import tackle.shared.compose.generated.resources.profile_moved
+import tackle.shared.compose.generated.resources.profile_new
+import tackle.shared.compose.generated.resources.profile_replies
+import tackle.shared.compose.generated.resources.profile_media
+import tackle.shared.compose.generated.resources.profile_pinned
 import tackle.shared.compose.generated.resources.reactions_boosts
 import tackle.shared.compose.generated.resources.reactions_empty
 import tackle.shared.compose.generated.resources.reactions_error
@@ -56,7 +64,7 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 internal fun ReactionsContent(component: ReactionsComponent) {
     val model by component.model.subscribeAsState()
     TackleScreenTemplate(
-        titleResource = if (model.reblogs) Res.string.reactions_boosts else Res.string.reactions_favourites,
+        titleResource = model.section?.title() ?: if (model.reblogs) Res.string.reactions_boosts else Res.string.reactions_favourites,
         navigationIcon = Res.drawable.editor_back,
         navigationDescription = stringResource(Res.string.status_content_description_back),
         onNavigationClick = component::onBack,
@@ -101,18 +109,36 @@ internal fun AccountProfileContent(component: AccountProfileComponent) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val account = model.account
             when {
-                model.loading -> CircularProgressIndicator()
-                model.failed || account == null -> Retry(stringResource(Res.string.reactions_profile_error), component::onRetry)
+                model.loading || model.failed || account == null -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                ) {
+                    if (model.address.isNotBlank()) Text("@${model.address.removePrefix("@")}")
+                    if (model.loading) CircularProgressIndicator()
+                    else Retry(stringResource(Res.string.reactions_profile_error), component::onRetry)
+                }
                 else -> Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Identity(account, expanded = true)
+                    account.moved?.takeIf { it.id.isNotBlank() && it.id != account.id }?.let { target ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
+                                .padding(16.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.profile_moved, target.acct),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            TextButton(onClick = component::onMovedClick) { Text(stringResource(Res.string.profile_new)) }
+                        }
+                    }
                     if (model.bio.isNotBlank()) Text(model.bio, style = MaterialTheme.typography.bodyLarge)
                     HorizontalDivider()
-                    Count(stringResource(Res.string.reactions_posts), account.statusesCount)
-                    Count(stringResource(Res.string.reactions_followers), account.followersCount)
-                    Count(stringResource(Res.string.reactions_following), account.followingCount)
+                    ProfileSections(account, component::onSectionClick)
                 }
             }
         }
@@ -163,11 +189,37 @@ private fun Identity(account: Account, modifier: Modifier = Modifier, expanded: 
 }
 
 @Composable
-private fun Count(label: String, count: Long) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(count.toString(), style = MaterialTheme.typography.titleMedium)
+private fun ProfileSections(account: Account, open: (ProfileSection) -> Unit) {
+    Column {
+        ProfileSection.entries.forEach { section ->
+            if (section == ProfileSection.FOLLOWING) HorizontalDivider()
+            val count = when (section) {
+                ProfileSection.POSTS -> account.statusesCount
+                ProfileSection.FOLLOWERS -> account.followersCount
+                ProfileSection.FOLLOWING -> account.followingCount
+                else -> null
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { open(section) }
+                    .heightIn(min = 56.dp).padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(section.title()), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                if (count != null) Text(count.toString(), style = MaterialTheme.typography.titleMedium)
+                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
+}
+
+internal fun ProfileSection.title(): StringResource = when (this) {
+    ProfileSection.POSTS -> Res.string.reactions_posts
+    ProfileSection.REPLIES -> Res.string.profile_replies
+    ProfileSection.MEDIA -> Res.string.profile_media
+    ProfileSection.PINNED -> Res.string.profile_pinned
+    ProfileSection.FOLLOWING -> Res.string.reactions_following
+    ProfileSection.FOLLOWERS -> Res.string.reactions_followers
 }
 
 @Composable

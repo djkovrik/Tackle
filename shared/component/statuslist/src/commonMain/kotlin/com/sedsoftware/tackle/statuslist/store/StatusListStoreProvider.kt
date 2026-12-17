@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.statuslist.domain.StatusListManager
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Intent
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Label
+import com.sedsoftware.tackle.statuslist.store.StatusListStore.Request
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.State
 import com.sedsoftware.tackle.utils.extension.unwrap
 import kotlinx.coroutines.launch
@@ -46,11 +47,15 @@ internal class StatusListStoreProvider(
                                 dispatch(Msg.TimelinePageLoaded(page, action.forceRefresh))
                             },
                             onError = { throwable: Throwable ->
-                                dispatch(Msg.TimelinePageLoadingFailed)
+                                dispatch(Msg.TimelinePageLoadingFailed(if (action.forceRefresh) Request.REFRESH else Request.APPEND))
                                 publish(Label.ErrorCaught(throwable))
                             },
                         )
                     }
+                }
+
+                onIntent<Intent.Retry> {
+                    state().failedRequest?.let { forward(Action.LoadNextTimelinePage(forceRefresh = it == Request.REFRESH)) }
                 }
 
                 onIntent<Intent.OnPullToRefreshCalled> {
@@ -80,6 +85,7 @@ internal class StatusListStoreProvider(
             reducer = { msg ->
                 when (msg) {
                     is Msg.TimelinePageLoadingStarted -> copy(
+                        failedRequest = null,
                         initialProgressVisible = items.isEmpty() || msg.forcedRefresh,
                         loadMoreProgressVisible = items.isNotEmpty() && !msg.forcedRefresh,
                     )
@@ -99,6 +105,7 @@ internal class StatusListStoreProvider(
                     }
 
                     is Msg.TimelinePageLoadingFailed -> copy(
+                        failedRequest = msg.request,
                         editsDuringLoad = emptyMap(),
                         initialProgressVisible = false,
                         loadMoreProgressVisible = false,
@@ -109,12 +116,17 @@ internal class StatusListStoreProvider(
                         editsDuringLoad = if (isLoading) editsDuringLoad + (msg.status.id to msg.status) else emptyMap(),
                     )
 
-                    is Msg.StatusDeleted -> copy(
-                        items = items.filterNot { it.id == msg.statusId || it.reblog?.id == msg.statusId },
-                    )
+                    is Msg.StatusDeleted -> {
+                        val remaining = items.filterNot { it.id == msg.statusId || it.reblog?.id == msg.statusId }
+                        copy(
+                            items = remaining,
+                            emptyPlaceholderVisible = remaining.isEmpty() && (items.isNotEmpty() || emptyPlaceholderVisible),
+                        )
+                    }
 
                     is Msg.NewStatusCreated -> copy(
                         items = listOf(msg.status) + items,
+                        emptyPlaceholderVisible = false,
                     )
                 }
             }
@@ -127,7 +139,7 @@ internal class StatusListStoreProvider(
     private sealed interface Msg {
         data class TimelinePageLoadingStarted(val forcedRefresh: Boolean) : Msg
         data class TimelinePageLoaded(val page: StatusPage, val forcedRefresh: Boolean) : Msg
-        data object TimelinePageLoadingFailed : Msg
+        data class TimelinePageLoadingFailed(val request: Request) : Msg
         data class StatusUpdated(val status: Status) : Msg
         data class StatusDeleted(val statusId: String) : Msg
         data class NewStatusCreated(val status: Status) : Msg

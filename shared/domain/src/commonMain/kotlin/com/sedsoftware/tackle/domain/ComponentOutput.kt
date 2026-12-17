@@ -14,6 +14,8 @@ sealed class ComponentOutput {
     }
 
     sealed class ProfileTab : ComponentOutput() {
+        data object OwnProfileRequested : ProfileTab()
+        data class AddressRequested(val address: String) : ProfileTab()
         data object LogoutRequested : ProfileTab()
     }
 
@@ -36,6 +38,7 @@ sealed class ComponentOutput {
 
     sealed class SingleStatus : ComponentOutput() {
         data class Deleted(val statusId: String) : SingleStatus()
+        data class AuthorRequested(val accountId: String) : SingleStatus()
         data class ThreadRequested(val statusId: String) : SingleStatus()
         data class HistoryRequested(val statusId: String) : SingleStatus()
         data class ReactionsRequested(val statusId: String, val reblogs: Boolean) : SingleStatus()

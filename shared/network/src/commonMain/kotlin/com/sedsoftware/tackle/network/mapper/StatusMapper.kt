@@ -31,7 +31,7 @@ internal object StatusMapper {
     private fun mapStatus(from: StatusResponse, includeQuotedStatus: Boolean): Status {
         val statusEmojis: List<CustomEmoji> = CustomEmojiMapper.map(from.emojis)
         val content = if (from.quote == null) from.content else removeInlineQuote(from.content)
-        val statusPlainText: String = StringUtils.decodeHtml(content)
+        val statusPlainText: String = StringUtils.decodeHtml(content, from.mentions.associate { it.url to it.acct })
         return Status(
             id = from.id,
             uri = from.uri,

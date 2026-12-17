@@ -37,7 +37,7 @@ fun TackleStatusRichText(
     onPlainTextClick: () -> Unit = {},
     onClick: (String) -> Unit = {},
 ) {
-    val inlineContent: Map<String, InlineTextContent> = remember {
+    val inlineContent: Map<String, InlineTextContent> = remember(emojis, inlinedContent) {
         buildMap {
             emojis.forEach { emoji: CustomEmoji ->
                 put(
@@ -82,7 +82,7 @@ fun TackleStatusRichText(
 private fun buildAnnotatedStringWithEmojis(plainText: String, textColor: Color): AnnotatedString {
     val emojis = TackleRegex.emoji
 
-    val annotatedStringList = remember {
+    val annotatedStringList = remember(plainText) {
         var lastIndex = 0
         val annotatedStringList = mutableStateListOf<AnnotatedString.Range<String>>()
 
@@ -145,10 +145,10 @@ private fun buildAnnotatedStringWithHashTagsAndMentions(
     val hashtags: Regex = TackleRegex.hashtagAndMentions
     val links: Regex = TackleRegex.url
 
-    val annotatedStringList = remember {
+    val annotatedStringList = remember(plainText) {
         val annotatedStringList = mutableStateListOf<AnnotatedString.Range<String>>()
 
-        val results = hashtags.findAll(plainText) + links.findAll(plainText)
+        val results = (links.findAll(plainText) + hashtags.findAll(plainText)).sortedBy { it.range.first }
 
         for (match in results) {
             val start = match.range.first

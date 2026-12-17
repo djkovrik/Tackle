@@ -15,6 +15,7 @@ interface StatusListComponent {
     val items: LazyChildItems<Status, StatusComponent>
 
     fun onBack()
+    fun onRetry()
     fun onPullToRefresh()
     fun onLoadMoreRequest()
     fun removeStatus(statusId: String)
@@ -28,5 +29,6 @@ interface StatusListComponent {
         val emptyPlaceholderVisible: Boolean,
         val loadMoreKey: Long? = null,
         val lastItemId: String? = null,
+        val failed: Boolean = false,
     )
 }

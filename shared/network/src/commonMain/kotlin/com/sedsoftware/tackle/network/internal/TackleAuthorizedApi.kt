@@ -19,6 +19,8 @@ import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.StatusSource
 import com.sedsoftware.tackle.domain.model.StatusUpdate
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.network.mapper.AccountMapper
 import com.sedsoftware.tackle.network.mapper.MediaAttachmentMapper
 import com.sedsoftware.tackle.network.mapper.PollMapper
@@ -348,14 +350,17 @@ internal class TackleAuthorizedApi(
         }
 
     override suspend fun getFavouritedBy(id: String, maxId: String?): AccountPage =
-        getReactionAccounts(id, "favourited_by", maxId)
+        getAccountPage("statuses", id, "favourited_by", maxId)
 
     override suspend fun getRebloggedBy(id: String, maxId: String?): AccountPage =
-        getReactionAccounts(id, "reblogged_by", maxId)
+        getAccountPage("statuses", id, "reblogged_by", maxId)
 
-    private suspend fun getReactionAccounts(id: String, action: String, maxId: String?): AccountPage =
+    override suspend fun accountConnections(id: String, followers: Boolean, maxId: String?): AccountPage =
+        getAccountPage("accounts", id, if (followers) "followers" else "following", maxId)
+
+    private suspend fun getAccountPage(resource: String, id: String, action: String, maxId: String?): AccountPage =
         doRequestWithHeaders<List<AccountResponse>, AccountPage>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = "$instanceUrl/api/v1/$resource",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { accounts, headers ->
@@ -376,6 +381,41 @@ internal class TackleAuthorizedApi(
             responseMapper = AccountMapper::map,
         ) {
             url { appendPathSegments(id) }
+        }
+
+    override suspend fun lookupAccount(acct: String): Account =
+        doRequest<AccountResponse, Account>(
+            requestUrl = "$instanceUrl/api/v1/accounts/lookup",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = AccountMapper::map,
+        ) {
+            url { parameters.append("acct", acct) }
+        }
+
+    override suspend fun accountStatuses(id: String, section: ProfileSection, pagination: ParamsPagination): StatusPage =
+        doRequestWithHeaders<List<StatusResponse>, StatusPage>(
+            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = ::mapStatusPage,
+        ) {
+            url {
+                appendPathSegments(id, "statuses")
+                with(parameters) {
+                    when (section) {
+                        ProfileSection.POSTS -> append("exclude_replies", "true")
+                        ProfileSection.REPLIES -> append("exclude_replies", "false")
+                        ProfileSection.MEDIA -> append("only_media", "true")
+                        ProfileSection.PINNED -> append("pinned", "true")
+                        ProfileSection.FOLLOWING, ProfileSection.FOLLOWERS -> error("Expected a status section")
+                    }
+                    pagination.maxId?.let { append("max_id", it) }
+                    pagination.sinceId?.let { append("since_id", it) }
+                    pagination.minId?.let { append("min_id", it) }
+                    pagination.limit?.let { append("limit", "$it") }
+                }
+            }
         }
 
     override suspend fun getPoll(id: String): Poll =
@@ -467,12 +507,12 @@ internal class TackleAuthorizedApi(
             }
         }
 
-    override suspend fun translateStatus(id: String, lang: String): Translation =
+    override suspend fun translateStatus(id: String, lang: String, mentions: Map<String, String>): Translation =
         doRequest<TranslationResponse, Translation>(
             requestUrl = "$instanceUrl/api/v1/statuses/$id/translate",
             requestMethod = HttpMethod.Post,
             authenticated = true,
-            responseMapper = TranslationMapper::map,
+            responseMapper = { TranslationMapper.map(it, mentions) },
         ) {
             setBody(
                 MultiPartFormDataContent(

@@ -17,10 +17,13 @@ import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.AccountPage
+import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.ScheduledStatusParams
+import com.sedsoftware.tackle.domain.model.Search
+import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.StatusContext
 import com.sedsoftware.tackle.domain.model.StatusEdit
 import com.sedsoftware.tackle.domain.model.StatusSource
@@ -28,14 +31,20 @@ import com.sedsoftware.tackle.domain.model.StatusUpdate
 import com.sedsoftware.tackle.editor.integration.EditComponentDefault
 import com.sedsoftware.tackle.root.gateway.EditComponentApi
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
+import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.main.MainComponent
+import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.main.StatusComponentGateways
+import com.sedsoftware.tackle.main.gateway.StatusComponentApi
 import com.sedsoftware.tackle.root.HistoryComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
 import com.sedsoftware.tackle.root.gateway.ThreadComponentApi
 import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
+import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
 import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
@@ -182,6 +191,180 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         mainOutput(ComponentOutput.SingleStatus.ThreadRequested("42"))
         threadOutput(ComponentOutput.SingleStatus.Deleted("43"))
         verify(exactly(1)) { main.removeStatus("43") }
+    }
+
+    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    @Test
+    fun ownProfileOpensEachTimelineAndAuthorReturnsToTheSamePosts() = runTest {
+        val main = component.childStack.active.instance
+        val own = ReplyFixtures.status.account.copy(id = settings.ownId)
+        val post = ReplyFixtures.status.copy(account = own)
+        everySuspend { authorized.getAccount(own.id) } returns own
+        mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
+        val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
+        assertThat(profile.component.model.value.account).isEqualTo(own)
+        val sections = listOf(ProfileSection.POSTS, ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED)
+        sections.forEach { section ->
+            everySuspend { authorized.accountStatuses(own.id, section, any()) } returns StatusPage(listOf(post), null)
+            profile.component.onSectionClick(section)
+            val timeline = component.childStack.active.instance as RootComponent.Child.ViewTimeline
+            assertThat(timeline.component.model.value.timeline).isEqualTo(Timeline.Account(own.id, section))
+            assertThat(timeline.component.items.value.items).isEqualTo(listOf(post))
+            if (section == ProfileSection.POSTS) {
+                timeline.component.items[post].onAuthorClick()
+                val author = component.childStack.active.instance as RootComponent.Child.AccountProfile
+                assertThat(author.component.model.value.account).isEqualTo(own)
+                author.component.onBack()
+                assertThat(component.childStack.active.instance).isEqualTo(timeline)
+            }
+            timeline.component.onBack()
+            assertThat(component.childStack.active.instance).isEqualTo(profile)
+            verifySuspend(exactly(1)) { authorized.accountStatuses(own.id, section, any()) }
+        }
+        profile.component.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+    }
+
+    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    @Test
+    fun deletingLastProfilePostClearsTimelineAndHome() = runTest {
+        val main = (component.childStack.active.instance as RootComponent.Child.Main).component
+        val post = ReplyFixtures.status
+        settings.ownId = post.account.id
+        every { main.removeStatus(post.id) } returns Unit
+        everySuspend { authorized.getAccount(settings.ownId) } returns post.account
+        everySuspend { authorized.accountStatuses(settings.ownId, ProfileSection.POSTS, any()) } returns StatusPage(listOf(post), null)
+        everySuspend { authorized.deleteStatus(post.id, true) } returns Unit
+        mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
+        val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
+        profile.component.onSectionClick(ProfileSection.POSTS)
+        val timeline = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        timeline.items[post].onMenuActionClick(StatusContextAction.DELETE)
+        assertThat(timeline.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(timeline.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        verify(exactly(1)) { main.removeStatus(post.id) }
+    }
+
+    @Test
+    fun knownAddressOpensMovedAccountAndBackRestoresOriginalProfile() = runTest {
+        val moved = ReplyFixtures.status.account.copy(id = "new", moved = null)
+        val original = moved.copy(id = "old", acct = "old", moved = moved)
+        everySuspend { authorized.lookupAccount(original.acct) } returns original
+        everySuspend { authorized.getAccount(moved.id) } returns moved
+        mainOutput(ComponentOutput.ProfileTab.AddressRequested(original.acct))
+        val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
+        repeat(2) { profile.component.onMovedClick() }
+        val target = component.childStack.active.instance as RootComponent.Child.AccountProfile
+        assertThat(target.component.model.value.account).isEqualTo(moved)
+        target.component.onMovedClick()
+        target.component.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(profile)
+        verifySuspend(exactly(1)) { authorized.getAccount(moved.id) }
+        verifySuspend(exactly(0)) { authorized.search(any()) }
+    }
+
+    @Test
+    fun remoteMentionRetriesUntilExactAddressMatchesAndUsesLocalId() = runTest {
+        val address = "x@remote.example"
+        val request = SearchRequestBundle(query = address, type = "accounts", resolve = true)
+        val other = ReplyFixtures.status.account.copy(id = "55", acct = "x@other.example")
+        val match = other.copy(id = "56", acct = "X@Remote.Example")
+        everySuspend { authorized.lookupAccount(address) } throws TackleException.RemoteServerException(null, 404, null)
+        everySuspend { authorized.search(request) } returns Search(listOf(other), emptyList(), emptyList())
+        mainOutput(ComponentOutput.SingleStatus.MentionClicked("@$address"))
+        val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+        assertThat(profile.model.value.failed).isEqualTo(true)
+        assertThat(profile.model.value.address).isEqualTo(address)
+        assertThat(profile.model.value.account).isNull()
+        everySuspend { authorized.search(request) } returns Search(listOf(other, match), emptyList(), emptyList())
+        profile.onRetry()
+        assertThat(profile.model.value.account).isEqualTo(match)
+        everySuspend { authorized.accountConnections(match.id, false, null) } returns AccountPage(listOf(other), null)
+        profile.onSectionClick(ProfileSection.FOLLOWING)
+        val list = (component.childStack.active.instance as RootComponent.Child.Reactions).component
+        assertThat(list.model.value.section).isEqualTo(ProfileSection.FOLLOWING)
+        assertThat(list.model.value.accounts).isEqualTo(listOf(other))
+        verifySuspend(exactly(2)) { authorized.search(request) }
+    }
+
+    @Test
+    fun deniedLookupAndUnknownLocalNameDoNotTriggerRemoteSearch() = runTest {
+        listOf("x@remote.example" to 403, "local" to 404).forEach { (address, code) ->
+            everySuspend { authorized.lookupAccount(address) } throws TackleException.RemoteServerException(null, code, null)
+            mainOutput(ComponentOutput.ProfileTab.AddressRequested(address))
+            val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+            assertThat(profile.model.value.failed).isEqualTo(true)
+            profile.onBack()
+            verifySuspend(exactly(1)) { authorized.lookupAccount(address) }
+        }
+        verifySuspend(exactly(0)) { authorized.search(any()) }
+    }
+
+    @Test
+    fun followersKeepPagesAcrossRetryAndNestedNavigationAndStopAtRepeatedCursor() = runTest {
+        val own = ReplyFixtures.status.account.copy(id = settings.ownId)
+        val first = own.copy(id = "first")
+        val second = own.copy(id = "second")
+        everySuspend { authorized.getAccount(own.id) } returns own
+        everySuspend { authorized.getAccount(second.id) } returns second
+        everySuspend { authorized.accountConnections(own.id, true, null) } returns AccountPage(listOf(first), "007")
+        everySuspend { authorized.accountConnections(own.id, true, "007") } throws TackleException.RemoteServerException(null, 503, null)
+        mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
+        val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
+        profile.component.onSectionClick(ProfileSection.FOLLOWERS)
+        val list = component.childStack.active.instance as RootComponent.Child.Reactions
+        assertThat(list.component.model.value.section).isEqualTo(ProfileSection.FOLLOWERS)
+        list.component.onLoadMore()
+        assertThat(list.component.model.value.failed).isEqualTo(true)
+        assertThat(list.component.model.value.accounts).isEqualTo(listOf(first))
+        everySuspend { authorized.accountConnections(own.id, true, "007") } returns AccountPage(listOf(first, second), "007")
+        list.component.onRetry()
+        list.component.onLoadMore()
+        assertThat(list.component.model.value.hasMore).isEqualTo(false)
+        list.component.onAccountClick(second.id)
+        val nested = component.childStack.active.instance as RootComponent.Child.AccountProfile
+        assertThat(nested.component.model.value.account).isEqualTo(second)
+        nested.component.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(list)
+        assertThat(list.component.model.value.accounts).isEqualTo(listOf(first, second))
+        list.component.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(profile)
+        verifySuspend(exactly(2)) { authorized.accountConnections(own.id, true, "007") }
+    }
+
+    @Test
+    fun repeatedAuthorTapOpensOneProfileAndRetryKeepsTheSameAccount() = runTest {
+        val main = component.childStack.active.instance
+        val account = ReplyFixtures.status.account.copy(id = "83", acct = "reader@remote.example")
+        everySuspend { authorized.getAccount(account.id) } throws TackleException.RemoteServerException(null, 503, null)
+        repeat(2) { mainOutput(ComponentOutput.SingleStatus.AuthorRequested(account.id)) }
+        val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+        assertThat(profile.model.value.failed).isEqualTo(true)
+        everySuspend { authorized.getAccount(account.id) } returns account
+        profile.onRetry()
+        assertThat(profile.model.value.account).isEqualTo(account)
+        profile.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+        verifySuspend(exactly(2)) { authorized.getAccount(account.id) }
+    }
+
+    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    @Test
+    fun replyAuthorProfileReturnsToTheSameDiscussion() = runTest {
+        val post = ReplyFixtures.status.copy(id = "42")
+        val reply = post.copy(id = "43", inReplyToId = post.id, account = post.account.copy(id = "84"))
+        everySuspend { authorized.getStatus(post.id) } returns post
+        everySuspend { authorized.getStatusContext(post.id) } returns StatusContext(emptyList(), listOf(reply))
+        everySuspend { authorized.getAccount(reply.account.id) } returns reply.account
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(post.id))
+        val thread = component.childStack.active.instance as RootComponent.Child.Thread
+        thread.component.items[reply].onAuthorClick()
+        val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+        assertThat(profile.model.value.account).isEqualTo(reply.account)
+        profile.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(thread)
+        assertThat(thread.component.items.value.items).isEqualTo(listOf(post, reply))
+        verifySuspend(exactly(1)) { authorized.getStatusContext(post.id) }
     }
 
     @Test
@@ -474,15 +657,27 @@ class RootSessionTest : ComponentTest<RootComponent>() {
                 initialStatus = initial,
             )
         },
-        timelineComponent = { _, _, _, _ -> error("Unexpected timeline") },
+        timelineComponent = { context, timeline, back, output ->
+            StatusListComponentDefault(
+                componentContext = context,
+                storeFactory = DefaultStoreFactory(),
+                api = StatusComponentApi(authorized, mock()),
+                settings = mock<StatusComponentGateways.Settings> { every { ownUserId } returns settings.ownId },
+                tools = mock<StatusComponentGateways.Tools> { every { getCurrentLocale() } returns AppLocale("English", "en") },
+                dispatchers = testDispatchers,
+                output = output,
+                onBackClicked = back,
+                timeline = timeline,
+            )
+        },
         threadComponent = { context, id, back, output ->
             threadOutput = output
             ThreadComponentDefault(
                 componentContext = context,
                 storeFactory = DefaultStoreFactory(),
                 api = mock(),
-                settings = mock(),
-                tools = mock(),
+                settings = mock<StatusComponentGateways.Settings> { every { ownUserId } returns settings.ownId },
+                tools = mock<StatusComponentGateways.Tools> { every { getCurrentLocale() } returns AppLocale("English", "en") },
                 dispatchers = testDispatchers,
                 output = output,
                 onBackClicked = back,

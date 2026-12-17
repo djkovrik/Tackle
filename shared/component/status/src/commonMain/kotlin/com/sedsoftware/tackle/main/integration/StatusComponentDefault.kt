@@ -17,6 +17,7 @@ import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponent.Model
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.domain.StatusManager
+import com.sedsoftware.tackle.main.domain.mentionedAccountId
 import com.sedsoftware.tackle.main.model.StatusAction
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.main.store.StatusStore
@@ -76,6 +77,11 @@ class StatusComponentDefault(
         val row = stateToModel(state)
         val quote = row.status.quote
         if (quote == null) row else row.copy(status = row.status.copy(quote = quote.forContext(filterContext)))
+    }
+
+    override fun onAuthorClick() {
+        val id = model.value.status.account.id
+        if (id.isNotBlank()) output(ComponentOutput.SingleStatus.AuthorRequested(id))
     }
 
     override fun onStatusClick(quoted: Boolean) {
@@ -158,7 +164,9 @@ class StatusComponentDefault(
     }
 
     override fun onMentionClick(mention: String) {
-        output(ComponentOutput.SingleStatus.MentionClicked(mention))
+        val id = model.value.status.mentionedAccountId(mention)
+        if (id != null) output(ComponentOutput.SingleStatus.AuthorRequested(id))
+        else output(ComponentOutput.SingleStatus.MentionClicked(mention))
     }
 
     override fun onAlternateTextRequest(text: String) {

@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.root
 
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
 interface ReactionsComponent {
     val model: Value<Model>
@@ -16,5 +17,6 @@ interface ReactionsComponent {
         val loading: Boolean = true,
         val failed: Boolean = false,
         val hasMore: Boolean = false,
+        val section: ProfileSection? = null,
     )
 }

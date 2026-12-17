@@ -10,12 +10,15 @@ import com.sedsoftware.tackle.statuslist.store.StatusListStore.State
 interface StatusListStore : Store<Intent, State, Label> {
 
     sealed interface Intent {
+        data object Retry : Intent
         data object OnPullToRefreshCalled : Intent
         data object OnLoadMoreRequested : Intent
         data class StatusDeleted(val statusId: String) : Intent
         data class StatusUpdated(val status: Status) : Intent
         data class StatusCreated(val status: Status) : Intent
     }
+
+    enum class Request { REFRESH, APPEND }
 
     data class State(
         val timeline: Timeline,
@@ -26,6 +29,7 @@ interface StatusListStore : Store<Intent, State, Label> {
         val nextMaxId: String? = null,
         val pageRevision: Long = 0,
         val editsDuringLoad: Map<String, Status> = emptyMap(),
+        val failedRequest: Request? = null,
     ) {
         val hasMoreItems: Boolean get() = nextMaxId != null
         val isLoading: Boolean get() = initialProgressVisible || loadMoreProgressVisible

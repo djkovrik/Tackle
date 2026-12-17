@@ -24,7 +24,7 @@ class StatusManagerTest {
 
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
-        everySuspend { translate(any(), any()) } returns Responses.translation
+        everySuspend { translate(any(), any(), any()) } returns Responses.translation
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
         everySuspend { vote(any(), any()) } returns Responses.poll
         everySuspend { favourite(any()) } returns Responses.status.copy(favourited = true)
@@ -63,7 +63,7 @@ class StatusManagerTest {
         // when
         manager.translate(Responses.status.copy(id = testStatusId, language = "ru")).getOrThrow()
         // then
-        verifySuspend { api.translate(testStatusId, testLang) }
+        verifySuspend { api.translate(testStatusId, testLang, Responses.status.mentions.associate { it.url to it.acct }) }
     }
 
     @Test
@@ -81,7 +81,7 @@ class StatusManagerTest {
             assertThat(StatusContextAction.TRANSLATE in actions).isFalse()
             assertThat(manager.translate(post).isFailure).isTrue()
         }
-        verifySuspend(exactly(0)) { api.translate(any(), any()) }
+        verifySuspend(exactly(0)) { api.translate(any(), any(), any()) }
         val unlisted = original.copy(visibility = StatusVisibility.UNLISTED)
         assertThat(manager.buildContextActions(unlisted, false, false).getOrThrow()).contains(StatusContextAction.TRANSLATE)
     }

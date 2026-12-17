@@ -15,6 +15,13 @@ import kotlinx.coroutines.CancellationException
 internal fun Poll.hasSameChoices(other: Poll): Boolean =
     id == other.id && multiple == other.multiple && options.map { it.title } == other.options.map { it.title }
 
+internal fun Status.mentionedAccountId(mention: String): String? {
+    val acct = mention.removePrefix("@")
+    val exact = mentions.firstOrNull { it.acct.equals(acct, ignoreCase = true) }
+    val match = exact ?: mentions.singleOrNull { it.username.equals(acct, ignoreCase = true) }
+    return match?.id?.takeIf { it.isNotBlank() }
+}
+
 internal class StatusManager(
     private val api: StatusComponentGateways.Api,
     private val tools: StatusComponentGateways.Tools,
@@ -35,7 +42,8 @@ internal class StatusManager(
     suspend fun translate(status: Status, cached: Translation? = null): Result<Translation> = runCatching {
         val target = tools.getCurrentLocale().languageCode
         check(canTranslate(status, target))
-        cached?.takeIf { it.language.equals(target, ignoreCase = true) } ?: api.translate(status.id, target)
+        cached?.takeIf { it.language.equals(target, ignoreCase = true) }
+            ?: api.translate(status.id, target, status.mentions.associate { it.url to it.acct })
     }
 
     private suspend fun canTranslate(status: Status, target: String): Boolean {
