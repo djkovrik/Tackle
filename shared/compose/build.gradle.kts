@@ -74,6 +74,12 @@ kotlin {
             implementation(libs.lib.sketch.gif)
             implementation(libs.lib.mediaPlayer)
         }
+        val desktopTest by getting
+        desktopTest.dependencies {
+            implementation(compose.desktop.uiTestJUnit4)
+            implementation(libs.ark.mvikotlin.core)
+            implementation(libs.ark.mvikotlin.main)
+        }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
         }
