@@ -8,6 +8,7 @@ data class Translation(
     val spoilerText: String = "",
     val poll: TranslatedPoll? = null,
     val attachments: List<TranslatedAttachment> = emptyList(),
+    val contentWithoutInlineQuote: String = content,
 )
 
 data class TranslatedPoll(

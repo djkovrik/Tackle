@@ -37,6 +37,23 @@ internal class StatusResponse(
     @SerialName("bookmarked") val bookmarked: Boolean = false,
     @SerialName("pinned") val pinned: Boolean = false,
     @SerialName("filtered") val filtered: List<FilterResultResponse> = emptyList(),
+    @SerialName("quote") val quote: StatusQuoteResponse? = null,
+    @SerialName("quote_approval") val quoteApproval: QuoteApprovalResponse? = null,
+    @SerialName("quotes_count") val quotesCount: Int = 0,
+)
+
+@Serializable
+internal class QuoteApprovalResponse(
+    @SerialName("automatic") val automatic: List<String> = emptyList(),
+    @SerialName("manual") val manual: List<String> = emptyList(),
+    @SerialName("current_user") val currentUser: String = "unknown",
+)
+
+@Serializable
+internal class StatusQuoteResponse(
+    @SerialName("state") val state: String = "",
+    @SerialName("quoted_status") val quotedStatus: StatusResponse? = null,
+    @SerialName("quoted_status_id") val quotedStatusId: String? = null,
 )
 
 @Serializable
@@ -80,4 +97,6 @@ internal class ScheduledStatusParamsResponse(
     @SerialName("in_reply_to_id") val inReplyToId: JsonPrimitive? = null,
     @SerialName("language") val language: String = "",
     @SerialName("idempotency") val idempotency: String = "",
+    @SerialName("quoted_status_id") val quotedStatusId: JsonPrimitive? = null,
+    @SerialName("quote_approval_policy") val quoteApprovalPolicy: String? = null,
 )

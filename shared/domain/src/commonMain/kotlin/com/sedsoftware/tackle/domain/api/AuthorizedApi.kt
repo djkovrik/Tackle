@@ -179,6 +179,24 @@ interface AuthorizedApi {
     suspend fun getStatusContext(id: String): StatusContext
 
     /**
+     * List posts quoting this status (API 7+, read:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#quote">See quotes of a status</a>
+     */
+    suspend fun getQuotes(id: String, maxId: String? = null): StatusPage
+
+    /**
+     * Detach the author's status from a quoting post (API 7+, write:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#revoke_quote">Revoke a quote post</a>
+     */
+    suspend fun revokeQuote(id: String, quotingStatusId: String): Status
+
+    /**
+     * Change who can quote this status (API 7+, write:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#edit_interaction">Edit interaction policies</a>
+     */
+    suspend fun updateQuotePolicy(id: String, policy: String): Status
+
+    /**
      * Returns all known revisions in server order, including the original and current versions.
      * @see <a href="https://docs.joinmastodon.org/methods/statuses/#history">View edit history of a status</a>
      */

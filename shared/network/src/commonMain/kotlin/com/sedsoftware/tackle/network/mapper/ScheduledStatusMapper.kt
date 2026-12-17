@@ -30,5 +30,7 @@ internal object ScheduledStatusMapper {
             inReplyToId = from.inReplyToId?.contentOrNull.orEmpty(),
             language = from.language,
             idempotency = from.idempotency,
+            quotedStatusId = from.quotedStatusId?.contentOrNull,
+            quoteApprovalPolicy = from.quoteApprovalPolicy,
         )
 }

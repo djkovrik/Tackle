@@ -16,6 +16,12 @@ internal class UpdateStatusRequest(
     @SerialName("media_ids") val mediaIds: List<String>? = null,
     @SerialName("poll") val poll: CreateStatusRequestPoll? = null,
     @SerialName("language") val language: String? = null,
+    @SerialName("quote_approval_policy") val quoteApprovalPolicy: String? = null,
+)
+
+@Serializable
+internal class UpdateQuotePolicyRequest(
+    @SerialName("quote_approval_policy") val quoteApprovalPolicy: String,
 )
 
 internal fun StatusUpdate.toRequest(now: Instant = Clock.System.now()): UpdateStatusRequest =
@@ -24,6 +30,7 @@ internal fun StatusUpdate.toRequest(now: Instant = Clock.System.now()): UpdateSt
         spoilerText = spoilerText,
         sensitive = sensitive,
         language = language.takeIf { it.isNotBlank() },
+        quoteApprovalPolicy = quoteApprovalPolicy,
         mediaIds = mediaIds.takeIf { it.isNotEmpty() },
         // Mastodon removes an omitted poll and resets votes if options or multiple change.
         poll = poll?.let {

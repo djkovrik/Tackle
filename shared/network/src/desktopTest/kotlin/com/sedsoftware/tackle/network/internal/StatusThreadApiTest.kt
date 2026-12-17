@@ -78,6 +78,27 @@ class StatusThreadApiTest {
     }
 
     @Test
+    fun interactionPolicyAndRevocationTargetTheCorrectStatuses() = runTest {
+        val fixture = File("src/commonTest/resources/responses/api_v1_statuses_normal.json").readText()
+        val policy = """{"automatic":["followers"],"manual":[],"current_user":"automatic"}"""
+        val result = fixture.replaceFirst("{", """{"quote_approval":$policy,"quotes_count":2,""")
+        val body = checkRequests(HTTP_OK, mapOf("/interaction_policy" to result), method = "PUT") {
+            val updated = updateQuotePolicy("003", "followers")
+            assertThat(updated.quoteApproval?.automatic).isEqualTo(listOf("followers"))
+            assertThat(updated.quotesCount).isEqualTo(2)
+        }
+        assertThat(Json.parseToJsonElement(body)).isEqualTo(Json.parseToJsonElement("""{"quote_approval_policy":"followers"}"""))
+        val path = "/quotes/004/revoke"
+        checkRequests(HTTP_OK, mapOf(path to fixture), method = "POST") {
+            assertThat(revokeQuote("003", "004").id).isEqualTo("113033510050960664")
+        }
+        checkRequests(HTTP_NOT_FOUND, mapOf(path to """{"error":"Record not found"}"""), method = "POST") {
+            val error = assertFailsWith<TackleException.RemoteServerException> { revokeQuote("003", "004") }
+            assertThat(error.code).isEqualTo(HTTP_NOT_FOUND)
+        }
+    }
+
+    @Test
     fun updatePreservesMediaOrderAndKeepsSensitivityIndependent() = runTest {
         val fixture = File("src/commonTest/resources/responses/api_v1_statuses_normal.json").readText()
         val edit = StatusUpdate("Updated", "", true, listOf("02", "01"), language = "en")

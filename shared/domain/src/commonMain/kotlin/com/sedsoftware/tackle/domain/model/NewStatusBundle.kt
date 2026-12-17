@@ -19,6 +19,8 @@ data class NewStatusBundle(
     val scheduledAtDate: Long,
     val scheduledAtHour: Int,
     val scheduledAtMinute: Int,
+    val quotedStatusId: String? = null,
+    val quoteApprovalPolicy: String? = null,
 ) {
     // Equality compares the payload. A new submission of the same payload gets its own key.
     @OptIn(ExperimentalUuidApi::class)
@@ -40,6 +42,8 @@ data class NewStatusBundle(
         private var scheduledAtDate: Long = -1L,
         private var scheduledAtHour: Int = -1,
         private var scheduledAtMinute: Int = -1,
+        private var quotedStatusId: String? = null,
+        private var quoteApprovalPolicy: String? = null,
     ) {
 
         fun status(status: String) = apply { this.status = status }
@@ -51,6 +55,8 @@ data class NewStatusBundle(
         fun pollAllowMultiple(pollAllowMultiple: Boolean) = apply { this.pollAllowMultiple = pollAllowMultiple }
         fun pollHideTotals(pollHideTotals: Boolean) = apply { this.pollHideTotals = pollHideTotals }
         fun inReplyToId(inReplyToId: String) = apply { this.inReplyToId = inReplyToId }
+        fun quotedStatusId(quotedStatusId: String?) = apply { this.quotedStatusId = quotedStatusId }
+        fun quoteApprovalPolicy(quoteApprovalPolicy: String?) = apply { this.quoteApprovalPolicy = quoteApprovalPolicy }
         fun sensitive(sensitive: Boolean) = apply { this.sensitive = sensitive }
         fun spoilerText(spoilerText: String) = apply { this.spoilerText = spoilerText }
         fun scheduledAtDate(scheduledAtDate: Long) = apply { this.scheduledAtDate = scheduledAtDate }
@@ -67,6 +73,8 @@ data class NewStatusBundle(
             pollAllowMultiple = pollAllowMultiple,
             pollHideTotals = pollHideTotals,
             inReplyToId = inReplyToId,
+            quotedStatusId = quotedStatusId,
+            quoteApprovalPolicy = quoteApprovalPolicy,
             sensitive = sensitive,
             spoilerText = spoilerText,
             scheduledAtDate = scheduledAtDate,

@@ -11,8 +11,10 @@ internal object TranslationMapper {
 
     fun map(from: TranslationResponse): Translation {
         val translationPlainText: String = StringUtils.decodeHtml(from.content)
+        val withoutQuote = StatusMapper.removeInlineQuote(from.content)
         return Translation(
             content = translationPlainText,
+            contentWithoutInlineQuote = if (withoutQuote == from.content) translationPlainText else StringUtils.decodeHtml(withoutQuote),
             spoilerText = from.spoilerText,
             poll = from.poll?.let {
                 TranslatedPoll(

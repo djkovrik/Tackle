@@ -61,12 +61,38 @@ class ScheduledStatusApiTest {
     }
 
     @Test
+    fun quotesKeepTheTargetAndPolicyForImmediateAndScheduledPosts() = runTest {
+        val bundle = NewStatusBundle.Builder().status("Hello").quotedStatusId("007").quoteApprovalPolicy("followers").build()
+        val now = checkRequest("POST", HTTP_OK, quoteFixture("007", "009"), "/api/v1/statuses") {
+            assertThat(sendStatus(bundle).quote?.quotedStatusId).isEqualTo("007")
+        }
+        val date = Instant.parse("2030-01-01T00:00:00Z").toEpochMilliseconds()
+        val scheduled = bundle.copy(scheduledAtDate = date, scheduledAtHour = 12, scheduledAtMinute = 0)
+        val params = """"quoted_status_id":"007","quote_approval_policy":"followers","text":"Later""""
+        val result = scheduledResponse.replace("\"text\":\"Later\"", params)
+        val later = checkRequest("POST", HTTP_OK, result, "/api/v1/statuses") {
+            val received = sendStatusScheduled(scheduled).params
+            assertThat(received.quotedStatusId).isEqualTo("007")
+            assertThat(received.quoteApprovalPolicy).isEqualTo("followers")
+        }
+        listOf(now, later).forEach { body ->
+            val request = Json.parseToJsonElement(body).jsonObject
+            assertThat(request["quoted_status_id"]).isEqualTo(JsonPrimitive("007"))
+            assertThat(request["poll"]?.jsonPrimitive?.contentOrNull).isNull()
+            assertThat(request["media_ids"]?.jsonPrimitive?.contentOrNull).isNull()
+            assertThat(request["quote_approval_policy"]).isEqualTo(JsonPrimitive("followers"))
+        }
+    }
+
+    @Test
     fun standalonePostShouldNotSendAnEmptyParentId() = runTest {
         val response = File("src/commonTest/resources/responses/api_v1_statuses_normal.json").readText()
         val body = checkRequest("POST", HTTP_OK, response, "/api/v1/statuses") {
             sendStatus(NewStatusBundle.Builder().status("Hello").build())
         }
         assertThat(Json.parseToJsonElement(body).jsonObject["in_reply_to_id"]?.jsonPrimitive?.contentOrNull).isNull()
+        assertThat(Json.parseToJsonElement(body).jsonObject["quoted_status_id"]).isNull()
+        assertThat(Json.parseToJsonElement(body).jsonObject["quote_approval_policy"]).isNull()
     }
 
     @Test

@@ -18,14 +18,14 @@ internal class FilterResponse(
     @SerialName("filter_action") val filterAction: String = "",
     @SerialName("keywords") val keywords: List<FilterKeywordResponse> = emptyList(),
     @SerialName("statuses") val statuses: List<FilterStatusResponse> = emptyList(),
-    @SerialName("expires_at") val expiresAt: String = "",
+    @SerialName("expires_at") val expiresAt: String? = null,
 )
 
 @Serializable
 internal class FilterKeywordResponse(
     @SerialName("id") val id: String = "",
     @SerialName("keyword") val keyword: String = "",
-    @SerialName("whole_word") val wholeWord: String = "",
+    @SerialName("whole_word") val wholeWord: Boolean = false,
 )
 
 @Serializable

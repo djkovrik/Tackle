@@ -1,7 +1,10 @@
 package com.sedsoftware.tackle.domain.model
 
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.ShortDateUnit
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
 
 data class Status(
@@ -41,7 +44,50 @@ data class Status(
     val bookmarked: Boolean,
     val pinned: Boolean,
     val filtered: List<FilterResult>,
+    val quote: StatusQuote? = null,
+    val quoteApproval: QuoteApproval? = null,
+    val quotesCount: Int = 0,
 )
+
+data class QuoteApproval(
+    val automatic: List<String> = emptyList(),
+    val manual: List<String> = emptyList(),
+    val currentUser: String = "unknown",
+)
+
+data class StatusQuote(
+    val state: QuoteState,
+    val quotedStatus: Status? = null,
+    val quotedStatusId: String? = null,
+) {
+    val openableId: String?
+        get() = (quotedStatus?.id ?: quotedStatusId)?.takeIf {
+            state == QuoteState.ACCEPTED && quotedStatus?.filtered.isNullOrEmpty() && it.isNotBlank()
+        }
+
+    fun forContext(context: FilterContext, now: Instant = Clock.System.now()): StatusQuote {
+        val post = quotedStatus ?: return this
+        val matches = post.filtered.filter { result ->
+            val contexts = result.filter.context
+            val applies = contexts.isEmpty() || FilterContext.UNKNOWN in contexts ||
+                context == FilterContext.UNKNOWN || context in contexts
+            applies && result.filter.expiresAt?.let { it > now } != false
+        }
+        return if (matches.size == post.filtered.size) this else copy(quotedStatus = post.copy(filtered = matches))
+    }
+}
+
+enum class QuoteState {
+    PENDING,
+    ACCEPTED,
+    REJECTED,
+    REVOKED,
+    DELETED,
+    UNAUTHORIZED,
+    BLOCKED_ACCOUNT,
+    BLOCKED_DOMAIN,
+    MUTED_ACCOUNT,
+}
 
 data class StatusMention(
     val id: String,
@@ -79,4 +125,6 @@ data class ScheduledStatusParams(
     val inReplyToId: String = "",
     val language: String = "",
     val idempotency: String = "",
+    val quotedStatusId: String? = null,
+    val quoteApprovalPolicy: String? = null,
 )
