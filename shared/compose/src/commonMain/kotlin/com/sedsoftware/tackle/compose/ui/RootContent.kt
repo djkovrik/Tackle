@@ -60,6 +60,7 @@ import com.sedsoftware.tackle.compose.ui.thread.ThreadContent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.compose.ui.history.HistoryContent
 import com.sedsoftware.tackle.root.RootComponent.Child
+import org.jetbrains.compose.resources.rememberResourceEnvironment
 
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalDecomposeApi::class)
@@ -77,9 +78,10 @@ fun RootContent(
 
     Scaffold(modifier = modifier) { paddingValues: PaddingValues ->
 
-        LaunchedEffect(component) {
+        val environment = rememberResourceEnvironment()
+        LaunchedEffect(component, environment) {
             component.errorMessages.collect { exception ->
-                exceptionToString(exception).takeIf { it.isNotEmpty() }?.let { message ->
+                environment.exceptionToString(exception).takeIf { it.isNotEmpty() }?.let { message ->
                     snackbarHostState.showSnackbar(message)
                 }
             }
