@@ -2,12 +2,16 @@ package com.sedsoftware.tackle.statuslist.domain
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.Marker
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.statuslist.Responses
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
@@ -23,6 +27,40 @@ class StatusListManagerTest {
 
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { homeTimeline(any()) } returns StatusPage(listOf(Responses.status), "server-next")
+    }
+
+    @Test
+    fun markerConflictRetriesOnceOnlyIfStillAheadOfOtherDevice() = runTest {
+        val home = MarkerTimeline.HOME
+        var remote = Marker("99", 1)
+        val manager = StatusListManager(Timeline.Home, api)
+        everySuspend { api.getMarker(home) } calls { remote }
+        everySuspend { api.saveMarker(home, "101") } calls {
+            if (remote.version == 1) {
+                remote = Marker("100", 2)
+                throw TackleException.RemoteServerException(null, 409, "Conflict")
+            }
+            Marker("101", 3)
+        }
+
+        manager.savePosition("101").getOrThrow()
+        manager.savePosition("101").getOrThrow()
+        manager.savePosition("99").getOrThrow()
+        verifySuspend(exactly(2)) { api.getMarker(home) }
+        verifySuspend(exactly(2)) { api.saveMarker(home, "101") }
+    }
+
+    @Test
+    fun publicGapFollowsPreviousLinkWithoutChangingScope() = runTest {
+        val manager = StatusListManager(Timeline.Public(local = false, remote = false), api)
+        val first = ParamsPagination(limit = 2, minId = "42")
+        val next = first.copy(minId = "server-prev")
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(emptyList(), null, next.minId)
+        everySuspend { api.publicTimeline(next, any()) } returns StatusPage(listOf(Responses.status), null)
+        assertThat(manager.newer(2, "42").getOrThrow().items).isEqualTo(listOf(Responses.status))
+        verifySuspend(exactly(2)) {
+            api.publicTimeline(any(), matching { it != null && it.local == null && it.remote == null && it.onlyMedia == false })
+        }
     }
 
     @Test

@@ -106,6 +106,14 @@ class StatusListComponentDefault(
         store.accept(StatusListStore.Intent.Retry)
     }
 
+    override fun onPositionChanged(statusId: String) {
+        store.accept(StatusListStore.Intent.PositionChanged(statusId))
+    }
+
+    override fun onRestored() {
+        store.accept(StatusListStore.Intent.Restored)
+    }
+
     override fun onPullToRefresh() {
         store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
     }
@@ -138,7 +146,10 @@ class StatusListComponentDefault(
             emptyPlaceholderVisible = from.emptyPlaceholderVisible,
             loadMoreKey = from.pageRevision.takeIf { from.hasMoreItems },
             lastItemId = from.items.lastOrNull()?.id,
-            failed = from.failedRequest != null,
+            failed = from.failedRequest != null || from.failedPosition != null || from.restoreFailed,
+            restoreId = from.restoreId,
+            hasMarker = from.hasMarker,
+            positionFailed = from.failedRequest == null && (from.failedPosition != null || from.restoreFailed),
         )
 
     internal fun createChild(status: Status, ctx: ComponentContext): StatusComponent {
@@ -158,7 +169,8 @@ class StatusListComponentDefault(
     }
 
     internal fun onStatusComponentOutput(statusOutput: ComponentOutput) {
-        if (statusOutput is ComponentOutput.SingleStatus.Deleted && timeline !is Timeline.Account) {
+        val shared = timeline is Timeline.Account || timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
+        if (statusOutput is ComponentOutput.SingleStatus.Deleted && !shared) {
             removeStatus(statusOutput.statusId)
         } else {
             output(statusOutput)

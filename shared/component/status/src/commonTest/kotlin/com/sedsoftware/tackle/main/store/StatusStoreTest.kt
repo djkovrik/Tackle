@@ -64,9 +64,17 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         every { getCurrentLocale() } returns AppLocale("English", "en")
     }
 
+    private var pendingBoost: CompletableDeferred<Status>? = null
+    private var pendingFavourite: CompletableDeferred<Status>? = null
     private var pendingTranslation: CompletableDeferred<Translation>? = null
     private val manager = StatusManager(
         api = object : StatusComponentGateways.Api by api {
+            override suspend fun boost(statusId: String): Status =
+                pendingBoost?.await() ?: api.boost(statusId)
+
+            override suspend fun favourite(statusId: String): Status =
+                pendingFavourite?.await() ?: api.favourite(statusId)
+
             override suspend fun translate(statusId: String, lang: String, mentions: Map<String, String>): Translation =
                 pendingTranslation?.await() ?: api.translate(statusId, lang, mentions)
         },
@@ -266,6 +274,57 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnTranslateClicked)
         // then
         assertThat(labels.count { it is StatusStore.Label.ErrorCaught }).isEqualTo(1)
+    }
+
+    @Test
+    fun favouriteWaitsForFailedBoostAndDoesNotPublishDraftVotes() = runTest {
+        val pending = CompletableDeferred<Status>()
+        pendingBoost = pending
+        store.init()
+        store.accept(StatusStore.Intent.OnPollOptionSelected(1, false))
+        store.accept(StatusStore.Intent.OnReblogClicked)
+        store.accept(StatusStore.Intent.OnFavouriteClicked)
+        assertThat(store.state.baseStatus.reblogged).isTrue()
+        assertThat(store.state.baseStatus.favourited).isTrue()
+        assertThat(labels).isEmpty()
+
+        val failure = IllegalStateException("offline")
+        pending.completeExceptionally(failure)
+        assertThat(store.state.baseStatus.reblogged).isFalse()
+        assertThat(store.state.baseStatus.poll?.ownVotes).isEqualTo(listOf(1))
+        assertThat(labels.size).isEqualTo(2)
+        assertThat(labels.first() is StatusStore.Label.ErrorCaught).isTrue()
+        assertThat(labels.last()).isEqualTo(StatusStore.Label.SavedStatusChanged(testStatus.copy(favourited = true)))
+    }
+
+    @Test
+    fun bookmarkWaitsForSuccessfulBoostAndPreservesIt() = runTest {
+        val pending = CompletableDeferred<Status>()
+        pendingBoost = pending
+        store.init()
+        store.accept(StatusStore.Intent.OnReblogClicked)
+        store.accept(StatusStore.Intent.OnBookmarkClicked)
+        assertThat(labels).isEmpty()
+        val boosted = testStatus.copy(reblogged = true, reblogsCount = testStatus.reblogsCount + 1)
+        pending.complete(boosted)
+        assertThat(labels.single()).isEqualTo(StatusStore.Label.SavedStatusChanged(boosted.copy(bookmarked = true)))
+    }
+
+    @Test
+    fun overlappingActionsPublishOnlyConfirmedFieldsOnce() = runTest {
+        store.init()
+        val pending = CompletableDeferred<Status>()
+        pendingFavourite = pending
+        repeat(2) { store.accept(StatusStore.Intent.OnFavouriteClicked) }
+        store.accept(StatusStore.Intent.OnBookmarkClicked)
+        assertThat(labels).isEmpty()
+        assertThat(store.state.baseStatus.favourited).isTrue()
+        verifySuspend(exactly(0)) { api.unfavourite(any()) }
+
+        pending.complete(testStatus.copy(favourited = true, favouritesCount = 17))
+        val expected = testStatus.copy(bookmarked = true, favourited = true, favouritesCount = 17)
+        assertThat(store.state.baseStatus).isEqualTo(expected)
+        assertThat(labels.single()).isEqualTo(StatusStore.Label.SavedStatusChanged(expected))
     }
 
     @Test

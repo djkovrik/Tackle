@@ -8,19 +8,23 @@ import io.ktor.http.parseHeaderValue
 // Ktor 3.0.3 can consume the next link as part of a quoted rel parameter.
 private val linkSeparator = Regex(""",\s*(?=<)""")
 
-internal fun Headers.nextMaxId(): String? =
+internal fun Headers.nextMaxId(): String? = cursor("next", "max_id")
+
+internal fun Headers.prevMinId(): String? = cursor("prev", "min_id")
+
+private fun Headers.cursor(relation: String, parameter: String): String? =
     getAll("Link").orEmpty()
         .flatMap { it.split(linkSeparator) }
         .flatMap { parseHeaderValue(it) }
-        .firstNotNullOfOrNull { link -> link.nextMaxId() }
+        .firstNotNullOfOrNull { link -> link.cursor(relation, parameter) }
 
-private fun HeaderValue.nextMaxId(): String? {
+private fun HeaderValue.cursor(expected: String, parameter: String): String? {
     val relation = params.firstOrNull { it.name.equals("rel", ignoreCase = true) }?.value
-    val isNext = relation?.split(' ')?.any { it.equals("next", ignoreCase = true) } == true
-    if (!isNext || !value.startsWith('<') || !value.endsWith('>')) return null
+    val matches = relation?.split(' ')?.any { it.equals(expected, ignoreCase = true) } == true
+    if (!matches || !value.startsWith('<') || !value.endsWith('>')) return null
 
     // Keep requests on the configured instance even if the server returns a different origin.
-    return runCatching { Url(value.removeSurrounding("<", ">")).parameters["max_id"] }
+    return runCatching { Url(value.removeSurrounding("<", ">")).parameters[parameter] }
         .getOrNull()
         ?.takeIf { it.isNotBlank() }
 }

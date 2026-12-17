@@ -15,7 +15,7 @@ import io.ktor.http.contentType
 internal abstract class TackleListsApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
-) : TackleSocialApi(domainProvider, tokenProvider) {
+) : TackleLibraryApi(domainProvider, tokenProvider) {
 
     override suspend fun getLists(): List<MastodonList> =
         doRequest<List<MastodonListResponse>, List<MastodonList>>(

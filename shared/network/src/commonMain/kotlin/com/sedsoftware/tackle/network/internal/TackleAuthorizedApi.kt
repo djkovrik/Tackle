@@ -25,7 +25,6 @@ import com.sedsoftware.tackle.network.mapper.MediaAttachmentMapper
 import com.sedsoftware.tackle.network.mapper.PollMapper
 import com.sedsoftware.tackle.network.mapper.ScheduledStatusMapper
 import com.sedsoftware.tackle.network.mapper.SearchMapper
-import com.sedsoftware.tackle.network.mapper.StatusListMapper
 import com.sedsoftware.tackle.network.mapper.StatusEditMapper
 import com.sedsoftware.tackle.network.mapper.StatusMapper
 import com.sedsoftware.tackle.network.mapper.TranslationMapper
@@ -721,9 +720,6 @@ internal class TackleAuthorizedApi(
                 }
             }
         }
-
-    private fun mapStatusPage(statuses: List<StatusResponse>, headers: Headers): StatusPage =
-        StatusPage(items = StatusListMapper.map(statuses), nextMaxId = headers.nextMaxId())
 
     private companion object {
         const val MEDIA_POLL_ATTEMPTS = 60
