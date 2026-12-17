@@ -36,6 +36,7 @@ include(
     ":shared:component:editor:child:warning",
     ":shared:component:status",
     ":shared:component:scheduled",
+    ":shared:component:search",
     ":shared:component:statuslist",
     ":shared:component:thread",
     ":shared:component:quotes",
