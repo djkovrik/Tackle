@@ -104,6 +104,19 @@ class SearchComponentTest : ComponentTest<SearchComponent>() {
     }
 
     @Test
+    fun remoteUsernamesWithDotsAndHyphensCanBeResolved() = runTest {
+        val dotted = "@first.last@remote.example"
+        val hyphenated = "first-last@remote.example"
+        repeat(4) { respond(empty) }
+        submit(dotted)
+        submit(hyphenated)
+        component.onTypeSelected(SearchType.ACCOUNTS)
+        submit(dotted)
+        assertThat(requests.map { it.query }).isEqualTo(listOf(dotted, hyphenated, hyphenated, dotted))
+        assertThat(requests.all { it.resolve == true }).isTrue()
+    }
+
+    @Test
     fun searchOperatorIsNotARemoteAddress() = runTest {
         respond(empty)
         respond(empty)
@@ -180,6 +193,51 @@ class SearchComponentTest : ComponentTest<SearchComponent>() {
         assertThat(requests.all { it.type == "statuses" }).isTrue()
         assertThat(model.results.statuses).isEqualTo(first + second.drop(1))
         assertThat(model.hasMore.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun editsSurviveAnOverlappingPageAndDeletingTheOriginalRemovesItsBoost() = runTest {
+        val boost = post.copy(id = "boost", reblog = post)
+        respond(empty.copy(statuses = listOf(boost)))
+        val delayed = CompletableDeferred<Search>()
+        responses.add(delayed)
+        submit("hello")
+        component.onStatusClicked(boost.id)
+        assertThat(componentOutput.single()).isEqualTo(SingleStatus.ThreadRequested(post.id))
+        component.onLoadMore(SearchType.STATUSES)
+        val edited = post.copy(content = "edited")
+        component.updateStatus(edited)
+        delayed.complete(empty.copy(statuses = listOf(boost)))
+        assertThat(model.results.statuses.single().reblog).isEqualTo(edited)
+        component.removeStatus(post.id)
+        assertThat(model.results).isEqualTo(empty)
+    }
+
+    @Test
+    fun latePageCannotRestoreDeletedPostsOrBoosts() = runTest {
+        val delayed = CompletableDeferred<Search>()
+        respond(empty.copy(statuses = listOf(post)))
+        responses.add(delayed)
+        submit("hello")
+        component.onLoadMore(SearchType.STATUSES)
+        component.removeStatus(post.id)
+        val next = post.copy(id = "next")
+        delayed.complete(empty.copy(statuses = listOf(post, post.copy(id = "boost", reblog = post), next)))
+        assertThat(model.results.statuses).isEqualTo(listOf(next))
+    }
+
+    @Test
+    fun safetyChangesClearResultsAndCancelPagingWithoutResubmitting() = runTest {
+        val page = empty.copy(statuses = listOf(post))
+        respond(page)
+        val delayed = CompletableDeferred<Search>()
+        responses.add(delayed)
+        submit("hello")
+        component.onLoadMore(SearchType.STATUSES)
+        component.invalidateResults()
+        delayed.complete(page)
+        assertThat(model).isEqualTo(SearchComponent.Model(query = "hello"))
+        assertThat(requests.size).isEqualTo(2)
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.search.domain.SearchManager
+import com.sedsoftware.tackle.search.domain.SearchPage
 import com.sedsoftware.tackle.search.domain.SearchResults
 import com.sedsoftware.tackle.search.store.SearchStore.Intent
 import com.sedsoftware.tackle.search.store.SearchStore.Label
@@ -61,12 +62,18 @@ internal class SearchStoreProvider(
                 onIntent<Intent.Retry> {
                     state().failedType?.let { forward(Load(it)) }
                 }
+                onIntent<Intent.Invalidate> {
+                    job?.cancel()
+                    dispatch(Msg.Reset(state().query, state().type))
+                }
+                onIntent<Intent.Update> { dispatch(Msg.Changed(state().results.update(it.status))) }
+                onIntent<Intent.Remove> { dispatch(Msg.Changed(state().results.remove(it.id))) }
                 onAction<Load> { action ->
                     val current = state()
                     dispatch(Msg.Loading)
                     job = launch {
                         val result = withContext(ioContext) {
-                            manager.load(current.query.trim(), action.type, current.results)
+                            manager.load(current.query.trim(), action.type, current.results.offsets[action.type])
                         }
                         ensureActive()
                         unwrap(
@@ -84,7 +91,8 @@ internal class SearchStoreProvider(
                 when (msg) {
                     is Msg.Reset -> State(query = msg.query, type = msg.type)
                     Msg.Loading -> copy(submitted = true, loading = true, failedType = null)
-                    is Msg.Loaded -> copy(results = msg.results, loading = false)
+                    is Msg.Loaded -> copy(results = results.append(msg.page), loading = false)
+                    is Msg.Changed -> copy(results = msg.results)
                     is Msg.Failed -> copy(loading = false, failedType = msg.type)
                 }
             },
@@ -96,6 +104,7 @@ internal class SearchStoreProvider(
         data class Reset(val query: String, val type: SearchType) : Msg
         data object Loading : Msg
         data class Failed(val type: SearchType) : Msg
-        data class Loaded(val results: SearchResults) : Msg
+        data class Loaded(val page: SearchPage) : Msg
+        data class Changed(val results: SearchResults) : Msg
     }
 }

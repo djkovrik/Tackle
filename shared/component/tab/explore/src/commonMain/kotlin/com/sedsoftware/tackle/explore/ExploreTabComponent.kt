@@ -1,11 +1,7 @@
 package com.sedsoftware.tackle.explore
 
-import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.search.SearchComponent
 
 interface ExploreTabComponent {
-    val model: Value<Model>
-
-    data class Model(
-        val text: String,
-    )
+    val search: SearchComponent
 }

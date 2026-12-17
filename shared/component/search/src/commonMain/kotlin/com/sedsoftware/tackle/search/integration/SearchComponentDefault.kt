@@ -7,6 +7,7 @@ import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
+import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.ComponentOutput.SingleStatus
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
@@ -63,6 +64,10 @@ class SearchComponentDefault(
     override fun onTypeSelected(type: SearchType) = store.accept(Intent.Select(type))
     override fun onLoadMore(type: SearchType) = store.accept(Intent.More(type))
     override fun onRetry() = store.accept(Intent.Retry)
+
+    override fun invalidateResults() = store.accept(Intent.Invalidate)
+    override fun updateStatus(status: Status) = store.accept(Intent.Update(status))
+    override fun removeStatus(statusId: String) = store.accept(Intent.Remove(statusId))
 
     override fun onAccountClicked(id: String) {
         if (model.value.results.accounts.any { it.id == id }) output(SingleStatus.AuthorRequested(id))

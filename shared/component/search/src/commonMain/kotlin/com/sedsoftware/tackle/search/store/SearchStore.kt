@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.search.store
 
 import com.arkivanov.mvikotlin.core.store.Store
+import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.search.domain.SearchResults
 import com.sedsoftware.tackle.search.store.SearchStore.Intent
@@ -15,6 +16,9 @@ internal interface SearchStore : Store<Intent, State, Label> {
         data object Submit : Intent
         data class More(val type: SearchType) : Intent
         data object Retry : Intent
+        data object Invalidate : Intent
+        data class Update(val status: Status) : Intent
+        data class Remove(val id: String) : Intent
     }
 
     data class State(

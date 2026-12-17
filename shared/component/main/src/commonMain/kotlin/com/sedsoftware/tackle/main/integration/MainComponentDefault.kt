@@ -33,6 +33,8 @@ import com.sedsoftware.tackle.profile.ProfileTabComponent
 import com.sedsoftware.tackle.profile.integration.ProfileTabComponentDefault
 import com.sedsoftware.tackle.publications.PublicationsTabComponent
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentDefault
+import com.sedsoftware.tackle.search.SearchApi
+import com.sedsoftware.tackle.search.SearchComponent
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import kotlinx.serialization.Serializable
 
@@ -73,6 +75,8 @@ class MainComponentDefault internal constructor(
             ExploreTabComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
+                api = SearchApi(authorizedApi::search),
+                dispatchers = dispatchers,
                 output = componentOutput,
             )
         },
@@ -132,6 +136,7 @@ class MainComponentDefault internal constructor(
     }
 
     override fun onAccountBlocked(accountId: String) {
+        search?.invalidateResults()
         stack.value.items.forEach { entry ->
             (entry.instance as? Child.NotificationsTab)?.component?.onAccountBlocked(accountId)
         }
@@ -144,15 +149,21 @@ class MainComponentDefault internal constructor(
         }
     }
 
+    private val search: SearchComponent?
+        get() = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.ExploreTab)?.component?.search }
+
     override fun refreshAfterSafetyChange() {
+        search?.invalidateResults()
         forEachTimeline { it.refreshAfterSafetyChange() }
     }
 
     override fun removeStatus(statusId: String) {
+        search?.removeStatus(statusId)
         forEachTimeline { it.removeStatus(statusId) }
     }
 
     override fun updateStatus(status: Status) {
+        search?.updateStatus(status)
         forEachTimeline { it.updateStatus(status) }
     }
 

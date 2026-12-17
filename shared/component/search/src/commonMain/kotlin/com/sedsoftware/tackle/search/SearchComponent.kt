@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.search
 
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Search
 
 interface SearchComponent {
@@ -14,6 +15,10 @@ interface SearchComponent {
     fun onAccountClicked(id: String)
     fun onStatusClicked(id: String)
     fun onTagClicked(name: String)
+
+    fun invalidateResults()
+    fun updateStatus(status: Status)
+    fun removeStatus(statusId: String)
 
     data class Model(
         val query: String = "",
