@@ -17,11 +17,11 @@ internal object FilterResultMapper {
     fun map(from: FilterResultResponse): FilterResult =
         FilterResult(
             filter = mapResponse(from.filter),
-            keywordMatches = from.keywordMatches,
-            statusMatches = from.statusMatches,
+            keywordMatches = from.keywordMatches.orEmpty(),
+            statusMatches = from.statusMatches.orEmpty(),
         )
 
-    private fun mapResponse(from: FilterResponse): Filter =
+    fun mapResponse(from: FilterResponse): Filter =
         Filter(
             id = from.id,
             title = from.title,
@@ -34,13 +34,13 @@ internal object FilterResultMapper {
             expiresAt = from.expiresAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
         )
 
-    private fun mapKeyword(from: FilterKeywordResponse): FilterKeyword =
+    fun mapKeyword(from: FilterKeywordResponse): FilterKeyword =
         FilterKeyword(
             id = from.id,
             keyword = from.keyword,
             wholeWord = from.wholeWord
         )
 
-    private fun mapStatus(from: FilterStatusResponse): FilterStatus =
+    fun mapStatus(from: FilterStatusResponse): FilterStatus =
         FilterStatus(id = from.id, statusId = from.statusId)
 }

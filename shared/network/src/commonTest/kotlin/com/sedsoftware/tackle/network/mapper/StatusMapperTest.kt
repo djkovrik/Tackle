@@ -14,6 +14,9 @@ import com.sedsoftware.tackle.domain.model.PreviewCardAuthor
 import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusQuote
+import com.sedsoftware.tackle.domain.model.activeFilters
+import com.sedsoftware.tackle.domain.model.isHiddenIn
+import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.ShortDateUnit
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
@@ -28,6 +31,30 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 
 class StatusMapperTest : JsonBasedTest() {
+
+    @Test
+    fun mastodon40NullableMatchesAnd44MediaActionSurviveBoostMapping() {
+        val boost = responseFromFile<JsonObject>("src/commonTest/resources/responses/api_v1_statuses_normal.json")
+        val post = boost.getValue("reblog").jsonObject
+        val filters = json.parseToJsonElement(
+            """[{"filter":{"filter_action":"warn","context":["notifications"],"keywords":[{"whole_word":true}]},
+                 "keyword_matches":null,"status_matches":null},
+                {"filter":{"filter_action":"hide","context":["public"]}},
+                {"filter":{"filter_action":"blur","context":["account"]}}]"""
+        )
+        val nested = JsonObject(post + ("filtered" to filters))
+        val row = JsonObject(boost - "filtered" + ("reblog" to nested))
+        val mapped = StatusMapper.map(json.decodeFromJsonElement<StatusResponse>(row))
+
+        val warning = mapped.activeFilters(FilterContext.NOTIFICATIONS).single()
+        assertThat(warning.keywordMatches).isEmpty()
+        assertThat(warning.statusMatches).isEmpty()
+        assertThat(warning.filter.keywords.single().wholeWord).isTrue()
+        assertThat(warning.filter.filterAction).isEqualTo(FilterAction.WARN)
+        assertThat(mapped.isHiddenIn(FilterContext.PUBLIC)).isTrue()
+        assertThat(mapped.activeFilters(FilterContext.ACCOUNT).single().filter.filterAction).isEqualTo(FilterAction.BLUR)
+        assertThat(mapped.activeFilters(FilterContext.HOME)).isEmpty()
+    }
 
     @Test
     fun `quote approval retains manual and automatic permissions and defaults to unknown`() {

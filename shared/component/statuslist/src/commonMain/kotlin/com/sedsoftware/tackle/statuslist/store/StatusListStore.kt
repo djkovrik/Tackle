@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.statuslist.store.StatusListStore.State
 interface StatusListStore : Store<Intent, State, Label> {
 
     sealed interface Intent {
+        data object SafetyChanged : Intent
         data object Retry : Intent
         data object OnPullToRefreshCalled : Intent
         data object OnLoadMoreRequested : Intent

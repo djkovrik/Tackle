@@ -67,13 +67,8 @@ data class StatusQuote(
 
     fun forContext(context: FilterContext, now: Instant = Clock.System.now()): StatusQuote {
         val post = quotedStatus ?: return this
-        val matches = post.filtered.filter { result ->
-            val contexts = result.filter.context
-            val applies = contexts.isEmpty() || FilterContext.UNKNOWN in contexts ||
-                context == FilterContext.UNKNOWN || context in contexts
-            applies && result.filter.expiresAt?.let { it > now } != false
-        }
-        return if (matches.size == post.filtered.size) this else copy(quotedStatus = post.copy(filtered = matches))
+        val matches = post.activeFilters(context, now)
+        return if (matches == post.filtered) this else copy(quotedStatus = post.copy(filtered = matches))
     }
 }
 

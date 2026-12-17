@@ -7,6 +7,8 @@ import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.isHiddenIn
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.quotes.QuotesComponent
 import com.sedsoftware.tackle.quotes.QuotesComponent.Model
 import com.sedsoftware.tackle.quotes.QuotesGateway
@@ -76,7 +78,8 @@ class QuotesComponentDefault(
             next = page.nextMaxId?.takeIf { it.isNotBlank() && seenCursors.add(it) }
             val current = state.value
             state.value = current.copy(
-                statuses = (current.statuses + page.items).distinctBy { it.id }.filterNot { it.id in revoked },
+                statuses = (current.statuses + page.items).distinctBy { it.id }
+                    .filterNot { it.id in revoked || it.isHiddenIn(FilterContext.THREAD) },
                 loading = false,
                 hasMore = next != null,
                 isOwn = permissions?.isOwn ?: current.isOwn,

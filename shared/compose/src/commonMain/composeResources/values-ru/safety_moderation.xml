@@ -1,0 +1,37 @@
+<resources>
+    <string name="moderation_title">Заглушённые и заблокированные</string>
+    <string name="moderation_account">Безопасность</string>
+    <string name="moderation_muted">Заглушённые аккаунты</string>
+    <string name="moderation_blocked">Заблокированные аккаунты</string>
+    <string name="moderation_domains">Заблокированные домены</string>
+    <string name="moderation_empty">Список пуст.</string>
+    <string name="moderation_mute">Заглушить только посты</string>
+    <string name="moderation_mute_all">Заглушить посты и уведомления</string>
+    <string name="moderation_unmute">Снять заглушение</string>
+    <string name="moderation_mute_state">Посты скрыты. Уведомления включены.</string>
+    <string name="moderation_mute_all_state">Посты и уведомления скрыты.</string>
+    <string name="moderation_block">Заблокировать аккаунт</string>
+    <string name="moderation_unblock">Разблокировать аккаунт</string>
+    <string name="moderation_block_domain">Заблокировать домен</string>
+    <string name="moderation_unblock_domain">Разблокировать домен</string>
+    <string name="moderation_confirm_block">Заблокировать %1$s? Взаимные подписки будут отменены.</string>
+    <string name="moderation_confirm_domain">Скрыть контент всех аккаунтов на %1$s? Это также может отменить подписки.</string>
+    <string name="moderation_report">Пожаловаться на аккаунт</string>
+    <string name="moderation_reason">Почему вы жалуетесь на аккаунт?</string>
+    <string name="moderation_spam">Спам</string>
+    <string name="moderation_violation">Нарушение правил сервера</string>
+    <string name="moderation_other">Другая причина</string>
+    <string name="moderation_comment">Подробности (необязательно)</string>
+    <string name="moderation_required">Опишите причину</string>
+    <string name="moderation_rules">Выберите нарушенные правила</string>
+    <string name="moderation_posts">Приложить посты (необязательно)</string>
+    <string name="moderation_no_posts">Нет доступных постов.</string>
+    <string name="moderation_send">Отправить жалобу</string>
+    <string name="moderation_confirm_send">Отправить жалобу на %1$s и выбранные посты модераторам вашего сервера?</string>
+    <string name="moderation_saved">Изменения сохранены.</string>
+    <string name="moderation_sent">Жалоба отправлена вашим модераторам.</string>
+    <string name="moderation_load_error">Не удалось загрузить данные.</string>
+    <string name="moderation_save_error">Не удалось подтвердить изменение. Проверьте результат перед повторной попыткой.</string>
+    <string name="moderation_send_error">Отправка не подтверждена. Черновик сохранён на этом экране.</string>
+    <string name="moderation_initial_post">Исходный пост №%1$s</string>
+</resources>

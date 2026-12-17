@@ -5,12 +5,14 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.FeaturedTag
+import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.ProfileImage
 import com.sedsoftware.tackle.domain.model.ProfileUpdate
+import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.Search
@@ -26,7 +28,7 @@ import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
-interface AuthorizedApi {
+interface AuthorizedApi : SafetyApi {
 
     /**
      * Confirms that the user token works.
@@ -104,6 +106,39 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/accounts/#following">Get followed accounts</a>
      */
     suspend fun accountConnections(id: String, followers: Boolean, maxId: String?): AccountPage
+
+    /** [Relationships](https://docs.joinmastodon.org/methods/accounts/#relationships), read:follows. */
+    suspend fun getRelationships(ids: List<String>): List<Relationship>
+
+    /** [Familiar followers](https://docs.joinmastodon.org/methods/accounts/#familiar_followers), Mastodon 3.5+. */
+    suspend fun getFamiliarFollowers(id: String): List<Account>
+
+    /**
+     * [Follow or change options](https://docs.joinmastodon.org/methods/accounts/#follow), write:follows.
+     * Notifications require Mastodon 3.3+, language filtering 4.0+.
+     */
+    suspend fun follow(id: String, options: FollowOptions? = null): Relationship
+
+    /** [Unfollow or withdraw a request](https://docs.joinmastodon.org/methods/accounts/#unfollow), write:follows. */
+    suspend fun unfollow(id: String): Relationship
+
+    /** [Remove follower](https://docs.joinmastodon.org/methods/accounts/#remove_from_followers), Mastodon 3.5+. */
+    suspend fun removeFollower(id: String): Relationship
+
+    /** [Set or clear a private note](https://docs.joinmastodon.org/methods/accounts/#note), Mastodon 3.2+. */
+    suspend fun setAccountNote(id: String, note: String): Relationship
+
+    /** [Pending requests](https://docs.joinmastodon.org/methods/follow_requests/#get), read:follows. */
+    suspend fun getFollowRequests(maxId: String? = null): AccountPage
+
+    /** [Follow request notifications](https://docs.joinmastodon.org/methods/notifications/#get), read:notifications. */
+    suspend fun getFollowRequestNotifications(maxId: String? = null): AccountPage
+
+    /**
+     * [Accept](https://docs.joinmastodon.org/methods/follow_requests/#accept) or
+     * [reject](https://docs.joinmastodon.org/methods/follow_requests/#reject) by account ID, write:follows.
+     */
+    suspend fun respondToFollowRequest(id: String, accept: Boolean): Relationship
 
     /**
      * Accounts featured by the signed-in user. Requires read:accounts (Mastodon 2.5.0+).

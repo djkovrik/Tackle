@@ -17,6 +17,7 @@ interface ThreadComponent {
     val model: Value<Model>
     val items: LazyChildItems<Status, StatusComponent>
     fun showReply(reply: Status): Boolean
+    fun refreshAfterSafetyChange()
     fun removeStatus(statusId: String)
     fun updateStatus(status: Status)
     fun onBack()

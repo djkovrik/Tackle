@@ -2,6 +2,8 @@ package com.sedsoftware.tackle.root
 
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.FollowOptions
+import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
 interface AccountProfileComponent {
@@ -9,7 +11,16 @@ interface AccountProfileComponent {
     fun onBack()
     fun onRetry()
     fun onMovedClick()
+    fun onSafetyClick()
     fun onSectionClick(section: ProfileSection)
+
+    fun onFollow()
+    fun onUnfollow()
+    fun onFollowOptions(options: FollowOptions)
+    fun onRemoveFollower()
+    fun onSaveNote(note: String)
+    fun onFamiliarClick(id: String)
+    fun onRetryChange()
 
     data class Model(
         val account: Account? = null,
@@ -17,5 +28,28 @@ interface AccountProfileComponent {
         val loading: Boolean = true,
         val failed: Boolean = false,
         val address: String = "",
+        val relationship: Relationship? = null,
+        val relationshipBusy: Boolean = false,
+        val relationshipFailed: Boolean = false,
+        val changeFailed: Boolean = false,
+        // Edits are retried via the current draft, never via a generic button with a potentially stale value.
+        val editFailed: Boolean = false,
+        val successCount: Int = 0,
+        val familiarFollowers: List<Account> = emptyList(),
+        val familiarBusy: Boolean = false,
+        val familiarFailed: Boolean = false,
+        val canModerate: Boolean = false,
     )
+
+    companion object {
+        private val languageCode = Regex("[a-zA-Z]{2}")
+
+        /** An empty list removes the filter. Invalid input must never clear an existing filter. */
+        fun parseLanguages(text: String): List<String>? {
+            if (text.isBlank()) return emptyList()
+            val codes = text.split(',').map { it.trim() }
+            if (!codes.all(languageCode::matches)) return null
+            return codes.map { it.lowercase() }.distinct()
+        }
+    }
 }

@@ -8,11 +8,15 @@ import assertk.assertions.isTrue
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.lifecycle.destroy
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.QuoteApproval
 import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.StatusQuote
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.quotes.QuotesComponent
 import com.sedsoftware.tackle.quotes.QuotesGateway
@@ -25,7 +29,7 @@ import kotlin.test.Test
 
 class QuotesComponentTest : ComponentTest<QuotesComponent>() {
     private val original = QuotesFixtures.status.copy(quoteApproval = QuoteApproval(listOf("public")))
-    private val first = original.copy(id = "first", quote = StatusQuote(QuoteState.ACCEPTED, original))
+    private var first = original.copy(id = "first", quote = StatusQuote(QuoteState.ACCEPTED, original))
     private val second = first.copy(id = "second")
     private val pending = CompletableDeferred<Status>()
     private val revoked = CompletableDeferred<Status>()
@@ -84,6 +88,31 @@ class QuotesComponentTest : ComponentTest<QuotesComponent>() {
 
     @AfterTest
     fun after() = tearDown()
+
+    @Test
+    fun quotingTextOnlyUsesActiveThreadWarnings() {
+        val warning = Filter("1", "Sports", listOf(FilterContext.THREAD), null, FilterAction.WARN, emptyList(), emptyList())
+        fun warns(filter: Filter): Boolean =
+            model.warnsAboutText(first.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList()))))
+
+        assertThat(warns(warning)).isTrue()
+        assertThat(warns(warning.copy(filterAction = FilterAction.UNKNOWN))).isTrue()
+        assertThat(warns(warning.copy(filterAction = FilterAction.BLUR))).isFalse()
+        assertThat(warns(warning.copy(context = listOf(FilterContext.HOME)))).isFalse()
+        assertThat(warns(warning.copy(expiresAt = kotlinx.datetime.Instant.DISTANT_PAST))).isFalse()
+    }
+
+    @Test
+    fun hiddenQuoteCannotOpenThreadButNextPageIsAvailable() = runTest {
+        val filter = Filter("1", "Sports", listOf(FilterContext.THREAD), null, FilterAction.HIDE, emptyList(), emptyList())
+        first = first.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        pending.complete(original)
+        component.onStatusClick(first.id)
+        assertThat(opened.isEmpty()).isTrue()
+        assertThat(model.statuses.isEmpty()).isTrue()
+        component.onLoadMore()
+        assertThat(model.statuses).isEqualTo(listOf(second))
+    }
 
     @Test
     fun retryLoadsSamePageAndStopsOnRepeatedCursor() = runTest {

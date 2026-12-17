@@ -77,6 +77,9 @@ import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import com.sedsoftware.tackle.profile.safety.integration.FiltersComponentDefault
+import com.sedsoftware.tackle.profile.safety.integration.ModerationComponentDefault
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -85,6 +88,7 @@ import kotlinx.serialization.Transient
 internal class StatusDependencies(
     val api: AuthorizedApi,
     val ownId: () -> String,
+    val apiVersion: suspend () -> Int? = { null },
     val createEditor: (ComponentContext, String, (ComponentOutput) -> Unit) -> EditComponent,
 )
 
@@ -116,7 +120,9 @@ class RootComponentDefault internal constructor(
         componentContext = componentContext,
         dispatchers = dispatchers,
         session = SessionManager(settings, oauthApi),
-        actions = StatusDependencies(authorizedApi, { settings.ownId }) { context, id, output ->
+        actions = StatusDependencies(authorizedApi, { settings.ownId }, {
+            database.getCachedInstanceInfo().firstOrNull()?.config?.mastodonApiVersion
+        }) { context, id, output ->
             val api = EditComponentApi(authorizedApi, settings, database)
             EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
         },
@@ -272,8 +278,15 @@ class RootComponentDefault internal constructor(
         get() = exceptionHandler.messaging
 
     override fun onBack() {
-        val edit = stack.active.instance as? Child.Edit
-        if (edit != null) edit.component.onBack() else childNavigation.pop()
+        when (val child = stack.active.instance) {
+            is Child.Edit -> child.component.onBack()
+            is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()
+            is Child.Moderation -> {
+                val model = child.component.model.value
+                if (model.report != null) child.component.onCloseReport() else if (!model.busy) childNavigation.pop()
+            }
+            else -> childNavigation.pop()
+        }
     }
 
     private fun createChild(config: Config, componentContext: ComponentContext): Child {
@@ -310,6 +323,24 @@ class RootComponentDefault internal constructor(
 
             is Config.Reactions -> Child.Reactions(reactions(config, componentContext, output))
 
+            Config.Filters -> Child.Filters(
+                FiltersComponentDefault(
+                    componentContext, actions.api, actions.apiVersion, dispatchers.main,
+                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                    onChanged = ::refreshAfterSafetyChange,
+                )
+            )
+
+            is Config.Moderation -> Child.Moderation(
+                ModerationComponentDefault(
+                    componentContext, actions.api, config.accountId, config.handle, dispatchers.main,
+                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                    initialPostId = config.postId,
+                    onAccountBlocked = ::onAccountBlocked,
+                    onChanged = ::refreshAfterSafetyChange,
+                )
+            )
+
             Config.FeaturedTags -> Child.FeaturedTags(
                 FeaturedTagsComponentDefault(componentContext, dispatchers, actions.api, ::onBack) {
                     output(ComponentOutput.Common.ErrorCaught(it))
@@ -321,6 +352,9 @@ class RootComponentDefault internal constructor(
                     componentContext = componentContext,
                     dispatchers = dispatchers,
                     address = config.address,
+                    ownId = actions.ownId(),
+                    relationships = RelationshipManager(actions.api),
+                    onSafety = { account -> openSafety(config, account.id, account.acct) },
                     load = {
                         if (config.address.isEmpty()) actions.api.getAccount(config.id)
                         else ProfileManager(actions.api).resolve(config.address)
@@ -352,6 +386,12 @@ class RootComponentDefault internal constructor(
             is Config.AccountTimeline -> Child.ViewTimeline(
                 timelineComponent(componentContext, Timeline.Account(config.id, config.section), ::onBack, output)
             )
+        }
+    }
+
+    private fun openSafety(profile: Config.AccountProfile, id: String, handle: String) {
+        if (stack.active.configuration == profile && id != actions.ownId()) {
+            childNavigation.pushNew(Config.Moderation(id, handle))
         }
     }
 
@@ -419,6 +459,23 @@ class RootComponentDefault internal constructor(
         childNavigation.pop()
     }
 
+    private fun onAccountBlocked(accountId: String) {
+        stack.value.backStack.forEach { entry ->
+            (entry.instance as? Child.Main)?.component?.onAccountBlocked(accountId)
+        }
+    }
+
+    private fun refreshAfterSafetyChange() {
+        stack.value.backStack.forEach { entry ->
+            when (val child = entry.instance) {
+                is Child.Main -> child.component.refreshAfterSafetyChange()
+                is Child.Thread -> child.component.refreshAfterSafetyChange()
+                is Child.ViewTimeline -> child.component.refreshAfterSafetyChange()
+                else -> Unit
+            }
+        }
+    }
+
     private fun updateRows(status: Status) {
         stack.value.backStack.forEach { entry ->
             when (val child = entry.instance) {
@@ -479,6 +536,10 @@ class RootComponentDefault internal constructor(
 
             is ComponentOutput.ProfileTab.EndorsementsRequested -> openSection(actions.ownId(), ProfileSection.ENDORSEMENTS)
 
+            ComponentOutput.ProfileTab.FiltersRequested -> childNavigation.pushNew(Config.Filters)
+
+            ComponentOutput.ProfileTab.ModerationRequested -> childNavigation.pushNew(Config.Moderation())
+
             is ComponentOutput.ProfileTab.FeaturedTagsRequested -> childNavigation.pushNew(Config.FeaturedTags)
 
             is ComponentOutput.ProfileTab.AddressRequested -> openProfile(address = output.address)
@@ -519,6 +580,12 @@ class RootComponentDefault internal constructor(
 
     private fun onStatusOutput(output: ComponentOutput.SingleStatus) {
         when (output) {
+            is ComponentOutput.SingleStatus.ReportRequested -> {
+                if (output.accountId != actions.ownId() && output.statusId.isNotBlank()) {
+                    childNavigation.pushNew(Config.Moderation(output.accountId, output.handle, output.statusId))
+                }
+            }
+
             is ComponentOutput.SingleStatus.EditRequested -> {
                 if (stack.active.instance !is Child.Edit) childNavigation.pushNew(Config.Edit(output.status.id))
             }
@@ -581,6 +648,16 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data object Main : Config
+
+        @Serializable
+        data object Filters : Config
+
+        @Serializable
+        data class Moderation(
+            val accountId: String? = null,
+            val handle: String? = null,
+            val postId: String? = null,
+        ) : Config
 
         @Serializable
         data object FeaturedTags : Config

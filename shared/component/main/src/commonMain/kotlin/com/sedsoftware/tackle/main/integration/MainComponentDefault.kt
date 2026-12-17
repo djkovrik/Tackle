@@ -21,6 +21,7 @@ import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.home.integration.HomeTabComponentDefault
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.MainComponent.Child
+import com.sedsoftware.tackle.main.gateway.NotificationsComponentApi
 import com.sedsoftware.tackle.main.gateway.ProfileComponentApi
 import com.sedsoftware.tackle.main.gateway.StatusComponentApi
 import com.sedsoftware.tackle.main.gateway.StatusComponentSettings
@@ -88,6 +89,8 @@ class MainComponentDefault internal constructor(
         },
         notificationsTabComponent = { childContext, componentOutput ->
             NotificationsTabComponentDefault(
+                api = NotificationsComponentApi(authorizedApi),
+                dispatchers = dispatchers,
                 componentContext = childContext,
                 storeFactory = storeFactory,
                 output = componentOutput,
@@ -126,6 +129,16 @@ class MainComponentDefault internal constructor(
             MainScreenTab.NOTIFICATIONS -> navigation.bringToFront(Config.NotificationsTab)
             MainScreenTab.PROFILE -> navigation.bringToFront(Config.ProfileTab)
         }
+    }
+
+    override fun onAccountBlocked(accountId: String) {
+        stack.value.items.forEach { entry ->
+            (entry.instance as? Child.NotificationsTab)?.component?.onAccountBlocked(accountId)
+        }
+    }
+
+    override fun refreshAfterSafetyChange() {
+        forEachTimeline { it.refreshAfterSafetyChange() }
     }
 
     override fun removeStatus(statusId: String) {

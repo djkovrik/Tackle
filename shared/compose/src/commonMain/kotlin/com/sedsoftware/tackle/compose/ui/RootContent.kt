@@ -42,6 +42,8 @@ import com.sedsoftware.tackle.compose.ui.editor.EditContent
 import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
 import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.compose.ui.reactions.FeaturedTagsContent
+import com.sedsoftware.tackle.compose.ui.safety.FiltersContent
+import com.sedsoftware.tackle.compose.ui.safety.ModerationContent
 import com.sedsoftware.tackle.compose.ui.editor.EditorContent
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
@@ -99,6 +101,8 @@ fun RootContent(
                                 is Child.Edit -> EditContent(child.component)
                                 is Child.Quotes -> QuotesContent(child.component)
                                 is Child.Reactions -> ReactionsContent(child.component)
+                                is Child.Filters -> FiltersContent(child.component, component::onBack)
+                                is Child.Moderation -> ModerationContent(child.component, component::onBack)
                                 is Child.FeaturedTags -> FeaturedTagsContent(child.component)
                                 is Child.AccountProfile -> AccountProfileContent(child.component)
                                 is Child.Editor -> EditorContent(child.component)

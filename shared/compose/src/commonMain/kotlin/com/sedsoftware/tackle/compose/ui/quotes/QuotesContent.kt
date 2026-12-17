@@ -133,7 +133,7 @@ private fun QuotingPost(status: Status, model: QuotesComponent.Model, component:
         )
         Text(
             text = when {
-                status.filtered.isNotEmpty() -> stringResource(Res.string.quotes_filtered)
+                model.warnsAboutText(status) -> stringResource(Res.string.quotes_filtered)
                 status.spoilerText.isNotBlank() -> status.spoilerText
                 status.contentAsPlainText.isBlank() -> stringResource(Res.string.quotes_open)
                 else -> status.contentAsPlainText

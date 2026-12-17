@@ -5,7 +5,11 @@ import com.sedsoftware.tackle.compose.ui.editor.EditorContent
 import com.sedsoftware.tackle.compose.ui.quotes.QuotesContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.QuoteTarget
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.integration.EditorComponentPreview
 import com.sedsoftware.tackle.quotes.QuotesComponent.Model
@@ -73,6 +77,17 @@ private val ownQuotes = Model(
 @Composable
 private fun QuotesPreview(model: Model) = ScreenPreview {
     QuotesContent(QuotesComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewQuotesFiltered() {
+    val warning = Filter("1", "Sports", listOf(FilterContext.THREAD), null, FilterAction.WARN, emptyList(), emptyList())
+    val rows = ownQuotes.statuses.mapIndexed { index, status ->
+        val filter = if (index == 0) warning else warning.copy(filterAction = FilterAction.BLUR)
+        status.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+    }
+    QuotesPreview(Model(statuses = rows, loading = false))
 }
 
 @Preview

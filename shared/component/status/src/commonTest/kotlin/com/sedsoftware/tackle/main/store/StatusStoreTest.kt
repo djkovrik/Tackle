@@ -17,6 +17,7 @@ import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.TranslatedPoll
 import com.sedsoftware.tackle.domain.model.TranslatedPollOption
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.main.Responses
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.domain.StatusManager
@@ -80,6 +81,18 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun expandingPostAndMediaDoesNotToggleSensitiveContent() = runTest {
+        store.init()
+        store.accept(StatusStore.Intent.OnSensitiveContentToggled)
+        store.accept(StatusStore.Intent.ToggleFilter(FilterAction.WARN))
+        store.accept(StatusStore.Intent.ToggleFilter(FilterAction.BLUR))
+        assertThat(store.state.expandedFilters).isEqualTo(setOf(FilterAction.WARN, FilterAction.BLUR))
+        store.accept(StatusStore.Intent.ToggleFilter(FilterAction.WARN))
+        assertThat(store.state.expandedFilters).isEqualTo(setOf(FilterAction.BLUR))
+        assertThat(store.state.hideSensitiveContent).isTrue()
     }
 
     @Test

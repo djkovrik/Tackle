@@ -1,6 +1,5 @@
 package com.sedsoftware.tackle.main.integration
 
-import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
@@ -12,6 +11,9 @@ import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.activeFilters
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponent.Model
@@ -76,7 +78,11 @@ class StatusComponentDefault(
     override val model: Value<Model> = store.asValue().map { state ->
         val row = stateToModel(state)
         val quote = row.status.quote
-        if (quote == null) row else row.copy(status = row.status.copy(quote = quote.forContext(filterContext)))
+        row.copy(
+            status = if (quote == null) row.status else row.status.copy(quote = quote.forContext(filterContext)),
+            filters = state.baseStatus.activeFilters(filterContext),
+            expandedFilters = state.expandedFilters,
+        )
     }
 
     override fun onAuthorClick() {
@@ -85,6 +91,7 @@ class StatusComponentDefault(
     }
 
     override fun onStatusClick(quoted: Boolean) {
+        if (!model.value.postVisible) return
         val status = model.value.status
         val id = if (quoted) status.quote?.openableId ?: return else status.reblog?.id ?: status.id
         output(ComponentOutput.SingleStatus.ThreadRequested(id))
@@ -123,6 +130,7 @@ class StatusComponentDefault(
             }
             StatusContextAction.TRANSLATE -> store.accept(StatusStore.Intent.OnTranslateClicked)
             StatusContextAction.SHOW_ORIGINAL -> store.accept(StatusStore.Intent.OnShowOriginalClicked)
+            StatusContextAction.REPORT -> if (available) requestReport()
             StatusContextAction.EDIT -> {
                 val original = model.value.status
                 if (ownId.isNotBlank() && original.account.id == ownId) {
@@ -136,6 +144,14 @@ class StatusComponentDefault(
             StatusContextAction.UNBOOKMARK -> store.accept(StatusStore.Intent.OnBookmarkClicked)
             StatusContextAction.MUTE -> store.accept(StatusStore.Intent.OnMuteClicked)
             StatusContextAction.UNMUTE -> store.accept(StatusStore.Intent.OnMuteClicked)
+        }
+    }
+
+    private fun requestReport() {
+        val row = model.value
+        val post = row.status
+        if (row.postVisible && post.account.id != ownId) {
+            output(ComponentOutput.SingleStatus.ReportRequested(post.account.id, post.account.acct, post.id))
         }
     }
 
@@ -174,6 +190,7 @@ class StatusComponentDefault(
     }
 
     override fun onAttachmentClick(attachment: MediaAttachment) {
+        if (!model.value.mediaVisible) return
         when (attachment.type) {
             MediaAttachmentType.IMAGE -> {
                 val images = model.value.status.mediaAttachments.filter { it.type == MediaAttachmentType.IMAGE }
@@ -208,6 +225,10 @@ class StatusComponentDefault(
             MediaAttachmentType.UNKNOWN -> attachment.openableUrl?.let(::onUrlClick)
             else -> Unit
         }
+    }
+
+    override fun onFilterToggle(action: FilterAction) {
+        if (action == FilterAction.WARN || action == FilterAction.BLUR) store.accept(StatusStore.Intent.ToggleFilter(action))
     }
 
     override fun onSensitiveContentToggle() {
