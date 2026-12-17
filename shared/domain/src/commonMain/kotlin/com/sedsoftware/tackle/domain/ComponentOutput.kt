@@ -37,6 +37,7 @@ sealed class ComponentOutput {
         data class Deleted(val statusId: String) : SingleStatus()
         data class ThreadRequested(val statusId: String) : SingleStatus()
         data class HistoryRequested(val statusId: String) : SingleStatus()
+        data class ReactionsRequested(val statusId: String, val reblogs: Boolean) : SingleStatus()
         data class EditRequested(val status: Status) : SingleStatus()
         data class ReplyCalled(val target: ReplyTarget) : SingleStatus()
         data class HashTagClicked(val hashTag: String) : SingleStatus()

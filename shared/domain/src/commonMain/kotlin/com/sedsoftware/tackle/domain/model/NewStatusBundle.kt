@@ -1,6 +1,8 @@
 package com.sedsoftware.tackle.domain.model
 
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 data class NewStatusBundle(
     val status: String,
@@ -18,6 +20,10 @@ data class NewStatusBundle(
     val scheduledAtHour: Int,
     val scheduledAtMinute: Int,
 ) {
+    // Equality compares the payload. A new submission of the same payload gets its own key.
+    @OptIn(ExperimentalUuidApi::class)
+    val idempotencyKey: String = Uuid.random().toString()
+
     @Suppress("TooManyFunctions")
     data class Builder(
         private var status: String = "",

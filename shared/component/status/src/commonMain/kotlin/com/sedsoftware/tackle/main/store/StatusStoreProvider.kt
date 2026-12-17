@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.main.domain.StatusManager
+import com.sedsoftware.tackle.main.domain.hasSameChoices
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.main.store.StatusStore.Intent
 import com.sedsoftware.tackle.main.store.StatusStore.Label
@@ -45,11 +46,18 @@ internal class StatusStoreProvider(
             executorFactory = coroutineExecutorFactory(mainContext) {
                 onAction<Action.RefreshContextMenu> {
                     launch {
-                        val translated = state().translationDisplayed
+                        val snapshot = state()
+                        val post = targetStatus
 
                         unwrap(
-                            result = withContext(ioContext) { manager.buildContextActions(targetStatus, isOwn, translated) },
-                            onSuccess = { dispatch(Msg.MenuRefreshed(it)) },
+                            result = withContext(ioContext) {
+                                manager.buildContextActions(post, isOwn, snapshot.translationDisplayed, snapshot.menuVisible)
+                            },
+                            onSuccess = {
+                                if (state().translationDisplayed == snapshot.translationDisplayed && targetStatus == post) {
+                                    dispatch(Msg.MenuRefreshed(it))
+                                }
+                            },
                             onError = { publish(Label.ErrorCaught(it)) },
                         )
                     }
@@ -69,27 +77,27 @@ internal class StatusStoreProvider(
                 }
 
                 onIntent<Intent.OnTranslateClicked> {
+                    if (state().translationInProgress) return@onIntent
                     launch {
                         dispatch(Msg.MenuVisibilityChanged(false))
 
-                        val statusId = targetStatus.id
-                        if (state().translation != null) {
-                            dispatch(Msg.ShowTranslationRequested)
-                        } else {
-                            dispatch(Msg.TranslationRequested)
-
-                            unwrap(
-                                result = withContext(ioContext) { manager.translate(statusId) },
-                                onSuccess = { translation: Translation ->
+                        val post = targetStatus
+                        val cached = state().translation
+                        val revision = state().pollRevision
+                        dispatch(Msg.TranslationRequested)
+                        unwrap(
+                            result = withContext(ioContext) { manager.translate(post, cached) },
+                            onSuccess = { translation: Translation ->
+                                if (revision == state().pollRevision) {
                                     dispatch(Msg.StatusTranslated(translation))
                                     forward(Action.RefreshContextMenu)
-                                },
-                                onError = { throwable: Throwable ->
-                                    dispatch(Msg.TranslationFailed)
-                                    publish(Label.ErrorCaught(throwable))
-                                },
-                            )
-                        }
+                                }
+                            },
+                            onError = { throwable: Throwable ->
+                                if (revision == state().pollRevision) dispatch(Msg.TranslationFailed)
+                                publish(Label.ErrorCaught(throwable))
+                            },
+                        )
                     }
                 }
 
@@ -220,9 +228,11 @@ internal class StatusStoreProvider(
 
                 onIntent<Intent.OnMenuVisibilityChanged> {
                     dispatch(Msg.MenuVisibilityChanged(it.visible))
+                    if (it.visible) forward(Action.RefreshContextMenu)
                 }
 
                 onIntent<Intent.OnPollOptionSelected> {
+                    if (state().pollInProgress) return@onIntent
                     launch {
                         val currentVotes: List<Int> = targetStatus.poll?.ownVotes.orEmpty()
                         val newVotes = when {
@@ -235,17 +245,29 @@ internal class StatusStoreProvider(
                     }
                 }
 
-                onIntent<Intent.OnVoteClicked> {
+                onIntent<Intent.OnRefreshPollClicked> { forward(Action.UpdatePoll(vote = false)) }
+                onIntent<Intent.OnVoteClicked> { forward(Action.UpdatePoll(vote = true)) }
+                onAction<Action.UpdatePoll> { action ->
+                    val current = targetStatus.poll ?: return@onAction
+                    if (state().pollInProgress) return@onAction
+                    val canVote = !current.voted && !current.expired && current.ownVotes.isNotEmpty()
+                    if (action.vote && !canVote) return@onAction
+                    dispatch(Msg.PollStarted)
                     launch {
-                        val currentVotes: List<Int> = targetStatus.poll?.ownVotes.orEmpty()
-                        targetStatus.poll?.id?.let { pollId: String ->
-                            unwrap(
-                                result = withContext(ioContext) { manager.vote(pollId, currentVotes) },
-                                onSuccess = { poll: Poll ->
-                                    dispatch(Msg.PollVoted(poll)) },
-                                onError = { publish(Label.ErrorCaught(it)) },
-                            )
-                        }
+                        unwrap(
+                            result = withContext(ioContext) {
+                                if (action.vote) manager.vote(current.id, current.ownVotes) else manager.refreshPoll(current)
+                            },
+                            onSuccess = {
+                                val changed = !current.hasSameChoices(it)
+                                dispatch(Msg.PollUpdated(it, changed))
+                                if (changed) forward(Action.RefreshContextMenu)
+                            },
+                            onError = {
+                                dispatch(Msg.PollFailed)
+                                publish(Label.ErrorCaught(it))
+                            },
+                        )
                     }
                 }
 
@@ -266,7 +288,6 @@ internal class StatusStoreProvider(
             reducer = { msg ->
                 when (msg) {
                     is Msg.MenuRefreshed -> copy(
-                        menuVisible = false,
                         menuActions = msg.actions,
                     )
 
@@ -288,10 +309,6 @@ internal class StatusStoreProvider(
 
                     is Msg.TranslationFailed -> copy(
                         translationInProgress = false,
-                    )
-
-                    is Msg.ShowTranslationRequested -> copy(
-                        translationDisplayed = true,
                     )
 
                     is Msg.ShowOriginalRequested -> copy(
@@ -360,18 +377,9 @@ internal class StatusStoreProvider(
                         ),
                     )
 
-                    is Msg.PollVoted -> copy(
-                        baseStatus = baseStatus.copy(
-                            poll = if (baseStatus.poll != null) {
-                                msg.updatedPoll
-                            } else {
-                                null
-                            },
-                            reblog = baseStatus.reblog?.copy(
-                                poll = msg.updatedPoll,
-                            )
-                        ),
-                    )
+                    Msg.PollStarted -> copy(pollInProgress = true)
+                    Msg.PollFailed -> copy(pollInProgress = false)
+                    is Msg.PollUpdated -> afterPollUpdate(msg)
 
                     is Msg.SensitiveContentToggled -> copy(
                         hideSensitiveContent = !hideSensitiveContent,
@@ -380,8 +388,25 @@ internal class StatusStoreProvider(
             }
         ) {}
 
+    private fun State.afterPollUpdate(msg: Msg.PollUpdated): State {
+        val updated = if (baseStatus.reblog != null) {
+            baseStatus.copy(reblog = baseStatus.reblog?.copy(poll = msg.updatedPoll))
+        } else {
+            baseStatus.copy(poll = msg.updatedPoll)
+        }
+        val refreshed = copy(baseStatus = updated, pollInProgress = false)
+        if (!msg.choicesChanged) return refreshed
+        return refreshed.copy(
+            pollRevision = pollRevision + 1,
+            translation = null,
+            translationDisplayed = false,
+            translationInProgress = false,
+        )
+    }
+
     private sealed interface Action {
         data object RefreshContextMenu : Action
+        data class UpdatePoll(val vote: Boolean) : Action
     }
 
     private sealed interface Msg {
@@ -390,7 +415,6 @@ internal class StatusStoreProvider(
         data object TranslationRequested : Msg
         data class StatusTranslated(val translation: Translation) : Msg
         data object TranslationFailed : Msg
-        data object ShowTranslationRequested : Msg
         data object ShowOriginalRequested : Msg
         data class StatusFavourited(val favourited: Boolean, val counter: Int) : Msg
         data class StatusReblogged(val reblogged: Boolean, val counter: Int) : Msg
@@ -398,7 +422,9 @@ internal class StatusStoreProvider(
         data class StatusPinned(val pinned: Boolean) : Msg
         data class StatusMuted(val muted: Boolean) : Msg
         data class PollOptionsUpdated(val options: List<Int>) : Msg
-        data class PollVoted(val updatedPoll: Poll) : Msg
+        data object PollStarted : Msg
+        data object PollFailed : Msg
+        data class PollUpdated(val updatedPoll: Poll, val choicesChanged: Boolean) : Msg
         data object SensitiveContentToggled : Msg
     }
 

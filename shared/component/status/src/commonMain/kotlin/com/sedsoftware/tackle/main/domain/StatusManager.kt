@@ -1,12 +1,18 @@
 package com.sedsoftware.tackle.main.domain
 
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.utils.extension.toNormalizedUrl
+import kotlinx.coroutines.CancellationException
+
+internal fun Poll.hasSameChoices(other: Poll): Boolean =
+    id == other.id && multiple == other.multiple && options.map { it.title } == other.options.map { it.title }
 
 internal class StatusManager(
     private val api: StatusComponentGateways.Api,
@@ -25,10 +31,30 @@ internal class StatusManager(
         api.delete(statusId, deleteMedia)
     }
 
-    suspend fun translate(statusId: String): Result<Translation> = runCatching {
-        val currentLocale = tools.getCurrentLocale()
-        val response = api.translate(statusId, currentLocale.languageCode)
-        return@runCatching response
+    suspend fun translate(status: Status, cached: Translation? = null): Result<Translation> = runCatching {
+        val target = tools.getCurrentLocale().languageCode
+        check(canTranslate(status, target))
+        cached?.takeIf { it.language.equals(target, ignoreCase = true) } ?: api.translate(status.id, target)
+    }
+
+    private suspend fun canTranslate(status: Status, target: String): Boolean {
+        if (status.visibility != StatusVisibility.PUBLIC && status.visibility != StatusVisibility.UNLISTED) return false
+        val source = status.language
+        if (source.isBlank() || target.isBlank() || source.equals(target, ignoreCase = true)) return false
+        return api.translationLanguages().entries.any { (language, targets) ->
+            language.equals(source, ignoreCase = true) && targets.any { it.equals(target, ignoreCase = true) }
+        }
+    }
+
+    suspend fun refreshPoll(current: Poll): Result<Poll> = runCatching {
+        val refreshed = api.getPoll(current.id)
+        check(refreshed.id == current.id)
+        val stillOpen = !refreshed.voted && !refreshed.expired && !current.voted
+        if (current.hasSameChoices(refreshed) && stillOpen) {
+            refreshed.copy(ownVotes = current.ownVotes)
+        } else {
+            refreshed
+        }
     }
 
     suspend fun vote(pollId: String, choices: List<Int>): Result<Poll> = runCatching {
@@ -95,15 +121,30 @@ internal class StatusManager(
         tools.openUrl(normalizedUrl)
     }
 
-    fun buildContextActions(status: Status, isOwn: Boolean, translated: Boolean): Result<List<StatusContextAction>> = runCatching {
+    suspend fun buildContextActions(
+        status: Status,
+        isOwn: Boolean,
+        translated: Boolean,
+        checkLanguages: Boolean = true,
+    ): Result<List<StatusContextAction>> = runCatching {
         val currentLocale = tools.getCurrentLocale()
+        val available = runCatching {
+            checkLanguages && !translated && canTranslate(status, currentLocale.languageCode)
+        }.getOrElse {
+            if (it is CancellationException) throw it
+            if ((it as? TackleException)?.action == TackleException.Action.LOGOUT) throw it
+            false
+        }
 
         return@runCatching buildList {
             if (translated) {
                 add(StatusContextAction.SHOW_ORIGINAL)
-            } else if (status.language != currentLocale.languageCode) {
+            } else if (available) {
                 add(StatusContextAction.TRANSLATE)
             }
+
+            add(StatusContextAction.FAVOURITED_BY)
+            add(StatusContextAction.REBLOGGED_BY)
 
             if (isOwn) {
                 add(StatusContextAction.EDIT)

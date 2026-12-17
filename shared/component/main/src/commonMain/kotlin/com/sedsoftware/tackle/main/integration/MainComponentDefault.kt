@@ -10,6 +10,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
@@ -47,6 +48,7 @@ class MainComponentDefault internal constructor(
         componentContext: ComponentContext,
         storeFactory: StoreFactory,
         authorizedApi: AuthorizedApi,
+        database: TackleDatabase,
         settings: TackleSettings,
         platformTools: TacklePlatformTools,
         dispatchers: TackleDispatchers,
@@ -58,7 +60,7 @@ class MainComponentDefault internal constructor(
             HomeTabComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi),
+                api = StatusComponentApi(authorizedApi, database),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -76,7 +78,7 @@ class MainComponentDefault internal constructor(
             PublicationsTabComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi),
+                api = StatusComponentApi(authorizedApi, database),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,

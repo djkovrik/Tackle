@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.main.gateway
 
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
@@ -8,10 +9,24 @@ import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.main.StatusComponentGateways
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class StatusComponentApi(
     private val authorizedApi: AuthorizedApi,
+    private val database: TackleDatabase,
 ) : StatusComponentGateways.Api {
+    private val languageLock = Mutex()
+    private val languages = mutableMapOf<String, Map<String, List<String>>>()
+
+    override suspend fun translationLanguages(): Map<String, List<String>> = languageLock.withLock {
+        val instance = database.getCachedInstanceInfo().first()
+        if (!instance.config.translationEnabled) return@withLock emptyMap()
+        languages.getOrPut(instance.domain) { authorizedApi.getTranslationLanguages() }
+    }
+
+    override suspend fun getPoll(id: String): Poll = authorizedApi.getPoll(id)
 
     override suspend fun delete(statusId: String, deleteMedia: Boolean) =
         authorizedApi.deleteStatus(statusId, deleteMedia)

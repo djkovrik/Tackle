@@ -82,6 +82,8 @@ internal fun StatusContent(
                 translation = model.translation.takeIf { model.translationDisplayed },
                 onSelect = component::onPollSelect,
                 onVote = component::onVoteClick,
+                onRefresh = component::onRefreshPollClick,
+                inProgress = model.pollInProgress,
             )
         }
 

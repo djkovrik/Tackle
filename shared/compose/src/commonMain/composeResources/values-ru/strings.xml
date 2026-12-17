@@ -166,6 +166,18 @@
     <string name="status_content_description_back">Закрыть экран</string>
     <string name="status_content_description_download">Скачать вложение</string>
     <string name="status_content_downloaded">Скачивание завершено</string>
+    <string name="reactions_favourites">В избранном у</string>
+    <string name="reactions_boosts">Кто сделал репост</string>
+    <string name="reactions_empty">Нет доступных аккаунтов</string>
+    <string name="reactions_load_more">Показать ещё</string>
+    <string name="reactions_error">Не удалось загрузить аккаунты</string>
+    <string name="reactions_profile_error">Не удалось загрузить профиль</string>
+    <string name="reactions_posts">Публикации</string>
+    <string name="reactions_followers">Подписчики</string>
+    <string name="reactions_following">Подписки</string>
+    <string name="status_poll_refresh">Обновить опрос</string>
+    <string name="status_poll_updating">Обновление…</string>
+
     <!-- Status context menu -->
     <string name="status_menu_translate">Перевести</string>
     <string name="status_menu_show_original">Показать оригинал</string>

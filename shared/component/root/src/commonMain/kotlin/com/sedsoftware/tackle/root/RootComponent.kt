@@ -35,6 +35,8 @@ interface RootComponent : BackHandlerOwner {
         data class Editor(val component: EditorComponent) : Child()
         data class ViewImage(val component: ViewMediaComponent) : Child()
         data class ViewVideo(val component: ViewMediaComponent) : Child()
+        data class Reactions(val component: ReactionsComponent) : Child()
+        data class AccountProfile(val component: AccountProfileComponent) : Child()
         data class Edit(val component: EditComponent) : Child()
         data class Thread(val component: ThreadComponent) : Child()
         data class ViewHashTagTimeline(val component: StatusListComponent): Child()

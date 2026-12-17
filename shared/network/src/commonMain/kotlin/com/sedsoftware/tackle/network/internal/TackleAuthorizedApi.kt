@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.network.internal
 
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -193,7 +194,7 @@ internal class TackleAuthorizedApi(
             responseMapper = StatusMapper::map,
         ) {
             headers {
-                append("Idempotency-Key", "${bundle.hashCode()}")
+                append("Idempotency-Key", bundle.idempotencyKey)
             }
 
             contentType(ContentType.Application.Json)
@@ -233,7 +234,7 @@ internal class TackleAuthorizedApi(
             val convertedDate = scheduledAt.toInstant(TimeZone.currentSystemDefault()).toString()
 
             headers {
-                append("Idempotency-Key", "${bundle.hashCode()}")
+                append("Idempotency-Key", bundle.idempotencyKey)
             }
 
             contentType(ContentType.Application.Json)
@@ -305,6 +306,55 @@ internal class TackleAuthorizedApi(
         ) {
             url { appendPathSegments(id) }
         }
+
+    override suspend fun getFavouritedBy(id: String, maxId: String?): AccountPage =
+        getReactionAccounts(id, "favourited_by", maxId)
+
+    override suspend fun getRebloggedBy(id: String, maxId: String?): AccountPage =
+        getReactionAccounts(id, "reblogged_by", maxId)
+
+    private suspend fun getReactionAccounts(id: String, action: String, maxId: String?): AccountPage =
+        doRequestWithHeaders<List<AccountResponse>, AccountPage>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { accounts, headers ->
+                AccountPage(items = accounts.map(AccountMapper::map), nextMaxId = headers.nextMaxId())
+            },
+        ) {
+            url {
+                appendPathSegments(id, action)
+                maxId?.let { parameters.append("max_id", it) }
+            }
+        }
+
+    override suspend fun getAccount(id: String): Account =
+        doRequest<AccountResponse, Account>(
+            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = AccountMapper::map,
+        ) {
+            url { appendPathSegments(id) }
+        }
+
+    override suspend fun getPoll(id: String): Poll =
+        doRequest<PollResponse, Poll>(
+            requestUrl = "$instanceUrl/api/v1/polls",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = PollMapper::map,
+        ) {
+            url { appendPathSegments(id) }
+        }
+
+    override suspend fun getTranslationLanguages(): Map<String, List<String>> =
+        doRequest<Map<String, List<String>>, Map<String, List<String>>>(
+            requestUrl = "$instanceUrl/api/v1/instance/translation_languages",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { it },
+        )
 
     override suspend fun getStatus(id: String): Status =
         doRequest<StatusResponse, Status>(

@@ -131,6 +131,7 @@ class RootComponentDefault internal constructor(
             MainComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
+                database = database,
                 authorizedApi = authorizedApi,
                 settings = settings,
                 platformTools = platformTools,
@@ -178,7 +179,7 @@ class RootComponentDefault internal constructor(
             ThreadComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi),
+                api = StatusComponentApi(authorizedApi, database),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -192,7 +193,7 @@ class RootComponentDefault internal constructor(
             StatusListComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi),
+                api = StatusComponentApi(authorizedApi, database),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -285,6 +286,18 @@ class RootComponentDefault internal constructor(
 
             is Config.Edit -> Child.Edit(actions.createEditor(componentContext, config.id, output))
 
+            is Config.Reactions -> Child.Reactions(reactions(config, componentContext, output))
+
+            is Config.AccountProfile -> Child.AccountProfile(
+                AccountProfileComponentDefault(
+                    componentContext = componentContext,
+                    dispatchers = dispatchers,
+                    load = { actions.api.getAccount(config.id) },
+                    close = ::onBack,
+                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                )
+            )
+
             is Config.Editor ->
                 Child.Editor(editorComponent(componentContext, config.reply, output))
 
@@ -301,6 +314,22 @@ class RootComponentDefault internal constructor(
                 Child.ViewHashTagTimeline(timelineComponent(componentContext, config.hashTag, ::onBack, output))
         }
     }
+
+    private fun reactions(config: Config.Reactions, context: ComponentContext, output: (ComponentOutput) -> Unit) =
+        ReactionsComponentDefault(
+            componentContext = context,
+            dispatchers = dispatchers,
+            reblogs = config.reblogs,
+            load = { cursor ->
+                if (config.reblogs) actions.api.getRebloggedBy(config.id, cursor)
+                else actions.api.getFavouritedBy(config.id, cursor)
+            },
+            openAccount = { id ->
+                if (stack.active.configuration == config) childNavigation.pushNew(Config.AccountProfile(id))
+            },
+            close = ::onBack,
+            onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+        )
 
     private fun signOut(revoke: Boolean) {
         val revokeToken = session.clear(revoke)
@@ -424,6 +453,10 @@ class RootComponentDefault internal constructor(
 
             is ComponentOutput.SingleStatus.Deleted -> onDeleted(output.statusId)
 
+            is ComponentOutput.SingleStatus.ReactionsRequested -> {
+                childNavigation.pushToFront(Config.Reactions(output.statusId, output.reblogs))
+            }
+
             is ComponentOutput.SingleStatus.HistoryRequested -> historyNavigation.activate(output.statusId)
 
             is ComponentOutput.SingleStatus.ThreadRequested -> {
@@ -452,6 +485,12 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class Edit(val id: String) : Config
+
+        @Serializable
+        data class Reactions(val id: String, val reblogs: Boolean) : Config
+
+        @Serializable
+        data class AccountProfile(val id: String) : Config
 
         @Serializable
         data class Scheduled(@Transient val initialStatus: ScheduledStatus? = null) : Config

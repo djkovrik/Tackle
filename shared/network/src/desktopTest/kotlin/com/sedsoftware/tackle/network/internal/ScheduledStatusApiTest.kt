@@ -199,6 +199,38 @@ class ScheduledStatusApiTest {
     }
 
     @Test
+    fun lostResponseRetryAndSeparateIdenticalPostsHaveDifferentSubmissionSemantics() = runTest {
+        val fixture = File("src/commonTest/resources/responses/api_v1_statuses_normal.json").readText()
+        val keys = ConcurrentLinkedQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/v1/statuses") { exchange ->
+            exchange.requestBody.use { it.readBytes() }
+            keys.add(exchange.requestHeaders.getFirst("Idempotency-Key").orEmpty())
+            // The first submission was accepted but the client did not receive its result.
+            val code = if (keys.size == 1) HTTP_UNAVAILABLE else HTTP_OK
+            val response = if (code == HTTP_OK) fixture else """{"error":"Unavailable"}"""
+            val bytes = response.encodeToByteArray()
+            exchange.responseHeaders.set("Content-Type", "application/json")
+            exchange.sendResponseHeaders(code, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val api = TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" })
+            val first = NewStatusBundle.Builder().status("Hello").build()
+            assertFailsWith<TackleException.RemoteServerException> { api.sendStatus(first) }
+            api.sendStatus(first)
+            val second = NewStatusBundle.Builder().status("Hello").build()
+            api.sendStatus(second)
+            assertThat(keys.first()).isNotEmpty()
+            assertThat(keys.toList()).isEqualTo(listOf(first.idempotencyKey, first.idempotencyKey, second.idempotencyKey))
+            assertThat(keys.distinct().size).isEqualTo(2)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun scheduledPostShouldKeepItsIdempotencyKeyOnRetryAndAcceptPublicParams() = runTest {
         val instant = Instant.parse("2030-01-15T13:19:00Z")
         val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
@@ -245,6 +277,8 @@ class ScheduledStatusApiTest {
             assertThat(first.route).isEqualTo("POST /api/v1/statuses")
             assertThat(first.auth).isEqualTo("Bearer token")
             assertThat(first.key).isNotEmpty()
+            api.sendStatusScheduled(bundle.copy())
+            assertThat(requests.map { it.key }.distinct().size).isEqualTo(2)
             val body = Json.parseToJsonElement(first.body).jsonObject
             assertThat(body["in_reply_to_id"]?.jsonPrimitive?.contentOrNull).isNull()
             assertThat(body.getValue("status").jsonPrimitive.content).isEqualTo("Later")

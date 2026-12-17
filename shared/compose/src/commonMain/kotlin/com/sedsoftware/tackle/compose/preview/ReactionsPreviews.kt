@@ -1,0 +1,102 @@
+package com.sedsoftware.tackle.compose.preview
+
+import androidx.compose.runtime.Composable
+import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
+import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
+import com.sedsoftware.tackle.compose.ui.status.StatusContent
+import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
+import com.sedsoftware.tackle.domain.model.PollOption
+import com.sedsoftware.tackle.main.integration.StatusComponentPreview
+import com.sedsoftware.tackle.root.AccountProfileComponent
+import com.sedsoftware.tackle.root.ReactionsComponent
+import com.sedsoftware.tackle.root.integration.AccountProfileComponentPreview
+import com.sedsoftware.tackle.root.integration.ReactionsComponentPreview
+import org.jetbrains.compose.ui.tooling.preview.Preview
+
+private fun reader(name: String, handle: String) = StatusPreviewStubs.status.account.copy(
+    id = handle,
+    acct = handle,
+    displayName = name,
+    avatar = "",
+    avatarStatic = "",
+)
+
+private val readers = listOf(
+    reader("Alex Rivera", "alex@cycling.social"),
+    reader("Jo", "jo"),
+    reader("Riverside community cycling collective", "riverside@community.example.org"),
+    reader("Mira Chen", "mira@photography.social"),
+)
+
+@Preview
+@Composable
+private fun PreviewReactionsFavourites() = ScreenPreview {
+    ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model(accounts = readers, loading = false, hasMore = true)))
+}
+
+@Preview
+@Composable
+private fun PreviewReactionsBoosts() = ScreenPreview {
+    val model = ReactionsComponent.Model(reblogs = true, accounts = readers, loading = false, failed = true)
+    ReactionsContent(ReactionsComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewReactionsEmpty() = ScreenPreview {
+    ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model(loading = false)))
+}
+
+@Preview
+@Composable
+private fun PreviewAccountProfile() = ScreenPreview {
+    val model = AccountProfileComponent.Model(
+        account = readers.first(),
+        bio = "Exploring the city by bike. I share traffic-free routes and weekend rides along the river.",
+        loading = false,
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewAccountProfileError() = ScreenPreview {
+    AccountProfileContent(AccountProfileComponentPreview(AccountProfileComponent.Model(loading = false, failed = true)))
+}
+
+private const val RIVERSIDE_VOTES = 73L
+private const val FOREST_VOTES = 27L
+
+private fun routePoll(expired: Boolean) = StatusPreviewStubs.statusWithPollNotVoted.run {
+    val question = "Which route should we take on Sunday?"
+    copy(
+        account = readers.first(),
+        content = question,
+        contentAsPlainText = question,
+        text = question,
+        poll = poll?.copy(
+            expired = expired,
+            expiresAtStr = "19.12.2026 12:30",
+            emojis = emptyList(),
+            options = listOf(PollOption("Riverside path", RIVERSIDE_VOTES), PollOption("Forest trail", FOREST_VOTES)),
+        ),
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewStatusPoll() = ScreenPreview {
+    StatusContent(StatusComponentPreview(status = routePoll(expired = false)))
+}
+
+@Preview
+@Composable
+private fun PreviewStatusPollRefreshing() = ScreenPreview {
+    StatusContent(StatusComponentPreview(status = routePoll(expired = false), pollInProgress = true))
+}
+
+@Preview
+@Composable
+private fun PreviewStatusPollResults() = ScreenPreview {
+    StatusContent(StatusComponentPreview(status = routePoll(expired = true)))
+}

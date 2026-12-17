@@ -2,6 +2,7 @@
 package com.sedsoftware.tackle.domain.api
 
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -28,6 +29,33 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/accounts/#verify_credentials">Verify account credentials</a>
      */
     suspend fun verifyCredentials(): Account
+
+    /**
+     * Accounts that favourited a visible status. Private statuses require read:statuses.
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#favourited_by">View favourites</a>
+     */
+    suspend fun getFavouritedBy(id: String, maxId: String? = null): AccountPage
+
+    /**
+     * Accounts that boosted a visible status. Private statuses require read:statuses.
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#reblogged_by">View boosts</a>
+     */
+    suspend fun getRebloggedBy(id: String, maxId: String? = null): AccountPage
+
+    /** @see <a href="https://docs.joinmastodon.org/methods/accounts/#get">Get account by local ID</a> */
+    suspend fun getAccount(id: String): Account
+
+    /**
+     * Refresh poll results, including the signed-in user's votes. Private statuses require read:statuses.
+     * @see <a href="https://docs.joinmastodon.org/methods/polls/#get">View a poll</a>
+     */
+    suspend fun getPoll(id: String): Poll
+
+    /**
+     * Supported translation targets by source language, available since Mastodon 4.2.
+     * @see <a href="https://docs.joinmastodon.org/methods/instance/#translation_languages">Translation languages</a>
+     */
+    suspend fun getTranslationLanguages(): Map<String, List<String>>
 
     /**
      * Creates a media attachment to be used with a new status.

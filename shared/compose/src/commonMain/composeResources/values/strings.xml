@@ -169,6 +169,18 @@
     <string name="status_content_description_back">Close screen</string>
     <string name="status_content_description_download">Download attachment</string>
     <string name="status_content_downloaded">Download completed</string>
+    <string name="reactions_favourites">Favourited by</string>
+    <string name="reactions_boosts">Boosted by</string>
+    <string name="reactions_empty">No accounts to show</string>
+    <string name="reactions_load_more">Load more</string>
+    <string name="reactions_error">Couldn’t load accounts</string>
+    <string name="reactions_profile_error">Couldn’t load this profile</string>
+    <string name="reactions_posts">Posts</string>
+    <string name="reactions_followers">Followers</string>
+    <string name="reactions_following">Following</string>
+    <string name="status_poll_refresh">Refresh poll</string>
+    <string name="status_poll_updating">Updating…</string>
+
     <!-- Status context menu -->
     <string name="status_menu_translate">Translate</string>
     <string name="status_menu_show_original">Show original</string>

@@ -96,6 +96,9 @@ class StatusComponentDefault(
     override fun onMenuActionClick(action: StatusContextAction) {
         onMenuRequest(false)
         when (action) {
+            StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY -> {
+                output(ComponentOutput.SingleStatus.ReactionsRequested(model.value.status.id, action == StatusContextAction.REBLOGGED_BY))
+            }
             StatusContextAction.TRANSLATE -> store.accept(StatusStore.Intent.OnTranslateClicked)
             StatusContextAction.SHOW_ORIGINAL -> store.accept(StatusStore.Intent.OnShowOriginalClicked)
             StatusContextAction.EDIT -> {
@@ -120,6 +123,10 @@ class StatusComponentDefault(
 
     override fun onPollSelect(index: Int, multiselect: Boolean) {
         store.accept(StatusStore.Intent.OnPollOptionSelected(index, multiselect))
+    }
+
+    override fun onRefreshPollClick() {
+        store.accept(StatusStore.Intent.OnRefreshPollClicked)
     }
 
     override fun onVoteClick() {

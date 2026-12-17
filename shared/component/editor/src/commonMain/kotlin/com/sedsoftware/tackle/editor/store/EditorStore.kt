@@ -43,6 +43,7 @@ interface EditorStore : Store<Intent, State, Label> {
         val scheduledMinute: Int = -1,
         val scheduledIn24hFormat: Boolean = true,
         val sendingActive: Boolean = false,
+        val pendingSubmission: NewStatusBundle? = null,
     )
 
     sealed class Label {

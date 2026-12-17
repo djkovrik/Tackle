@@ -23,6 +23,7 @@ internal interface StatusStore : Store<Intent, State, Label> {
         data class OnMenuVisibilityChanged(val visible: Boolean) : Intent
         data class OnPollOptionSelected(val index: Int, val multiselect: Boolean) : Intent
         data object OnVoteClicked : Intent
+        data object OnRefreshPollClicked : Intent
         data class OnUrlClicked(val url: String) : Intent
         data object OnSensitiveContentToggled : Intent
     }
@@ -37,6 +38,8 @@ internal interface StatusStore : Store<Intent, State, Label> {
         val translationInProgress: Boolean = false,
         val translationDisplayed: Boolean = false,
         val hideSensitiveContent: Boolean = false,
+        val pollInProgress: Boolean = false,
+        val pollRevision: Long = 0,
     )
 
     sealed class Label {

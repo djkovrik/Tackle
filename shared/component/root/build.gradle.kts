@@ -5,11 +5,9 @@ plugins {
 
 kotlin {
     sourceSets {
-        commonTest.dependencies {
-            implementation(project(":shared:utils"))
-        }
         commonMain {
             dependencies {
+                implementation(project(":shared:utils"))
                 implementation(project(":shared:domain"))
                 implementation(project(":shared:database"))
                 implementation(project(":shared:network"))

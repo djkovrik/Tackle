@@ -38,6 +38,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any()) } returns Responses.translation
+        everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
         everySuspend { vote(any(), any()) } returns Responses.poll
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns testStatus.copy(favourited = false)
@@ -68,6 +69,27 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun reactionListsAndPollRefreshUseTheOriginalPost() = runTest {
+        val boost = createRow(testStatus.copy(id = "boost", reblog = testStatus, poll = null))
+        listOf(StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY).forEach { action ->
+            boost.onMenuRequest(true)
+            assertThat(action in boost.model.value.menuActions).isTrue()
+            boost.onMenuActionClick(action)
+            assertThat(boost.model.value.menuVisible).isFalse()
+        }
+        assertThat(componentOutput.toList()).isEqualTo(
+            listOf(
+                ComponentOutput.SingleStatus.ReactionsRequested(testStatus.id, false),
+                ComponentOutput.SingleStatus.ReactionsRequested(testStatus.id, true),
+            )
+        )
+        val updated = requireNotNull(testStatus.poll).copy(expired = true)
+        everySuspend { api.getPoll(updated.id) } returns updated
+        boost.onRefreshPollClick()
+        assertThat(boost.model.value.status.poll).isEqualTo(updated)
     }
 
     @Test

@@ -22,5 +22,6 @@ internal val stateToModel: (State) -> Model = {
         translationInProgress = it.translationInProgress,
         translationDisplayed = it.translationDisplayed,
         hideSensitiveContent = it.hideSensitiveContent,
+        pollInProgress = it.pollInProgress,
     )
 }
