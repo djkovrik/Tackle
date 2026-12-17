@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle
 
+import com.github.panpf.sketch.PlatformContext
+import com.github.panpf.sketch.SingletonSketch
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.AppLocale
@@ -14,6 +16,10 @@ import java.awt.datatransfer.StringSelection
 fun PlatformToolsFactory(): TacklePlatformTools =
     object : TacklePlatformTools {
         private val languageCodeLength = 2
+
+        override suspend fun clearImageCaches() {
+            SingletonSketch.get(PlatformContext.INSTANCE).clearImageCaches()
+        }
 
         override fun openUrl(url: String?) {
             val uri = url?.let { URI.create(it) } ?: return

@@ -5,6 +5,9 @@ import com.sedsoftware.tackle.domain.model.AppLocale
 
 interface TacklePlatformTools {
 
+    /** Evict downloaded, decoded and in-memory images from the active Sketch instance. */
+    suspend fun clearImageCaches()
+
     /**
      * Open web browser with given url
      *
