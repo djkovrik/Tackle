@@ -17,6 +17,7 @@ internal class CachedConfig(
     class CachedAccounts(
         val maxFeatureTags: Long = 0L,
         val maxPinnedStatuses: Long = 0L,
+        val maxProfileFields: Int? = null,
     )
 
     @Serializable

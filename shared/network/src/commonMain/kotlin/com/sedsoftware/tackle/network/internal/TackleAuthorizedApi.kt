@@ -1,7 +1,6 @@
 package com.sedsoftware.tackle.network.internal
 
 import com.sedsoftware.tackle.domain.TackleException
-import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -66,15 +65,7 @@ import kotlinx.serialization.SerializationException
 internal class TackleAuthorizedApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
-) : BaseApi(domainProvider = domainProvider, tokenProvider = tokenProvider), AuthorizedApi {
-
-    override suspend fun verifyCredentials(): Account =
-        doRequest<AccountResponse, Account>(
-            requestUrl = "$instanceUrl/api/v1/accounts/verify_credentials",
-            requestMethod = HttpMethod.Get,
-            authenticated = true,
-            responseMapper = AccountMapper::map,
-        )
+) : TackleProfileApi(domainProvider, tokenProvider) {
 
     override suspend fun sendFile(
         file: PlatformFileWrapper,

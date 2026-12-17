@@ -2,17 +2,22 @@ package com.sedsoftware.tackle.compose.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,12 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.profile.ProfileTabComponent
@@ -37,6 +44,13 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_cancel
+import tackle.shared.compose.generated.resources.common_retry
+import tackle.shared.compose.generated.resources.edit_saving
+import tackle.shared.compose.generated.resources.profile_approval
+import tackle.shared.compose.generated.resources.profile_approval_load_error
+import tackle.shared.compose.generated.resources.profile_approval_loading
+import tackle.shared.compose.generated.resources.profile_approval_disable_error
+import tackle.shared.compose.generated.resources.profile_approval_enable_error
 import tackle.shared.compose.generated.resources.main_tab_profile
 import tackle.shared.compose.generated.resources.profile_logout
 import tackle.shared.compose.generated.resources.profile_logout_details
@@ -45,6 +59,7 @@ import tackle.shared.compose.generated.resources.profile_address
 import tackle.shared.compose.generated.resources.profile_invalid
 import tackle.shared.compose.generated.resources.profile_find
 import tackle.shared.compose.generated.resources.profile_my
+import tackle.shared.compose.generated.resources.profile_edit
 import tackle.shared.compose.generated.resources.tab_profile
 
 @Composable
@@ -52,6 +67,11 @@ internal fun ProfileTabContent(
     component: ProfileTabComponent,
     modifier: Modifier = Modifier,
 ) {
+    val editor by component.editor.model.subscribeAsState()
+    if (editor.open) {
+        ProfileEditorContent(component.editor, editor, modifier)
+        return
+    }
     var confirming by remember(component.accountLabel) { mutableStateOf(false) }
     ProfileContent(
         component = component,
@@ -108,9 +128,62 @@ internal fun ProfileContent(
                 onClick = component::onProfileClick,
                 modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
             )
+            OutlinedButton(onClick = component.editor::onOpen, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+                Text(stringResource(Res.string.profile_edit))
+            }
+            FollowApproval(component)
             ProfileLookup(component)
             TextButton(onClick = { onConfirmationChange(true) }) {
                 Text(stringResource(Res.string.profile_logout), color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowApproval(component: ProfileTabComponent) {
+    val approval by component.approval.subscribeAsState()
+    val locked = approval.locked
+    Column(Modifier.widthIn(max = 320.dp).fillMaxWidth()) {
+        val control = if (locked != null) {
+            Modifier.toggleable(
+                value = locked,
+                enabled = !approval.busy,
+                role = Role.Switch,
+                onValueChange = component::onApprovalChange,
+            )
+        } else {
+            Modifier
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).then(control),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(Res.string.profile_approval), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            if (locked != null) {
+                Switch(checked = locked, onCheckedChange = null, enabled = !approval.busy)
+            }
+        }
+        val status = when {
+            approval.failed && locked == null -> Res.string.profile_approval_load_error
+            approval.failed && locked == true -> Res.string.profile_approval_disable_error
+            approval.failed -> Res.string.profile_approval_enable_error
+            locked == null -> Res.string.profile_approval_loading
+            approval.busy -> Res.string.edit_saving
+            else -> null
+        }
+        if (status != null) {
+            Text(
+                text = stringResource(status),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (approval.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        if (approval.failed) {
+            TextButton(onClick = component::onApprovalRetry) {
+                Text(stringResource(Res.string.common_retry))
             }
         }
     }

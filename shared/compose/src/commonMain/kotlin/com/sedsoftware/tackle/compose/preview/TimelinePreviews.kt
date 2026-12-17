@@ -19,6 +19,7 @@ import com.sedsoftware.tackle.main.integration.MainComponentPreview
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.MainScreenTab
 import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponentPreview
+import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 import com.sedsoftware.tackle.profile.integration.ProfileTabComponentPreview
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentPreview
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
@@ -66,7 +67,31 @@ private fun PreviewNotificationsTab() = MainTabPreview(MainComponent.Child.Notif
 
 @Preview
 @Composable
-private fun PreviewProfileTab() = MainTabPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview()))
+private fun PreviewProfileTab() = ApprovalPreview(Approval(locked = false))
+
+@Preview
+@Composable
+private fun PreviewProfileApprovalEnabled() = ApprovalPreview(Approval(locked = true))
+
+@Preview
+@Composable
+private fun PreviewProfileApprovalLoadError() = ApprovalPreview(Approval(failed = true))
+
+@Preview
+@Composable
+private fun PreviewProfileApprovalSaveError() = ApprovalPreview(Approval(locked = true, failed = true))
+
+@Preview
+@Composable
+private fun PreviewProfileApprovalSaving() = ApprovalPreview(Approval(locked = false, busy = true))
+
+@Preview
+@Composable
+private fun PreviewProfileApprovalLoading() = ApprovalPreview(Approval(busy = true))
+
+@Composable
+private fun ApprovalPreview(state: Approval) =
+    MainTabPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview(approvalState = state)))
 
 @Preview
 @Composable

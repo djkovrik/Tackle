@@ -1,6 +1,20 @@
 package com.sedsoftware.tackle.profile
 
+import com.arkivanov.decompose.value.Value
+
 interface ProfileTabComponent {
+    val editor: ProfileEditorComponent
+
+    data class Approval(
+        val locked: Boolean? = null,
+        val busy: Boolean = false,
+        val failed: Boolean = false,
+    )
+
+    val approval: Value<Approval>
+    fun onApprovalChange(locked: Boolean)
+    fun onApprovalRetry()
+
     val accountLabel: String
     fun onProfileClick()
     fun onAddressSubmit(address: String): Boolean

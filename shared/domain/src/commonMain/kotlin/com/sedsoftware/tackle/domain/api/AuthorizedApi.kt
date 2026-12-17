@@ -3,10 +3,13 @@ package com.sedsoftware.tackle.domain.api
 
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountPage
+import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.Poll
+import com.sedsoftware.tackle.domain.model.ProfileImage
+import com.sedsoftware.tackle.domain.model.ProfileUpdate
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.Search
@@ -31,6 +34,42 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/accounts/#verify_credentials">Verify account credentials</a>
      */
     suspend fun verifyCredentials(): Account
+
+    /**
+     * Read manual follow approval via [profile](https://docs.joinmastodon.org/methods/profile/#get-current-user-profile)
+     * or [verify_credentials](https://docs.joinmastodon.org/methods/accounts/#verify_credentials) before API 8.
+     */
+    suspend fun getProfileLocked(mastodonApiVersion: Int?): Boolean
+
+    /**
+     * Return server-confirmed manual follow approval via [profile](https://docs.joinmastodon.org/methods/profile/#update-current-user-profile)
+     * or [update_credentials](https://docs.joinmastodon.org/methods/accounts/#update_credentials) before API 8.
+     */
+    suspend fun updateProfileLocked(mastodonApiVersion: Int?, locked: Boolean): Boolean
+
+    /**
+     * Read plain text from [profile](https://docs.joinmastodon.org/methods/profile/#get-current-user-profile)
+     * or [verify_credentials](https://docs.joinmastodon.org/methods/accounts/#verify_credentials) before API 8.
+     */
+    suspend fun getEditableProfile(mastodonApiVersion: Int?): EditableProfile
+
+    /**
+     * Patch [profile](https://docs.joinmastodon.org/methods/profile/#update-current-user-profile)
+     * or [update_credentials](https://docs.joinmastodon.org/methods/accounts/#update_credentials) before API 8.
+     */
+    suspend fun updateProfile(mastodonApiVersion: Int?, update: ProfileUpdate)
+
+    /**
+     * Upload to [profile](https://docs.joinmastodon.org/methods/profile/#update-current-user-profile)
+     * or [update_credentials](https://docs.joinmastodon.org/methods/accounts/#update_credentials) before API 8.
+     */
+    suspend fun uploadProfileImage(mastodonApiVersion: Int?, image: ProfileImage, file: PlatformFileWrapper)
+
+    /**
+     * Delete the [avatar](https://docs.joinmastodon.org/methods/profile/#delete-profile-avatar)
+     * or [header](https://docs.joinmastodon.org/methods/profile/#delete-profile-header) since Mastodon 4.2.
+     */
+    suspend fun deleteProfileImage(image: ProfileImage)
 
     /**
      * Accounts that favourited a visible status. Private statuses require read:statuses.

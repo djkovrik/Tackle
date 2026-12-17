@@ -36,6 +36,7 @@ internal object InstanceMapper {
             accounts = Instance.Config.Accounts(
                 maxFeatureTags = from.accounts?.maxFeatureTags.orZero(),
                 maxPinnedStatuses = from.accounts?.maxPinnedStatuses.orZero(),
+                maxProfileFields = from.accounts?.maxProfileFields,
             ),
             mediaAttachments = Instance.Config.MediaAttachments(
                 imageSizeLimit = from.attachments?.imageSizeLimit.orZero(),

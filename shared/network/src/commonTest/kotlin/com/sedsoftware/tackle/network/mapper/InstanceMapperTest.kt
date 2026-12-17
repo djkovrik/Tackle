@@ -38,6 +38,7 @@ class InstanceMapperTest : JsonBasedTest() {
         assertThat(mapped.config.mastodonApiVersion).isNull()
         assertThat(mapped.config.accounts.maxFeatureTags).isNotZero()
         assertThat(mapped.config.accounts.maxPinnedStatuses).isNotZero()
+        assertThat(mapped.config.accounts.maxProfileFields).isNull()
         assertThat(mapped.config.mediaAttachments.imageSizeLimit).isNotZero()
         assertThat(mapped.config.mediaAttachments.imageMatrixLimit).isNotZero()
         assertThat(mapped.config.mediaAttachments.videoSizeLimit).isNotZero()
@@ -88,6 +89,7 @@ class InstanceMapperTest : JsonBasedTest() {
         val config = InstanceMapper.map(response).config
 
         assertThat(config.mastodonApiVersion).isEqualTo(99)
+        assertThat(config.accounts.maxProfileFields).isEqualTo(6)
         assertThat(config.statuses.maxCharacters).isEqualTo(1500)
         assertThat(config.translationEnabled).isFalse()
     }

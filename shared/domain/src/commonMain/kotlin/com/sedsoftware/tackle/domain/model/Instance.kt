@@ -33,6 +33,7 @@ data class Instance(
         data class Accounts(
             val maxFeatureTags: Long = 0L,
             val maxPinnedStatuses: Long = 0L,
+            val maxProfileFields: Int? = null,
         )
 
         data class MediaAttachments(
