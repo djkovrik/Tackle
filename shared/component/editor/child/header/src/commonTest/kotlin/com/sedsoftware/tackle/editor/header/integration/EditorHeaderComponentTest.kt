@@ -5,7 +5,9 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponent
@@ -39,6 +41,7 @@ class EditorHeaderComponentTest : ComponentTest<EditorHeaderComponent>() {
 
     @AfterTest
     fun afterTest() {
+        lifecycle.destroy()
         tearDown()
     }
 
@@ -53,6 +56,22 @@ class EditorHeaderComponentTest : ComponentTest<EditorHeaderComponent>() {
         component.onLocalePickerRequest(false)
         // then
         assertThat(activeModel.localePickerDisplayed).isFalse()
+    }
+
+    @Test
+    fun failedLanguageWriteKeepsSelectionAndCanBeRetried() {
+        val initial = activeModel.selectedLocale
+        val target = AppLocale("Russian", "ru")
+        val failure = IllegalStateException("Settings unavailable")
+        settings.writeFailure = failure
+        component.onLocaleSelect(target)
+        assertThat(activeModel.selectedLocale).isEqualTo(initial)
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.Common.ErrorCaught(failure))
+
+        settings.writeFailure = null
+        component.onLocaleSelect(target)
+        assertThat(activeModel.selectedLocale).isEqualTo(target)
+        assertThat(settings.lastSelectedLanguageCode).isEqualTo(target.languageCode)
     }
 
     @Test

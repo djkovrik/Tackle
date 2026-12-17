@@ -4,6 +4,7 @@ import com.sedsoftware.tackle.editor.header.EditorHeaderComponentGateways
 
 class EditorHeaderSettingsStub : EditorHeaderComponentGateways.Settings {
 
+    var writeFailure: Throwable? = null
     var avatar: String = ""
     var nickname: String = ""
     var domain: String = ""
@@ -22,6 +23,7 @@ class EditorHeaderSettingsStub : EditorHeaderComponentGateways.Settings {
     override var lastSelectedLanguageName: String
         get() = lastSelectedName
         set(value) {
+            writeFailure?.let { throw it }
             lastSelectedName = value
         }
 
