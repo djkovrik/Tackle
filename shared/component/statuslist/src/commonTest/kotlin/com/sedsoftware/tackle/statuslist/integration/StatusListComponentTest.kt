@@ -21,6 +21,7 @@ import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.StatusQuote
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
@@ -166,7 +167,7 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         assertThat(activeComponents.items.first()).isEqualTo(boost.copy(reblog = edited))
         val boostedModel = component.items[activeComponents.items.first()].model.value
         assertThat(boostedModel.status).isEqualTo(edited)
-        assertThat(boostedModel.hideSensitiveContent).isEqualTo(true)
+        assertThat(boostedModel.hideMedia(UserPreferences())).isEqualTo(true)
         assertThat(activeComponents.items[2]).isEqualTo(edited)
         assertThat(activeModel).isEqualTo(model)
         verifySuspend(exactly(1)) { api.homeTimeline(any()) }

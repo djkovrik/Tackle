@@ -89,6 +89,8 @@ class EditorComponentDefault(
             output = ::onChildOutput,
         )
 
+    private val preferences = settings.preferences
+
     private val replyVisibility = when (reply?.visibility) {
         StatusVisibility.UNKNOWN -> StatusVisibility.DIRECT
         else -> reply?.visibility
@@ -102,6 +104,7 @@ class EditorComponentDefault(
             tools = EditorHeaderComponentTools(tools),
             replyVisibility = replyVisibility ?: quoteTarget?.visibility?.takeIf { it == StatusVisibility.PRIVATE },
             allowDirect = quoteTarget == null,
+            preferences = preferences,
             dispatchers = dispatchers,
             output = ::onChildOutput,
         )
@@ -131,6 +134,7 @@ class EditorComponentDefault(
             EditorStoreProvider(
                 storeFactory = storeFactory,
                 manager = EditorManager(api, database, tools),
+                preferences = preferences,
                 initialText = reply?.recipients.orEmpty().joinToString("") { "@$it " },
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,
@@ -319,7 +323,7 @@ class EditorComponentDefault(
                 .sensitive(true)
                 .spoilerText(warningModel.text)
         } else {
-            builder.sensitive(false)
+            builder.sensitive(store.state.sensitive)
         }
     }
 

@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.domain.api
 
+import com.sedsoftware.tackle.domain.model.UserPreferences
+
 interface TackleSettings {
     var domainNormalized: String
     var domainShort: String
@@ -12,4 +14,6 @@ interface TackleSettings {
     var emojiLastCachedTimestamp: String
     var lastSelectedLanguageName: String
     var lastSelectedLanguageCode: String
+    var preferences: UserPreferences
+    var useServerPreferences: Boolean
 }

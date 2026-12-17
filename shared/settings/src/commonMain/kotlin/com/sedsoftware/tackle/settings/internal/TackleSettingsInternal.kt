@@ -2,6 +2,11 @@ package com.sedsoftware.tackle.settings.internal
 
 import com.russhwolf.settings.Settings
 import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.domain.model.UserPreferences
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okio.ByteString.Companion.encodeUtf8
 
 internal class TackleSettingsInternal(
     private val settings: Settings,
@@ -61,17 +66,47 @@ internal class TackleSettingsInternal(
             settings.setValue(PREF_KEY_EMOJI_TIMESTAMP, value)
         }
 
+    // Legacy unscoped language keys have no verifiable owner.
     override var lastSelectedLanguageName: String
-        get() = settings.getValue(PREF_KEY_LAST_SELECTED_LANGUAGE_NAME, "")
+        get() = accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_NAME)?.let { settings.getString(it, "") }.orEmpty()
         set(value) {
-            settings.setValue(PREF_KEY_LAST_SELECTED_LANGUAGE_NAME, value)
+            accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_NAME)?.let { settings.putString(it, value) }
         }
 
     override var lastSelectedLanguageCode: String
-        get() = settings.getValue(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE, "")
+        get() = accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE)?.let { settings.getString(it, "") }.orEmpty()
         set(value) {
-            settings.setValue(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE, value)
+            accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE)?.let { settings.putString(it, value) }
         }
+
+    override var useServerPreferences: Boolean
+        get() = accountKey(PREF_KEY_USE_SERVER)?.let { settings.getBoolean(it, true) } ?: true
+        set(value) {
+            accountKey(PREF_KEY_USE_SERVER)?.let { settings.putBoolean(it, value) }
+        }
+
+    override var preferences: UserPreferences
+        get() {
+            val stored = accountKey(PREF_KEY_PREFERENCES)?.let { settings.getStringOrNull(it) } ?: return UserPreferences()
+            return try {
+                json.decodeFromString<UserPreferences>(stored)
+            } catch (_: SerializationException) {
+                UserPreferences()
+            }
+        }
+        set(value) {
+            accountKey(PREF_KEY_PREFERENCES)?.let { settings.putString(it, json.encodeToString(value)) }
+        }
+
+    private fun accountKey(prefix: String): String? {
+        val server = domainNormalized
+        val id = ownId
+        if (server.isBlank() || id.isBlank()) return null
+
+        // Desktop Java Preferences limits keys to 80 characters, even for long instance URLs.
+        val account = "${server.length}:$server$id".encodeUtf8().sha256().hex()
+        return "$prefix.$account"
+    }
 
     private fun Settings.setValue(key: String, value: Any) {
         when (value) {
@@ -95,6 +130,9 @@ internal class TackleSettingsInternal(
         }
 
     private companion object {
+        val json = Json { ignoreUnknownKeys = true }
+        const val PREF_KEY_PREFERENCES = "prefs"
+        const val PREF_KEY_USE_SERVER = "usp"
         const val PREF_KEY_DOMAIN = "dn"
         const val PREF_KEY_DOMAIN_SHORT = "dns"
         const val PREF_KEY_CLIENT_ID = "ci"

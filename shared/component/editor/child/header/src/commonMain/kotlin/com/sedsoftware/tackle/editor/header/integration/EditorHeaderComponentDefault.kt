@@ -10,6 +10,7 @@ import com.arkivanov.mvikotlin.extensions.coroutines.labels
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponent
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponent.Model
@@ -32,13 +33,15 @@ class EditorHeaderComponentDefault(
     private val output: (ComponentOutput) -> Unit,
     replyVisibility: StatusVisibility? = null,
     private val allowDirect: Boolean = true,
+    preferences: UserPreferences = UserPreferences(),
 ) : EditorHeaderComponent, ComponentContext by componentContext {
 
     private val store: EditorHeaderStore =
         instanceKeeper.getStore {
             EditorHeaderStoreProvider(
                 storeFactory = storeFactory,
-                manager = EditorHeaderManager(settings, tools),
+                manager = EditorHeaderManager(settings, tools, preferences),
+                allowDirect = allowDirect,
                 mainContext = dispatchers.main,
                 replyVisibility = replyVisibility,
                 ioContext = dispatchers.io,

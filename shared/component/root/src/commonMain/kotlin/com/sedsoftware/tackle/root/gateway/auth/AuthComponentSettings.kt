@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.root.gateway.auth
 
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.auth.AuthComponentGateways
 import com.sedsoftware.tackle.domain.api.TackleSettings
 
@@ -47,6 +48,12 @@ internal class AuthComponentSettings(
         get() = settings.ownUsername
         set(value) {
             settings.ownUsername = value
+        }
+
+    override var preferences: UserPreferences
+        get() = settings.preferences
+        set(value) {
+            settings.preferences = value
         }
 
     override var ownId: String

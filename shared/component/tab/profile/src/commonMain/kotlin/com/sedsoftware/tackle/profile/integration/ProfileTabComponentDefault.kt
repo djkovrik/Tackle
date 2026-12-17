@@ -62,6 +62,7 @@ class ProfileTabComponentDefault(
 
     override fun onFeaturedTagsClick() = output(ComponentOutput.ProfileTab.FeaturedTagsRequested)
 
+    override fun onPreferencesClick() = output(ComponentOutput.ProfileTab.PreferencesRequested)
     override fun onFiltersClick() = output(ComponentOutput.ProfileTab.FiltersRequested)
 
     override fun onModerationClick() = output(ComponentOutput.ProfileTab.ModerationRequested)

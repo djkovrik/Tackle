@@ -231,7 +231,11 @@ class StatusComponentDefault(
         if (action == FilterAction.WARN || action == FilterAction.BLUR) store.accept(StatusStore.Intent.ToggleFilter(action))
     }
 
-    override fun onSensitiveContentToggle() {
-        store.accept(StatusStore.Intent.OnSensitiveContentToggled)
+    override fun onMediaHiddenChange(hidden: Boolean) {
+        store.accept(StatusStore.Intent.SetMediaHidden(hidden))
+    }
+
+    override fun onSpoilerExpandedChange(expanded: Boolean) {
+        store.accept(StatusStore.Intent.SetSpoilerExpanded(expanded))
     }
 }

@@ -26,7 +26,8 @@ internal interface StatusStore : Store<Intent, State, Label> {
         data object OnVoteClicked : Intent
         data object OnRefreshPollClicked : Intent
         data class OnUrlClicked(val url: String) : Intent
-        data object OnSensitiveContentToggled : Intent
+        data class SetMediaHidden(val hidden: Boolean) : Intent
+        data class SetSpoilerExpanded(val expanded: Boolean) : Intent
         data class ToggleFilter(val action: FilterAction) : Intent
     }
 
@@ -39,7 +40,8 @@ internal interface StatusStore : Store<Intent, State, Label> {
         val translation: Translation? = null,
         val translationInProgress: Boolean = false,
         val translationDisplayed: Boolean = false,
-        val hideSensitiveContent: Boolean = false,
+        val mediaHiddenOverride: Boolean? = null,
+        val spoilerExpandedOverride: Boolean? = null,
         val pollInProgress: Boolean = false,
         val pollRevision: Long = 0,
         val expandedFilters: Set<FilterAction> = emptySet(),

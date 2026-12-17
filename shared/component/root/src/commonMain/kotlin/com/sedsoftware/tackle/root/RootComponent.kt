@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.root
 
+import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import com.sedsoftware.tackle.profile.safety.FiltersComponent
 import com.sedsoftware.tackle.profile.safety.ModerationComponent
 import com.sedsoftware.tackle.quotes.QuotesComponent
@@ -33,7 +34,8 @@ interface RootComponent : BackHandlerOwner {
 
     sealed class Child {
         data class Auth(val component: AuthComponent) : Child()
-        data class Main(val component: MainComponent) : Child()
+        data class Main(val component: MainComponent, val preferences: PreferencesComponent) : Child()
+        data object Preferences : Child()
         data class Scheduled(val component: ScheduledComponent) : Child()
         data class Editor(val component: EditorComponent) : Child()
         data class ViewImage(val component: ViewMediaComponent) : Child()

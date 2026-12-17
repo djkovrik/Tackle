@@ -4,6 +4,9 @@ import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.quotes.integration.QuotesComponentDefault
 import com.sedsoftware.tackle.root.gateway.QuotesApi
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.childContext
+import com.sedsoftware.tackle.profile.preferences.integration.PreferencesComponentDefault
+import com.sedsoftware.tackle.root.gateway.PreferencesAdapter
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
@@ -45,7 +48,6 @@ import com.sedsoftware.tackle.editor.integration.EditComponentDefault
 import com.sedsoftware.tackle.root.gateway.EditComponentApi
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.integration.EditorComponentDefault
-import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
 import com.sedsoftware.tackle.main.alternatetext.integration.AlternateTextComponentDefault
 import com.sedsoftware.tackle.main.gateway.StatusComponentApi
@@ -75,6 +77,11 @@ import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
 import com.sedsoftware.tackle.thread.ThreadComponent
 import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import com.sedsoftware.tackle.profile.safety.integration.FiltersComponentDefault
@@ -84,6 +91,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+
+private const val EDITOR_DEFAULTS_WAIT_MS = 1_500L
 
 internal class StatusDependencies(
     val api: AuthorizedApi,
@@ -97,7 +106,7 @@ class RootComponentDefault internal constructor(
     private val dispatchers: TackleDispatchers,
     private val session: SessionManager,
     private val authComponent: (ComponentContext, (ComponentOutput) -> Unit) -> AuthComponent,
-    private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> MainComponent,
+    private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> Child.Main,
     private val editorComponent: (ComponentContext, ReplyTarget?, QuoteTarget?, (ComponentOutput) -> Unit) -> EditorComponent,
     private val mediaComponent: (ComponentContext, List<MediaAttachment>, Int, () -> Unit, (ComponentOutput) -> Unit) -> ViewMediaComponent,
     private val scheduledComponent: (ComponentContext, ScheduledStatus?, () -> Unit, (ComponentOutput) -> Unit) -> ScheduledComponent,
@@ -138,16 +147,23 @@ class RootComponentDefault internal constructor(
                 authOutput = output,
             )
         },
-        mainComponent = { childContext, output ->
-            MainComponentDefault(
-                componentContext = childContext,
-                storeFactory = storeFactory,
-                database = database,
-                authorizedApi = authorizedApi,
-                settings = settings,
-                platformTools = platformTools,
-                dispatchers = dispatchers,
-                mainOutput = output,
+        mainComponent = { context, output ->
+            Child.Main(
+                MainComponentDefault(
+                    componentContext = context,
+                    storeFactory = storeFactory,
+                    database = database,
+                    authorizedApi = authorizedApi,
+                    settings = settings,
+                    platformTools = platformTools,
+                    dispatchers = dispatchers,
+                    mainOutput = output,
+                ),
+                PreferencesComponentDefault(
+                    context.childContext("preferences"), storeFactory, dispatchers,
+                    PreferencesAdapter(settings, authorizedApi, platformTools),
+                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                ),
             )
         },
         editorComponent = { childContext, reply, quote, componentOutput ->
@@ -289,18 +305,21 @@ class RootComponentDefault internal constructor(
         }
     }
 
-    private fun createChild(config: Config, componentContext: ComponentContext): Child {
-        val output: (ComponentOutput) -> Unit = {
-            if (componentContext.lifecycle.state != Lifecycle.State.DESTROYED) {
-                if (it !is ComponentOutput.ProfileTab || stack.active.configuration == config) onChildOutput(it)
-            }
+    private fun outputFor(config: Config, componentContext: ComponentContext): (ComponentOutput) -> Unit = {
+        if (componentContext.lifecycle.state != Lifecycle.State.DESTROYED) {
+            if (it !is ComponentOutput.ProfileTab || stack.active.configuration == config) onChildOutput(it)
         }
+    }
+
+    private fun createChild(config: Config, componentContext: ComponentContext): Child {
+        val output = outputFor(config, componentContext)
         return when (config) {
             is Config.Auth ->
                 Child.Auth(authComponent(componentContext, output))
 
-            is Config.Main ->
-                Child.Main(mainComponent(componentContext, output))
+            Config.Main -> mainComponent(componentContext, output)
+
+            Config.Preferences -> Child.Preferences
 
             is Config.Scheduled ->
                 Child.Scheduled(scheduledComponent(componentContext, config.initialStatus, ::onBack, output))
@@ -436,6 +455,7 @@ class RootComponentDefault internal constructor(
         )
 
     private fun signOut(revoke: Boolean) {
+        openingEditor?.cancel()
         val revokeToken = session.clear(revoke)
         alternateTextSlotNavigation.dismiss()
         historyNavigation.dismiss()
@@ -522,8 +542,28 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private var openingEditor: Job? = null
+
     private fun openEditor(config: Config.Editor) {
-        if (stack.active.instance !is Child.Editor) childNavigation.pushNew(config)
+        val origin = stack.active.instance
+        if (origin is Child.Editor) return
+        openingEditor?.cancel()
+        val model = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences?.model }
+        if (model == null || !model.value.loading || !model.value.useServerPreferences) {
+            childNavigation.pushNew(config)
+            return
+        }
+
+        // Never overwrite edits with a late response. Give the first request a short head start.
+        openingEditor = scope.launch {
+            withTimeoutOrNull(EDITOR_DEFAULTS_WAIT_MS) {
+                callbackFlow {
+                    val subscription = model.subscribe { trySend(it) }
+                    awaitClose { subscription.cancel() }
+                }.first { !it.loading || !it.useServerPreferences }
+            }
+            if (stack.active.instance === origin) childNavigation.pushNew(config)
+        }
     }
 
     private fun onChildOutput(output: ComponentOutput) {
@@ -535,6 +575,8 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.ProfileTab.OwnProfileRequested -> openProfile(actions.ownId())
 
             is ComponentOutput.ProfileTab.EndorsementsRequested -> openSection(actions.ownId(), ProfileSection.ENDORSEMENTS)
+
+            ComponentOutput.ProfileTab.PreferencesRequested -> childNavigation.pushNew(Config.Preferences)
 
             ComponentOutput.ProfileTab.FiltersRequested -> childNavigation.pushNew(Config.Filters)
 
@@ -648,6 +690,9 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data object Main : Config
+
+        @Serializable
+        data object Preferences : Config
 
         @Serializable
         data object Filters : Config

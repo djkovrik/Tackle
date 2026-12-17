@@ -1,9 +1,11 @@
 package com.sedsoftware.tackle.auth.stubs
 
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.auth.AuthComponentGateways
 
 class AuthComponentSettingsStub : AuthComponentGateways.Settings {
 
+    override var preferences = UserPreferences()
     private var domainStub: String = ""
     private var domainShortStub: String = ""
     private var clientIdStub: String = ""

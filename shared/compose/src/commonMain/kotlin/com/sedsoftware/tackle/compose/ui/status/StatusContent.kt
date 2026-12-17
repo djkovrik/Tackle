@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.github.panpf.sketch.rememberAsyncImagePainter
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.ui.status.content.StatusAttachment
 import com.sedsoftware.tackle.compose.ui.status.content.StatusPoll
 import com.sedsoftware.tackle.compose.ui.status.content.StatusPreviewCard
@@ -28,15 +29,17 @@ import com.sedsoftware.tackle.compose.ui.status.content.StatusQuoteCard
 import com.sedsoftware.tackle.compose.ui.status.content.StatusText
 import com.sedsoftware.tackle.compose.widget.TackleWarningContainer
 import com.sedsoftware.tackle.domain.model.Poll
-import com.sedsoftware.tackle.domain.model.PreviewCard
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.StatusAction
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.reading_hide_media
+import tackle.shared.compose.generated.resources.reading_show_media
 import tackle.shared.compose.generated.resources.status_filtered_media
 import tackle.shared.compose.generated.resources.status_filtered_post
 import tackle.shared.compose.generated.resources.status_sensitive_hide
@@ -120,6 +123,7 @@ private fun StatusBody(
         ),
         showExtendedInfo = model.extendedInfo,
         onAuthorClick = component::onAuthorClick,
+        onSpoilerExpandedChange = component::onSpoilerExpandedChange,
         onHistoryClick = component::onHistoryClick,
         onFavouriteClick = { component.onStatusAction(StatusAction.FAVOURITE) },
         onReblogClick = { component.onStatusAction(StatusAction.REBLOG) },
@@ -151,36 +155,59 @@ private fun StatusBody(
             )
         }
 
-        if (model.status.mediaAttachments.isNotEmpty() && model.mediaWarnings.isNotEmpty()) {
-            FilterWarning(
-                names = model.mediaWarnings,
-                expanded = model.mediaVisible,
-                media = true,
-                onToggle = { component.onFilterToggle(FilterAction.BLUR) },
-            )
-        }
-
-        if (model.status.mediaAttachments.isNotEmpty() && model.mediaVisible) {
-            StatusAttachment(
-                attachments = model.status.mediaAttachments,
-                hasSensitiveContent = model.status.sensitive,
-                hideSensitiveContent = model.hideSensitiveContent,
-                onContentClick = component::onAttachmentClick,
-                onContentAltClick = component::onAlternateTextRequest,
-                onSensitiveClick = component::onSensitiveContentToggle,
-            )
-        }
+        StatusMedia(component, model)
 
         model.status.quote?.let { quote ->
             StatusQuoteCard(quote = quote, onOpen = { component.onStatusClick(quoted = true) })
         }
 
-        model.status.card?.let { previewCard: PreviewCard ->
+        model.status.card?.let { card ->
             StatusPreviewCard(
-                card = previewCard,
+                card = card,
+                showImage = model.mediaVisible && !model.hideMedia(LocalReadingPreferences.current),
                 onUrlClick = component::onUrlClick,
             )
         }
+    }
+}
+
+@Composable
+private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model) {
+    val attachments = model.status.mediaAttachments
+    val card = model.status.card
+    val hasPreview = card != null && (card.image.isNotBlank() || card.blurhash.isNotEmpty())
+    if (attachments.isEmpty() && !hasPreview) return
+
+    if (model.mediaWarnings.isNotEmpty()) {
+        FilterWarning(
+            names = model.mediaWarnings,
+            expanded = model.mediaVisible,
+            media = true,
+            onToggle = { component.onFilterToggle(FilterAction.BLUR) },
+        )
+    }
+    if (!model.mediaVisible) return
+
+    val preferences = LocalReadingPreferences.current
+    val hidden = model.hideMedia(preferences)
+    val toggle = { component.onMediaHiddenChange(!hidden) }
+    // The inline sensitive overlay is specific to marked media, and audio has no overlay.
+    val inlineToggle = model.status.sensitive && attachments.isNotEmpty() && attachments.first().type != MediaAttachmentType.AUDIO
+    val canToggle = model.status.sensitive || preferences.expandMedia == "hide_all" || model.mediaHiddenOverride != null
+    if (canToggle && !inlineToggle) {
+        TextButton(onClick = toggle) {
+            Text(stringResource(if (hidden) Res.string.reading_show_media else Res.string.reading_hide_media))
+        }
+    }
+    if (attachments.isNotEmpty() && (inlineToggle || !hidden)) {
+        StatusAttachment(
+            attachments = attachments,
+            hasSensitiveContent = inlineToggle,
+            hideSensitiveContent = hidden,
+            onContentClick = component::onAttachmentClick,
+            onContentAltClick = component::onAlternateTextRequest,
+            onSensitiveClick = toggle,
+        )
     }
 }
 

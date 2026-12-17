@@ -1,0 +1,15 @@
+<resources>
+    <string name="preferences_title">App settings</string>
+    <string name="preferences_use_server">Use server preferences</string>
+    <string name="preferences_details">Apply this account’s Mastodon settings when reading posts and creating new ones.</string>
+    <string name="preferences_refresh">Refresh preferences</string>
+    <string name="preferences_loading">Refreshing preferences…</string>
+    <string name="preferences_load_failed">Could not refresh preferences.</string>
+    <string name="preferences_storage">Image cache</string>
+    <string name="preferences_storage_details">Remove temporary images for all accounts on this device. You’ll stay signed in. Images will download again as needed.</string>
+    <string name="preferences_clear">Clear image cache</string>
+    <string name="preferences_clearing">Clearing image cache…</string>
+    <string name="preferences_cleared">Image cache cleared.</string>
+    <string name="preferences_clear_failed">Could not clear the image cache.</string>
+    <string name="preferences_clear_retry">Retry clearing cache</string>
+</resources>

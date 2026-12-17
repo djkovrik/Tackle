@@ -1,0 +1,89 @@
+package com.sedsoftware.tackle.settings.internal
+
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import assertk.assertions.isTrue
+import com.russhwolf.settings.MapSettings
+import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import kotlin.test.Test
+
+class TackleSettingsInternalTest {
+    private val storage = MapSettings()
+    private val settings = TackleSettingsInternal(storage)
+    private val server = "https://${"long".repeat(12)}.social.example.org"
+    private val remote = UserPreferences(
+        visibility = StatusVisibility.PRIVATE,
+        language = "de",
+        sensitive = true,
+        expandMedia = "hide_all",
+        expandSpoilers = true,
+        quoteApprovalPolicy = "followers",
+    )
+
+    @Test
+    fun preferencesAndManualLanguageFollowTheAccountAfterLogoutAndReopen() {
+        settings.domainNormalized = server
+        settings.ownId = "1234567890123456789"
+        settings.preferences = remote
+        settings.useServerPreferences = false
+        settings.lastSelectedLanguageName = "English"
+        settings.lastSelectedLanguageCode = "en"
+        assertThat(storage.keys.all { it.length <= 80 }).isTrue()
+
+        settings.ownId = ""
+        assertDefaults()
+        settings.ownId = "2"
+        assertDefaults()
+        settings.preferences = UserPreferences(language = "ru")
+        settings.lastSelectedLanguageCode = "ru"
+
+        settings.domainNormalized = "https://another.example"
+        settings.ownId = "1234567890123456789"
+        assertDefaults()
+
+        settings.domainNormalized = server
+        val reopened = TackleSettingsInternal(storage)
+        assertThat(reopened.preferences).isEqualTo(remote)
+        assertThat(reopened.useServerPreferences).isEqualTo(false)
+        assertThat(reopened.lastSelectedLanguageName).isEqualTo("English")
+        assertThat(reopened.lastSelectedLanguageCode).isEqualTo("en")
+    }
+
+    @Test
+    fun ignoresLegacyLanguageAndWritesWithoutAnAccount() {
+        storage.putString("lsln", "English")
+        storage.putString("lslc", "en")
+        settings.domainNormalized = server
+        settings.preferences = remote
+        settings.useServerPreferences = false
+        settings.lastSelectedLanguageName = "German"
+        settings.lastSelectedLanguageCode = "de"
+        assertDefaults()
+
+        settings.ownId = "1"
+        assertDefaults()
+        settings.domainNormalized = ""
+        settings.preferences = remote
+        assertDefaults()
+    }
+
+    @Test
+    fun invalidCacheFallsBackToDefaultsAndCanBeReplaced() {
+        settings.domainNormalized = server
+        settings.ownId = "1"
+        val existing = storage.keys.toSet()
+        settings.preferences = remote
+        storage.putString((storage.keys - existing).single(), "{")
+        assertDefaults()
+        settings.preferences = remote
+        assertThat(settings.preferences).isEqualTo(remote)
+    }
+
+    private fun assertDefaults() {
+        assertThat(settings.preferences).isEqualTo(UserPreferences())
+        assertThat(settings.useServerPreferences).isTrue()
+        assertThat(settings.lastSelectedLanguageName).isEqualTo("")
+        assertThat(settings.lastSelectedLanguageCode).isEqualTo("")
+    }
+}

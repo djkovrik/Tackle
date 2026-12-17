@@ -45,6 +45,7 @@ interface EditorStore : Store<Intent, State, Label> {
         val scheduledIn24hFormat: Boolean = true,
         val sendingActive: Boolean = false,
         val pendingSubmission: NewStatusBundle? = null,
+        val sensitive: Boolean = false,
         val quoteApprovalPolicy: String? = null,
     ) {
         val quotesSupported: Boolean get() = (instanceInfo.config.mastodonApiVersion ?: 0) >= QUOTES_API_VERSION

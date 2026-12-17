@@ -1,0 +1,15 @@
+<resources>
+    <string name="preferences_title">Настройки приложения</string>
+    <string name="preferences_use_server">Использовать настройки сервера</string>
+    <string name="preferences_details">Применять настройки этого аккаунта Mastodon при чтении и создании постов.</string>
+    <string name="preferences_refresh">Обновить настройки</string>
+    <string name="preferences_loading">Обновляем настройки…</string>
+    <string name="preferences_load_failed">Не удалось обновить настройки.</string>
+    <string name="preferences_storage">Кеш изображений</string>
+    <string name="preferences_storage_details">Удалить временные копии изображений для всех аккаунтов на этом устройстве. Входить заново не придётся. Изображения загрузятся снова при просмотре.</string>
+    <string name="preferences_clear">Очистить кеш изображений</string>
+    <string name="preferences_clearing">Очищаем кеш изображений…</string>
+    <string name="preferences_cleared">Кеш изображений очищен.</string>
+    <string name="preferences_clear_failed">Не удалось очистить кеш изображений.</string>
+    <string name="preferences_clear_retry">Повторить очистку кеша</string>
+</resources>

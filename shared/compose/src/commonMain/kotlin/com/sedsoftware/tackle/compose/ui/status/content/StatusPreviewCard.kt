@@ -29,6 +29,7 @@ internal fun StatusPreviewCard(
     card: PreviewCard,
     onUrlClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    showImage: Boolean = true,
 ) {
     val cardAspectRatio: Float =
         if (card.height != 0) {
@@ -63,7 +64,7 @@ internal fun StatusPreviewCard(
                 )
             }
 
-            if (card.image.isNotBlank()) {
+            if (showImage && card.image.isNotBlank()) {
                 TackleImage(
                     imageUrl = card.image,
                     imageParams = TackleImageParams(
@@ -76,7 +77,7 @@ internal fun StatusPreviewCard(
                         .fillMaxWidth()
                         .clip(shape = MaterialTheme.shapes.extraSmall)
                 )
-            } else if (card.blurhash.isNotEmpty()) {
+            } else if (showImage && card.blurhash.isNotEmpty()) {
                 BlurHashImage(
                     hash = card.blurhash,
                     contentDescription = card.providerName,
