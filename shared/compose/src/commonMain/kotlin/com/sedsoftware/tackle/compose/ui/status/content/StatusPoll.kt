@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,8 @@ import tackle.shared.compose.generated.resources.status_poll_active_till
 import tackle.shared.compose.generated.resources.status_poll_button
 import tackle.shared.compose.generated.resources.status_poll_completed
 import tackle.shared.compose.generated.resources.status_poll_voters
+import tackle.shared.compose.generated.resources.status_poll_refresh
+import tackle.shared.compose.generated.resources.status_poll_updating
 
 @Composable
 internal fun StatusPoll(
@@ -47,6 +50,8 @@ internal fun StatusPoll(
     translation: Translation?,
     onSelect: (Int, Boolean) -> Unit,
     onVote: () -> Unit,
+    onRefresh: () -> Unit,
+    inProgress: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -77,30 +82,39 @@ internal fun StatusPoll(
                 votesTotal = poll.votesCount,
                 emojis = poll.emojis,
                 expired = poll.expired,
+                inProgress = inProgress,
                 voted = poll.voted,
                 multiselect = poll.multiple,
                 hideTotals = poll.hideTotals,
                 chosen = poll.ownVotes.contains(index),
                 onClick = {
-                    if (!poll.expired && !poll.voted) {
+                    if (!poll.expired && !poll.voted && !inProgress) {
                         onSelect.invoke(index, poll.multiple)
                     }
                 },
             )
         }
 
-        Text(
-            text = "${stringResource(Res.string.status_poll_voters)} ${poll.votersCount}",
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        ) {
+            Text(
+                text = "${stringResource(Res.string.status_poll_voters)} ${if (poll.multiple) poll.votersCount else poll.votesCount}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onRefresh, enabled = !inProgress) {
+                Text(stringResource(if (inProgress) Res.string.status_poll_updating else Res.string.status_poll_refresh))
+            }
+        }
 
         if (!poll.expired && !poll.voted) {
             TackleButton(
                 text = stringResource(resource = Res.string.status_poll_button),
                 onClick = onVote,
-                enabled = poll.ownVotes.isNotEmpty() && !poll.voted,
+                enabled = poll.ownVotes.isNotEmpty() && !inProgress,
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(bottom = 16.dp)
@@ -119,6 +133,7 @@ private fun StatusPollOption(
     votesTotal: Long,
     emojis: List<CustomEmoji>,
     expired: Boolean,
+    inProgress: Boolean,
     voted: Boolean,
     multiselect: Boolean,
     hideTotals: Boolean,
@@ -132,8 +147,9 @@ private fun StatusPollOption(
         val optionFraction = (votesCount.toFloat() / votesTotal.toFloat()).takeIf { it > POLL_MIN_FRACTION }
             ?: POLL_MIN_FRACTION
 
+        val showResults = !hideTotals && (voted || expired)
         val currentFraction: Float by animateFloatAsState(
-            targetValue = if (voted && votesCount != 0L) optionFraction else 0f,
+            targetValue = if (showResults && votesCount != 0L) optionFraction.coerceAtMost(1f) else 0f,
             animationSpec = tween(durationMillis = POLL_ANIMATION_DURATION, easing = FastOutSlowInEasing),
         )
 
@@ -180,7 +196,7 @@ private fun StatusPollOption(
             TackleCheckbox(
                 checked = chosen,
                 voted = voted,
-                expired = expired,
+                expired = expired || inProgress,
                 multiselect = multiselect,
                 size = 24.dp,
                 borderWidth = 1.dp,
@@ -216,7 +232,7 @@ private fun StatusPollOption(
                 }
             )
 
-            if (!hideTotals && voted) {
+            if (showResults) {
                 Text(
                     text = votesCount.toString(),
                     color = MaterialTheme.colorScheme.onBackground,

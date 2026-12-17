@@ -26,6 +26,7 @@ sealed class ComponentOutput {
         data class PendingAttachmentsCountUpdated(val count: Int) : StatusEditor()
         data class LoadedAttachmentsCountUpdated(val count: Int) : StatusEditor()
         data class StatusPublished(val status: Status) : StatusEditor()
+        data class StatusUpdated(val status: Status) : StatusEditor()
         data class ScheduledStatusPublished(val status: ScheduledStatus) : StatusEditor()
         data object BackButtonClicked : StatusEditor()
         data class AttachmentDetailsRequested(val attachment: MediaAttachment) : StatusEditor()
@@ -35,6 +36,9 @@ sealed class ComponentOutput {
     sealed class SingleStatus : ComponentOutput() {
         data class Deleted(val statusId: String) : SingleStatus()
         data class ThreadRequested(val statusId: String) : SingleStatus()
+        data class HistoryRequested(val statusId: String) : SingleStatus()
+        data class ReactionsRequested(val statusId: String, val reblogs: Boolean) : SingleStatus()
+        data class EditRequested(val status: Status) : SingleStatus()
         data class ReplyCalled(val target: ReplyTarget) : SingleStatus()
         data class HashTagClicked(val hashTag: String) : SingleStatus()
         data class MentionClicked(val mention: String) : SingleStatus()

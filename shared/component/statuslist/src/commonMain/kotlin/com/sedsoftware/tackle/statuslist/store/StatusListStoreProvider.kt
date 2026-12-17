@@ -8,6 +8,7 @@ import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.type.Timeline
+import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.statuslist.domain.StatusListManager
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Intent
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Label
@@ -64,6 +65,10 @@ internal class StatusListStoreProvider(
                     }
                 }
 
+                onIntent<Intent.StatusUpdated> {
+                    dispatch(Msg.StatusUpdated(it.status))
+                }
+
                 onIntent<Intent.StatusDeleted> {
                     dispatch(Msg.StatusDeleted(it.statusId))
                 }
@@ -80,8 +85,10 @@ internal class StatusListStoreProvider(
                     )
 
                     is Msg.TimelinePageLoaded -> {
-                        val updated = if (msg.forcedRefresh) msg.page.items else (items + msg.page.items).distinctBy { it.id }
+                        val incoming = editsDuringLoad.values.fold(msg.page.items) { rows, edit -> rows.withUpdatedStatus(edit) }
+                        val updated = if (msg.forcedRefresh) incoming else (items + incoming).distinctBy { it.id }
                         copy(
+                            editsDuringLoad = emptyMap(),
                             initialProgressVisible = false,
                             loadMoreProgressVisible = false,
                             emptyPlaceholderVisible = updated.isEmpty(),
@@ -92,8 +99,14 @@ internal class StatusListStoreProvider(
                     }
 
                     is Msg.TimelinePageLoadingFailed -> copy(
+                        editsDuringLoad = emptyMap(),
                         initialProgressVisible = false,
                         loadMoreProgressVisible = false,
+                    )
+
+                    is Msg.StatusUpdated -> copy(
+                        items = items.withUpdatedStatus(msg.status),
+                        editsDuringLoad = if (isLoading) editsDuringLoad + (msg.status.id to msg.status) else emptyMap(),
                     )
 
                     is Msg.StatusDeleted -> copy(
@@ -115,6 +128,7 @@ internal class StatusListStoreProvider(
         data class TimelinePageLoadingStarted(val forcedRefresh: Boolean) : Msg
         data class TimelinePageLoaded(val page: StatusPage, val forcedRefresh: Boolean) : Msg
         data object TimelinePageLoadingFailed : Msg
+        data class StatusUpdated(val status: Status) : Msg
         data class StatusDeleted(val statusId: String) : Msg
         data class NewStatusCreated(val status: Status) : Msg
     }

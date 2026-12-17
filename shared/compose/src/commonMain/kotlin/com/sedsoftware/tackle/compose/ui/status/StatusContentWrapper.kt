@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -27,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.extension.alsoIf
@@ -52,6 +58,8 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_time_now
+import tackle.shared.compose.generated.resources.history_link
+import tackle.shared.compose.generated.resources.history_title
 import tackle.shared.compose.generated.resources.status_bookmarked
 import tackle.shared.compose.generated.resources.status_boosted
 import tackle.shared.compose.generated.resources.status_favorite
@@ -73,6 +81,7 @@ internal fun StatusContentWrapper(
     showExtendedInfo: Boolean = false,
     contentColor: Color = MaterialTheme.colorScheme.onBackground,
     onReplyClick: () -> Unit = {},
+    onHistoryClick: () -> Unit = {},
     onFavouriteClick: () -> Unit = {},
     onReblogClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
@@ -81,8 +90,9 @@ internal fun StatusContentWrapper(
     content: @Composable () -> Unit = {},
 ) {
     val simplifiedDate: Pair<Int, StringResource> = remember { model.status.createdAtShort.getSimplifiedDate() }
-    var expanded: Boolean by remember { mutableStateOf(model.status.spoilerText.isEmpty()) }
-    val content = remember { movableContentOf { content() } }
+    var expanded by remember(model.status.id, model.status.spoilerText) { mutableStateOf(model.status.spoilerText.isEmpty()) }
+    val currentContent by rememberUpdatedState(content)
+    val content = remember { movableContentOf { currentContent() } }
 
     Column(
         modifier = modifier
@@ -225,6 +235,23 @@ internal fun StatusContentWrapper(
                 }
             }
 
+            if (model.status.editedAt != null) {
+                Text(
+                    text = stringResource(Res.string.history_link),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = stringResource(Res.string.history_title),
+                            onClick = onHistoryClick,
+                        )
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .wrapContentSize(),
+                )
+            }
+
             // Time
             Text(
                 text = if (simplifiedDate.first != -1) {
@@ -251,21 +278,7 @@ internal fun StatusContentWrapper(
                     shape = MaterialTheme.shapes.small,
                     onDismissRequest = { onMenuRequest.invoke(false) },
                 ) {
-                    model.menuActions.forEach { menuAction: StatusContextAction ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(resource = menuAction.getTitle()),
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier,
-                                )
-                            },
-                            onClick = {
-                                onMenuActionClick.invoke(menuAction)
-                            }
-                        )
-                    }
+                    model.menuActions.forEach { action -> StatusMenuItem(action, onMenuActionClick) }
                 }
             }
         }
@@ -416,4 +429,18 @@ internal fun StatusContentWrapper(
             )
         }
     }
+}
+
+@Composable
+internal fun StatusMenuItem(action: StatusContextAction, onClick: (StatusContextAction) -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = stringResource(action.getTitle()),
+                color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        },
+        onClick = { onClick(action) },
+    )
 }

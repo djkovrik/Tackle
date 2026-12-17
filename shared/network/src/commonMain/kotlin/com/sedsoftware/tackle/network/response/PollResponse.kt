@@ -21,5 +21,5 @@ internal class PollResponse(
 @Serializable
 internal class PollOptionResponse(
     @SerialName("title") val title: String = "",
-    @SerialName("votes_count") val votesCount: Long = 0L,
+    @SerialName("votes_count") val votesCount: Long? = 0L,
 )

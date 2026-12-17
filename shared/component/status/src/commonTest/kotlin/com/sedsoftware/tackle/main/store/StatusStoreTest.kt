@@ -6,15 +6,21 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isNotNull
+import assertk.assertions.isNull
 import assertk.assertions.isNullOrEmpty
 import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.TranslatedPoll
+import com.sedsoftware.tackle.domain.model.TranslatedPollOption
+import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.main.Responses
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.domain.StatusManager
+import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.utils.test.StoreTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -25,6 +31,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -33,11 +40,12 @@ import kotlin.test.Test
 
 internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State, StatusStore.Label>() {
 
-    private val testStatus: Status = Responses.status
+    private val testStatus: Status = Responses.status.copy(language = "ru")
 
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
-        everySuspend { translate(any(), any()) } returns Responses.translation
+        everySuspend { translate(any(), any()) } returns Responses.translation.copy(language = "en")
+        everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
         everySuspend { vote(any(), any()) } returns Responses.poll.copy(voted = true)
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns testStatus.copy(favourited = false)
@@ -55,7 +63,14 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         every { getCurrentLocale() } returns AppLocale("English", "en")
     }
 
-    private val manager: StatusManager = StatusManager(api, tools)
+    private var pendingTranslation: CompletableDeferred<Translation>? = null
+    private val manager = StatusManager(
+        api = object : StatusComponentGateways.Api by api {
+            override suspend fun translate(statusId: String, lang: String): Translation =
+                pendingTranslation?.await() ?: api.translate(statusId, lang)
+        },
+        tools = tools,
+    )
 
     @BeforeTest
     fun beforeTest() {
@@ -65,6 +80,93 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun languagesAreLazyAndUnavailableTranslationDoesNotBlockOtherActions() = runTest {
+        store.init()
+        verifySuspend(exactly(0)) { api.translationLanguages() }
+        everySuspend { api.translationLanguages() } throws IllegalStateException("offline")
+        store.accept(StatusStore.Intent.OnMenuVisibilityChanged(true))
+        assertThat(labels).isEmpty()
+        assertThat(store.state.menuVisible).isTrue()
+        assertThat(StatusContextAction.TRANSLATE in store.state.menuActions).isFalse()
+        assertThat(StatusContextAction.BOOKMARK in store.state.menuActions).isTrue()
+        everySuspend { api.translationLanguages() } returns mapOf("ru" to listOf("en"))
+        store.accept(StatusStore.Intent.OnMenuVisibilityChanged(true))
+        assertThat(StatusContextAction.TRANSLATE in store.state.menuActions).isTrue()
+    }
+
+    @Test
+    fun unauthorizedTranslationLanguagesRequestIsForwardedToSessionHandler() = runTest {
+        val unauthorized = TackleException.RemoteServerException(null, HTTP_UNAUTHORIZED, null)
+        everySuspend { api.translationLanguages() } throws unauthorized
+        store.init()
+        store.accept(StatusStore.Intent.OnMenuVisibilityChanged(true))
+        assertThat(labels.single()).isEqualTo(StatusStore.Label.ErrorCaught(unauthorized))
+    }
+
+    @Test
+    fun reorderedPollOptionsDiscardDisplayedTranslationAndResetVoteLabels() = runTest {
+        val poll = requireNotNull(testStatus.poll)
+        val updated = poll.copy(options = poll.options.reversed())
+        val translated = translatedPoll()
+        everySuspend { api.translate(any(), any()) } returns translated
+        everySuspend { api.getPoll(poll.id) } returns updated
+        store.init()
+        store.accept(StatusStore.Intent.OnTranslateClicked)
+        assertThat(store.state.translation).isEqualTo(translated)
+        assertThat(store.state.translationDisplayed).isTrue()
+        store.accept(StatusStore.Intent.OnPollOptionSelected(0, false))
+        store.accept(StatusStore.Intent.OnRefreshPollClicked)
+        assertThat(store.state.baseStatus.poll).isEqualTo(updated)
+        assertThat(store.state.translation).isNull()
+        assertThat(store.state.translationDisplayed).isFalse()
+        store.accept(StatusStore.Intent.OnMenuVisibilityChanged(true))
+        assertThat(StatusContextAction.SHOW_ORIGINAL in store.state.menuActions).isFalse()
+        assertThat(StatusContextAction.TRANSLATE in store.state.menuActions).isTrue()
+    }
+
+    @Test
+    fun translationFinishingAfterPollReorderCannotRestoreStaleLabels() = runTest {
+        val pending = CompletableDeferred<Translation>()
+        pendingTranslation = pending
+        val poll = requireNotNull(testStatus.poll)
+        val updated = poll.copy(options = poll.options.reversed())
+        everySuspend { api.getPoll(poll.id) } returns updated
+        store.init()
+        store.accept(StatusStore.Intent.OnTranslateClicked)
+        assertThat(store.state.translationInProgress).isTrue()
+        store.accept(StatusStore.Intent.OnRefreshPollClicked)
+        pending.complete(translatedPoll())
+        assertThat(store.state.baseStatus.poll).isEqualTo(updated)
+        assertThat(store.state.translationInProgress).isFalse()
+        assertThat(store.state.translation).isNull()
+        assertThat(store.state.translationDisplayed).isFalse()
+    }
+
+    private fun translatedPoll(): Translation {
+        val poll = requireNotNull(testStatus.poll)
+        return Responses.translation.copy(
+            language = "en",
+            poll = TranslatedPoll(poll.id, poll.options.map { TranslatedPollOption("Translated ${it.title}") }),
+        )
+    }
+
+    @Test
+    fun refreshFailureKeepsPollAndRetryUpdatesTotalsWithoutLosingSelections() = runTest {
+        val initial = requireNotNull(testStatus.poll)
+        everySuspend { api.getPoll(initial.id) } throws IllegalStateException("offline")
+        store.init()
+        store.accept(StatusStore.Intent.OnPollOptionSelected(0, false))
+        store.accept(StatusStore.Intent.OnRefreshPollClicked)
+        assertThat(labels.single() is StatusStore.Label.ErrorCaught).isTrue()
+        assertThat(store.state.pollInProgress).isFalse()
+        assertThat(store.state.baseStatus.poll).isEqualTo(initial.copy(ownVotes = listOf(0)))
+        val updated = initial.copy(votesCount = initial.votesCount + 1)
+        everySuspend { api.getPoll(initial.id) } returns updated
+        store.accept(StatusStore.Intent.OnRefreshPollClicked)
+        assertThat(store.state.baseStatus.poll).isEqualTo(updated.copy(ownVotes = listOf(0)))
     }
 
     @Test
@@ -416,4 +518,8 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
             extendedInfo = false,
             isOwn = true,
         ).create(autoInit = false)
+
+    private companion object {
+        const val HTTP_UNAUTHORIZED = 401
+    }
 }

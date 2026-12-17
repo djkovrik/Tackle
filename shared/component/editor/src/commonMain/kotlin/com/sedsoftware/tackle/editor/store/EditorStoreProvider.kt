@@ -7,6 +7,7 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.editor.domain.EditorManager
@@ -185,11 +186,12 @@ internal class EditorStoreProvider(
 
                 onIntent<Intent.SendStatus> {
                     if (state().sendingActive || state().statusText.length > state().statusCharactersLimit) return@onIntent
-                    dispatch(Msg.TryToSendStatus)
+                    val submission = state().pendingSubmission?.takeIf { previous -> previous == it.bundle } ?: it.bundle
+                    dispatch(Msg.TryToSendStatus(submission))
                     launch {
-                        if (it.bundle.hasScheduledDate) {
+                        if (submission.hasScheduledDate) {
                             unwrap(
-                                result = withContext(ioContext) { manager.sendScheduledStatus(it.bundle) },
+                                result = withContext(ioContext) { manager.sendScheduledStatus(submission) },
                                 onSuccess = { status: ScheduledStatus ->
                                     dispatch(Msg.StatusSent)
                                     publish(Label.ScheduledStatusSent(status))
@@ -201,7 +203,7 @@ internal class EditorStoreProvider(
                             )
                         } else {
                             unwrap(
-                                result = withContext(ioContext) { manager.sendStatus(it.bundle) },
+                                result = withContext(ioContext) { manager.sendStatus(submission) },
                                 onSuccess = { status: Status ->
                                     dispatch(Msg.StatusSent)
                                     publish(Label.StatusSent(status))
@@ -283,10 +285,12 @@ internal class EditorStoreProvider(
                     )
 
                     is Msg.TryToSendStatus -> copy(
+                        pendingSubmission = msg.submission,
                         sendingActive = true,
                     )
 
                     is Msg.StatusSent -> copy(
+                        pendingSubmission = null,
                         statusText = "",
                         statusTextSelection = (0 to 0),
                         statusCharactersLeft = statusCharactersLimit,
@@ -329,7 +333,7 @@ internal class EditorStoreProvider(
         data class TimeDialogVisibilityChanged(val visible: Boolean) : Msg
         data class ScheduleTimeSelected(val hour: Int, val minute: Int, val formatIn24hr: Boolean) : Msg
         data object ScheduledDateTimeReset : Msg
-        data object TryToSendStatus : Msg
+        data class TryToSendStatus(val submission: NewStatusBundle) : Msg
         data object StatusSent : Msg
         data object StatusSendFailed : Msg
     }

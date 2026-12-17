@@ -48,7 +48,7 @@ class StatusComponentDefault(
                 ioContext = dispatchers.io,
                 status = status,
                 extendedInfo = extendedInfo,
-                isOwn = status.account.id == ownId,
+                isOwn = ownId.isNotBlank() && (status.reblog ?: status).account.id == ownId,
             ).create()
         }
 
@@ -76,6 +76,14 @@ class StatusComponentDefault(
         output(ComponentOutput.SingleStatus.ThreadRequested(status.reblog?.id ?: status.id))
     }
 
+    override fun onHistoryClick() {
+        val row = model.value.status
+        val original = row.reblog ?: row
+        if (original.editedAt != null) {
+            output(ComponentOutput.SingleStatus.HistoryRequested(original.id))
+        }
+    }
+
     override fun onStatusAction(action: StatusAction) {
         when (action) {
             StatusAction.FAVOURITE -> store.accept(StatusStore.Intent.OnFavouriteClicked)
@@ -86,9 +94,19 @@ class StatusComponentDefault(
     }
 
     override fun onMenuActionClick(action: StatusContextAction) {
+        onMenuRequest(false)
         when (action) {
+            StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY -> {
+                output(ComponentOutput.SingleStatus.ReactionsRequested(model.value.status.id, action == StatusContextAction.REBLOGGED_BY))
+            }
             StatusContextAction.TRANSLATE -> store.accept(StatusStore.Intent.OnTranslateClicked)
             StatusContextAction.SHOW_ORIGINAL -> store.accept(StatusStore.Intent.OnShowOriginalClicked)
+            StatusContextAction.EDIT -> {
+                val original = model.value.status
+                if (ownId.isNotBlank() && original.account.id == ownId) {
+                    output(ComponentOutput.SingleStatus.EditRequested(original))
+                }
+            }
             StatusContextAction.DELETE -> store.accept(StatusStore.Intent.OnDeleteClicked)
             StatusContextAction.PIN -> store.accept(StatusStore.Intent.OnPinClicked)
             StatusContextAction.UNPIN -> store.accept(StatusStore.Intent.OnPinClicked)
@@ -105,6 +123,10 @@ class StatusComponentDefault(
 
     override fun onPollSelect(index: Int, multiselect: Boolean) {
         store.accept(StatusStore.Intent.OnPollOptionSelected(index, multiselect))
+    }
+
+    override fun onRefreshPollClick() {
+        store.accept(StatusStore.Intent.OnRefreshPollClicked)
     }
 
     override fun onVoteClick() {

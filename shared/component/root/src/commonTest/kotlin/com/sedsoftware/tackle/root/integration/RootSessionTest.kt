@@ -14,14 +14,22 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.ScheduledStatusParams
 import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.StatusEdit
+import com.sedsoftware.tackle.domain.model.StatusSource
+import com.sedsoftware.tackle.domain.model.StatusUpdate
+import com.sedsoftware.tackle.editor.integration.EditComponentDefault
+import com.sedsoftware.tackle.root.gateway.EditComponentApi
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.main.MainComponent
+import com.sedsoftware.tackle.root.HistoryComponent
+import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
 import com.sedsoftware.tackle.root.gateway.ThreadComponentApi
@@ -167,6 +175,143 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         assertThat(component.childStack.active.instance).isEqualTo(main)
     }
 
+    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    @Test
+    fun editingFromThreadKeepsRejectedDraftAndAppliesSuccessfulResponseToBothParents() = runTest {
+        val main = (component.childStack.active.instance as RootComponent.Child.Main).component
+        val post = ReplyFixtures.status
+        settings.ownId = post.account.id
+        everySuspend { authorized.getStatus(post.id) } returns post
+        everySuspend { authorized.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { authorized.getStatusSource(post.id) } throws TackleException.RemoteServerException(null, 503, null)
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(post.id))
+        val thread = component.childStack.active.instance as RootComponent.Child.Thread
+        repeat(2) { threadOutput(ComponentOutput.SingleStatus.EditRequested(post)) }
+        val edit = (component.childStack.active.instance as RootComponent.Child.Edit).component
+        assertThat(edit.model.value.loadFailed).isEqualTo(true)
+        everySuspend { authorized.getStatusSource(post.id) } returns StatusSource(post.id, "@jo original", "Warning")
+        edit.onRetry()
+        assertThat(edit.model.value.text).isEqualTo("@jo original")
+        assertThat(edit.model.value.spoilerText).isEqualTo("Warning")
+        assertThat(edit.model.value.canSave).isEqualTo(false)
+        edit.onTextChanged("New text")
+        edit.onSpoilerChanged("")
+        edit.onSensitiveChanged(true)
+        val update = StatusUpdate("New text", "", true, emptyList(), language = post.language)
+        everySuspend { authorized.updateStatus(post.id, update) } throws TackleException.RemoteServerException(null, 422, null)
+        edit.onSave()
+        assertThat(edit.model.value.saveFailed).isEqualTo(true)
+        assertThat(edit.model.value.text).isEqualTo("New text")
+        assertThat(edit.model.value.canSave).isEqualTo(true)
+        val saved = post.copy(content = "<p>New text</p>", contentAsPlainText = "New text", sensitive = true)
+        every { main.updateStatus(saved) } returns Unit
+        everySuspend { authorized.updateStatus(post.id, update) } returns saved
+        edit.onSave()
+        assertThat(component.childStack.active.instance).isEqualTo(thread)
+        assertThat(thread.component.items.value.items).isEqualTo(listOf(saved))
+        verify(exactly(1)) { main.updateStatus(saved) }
+        verifySuspend(exactly(2)) { authorized.updateStatus(post.id, update) }
+    }
+
+    @Test
+    fun favouritesKeepRowsOnAppendFailureAndStopAtRepeatedCursor() = runTest {
+        val main = component.childStack.active.instance
+        val first = ReplyFixtures.status.account
+        val second = first.copy(id = "009", acct = "second")
+        everySuspend { authorized.getFavouritedBy("42", null) } returns AccountPage(listOf(first), "007")
+        everySuspend { authorized.getFavouritedBy("42", "007") } throws TackleException.RemoteServerException(null, 503, null)
+        mainOutput(ComponentOutput.SingleStatus.ReactionsRequested("42", reblogs = false))
+        val list = (component.childStack.active.instance as RootComponent.Child.Reactions).component
+        val initial = ReactionsComponent.Model(accounts = listOf(first), loading = false, hasMore = true)
+        assertThat(list.model.value).isEqualTo(initial)
+        list.onLoadMore()
+        assertThat(list.model.value).isEqualTo(initial.copy(failed = true))
+        list.onLoadMore()
+        everySuspend { authorized.getFavouritedBy("42", "007") } returns AccountPage(listOf(first, second), "007")
+        list.onRetry()
+        list.onLoadMore()
+        assertThat(list.model.value).isEqualTo(initial.copy(accounts = listOf(first, second), hasMore = false))
+        verifySuspend(exactly(2)) { authorized.getFavouritedBy("42", "007") }
+        list.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+    }
+
+    @Test
+    fun boostsRetryOpensOnlyListedProfileAndBackKeepsAccounts() = runTest {
+        val account = ReplyFixtures.status.account.copy(note = "<p>Books &amp; music</p>")
+        everySuspend { authorized.getRebloggedBy("42", null) } throws TackleException.RemoteServerException(null, 503, null)
+        mainOutput(ComponentOutput.SingleStatus.ReactionsRequested("42", reblogs = true))
+        val list = component.childStack.active.instance as RootComponent.Child.Reactions
+        assertThat(list.component.model.value).isEqualTo(ReactionsComponent.Model(reblogs = true, loading = false, failed = true))
+        everySuspend { authorized.getRebloggedBy("42", null) } returns AccountPage(listOf(account), null)
+        list.component.onRetry()
+        list.component.onAccountClick("unknown")
+        assertThat(component.childStack.active.instance).isEqualTo(list)
+        everySuspend { authorized.getAccount(account.id) } throws TackleException.RemoteServerException(null, 503, null)
+        repeat(2) { list.component.onAccountClick(account.id) }
+        val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+        assertThat(profile.model.value.failed).isEqualTo(true)
+        everySuspend { authorized.getAccount(account.id) } returns account
+        profile.onRetry()
+        assertThat(profile.model.value.account).isEqualTo(account)
+        assertThat(profile.model.value.bio).isEqualTo("Books & music")
+        profile.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(list)
+        assertThat(list.component.model.value.accounts).isEqualTo(listOf(account))
+        verifySuspend(exactly(2)) { authorized.getRebloggedBy("42", null) }
+        verifySuspend(exactly(2)) { authorized.getAccount(account.id) }
+    }
+
+    @Test
+    fun unauthorizedReactionRequestClearsSession() = runTest {
+        everySuspend { authorized.getFavouritedBy("42", null) } throws TackleException.RemoteServerException(null, 401, null)
+        mainOutput(ComponentOutput.SingleStatus.ReactionsRequested("42", reblogs = false))
+        assertSignedOut()
+        verifySuspend(exactly(1)) { authorized.getFavouritedBy("42", null) }
+    }
+
+    @Test
+    fun historyRetriesSamePostAndDismissesWithoutLosingThread() = runTest {
+        val post = ReplyFixtures.status.copy(id = "42")
+        everySuspend { authorized.getStatus(post.id) } returns post
+        everySuspend { authorized.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { authorized.getStatusHistory(post.id) } throws TackleException.RemoteServerException(null, 503, null)
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(post.id))
+        val thread = component.childStack.active.instance
+        threadOutput(ComponentOutput.SingleStatus.HistoryRequested(post.id))
+        val history = requireNotNull(component.historyDialog.value.child).instance
+        assertThat(history.model.value).isEqualTo(HistoryComponent.Model(loading = false, failed = true))
+
+        // Server chronology survives the local clock moving back at the end of daylight saving time.
+        val original = StatusEdit(LocalDateTime(2026, 10, 25, 2, 55), "02:55", "<p>First</p>", "First")
+        val latest = StatusEdit(LocalDateTime(2026, 10, 25, 2, 5), "02:05", "<p>Last</p>", "Last")
+        everySuspend { authorized.getStatusHistory(post.id) } returns listOf(original, latest)
+        history.onRetry()
+        assertThat(history.model.value).isEqualTo(HistoryComponent.Model(edits = listOf(latest, original), loading = false))
+        verifySuspend(exactly(2)) { authorized.getStatusHistory(post.id) }
+        history.onDismiss()
+        assertThat(component.historyDialog.value.child).isNull()
+        assertThat(component.childStack.active.instance).isEqualTo(thread)
+    }
+
+    @Test
+    fun emptyHistoryIsDistinctFromFailure() = runTest {
+        everySuspend { authorized.getStatusHistory("42") } returns emptyList()
+        mainOutput(ComponentOutput.SingleStatus.HistoryRequested("42"))
+        val history = requireNotNull(component.historyDialog.value.child).instance
+        assertThat(history.model.value).isEqualTo(HistoryComponent.Model(loading = false))
+        history.onRetry()
+        verifySuspend(exactly(1)) { authorized.getStatusHistory("42") }
+    }
+
+    @Test
+    fun unauthorizedHistoryRequestClearsSessionAndClosesHistory() = runTest {
+        everySuspend { authorized.getStatusHistory("42") } throws TackleException.RemoteServerException(null, 401, null)
+        mainOutput(ComponentOutput.SingleStatus.HistoryRequested("42"))
+        assertSignedOut()
+        verifySuspend(exactly(1)) { authorized.getStatusHistory("42") }
+    }
+
     @Test
     fun homeOpensOneQueueAndBackReturnsToMain() {
         val main = component.childStack.active.instance
@@ -271,6 +416,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     private fun assertSignedOut() {
         assertThat(component.childStack.value.items.single().instance).hasClass(RootComponent.Child.Auth::class)
         assertThat(component.alternateTextDialog.value.child).isNull()
+        assertThat(component.historyDialog.value.child).isNull()
         with(settings) {
             assertThat(listOf(token, clientId, clientSecret, ownId, ownUsername, ownAvatar, domainShort, domainNormalized,
                 emojiLastCachedTimestamp).all { it.isEmpty() }).isEqualTo(true)
@@ -282,6 +428,10 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         componentContext = DefaultComponentContext(lifecycle),
         dispatchers = testDispatchers,
         session = SessionManager(settings, oauth),
+        actions = StatusDependencies(authorized) { context, id, output ->
+            val api = EditComponentApi(authorized, settings, mock())
+            EditComponentDefault(context, DefaultStoreFactory(), api, id, testDispatchers, output)
+        },
         authComponent = { _, output -> authOutput = output; mock<AuthComponent>() },
         mainComponent = { _, output -> mainOutput = output; mock<MainComponent>() },
         editorComponent = { _, reply, output ->

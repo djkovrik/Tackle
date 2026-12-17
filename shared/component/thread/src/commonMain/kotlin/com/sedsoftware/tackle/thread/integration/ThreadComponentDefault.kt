@@ -18,6 +18,7 @@ import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.integration.StatusComponentDefault
+import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.thread.ThreadComponent
 import com.sedsoftware.tackle.thread.ThreadComponent.Model
 import com.sedsoftware.tackle.thread.ThreadGateway
@@ -45,6 +46,7 @@ class ThreadComponentDefault(
     private val manager = ThreadManager(gateway)
     private val scope = CoroutineScope(dispatchers.main)
     private val navigation = ItemsNavigation<Status>()
+    private val editsDuringLoad = mutableMapOf<String, Status>()
     private val state = MutableValue(Model(statusId, loading = true))
     override val model: Value<Model> = state
     override val items: LazyChildItems<Status, StatusComponent> =
@@ -70,6 +72,8 @@ class ThreadComponentDefault(
         state.value = Model(statusId, loading = true)
         scope.launch {
             val result = withContext(dispatchers.io) { manager.load(statusId) }
+            val edits = editsDuringLoad.values.toList()
+            editsDuringLoad.clear()
             val rows = result.getOrElse { error ->
                 if (error is CancellationException) throw error
                 val remote = error as? TackleException.RemoteServerException
@@ -78,7 +82,7 @@ class ThreadComponentDefault(
                 if (remote?.action == TackleException.Action.LOGOUT) output(ComponentOutput.Common.ErrorCaught(error))
                 return@launch
             }
-            navigation.setItems { rows }
+            navigation.setItems { edits.fold(rows) { current, edit -> current.withUpdatedStatus(edit) } }
             state.value = Model(statusId, focusIndex = rows.indexOfFirst { it.id == statusId }.coerceAtLeast(0))
         }
     }
@@ -112,6 +116,11 @@ class ThreadComponentDefault(
             navigation.setItems { rows.toMutableList().apply { add(parent + 1, reply) } }
         }
         return true
+    }
+
+    override fun updateStatus(status: Status) {
+        if (state.value.loading) editsDuringLoad[status.id] = status
+        navigation.setItems { items.value.items.withUpdatedStatus(status) }
     }
 
     override fun removeStatus(statusId: String) {

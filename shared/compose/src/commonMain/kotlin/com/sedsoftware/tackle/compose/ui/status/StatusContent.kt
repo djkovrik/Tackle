@@ -56,6 +56,7 @@ internal fun StatusContent(
             onClick = component::onStatusClick,
         ),
         showExtendedInfo = model.extendedInfo,
+        onHistoryClick = component::onHistoryClick,
         onFavouriteClick = { component.onStatusAction(StatusAction.FAVOURITE) },
         onReblogClick = { component.onStatusAction(StatusAction.REBLOG) },
         onMenuRequest = { component.onMenuRequest(it) },
@@ -78,9 +79,11 @@ internal fun StatusContent(
         model.status.poll?.let { statusPoll: Poll ->
             StatusPoll(
                 poll = statusPoll,
-                translation = model.translation,
+                translation = model.translation.takeIf { model.translationDisplayed },
                 onSelect = component::onPollSelect,
                 onVote = component::onVoteClick,
+                onRefresh = component::onRefreshPollClick,
+                inProgress = model.pollInProgress,
             )
         }
 

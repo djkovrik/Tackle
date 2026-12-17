@@ -99,6 +99,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
             componentContext = DefaultComponentContext(lifecycle),
             storeFactory = DefaultStoreFactory(),
             authorizedApi = authorizedApi,
+            database = mock(),
             settings = settings,
             platformTools = platformTools,
             dispatchers = testDispatchers,

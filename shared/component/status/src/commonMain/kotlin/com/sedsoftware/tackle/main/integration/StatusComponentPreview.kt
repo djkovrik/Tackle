@@ -23,6 +23,7 @@ class StatusComponentPreview(
     val translationInProgress: Boolean = false,
     val translationDisplayed: Boolean = false,
     val hideSensitiveContent: Boolean = false,
+    val pollInProgress: Boolean = false,
 ) : StatusComponent {
 
     override val model: Value<Model> =
@@ -39,6 +40,7 @@ class StatusComponentPreview(
                 translationInProgress = translationInProgress,
                 translationDisplayed = translationDisplayed,
                 hideSensitiveContent = hideSensitiveContent,
+                pollInProgress = pollInProgress,
             )
         )
 
@@ -47,8 +49,10 @@ class StatusComponentPreview(
     override fun onMenuRequest(visible: Boolean) = Unit
     override fun onPollSelect(index: Int, multiselect: Boolean) = Unit
     override fun onVoteClick() = Unit
+    override fun onRefreshPollClick() = Unit
     override fun onUrlClick(url: String) = Unit
     override fun onStatusClick() = Unit
+    override fun onHistoryClick() = Unit
     override fun onHashTagClick(hashTag: String) = Unit
     override fun onMentionClick(mention: String) = Unit
     override fun onAlternateTextRequest(text: String) = Unit

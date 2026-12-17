@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.network.internal
 
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -12,7 +13,10 @@ import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.StatusEdit
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.StatusSource
+import com.sedsoftware.tackle.domain.model.StatusUpdate
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.network.mapper.AccountMapper
 import com.sedsoftware.tackle.network.mapper.MediaAttachmentMapper
@@ -20,19 +24,23 @@ import com.sedsoftware.tackle.network.mapper.PollMapper
 import com.sedsoftware.tackle.network.mapper.ScheduledStatusMapper
 import com.sedsoftware.tackle.network.mapper.SearchMapper
 import com.sedsoftware.tackle.network.mapper.StatusListMapper
+import com.sedsoftware.tackle.network.mapper.StatusEditMapper
 import com.sedsoftware.tackle.network.mapper.StatusMapper
 import com.sedsoftware.tackle.network.mapper.TranslationMapper
 import com.sedsoftware.tackle.network.request.CreateStatusRequest
 import com.sedsoftware.tackle.network.request.CreateStatusRequestPoll
 import com.sedsoftware.tackle.network.request.PollVoteRequest
 import com.sedsoftware.tackle.network.request.UpdateScheduledStatusRequest
+import com.sedsoftware.tackle.network.request.toRequest
 import com.sedsoftware.tackle.network.response.AccountResponse
 import com.sedsoftware.tackle.network.response.MediaAttachmentResponse
 import com.sedsoftware.tackle.network.response.PollResponse
 import com.sedsoftware.tackle.network.response.ScheduledStatusResponse
 import com.sedsoftware.tackle.network.response.SearchResponse
 import com.sedsoftware.tackle.network.response.StatusContextResponse
+import com.sedsoftware.tackle.network.response.StatusEditResponse
 import com.sedsoftware.tackle.network.response.StatusResponse
+import com.sedsoftware.tackle.network.response.StatusSourceResponse
 import com.sedsoftware.tackle.network.response.TranslationResponse
 import com.sedsoftware.tackle.utils.DateTimeUtils
 import io.ktor.client.plugins.onUpload
@@ -186,7 +194,7 @@ internal class TackleAuthorizedApi(
             responseMapper = StatusMapper::map,
         ) {
             headers {
-                append("Idempotency-Key", "${bundle.hashCode()}")
+                append("Idempotency-Key", bundle.idempotencyKey)
             }
 
             contentType(ContentType.Application.Json)
@@ -226,7 +234,7 @@ internal class TackleAuthorizedApi(
             val convertedDate = scheduledAt.toInstant(TimeZone.currentSystemDefault()).toString()
 
             headers {
-                append("Idempotency-Key", "${bundle.hashCode()}")
+                append("Idempotency-Key", bundle.idempotencyKey)
             }
 
             contentType(ContentType.Application.Json)
@@ -299,6 +307,55 @@ internal class TackleAuthorizedApi(
             url { appendPathSegments(id) }
         }
 
+    override suspend fun getFavouritedBy(id: String, maxId: String?): AccountPage =
+        getReactionAccounts(id, "favourited_by", maxId)
+
+    override suspend fun getRebloggedBy(id: String, maxId: String?): AccountPage =
+        getReactionAccounts(id, "reblogged_by", maxId)
+
+    private suspend fun getReactionAccounts(id: String, action: String, maxId: String?): AccountPage =
+        doRequestWithHeaders<List<AccountResponse>, AccountPage>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { accounts, headers ->
+                AccountPage(items = accounts.map(AccountMapper::map), nextMaxId = headers.nextMaxId())
+            },
+        ) {
+            url {
+                appendPathSegments(id, action)
+                maxId?.let { parameters.append("max_id", it) }
+            }
+        }
+
+    override suspend fun getAccount(id: String): Account =
+        doRequest<AccountResponse, Account>(
+            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = AccountMapper::map,
+        ) {
+            url { appendPathSegments(id) }
+        }
+
+    override suspend fun getPoll(id: String): Poll =
+        doRequest<PollResponse, Poll>(
+            requestUrl = "$instanceUrl/api/v1/polls",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = PollMapper::map,
+        ) {
+            url { appendPathSegments(id) }
+        }
+
+    override suspend fun getTranslationLanguages(): Map<String, List<String>> =
+        doRequest<Map<String, List<String>>, Map<String, List<String>>>(
+            requestUrl = "$instanceUrl/api/v1/instance/translation_languages",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { it },
+        )
+
     override suspend fun getStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
             requestUrl = "$instanceUrl/api/v1/statuses",
@@ -307,6 +364,38 @@ internal class TackleAuthorizedApi(
             responseMapper = StatusMapper::map,
         ) {
             url { appendPathSegments(id) }
+        }
+
+    override suspend fun getStatusSource(id: String): StatusSource =
+        doRequest<StatusSourceResponse, StatusSource>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { StatusSource(it.id, it.text, it.spoilerText) },
+        ) {
+            url { appendPathSegments(id, "source") }
+        }
+
+    override suspend fun updateStatus(id: String, edit: StatusUpdate): Status =
+        doRequest<StatusResponse, Status>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Put,
+            authenticated = true,
+            responseMapper = StatusMapper::map,
+        ) {
+            url { appendPathSegments(id) }
+            contentType(ContentType.Application.Json)
+            setBody(edit.toRequest())
+        }
+
+    override suspend fun getStatusHistory(id: String): List<StatusEdit> =
+        doRequest<List<StatusEditResponse>, List<StatusEdit>>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { edits -> edits.map(StatusEditMapper::map) },
+        ) {
+            url { appendPathSegments(id, "history") }
         }
 
     override suspend fun getStatusContext(id: String): StatusContext =

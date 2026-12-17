@@ -1,0 +1,33 @@
+[
+  {
+    "created_at": "2026-12-01T10:00:00.000Z",
+    "content": "<p>First</p>",
+    "spoiler_text": "Weather",
+    "sensitive": false,
+    "media_attachments": [],
+    "emojis": []
+  },
+  {
+    "created_at": "2026-12-01T11:00:00.000Z",
+    "content": "<p>Second</p>",
+    "spoiler_text": "",
+    "sensitive": true,
+    "poll": null,
+    "media_attachments": [{"id": "101", "type": "image", "description": "Rain"}],
+    "emojis": []
+  },
+  {
+    "created_at": "2026-12-01T12:00:00.000Z",
+    "content": "<p>Current :sun:</p>",
+    "spoiler_text": "",
+    "sensitive": false,
+    "poll": {"options": [{"title": "Yes"}, {"title": "No"}]},
+    "media_attachments": [],
+    "emojis": [{
+      "shortcode": "sun",
+      "url": "https://example.org/sun.gif",
+      "static_url": "https://example.org/sun.png",
+      "visible_in_picker": true
+    }]
+  }
+]

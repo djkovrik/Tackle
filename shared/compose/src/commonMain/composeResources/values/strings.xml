@@ -169,9 +169,32 @@
     <string name="status_content_description_back">Close screen</string>
     <string name="status_content_description_download">Download attachment</string>
     <string name="status_content_downloaded">Download completed</string>
+    <string name="reactions_favourites">Favourited by</string>
+    <string name="reactions_boosts">Boosted by</string>
+    <string name="reactions_empty">No accounts to show</string>
+    <string name="reactions_load_more">Load more</string>
+    <string name="reactions_error">Couldn’t load accounts</string>
+    <string name="reactions_profile_error">Couldn’t load this profile</string>
+    <string name="reactions_posts">Posts</string>
+    <string name="reactions_followers">Followers</string>
+    <string name="reactions_following">Following</string>
+    <string name="status_poll_refresh">Refresh poll</string>
+    <string name="status_poll_updating">Updating…</string>
+
     <!-- Status context menu -->
     <string name="status_menu_translate">Translate</string>
     <string name="status_menu_show_original">Show original</string>
+    <string name="status_menu_edit">Edit</string>
+    <string name="edit_title">Edit post</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_body">Post text</string>
+    <string name="edit_sensitive">Mark as sensitive</string>
+    <string name="edit_poll_locked">This poll has closed or is about to close. You can copy your text, but saving would change the deadline.</string>
+    <string name="edit_load_failed">Could not load the original post.</string>
+    <string name="edit_save_failed">Changes could not be saved. Your edits are still here. Try saving again.</string>
+    <string name="edit_attachments">Attachments will stay unchanged</string>
+    <string name="edit_poll">Poll options will stay unchanged</string>
+    <string name="edit_saving">Saving…</string>
     <string name="status_menu_delete">Delete</string>
     <string name="status_menu_pin">Pin</string>
     <string name="status_menu_unpin">Unpin</string>
@@ -185,4 +208,12 @@
     <!-- Publications component -->
     <string name="publications_tab_local">Local</string>
     <string name="publications_tab_global">Global</string>
+    <string name="history_link">Edits</string>
+    <string name="history_title">Edit history</string>
+    <string name="history_latest">Current</string>
+    <string name="history_original">Original</string>
+    <string name="history_error">Could not load edit history.</string>
+    <string name="history_sensitive">Sensitive content</string>
+    <string name="history_close">Close</string>
+    <string name="history_empty">No versions available.</string>
 </resources>

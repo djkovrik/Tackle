@@ -102,6 +102,8 @@ internal object StatusPreviewStubs {
         ),
         content = "This is some test status content.\nThis is some test status content.\nThis is some test status content.",
         contentAsPlainText = "This is some test status content.\nThis is some test status content.\nThis is some test status content.",
+        editedAt = null,
+        editedAtShort = null,
         editedAtPretty = null,
     )
 

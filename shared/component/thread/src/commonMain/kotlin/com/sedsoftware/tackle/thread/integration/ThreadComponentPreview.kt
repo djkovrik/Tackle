@@ -20,6 +20,7 @@ class ThreadComponentPreview(
     override val items = StatusListComponentPreview(statuses, extendedStatusId = id).items
     override fun showReply(reply: Status) = false
     override fun removeStatus(statusId: String) = Unit
+    override fun updateStatus(status: Status) = Unit
     override fun onBack() = back()
     override fun onRetry() = Unit
 }

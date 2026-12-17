@@ -18,6 +18,7 @@ interface ThreadComponent {
     val items: LazyChildItems<Status, StatusComponent>
     fun showReply(reply: Status): Boolean
     fun removeStatus(statusId: String)
+    fun updateStatus(status: Status)
     fun onBack()
     fun onRetry()
 

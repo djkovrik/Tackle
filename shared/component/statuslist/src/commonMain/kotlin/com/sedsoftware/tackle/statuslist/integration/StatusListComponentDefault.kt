@@ -109,6 +109,10 @@ class StatusListComponentDefault(
         store.accept(StatusListStore.Intent.OnLoadMoreRequested)
     }
 
+    override fun updateStatus(status: Status) {
+        store.accept(StatusListStore.Intent.StatusUpdated(status))
+    }
+
     override fun removeStatus(statusId: String) {
         store.accept(StatusListStore.Intent.StatusDeleted(statusId))
     }

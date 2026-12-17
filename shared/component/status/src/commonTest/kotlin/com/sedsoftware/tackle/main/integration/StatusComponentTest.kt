@@ -33,11 +33,12 @@ import kotlinx.coroutines.test.runTest
 
 class StatusComponentTest : ComponentTest<StatusComponent>() {
 
-    private val testStatus: Status = Responses.status
+    private val testStatus: Status = Responses.status.copy(language = "ru")
 
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any()) } returns Responses.translation
+        everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
         everySuspend { vote(any(), any()) } returns Responses.poll
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns testStatus.copy(favourited = false)
@@ -71,9 +72,73 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun reactionListsAndPollRefreshUseTheOriginalPost() = runTest {
+        val boost = createRow(testStatus.copy(id = "boost", reblog = testStatus, poll = null))
+        listOf(StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY).forEach { action ->
+            boost.onMenuRequest(true)
+            assertThat(action in boost.model.value.menuActions).isTrue()
+            boost.onMenuActionClick(action)
+            assertThat(boost.model.value.menuVisible).isFalse()
+        }
+        assertThat(componentOutput.toList()).isEqualTo(
+            listOf(
+                ComponentOutput.SingleStatus.ReactionsRequested(testStatus.id, false),
+                ComponentOutput.SingleStatus.ReactionsRequested(testStatus.id, true),
+            )
+        )
+        val updated = requireNotNull(testStatus.poll).copy(expired = true)
+        everySuspend { api.getPoll(updated.id) } returns updated
+        boost.onRefreshPollClick()
+        assertThat(boost.model.value.status.poll).isEqualTo(updated)
+    }
+
+    @Test
+    fun authorCanEditOriginalThroughAnotherAccountsBoost() {
+        val boost = createRow(testStatus.copy(id = "boost", account = testStatus.account.copy(id = "other"), reblog = testStatus))
+        listOf(component, boost).forEach { row ->
+            row.onMenuRequest(true)
+            assertThat(StatusContextAction.EDIT in row.model.value.menuActions).isTrue()
+            row.onMenuActionClick(StatusContextAction.EDIT)
+            assertThat(row.model.value.menuVisible).isFalse()
+        }
+        assertThat(componentOutput).isEqualTo(List(2) { ComponentOutput.SingleStatus.EditRequested(testStatus) })
+    }
+
+    @Test
+    fun readerCannotEditAnotherAuthorsPostEvenAfterBoostingIt() {
+        val other = testStatus.copy(account = testStatus.account.copy(id = "other"))
+        listOf(createRow(other), createRow(testStatus.copy(id = "boost", reblog = other))).forEach { row ->
+            row.onMenuRequest(true)
+            assertThat(StatusContextAction.EDIT in row.model.value.menuActions).isFalse()
+            row.onMenuActionClick(StatusContextAction.EDIT)
+        }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
     fun statusClickRequestsItsThread() {
         component.onStatusClick()
         assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ThreadRequested(testStatus.id))
+    }
+
+    @Test
+    fun readerCanRequestHistoryOfAnotherAuthorsEditedPost() {
+        val edited = testStatus.copy(account = testStatus.account.copy(id = "other"), editedAt = testStatus.createdAt)
+        createRow(edited).onHistoryClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.HistoryRequested(edited.id))
+    }
+
+    @Test
+    fun boostRequestsHistoryOfEditedOriginal() {
+        val original = testStatus.copy(editedAt = testStatus.createdAt)
+        createRow(testStatus.copy(id = "boost", editedAt = null, reblog = original)).onHistoryClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.HistoryRequested(original.id))
+    }
+
+    @Test
+    fun uneditedPostDoesNotRequestHistory() {
+        createRow(testStatus.copy(editedAt = null)).onHistoryClick()
+        assertThat(componentOutput.isEmpty()).isTrue()
     }
 
     @Test
@@ -102,7 +167,9 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         val output = componentOutput.firstOrNull { it is ComponentOutput.SingleStatus.Deleted } as ComponentOutput.SingleStatus.Deleted
         assertThat(output.statusId).isEqualTo(testStatus.id)
         // when
+        component.onMenuRequest(true)
         component.onMenuActionClick(StatusContextAction.PIN)
+        assertThat(activeModel.menuVisible).isFalse()
         // then
         assertThat(activeModel.status.pinned).isTrue()
         verifySuspend(exactly(1)) { api.pin(testStatus.id) }

@@ -487,6 +487,22 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     }
 
     @Test
+    fun retryReusesTheFailedSubmissionUntilThePayloadChanges() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        everySuspend { api.sendStatus(any()) } throws IllegalStateException("Lost response")
+        val first = NewStatusBundle.Builder().status("Hello").build()
+        store.accept(EditorStore.Intent.SendStatus(first))
+        val retry = NewStatusBundle.Builder().status("Hello").build()
+        store.accept(EditorStore.Intent.SendStatus(retry))
+        assertThat(store.state.pendingSubmission?.idempotencyKey).isEqualTo(first.idempotencyKey)
+        val changed = retry.copy(spoilerText = "New warning")
+        store.accept(EditorStore.Intent.SendStatus(changed))
+        assertThat(store.state.pendingSubmission?.idempotencyKey).isEqualTo(changed.idempotencyKey)
+        assertThat(first.idempotencyKey == changed.idempotencyKey).isFalse()
+    }
+
+    @Test
     fun repeatedSendAfterSuccessDoesNotSubmitAnotherPost() = runTest {
         val bundle = NewStatusBundle.Builder().status("Reply").inReplyToId("042").build()
         store.init()

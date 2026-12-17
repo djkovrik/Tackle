@@ -5,6 +5,7 @@ import assertk.assertions.contains
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.Responses
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.StatusContextAction
@@ -24,6 +25,7 @@ class StatusManagerTest {
     private val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any()) } returns Responses.translation
+        everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
         everySuspend { vote(any(), any()) } returns Responses.poll
         everySuspend { favourite(any()) } returns Responses.status.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns Responses.status.copy(favourited = false)
@@ -59,9 +61,29 @@ class StatusManagerTest {
         val testStatusId = "123"
         val testLang = "en"
         // when
-        manager.translate(testStatusId)
+        manager.translate(Responses.status.copy(id = testStatusId, language = "ru")).getOrThrow()
         // then
         verifySuspend { api.translate(testStatusId, testLang) }
+    }
+
+    @Test
+    fun translationRequiresPublicOrUnlistedStatusAndSupportedPair() = runTest {
+        val original = Responses.status.copy(language = "ru")
+        val unsupported = listOf(
+            original.copy(language = ""),
+            original.copy(language = "en"),
+            original.copy(language = "fr"),
+            original.copy(visibility = StatusVisibility.PRIVATE),
+            original.copy(visibility = StatusVisibility.DIRECT),
+        )
+        unsupported.forEach { post ->
+            val actions = manager.buildContextActions(post, false, false).getOrThrow()
+            assertThat(StatusContextAction.TRANSLATE in actions).isFalse()
+            assertThat(manager.translate(post).isFailure).isTrue()
+        }
+        verifySuspend(exactly(0)) { api.translate(any(), any()) }
+        val unlisted = original.copy(visibility = StatusVisibility.UNLISTED)
+        assertThat(manager.buildContextActions(unlisted, false, false).getOrThrow()).contains(StatusContextAction.TRANSLATE)
     }
 
     @Test

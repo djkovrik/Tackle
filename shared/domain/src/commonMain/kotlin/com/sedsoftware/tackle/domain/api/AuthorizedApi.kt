@@ -2,6 +2,7 @@
 package com.sedsoftware.tackle.domain.api
 
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -12,7 +13,10 @@ import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.StatusEdit
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.StatusSource
+import com.sedsoftware.tackle.domain.model.StatusUpdate
 import com.sedsoftware.tackle.domain.model.Translation
 
 interface AuthorizedApi {
@@ -25,6 +29,33 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/accounts/#verify_credentials">Verify account credentials</a>
      */
     suspend fun verifyCredentials(): Account
+
+    /**
+     * Accounts that favourited a visible status. Private statuses require read:statuses.
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#favourited_by">View favourites</a>
+     */
+    suspend fun getFavouritedBy(id: String, maxId: String? = null): AccountPage
+
+    /**
+     * Accounts that boosted a visible status. Private statuses require read:statuses.
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#reblogged_by">View boosts</a>
+     */
+    suspend fun getRebloggedBy(id: String, maxId: String? = null): AccountPage
+
+    /** @see <a href="https://docs.joinmastodon.org/methods/accounts/#get">Get account by local ID</a> */
+    suspend fun getAccount(id: String): Account
+
+    /**
+     * Refresh poll results, including the signed-in user's votes. Private statuses require read:statuses.
+     * @see <a href="https://docs.joinmastodon.org/methods/polls/#get">View a poll</a>
+     */
+    suspend fun getPoll(id: String): Poll
+
+    /**
+     * Supported translation targets by source language, available since Mastodon 4.2.
+     * @see <a href="https://docs.joinmastodon.org/methods/instance/#translation_languages">Translation languages</a>
+     */
+    suspend fun getTranslationLanguages(): Map<String, List<String>>
 
     /**
      * Creates a media attachment to be used with a new status.
@@ -137,6 +168,24 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/statuses/#context">Get parent and child statuses</a>
      */
     suspend fun getStatusContext(id: String): StatusContext
+
+    /**
+     * Returns all known revisions in server order, including the original and current versions.
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#history">View edit history of a status</a>
+     */
+    suspend fun getStatusHistory(id: String): List<StatusEdit>
+
+    /**
+     * Fetch the author's unformatted text and content warning (Mastodon 3.5+, read:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#source">View status source</a>
+     */
+    suspend fun getStatusSource(id: String): StatusSource
+
+    /**
+     * Replace editable fields of an existing status (Mastodon 3.5+, write:statuses).
+     * @see <a href="https://docs.joinmastodon.org/methods/statuses/#edit">Edit a status</a>
+     */
+    suspend fun updateStatus(id: String, edit: StatusUpdate): Status
 
     /**
      * Delete one of your own statuses. The caller does not need the deleted status body.

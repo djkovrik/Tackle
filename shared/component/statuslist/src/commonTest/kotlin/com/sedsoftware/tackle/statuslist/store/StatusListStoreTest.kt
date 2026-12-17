@@ -23,6 +23,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -40,9 +41,13 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         everySuspend { homeTimeline(firstPage) } returns StatusPage(items, nextPage.maxId)
     }
 
+    private var pending: CompletableDeferred<StatusPage>? = null
     private val manager: StatusListManager = StatusListManager(
         timeline = timeline,
-        api = api,
+        api = object : StatusComponentGateways.Api by api {
+            override suspend fun homeTimeline(pagination: ParamsPagination): StatusPage =
+                pending?.await() ?: api.homeTimeline(pagination)
+        },
     )
 
     @BeforeTest
@@ -89,6 +94,45 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         assertThat(store.state.emptyPlaceholderVisible).isTrue()
     }
 
+
+    @Test
+    fun delayedRefreshKeepsLatestEditOnlyUntilRequestCompletes() = runTest {
+        store.init()
+        val original = items.first()
+        val boost = original.copy(id = "boost", reblog = original)
+        val edited = original.copy(content = "edited")
+        val delayed = CompletableDeferred<StatusPage>()
+        pending = delayed
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        store.accept(StatusListStore.Intent.StatusUpdated(original.copy(content = "draft")))
+        store.accept(StatusListStore.Intent.StatusUpdated(edited))
+        delayed.complete(StatusPage(listOf(original, boost), "next"))
+        assertThat(store.state.items).isEqualTo(listOf(edited, boost.copy(reblog = edited)))
+        assertThat(store.state.nextMaxId).isEqualTo("next")
+
+        pending = null
+        val otherEdit = original.copy(content = "edited elsewhere")
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(listOf(otherEdit), null)
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        assertThat(store.state.items).isEqualTo(listOf(otherEdit))
+    }
+
+    @Test
+    fun delayedAppendAppliesEditToNewlyLoadedBoost() = runTest {
+        store.init()
+        val original = items.first()
+        val boost = original.copy(id = "boost", reblog = original)
+        val edited = original.copy(content = "edited")
+        val delayed = CompletableDeferred<StatusPage>()
+        pending = delayed
+        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+        store.accept(StatusListStore.Intent.StatusUpdated(edited))
+        delayed.complete(StatusPage(listOf(original, boost), null))
+        assertThat(store.state.items.first()).isEqualTo(edited)
+        assertThat(store.state.items.last()).isEqualTo(boost.copy(reblog = edited))
+        assertThat(store.state.items.size).isEqualTo(items.size + 1)
+        assertThat(store.state.hasMoreItems).isFalse()
+    }
 
     @Test
     fun `OnPullToRefreshCalled should refresh items list`() = runTest {

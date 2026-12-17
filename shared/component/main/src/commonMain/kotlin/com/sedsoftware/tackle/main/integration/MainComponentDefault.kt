@@ -10,6 +10,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
@@ -30,6 +31,7 @@ import com.sedsoftware.tackle.profile.ProfileTabComponent
 import com.sedsoftware.tackle.profile.integration.ProfileTabComponentDefault
 import com.sedsoftware.tackle.publications.PublicationsTabComponent
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentDefault
+import com.sedsoftware.tackle.statuslist.StatusListComponent
 import kotlinx.serialization.Serializable
 
 class MainComponentDefault internal constructor(
@@ -46,6 +48,7 @@ class MainComponentDefault internal constructor(
         componentContext: ComponentContext,
         storeFactory: StoreFactory,
         authorizedApi: AuthorizedApi,
+        database: TackleDatabase,
         settings: TackleSettings,
         platformTools: TacklePlatformTools,
         dispatchers: TackleDispatchers,
@@ -57,7 +60,7 @@ class MainComponentDefault internal constructor(
             HomeTabComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi),
+                api = StatusComponentApi(authorizedApi, database),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -75,7 +78,7 @@ class MainComponentDefault internal constructor(
             PublicationsTabComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi),
+                api = StatusComponentApi(authorizedApi, database),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -122,20 +125,28 @@ class MainComponentDefault internal constructor(
     }
 
     override fun removeStatus(statusId: String) {
+        forEachTimeline { it.removeStatus(statusId) }
+    }
+
+    override fun updateStatus(status: Status) {
+        forEachTimeline { it.updateStatus(status) }
+    }
+
+    private fun forEachTimeline(action: (StatusListComponent) -> Unit) {
         stack.value.items.forEach { entry ->
             when (val tab = entry.instance) {
-                is Child.HomeTab -> tab.component.homeTimeline.removeStatus(statusId)
-                is Child.PublicationsTab -> tab.component.removeStatus(statusId)
+                is Child.HomeTab -> action(tab.component.homeTimeline)
+                is Child.PublicationsTab -> tab.component.forEachTimeline(action)
                 else -> Unit
             }
         }
     }
 
-    private fun PublicationsTabComponent.removeStatus(statusId: String) {
+    private fun PublicationsTabComponent.forEachTimeline(action: (StatusListComponent) -> Unit) {
         childStack.value.items.forEach {
             when (val timeline = it.instance) {
-                is PublicationsTabComponent.Child.LocalTimeline -> timeline.component.removeStatus(statusId)
-                is PublicationsTabComponent.Child.RemoteTimeline -> timeline.component.removeStatus(statusId)
+                is PublicationsTabComponent.Child.LocalTimeline -> action(timeline.component)
+                is PublicationsTabComponent.Child.RemoteTimeline -> action(timeline.component)
             }
         }
     }

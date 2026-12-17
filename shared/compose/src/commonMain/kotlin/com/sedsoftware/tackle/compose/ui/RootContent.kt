@@ -37,6 +37,9 @@ import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnima
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
 import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextContent
 import com.sedsoftware.tackle.compose.ui.auth.AuthContent
+import com.sedsoftware.tackle.compose.ui.editor.EditContent
+import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
+import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.compose.ui.editor.EditorContent
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
@@ -47,6 +50,7 @@ import com.sedsoftware.tackle.compose.widget.TackleSnackbar
 import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
 import com.sedsoftware.tackle.compose.ui.thread.ThreadContent
 import com.sedsoftware.tackle.root.RootComponent
+import com.sedsoftware.tackle.compose.ui.history.HistoryContent
 import com.sedsoftware.tackle.root.RootComponent.Child
 
 @Composable
@@ -90,6 +94,9 @@ fun RootContent(
                             when (val child = it.instance) {
                                 is Child.Auth -> AuthContent(child.component)
                                 is Child.Main -> MainContent(child.component)
+                                is Child.Edit -> EditContent(child.component)
+                                is Child.Reactions -> ReactionsContent(child.component)
+                                is Child.AccountProfile -> AccountProfileContent(child.component)
                                 is Child.Editor -> EditorContent(child.component)
                                 is Child.Scheduled -> ScheduledContent(child.component)
                                 is Child.ViewImage -> ImageViewerContent(child.component)
@@ -113,6 +120,17 @@ fun RootContent(
                     message = snackbarData.visuals.message,
                 )
             }
+        }
+    }
+
+    val historyDialog by component.historyDialog.subscribeAsState()
+    historyDialog.child?.instance?.let { history ->
+        ModalBottomSheet(
+            containerColor = MaterialTheme.colorScheme.background,
+            onDismissRequest = history::onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            HistoryContent(history)
         }
     }
 

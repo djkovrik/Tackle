@@ -14,5 +14,6 @@ class MainComponentPreview(child: MainComponent.Child) : MainComponent {
 
     override fun onTabClick(tab: MainScreenTab) = Unit
     override fun removeStatus(statusId: String) = Unit
+    override fun updateStatus(status: Status) = Unit
     override fun showCreatedStatus(status: Status) = Unit
 }
