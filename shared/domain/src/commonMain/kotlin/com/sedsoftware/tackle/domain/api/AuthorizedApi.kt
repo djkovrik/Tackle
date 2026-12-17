@@ -22,6 +22,7 @@ import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.StatusSource
 import com.sedsoftware.tackle.domain.model.StatusUpdate
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
@@ -35,6 +36,11 @@ interface AuthorizedApi {
      * @see <a href="https://docs.joinmastodon.org/methods/accounts/#verify_credentials">Verify account credentials</a>
      */
     suspend fun verifyCredentials(): Account
+
+    /**
+     * [User preferences](https://docs.joinmastodon.org/methods/preferences/#get) require read:accounts since Mastodon 2.8.
+     */
+    suspend fun getPreferences(): UserPreferences
 
     /**
      * Read manual follow approval via [profile](https://docs.joinmastodon.org/methods/profile/#get-current-user-profile)

@@ -1,0 +1,9 @@
+{
+  "posting:default:visibility": "unlisted",
+  "posting:default:language": "ru",
+  "posting:default:sensitive": true,
+  "posting:default:quote_policy": "followers",
+  "reading:expand:media": "hide_all",
+  "reading:expand:spoilers": true,
+  "reading:autoplay:gifs": false
+}
