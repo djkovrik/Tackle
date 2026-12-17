@@ -321,6 +321,8 @@ class RootComponentDefault internal constructor(
                     componentContext = componentContext,
                     dispatchers = dispatchers,
                     address = config.address,
+                    ownId = actions.ownId(),
+                    relationships = RelationshipManager(actions.api),
                     load = {
                         if (config.address.isEmpty()) actions.api.getAccount(config.id)
                         else ProfileManager(actions.api).resolve(config.address)

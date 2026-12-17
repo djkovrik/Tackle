@@ -21,6 +21,7 @@ import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.home.integration.HomeTabComponentDefault
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.MainComponent.Child
+import com.sedsoftware.tackle.main.gateway.NotificationsComponentApi
 import com.sedsoftware.tackle.main.gateway.ProfileComponentApi
 import com.sedsoftware.tackle.main.gateway.StatusComponentApi
 import com.sedsoftware.tackle.main.gateway.StatusComponentSettings
@@ -88,6 +89,8 @@ class MainComponentDefault internal constructor(
         },
         notificationsTabComponent = { childContext, componentOutput ->
             NotificationsTabComponentDefault(
+                api = NotificationsComponentApi(authorizedApi),
+                dispatchers = dispatchers,
                 componentContext = childContext,
                 storeFactory = storeFactory,
                 output = componentOutput,

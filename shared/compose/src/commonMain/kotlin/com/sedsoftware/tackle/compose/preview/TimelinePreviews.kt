@@ -18,6 +18,7 @@ import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.integration.MainComponentPreview
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.MainScreenTab
+import com.sedsoftware.tackle.notifications.NotificationsTabComponent
 import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponentPreview
 import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 import com.sedsoftware.tackle.profile.integration.ProfileTabComponentPreview
@@ -64,6 +65,26 @@ private fun PreviewExploreTab() = MainTabPreview(MainComponent.Child.ExploreTab(
 @Preview
 @Composable
 private fun PreviewNotificationsTab() = MainTabPreview(MainComponent.Child.NotificationsTab(NotificationsTabComponentPreview()))
+
+@Preview
+@Composable
+private fun PreviewFollowRequests() {
+    val model = NotificationsTabComponent.Model(items = readers, hasMore = true)
+    MainTabPreview(MainComponent.Child.NotificationsTab(NotificationsTabComponentPreview(model)))
+}
+
+@Preview
+@Composable
+private fun PreviewFollowRequestNotifications() {
+    val model = NotificationsTabComponent.Model(
+        items = readers,
+        notifications = true,
+        outcomes = mapOf(readers.first().id to true, readers[1].id to false),
+        unverified = setOf(readers.last().id),
+        failed = true,
+    )
+    MainTabPreview(MainComponent.Child.NotificationsTab(NotificationsTabComponentPreview(model)))
+}
 
 @Preview
 @Composable

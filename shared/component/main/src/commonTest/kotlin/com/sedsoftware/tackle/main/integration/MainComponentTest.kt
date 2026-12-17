@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -98,11 +99,18 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @Test
     fun `click to NOTIFICATIONS tab should switch to TabNotifications`() {
-        // given
-        // when
+        everySuspend { authorizedApi.getFollowRequests(null) } returns AccountPage(emptyList(), "next")
+        everySuspend { authorizedApi.getFollowRequests("next") } returns AccountPage(emptyList(), null)
+        everySuspend { authorizedApi.getFollowRequestNotifications(null) } returns AccountPage(emptyList(), null)
         component.onTabClick(MainScreenTab.NOTIFICATIONS)
-        // then
-        assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.NotificationsTab::class)
+        val tab = (component.childStack.active.instance as MainComponent.Child.NotificationsTab).component
+        assertThat(tab.model.value.hasMore).isEqualTo(true)
+        tab.onLoadMore()
+        assertThat(tab.model.value.hasMore).isEqualTo(false)
+        tab.onSourceClick(true)
+        assertThat(tab.model.value.notifications).isEqualTo(true)
+        verifySuspend(exactly(1)) { authorizedApi.getFollowRequestNotifications(null) }
+        assertThat(componentOutput.size).isEqualTo(0)
     }
 
     @Test
