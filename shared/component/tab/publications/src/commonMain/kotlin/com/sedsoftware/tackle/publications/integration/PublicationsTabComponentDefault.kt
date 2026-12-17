@@ -32,12 +32,16 @@ class PublicationsTabComponentDefault(
         childStack(
             source = navigation,
             serializer = Config.serializer(),
-            initialConfiguration = Config.LocalTimeline,
+            initialConfiguration = Config.AllTimeline,
             handleBackButton = false,
             childFactory = ::createChild,
         )
 
     override val childStack: Value<ChildStack<*, Child>> = stack
+
+    override fun onAllTabClick() {
+        navigation.bringToFront(Config.AllTimeline)
+    }
 
     override fun onLocalTabClick() {
         navigation.bringToFront(Config.LocalTimeline)
@@ -47,41 +51,30 @@ class PublicationsTabComponentDefault(
         navigation.bringToFront(Config.RemoteTimeline)
     }
 
-    private fun createChild(config: Config, componentContext: ComponentContext): Child =
-        when (config) {
-            is Config.LocalTimeline ->
-                Child.LocalTimeline(
-                    StatusListComponentDefault(
-                        componentContext = componentContext,
-                        storeFactory = storeFactory,
-                        api = api,
-                        settings = settings,
-                        tools = tools,
-                        dispatchers = dispatchers,
-                        output = output,
-                        onBackClicked = {},
-                        timeline = Timeline.Public(true),
-                    )
-                )
-
-            is Config.RemoteTimeline ->
-                Child.RemoteTimeline(
-                    StatusListComponentDefault(
-                        componentContext = componentContext,
-                        storeFactory = storeFactory,
-                        api = api,
-                        settings = settings,
-                        tools = tools,
-                        dispatchers = dispatchers,
-                        output = output,
-                        onBackClicked = {},
-                        timeline = Timeline.Public(false),
-                    )
-                )
+    private fun createChild(config: Config, componentContext: ComponentContext): Child {
+        val list = StatusListComponentDefault(
+            componentContext = componentContext,
+            storeFactory = storeFactory,
+            api = api,
+            settings = settings,
+            tools = tools,
+            dispatchers = dispatchers,
+            output = output,
+            onBackClicked = {},
+            timeline = Timeline.Public(local = config == Config.LocalTimeline, remote = config == Config.RemoteTimeline),
+        )
+        return when (config) {
+            Config.AllTimeline -> Child.AllTimeline(list)
+            Config.LocalTimeline -> Child.LocalTimeline(list)
+            Config.RemoteTimeline -> Child.RemoteTimeline(list)
         }
+    }
 
     @Serializable
     private sealed interface Config {
+
+        @Serializable
+        data object AllTimeline : Config
 
         @Serializable
         data object LocalTimeline : Config

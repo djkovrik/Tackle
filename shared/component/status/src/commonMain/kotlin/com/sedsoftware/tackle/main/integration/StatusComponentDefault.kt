@@ -64,6 +64,7 @@ class StatusComponentDefault(
         scope.launch {
             store.labels.collect { label ->
                 when (label) {
+                    is Label.SavedStatusChanged -> output(ComponentOutput.SingleStatus.Updated(label.status))
                     is Label.StatusDeleted -> output(ComponentOutput.SingleStatus.Deleted(label.statusId))
                     is Label.ErrorCaught -> output(ComponentOutput.Common.ErrorCaught(label.exception))
                 }

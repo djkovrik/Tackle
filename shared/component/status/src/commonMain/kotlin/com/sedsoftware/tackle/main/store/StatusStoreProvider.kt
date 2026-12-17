@@ -44,6 +44,19 @@ internal class StatusStoreProvider(
                 dispatch(Action.RefreshContextMenu)
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
+                val pending = mutableSetOf<Intent>()
+                var savedChanged = false
+                var confirmedPoll = (status.reblog ?: status).poll
+
+                // Replacing a row destroys its store. Never send an optimistic toggle or a draft vote to the parent.
+                fun CoroutineExecutorScope<State, Msg, Action, Label>.settle(intent: Intent) {
+                    pending.remove(intent)
+                    if (pending.isEmpty() && savedChanged) {
+                        savedChanged = false
+                        publish(Label.SavedStatusChanged(targetStatus.copy(poll = confirmedPoll)))
+                    }
+                }
+
                 onAction<Action.RefreshContextMenu> {
                     launch {
                         val snapshot = state()
@@ -63,16 +76,21 @@ internal class StatusStoreProvider(
                     }
                 }
 
-                onIntent<Intent.OnDeleteClicked> {
+                onIntent<Intent.OnDeleteClicked> { intent ->
+                    if (!pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         dispatch(Msg.MenuVisibilityChanged(false))
 
                         unwrap(
                             result = withContext(ioContext) { manager.delete(statusId = statusId, deleteMedia = true) },
-                            onSuccess = { publish(Label.StatusDeleted(statusId)) },
+                            onSuccess = {
+                                savedChanged = false
+                                publish(Label.StatusDeleted(statusId))
+                            },
                             onError = { publish(Label.ErrorCaught(it)) },
                         )
+                        settle(intent)
                     }
                 }
 
@@ -107,30 +125,38 @@ internal class StatusStoreProvider(
                     forward(Action.RefreshContextMenu)
                 }
 
-                onIntent<Intent.OnFavouriteClicked> {
+                onIntent<Intent.OnFavouriteClicked> { forward(Action.ChangeSaved.FAVOURITE) }
+                onIntent<Intent.OnBookmarkClicked> { forward(Action.ChangeSaved.BOOKMARK) }
+                onAction<Action.ChangeSaved> { action ->
+                    if (!pending.add(action.intent)) return@onAction
+                    val original = targetStatus
+                    dispatch(Msg.MenuVisibilityChanged(false))
+                    dispatch(action.optimisticChange(original))
                     launch {
-                        val statusId = targetStatus.id
-                        val oldValue = targetStatus.favourited
-                        val newValue = !oldValue
-                        val oldCounter = targetStatus.favouritesCount
-                        val newCounter = if (newValue) oldCounter + 1 else oldCounter - 1
-
-                        dispatch(Msg.MenuVisibilityChanged(false))
-                        dispatch(Msg.StatusFavourited(newValue, newCounter))
-
+                        val result = withContext(ioContext) {
+                            when (action) {
+                                Action.ChangeSaved.FAVOURITE -> manager.favourite(original.id, !original.favourited)
+                                Action.ChangeSaved.BOOKMARK -> manager.bookmark(original.id, !original.bookmarked)
+                            }
+                        }
                         unwrap(
-                            result = withContext(ioContext) { manager.favourite(statusId, newValue) },
-                            onSuccess = { forward(Action.RefreshContextMenu) },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
-                                dispatch(Msg.StatusFavourited(oldValue, oldCounter))
-                                forward(Action.RefreshContextMenu)
+                            result = result,
+                            onSuccess = {
+                                dispatch(action.changeFrom(it))
+                                savedChanged = true
+                            },
+                            onError = {
+                                dispatch(action.changeFrom(original))
+                                publish(Label.ErrorCaught(it))
                             },
                         )
+                        forward(Action.RefreshContextMenu)
+                        settle(action.intent)
                     }
                 }
 
-                onIntent<Intent.OnReblogClicked> {
+                onIntent<Intent.OnReblogClicked> { intent ->
+                    if (!pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.reblogged
@@ -149,31 +175,12 @@ internal class StatusStoreProvider(
                                 forward(Action.RefreshContextMenu)
                             },
                         )
+                        settle(intent)
                     }
                 }
 
-                onIntent<Intent.OnBookmarkClicked> {
-                    launch {
-                        val statusId = targetStatus.id
-                        val oldValue = targetStatus.bookmarked
-                        val newValue = !oldValue
-
-                        dispatch(Msg.MenuVisibilityChanged(false))
-                        dispatch(Msg.StatusBookmarked(newValue))
-
-                        unwrap(
-                            result = withContext(ioContext) { manager.bookmark(statusId, newValue) },
-                            onSuccess = { forward(Action.RefreshContextMenu) },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
-                                dispatch(Msg.StatusBookmarked(oldValue))
-                                forward(Action.RefreshContextMenu)
-                            },
-                        )
-                    }
-                }
-
-                onIntent<Intent.OnPinClicked> {
+                onIntent<Intent.OnPinClicked> { intent ->
+                    if (!pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.pinned
@@ -190,10 +197,12 @@ internal class StatusStoreProvider(
                                 forward(Action.RefreshContextMenu)
                             },
                         )
+                        settle(intent)
                     }
                 }
 
-                onIntent<Intent.OnMuteClicked> {
+                onIntent<Intent.OnMuteClicked> { intent ->
+                    if (!pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.muted
@@ -210,6 +219,7 @@ internal class StatusStoreProvider(
                                 forward(Action.RefreshContextMenu)
                             },
                         )
+                        settle(intent)
                     }
                 }
 
@@ -252,6 +262,8 @@ internal class StatusStoreProvider(
                     if (state().pollInProgress) return@onAction
                     val canVote = !current.voted && !current.expired && current.ownVotes.isNotEmpty()
                     if (action.vote && !canVote) return@onAction
+                    val intent = if (action.vote) Intent.OnVoteClicked else Intent.OnRefreshPollClicked
+                    pending.add(intent)
                     dispatch(Msg.PollStarted)
                     launch {
                         unwrap(
@@ -260,6 +272,7 @@ internal class StatusStoreProvider(
                             },
                             onSuccess = {
                                 val changed = !current.hasSameChoices(it)
+                                confirmedPoll = if (!it.voted && !changed) it.copy(ownVotes = emptyList()) else it
                                 dispatch(Msg.PollUpdated(it, changed))
                                 if (changed) forward(Action.RefreshContextMenu)
                             },
@@ -268,6 +281,7 @@ internal class StatusStoreProvider(
                                 publish(Label.ErrorCaught(it))
                             },
                         )
+                        settle(intent)
                     }
                 }
 
@@ -418,6 +432,24 @@ internal class StatusStoreProvider(
     private sealed interface Action {
         data object RefreshContextMenu : Action
         data class UpdatePoll(val vote: Boolean) : Action
+
+        enum class ChangeSaved(val intent: Intent) : Action {
+            FAVOURITE(Intent.OnFavouriteClicked),
+            BOOKMARK(Intent.OnBookmarkClicked);
+
+            fun optimisticChange(post: Status): Msg = when (this) {
+                FAVOURITE -> {
+                    val count = post.favouritesCount + if (post.favourited) -1 else 1
+                    Msg.StatusFavourited(!post.favourited, count.coerceAtLeast(0))
+                }
+                BOOKMARK -> Msg.StatusBookmarked(!post.bookmarked)
+            }
+
+            fun changeFrom(post: Status): Msg = when (this) {
+                FAVOURITE -> Msg.StatusFavourited(post.favourited, post.favouritesCount)
+                BOOKMARK -> Msg.StatusBookmarked(post.bookmarked)
+            }
+        }
     }
 
     private sealed interface Msg {

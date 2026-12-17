@@ -11,6 +11,7 @@ interface AccountProfileComponent {
     fun onBack()
     fun onRetry()
     fun onMovedClick()
+    fun onListsClick()
     fun onSafetyClick()
     fun onSectionClick(section: ProfileSection)
 
@@ -39,7 +40,9 @@ interface AccountProfileComponent {
         val familiarBusy: Boolean = false,
         val familiarFailed: Boolean = false,
         val canModerate: Boolean = false,
-    )
+    ) {
+        val canOpenLists: Boolean get() = canModerate && !relationshipBusy && !relationshipFailed && relationship != null
+    }
 
     companion object {
         private val languageCode = Regex("[a-zA-Z]{2}")

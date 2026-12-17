@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.publications.model
 
 enum class PublicationsScreenTab(val index: Int) {
-    LOCAL(0),
-    REMOTE(1),
+    ALL(0),
+    LOCAL(1),
+    REMOTE(2),
 }

@@ -137,6 +137,13 @@ class MainComponentDefault internal constructor(
         }
     }
 
+    override fun reloadHomeAfterListChange() {
+        // A gap refresh would retain posts that are now exclusive to a list.
+        stack.value.items.forEach { entry ->
+            (entry.instance as? Child.HomeTab)?.component?.homeTimeline?.refreshAfterSafetyChange()
+        }
+    }
+
     override fun refreshAfterSafetyChange() {
         forEachTimeline { it.refreshAfterSafetyChange() }
     }
@@ -160,12 +167,7 @@ class MainComponentDefault internal constructor(
     }
 
     private fun PublicationsTabComponent.forEachTimeline(action: (StatusListComponent) -> Unit) {
-        childStack.value.items.forEach {
-            when (val timeline = it.instance) {
-                is PublicationsTabComponent.Child.LocalTimeline -> action(timeline.component)
-                is PublicationsTabComponent.Child.RemoteTimeline -> action(timeline.component)
-            }
-        }
+        childStack.value.items.forEach { action(it.instance.component) }
     }
 
     override fun showCreatedStatus(status: Status) {

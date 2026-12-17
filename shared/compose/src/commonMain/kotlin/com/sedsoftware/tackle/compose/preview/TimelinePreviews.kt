@@ -42,6 +42,12 @@ private fun PreviewHomeTimeline() = MainTabPreview(MainComponent.Child.HomeTab(H
 
 @Preview
 @Composable
+private fun PreviewHomePositionRetry() = MainTabPreview(
+    MainComponent.Child.HomeTab(HomeTabComponentPreview(statuses, positionFailed = true))
+)
+
+@Preview
+@Composable
 private fun PreviewStatusBoostedAuthor() = ScreenPreview {
     StatusContent(StatusComponentPreview(status = statuses.first(), rebloggedBy = "Alex Reed"))
 }
@@ -55,6 +61,12 @@ private fun PreviewPublicationsLocal() = MainTabPreview(
 @Preview
 @Composable
 private fun PreviewPublicationsFederated() = MainTabPreview(
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses))
+)
+
+@Preview
+@Composable
+private fun PreviewPublicationsRemote() = MainTabPreview(
     MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses, local = false))
 )
 
@@ -125,6 +137,32 @@ private fun PreviewProfileLogout() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewFavourites() = ScreenPreview {
+    val posts = statuses.map { it.copy(favourited = true) }
+    StatusWrappedListContent(StatusListComponentPreview(posts, timeline = Timeline.Favourites))
+}
+
+@Preview
+@Composable
+private fun PreviewBookmarks() = ScreenPreview {
+    val posts = statuses.map { it.copy(bookmarked = true) }
+    StatusWrappedListContent(StatusListComponentPreview(posts, timeline = Timeline.Bookmarks))
+}
+
+@Preview
+@Composable
+private fun PreviewFavouritesEmpty() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Favourites, emptyPlaceholderVisible = true))
+}
+
+@Preview
+@Composable
+private fun PreviewBookmarksRetry() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Bookmarks, failed = true))
+}
+
+@Preview
+@Composable
 private fun PreviewHashtagTimeline() = ScreenPreview {
     StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.HashTag("mastodon")))
 }
@@ -155,4 +193,19 @@ private fun PreviewProfileMedia() = ScreenPreview {
 @Composable
 private fun PreviewProfilePinned() = ScreenPreview {
     StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Account("1", ProfileSection.PINNED), failed = true))
+}
+
+@Preview
+@Composable
+private fun PreviewListTimeline() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.List("7")), title = "Photography")
+}
+
+@Preview
+@Composable
+private fun PreviewListTimelineEmpty() = ScreenPreview {
+    StatusWrappedListContent(
+        StatusListComponentPreview(timeline = Timeline.List("7"), emptyPlaceholderVisible = true),
+        title = "Photography",
+    )
 }

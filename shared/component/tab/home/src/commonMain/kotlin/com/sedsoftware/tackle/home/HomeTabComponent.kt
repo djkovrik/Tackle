@@ -7,6 +7,9 @@ interface HomeTabComponent {
     val homeTimeline: StatusListComponent
 
     fun onNewPostClick()
+    fun onFavouritesClick()
+    fun onListsClick()
+    fun onBookmarksClick()
     fun onScheduledPostsClick()
     fun showCreatedStatus(status: Status)
 }

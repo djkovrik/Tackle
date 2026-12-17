@@ -2,6 +2,8 @@ package com.sedsoftware.tackle.main.gateway
 
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
+import com.sedsoftware.tackle.domain.model.Marker
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
@@ -70,6 +72,18 @@ class StatusComponentApi(
 
     override suspend fun unmute(statusId: String): Status =
         authorizedApi.unmuteStatus(statusId)
+
+    override suspend fun favourites(pagination: ParamsPagination): StatusPage =
+        authorizedApi.favourites(pagination)
+
+    override suspend fun bookmarks(pagination: ParamsPagination): StatusPage =
+        authorizedApi.bookmarks(pagination)
+
+    override suspend fun getMarker(timeline: MarkerTimeline): Marker? =
+        authorizedApi.getMarker(timeline)
+
+    override suspend fun saveMarker(timeline: MarkerTimeline, lastReadId: String): Marker =
+        authorizedApi.saveMarker(timeline, lastReadId)
 
     override suspend fun homeTimeline(pagination: ParamsPagination): StatusPage =
         authorizedApi.getHomeTimeline(

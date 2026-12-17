@@ -6,6 +6,8 @@ import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.FeaturedTag
 import com.sedsoftware.tackle.domain.model.FollowOptions
+import com.sedsoftware.tackle.domain.model.Marker
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -28,7 +30,7 @@ import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
-interface AuthorizedApi : SafetyApi {
+interface AuthorizedApi : SafetyApi, ListsApi {
 
     /**
      * Confirms that the user token works.
@@ -467,6 +469,18 @@ interface AuthorizedApi : SafetyApi {
      * @see <a href="https://docs.joinmastodon.org/methods/polls/#vote">Vote on a poll</a>
      */
     suspend fun votePoll(id: String, choices: List<Int>): Poll
+
+    /** [Favourites](https://docs.joinmastodon.org/methods/favourites/#get), read:favourites. Paginate via Link cursors. */
+    suspend fun favourites(pagination: ParamsPagination): StatusPage
+
+    /** [Bookmarks](https://docs.joinmastodon.org/methods/bookmarks/#get), 3.1+, read:bookmarks. Paginate via Link cursors. */
+    suspend fun bookmarks(pagination: ParamsPagination): StatusPage
+
+    /** [Read a marker](https://docs.joinmastodon.org/methods/markers/#get), 3.0+, read:statuses. Absent until first saved. */
+    suspend fun getMarker(timeline: MarkerTimeline): Marker?
+
+    /** [Save a marker](https://docs.joinmastodon.org/methods/markers/#create), 3.0+, write:statuses. Read again on HTTP 409. */
+    suspend fun saveMarker(timeline: MarkerTimeline, lastReadId: String): Marker
 
     /**
      * View statuses from followed users and hashtags

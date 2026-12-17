@@ -183,6 +183,11 @@
     <string name="editor_attachment_focus">Select the main focus point of the image to ensure that this image part will be always visible on preview:</string>
 
     <!-- Home component -->
+    <string name="home_position_error">Couldn’t sync your reading position.</string>
+    <string name="home_favourites">Favourites</string>
+    <string name="home_bookmarks">Bookmarks</string>
+    <string name="home_favourites_empty">No favourites yet.\nTap the star on a post to add it here.</string>
+    <string name="home_bookmarks_empty">No bookmarks yet.\nChoose Bookmark from the post menu to save it here.</string>
     <string name="home_scheduled_posts">Scheduled posts</string>
     <string name="scheduled_empty">No scheduled posts</string>
     <string name="scheduled_hint">Choose a date and time when writing a post to see it here.</string>
@@ -251,6 +256,9 @@
     <string name="status_menu_delete">Delete</string>
     <string name="status_menu_pin">Pin</string>
     <string name="status_menu_unpin">Unpin</string>
+    <string name="status_add_favourite">Add to favourites</string>
+    <string name="status_remove_favourite">Remove from favourites</string>
+    <string name="status_is_bookmarked">Bookmarked</string>
     <string name="status_menu_bookmark">Bookmark</string>
     <string name="status_menu_unbookmark">Unbookmark</string>
     <string name="status_menu_mute">Mute</string>
@@ -259,8 +267,10 @@
     <string name="status_home_timeline_empty">Nothing here yet.\nFollow someone to fill your home timeline.</string>
 
     <!-- Publications component -->
+    <string name="publications_tab_all">All</string>
     <string name="publications_tab_local">Local</string>
-    <string name="publications_tab_global">Global</string>
+    <string name="publications_tab_remote">Remote</string>
+    <string name="publications_empty">No public posts here yet.</string>
     <string name="history_link">Edits</string>
     <string name="status_open_profile">Open author profile</string>
     <string name="history_title">Edit history</string>
@@ -341,4 +351,5 @@
     <string name="social_familiar">Followed by people you follow</string>
     <string name="social_familiar_error">Couldn’t load familiar followers</string>
     <string name="social_load_error">Couldn’t load follow details</string>
+    <string name="list_timeline_empty">No posts in this list yet.</string>
 </resources>
