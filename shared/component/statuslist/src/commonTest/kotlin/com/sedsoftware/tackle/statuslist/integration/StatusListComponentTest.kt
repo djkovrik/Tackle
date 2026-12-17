@@ -87,6 +87,29 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun refreshingPublicTimelineReflectsFilterChangesWithoutChangingHome() = runTest {
+        val filter = Filter("1", "Music", listOf(FilterContext.PUBLIC), null, FilterAction.WARN, emptyList(), emptyList())
+        val match = FilterResult(filter, emptyList(), emptyList())
+        val post = Responses.status.copy(id = "festival")
+        val warned = post.copy(filtered = listOf(match))
+        everySuspend { api.publicTimeline(any(), any()) } returns StatusPage(listOf(warned), null)
+        val publicList = createList(Timeline.Public(local = true))
+        assertThat(publicList.items[warned].model.value.postVisible).isFalse()
+        component.showCreatedStatus(warned)
+        assertThat(component.items[warned].model.value.postVisible).isEqualTo(true)
+
+        val hidden = post.copy(filtered = listOf(match.copy(filter = filter.copy(filterAction = FilterAction.HIDE))))
+        everySuspend { api.publicTimeline(any(), any()) } returns StatusPage(listOf(hidden), null)
+        publicList.onPullToRefresh()
+        assertThat(publicList.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(publicList.model.value.lastItemId).isNull()
+        everySuspend { api.publicTimeline(any(), any()) } returns StatusPage(listOf(post), null)
+        publicList.onPullToRefresh()
+        assertThat(publicList.items.value.items).isEqualTo(listOf(post))
+        assertThat(publicList.items[post].model.value.postVisible).isEqualTo(true)
+    }
+
+    @Test
     fun profileUsesAccountFiltersAndRetriesFailedPageWithoutLosingPosts() = runTest {
         val account = Timeline.Account("42", ProfileSection.MEDIA)
         val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)

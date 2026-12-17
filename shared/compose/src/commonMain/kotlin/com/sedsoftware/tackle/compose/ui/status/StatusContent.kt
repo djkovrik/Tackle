@@ -4,13 +4,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.github.panpf.sketch.rememberAsyncImagePainter
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
@@ -19,15 +26,21 @@ import com.sedsoftware.tackle.compose.ui.status.content.StatusPoll
 import com.sedsoftware.tackle.compose.ui.status.content.StatusPreviewCard
 import com.sedsoftware.tackle.compose.ui.status.content.StatusQuoteCard
 import com.sedsoftware.tackle.compose.ui.status.content.StatusText
+import com.sedsoftware.tackle.compose.widget.TackleWarningContainer
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.PreviewCard
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.StatusAction
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.status_filtered_media
+import tackle.shared.compose.generated.resources.status_filtered_post
+import tackle.shared.compose.generated.resources.status_sensitive_hide
+import tackle.shared.compose.generated.resources.status_sensitive_show
 import tackle.shared.compose.generated.resources.thread_open
 
 @Composable
@@ -50,6 +63,51 @@ internal fun StatusContent(
 ) {
     val model: StatusComponent.Model by component.model.subscribeAsState()
 
+    if (model.hidden) return
+    if (model.postWarnings.isEmpty()) {
+        StatusBody(component, model, modifier, inlinedContent)
+    } else {
+        Column(modifier) {
+            FilterWarning(model.postWarnings, model.postVisible, media = false, modifier = Modifier.padding(horizontal = 16.dp)) {
+                component.onFilterToggle(FilterAction.WARN)
+            }
+            if (model.postVisible) StatusBody(component, model, Modifier, inlinedContent)
+        }
+    }
+}
+
+@Composable
+private fun FilterWarning(
+    names: List<String>,
+    expanded: Boolean,
+    media: Boolean,
+    modifier: Modifier = Modifier,
+    onToggle: () -> Unit,
+) {
+    TackleWarningContainer(modifier = modifier.padding(vertical = 8.dp)) {
+        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(if (media) Res.string.status_filtered_media else Res.string.status_filtered_post),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+                Text(names.joinToString(), style = MaterialTheme.typography.bodyMedium)
+            }
+            TextButton(onClick = onToggle) {
+                Text(stringResource(if (expanded) Res.string.status_sensitive_hide else Res.string.status_sensitive_show))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBody(
+    component: StatusComponent,
+    model: StatusComponent.Model,
+    modifier: Modifier,
+    inlinedContent: @Composable (String) -> Unit,
+) {
     StatusContentWrapper(
         model = model,
         modifier = if (model.extendedInfo) modifier else modifier.clickable(
@@ -89,7 +147,13 @@ internal fun StatusContent(
             )
         }
 
-        if (model.status.mediaAttachments.isNotEmpty()) {
+        if (model.status.mediaAttachments.isNotEmpty() && model.mediaWarnings.isNotEmpty()) {
+            FilterWarning(model.mediaWarnings, model.mediaVisible, media = true) {
+                component.onFilterToggle(FilterAction.BLUR)
+            }
+        }
+
+        if (model.status.mediaAttachments.isNotEmpty() && model.mediaVisible) {
             StatusAttachment(
                 attachments = model.status.mediaAttachments,
                 hasSensitiveContent = model.status.sensitive,

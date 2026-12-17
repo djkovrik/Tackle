@@ -7,6 +7,8 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.filterContext
+import com.sedsoftware.tackle.domain.model.isHiddenIn
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.statuslist.domain.StatusListManager
@@ -92,6 +94,7 @@ internal class StatusListStoreProvider(
 
                     is Msg.TimelinePageLoaded -> {
                         val incoming = editsDuringLoad.values.fold(msg.page.items) { rows, edit -> rows.withUpdatedStatus(edit) }
+                            .filterNot { it.isHiddenIn(timeline.filterContext) }
                         val updated = if (msg.forcedRefresh) incoming else (items + incoming).distinctBy { it.id }
                         copy(
                             editsDuringLoad = emptyMap(),
@@ -111,10 +114,14 @@ internal class StatusListStoreProvider(
                         loadMoreProgressVisible = false,
                     )
 
-                    is Msg.StatusUpdated -> copy(
-                        items = items.withUpdatedStatus(msg.status),
-                        editsDuringLoad = if (isLoading) editsDuringLoad + (msg.status.id to msg.status) else emptyMap(),
-                    )
+                    is Msg.StatusUpdated -> {
+                        val visible = items.withUpdatedStatus(msg.status).filterNot { it.isHiddenIn(timeline.filterContext) }
+                        copy(
+                            items = visible,
+                            emptyPlaceholderVisible = visible.isEmpty() && (items.isNotEmpty() || emptyPlaceholderVisible),
+                            editsDuringLoad = if (isLoading) editsDuringLoad + (msg.status.id to msg.status) else emptyMap(),
+                        )
+                    }
 
                     is Msg.StatusDeleted -> {
                         val remaining = items.filterNot { it.id == msg.statusId || it.reblog?.id == msg.statusId }
@@ -124,10 +131,10 @@ internal class StatusListStoreProvider(
                         )
                     }
 
-                    is Msg.NewStatusCreated -> copy(
-                        items = listOf(msg.status) + items,
-                        emptyPlaceholderVisible = false,
-                    )
+                    is Msg.NewStatusCreated -> {
+                        if (msg.status.isHiddenIn(timeline.filterContext)) this
+                        else copy(items = listOf(msg.status) + items, emptyPlaceholderVisible = false)
+                    }
                 }
             }
         ) {}

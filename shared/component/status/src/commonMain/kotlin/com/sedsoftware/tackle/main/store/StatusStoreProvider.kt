@@ -9,6 +9,7 @@ import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.main.domain.StatusManager
 import com.sedsoftware.tackle.main.domain.hasSameChoices
 import com.sedsoftware.tackle.main.model.StatusContextAction
@@ -281,6 +282,10 @@ internal class StatusStoreProvider(
                     }
                 }
 
+                onIntent<Intent.ToggleFilter> {
+                    dispatch(Msg.FilterToggled(it.action))
+                }
+
                 onIntent<Intent.OnSensitiveContentToggled> {
                     dispatch(Msg.SensitiveContentToggled)
                 }
@@ -381,6 +386,10 @@ internal class StatusStoreProvider(
                     Msg.PollFailed -> copy(pollInProgress = false)
                     is Msg.PollUpdated -> afterPollUpdate(msg)
 
+                    is Msg.FilterToggled -> copy(
+                        expandedFilters = if (msg.action in expandedFilters) expandedFilters - msg.action else expandedFilters + msg.action,
+                    )
+
                     is Msg.SensitiveContentToggled -> copy(
                         hideSensitiveContent = !hideSensitiveContent,
                     )
@@ -425,6 +434,7 @@ internal class StatusStoreProvider(
         data object PollStarted : Msg
         data object PollFailed : Msg
         data class PollUpdated(val updatedPoll: Poll, val choicesChanged: Boolean) : Msg
+        data class FilterToggled(val action: FilterAction) : Msg
         data object SensitiveContentToggled : Msg
     }
 

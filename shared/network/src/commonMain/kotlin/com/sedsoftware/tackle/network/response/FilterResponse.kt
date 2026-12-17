@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal class FilterResultResponse(
     @SerialName("filter") val filter: FilterResponse = FilterResponse(),
-    @SerialName("keyword_matches") val keywordMatches: List<String> = emptyList(),
-    @SerialName("status_matches") val statusMatches: List<String> = emptyList(),
+    @SerialName("keyword_matches") val keywordMatches: List<String>? = null,
+    @SerialName("status_matches") val statusMatches: List<String>? = null,
 )
 
 @Serializable

@@ -7,9 +7,13 @@ import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.statuslist.Responses
@@ -58,6 +62,25 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun hiddenBoostsKeepPaginationAndEditsCannotReintroduceHiddenRows() = runTest {
+        val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.HIDE, emptyList(), emptyList())
+        val post = items.first()
+        val hidden = post.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        val boost = items.last().copy(reblog = hidden)
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(listOf(hidden, boost), nextPage.maxId)
+        everySuspend { api.homeTimeline(nextPage) } returns StatusPage(listOf(post), null)
+        store.init()
+        assertThat(store.state.items.isEmpty()).isTrue()
+        assertThat(store.state.hasMoreItems).isTrue()
+        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+        assertThat(store.state.items).isEqualTo(listOf(post))
+        store.accept(StatusListStore.Intent.StatusUpdated(hidden))
+        store.accept(StatusListStore.Intent.StatusCreated(boost))
+        assertThat(store.state.items.isEmpty()).isTrue()
+        assertThat(store.state.emptyPlaceholderVisible).isTrue()
     }
 
     @Test

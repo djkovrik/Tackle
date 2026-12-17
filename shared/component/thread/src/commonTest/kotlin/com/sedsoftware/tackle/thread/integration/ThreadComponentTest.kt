@@ -13,8 +13,12 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.thread.ThreadComponent
@@ -51,6 +55,19 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     fun afterTest() {
         lifecycle.destroy()
         tearDown()
+    }
+
+    @Test
+    fun hiddenAncestorShiftsFocusAndHiddenFocusIsUnavailable() = runTest {
+        val filter = Filter("1", "Sports", listOf(FilterContext.THREAD), null, FilterAction.HIDE, emptyList(), emptyList())
+        val matches = listOf(FilterResult(filter, emptyList(), emptyList()))
+        fetchContext = { StatusContext(listOf(ancestor.copy(filtered = matches)), listOf(reply)) }
+        pending.complete(focus)
+        assertThat(rows).isEqualTo(listOf(focus, reply))
+        assertThat(model.focusIndex).isEqualTo(0)
+        component.updateStatus(focus.copy(filtered = matches))
+        assertThat(model.unavailable).isTrue()
+        assertThat(rows).isEqualTo(listOf(reply))
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.main.store
 import com.arkivanov.mvikotlin.core.store.Store
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.main.store.StatusStore.Intent
 import com.sedsoftware.tackle.main.store.StatusStore.Label
@@ -26,6 +27,7 @@ internal interface StatusStore : Store<Intent, State, Label> {
         data object OnRefreshPollClicked : Intent
         data class OnUrlClicked(val url: String) : Intent
         data object OnSensitiveContentToggled : Intent
+        data class ToggleFilter(val action: FilterAction) : Intent
     }
 
     data class State(
@@ -40,6 +42,7 @@ internal interface StatusStore : Store<Intent, State, Label> {
         val hideSensitiveContent: Boolean = false,
         val pollInProgress: Boolean = false,
         val pollRevision: Long = 0,
+        val expandedFilters: Set<FilterAction> = emptySet(),
     )
 
     sealed class Label {

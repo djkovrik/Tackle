@@ -1,0 +1,4 @@
+<resources>
+    <string name="status_filtered_post">Фильтр поста</string>
+    <string name="status_filtered_media">Фильтр вложений</string>
+</resources>
