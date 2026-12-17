@@ -137,7 +137,7 @@ class SafetyNavigationTest {
     @Test
     fun homeRestoresTheServerRowBeforeSavingNewerVisiblePosts() {
         val writes = mutableListOf<String>()
-        withSession(writes = writes) {
+        withSession(writes = writes, ids = 52 downTo 32) {
             onNodeWithText("Author 42").assertIsDisplayed()
             onNodeWithText("Author 52").assertDoesNotExist()
             mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
@@ -170,7 +170,7 @@ class SafetyNavigationTest {
     private fun withSession(
         library: Boolean = false,
         writes: MutableList<String>? = null,
-        ids: IntProgression = 52 downTo 32,
+        ids: IntProgression = IntRange.EMPTY,
         block: androidx.compose.ui.test.ComposeUiTest.() -> Unit,
     ) = runComposeUiTest {
         val lifecycle = LifecycleRegistry()

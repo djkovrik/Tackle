@@ -186,7 +186,8 @@ internal class StatusListStoreProvider(
 
     private fun List<Status>.withMembership(status: Status): List<Status> {
         val collection = timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
-        return if (collection && belongs(status) && none { it.id == status.id || it.reblog?.id == status.id }) {
+        if (!collection || !belongs(status)) return withUpdatedStatus(status)
+        return if (none { it.id == status.id || it.reblog?.id == status.id }) {
             listOf(status) + this
         } else {
             withUpdatedStatus(status)
