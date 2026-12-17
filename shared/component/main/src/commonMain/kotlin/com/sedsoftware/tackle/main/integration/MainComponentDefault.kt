@@ -21,6 +21,7 @@ import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.home.integration.HomeTabComponentDefault
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.MainComponent.Child
+import com.sedsoftware.tackle.main.gateway.ProfileComponentApi
 import com.sedsoftware.tackle.main.gateway.StatusComponentApi
 import com.sedsoftware.tackle.main.gateway.StatusComponentSettings
 import com.sedsoftware.tackle.main.gateway.StatusComponentTools
@@ -95,6 +96,9 @@ class MainComponentDefault internal constructor(
         profileTabComponent = { childContext, componentOutput ->
             ProfileTabComponentDefault(
                 componentContext = childContext,
+                storeFactory = storeFactory,
+                api = ProfileComponentApi(authorizedApi, database, settings),
+                dispatchers = dispatchers,
                 accountLabel = "@${settings.ownUsername}@${settings.domainShort}",
                 output = componentOutput,
             )

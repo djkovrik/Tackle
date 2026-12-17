@@ -1,10 +1,19 @@
 package com.sedsoftware.tackle.profile.integration
 
+import com.arkivanov.decompose.value.MutableValue
+import com.sedsoftware.tackle.profile.ProfileEditorComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent
+import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 
 class ProfileTabComponentPreview(
     override val accountLabel: String = "@alex@mastodon.social",
+    approvalState: Approval = Approval(locked = false),
+    editorState: ProfileEditorComponent.Model = ProfileEditorComponent.Model(),
 ) : ProfileTabComponent {
+    override val editor = ProfileEditorComponentPreview(editorState)
+    override val approval = MutableValue(approvalState)
+    override fun onApprovalChange(locked: Boolean) = Unit
+    override fun onApprovalRetry() = Unit
     override fun onProfileClick() = Unit
     override fun onAddressSubmit(address: String): Boolean = true
     override fun onLogoutClick() = Unit

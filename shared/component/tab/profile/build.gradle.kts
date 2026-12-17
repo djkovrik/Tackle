@@ -8,6 +8,8 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":shared:domain"))
+                implementation(project(":shared:utils"))
+                api(libs.lib.fileKit.core)
 
                 implementation(libs.ark.decompose.core)
                 implementation(libs.ark.decompose.extensions)

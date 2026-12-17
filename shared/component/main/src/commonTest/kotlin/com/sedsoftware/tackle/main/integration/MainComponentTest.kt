@@ -8,14 +8,32 @@ import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.domain.model.EditableProfile
+import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
+import com.sedsoftware.tackle.domain.model.ProfileField
+import com.sedsoftware.tackle.domain.model.ProfileImage
+import com.sedsoftware.tackle.domain.model.ProfileUpdate
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.model.MainScreenTab
+import com.sedsoftware.tackle.profile.ProfileTabComponent
+import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -23,11 +41,18 @@ import kotlin.test.Test
 class MainComponentTest : ComponentTest<MainComponent>() {
 
     private val authorizedApi: AuthorizedApi = mock<AuthorizedApi>()
+    private val database: TackleDatabase = mock()
+    private val instance = Instance("social.example", config = Instance.Config(mastodonApiVersion = 8))
     private val settings: TackleSettings = mock<TackleSettings>()
     private val platformTools: TacklePlatformTools = mock<TacklePlatformTools>()
 
     @BeforeTest
     fun beforeTest() {
+        every { settings.ownUsername } returns "alex"
+        every { settings.domainShort } returns "social.example"
+        every { settings.ownAvatar = any() } returns Unit
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(instance)
+        everySuspend { authorizedApi.getProfileLocked(8) } returns false
         setUp()
     }
 
@@ -82,10 +107,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @Test
     fun profileOpensOwnAccountAndSubmitsOnlyValidAddresses() {
-        every { settings.ownUsername } returns "alex"
-        every { settings.domainShort } returns "social.example"
-        component.onTabClick(MainScreenTab.PROFILE)
-        val profile = (component.childStack.active.instance as MainComponent.Child.ProfileTab).component
+        val profile = component.openProfile()
         profile.onProfileClick()
         listOf("", "@", "x@@remote.example", "x@-remote.example", "two words", "https://remote.example/@x").forEach {
             assertThat(profile.onAddressSubmit(it)).isEqualTo(false)
@@ -103,16 +125,301 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @Test
     fun `profile shows the current account and forwards confirmed logout`() {
-        // given
-        // when
-        every { settings.ownUsername } returns "alex"
-        every { settings.domainShort } returns "social.example"
-        component.onTabClick(MainScreenTab.PROFILE)
-        // then
-        val profile = (component.childStack.active.instance as MainComponent.Child.ProfileTab).component
+        val profile = component.openProfile()
         assertThat(profile.accountLabel).isEqualTo("@alex@social.example")
         profile.onLogoutClick()
         assertThat(componentOutput.single()).isEqualTo(ComponentOutput.ProfileTab.LogoutRequested)
+    }
+
+    @Test
+    fun approvalIgnoresUnchangedValueAndShowsServerResponse() {
+        val profile = component.openProfile()
+        assertThat(profile.approval.value).isEqualTo(Approval(locked = false))
+        profile.onApprovalChange(false)
+        verifySuspend(exactly(0)) { authorizedApi.updateProfileLocked(any(), any()) }
+
+        everySuspend { authorizedApi.updateProfileLocked(8, true) } returns false
+        profile.onApprovalChange(true)
+        assertThat(profile.approval.value).isEqualTo(Approval(locked = false))
+        verifySuspend(exactly(1)) { authorizedApi.updateProfileLocked(8, true) }
+    }
+
+    @Test
+    fun approvalUsesLegacyEndpointsWhenInstanceCacheIsEmpty() {
+        everySuspend { database.getCachedInstanceInfo() } returns flow { throw NoSuchElementException() }
+        everySuspend { authorizedApi.getProfileLocked(null) } returns false
+        everySuspend { authorizedApi.updateProfileLocked(null, true) } returns true
+
+        val profile = component.openProfile()
+        assertThat(profile.approval.value).isEqualTo(Approval(locked = false))
+        profile.onApprovalChange(true)
+        assertThat(profile.approval.value).isEqualTo(Approval(locked = true))
+    }
+
+    @Test
+    fun approvalRetriesLoadAndSaveWithoutApiVersion() {
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance("social.example"))
+        val loadFailure = IllegalStateException("load")
+        everySuspend { authorizedApi.getProfileLocked(null) } throws loadFailure
+        val profile = component.openProfile()
+        assertThat(profile.approval.value).isEqualTo(Approval(failed = true))
+        profile.onApprovalChange(false)
+        verifySuspend(exactly(0)) { authorizedApi.updateProfileLocked(any(), any()) }
+
+        everySuspend { authorizedApi.getProfileLocked(null) } returns true
+        profile.onApprovalRetry()
+        assertThat(profile.approval.value).isEqualTo(Approval(locked = true))
+
+        val saveFailure = IllegalStateException("save")
+        everySuspend { authorizedApi.updateProfileLocked(null, false) } throws saveFailure
+        profile.onApprovalChange(false)
+        assertThat(profile.approval.value).isEqualTo(Approval(locked = true, failed = true))
+        assertThat(componentOutput).isEqualTo(
+            listOf(ComponentOutput.Common.ErrorCaught(loadFailure), ComponentOutput.Common.ErrorCaught(saveFailure))
+        )
+        everySuspend { authorizedApi.updateProfileLocked(null, false) } returns false
+        profile.onApprovalRetry()
+        profile.onApprovalRetry()
+        assertThat(profile.approval.value).isEqualTo(Approval(locked = false))
+        verifySuspend(exactly(2)) { authorizedApi.updateProfileLocked(null, false) }
+    }
+
+    @Test
+    fun approvalBlocksDuplicateSavesAndReloadsForNewComponent() {
+        val profile = component.openProfile()
+        val pending = CompletableDeferred<Instance>()
+        everySuspend { database.getCachedInstanceInfo() } returns flow { emit(pending.await()) }
+        everySuspend { authorizedApi.updateProfileLocked(8, true) } returns true
+        profile.onApprovalChange(true)
+        assertThat(profile.approval.value.busy).isEqualTo(true)
+        profile.onApprovalChange(true)
+        profile.onApprovalRetry()
+        pending.complete(instance)
+        assertThat(profile.approval.value).isEqualTo(Approval(locked = true))
+        verifySuspend(exactly(1)) { authorizedApi.updateProfileLocked(8, true) }
+
+        everySuspend { authorizedApi.getProfileLocked(8) } returns true
+        val reopened = createComponent().openProfile()
+        assertThat(reopened.approval.value).isEqualTo(Approval(locked = true))
+        verifySuspend(exactly(2)) { authorizedApi.getProfileLocked(8) }
+    }
+
+    @Test
+    fun editorOnlyChangesDiscoverabilityWhenExplicitlySelectedAndReloadsOnOpen() {
+        val original = EditableProfile(displayName = "Alex", discoverable = null)
+        val updated = original.copy(discoverable = false)
+        val editor = component.openProfile().editor
+        verifySuspend(exactly(0)) { authorizedApi.getEditableProfile(any()) }
+        everySuspend { authorizedApi.getEditableProfile(8) } returns original
+        editor.onOpen()
+        assertThat(editor.model.value.profile).isEqualTo(original)
+        editor.onSave()
+        verifySuspend(exactly(0)) { authorizedApi.updateProfile(any(), any()) }
+
+        editor.onChange(updated)
+        assertThat(editor.model.value.dirty).isEqualTo(true)
+        everySuspend { authorizedApi.updateProfile(8, ProfileUpdate(discoverable = false)) } returns Unit
+        everySuspend { authorizedApi.getEditableProfile(8) } returns updated
+        editor.onSave()
+        assertThat(editor.model.value.saved).isEqualTo(true)
+        assertThat(editor.model.value.dirty).isEqualTo(false)
+        editor.onClose()
+        assertThat(editor.model.value.open).isEqualTo(false)
+        editor.onOpen()
+        assertThat(editor.model.value.profile).isEqualTo(updated)
+        verifySuspend(exactly(3)) { authorizedApi.getEditableProfile(8) }
+        verifySuspend(exactly(0)) { authorizedApi.updateProfileLocked(any(), any()) }
+    }
+
+    @Test
+    fun editorRetriesLegacyLoadAndKeepsDraftUntilSaveSucceeds() {
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance(version = "4.2.0"))
+        everySuspend { authorizedApi.getProfileLocked(null) } returns false
+        val original = EditableProfile(displayName = "Alex", note = "Old", discoverable = true)
+        val fields = listOf(ProfileField("Website", "https://example.org"))
+        val draft = original.copy(displayName = "Alex Smith", note = "", fields = fields)
+        val update = ProfileUpdate(displayName = draft.displayName, note = "", fields = fields)
+        val loadFailure = IllegalStateException("load")
+        val saveFailure = IllegalStateException("save")
+        everySuspend { authorizedApi.getEditableProfile(null) } throws loadFailure
+        val editor = component.openProfile().editor
+        editor.onOpen()
+        assertThat(editor.model.value.failed).isEqualTo(true)
+        everySuspend { authorizedApi.getEditableProfile(null) } returns original
+        editor.onRetry()
+        assertThat(editor.model.value.profile).isEqualTo(original)
+        everySuspend { authorizedApi.updateProfile(null, update) } throws saveFailure
+        editor.onChange(draft)
+        editor.onSave()
+        assertThat(editor.model.value.failed).isEqualTo(true)
+        assertThat(editor.model.value.profile).isEqualTo(draft)
+        assertThat(editor.model.value.dirty).isEqualTo(true)
+        assertThat(componentOutput).isEqualTo(
+            listOf(ComponentOutput.Common.ErrorCaught(loadFailure), ComponentOutput.Common.ErrorCaught(saveFailure))
+        )
+        everySuspend { authorizedApi.updateProfile(null, update) } returns Unit
+        everySuspend { authorizedApi.getEditableProfile(null) } returns draft
+        editor.onRetry()
+        editor.onRetry()
+        assertThat(editor.model.value.saved).isEqualTo(true)
+        assertThat(editor.model.value.failed).isEqualTo(false)
+        verifySuspend(exactly(2)) { authorizedApi.updateProfile(null, update) }
+        editor.onClose()
+        editor.onOpen()
+        assertThat(editor.model.value.profile).isEqualTo(draft)
+    }
+
+    @Test
+    fun editorIgnoresConcurrentSavesAndReadsServerNormalizedResult() {
+        val original = EditableProfile(fields = listOf(ProfileField("Website", "https://example.org")))
+        everySuspend { authorizedApi.getEditableProfile(8) } returns original
+        val editor = component.openProfile().editor
+        editor.onOpen()
+        val draft = original.copy(note = "Hello ", fields = emptyList())
+        val confirmed = draft.copy(note = "Hello")
+        val pending = CompletableDeferred<Instance>()
+        everySuspend { database.getCachedInstanceInfo() } returns flow { emit(pending.await()) }
+        everySuspend { authorizedApi.updateProfile(8, ProfileUpdate(note = draft.note, fields = emptyList())) } returns Unit
+        everySuspend { authorizedApi.getEditableProfile(8) } returns confirmed
+        editor.onChange(draft)
+        editor.onSave()
+        assertThat(editor.model.value.busy).isEqualTo(true)
+        editor.onClose()
+        assertThat(editor.model.value.open).isEqualTo(true)
+        editor.onSave()
+        editor.onRetry()
+        pending.complete(instance)
+        assertThat(editor.model.value.profile).isEqualTo(confirmed)
+        assertThat(editor.model.value.busy).isEqualTo(false)
+        verifySuspend(exactly(1)) { authorizedApi.updateProfile(any(), any()) }
+    }
+
+    @Test
+    fun editorRetriesReadWithoutRepeatingSuccessfulDeletion() {
+        val original = EditableProfile(avatar = "https://example.org/avatar.jpg")
+        everySuspend { authorizedApi.getEditableProfile(8) } returns original
+        val editor = component.openProfile().editor
+        editor.onOpen()
+        assertThat(editor.model.value.canDelete).isEqualTo(true)
+        editor.onChange(original.copy(note = "draft"))
+        editor.onDelete(ProfileImage.AVATAR)
+        verifySuspend(exactly(0)) { authorizedApi.deleteProfileImage(any()) }
+        editor.onChange(original)
+        everySuspend { authorizedApi.deleteProfileImage(ProfileImage.AVATAR) } returns Unit
+        everySuspend { authorizedApi.getEditableProfile(8) } throws IllegalStateException("refresh")
+        editor.onDelete(ProfileImage.AVATAR)
+        assertThat(editor.model.value.failed).isEqualTo(true)
+        assertThat(editor.model.value.refreshFailed).isEqualTo(true)
+        assertThat(editor.model.value.profile).isEqualTo(null)
+        val confirmed = original.copy(avatar = "", avatarStatic = "")
+        everySuspend { authorizedApi.getEditableProfile(8) } returns confirmed
+        editor.onRetry()
+        assertThat(editor.model.value.profile).isEqualTo(confirmed)
+        assertThat(editor.model.value.failed).isEqualTo(false)
+        verifySuspend(exactly(1)) { authorizedApi.deleteProfileImage(ProfileImage.AVATAR) }
+        verify(exactly(1)) { settings.ownAvatar = "" }
+    }
+
+    @Test
+    fun editorAllowsImageDeletionOnlyFromMastodon42AndRetriesFailedDeletion() {
+        val original = EditableProfile(header = "https://example.org/header.jpg")
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance(version = "4.1.9"))
+        everySuspend { authorizedApi.getProfileLocked(null) } returns false
+        everySuspend { authorizedApi.getEditableProfile(null) } returns original
+        val editor = component.openProfile().editor
+        editor.onOpen()
+        assertThat(editor.model.value.canDelete).isEqualTo(false)
+        editor.onDelete(ProfileImage.HEADER)
+        verifySuspend(exactly(0)) { authorizedApi.deleteProfileImage(any()) }
+        editor.onClose()
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance(version = "4.2.0"))
+        editor.onOpen()
+        assertThat(editor.model.value.canDelete).isEqualTo(true)
+        everySuspend { authorizedApi.deleteProfileImage(ProfileImage.HEADER) } throws IllegalStateException("delete")
+        editor.onDelete(ProfileImage.HEADER)
+        assertThat(editor.model.value.failed).isEqualTo(true)
+        assertThat(editor.model.value.profile).isEqualTo(original)
+        everySuspend { authorizedApi.deleteProfileImage(ProfileImage.HEADER) } returns Unit
+        everySuspend { authorizedApi.getEditableProfile(null) } returns original.copy(header = "")
+        editor.onRetry()
+        assertThat(editor.model.value.profile?.header).isEqualTo("")
+        verifySuspend(exactly(2)) { authorizedApi.deleteProfileImage(ProfileImage.HEADER) }
+    }
+
+    @Test
+    fun editorCanKeepOrDiscardUnsavedChangesWithoutSendingThem() {
+        everySuspend { database.getCachedInstanceInfo() } returns flow { throw NoSuchElementException() }
+        everySuspend { authorizedApi.getProfileLocked(null) } returns false
+        val original = EditableProfile(note = "Original")
+        everySuspend { authorizedApi.getEditableProfile(null) } returns original
+        val editor = component.openProfile().editor
+        editor.onOpen()
+        assertThat(editor.model.value.canDelete).isEqualTo(false)
+        val draft = original.copy(note = "Draft")
+        editor.onChange(draft)
+        editor.onClose()
+        assertThat(editor.model.value.confirmDiscard).isEqualTo(true)
+        editor.onKeepEditing()
+        assertThat(editor.model.value.confirmDiscard).isEqualTo(false)
+        assertThat(editor.model.value.profile).isEqualTo(draft)
+        editor.onClose()
+        editor.onDiscard()
+        assertThat(editor.model.value.open).isEqualTo(false)
+        editor.onOpen()
+        assertThat(editor.model.value.profile).isEqualTo(original)
+        verifySuspend(exactly(0)) { authorizedApi.updateProfile(any(), any()) }
+    }
+
+    @Test
+    fun editorRespectsInstanceFieldLimitAndPreservesStaticAvatar() {
+        val config = instance.config.copy(accounts = Instance.Config.Accounts(maxProfileFields = 1))
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(instance.copy(config = config))
+        val original = EditableProfile(avatar = "animated.gif", avatarStatic = "static.png")
+        everySuspend { authorizedApi.getEditableProfile(8) } returns original
+        val editor = component.openProfile().editor
+        editor.onOpen()
+        verify(exactly(1)) { settings.ownAvatar = "static.png" }
+        assertThat(editor.model.value.maxFields).isEqualTo(1)
+        val oneField = original.copy(fields = listOf(ProfileField("Website", "https://example.org")))
+        editor.onChange(oneField)
+        editor.onChange(oneField.copy(fields = oneField.fields + ProfileField("City", "Paris")))
+        assertThat(editor.model.value.profile).isEqualTo(oneField)
+    }
+
+    @Test
+    fun editorUploadsBothImagesAndRefreshesCachedAvatarAfterRetry() {
+        val original = EditableProfile()
+        val withAvatar = EditableProfile(avatar = "https://example.org/photo.jpg")
+        val withBoth = withAvatar.copy(header = "https://example.org/header.jpg")
+        val avatar = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        val header = avatar.copy(name = "header.jpg")
+        everySuspend { authorizedApi.getEditableProfile(8) } returns original
+        val editor = component.openProfile().editor
+        editor.onOpen()
+        editor.onChange(original.copy(note = "draft"))
+        editor.onUploadWrapped(ProfileImage.AVATAR, avatar)
+        verifySuspend(exactly(0)) { authorizedApi.uploadProfileImage(any(), any(), any()) }
+        editor.onChange(original)
+        everySuspend { authorizedApi.uploadProfileImage(8, ProfileImage.AVATAR, avatar) } throws IllegalStateException("upload")
+        editor.onUploadWrapped(ProfileImage.AVATAR, avatar)
+        assertThat(editor.model.value.failed).isEqualTo(true)
+        assertThat(editor.model.value.profile).isEqualTo(original)
+        everySuspend { authorizedApi.uploadProfileImage(8, ProfileImage.AVATAR, avatar) } returns Unit
+        everySuspend { authorizedApi.getEditableProfile(8) } returns withAvatar
+        editor.onRetry()
+        assertThat(editor.model.value.profile).isEqualTo(withAvatar)
+        verify(exactly(1)) { settings.ownAvatar = withAvatar.avatar }
+        everySuspend { authorizedApi.uploadProfileImage(8, ProfileImage.HEADER, header) } returns Unit
+        everySuspend { authorizedApi.getEditableProfile(8) } returns withBoth
+        editor.onUploadWrapped(ProfileImage.HEADER, header)
+        assertThat(editor.model.value.profile).isEqualTo(withBoth)
+        verifySuspend(exactly(2)) { authorizedApi.uploadProfileImage(8, ProfileImage.AVATAR, avatar) }
+        verifySuspend(exactly(1)) { authorizedApi.uploadProfileImage(8, ProfileImage.HEADER, header) }
+    }
+
+    private fun MainComponent.openProfile(): ProfileTabComponent {
+        onTabClick(MainScreenTab.PROFILE)
+        return (childStack.active.instance as MainComponent.Child.ProfileTab).component
     }
 
     override fun createComponent(): MainComponent =
@@ -120,7 +427,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
             componentContext = DefaultComponentContext(lifecycle),
             storeFactory = DefaultStoreFactory(),
             authorizedApi = authorizedApi,
-            database = mock(),
+            database = database,
             settings = settings,
             platformTools = platformTools,
             dispatchers = testDispatchers,
