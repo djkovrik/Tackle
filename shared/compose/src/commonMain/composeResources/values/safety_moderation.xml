@@ -1,0 +1,36 @@
+<resources>
+    <string name="moderation_title">Mutes and blocks</string>
+    <string name="moderation_account">Account safety</string>
+    <string name="moderation_muted">Muted accounts</string>
+    <string name="moderation_blocked">Blocked accounts</string>
+    <string name="moderation_domains">Blocked domains</string>
+    <string name="moderation_empty">This list is empty.</string>
+    <string name="moderation_mute">Mute posts only</string>
+    <string name="moderation_mute_all">Mute posts and notifications</string>
+    <string name="moderation_unmute">Unmute</string>
+    <string name="moderation_mute_state">Posts are muted. Notifications are on.</string>
+    <string name="moderation_mute_all_state">Posts and notifications are muted.</string>
+    <string name="moderation_block">Block account</string>
+    <string name="moderation_unblock">Unblock account</string>
+    <string name="moderation_block_domain">Block domain</string>
+    <string name="moderation_unblock_domain">Unblock domain</string>
+    <string name="moderation_confirm_block">Block %1$s? You will stop following each other.</string>
+    <string name="moderation_confirm_domain">Hide content from all accounts on %1$s? This can also remove follows.</string>
+    <string name="moderation_report">Report account</string>
+    <string name="moderation_reason">Why are you reporting this account?</string>
+    <string name="moderation_spam">Spam</string>
+    <string name="moderation_violation">Server rule violation</string>
+    <string name="moderation_other">Other reason</string>
+    <string name="moderation_comment">Additional details (optional)</string>
+    <string name="moderation_required">Describe the reason</string>
+    <string name="moderation_rules">Select the rules that were broken</string>
+    <string name="moderation_posts">Attach posts (optional)</string>
+    <string name="moderation_no_posts">No visible posts to attach.</string>
+    <string name="moderation_send">Send report</string>
+    <string name="moderation_confirm_send">Send your report about %1$s and the selected posts to your server moderators?</string>
+    <string name="moderation_saved">Changes saved.</string>
+    <string name="moderation_sent">Report sent to your moderators.</string>
+    <string name="moderation_load_error">Could not load data.</string>
+    <string name="moderation_save_error">Could not confirm this change. Check the current state before trying again.</string>
+    <string name="moderation_send_error">Delivery unconfirmed. Your draft is still here.</string>
+</resources>
