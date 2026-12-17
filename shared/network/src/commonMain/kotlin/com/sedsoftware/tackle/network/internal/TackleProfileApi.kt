@@ -1,8 +1,10 @@
 package com.sedsoftware.tackle.network.internal
 
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.EditableProfile
+import com.sedsoftware.tackle.domain.model.FeaturedTag
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.ProfileField
 import com.sedsoftware.tackle.domain.model.ProfileImage
@@ -11,7 +13,10 @@ import com.sedsoftware.tackle.network.mapper.AccountMapper
 import com.sedsoftware.tackle.network.mapper.EditableProfileMapper
 import com.sedsoftware.tackle.network.response.AccountResponse
 import com.sedsoftware.tackle.network.response.EditableProfileResponse
+import com.sedsoftware.tackle.network.response.EndorsementResponse
+import com.sedsoftware.tackle.network.response.FeaturedTagResponse
 import com.sedsoftware.tackle.network.response.ProfileLockResponse
+import com.sedsoftware.tackle.network.response.StatusTagResponse
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -19,8 +24,11 @@ import io.ktor.client.request.setBody
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.appendPathSegments
 import io.ktor.http.parametersOf
+import kotlinx.serialization.SerializationException
 
 internal abstract class TackleProfileApi(
     domainProvider: () -> String,
@@ -106,6 +114,63 @@ internal abstract class TackleProfileApi(
             authenticated = true,
             responseMapper = { Unit },
         )
+
+    override suspend fun setEndorsed(id: String, endorsed: Boolean) {
+        try {
+            postEndorsement(id, endorsed, if (endorsed) "endorse" else "unendorse")
+        } catch (error: TackleException.RemoteServerException) {
+            if (error.code != HttpStatusCode.NotFound.value && error.code != HttpStatusCode.MethodNotAllowed.value) throw error
+            postEndorsement(id, endorsed, if (endorsed) "pin" else "unpin")
+        }
+    }
+
+    private suspend fun postEndorsement(id: String, endorsed: Boolean, action: String) =
+        doRequest<EndorsementResponse, Unit>(
+            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestMethod = HttpMethod.Post,
+            authenticated = true,
+            responseMapper = {
+                if (it.endorsed != endorsed) throw SerializationException("Unexpected endorsement state")
+            },
+        ) {
+            url { appendPathSegments(id, action) }
+        }
+
+    override suspend fun getFeaturedTags(): List<FeaturedTag> =
+        doRequest<List<FeaturedTagResponse>, List<FeaturedTag>>(
+            requestUrl = "$instanceUrl/api/v1/featured_tags",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { tags -> tags.map { FeaturedTag(it.id, it.name) } },
+        )
+
+    override suspend fun getFeaturedTagSuggestions(): List<String> =
+        doRequest<List<StatusTagResponse>, List<String>>(
+            requestUrl = "$instanceUrl/api/v1/featured_tags/suggestions",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { tags -> tags.map { it.name } },
+        )
+
+    override suspend fun addFeaturedTag(name: String): FeaturedTag =
+        doRequest<FeaturedTagResponse, FeaturedTag>(
+            requestUrl = "$instanceUrl/api/v1/featured_tags",
+            requestMethod = HttpMethod.Post,
+            authenticated = true,
+            responseMapper = { FeaturedTag(it.id, it.name) },
+        ) {
+            setBody(FormDataContent(parametersOf("name", name)))
+        }
+
+    override suspend fun removeFeaturedTag(id: String) =
+        executeRequest(
+            requestUrl = "$instanceUrl/api/v1/featured_tags",
+            requestMethod = HttpMethod.Delete,
+            authenticated = true,
+            responseMapper = { Unit },
+        ) {
+            url { appendPathSegments(id) }
+        }
 
     private fun supportsProfile(version: Int?): Boolean = version != null && version >= PROFILE_API_VERSION
 

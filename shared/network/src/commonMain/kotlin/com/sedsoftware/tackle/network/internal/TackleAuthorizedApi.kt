@@ -341,15 +341,18 @@ internal class TackleAuthorizedApi(
         }
 
     override suspend fun getFavouritedBy(id: String, maxId: String?): AccountPage =
-        getAccountPage("statuses", id, "favourited_by", maxId)
+        getAccountPage(maxId, "statuses", id, "favourited_by")
 
     override suspend fun getRebloggedBy(id: String, maxId: String?): AccountPage =
-        getAccountPage("statuses", id, "reblogged_by", maxId)
+        getAccountPage(maxId, "statuses", id, "reblogged_by")
 
     override suspend fun accountConnections(id: String, followers: Boolean, maxId: String?): AccountPage =
-        getAccountPage("accounts", id, if (followers) "followers" else "following", maxId)
+        getAccountPage(maxId, "accounts", id, if (followers) "followers" else "following")
 
-    private suspend fun getAccountPage(resource: String, id: String, action: String, maxId: String?): AccountPage =
+    override suspend fun getEndorsements(maxId: String?): AccountPage =
+        getAccountPage(maxId, "endorsements")
+
+    private suspend fun getAccountPage(maxId: String?, resource: String, vararg segments: String): AccountPage =
         doRequestWithHeaders<List<AccountResponse>, AccountPage>(
             requestUrl = "$instanceUrl/api/v1/$resource",
             requestMethod = HttpMethod.Get,
@@ -359,7 +362,7 @@ internal class TackleAuthorizedApi(
             },
         ) {
             url {
-                appendPathSegments(id, action)
+                if (segments.isNotEmpty()) appendPathSegments(*segments)
                 maxId?.let { parameters.append("max_id", it) }
             }
         }
@@ -399,7 +402,8 @@ internal class TackleAuthorizedApi(
                         ProfileSection.REPLIES -> append("exclude_replies", "false")
                         ProfileSection.MEDIA -> append("only_media", "true")
                         ProfileSection.PINNED -> append("pinned", "true")
-                        ProfileSection.FOLLOWING, ProfileSection.FOLLOWERS -> error("Expected a status section")
+                        ProfileSection.FOLLOWING, ProfileSection.FOLLOWERS, ProfileSection.ENDORSEMENTS ->
+                            error("Expected a status section")
                     }
                     pagination.maxId?.let { append("max_id", it) }
                     pagination.sinceId?.let { append("since_id", it) }
