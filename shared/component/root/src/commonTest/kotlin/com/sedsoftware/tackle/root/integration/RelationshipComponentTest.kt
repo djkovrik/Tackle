@@ -34,6 +34,8 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     private val id = account.id
     private val initial = Relationship(id)
     private var ownId = "me"
+    private var collectionsAvailable = false
+    private val collectionTargets = mutableListOf<String>()
     private val safetyTargets = mutableListOf<String>()
     private val failure = TackleException.RemoteServerException(null, 503, null)
     private val errors = mutableListOf<Throwable>()
@@ -43,6 +45,8 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         componentContext = DefaultComponentContext(lifecycle),
         dispatchers = testDispatchers,
         ownId = ownId,
+        supportsCollections = { collectionsAvailable },
+        openCollections = { collectionTargets.add(it) },
         onSafety = { safetyTargets.add(it.id) },
         relationships = RelationshipManager(api),
         address = account.acct,
@@ -63,6 +67,33 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     fun close() {
         lifecycle.destroy()
         tearDown()
+    }
+
+    @Test
+    fun collectionsUnavailableWithoutCapability() = runTest {
+        setUp()
+        component.onCollectionsClick()
+        assertThat(model.canOpenCollections).isEqualTo(false)
+        assertThat(collectionTargets).isEmpty()
+    }
+
+    @Test
+    fun collectionsUseTheViewedAccountId() = runTest {
+        collectionsAvailable = true
+        setUp()
+        assertThat(model.canOpenCollections).isEqualTo(true)
+        component.onCollectionsClick()
+        assertThat(collectionTargets).isEqualTo(listOf(id))
+    }
+
+    @Test
+    fun collectionsAlsoOpenForOwnProfile() = runTest {
+        collectionsAvailable = true
+        ownId = id
+        setUp()
+        assertThat(model.canOpenCollections).isEqualTo(true)
+        component.onCollectionsClick()
+        assertThat(collectionTargets).isEqualTo(listOf(id))
     }
 
     @Test

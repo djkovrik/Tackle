@@ -10,6 +10,8 @@ private val linkSeparator = Regex(""",\s*(?=<)""")
 
 internal fun Headers.nextMaxId(): String? = cursor("next", "max_id")
 
+internal fun Headers.nextOffset(): Int? = cursor("next", "offset")?.toIntOrNull()
+
 internal fun Headers.prevMinId(): String? = cursor("prev", "min_id")
 
 private fun Headers.cursor(relation: String, parameter: String): String? =

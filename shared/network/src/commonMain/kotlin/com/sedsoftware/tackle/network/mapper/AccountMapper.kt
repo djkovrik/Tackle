@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.network.mapper
 
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.CredentialAccountSource
+import com.sedsoftware.tackle.domain.model.FeatureApproval
 import com.sedsoftware.tackle.domain.model.type.CredentialPrivacy
 import com.sedsoftware.tackle.network.response.AccountResponse
 import com.sedsoftware.tackle.utils.extension.toLocalDateCustom
@@ -48,6 +49,11 @@ internal object AccountMapper {
                     followRequestsCount = credentials.followRequestsCount,
                 )
             },
-            role = from.role?.let { RoleMapper.map(it) }
+            role = from.role?.let { RoleMapper.map(it) },
+            featureApproval = when (from.featureApproval?.currentUser) {
+                "automatic" -> FeatureApproval.AUTOMATIC
+                "manual" -> FeatureApproval.MANUAL
+                else -> FeatureApproval.DENIED
+            },
         )
 }

@@ -1,0 +1,55 @@
+package com.sedsoftware.tackle.discover.discovery
+
+import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.HashTag
+import com.sedsoftware.tackle.domain.model.PreviewCard
+import com.sedsoftware.tackle.domain.model.Status
+
+interface DiscoveryUpdates {
+    fun invalidateResults()
+    fun updateStatus(status: Status)
+    fun removeStatus(statusId: String)
+    fun onTagChanged(tag: HashTag)
+}
+
+interface DiscoveryComponent : DiscoveryUpdates {
+    sealed interface Section {
+        data object Tags : Section
+        data object Posts : Section
+        data object Links : Section
+        data class Directory(val local: Boolean = false, val active: Boolean = true) : Section
+        data object Suggestions : Section
+        data object FollowedTags : Section
+        data class Tag(val name: String) : Section
+        data class Link(val url: String) : Section
+    }
+
+    enum class Feedback { LOAD_FAILED, SAVE_FAILED, LINK_UNAVAILABLE }
+
+    data class Model(
+        val section: Section = Section.Tags,
+        val tags: List<HashTag> = emptyList(),
+        val accounts: List<Account> = emptyList(),
+        val links: List<PreviewCard> = emptyList(),
+        val statuses: List<Status> = emptyList(),
+        val tag: HashTag? = null,
+        val canOpenLink: Boolean = false,
+        val busy: Boolean = false,
+        val hasMore: Boolean = false,
+        val feedback: Feedback? = null,
+    )
+
+    val model: Value<Model>
+    fun onSection(section: Section)
+    fun onRefresh()
+    fun onLoadMore()
+    fun onRetry()
+    fun onTagClick(name: String)
+    fun onAccountClick(id: String)
+    fun onStatusClick(id: String)
+    fun onOpenLink(url: String)
+    fun onCloseLink()
+    fun onDismissSuggestion(id: String)
+    fun onSetFollowing(following: Boolean)
+}

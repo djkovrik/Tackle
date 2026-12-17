@@ -9,6 +9,7 @@ import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.ComponentOutput.SingleStatus
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.Search
@@ -32,6 +33,7 @@ class SearchComponentTest : ComponentTest<SearchComponent>() {
     private val requests = mutableListOf<SearchRequestBundle>()
     private val responses = ArrayDeque<CompletableDeferred<Search>>()
     private val empty = Search(emptyList(), emptyList(), emptyList())
+    private var collectionsEnabled = false
     private val model get() = component.model.value
 
     @BeforeTest
@@ -101,6 +103,84 @@ class SearchComponentTest : ComponentTest<SearchComponent>() {
         submit(url)
         assertThat(model.results.statuses.single()).isEqualTo(post)
         assertThat(requests).isEqualTo(listOf(account.acct, url).map { SearchRequestBundle(it, resolve = true, limit = 20) })
+    }
+
+    @Test
+    fun resolvingCollectionUrlOnRetryOpensOnlyTheCurrentServerResult() = runTest {
+        collectionsEnabled = true
+        val url = "https://remote.example/collections/123"
+        val collection = AccountCollection("007", "003", "Artists")
+        responses.add(CompletableDeferred<Search>().apply { completeExceptionally(IllegalStateException("offline")) })
+        respond(empty.copy(collections = listOf(collection, collection)))
+        submit(url)
+        assertThat(model.failed).isTrue()
+        component.onRetry()
+        val expected = SearchRequestBundle(url, resolve = true, limit = 20)
+        assertThat(requests).isEqualTo(listOf(expected, expected))
+        assertThat(model.results.collections).isEqualTo(listOf(collection))
+        assertThat(model.hasMore.isEmpty()).isTrue()
+        assertThat(model.showFullTextHint).isFalse()
+        component.onCollectionClicked("123")
+        component.onCollectionClicked(collection.id)
+        component.onQueryChanged("")
+        component.onCollectionClicked(collection.id)
+        assertThat(componentOutput.drop(1)).isEqualTo(listOf(SingleStatus.CollectionRequested("007")))
+    }
+
+    @Test
+    fun unsupportedAndTypedSearchesKeepOtherResultsWithoutExposingCollections() = runTest {
+        val collection = AccountCollection("007", "003", "Artists")
+        val matches = empty.copy(accounts = listOf(account))
+        repeat(2) { respond(matches.copy(collections = listOf(collection))) }
+        submit("https://remote.example/collections/123")
+        assertThat(model.results).isEqualTo(matches)
+        component.onCollectionClicked(collection.id)
+        collectionsEnabled = true
+        component.onTypeSelected(SearchType.ACCOUNTS)
+        assertThat(model.results).isEqualTo(matches)
+        component.onCollectionClicked(collection.id)
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun changesOnlyAVisibleCollectionAndKeepsDeletionAcrossLatePages() = runTest {
+        collectionsEnabled = true
+        val original = AccountCollection("007", "003", "Artists")
+        val updated = original.copy(name = "Photographers", sensitive = true)
+        val unrelated = original.copy(id = "009")
+        val delayed = CompletableDeferred<Search>()
+        respond(empty.copy(statuses = listOf(post), collections = listOf(original)))
+        responses.add(delayed)
+        submit("artists")
+        component.onCollectionChanged(unrelated.id, unrelated)
+        component.onCollectionChanged(original.id, unrelated)
+        assertThat(model.results.collections).isEqualTo(listOf(original))
+        component.onCollectionChanged(original.id, updated)
+        assertThat(model.results.collections).isEqualTo(listOf(updated))
+        component.onLoadMore(SearchType.STATUSES)
+        assertThat(model.loading).isTrue()
+        component.onCollectionChanged(original.id, null)
+        val next = post.copy(id = "next")
+        delayed.complete(empty.copy(statuses = listOf(next), collections = listOf(original)))
+        assertThat(model.results).isEqualTo(empty.copy(statuses = listOf(post, next)))
+        component.onCollectionClicked(original.id)
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun deletionDuringUrlResolutionSuppressesTheStaleResponseUntilResubmission() = runTest {
+        collectionsEnabled = true
+        val collection = AccountCollection("007", "003", "Artists")
+        val results = empty.copy(collections = listOf(collection))
+        val delayed = CompletableDeferred<Search>()
+        responses.add(delayed)
+        submit("https://remote.example/collections/123")
+        component.onCollectionChanged(collection.id, null)
+        delayed.complete(results)
+        assertThat(model.results).isEqualTo(empty)
+        respond(results)
+        component.onSubmit()
+        assertThat(model.results).isEqualTo(results)
     }
 
     @Test
@@ -272,6 +352,7 @@ class SearchComponentTest : ComponentTest<SearchComponent>() {
                 requests.add(request)
                 responses.removeFirst().await()
             },
+            supportsCollections = { collectionsEnabled },
             output = componentOutput::add,
             dispatchers = testDispatchers,
         )

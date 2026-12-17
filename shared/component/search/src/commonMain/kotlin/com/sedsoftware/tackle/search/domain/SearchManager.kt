@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.search.domain
 
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
@@ -9,7 +10,10 @@ import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.search.SearchApi
 import com.sedsoftware.tackle.search.SearchType
 
-internal class SearchManager(private val api: SearchApi) {
+internal class SearchManager(
+    private val api: SearchApi,
+    private val supportsCollections: suspend () -> Boolean = { false },
+) {
 
     suspend fun load(query: String, type: SearchType, offset: Int?): Result<SearchPage> = runCatching {
         val url = query.startsWith("https://", true) || query.startsWith("http://", true)
@@ -21,7 +25,9 @@ internal class SearchManager(private val api: SearchApi) {
             offset = offset,
             resolve = if (url || address) true else null,
         )
-        SearchPage(api.search(request), type, url || address)
+        val results = api.search(request)
+        val collections = results.collections.takeIf { it.isNotEmpty() && type == SearchType.ALL && supportsCollections() }
+        SearchPage(results.copy(collections = collections.orEmpty()), type, url || address)
     }
 
     private companion object {
@@ -36,6 +42,7 @@ internal data class SearchResults(
     val offsets: Map<SearchType, Int> = emptyMap(),
     val showFullTextHint: Boolean = false,
     private val removed: Set<String> = emptySet(),
+    private val removedCollections: Set<String> = emptySet(),
 ) {
     fun update(status: Status): SearchResults =
         copy(items = items.copy(statuses = items.statuses.withUpdatedStatus(status)))
@@ -45,6 +52,15 @@ internal data class SearchResults(
             items = items.copy(statuses = items.statuses.filterNot { it.id == id || it.reblog?.id == id }),
             removed = removed + id,
         )
+
+    fun changeCollection(id: String, collection: AccountCollection?): SearchResults {
+        if (collection != null && collection.id != id) return this
+        val updated = items.collections.mapNotNull { if (it.id == id) collection else it }
+        return copy(
+            items = items.copy(collections = updated),
+            removedCollections = if (collection == null) removedCollections + id else removedCollections,
+        )
+    }
 
     fun append(response: SearchPage): SearchResults {
         val (page, type, direct) = response
@@ -63,15 +79,17 @@ internal data class SearchResults(
         }
 
         val posts = page.statuses.filterNot { it.id in removed || it.reblog?.id in removed }
+        val collections = page.collections.filterNot { it.id in removedCollections }
         val merged = Search(
             accounts = merge(SearchType.ACCOUNTS, items.accounts, page.accounts) { it.id },
             statuses = merge(SearchType.STATUSES, items.statuses, posts) { it.id },
             hashtags = merge(SearchType.HASHTAGS, items.hashtags, page.hashtags) { it.name.lowercase() },
+            collections = (items.collections + collections).distinctBy { it.id },
         )
         val hint = when {
             type in offsets -> showFullTextHint
             direct -> false
-            else -> (type == SearchType.ALL || type == SearchType.STATUSES) && page.statuses.isEmpty()
+            else -> (type == SearchType.ALL || type == SearchType.STATUSES) && page.statuses.isEmpty() && merged.collections.isEmpty()
         }
         return copy(items = merged, offsets = next, showFullTextHint = hint)
     }

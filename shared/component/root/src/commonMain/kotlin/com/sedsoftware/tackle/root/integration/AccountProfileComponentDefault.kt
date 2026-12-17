@@ -26,6 +26,8 @@ internal class AccountProfileComponentDefault(
     private val relationships: RelationshipManager,
     private val openAccount: (String) -> Unit,
     private val openSection: (String, ProfileSection) -> Unit,
+    private val supportsCollections: suspend () -> Boolean = { false },
+    private val openCollections: (String) -> Unit = {},
     private val onLists: (Account, Boolean) -> Unit = { _, _ -> },
     private val onSafety: (Account) -> Unit,
     private val load: suspend () -> Account,
@@ -52,6 +54,11 @@ internal class AccountProfileComponentDefault(
     }
 
     override fun onBack() = close()
+
+    override fun onCollectionsClick() {
+        val current = state.value
+        if (current.canOpenCollections) current.account?.let { openCollections(it.id) }
+    }
 
     override fun onListsClick() {
         val current = state.value
@@ -124,6 +131,10 @@ internal class AccountProfileComponentDefault(
                 Model(loading = false, failed = true, address = address)
             }
             loadSocial()
+            if (!state.value.account?.id.isNullOrBlank()) {
+                val available = request { supportsCollections() }.getOrDefault(false)
+                state.value = state.value.copy(canOpenCollections = available)
+            }
         }
     }
 

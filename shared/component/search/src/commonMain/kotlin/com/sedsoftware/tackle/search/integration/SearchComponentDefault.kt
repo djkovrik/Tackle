@@ -7,6 +7,7 @@ import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.ComponentOutput.SingleStatus
@@ -28,12 +29,14 @@ class SearchComponentDefault(
     componentContext: ComponentContext,
     storeFactory: StoreFactory,
     api: SearchApi,
+    supportsCollections: suspend () -> Boolean = { false },
     private val output: (ComponentOutput) -> Unit,
     dispatchers: TackleDispatchers,
 ) : SearchComponent, ComponentContext by componentContext {
 
     private val store: SearchStore = instanceKeeper.getStore {
-        SearchStoreProvider(storeFactory, SearchManager(api), dispatchers.main, dispatchers.io).create(autoInit = false)
+        val manager = SearchManager(api, supportsCollections)
+        SearchStoreProvider(storeFactory, manager, dispatchers.main, dispatchers.io).create(autoInit = false)
     }
 
     init {
@@ -68,6 +71,7 @@ class SearchComponentDefault(
     override fun invalidateResults() = store.accept(Intent.Invalidate)
     override fun updateStatus(status: Status) = store.accept(Intent.Update(status))
     override fun removeStatus(statusId: String) = store.accept(Intent.Remove(statusId))
+    override fun onCollectionChanged(id: String, collection: AccountCollection?) = store.accept(Intent.CollectionChanged(id, collection))
 
     override fun onAccountClicked(id: String) {
         if (model.value.results.accounts.any { it.id == id }) output(SingleStatus.AuthorRequested(id))
@@ -76,6 +80,10 @@ class SearchComponentDefault(
     override fun onStatusClicked(id: String) {
         val status = model.value.results.statuses.firstOrNull { it.id == id } ?: return
         output(SingleStatus.ThreadRequested(status.reblog?.id ?: status.id))
+    }
+
+    override fun onCollectionClicked(id: String) {
+        if (model.value.results.collections.any { it.id == id }) output(SingleStatus.CollectionRequested(id))
     }
 
     override fun onTagClicked(name: String) {

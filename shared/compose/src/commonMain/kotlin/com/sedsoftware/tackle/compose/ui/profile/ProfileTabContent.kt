@@ -64,7 +64,9 @@ import tackle.shared.compose.generated.resources.profile_find
 import tackle.shared.compose.generated.resources.profile_my
 import tackle.shared.compose.generated.resources.profile_edit
 import tackle.shared.compose.generated.resources.profile_endorsements
+import tackle.shared.compose.generated.resources.profile_collections
 import tackle.shared.compose.generated.resources.profile_featured_tags
+import tackle.shared.compose.generated.resources.profile_followed_tags
 import tackle.shared.compose.generated.resources.tab_profile
 
 @Composable
@@ -152,9 +154,28 @@ internal fun ProfileContent(
                 Text(stringResource(Res.string.preferences_title), textAlign = TextAlign.Center)
             }
             FollowApproval(component)
+            ProfileDiscovery(component)
             ProfileLookup(component)
             TextButton(onClick = { onConfirmationChange(true) }) {
                 Text(stringResource(Res.string.profile_logout), color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileDiscovery(component: ProfileTabComponent) {
+    val supportsCollections by component.supportsCollections.subscribeAsState()
+    Column(
+        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        OutlinedButton(onClick = component::onFollowedTagsClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(Res.string.profile_followed_tags), textAlign = TextAlign.Center)
+        }
+        if (supportsCollections) {
+            OutlinedButton(onClick = component::onCollectionsClick, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.profile_collections), textAlign = TextAlign.Center)
             }
         }
     }

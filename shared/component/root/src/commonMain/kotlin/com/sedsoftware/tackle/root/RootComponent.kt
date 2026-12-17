@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.root
 
+import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
+import com.sedsoftware.tackle.discover.collections.CollectionsComponent
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import com.sedsoftware.tackle.profile.safety.FiltersComponent
 import com.sedsoftware.tackle.profile.safety.ModerationComponent
@@ -49,6 +51,12 @@ interface RootComponent : BackHandlerOwner {
         data class Edit(val component: EditComponent) : Child()
         data class Thread(val component: ThreadComponent) : Child()
         data class Lists(val component: ListsComponent) : Child()
-        data class ViewTimeline(val component: StatusListComponent, val title: String = "") : Child()
+        data class FollowedTags(val component: DiscoveryComponent) : Child()
+        data class Collections(val component: CollectionsComponent, val onAccount: (String) -> Unit) : Child()
+        data class ViewTimeline(
+            val component: StatusListComponent,
+            val title: String = "",
+            val tag: DiscoveryComponent? = null,
+        ) : Child()
     }
 }

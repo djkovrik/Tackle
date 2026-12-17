@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.explore
 
+import com.sedsoftware.tackle.compose.ui.discover.DiscoveryContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +67,7 @@ import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_warning_hint
+import tackle.shared.compose.generated.resources.history_sensitive
 import tackle.shared.compose.generated.resources.main_tab_explore
 import tackle.shared.compose.generated.resources.publications_tab_all
 import tackle.shared.compose.generated.resources.quotes_filtered
@@ -74,6 +76,7 @@ import tackle.shared.compose.generated.resources.reactions_posts
 import tackle.shared.compose.generated.resources.scheduled_media
 import tackle.shared.compose.generated.resources.search_accounts
 import tackle.shared.compose.generated.resources.search_clear
+import tackle.shared.compose.generated.resources.search_collections
 import tackle.shared.compose.generated.resources.search_empty
 import tackle.shared.compose.generated.resources.search_error
 import tackle.shared.compose.generated.resources.search_full_text_hint
@@ -99,11 +102,15 @@ internal fun ExploreTabContent(component: ExploreTabComponent, modifier: Modifie
                 modifier = Modifier.padding(vertical = 12.dp).semantics { heading() },
             )
             SearchInput(search, model)
-            SearchFilters(search, model)
-            if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (model.failed) SearchError(search::onRetry)
-            key(model.query, model.type) {
-                SearchResults(search, model)
+            if (model.query.isBlank()) {
+                DiscoveryContent(component.discovery)
+            } else {
+                SearchFilters(search, model)
+                if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (model.failed) SearchError(search::onRetry)
+                key(model.query, model.type) {
+                    SearchResults(search, model)
+                }
             }
         }
     }
@@ -178,7 +185,7 @@ private fun SearchError(retry: () -> Unit) {
 @Composable
 private fun SearchResults(search: SearchComponent, model: Model) {
     val results = model.results
-    val empty = results.accounts.isEmpty() && results.statuses.isEmpty() && results.hashtags.isEmpty()
+    val empty = results.accounts.isEmpty() && results.statuses.isEmpty() && results.hashtags.isEmpty() && results.collections.isEmpty()
     val finished = model.submitted && !model.loading && !model.failed
     LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), modifier = Modifier.fillMaxSize()) {
         if (!model.submitted) item { Hint(stringResource(Res.string.search_hint)) }
@@ -218,7 +225,33 @@ private fun SearchResults(search: SearchComponent, model: Model) {
                 }
             }
         }
+        if (results.collections.isNotEmpty()) {
+            item { SectionTitle(stringResource(Res.string.search_collections)) }
+            items(results.collections, key = { "collection-${it.id}" }) { collection ->
+                Row(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button) { search.onCollectionClicked(collection.id) }
+                        .heightIn(min = 48.dp).padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (collection.sensitive) stringResource(Res.string.history_sensitive) else collection.name,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun SectionTitle(title: String) {
+    HorizontalDivider()
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
+    )
 }
 
 private fun LazyListScope.section(
@@ -229,15 +262,7 @@ private fun LazyListScope.section(
     rows: LazyListScope.() -> Unit,
 ) {
     if (!hasItems && type !in model.hasMore) return
-    if (model.type == SearchType.ALL) item {
-        HorizontalDivider()
-        Text(
-            stringResource(type.title()),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
-        )
-    }
+    if (model.type == SearchType.ALL) item { SectionTitle(stringResource(type.title())) }
     rows()
     if (type in model.hasMore) item {
         TextButton(onClick = { search.onLoadMore(type) }, enabled = !model.loading && !model.failed) {
@@ -263,7 +288,7 @@ private fun SearchType.title() = when (this) {
 }
 
 @Composable
-private fun SearchPost(status: Status, open: () -> Unit) {
+internal fun SearchPost(status: Status, open: () -> Unit) {
     val post = status.reblog ?: status
     val filtered = status.activeFilters(FilterContext.PUBLIC).any { it.filter.filterAction != FilterAction.BLUR }
     val label = stringResource(Res.string.thread_open)

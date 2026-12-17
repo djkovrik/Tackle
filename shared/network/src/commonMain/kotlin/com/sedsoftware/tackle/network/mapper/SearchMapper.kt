@@ -10,5 +10,6 @@ internal object SearchMapper {
             accounts = from.accounts.map(AccountMapper::map),
             statuses = from.statuses.map(StatusMapper::map),
             hashtags = from.hashtags.map(TagMapper::map),
+            collections = from.collections.map(CollectionMapper::map),
         )
 }

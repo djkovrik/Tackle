@@ -1,0 +1,5 @@
+<resources>
+    <string name="profile_followed_tags">Followed hashtags</string>
+    <string name="profile_collections">Collections</string>
+    <string name="profile_collections_consent">Turning this on also lets other people add your profile to collections.</string>
+</resources>

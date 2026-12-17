@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.main
 
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Status
@@ -15,6 +16,7 @@ interface MainComponent {
     val childStack: Value<ChildStack<*, Child>>
 
     fun onTabClick(tab: MainScreenTab)
+    fun onCollectionChanged(id: String, collection: AccountCollection?)
     fun onAccountBlocked(accountId: String)
     fun reloadHomeAfterListChange()
     fun refreshAfterSafetyChange()

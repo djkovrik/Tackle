@@ -16,6 +16,7 @@ kotlin {
             dependencies {
                 implementation(project(":shared:utils"))
                 implementation(project(":shared:domain"))
+                implementation(project(":shared:component:discover"))
                 implementation(project(":shared:database"))
                 implementation(project(":shared:network"))
                 implementation(project(":shared:settings"))

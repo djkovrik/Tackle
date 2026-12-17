@@ -64,6 +64,7 @@ import tackle.shared.compose.generated.resources.profile_cover
 import tackle.shared.compose.generated.resources.profile_delete
 import tackle.shared.compose.generated.resources.profile_discard
 import tackle.shared.compose.generated.resources.profile_discard_action
+import tackle.shared.compose.generated.resources.profile_collections_consent
 import tackle.shared.compose.generated.resources.profile_discover
 import tackle.shared.compose.generated.resources.profile_display
 import tackle.shared.compose.generated.resources.profile_edit
@@ -124,7 +125,9 @@ internal fun ProfileEditorContent(editor: ProfileEditorComponent, model: Model, 
                     enabled = !model.busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Discovery(profile.discoverable, !model.busy) { editor.onChange(profile.copy(discoverable = it)) }
+                Discovery(profile.discoverable, !model.busy, model.supportsCollections) {
+                    editor.onChange(profile.copy(discoverable = it))
+                }
                 ProfileFields(profile.fields, model.maxFields, !model.busy) { editor.onChange(profile.copy(fields = it)) }
             }
         }
@@ -249,19 +252,28 @@ private fun ConfirmProfileAction(title: String, message: String, action: String,
 }
 
 @Composable
-private fun Discovery(value: Boolean?, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    val title = stringResource(Res.string.profile_discover)
+private fun Discovery(value: Boolean?, enabled: Boolean, supportsCollections: Boolean, onChange: (Boolean) -> Unit) {
+    val title: @Composable () -> Unit = {
+        Text(stringResource(Res.string.profile_discover))
+        if (supportsCollections) {
+            Text(
+                stringResource(Res.string.profile_collections_consent),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     if (value != null) {
         Row(
             Modifier.fillMaxWidth().toggleable(value, enabled, Role.Switch, onChange),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, Modifier.weight(1f))
+            Column(Modifier.weight(1f)) { title() }
             Switch(value, onCheckedChange = null, enabled = enabled)
         }
     } else {
         Column {
-            Text(title)
+            title()
             Text(stringResource(Res.string.profile_unknown), style = MaterialTheme.typography.bodySmall)
             Row {
                 TextButton(onClick = { onChange(true) }, enabled = enabled) { Text(stringResource(Res.string.profile_yes)) }

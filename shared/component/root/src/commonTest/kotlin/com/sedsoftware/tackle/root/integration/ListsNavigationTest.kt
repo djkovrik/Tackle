@@ -370,6 +370,8 @@ class ListsNavigationTest : ComponentTest<RootComponent>() {
         storeFactory = DefaultStoreFactory(),
         unauthorizedApi = server,
         authorizedApi = api,
+        discoveryApi = mock(),
+        collectionsApi = mock(),
         oauthApi = mock(),
         database = database,
         settings = SessionSettings(),

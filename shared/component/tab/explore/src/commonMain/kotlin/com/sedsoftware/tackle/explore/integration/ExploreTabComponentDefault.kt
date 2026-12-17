@@ -1,5 +1,10 @@
 package com.sedsoftware.tackle.explore.integration
 
+import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
+import com.sedsoftware.tackle.discover.discovery.integration.DiscoveryComponentDefault
+import com.sedsoftware.tackle.discover.collections.CollectionsComponent
+import com.sedsoftware.tackle.domain.api.DiscoveryApi
+import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.childContext
 import com.arkivanov.mvikotlin.core.store.StoreFactory
@@ -14,15 +19,31 @@ class ExploreTabComponentDefault(
     componentContext: ComponentContext,
     storeFactory: StoreFactory,
     api: SearchApi,
+    discoveryApi: DiscoveryApi,
+    apiVersion: suspend () -> Int?,
     dispatchers: TackleDispatchers,
     output: (ComponentOutput) -> Unit,
 ) : ExploreTabComponent, ComponentContext by componentContext {
+
+    override val discovery: DiscoveryComponent = DiscoveryComponentDefault(
+        componentContext = childContext("Explore discovery"),
+        api = discoveryApi,
+        mastodonApiVersion = apiVersion,
+        dispatcher = dispatchers.main,
+        output = output,
+    )
 
     override val search: SearchComponent = SearchComponentDefault(
         componentContext = childContext("Explore search"),
         storeFactory = storeFactory,
         api = api,
+        supportsCollections = { CollectionsComponent.supported(apiVersion()) },
         dispatchers = dispatchers,
         output = output,
     )
+
+    init {
+        val subscription = search.model.subscribe { if (it.query.isNotBlank()) discovery.onCloseLink() }
+        lifecycle.doOnDestroy { subscription.cancel() }
+    }
 }

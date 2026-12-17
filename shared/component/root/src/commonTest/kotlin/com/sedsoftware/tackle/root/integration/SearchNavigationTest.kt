@@ -1,5 +1,10 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.domain.model.CollectionDraft
+import com.sedsoftware.tackle.domain.api.DiscoveryApi
+import com.sedsoftware.tackle.domain.api.CollectionsApi
+import com.sedsoftware.tackle.domain.model.HashTagPage
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import assertk.assertThat
 import assertk.assertions.hasClass
 import assertk.assertions.isEqualTo
@@ -48,6 +53,8 @@ import kotlin.test.Test
 @OptIn(ExperimentalDecomposeApi::class)
 class SearchNavigationTest : ComponentTest<RootComponent>() {
     private val api = mock<AuthorizedApi>()
+    private val discovery = mock<DiscoveryApi>()
+    private val collections = mock<CollectionsApi>()
     private val server = mock<UnauthorizedApi>()
     private val database = mock<TackleDatabase>()
     private val tools = mock<TacklePlatformTools>()
@@ -67,6 +74,7 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
         everySuspend { api.getMarker(MarkerTimeline.HOME) } returns null
         everySuspend { api.getHomeTimeline(null, null, null, any()) } returns StatusPage(emptyList(), null)
         every { tools.getCurrentLocale() } returns AppLocale("English", "en")
+        everySuspend { discovery.getTrendingTags(any(), any()) } returns emptyList()
         setUp()
         credentials.complete(post.account.copy(id = "own"))
         main.onTabClick(MainScreenTab.EXPLORE)
@@ -137,6 +145,7 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
         everySuspend { api.search(next) } returns Search(emptyList(), emptyList(), listOf(tag))
         everySuspend { api.getHashTagTimeline(tag.name, null, null, null, null, null, null, any()) } returns StatusPage(listOf(post), null)
 
+        everySuspend { discovery.getTag(tag.name) } returns tag
         search.onQueryChanged(request.query)
         search.onSubmit()
         search.onLoadMore(SearchType.HASHTAGS)
@@ -149,6 +158,73 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
         assertThat(search.model.value.showFullTextHint).isEqualTo(true)
         verifySuspend(exactly(1)) { api.search(request) }
         verifySuspend(exactly(1)) { api.search(next) }
+    }
+
+    @Test
+    fun followedTagUnfollowUpdatesTheListWhenReturningFromTheTimeline() {
+        val tag = HashTag("cats", "https://example.org/tags/cats", emptyList(), true, true, true, false)
+        everySuspend { api.getProfileLocked(null) } returns false
+        everySuspend { discovery.getFollowedTags(null, any()) } returns HashTagPage(listOf(tag), null)
+        everySuspend { discovery.getTag(tag.name) } returns tag
+        everySuspend { discovery.unfollowTag(tag.name) } returns tag.copy(following = false)
+        everySuspend { api.getHashTagTimeline(tag.name, null, null, null, null, null, null, any()) } returns StatusPage(emptyList(), null)
+        main.onTabClick(MainScreenTab.PROFILE)
+        (main.childStack.active.instance as MainComponent.Child.ProfileTab).component.onFollowedTagsClick()
+        val tags = (active as RootComponent.Child.FollowedTags).component
+        tags.onTagClick(tag.name)
+        val screen = active as RootComponent.Child.ViewTimeline
+        checkNotNull(screen.tag).onSetFollowing(false)
+        screen.component.onBack()
+        assertThat((active as RootComponent.Child.FollowedTags).component.model.value.tags).isEqualTo(emptyList())
+        verifySuspend(exactly(1)) { discovery.unfollowTag(tag.name) }
+    }
+
+    @Test
+    fun collectionUrlUsesLocalIdAndRechecksCapabilityWhenOpeningResult() {
+        val url = "https://remote.example/@alex/collections/909"
+        val card = AccountCollection("7", "2", "Trail guides", url = url)
+        val request = SearchRequestBundle(url, resolve = true, limit = 20)
+        val supported = Instance(config = Instance.Config(mastodonApiVersion = 10))
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(supported)
+        everySuspend { api.search(request) } returns Search(emptyList(), emptyList(), emptyList(), listOf(card))
+        everySuspend { collections.getCollection(card.id) } returns card.copy(description = "Local details")
+        search.onQueryChanged(url)
+        search.onSubmit()
+        assertThat(search.model.value.results.collections).isEqualTo(listOf(card))
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance())
+        search.onCollectionClicked(card.id)
+        assertThat((active as RootComponent.Child.Collections).component.model.value.available).isEqualTo(false)
+        verifySuspend(exactly(0)) { collections.getCollection(any()) }
+        component.onBack()
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(supported)
+        search.onCollectionClicked(card.id)
+        assertThat((active as RootComponent.Child.Collections).component.model.value.selected?.description).isEqualTo("Local details")
+        component.onBack()
+        assertThat(search.model.value.query).isEqualTo(url)
+        verifySuspend(exactly(1)) { collections.getCollection("7") }
+        verifySuspend(exactly(1)) { api.search(request) }
+    }
+
+    @Test
+    fun editingAndDeletingACollectionUpdatesTheOriginalSearch() {
+        val url = "https://example.org/@me/collections/7"
+        val card = AccountCollection("7", settings.ownId, "Trail guides", url = url)
+        val draft = CollectionDraft("New title")
+        val renamed = card.copy(name = draft.name)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance(config = Instance.Config(mastodonApiVersion = 10)))
+        everySuspend { api.search(any()) } returns Search(emptyList(), emptyList(), emptyList(), listOf(card))
+        everySuspend { collections.getCollection(card.id) } returns card
+        everySuspend { collections.updateCollection(card.id, draft) } returns renamed
+        everySuspend { collections.deleteCollection(card.id) } returns Unit
+        search.onQueryChanged(url)
+        search.onSubmit()
+        search.onCollectionClicked(card.id)
+        (active as RootComponent.Child.Collections).component.onUpdate(draft)
+        component.onBack()
+        assertThat(search.model.value.results.collections).isEqualTo(listOf(renamed))
+        search.onCollectionClicked(card.id)
+        (active as RootComponent.Child.Collections).component.onDelete()
+        assertThat(search.model.value.results.collections).isEqualTo(emptyList())
     }
 
     @Test
@@ -165,6 +241,8 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
         storeFactory = DefaultStoreFactory(),
         unauthorizedApi = server,
         authorizedApi = api,
+        discoveryApi = discovery,
+        collectionsApi = collections,
         oauthApi = mock(),
         database = database,
         settings = settings,

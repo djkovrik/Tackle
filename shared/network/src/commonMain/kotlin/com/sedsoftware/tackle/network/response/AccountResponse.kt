@@ -33,6 +33,7 @@ internal class AccountResponse(
     @SerialName("following_count") val followingCount: Long,
     @SerialName("source") val source: CredentialAccountSourceResponse? = null,
     @SerialName("role") val role: RoleResponse? = null,
+    @SerialName("feature_approval") val featureApproval: FeatureApprovalResponse? = null,
 )
 
 @Serializable
@@ -50,4 +51,9 @@ internal class CredentialAccountSourceResponse(
     @SerialName("sensitive") val sensitive: Boolean = false,
     @SerialName("language") val language: String = "",
     @SerialName("follow_requests_count") val followRequestsCount: Long = 0L,
+)
+
+@Serializable
+internal class FeatureApprovalResponse(
+    @SerialName("current_user") val currentUser: String? = null,
 )

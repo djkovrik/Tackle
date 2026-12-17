@@ -46,3 +46,13 @@ private fun PreviewProfileEditorSaveError() = EditorPreview(editor.copy(dirty = 
 @Preview
 @Composable
 private fun PreviewProfileEditorSaved() = EditorPreview(editor.copy(saved = true, maxFields = 1))
+
+@Preview
+@Composable
+private fun PreviewProfileCollectionConsent() = EditorPreview(editor.copy(supportsCollections = true))
+
+@Preview
+@Composable
+private fun PreviewProfileDiscovery() = ScreenPreview {
+    MainContent(MainComponentPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview(collectionsAvailable = true))))
+}

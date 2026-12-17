@@ -68,6 +68,9 @@ internal class SearchStoreProvider(
                 }
                 onIntent<Intent.Update> { dispatch(Msg.Changed(state().results.update(it.status))) }
                 onIntent<Intent.Remove> { dispatch(Msg.Changed(state().results.remove(it.id))) }
+                onIntent<Intent.CollectionChanged> {
+                    dispatch(Msg.Changed(state().results.changeCollection(it.id, it.collection)))
+                }
                 onAction<Load> { action ->
                     val current = state()
                     dispatch(Msg.Loading)

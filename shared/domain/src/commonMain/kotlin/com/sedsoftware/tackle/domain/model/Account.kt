@@ -33,6 +33,7 @@ data class Account(
     val followingCount: Long,
     val source: CredentialAccountSource?,
     val role: Role?,
+    val featureApproval: FeatureApproval = FeatureApproval.DENIED,
 )
 
 data class Field(

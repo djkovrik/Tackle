@@ -5,6 +5,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.search.SearchApi
@@ -22,10 +23,11 @@ import kotlin.test.Test
 
 internal class SearchStoreTest : StoreTest<Intent, State, Label>() {
     private val requests = mutableListOf<SearchRequestBundle>()
+    private var response = Search(emptyList(), emptyList(), emptyList())
     private val api = SearchApi { request ->
         requests.add(request)
         if (requests.size == 1) throw RemoteServerException(null, 429, "Slow down", retryAfter = "30")
-        Search(emptyList(), emptyList(), emptyList())
+        response
     }
 
     @BeforeTest
@@ -56,7 +58,23 @@ internal class SearchStoreTest : StoreTest<Intent, State, Label>() {
         assertThat(store.state.results.showFullTextHint).isFalse()
     }
 
+    @Test
+    fun retryCannotRestoreDeletedCollectionAndEditsDoNotTriggerNetworkRequests() = runTest {
+        val deleted = AccountCollection("007", "003", "Artists")
+        val remaining = deleted.copy(id = "008", name = "Writers")
+        response = response.copy(collections = listOf(deleted, remaining))
+        store.accept(Intent.Edit("https://remote.example/collections/123"))
+        store.accept(Intent.Submit)
+        store.accept(Intent.CollectionChanged(deleted.id, null))
+        store.accept(Intent.Retry)
+        assertThat(store.state.results.items.collections).isEqualTo(listOf(remaining))
+        val renamed = remaining.copy(name = "Poets")
+        store.accept(Intent.CollectionChanged(renamed.id, renamed))
+        assertThat(store.state.results.items.collections).isEqualTo(listOf(renamed))
+        assertThat(requests.size).isEqualTo(2)
+    }
+
     override fun createStore(): SearchStore =
-        SearchStoreProvider(DefaultStoreFactory(), SearchManager(api), Dispatchers.Unconfined, Dispatchers.Unconfined)
+        SearchStoreProvider(DefaultStoreFactory(), SearchManager(api) { true }, Dispatchers.Unconfined, Dispatchers.Unconfined)
             .create(autoInit = false)
 }

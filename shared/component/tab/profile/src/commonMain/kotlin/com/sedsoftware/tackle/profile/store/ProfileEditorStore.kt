@@ -56,6 +56,7 @@ internal interface ProfileEditorStore : Store<Intent, State, Throwable> {
                 open = true,
                 profile = snapshot.profile,
                 canDelete = snapshot.canDelete,
+                supportsCollections = snapshot.supportsCollections,
                 maxFields = snapshot.maxFields ?: ProfileEditorComponent.DEFAULT_MAX_FIELDS,
                 saved = saved,
             ),

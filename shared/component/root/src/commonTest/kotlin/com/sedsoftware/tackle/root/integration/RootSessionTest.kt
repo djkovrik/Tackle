@@ -670,7 +670,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         componentContext = DefaultComponentContext(lifecycle),
         dispatchers = testDispatchers,
         session = SessionManager(settings, oauth),
-        actions = StatusDependencies(authorized, { settings.ownId }) { context, id, output ->
+        actions = StatusDependencies(authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
             val api = EditComponentApi(authorized, settings, mock())
             EditComponentDefault(context, DefaultStoreFactory(), api, id, testDispatchers, output)
         },

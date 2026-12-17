@@ -11,6 +11,7 @@ interface AccountProfileComponent {
     fun onBack()
     fun onRetry()
     fun onMovedClick()
+    fun onCollectionsClick()
     fun onListsClick()
     fun onSafetyClick()
     fun onSectionClick(section: ProfileSection)
@@ -39,6 +40,7 @@ interface AccountProfileComponent {
         val familiarFollowers: List<Account> = emptyList(),
         val familiarBusy: Boolean = false,
         val familiarFailed: Boolean = false,
+        val canOpenCollections: Boolean = false,
         val canModerate: Boolean = false,
     ) {
         val canOpenLists: Boolean get() = canModerate && !relationshipBusy && !relationshipFailed && relationship != null

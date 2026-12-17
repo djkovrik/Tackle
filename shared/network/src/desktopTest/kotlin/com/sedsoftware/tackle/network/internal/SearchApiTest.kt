@@ -23,6 +23,9 @@ class SearchApiTest {
     @Test
     fun searchShouldOmitTypeForAllResultsAndPageOneCategoryAtATime() = runTest {
         val url = "https://remote.example/@jo/123?x=a+b&y=2#post"
+        val collectionUrl = "https://remote.example/collections/123"
+        val detail = File("src/commonTest/resources/responses/api_v1_collection.json").readText()
+        val collection = Json.parseToJsonElement(detail).jsonObject.getValue("collection")
         val requests = ConcurrentLinkedQueue<Map<String, String>>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/api/v2/search") { exchange ->
@@ -30,7 +33,11 @@ class SearchApiTest {
                 it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8")
             }
             requests.add(params)
-            val body = File("src/commonTest/resources/responses/api_v2_search_statuses.json").readBytes()
+            val body = if (params["q"] == collectionUrl) {
+                """{"accounts":[],"statuses":[],"hashtags":[],"collections":[$collection]}""".encodeToByteArray()
+            } else {
+                File("src/commonTest/resources/responses/api_v2_search_statuses.json").readBytes()
+            }
             exchange.responseHeaders.set("Content-Type", "application/json")
             exchange.sendResponseHeaders(HTTP_OK, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -40,10 +47,15 @@ class SearchApiTest {
             val api = TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" })
             val result = api.search(SearchRequestBundle(query = url, resolve = true))
             assertThat(result.statuses.isNotEmpty()).isEqualTo(true)
+            assertThat(result.collections.isEmpty()).isEqualTo(true)
+            val resolved = api.search(SearchRequestBundle(query = collectionUrl, resolve = true))
+            assertThat(resolved.collections.single().id).isEqualTo("007")
+            assertThat(resolved.collections.single().name).isEqualTo("Artists")
             api.search(SearchRequestBundle(query = "cats", type = "statuses", limit = 20, offset = 20))
             assertThat(requests.toList()).isEqualTo(
                 listOf(
                     mapOf("q" to url, "resolve" to "true"),
+                    mapOf("q" to collectionUrl, "resolve" to "true"),
                     mapOf("q" to "cats", "type" to "statuses", "limit" to "20", "offset" to "20"),
                 )
             )

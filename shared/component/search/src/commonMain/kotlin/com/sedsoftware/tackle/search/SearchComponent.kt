@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.search
 
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Search
 
@@ -15,6 +16,8 @@ interface SearchComponent {
     fun onAccountClicked(id: String)
     fun onStatusClicked(id: String)
     fun onTagClicked(name: String)
+    fun onCollectionClicked(id: String)
+    fun onCollectionChanged(id: String, collection: AccountCollection?)
 
     fun invalidateResults()
     fun updateStatus(status: Status)

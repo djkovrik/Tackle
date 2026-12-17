@@ -1,0 +1,22 @@
+<resources>
+    <string name="discovery_trending">Сейчас популярно</string>
+    <string name="discovery_links">Ссылки</string>
+    <string name="discovery_directory">Каталог</string>
+    <string name="discovery_suggestions">Кого читать</string>
+    <string name="discovery_active">Недавно активные</string>
+    <string name="discovery_recent">Новые аккаунты</string>
+    <string name="discovery_local">Только местные</string>
+    <string name="discovery_hide">Скрыть рекомендацию @%1$s</string>
+    <string name="discovery_followed_tags">Подписки на теги</string>
+    <string name="discovery_history">Публикаций за 7 дней: %1$s</string>
+    <string name="discovery_no_history">Нет данных об активности</string>
+    <string name="discovery_empty">Пока ничего нет</string>
+    <string name="discovery_empty_followed">Откройте тег и подпишитесь на него, чтобы он появился здесь.</string>
+    <string name="discovery_load_error">Не удалось загрузить раздел.</string>
+    <string name="discovery_save_error">Не удалось сохранить изменение.</string>
+    <string name="discovery_tag_error">Не удалось загрузить информацию о теге.</string>
+    <string name="discovery_link_error">Публикации по этой ссылке больше недоступны.</string>
+    <string name="discovery_link_posts">Показать публикации с этой ссылкой</string>
+    <string name="discovery_links_disabled">На этом сервере ленты ссылок недоступны.</string>
+    <string name="discovery_back_links">К ссылкам</string>
+</resources>
