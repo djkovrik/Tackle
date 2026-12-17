@@ -47,6 +47,7 @@ kotlin {
 
             implementation(project(":shared:component:tab:home"))
             implementation(project(":shared:component:tab:explore"))
+            implementation(project(":shared:component:search"))
             implementation(project(":shared:component:tab:publications"))
             implementation(project(":shared:component:tab:notifications"))
             implementation(project(":shared:component:tab:profile"))
