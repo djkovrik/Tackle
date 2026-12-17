@@ -4,6 +4,7 @@ import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent.Model
 import com.sedsoftware.tackle.notifications.domain.RequestsManager
@@ -56,7 +57,11 @@ internal class RequestsStoreProvider(
                                 result = withContext(dispatchers.io) { manager.respond(intent.id, intent.accept) },
                                 onSuccess = { dispatch(Msg.Handled(intent)) },
                                 onError = {
-                                    dispatch(Msg.Responding(null))
+                                    if (it is RemoteServerException && it.code == NOT_FOUND) {
+                                        dispatch(Msg.Expired(intent.id))
+                                    } else {
+                                        dispatch(Msg.Responding(null))
+                                    }
                                     publish(it)
                                 },
                             )
@@ -68,25 +73,35 @@ internal class RequestsStoreProvider(
                 when (msg) {
                     is Msg.Loading -> {
                         val sameSource = model.notifications == msg.notifications
-                        val base = if (sameSource) this else State(Model(notifications = msg.notifications), handled = handled)
+                        val base = if (sameSource) this else State(
+                            model = Model(notifications = msg.notifications),
+                            handled = handled,
+                            notified = notified,
+                        )
                         base.copy(model = base.model.copy(loading = true, failed = false), failedLoad = null)
                     }
                     is Msg.Loaded -> loaded(msg.page, msg.cursor)
                     is Msg.Failed -> copy(model = model.copy(loading = false, failed = true), failedLoad = msg.load)
                     is Msg.Responding -> copy(model = model.copy(busyId = msg.id))
+                    is Msg.Expired -> copy(model = model.copy(busyId = null, inactive = model.inactive + msg.id))
                     is Msg.Handled -> {
                         val (id, accepted) = msg.intent
                         val account = model.items.first { it.id == id }
                         copy(
                             model = model.copy(busyId = null, outcomes = model.outcomes + (id to accepted)),
-                            handled = handled + (id to Decision(account, accepted, model.notifications)),
+                            handled = handled + (id to Decision(account, accepted)),
                         )
                     }
                 }
             },
         ) {}
 
+    private companion object {
+        const val NOT_FOUND = 404
+    }
+
     private sealed interface Msg {
+        data class Expired(val id: String) : Msg
         data class Loading(val notifications: Boolean) : Msg
         data class Loaded(val page: Page, val cursor: String?) : Msg
         data class Failed(val load: Intent.Load) : Msg
@@ -102,7 +117,9 @@ private fun State.loaded(page: Page, cursor: String?): State {
     val ids = incoming.map { it.id }.toSet()
     val pending = ids - page.accepted - page.inactive - page.unverified
     val history = handled - pending
-    val visible = history.filterValues { !base.notifications || it.notification || it.account.id in ids }
+    // Mastodon deletes the corresponding notification after a decision, even if made in the pending list.
+    val seen = if (base.notifications) notified + ids else notified
+    val visible = history.filterKeys { !base.notifications || it in seen }
     val rows = (base.items + incoming + visible.values.map { it.account }).distinctBy { it.id }
     val outcomes = (base.outcomes - ids) + visible.mapValues { it.value.accepted } + page.accepted.associateWith { true }
     val next = page.accounts.nextMaxId?.takeUnless { it == cursor }
@@ -117,5 +134,6 @@ private fun State.loaded(page: Page, cursor: String?): State {
         ),
         nextMaxId = next,
         handled = history,
+        notified = seen,
     )
 }

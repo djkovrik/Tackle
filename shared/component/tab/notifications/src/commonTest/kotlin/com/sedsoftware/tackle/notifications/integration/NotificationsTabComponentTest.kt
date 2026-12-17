@@ -8,6 +8,7 @@ import com.arkivanov.essenty.lifecycle.pause
 import com.arkivanov.essenty.lifecycle.resume
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.notifications.Instances
@@ -52,6 +53,8 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
         everySuspend { api.getRelationships(listOf(id)) } returns listOf(Relationship(id, requestedBy = true))
         component.onSourceClick(true)
         component.onAccountClick(id)
+        lifecycle.pause()
+        lifecycle.resume()
         assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.AuthorRequested(id))
 
         val failure = IllegalStateException("offline")
@@ -85,5 +88,40 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
         component.onLoadMore()
         verifySuspend(exactly(1)) { api.respondToFollowRequest(account.id, true) }
         assertThat(component.model.value.outcomes).isEqualTo(mapOf(account.id to true))
+    }
+
+    @Test
+    fun returningFromProfileKeepsLaterPagesAndExpiredRequestCannotBeResubmitted() {
+        val later = account.copy(id = "later")
+        everySuspend { api.getFollowRequests(null) } returns AccountPage(listOf(account), "next")
+        everySuspend { api.getFollowRequests("next") } returns AccountPage(listOf(later), null)
+        component.onRefresh()
+        component.onLoadMore()
+        component.onAccountClick(later.id)
+        lifecycle.pause()
+        lifecycle.resume()
+        assertThat(component.model.value.items).isEqualTo(listOf(account, later))
+        everySuspend { api.respondToFollowRequest(later.id, true) } throws TackleException.RemoteServerException(null, 404, null)
+        repeat(2) { component.onDecision(later.id, true) }
+        verifySuspend(exactly(1)) { api.respondToFollowRequest(later.id, true) }
+        assertThat(component.model.value.inactive).isEqualTo(setOf(later.id))
+    }
+
+    @Test
+    fun legacyNotificationShowsDecisionAfterServerRemovesIt() {
+        val id = account.id
+        val page = AccountPage(listOf(account), null)
+        everySuspend { api.getFollowRequestNotifications(null) } returns page
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(Relationship(id))
+        component.onSourceClick(true)
+        assertThat(component.model.value.unverified).isEqualTo(setOf(id))
+        everySuspend { api.getFollowRequests(null) } returns page
+        component.onSourceClick(false)
+        everySuspend { api.respondToFollowRequest(id, true) } returns Relationship(id, followedBy = true)
+        component.onDecision(id, true)
+        everySuspend { api.getFollowRequestNotifications(null) } returns empty
+        component.onSourceClick(true)
+        assertThat(component.model.value.items).isEqualTo(listOf(account))
+        assertThat(component.model.value.outcomes).isEqualTo(mapOf(id to true))
     }
 }

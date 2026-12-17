@@ -35,6 +35,8 @@ class NotificationsTabComponentDefault(
 
     override val model: Value<Model> = store.asValue().map { it.model }
 
+    private var returningFromProfile = false
+
     init {
         val scope = CoroutineScope(dispatchers.main)
         val labels = store.labelsChannel(scope)
@@ -43,7 +45,11 @@ class NotificationsTabComponentDefault(
         }
         lifecycle.doOnDestroy { scope.cancel() }
         lifecycle.subscribe(object : Lifecycle.Callbacks {
-            override fun onResume() = onRefresh()
+            override fun onResume() {
+                // Keep later pages and scroll position when returning from a requester's profile.
+                if (!returningFromProfile) onRefresh()
+                returningFromProfile = false
+            }
         })
     }
 
@@ -52,7 +58,10 @@ class NotificationsTabComponentDefault(
     }
 
     override fun onAccountClick(id: String) {
-        if (model.value.items.any { it.id == id }) output(ComponentOutput.SingleStatus.AuthorRequested(id))
+        if (model.value.items.any { it.id == id }) {
+            returningFromProfile = true
+            output(ComponentOutput.SingleStatus.AuthorRequested(id))
+        }
     }
 
     override fun onDecision(id: String, accept: Boolean) = store.accept(Intent.Respond(id, accept))
