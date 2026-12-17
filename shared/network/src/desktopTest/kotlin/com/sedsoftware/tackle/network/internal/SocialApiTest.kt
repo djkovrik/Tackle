@@ -1,0 +1,143 @@
+package com.sedsoftware.tackle.network.internal
+
+import assertk.assertThat
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
+import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.FollowOptions
+import com.sedsoftware.tackle.domain.model.Relationship
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_OK
+import java.net.InetSocketAddress
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+
+class SocialApiTest {
+    private val account = File("src/commonTest/resources/responses/api_v1_accounts_verify_credentials.json").readText()
+    private val pending = """{"id":"003","following":false,"requested":true,"followed_by":false,"languages":null}"""
+    private val idle = """{"id":"003","following":false,"requested":false,"followed_by":false}"""
+    private val confirmed = """{"id":"003","following":true,"requested":false,"followed_by":true,"requested_by":false,
+        "showing_reblogs":false,"notifying":true,"languages":["ru","en"],"note":"private"}"""
+
+    @Test
+    fun relationshipsKeepOutgoingRequestsSeparateFromFollows() = runTest {
+        val list = """[$pending,${confirmed.replace("003", "004")}]"""
+        val familiar = """[{"id":"004","accounts":[]},{"id":"003","accounts":[$account]}]"""
+        requests(
+            Reply("GET accounts/relationships?id[]=003&id[]=004", list),
+            Reply("GET accounts/familiar_followers?id[]=003", familiar),
+        ) {
+            val (first, second) = getRelationships(listOf("003", "004"))
+            assertThat(first).isEqualTo(Relationship("003", requested = true))
+            assertThat(second).isEqualTo(
+                Relationship("004", following = true, followedBy = true, requestedBy = false, note = "private",
+                    options = FollowOptions(reblogs = false, notify = true, languages = listOf("ru", "en")))
+            )
+            assertThat(getFamiliarFollowers("003").single().username).isEqualTo("tackle")
+        }
+    }
+
+    @Test
+    fun followAndEditAllOptionsIncludingResettingLanguageFilter() = runTest {
+        val post = "POST accounts/003/follow"
+        requests(
+            Reply(post, pending),
+            Reply(post, confirmed, body = """{"reblogs":false,"notify":true,"languages":["ru","en"]}"""),
+            Reply(post, confirmed.replace("""["ru","en"]""", "null"), body = """{"reblogs":true,"notify":false,"languages":[]}"""),
+            Reply("POST accounts/003/unfollow", idle),
+        ) {
+            assertThat(follow("003").requested).isEqualTo(true)
+            val options = FollowOptions(reblogs = false, notify = true, languages = listOf("ru", "en"))
+            assertThat(follow("003", options).options).isEqualTo(options)
+            assertThat(follow("003", FollowOptions()).options.languages).isEmpty()
+            assertThat(unfollow("003")).isEqualTo(Relationship("003"))
+        }
+    }
+
+    @Test
+    fun noteAndRemoveFollowerUseTheTargetAccount() = runTest {
+        requests(
+            Reply("POST accounts/003/note", confirmed, body = "comment=private"),
+            Reply("POST accounts/003/note", idle, body = "comment="),
+            Reply("POST accounts/003/remove_from_followers", idle),
+            Reply("POST accounts/003/unfollow", idle.replace("003", "004")),
+        ) {
+            assertThat(setAccountNote("003", "private").note).isEqualTo("private")
+            assertThat(setAccountNote("003", "").note).isEqualTo("")
+            assertThat(removeFollower("003").followedBy).isEqualTo(false)
+            assertFailsWith<TackleException.SerializationException> { unfollow("003") }
+        }
+    }
+
+    @Test
+    fun requestsAndFilteredNotificationsUseIndependentLinkCursors() = runTest {
+        val notifications = "GET notifications?types[]=follow_request"
+        val mixed = """[{"type":"mention","account":$account},{"type":"follow_request","account":$account}]"""
+        requests(
+            Reply("GET follow_requests", "[$account]", cursor = "007"),
+            Reply("GET follow_requests?max_id=007", "[]"),
+            Reply(notifications, mixed, cursor = "009"),
+            Reply("$notifications&max_id=009", "[]"),
+        ) {
+            val requests = getFollowRequests()
+            assertThat(requests.items.single().username).isEqualTo("tackle")
+            assertThat(getFollowRequests(requests.nextMaxId).nextMaxId).isNull()
+            val alerts = getFollowRequestNotifications()
+            assertThat(alerts.items.single().username).isEqualTo("tackle")
+            assertThat(getFollowRequestNotifications(alerts.nextMaxId).items).isEmpty()
+        }
+    }
+
+    @Test
+    fun decisionsUseAccountIdAndSurfaceExpiredRequests() = runTest {
+        requests(
+            Reply("POST follow_requests/003/authorize", confirmed),
+            Reply("POST follow_requests/003/reject", idle),
+            Reply("POST follow_requests/003/reject", "{}", code = HTTP_NOT_FOUND),
+        ) {
+            assertThat(respondToFollowRequest("003", accept = true).followedBy).isEqualTo(true)
+            assertThat(respondToFollowRequest("003", accept = false).followedBy).isEqualTo(false)
+            val error = assertFailsWith<TackleException.RemoteServerException> { respondToFollowRequest("003", false) }
+            assertThat(error.code).isEqualTo(HTTP_NOT_FOUND)
+        }
+    }
+
+    private data class Reply(
+        val route: String,
+        val response: String,
+        val body: String = "",
+        val cursor: String? = null,
+        val code: Int = HTTP_OK,
+    )
+
+    private suspend fun requests(vararg replies: Reply, block: suspend TackleAuthorizedApi.() -> Unit) {
+        val queue = ConcurrentLinkedQueue(replies.toList())
+        val calls = ConcurrentLinkedQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val uri = exchange.requestURI
+            val path = uri.path.removePrefix("/api/v1/") + uri.query?.let { "?$it" }.orEmpty()
+            val auth = exchange.requestHeaders.getFirst("Authorization")
+            val body = exchange.requestBody.use { it.readBytes().decodeToString() }
+            calls.add("${exchange.requestMethod} $path $auth [$body]")
+            val reply = queue.remove()
+            reply.cursor?.let { exchange.responseHeaders.set("Link", """<https://example.org/page?max_id=$it>; rel="next"""") }
+            exchange.responseHeaders.set("Content-Type", "application/json")
+            val bytes = reply.response.encodeToByteArray()
+            exchange.sendResponseHeaders(reply.code, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            assertThat(calls.toList()).isEqualTo(replies.map { "${it.route} Bearer token [${it.body}]" })
+        } finally {
+            server.stop(0)
+        }
+    }
+}

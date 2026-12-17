@@ -1,0 +1,18 @@
+package com.sedsoftware.tackle.domain.model
+
+data class Relationship(
+    val id: String,
+    val following: Boolean = false,
+    val requested: Boolean = false,
+    val followedBy: Boolean = false,
+    // Older servers do not report incoming requests in the relationship.
+    val requestedBy: Boolean? = null,
+    val note: String = "",
+    val options: FollowOptions = FollowOptions(),
+)
+
+data class FollowOptions(
+    val reblogs: Boolean = true,
+    val notify: Boolean = false,
+    val languages: List<String> = emptyList(),
+)
