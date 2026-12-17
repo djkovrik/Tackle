@@ -21,6 +21,7 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 internal fun StatusWrappedListContent(
     component: StatusListComponent,
     modifier: Modifier = Modifier,
+    title: String = "",
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
 
@@ -28,6 +29,7 @@ internal fun StatusWrappedListContent(
         titleString = when (val timeline = model.timeline) {
             Timeline.Favourites -> stringResource(Res.string.home_favourites)
             Timeline.Bookmarks -> stringResource(Res.string.home_bookmarks)
+            is Timeline.List -> title
             is Timeline.HashTag -> "#${timeline.hashtag}"
             is Timeline.Account -> stringResource(timeline.section.title())
             else -> ""

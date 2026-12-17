@@ -30,6 +30,8 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.lists_title
+import tackle.shared.compose.generated.resources.home_lists
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.home_position_error
 import tackle.shared.compose.generated.resources.home_bookmarks
@@ -52,6 +54,11 @@ internal fun HomeTabContent(
             headerContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         actions = {
+            TackleAppBarButton(
+                iconRes = Res.drawable.home_lists,
+                contentDescriptionRes = Res.string.lists_title,
+                onClick = component::onListsClick,
+            )
             TackleAppBarButton(
                 iconRes = Res.drawable.status_favorite,
                 contentDescriptionRes = Res.string.home_favourites,

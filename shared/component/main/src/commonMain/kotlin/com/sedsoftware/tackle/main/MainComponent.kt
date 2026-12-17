@@ -16,6 +16,7 @@ interface MainComponent {
 
     fun onTabClick(tab: MainScreenTab)
     fun onAccountBlocked(accountId: String)
+    fun reloadHomeAfterListChange()
     fun refreshAfterSafetyChange()
     fun removeStatus(statusId: String)
     fun updateStatus(status: Status)

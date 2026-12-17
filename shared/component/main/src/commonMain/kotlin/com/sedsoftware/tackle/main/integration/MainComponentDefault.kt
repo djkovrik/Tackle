@@ -137,6 +137,13 @@ class MainComponentDefault internal constructor(
         }
     }
 
+    override fun reloadHomeAfterListChange() {
+        // A gap refresh would retain posts that are now exclusive to a list.
+        stack.value.items.forEach { entry ->
+            (entry.instance as? Child.HomeTab)?.component?.homeTimeline?.refreshAfterSafetyChange()
+        }
+    }
+
     override fun refreshAfterSafetyChange() {
         forEachTimeline { it.refreshAfterSafetyChange() }
     }

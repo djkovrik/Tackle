@@ -348,4 +348,5 @@
     <string name="social_familiar">Кто из ваших подписок читает этот профиль</string>
     <string name="social_familiar_error">Не удалось загрузить знакомых подписчиков</string>
     <string name="social_load_error">Не удалось загрузить сведения о подписке</string>
+    <string name="list_timeline_empty">В этом списке пока нет публикаций.</string>
 </resources>

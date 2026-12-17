@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose.ui
 
+import com.sedsoftware.tackle.compose.ui.lists.ListsContent
 import com.sedsoftware.tackle.compose.ui.preferences.PreferencesContent
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.compose.ui.quotes.QuotesContent
@@ -118,7 +119,8 @@ fun RootContent(
                                 is Child.ViewImage -> ImageViewerContent(child.component)
                                 is Child.ViewVideo -> VideoViewerContent(child.component)
                                 is Child.Thread -> ThreadContent(child.component)
-                                is Child.ViewTimeline -> StatusWrappedListContent(child.component)
+                                is Child.Lists -> ListsContent(child.component)
+                                is Child.ViewTimeline -> StatusWrappedListContent(child.component, title = child.title)
                             }
                         }
                     }

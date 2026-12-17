@@ -44,6 +44,7 @@ import com.sedsoftware.tackle.root.ReactionsComponent
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.StringResource
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.lists_title
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.main_tab_profile
@@ -171,6 +172,11 @@ internal fun AccountProfileContent(component: AccountProfileComponent) {
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Identity(account, expanded = true)
+                    if (model.canModerate) {
+                        TextButton(onClick = component::onListsClick, enabled = model.canOpenLists) {
+                            Text(stringResource(Res.string.lists_title))
+                        }
+                    }
                     RelationshipActions(component, model, account)
                     account.moved?.takeIf { it.id.isNotBlank() && it.id != account.id }?.let { target ->
                         Column(

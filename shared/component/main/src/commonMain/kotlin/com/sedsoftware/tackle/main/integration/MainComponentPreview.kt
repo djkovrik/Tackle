@@ -14,6 +14,7 @@ class MainComponentPreview(child: MainComponent.Child) : MainComponent {
 
     override fun onTabClick(tab: MainScreenTab) = Unit
     override fun onAccountBlocked(accountId: String) = Unit
+    override fun reloadHomeAfterListChange() = Unit
     override fun refreshAfterSafetyChange() = Unit
     override fun removeStatus(statusId: String) = Unit
     override fun updateStatus(status: Status) = Unit
