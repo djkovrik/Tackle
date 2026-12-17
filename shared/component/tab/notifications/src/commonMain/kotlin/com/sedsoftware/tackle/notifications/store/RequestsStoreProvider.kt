@@ -1,0 +1,121 @@
+package com.sedsoftware.tackle.notifications.store
+
+import com.arkivanov.mvikotlin.core.store.Store
+import com.arkivanov.mvikotlin.core.store.StoreFactory
+import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
+import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.api.TackleDispatchers
+import com.sedsoftware.tackle.notifications.NotificationsTabComponent.Model
+import com.sedsoftware.tackle.notifications.domain.RequestsManager
+import com.sedsoftware.tackle.notifications.domain.RequestsManager.Page
+import com.sedsoftware.tackle.notifications.store.RequestsStore.Decision
+import com.sedsoftware.tackle.notifications.store.RequestsStore.Intent
+import com.sedsoftware.tackle.notifications.store.RequestsStore.State
+import com.sedsoftware.tackle.utils.extension.unwrap
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class RequestsStoreProvider(
+    private val storeFactory: StoreFactory,
+    private val manager: RequestsManager,
+    private val dispatchers: TackleDispatchers,
+) {
+    @StoreCreate
+    fun create(autoInit: Boolean = true): RequestsStore =
+        object : RequestsStore, Store<Intent, State, Throwable> by storeFactory.create<Intent, Intent.Load, Msg, State, Throwable>(
+            name = "RequestsStore",
+            initialState = State(),
+            autoInit = autoInit,
+            executorFactory = coroutineExecutorFactory(dispatchers.main) {
+                onIntent<Intent.Load> { load ->
+                    val current = state()
+                    if (!current.busy && (!load.append || current.nextMaxId != null)) forward(load)
+                }
+                onIntent<Intent.Retry> {
+                    if (!state().busy) state().failedLoad?.let { forward(it) }
+                }
+                onAction<Intent.Load> { load ->
+                    val cursor = if (load.append) state().nextMaxId else null
+                    dispatch(Msg.Loading(load.notifications))
+                    launch {
+                        unwrap(
+                            result = withContext(dispatchers.io) { manager.load(load.notifications, cursor) },
+                            onSuccess = { dispatch(Msg.Loaded(it, cursor)) },
+                            onError = {
+                                dispatch(Msg.Failed(load))
+                                publish(it)
+                            },
+                        )
+                    }
+                }
+                onIntent<Intent.Respond> { intent ->
+                    if (!state().busy && state().actionable(intent.id)) {
+                        dispatch(Msg.Responding(intent.id))
+                        launch {
+                            unwrap(
+                                result = withContext(dispatchers.io) { manager.respond(intent.id, intent.accept) },
+                                onSuccess = { dispatch(Msg.Handled(intent)) },
+                                onError = {
+                                    dispatch(Msg.Responding(null))
+                                    publish(it)
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            reducer = { msg ->
+                when (msg) {
+                    is Msg.Loading -> {
+                        val sameSource = model.notifications == msg.notifications
+                        val base = if (sameSource) this else State(Model(notifications = msg.notifications), handled = handled)
+                        base.copy(model = base.model.copy(loading = true, failed = false), failedLoad = null)
+                    }
+                    is Msg.Loaded -> loaded(msg.page, msg.cursor)
+                    is Msg.Failed -> copy(model = model.copy(loading = false, failed = true), failedLoad = msg.load)
+                    is Msg.Responding -> copy(model = model.copy(busyId = msg.id))
+                    is Msg.Handled -> {
+                        val (id, accepted) = msg.intent
+                        val account = model.items.first { it.id == id }
+                        copy(
+                            model = model.copy(busyId = null, outcomes = model.outcomes + (id to accepted)),
+                            handled = handled + (id to Decision(account, accepted, model.notifications)),
+                        )
+                    }
+                }
+            },
+        ) {}
+
+    private sealed interface Msg {
+        data class Loading(val notifications: Boolean) : Msg
+        data class Loaded(val page: Page, val cursor: String?) : Msg
+        data class Failed(val load: Intent.Load) : Msg
+        data class Responding(val id: String?) : Msg
+        data class Handled(val intent: Intent.Respond) : Msg
+    }
+}
+
+// Keep local decisions visible across sources, but let a new request from the same account supersede them.
+private fun State.loaded(page: Page, cursor: String?): State {
+    val base = if (cursor == null) Model(notifications = model.notifications) else model
+    val incoming = page.accounts.items
+    val ids = incoming.map { it.id }.toSet()
+    val pending = ids - page.accepted - page.inactive - page.unverified
+    val history = handled - pending
+    val visible = history.filterValues { !base.notifications || it.notification || it.account.id in ids }
+    val rows = (base.items + incoming + visible.values.map { it.account }).distinctBy { it.id }
+    val outcomes = (base.outcomes - ids) + visible.mapValues { it.value.accepted } + page.accepted.associateWith { true }
+    val next = page.accounts.nextMaxId?.takeUnless { it == cursor }
+    return copy(
+        model = base.copy(
+            items = rows,
+            outcomes = outcomes,
+            loading = false,
+            hasMore = next != null,
+            inactive = (base.inactive - ids) + page.inactive - outcomes.keys,
+            unverified = (base.unverified - ids) + page.unverified - outcomes.keys,
+        ),
+        nextMaxId = next,
+        handled = history,
+    )
+}
