@@ -5,6 +5,7 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.EditorComponent.Model
@@ -58,13 +59,16 @@ class EditorComponentPreview(
     scheduledDateLabel: String = "",
     replyAuthor: String? = null,
     sendingActive: Boolean = false,
+    quoteTarget: QuoteTarget? = null,
+    quotesSupported: Boolean = false,
+    quoteApprovalPolicy: String? = null,
     sendButtonAvailable: Boolean = statusText.isNotEmpty() || attachments.isNotEmpty(),
 ) : EditorComponent {
 
     override val attachments: EditorAttachmentsComponent =
         EditorAttachmentsComponentPreview(
             attachments = attachments,
-            attachmentsButtonAvailable = attachmentsButtonAvailable,
+            attachmentsButtonAvailable = attachmentsButtonAvailable && quoteTarget == null,
             attachmentsContentVisible = attachmentsContentVisible,
         )
 
@@ -99,7 +103,7 @@ class EditorComponentPreview(
             durationPickerVisible = durationPickerVisible,
             insertionAvailable = insertionAvailable,
             deletionAvailable = deletionAvailable,
-            pollButtonAvailable = pollButtonAvailable,
+            pollButtonAvailable = pollButtonAvailable && quoteTarget == null,
             pollContentVisible = pollContentVisible,
         )
 
@@ -126,6 +130,9 @@ class EditorComponentPreview(
                 sending = sendingActive,
                 replyAuthor = replyAuthor,
                 replyVisibility = statusVisibility.takeIf { replyAuthor != null },
+                quoteTarget = quoteTarget,
+                quotesSupported = quotesSupported,
+                quoteApprovalPolicy = quoteApprovalPolicy,
             )
         )
 
@@ -143,6 +150,7 @@ class EditorComponentPreview(
     override fun onScheduleTimePickerRequest(show: Boolean) = Unit
     override fun onScheduleTimeSelect(hour: Int, minute: Int, formatIn24hr: Boolean) = Unit
     override fun resetScheduledDateTime() = Unit
+    override fun onQuoteApprovalPolicySelect(policy: String?) = Unit
     override fun onSendButtonClick() = Unit
     override fun onBackButtonClick() = Unit
 }

@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose.ui
 
+import com.sedsoftware.tackle.compose.ui.quotes.QuotesContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
@@ -95,6 +96,7 @@ fun RootContent(
                                 is Child.Auth -> AuthContent(child.component)
                                 is Child.Main -> MainContent(child.component)
                                 is Child.Edit -> EditContent(child.component)
+                                is Child.Quotes -> QuotesContent(child.component)
                                 is Child.Reactions -> ReactionsContent(child.component)
                                 is Child.AccountProfile -> AccountProfileContent(child.component)
                                 is Child.Editor -> EditorContent(child.component)

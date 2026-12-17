@@ -19,6 +19,7 @@ import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.EditorComponent
@@ -65,6 +66,7 @@ class EditorComponentDefault(
     private val dispatchers: TackleDispatchers,
     private val editorOutput: (ComponentOutput) -> Unit,
     private val reply: ReplyTarget? = null,
+    private val quoteTarget: QuoteTarget? = null,
 ) : EditorComponent, ComponentContext by componentContext {
 
     override val attachments: EditorAttachmentsComponent =
@@ -98,7 +100,8 @@ class EditorComponentDefault(
             storeFactory = storeFactory,
             settings = EditorHeaderComponentSettings(settings),
             tools = EditorHeaderComponentTools(tools),
-            replyVisibility = replyVisibility,
+            replyVisibility = replyVisibility ?: quoteTarget?.visibility?.takeIf { it == StatusVisibility.PRIVATE },
+            allowDirect = quoteTarget == null,
             dispatchers = dispatchers,
             output = ::onChildOutput,
         )
@@ -175,7 +178,7 @@ class EditorComponentDefault(
     }
 
     override val model: Value<Model> = store.asValue().map {
-        stateToModel(it).copy(replyAuthor = reply?.author, replyVisibility = replyVisibility)
+        stateToModel(it).copy(replyAuthor = reply?.author, replyVisibility = replyVisibility, quoteTarget = quoteTarget)
     }
 
     private val attachmentDetailsNavigation: SlotNavigation<AttachmentDetailsConfig> = SlotNavigation()
@@ -203,6 +206,7 @@ class EditorComponentDefault(
     }
 
     override fun onPollButtonClick() {
+        if (quoteTarget != null) return
         val isPollVisibleNow = poll.model.value.pollContentVisible
         attachments.changeComponentAvailability(available = isPollVisibleNow)
         poll.toggleComponentVisibility()
@@ -236,12 +240,20 @@ class EditorComponentDefault(
         store.accept(EditorStore.Intent.OnScheduledDateTimeReset)
     }
 
+    override fun onQuoteApprovalPolicySelect(policy: String?) {
+        store.accept(EditorStore.Intent.OnQuotePolicySelected(policy))
+    }
+
     override fun onSendButtonClick() {
         if (store.state.sendingActive || store.state.statusText.length > store.state.statusCharactersLimit) return
-        if (!attachmentsReady() || attachmentDetailsDialog.value.child != null) return
+        if (!quoteReady() || !attachmentsReady() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
             reply?.let { inReplyToId(it.statusId) }
+            quoteTarget?.let { quotedStatusId(it.id) }
+            if (store.state.quotesSupported && headerModel.statusVisibility <= StatusVisibility.UNLISTED) {
+                quoteApprovalPolicy(store.state.quoteApprovalPolicy)
+            }
             applyStatus(this)
             applyLanguage(this)
             applyVisibility(this)
@@ -341,6 +353,12 @@ class EditorComponentDefault(
         attachmentDetailsNavigation.activate(config)
     }
 
+    private fun quoteReady(): Boolean {
+        val target = quoteTarget ?: return true
+        if (pollModel.pollContentVisible || attachmentsModel.attachments.isNotEmpty()) return false
+        return store.state.quotesSupported && target.id.isNotBlank() && target.visibility <= StatusVisibility.PRIVATE
+    }
+
     private fun attachmentsReady(): Boolean =
         attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }
 
@@ -348,7 +366,7 @@ class EditorComponentDefault(
         val state = store.state
         val hasContent = state.statusText.isNotEmpty() || attachmentsModel.attachments.isNotEmpty()
         header.changeSendingAvailability(
-            available = state.statusText.length <= state.statusCharactersLimit && hasContent && attachmentsReady(),
+            available = state.statusText.length <= state.statusCharactersLimit && hasContent && quoteReady() && attachmentsReady(),
         )
     }
 

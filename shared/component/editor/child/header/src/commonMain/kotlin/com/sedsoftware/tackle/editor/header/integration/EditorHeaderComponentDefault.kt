@@ -31,6 +31,7 @@ class EditorHeaderComponentDefault(
     private val dispatchers: TackleDispatchers,
     private val output: (ComponentOutput) -> Unit,
     replyVisibility: StatusVisibility? = null,
+    private val allowDirect: Boolean = true,
 ) : EditorHeaderComponent, ComponentContext by componentContext {
 
     private val store: EditorHeaderStore =
@@ -75,6 +76,7 @@ class EditorHeaderComponentDefault(
     }
 
     override fun onStatusVisibilitySelect(visibility: StatusVisibility) {
+        if (!allowDirect && visibility >= StatusVisibility.DIRECT) return
         store.accept(EditorHeaderStore.Intent.OnVisibilityPickerSelected(visibility))
     }
 

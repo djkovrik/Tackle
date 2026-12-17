@@ -67,6 +67,7 @@ import com.sedsoftware.tackle.compose.ui.editor.content.buildToolbarState
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
+import com.sedsoftware.tackle.compose.ui.quotes.QuotePolicyPicker
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
@@ -93,6 +94,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_input_hint
+import tackle.shared.compose.generated.resources.editor_quote_manual
+import tackle.shared.compose.generated.resources.editor_quote_target
 import tackle.shared.compose.generated.resources.editor_reply_to
 
 private val editorTags = Regex(
@@ -122,7 +125,8 @@ internal fun EditorContent(
     val attachmentDetailsSlot: ChildSlot<*, EditorAttachmentDetailsComponent> by component.attachmentDetailsDialog.subscribeAsState()
 
     val launcher: PickerResultLauncher = rememberFilePickerLauncher(mode = FileKitMode.Multiple()) { files: List<PlatformFile>? ->
-        if (!component.model.value.sending) files?.let { component.attachments.onFilesSelect(it) }
+        val model = component.model.value
+        if (!model.sending && model.quoteTarget == null) files?.let { component.attachments.onFilesSelect(it) }
     }
 
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -221,6 +225,17 @@ internal fun EditorContent(
                         )
                     }
                 }
+                editorModel.quoteTarget?.let { target ->
+                    item {
+                        val label = if (target.manual) Res.string.editor_quote_manual else Res.string.editor_quote_target
+                        Text(
+                            text = stringResource(label, target.acct),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        )
+                    }
+                }
                 // Warning
                 item {
                     AnimatedVisibility(visible = warningModel.warningContentVisible) {
@@ -273,6 +288,16 @@ internal fun EditorContent(
                     )
                 }
 
+                if (editorModel.quotesSupported && headerModel.statusVisibility <= StatusVisibility.UNLISTED) {
+                    item {
+                        QuotePolicyPicker(
+                            current = editorModel.quoteApprovalPolicy,
+                            allowDefault = true,
+                            enabled = !editorModel.sending,
+                            onSelect = component::onQuoteApprovalPolicySelect,
+                        )
+                    }
+                }
                 // Attachments
                 item {
                     AnimatedVisibility(visible = attachmentsModel.attachmentsContentVisible) {
@@ -404,6 +429,7 @@ internal fun EditorContent(
     if (headerModel.statusVisibilityPickerDisplayed) {
         VisibilitySelectorDialog(
             replyVisibility = editorModel.replyVisibility,
+            quoteVisibility = editorModel.quoteTarget?.visibility,
             modifier = Modifier,
             onDismissRequest = {
                 component.header.onStatusVisibilityPickerRequest(false)

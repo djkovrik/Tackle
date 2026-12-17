@@ -38,6 +38,7 @@ include(
     ":shared:component:scheduled",
     ":shared:component:statuslist",
     ":shared:component:thread",
+    ":shared:component:quotes",
     ":shared:component:tab:home",
     ":shared:component:tab:explore",
     ":shared:component:tab:publications",

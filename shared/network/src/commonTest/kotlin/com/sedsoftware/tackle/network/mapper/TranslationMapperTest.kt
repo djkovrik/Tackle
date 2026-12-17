@@ -13,6 +13,14 @@ import kotlin.test.Test
 class TranslationMapperTest : JsonBasedTest() {
 
     @Test
+    fun `translation preserves the fallback for legacy posts only`() {
+        val html = """<p class="quote-inline">RE: example</p><p>Comment</p>"""
+        val translation = TranslationMapper.map(TranslationResponse(content = html))
+        assertThat(translation.content.contains("example")).isEqualTo(true)
+        assertThat(translation.contentWithoutInlineQuote.trim()).isEqualTo("Comment")
+    }
+
+    @Test
     fun `TranslationMapper should map response to entity`() = runTest {
         // given
         val response: TranslationResponse = responseFromFile("src/commonTest/resources/responses/api_v1_statuses_translate.json")

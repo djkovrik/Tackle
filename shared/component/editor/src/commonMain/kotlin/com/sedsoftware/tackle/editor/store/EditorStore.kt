@@ -24,6 +24,7 @@ interface EditorStore : Store<Intent, State, Label> {
         data class OnTimePickerRequested(val show: Boolean) : Intent
         data class OnTimeScheduled(val hour: Int, val minute: Int, val formatIn24hr: Boolean) : Intent
         data object OnScheduledDateTimeReset : Intent
+        data class OnQuotePolicySelected(val policy: String?) : Intent
         data class SendStatus(val bundle: NewStatusBundle) : Intent
     }
 
@@ -44,7 +45,10 @@ interface EditorStore : Store<Intent, State, Label> {
         val scheduledIn24hFormat: Boolean = true,
         val sendingActive: Boolean = false,
         val pendingSubmission: NewStatusBundle? = null,
-    )
+        val quoteApprovalPolicy: String? = null,
+    ) {
+        val quotesSupported: Boolean get() = (instanceInfo.config.mastodonApiVersion ?: 0) >= QUOTES_API_VERSION
+    }
 
     sealed class Label {
         data class InstanceConfigLoaded(val config: Instance.Config) : Label()
@@ -54,3 +58,5 @@ interface EditorStore : Store<Intent, State, Label> {
         data class ScheduledStatusSent(val status: ScheduledStatus) : Label()
     }
 }
+
+private const val QUOTES_API_VERSION = 7

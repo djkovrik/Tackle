@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.main.domain
 
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.ReplyTarget
@@ -121,6 +122,18 @@ internal class StatusManager(
         tools.openUrl(normalizedUrl)
     }
 
+    fun quoteTarget(status: Status): QuoteTarget? {
+        val permission = status.quoteApproval?.currentUser
+        if (permission !in listOf("automatic", "manual") || status.visibility >= StatusVisibility.DIRECT) return null
+        return QuoteTarget(status.id, status.account.acct, status.visibility, permission == "manual")
+    }
+
+    private fun unavailableOnFailure(error: Throwable): Boolean {
+        if (error is CancellationException) throw error
+        if ((error as? TackleException)?.action == TackleException.Action.LOGOUT) throw error
+        return false
+    }
+
     suspend fun buildContextActions(
         status: Status,
         isOwn: Boolean,
@@ -130,11 +143,10 @@ internal class StatusManager(
         val currentLocale = tools.getCurrentLocale()
         val available = runCatching {
             checkLanguages && !translated && canTranslate(status, currentLocale.languageCode)
-        }.getOrElse {
-            if (it is CancellationException) throw it
-            if ((it as? TackleException)?.action == TackleException.Action.LOGOUT) throw it
-            false
-        }
+        }.getOrElse(::unavailableOnFailure)
+        val quotesAvailable = status.quoteApproval != null && runCatching {
+            api.supportsQuotes()
+        }.getOrElse(::unavailableOnFailure)
 
         return@runCatching buildList {
             if (translated) {
@@ -143,6 +155,12 @@ internal class StatusManager(
                 add(StatusContextAction.TRANSLATE)
             }
 
+            if (quotesAvailable) {
+                quoteTarget(status)?.let {
+                    add(if (it.manual) StatusContextAction.REQUEST_QUOTE else StatusContextAction.QUOTE)
+                }
+                add(StatusContextAction.QUOTES)
+            }
             add(StatusContextAction.FAVOURITED_BY)
             add(StatusContextAction.REBLOGGED_BY)
 

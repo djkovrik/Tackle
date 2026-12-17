@@ -18,5 +18,7 @@ internal val stateToModel: (State) -> Model = {
         scheduledIn24hrFormat = it.scheduledIn24hFormat,
         scheduledDateLabel = DateTimeUtils.getDisplayingLabelFromPickers(it.scheduledDate, it.scheduledHour, it.scheduledMinute),
         sending = it.sendingActive,
+        quotesSupported = it.quotesSupported,
+        quoteApprovalPolicy = it.quoteApprovalPolicy,
     )
 }

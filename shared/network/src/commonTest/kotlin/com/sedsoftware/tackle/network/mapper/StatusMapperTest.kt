@@ -11,18 +11,124 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.domain.model.PreviewCard
 import com.sedsoftware.tackle.domain.model.PreviewCardAuthor
+import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusQuote
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.ShortDateUnit
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.network.response.StatusResponse
 import com.sedsoftware.tackle.utils.test.JsonBasedTest
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 
 class StatusMapperTest : JsonBasedTest() {
+
+    @Test
+    fun `quote approval retains manual and automatic permissions and defaults to unknown`() {
+        val post = responseFromFile<JsonObject>("src/commonTest/resources/responses/api_v1_statuses_normal.json")
+        val old = StatusMapper.map(json.decodeFromJsonElement<StatusResponse>(post))
+        assertThat(old.quoteApproval).isNull()
+        assertThat(old.quotesCount).isEqualTo(0)
+        val policy = json.parseToJsonElement("""{"automatic":["following"],"manual":["public"],"current_user":"manual"}""")
+        val row = JsonObject(post + ("quote_approval" to policy) + ("quotes_count" to JsonPrimitive(3)))
+        val mapped = StatusMapper.map(json.decodeFromJsonElement<StatusResponse>(row))
+        val approval = requireNotNull(mapped.quoteApproval)
+        assertThat(approval.automatic).isEqualTo(listOf("following"))
+        assertThat(approval.manual).isEqualTo(listOf("public"))
+        assertThat(approval.currentUser).isEqualTo("manual")
+        assertThat(mapped.quotesCount).isEqualTo(3)
+        val partial = JsonObject(post + ("quote_approval" to JsonObject(emptyMap())))
+        assertThat(StatusMapper.map(json.decodeFromJsonElement<StatusResponse>(partial)).quoteApproval?.currentUser).isEqualTo("unknown")
+    }
+
+    @Test
+    fun `accepted quote in a boost should preserve the original and its shallow quote`() {
+        val boost = responseFromFile<JsonObject>("src/commonTest/resources/responses/api_v1_statuses_normal.json")
+        val post = boost.getValue("reblog").jsonObject
+        val shallow = json.parseToJsonElement("""{"state":"accepted","quoted_status_id":"nested"}""")
+        val quoted = JsonObject(post + ("id" to JsonPrimitive("original")) + ("quote" to shallow))
+        val full = json.parseToJsonElement("""{"state":"accepted","quoted_status":$quoted}""")
+        val row = JsonObject(boost + ("reblog" to JsonObject(post + ("quote" to full))))
+
+        val mapped = StatusMapper.map(json.decodeFromJsonElement<StatusResponse>(row))
+
+        assertThat(mapped.quote).isNull()
+        val quote = requireNotNull(mapped.reblog?.quote)
+        assertThat(quote.state).isEqualTo(QuoteState.ACCEPTED)
+        val original = requireNotNull(quote.quotedStatus)
+        assertThat(original.id).isEqualTo("original")
+        assertThat(quote.quotedStatusId).isEqualTo(original.id)
+        assertThat(original.quote).isEqualTo(StatusQuote(QuoteState.ACCEPTED, quotedStatusId = "nested"))
+    }
+
+    @Test
+    fun `filtered quote should not expose a navigation target`() {
+        val boost = responseFromFile<JsonObject>("src/commonTest/resources/responses/api_v1_statuses_normal.json")
+        val post = boost.getValue("reblog").jsonObject
+        val filtered = JsonObject(post + ("filtered" to boost.getValue("filtered")))
+        val full = json.parseToJsonElement("""{"state":"accepted","quoted_status":$filtered}""")
+        val response = json.decodeFromJsonElement<StatusResponse>(JsonObject(post + ("quote" to full)))
+        val quote = requireNotNull(StatusMapper.map(response).quote)
+        assertThat(quote.state).isEqualTo(QuoteState.ACCEPTED)
+        assertThat(quote.openableId).isNull()
+        val beforeExpiration = Instant.parse("2022-01-01T00:00:00Z")
+        assertThat(quote.forContext(FilterContext.HOME, beforeExpiration).openableId).isNull()
+        assertThat(quote.forContext(FilterContext.UNKNOWN, beforeExpiration).openableId).isNull()
+        assertThat(quote.forContext(FilterContext.THREAD, beforeExpiration).openableId).isEqualTo(quote.quotedStatusId)
+        val expiration = Instant.parse("2022-09-20T17:27:39.296Z")
+        assertThat(quote.forContext(FilterContext.HOME, expiration).openableId).isEqualTo(quote.quotedStatusId)
+    }
+
+    @Test
+    fun `unknown context and permanent filters should stay hidden`() {
+        val post = responseFromFile<JsonObject>("src/commonTest/resources/responses/api_v1_statuses_normal.json").getValue("reblog")
+        val filters = json.parseToJsonElement(
+            """[{"filter":{"context":["future"],"expires_at":null,"keywords":[{"whole_word":true}]}},
+                {"filter":{"context":["home"],"expires_at":"invalid"}}]"""
+        )
+        val row = JsonObject(post.jsonObject + ("filtered" to filters))
+        val status = StatusMapper.map(json.decodeFromJsonElement<StatusResponse>(row))
+        val quote = StatusQuote(QuoteState.ACCEPTED, quotedStatus = status)
+        assertThat(quote.forContext(FilterContext.HOME).quotedStatus?.filtered?.size).isEqualTo(2)
+        assertThat(quote.forContext(FilterContext.THREAD).openableId).isNull()
+    }
+
+    @Test
+    fun `inline fallback should only be removed for structured quotes`() {
+        val boost = responseFromFile<JsonObject>("src/commonTest/resources/responses/api_v1_statuses_normal.json")
+        val html = """<p>Comment</p><p class="quote-inline">RE: <a href="https://example.org/post">Post</a></p>"""
+        val post = boost.getValue("reblog").jsonObject + ("content" to JsonPrimitive(html))
+        val quote = json.parseToJsonElement("""{"state":"deleted","quoted_status":null}""")
+        val response = json.decodeFromJsonElement<StatusResponse>(JsonObject(post + ("quote" to quote)))
+        val mapped = StatusMapper.map(response)
+        assertThat(mapped.quote).isEqualTo(StatusQuote(QuoteState.DELETED))
+        assertThat(mapped.content).isEqualTo("<p>Comment</p>")
+        assertThat(mapped.contentAsPlainText.trim()).isEqualTo("Comment")
+
+        val legacy = json.decodeFromJsonElement<StatusResponse>(JsonObject(post))
+        assertThat(StatusMapper.map(legacy).content).isEqualTo(html)
+    }
+
+    @Test
+    fun `unavailable quotes should discard supplied content and identifiers`() {
+        val boost = responseFromFile<JsonObject>("src/commonTest/resources/responses/api_v1_statuses_normal.json")
+        val post = boost.getValue("reblog").jsonObject
+        mapOf(
+            "revoked" to QuoteState.REVOKED,
+            "blocked_account" to QuoteState.BLOCKED_ACCOUNT,
+            "future_state" to QuoteState.UNAUTHORIZED,
+        ).forEach { (state, expected) ->
+            val quote = json.parseToJsonElement("""{"state":"$state","quoted_status":$post,"quoted_status_id":"private"}""")
+            val response = json.decodeFromJsonElement<StatusResponse>(JsonObject(post + ("quote" to quote)))
+            assertThat(StatusMapper.map(response).quote).isEqualTo(StatusQuote(expected))
+        }
+    }
 
     @Test
     fun `modern card should retain ordered authors without legacy fields`() {

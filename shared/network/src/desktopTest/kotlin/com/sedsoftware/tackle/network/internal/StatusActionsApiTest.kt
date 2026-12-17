@@ -20,6 +20,21 @@ class StatusActionsApiTest {
     private val account = File("src/commonTest/resources/responses/api_v1_accounts_verify_credentials.json").readText()
 
     @Test
+    fun quotePagesFollowLinkAndPreserveStatusIds() = runTest {
+        val path = "/api/v1/statuses/003/quotes"
+        val fixture = quoteFixture("003", "004")
+        checkRequests(mapOf(path to "[$fixture]", "$path?max_id=007" to "[]")) {
+            val first = getQuotes("003")
+            assertThat(first.items.single().id).isEqualTo("004")
+            assertThat(first.items.single().quote?.quotedStatusId).isEqualTo("003")
+            assertThat(first.nextMaxId).isEqualTo("007")
+            val last = getQuotes("003", first.nextMaxId)
+            assertThat(last.items).isEmpty()
+            assertThat(last.nextMaxId).isNull()
+        }
+    }
+
+    @Test
     fun favouritesUseTheServerCursorInsteadOfAnAccountId() = runTest {
         checkPages("favourited_by") { cursor -> getFavouritedBy("003", cursor) }
     }

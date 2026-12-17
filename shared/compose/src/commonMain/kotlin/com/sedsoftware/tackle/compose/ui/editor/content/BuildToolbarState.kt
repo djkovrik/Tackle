@@ -17,7 +17,7 @@ internal fun buildToolbarState(
     EditorToolbarItem(
         type = EditorToolbarItem.Type.ATTACH,
         active = attachments.attachmentsContentVisible,
-        enabled = attachments.attachmentsButtonAvailable && !editor.sending,
+        enabled = editor.quoteTarget == null && attachments.attachmentsButtonAvailable && !editor.sending,
     ),
     EditorToolbarItem(
         type = EditorToolbarItem.Type.EMOJIS,
@@ -27,7 +27,7 @@ internal fun buildToolbarState(
     EditorToolbarItem(
         type = EditorToolbarItem.Type.POLL,
         active = poll.pollContentVisible,
-        enabled = poll.pollButtonAvailable,
+        enabled = editor.quoteTarget == null && poll.pollButtonAvailable,
     ),
     EditorToolbarItem(
         type = EditorToolbarItem.Type.WARNING,

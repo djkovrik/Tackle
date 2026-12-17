@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import assertk.assertThat
 import assertk.assertions.hasClass
 import assertk.assertions.isEqualTo
@@ -64,6 +66,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     private lateinit var authOutput: (ComponentOutput) -> Unit
     private lateinit var mainOutput: (ComponentOutput) -> Unit
     private lateinit var threadOutput: (ComponentOutput) -> Unit
+    private var editorQuote: QuoteTarget? = null
     private var editorReply: ReplyTarget? = null
     private lateinit var editorOutput: (ComponentOutput) -> Unit
 
@@ -117,6 +120,25 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         val original = (component.childStack.active.instance as RootComponent.Child.Thread).component
         assertThat(original.model.value.statusId).isEqualTo(outer.id)
         assertThat(original.items.value.items).isEqualTo(listOf(outer, parent, answer))
+    }
+
+    @Test
+    fun quoteEditorAndListReturnToOrigin() {
+        val main = component.childStack.active.instance
+        val post = ReplyFixtures.status.copy(id = "42")
+        val target = QuoteTarget(post.id, post.account.acct, StatusVisibility.PUBLIC, false)
+        mainOutput(ComponentOutput.SingleStatus.QuoteCalled(target))
+        assertThat(editorQuote).isEqualTo(target)
+        editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+        val quoting = post.copy(id = "43")
+        everySuspend { authorized.getStatus(post.id) } returns post
+        everySuspend { authorized.getQuotes(post.id, null) } returns StatusPage(listOf(quoting), null)
+        mainOutput(ComponentOutput.SingleStatus.QuotesRequested(post.id))
+        val list = (component.childStack.active.instance as RootComponent.Child.Quotes).component
+        assertThat(list.model.value.statuses).isEqualTo(listOf(quoting))
+        list.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
     }
 
     @Test
@@ -428,13 +450,14 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         componentContext = DefaultComponentContext(lifecycle),
         dispatchers = testDispatchers,
         session = SessionManager(settings, oauth),
-        actions = StatusDependencies(authorized) { context, id, output ->
+        actions = StatusDependencies(authorized, { settings.ownId }) { context, id, output ->
             val api = EditComponentApi(authorized, settings, mock())
             EditComponentDefault(context, DefaultStoreFactory(), api, id, testDispatchers, output)
         },
         authComponent = { _, output -> authOutput = output; mock<AuthComponent>() },
         mainComponent = { _, output -> mainOutput = output; mock<MainComponent>() },
-        editorComponent = { _, reply, output ->
+        editorComponent = { _, reply, quote, output ->
+            editorQuote = quote
             editorReply = reply
             editorOutput = output
             mock<EditorComponent>()

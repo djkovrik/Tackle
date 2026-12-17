@@ -83,6 +83,21 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     }
 
     @Test
+    fun `quote policy needs support and accepts only documented values or server default`() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.OnQuotePolicySelected("public"))
+        assertThat(store.state.quoteApprovalPolicy).isEqualTo(null)
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = 7)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        listOf("public", "followers", "nobody", null).forEach { policy ->
+            store.accept(EditorStore.Intent.OnQuotePolicySelected(policy))
+            store.accept(EditorStore.Intent.OnQuotePolicySelected("unknown"))
+            assertThat(store.state.quoteApprovalPolicy).isEqualTo(policy)
+        }
+    }
+
+    @Test
     fun `FetchCachedInstanceInfo should call for FetchCachedInstanceInfo`() = runTest {
         // given
         // when

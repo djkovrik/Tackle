@@ -7,4 +7,5 @@ data class StatusUpdate(
     val mediaIds: List<String>,
     val poll: Poll? = null,
     val language: String = "",
+    val quoteApprovalPolicy: String? = null,
 )

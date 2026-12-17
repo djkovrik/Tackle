@@ -28,9 +28,8 @@ import com.sedsoftware.tackle.network.mapper.StatusListMapper
 import com.sedsoftware.tackle.network.mapper.StatusEditMapper
 import com.sedsoftware.tackle.network.mapper.StatusMapper
 import com.sedsoftware.tackle.network.mapper.TranslationMapper
-import com.sedsoftware.tackle.network.request.CreateStatusRequest
-import com.sedsoftware.tackle.network.request.CreateStatusRequestPoll
 import com.sedsoftware.tackle.network.request.PollVoteRequest
+import com.sedsoftware.tackle.network.request.UpdateQuotePolicyRequest
 import com.sedsoftware.tackle.network.request.UpdateScheduledStatusRequest
 import com.sedsoftware.tackle.network.request.toRequest
 import com.sedsoftware.tackle.network.response.AccountResponse
@@ -247,28 +246,7 @@ internal class TackleAuthorizedApi(
 
             contentType(ContentType.Application.Json)
 
-            setBody(
-                CreateStatusRequest(
-                    status = bundle.status,
-                    mediaIds = bundle.mediaIds.takeIf { it.isNotEmpty() },
-                    poll = if (bundle.pollOptions.isNotEmpty()) {
-                        CreateStatusRequestPoll(
-                            options = bundle.pollOptions,
-                            expiresIn = bundle.pollExpiresIn,
-                            multiple = bundle.pollAllowMultiple,
-                            hideTotals = bundle.pollHideTotals,
-                        )
-                    } else {
-                        null
-                    },
-                    inReplyToId = bundle.inReplyToId.takeIf { it.isNotBlank() },
-                    sensitive = bundle.sensitive,
-                    spoilerText = bundle.spoilerText.takeIf { it.isNotEmpty() },
-                    visibility = bundle.visibility.name.lowercase(),
-                    language = bundle.language,
-                    scheduledAt = null,
-                )
-            )
+            setBody(bundle.toRequest())
         }
 
     override suspend fun sendStatusScheduled(bundle: NewStatusBundle): ScheduledStatus =
@@ -287,28 +265,7 @@ internal class TackleAuthorizedApi(
 
             contentType(ContentType.Application.Json)
 
-            setBody(
-                CreateStatusRequest(
-                    status = bundle.status,
-                    mediaIds = bundle.mediaIds.takeIf { it.isNotEmpty() },
-                    poll = if (bundle.pollOptions.isNotEmpty()) {
-                        CreateStatusRequestPoll(
-                            options = bundle.pollOptions,
-                            expiresIn = bundle.pollExpiresIn,
-                            multiple = bundle.pollAllowMultiple,
-                            hideTotals = bundle.pollHideTotals,
-                        )
-                    } else {
-                        null
-                    },
-                    inReplyToId = bundle.inReplyToId.takeIf { it.isNotBlank() },
-                    sensitive = bundle.sensitive,
-                    spoilerText = bundle.spoilerText.takeIf { it.isNotEmpty() },
-                    visibility = bundle.visibility.name.lowercase(),
-                    language = bundle.language,
-                    scheduledAt = convertedDate,
-                )
-            )
+            setBody(bundle.toRequest(scheduledAt = convertedDate))
         }
 
     override suspend fun getScheduledStatuses(maxId: String?): ScheduledStatusPage =
@@ -353,6 +310,41 @@ internal class TackleAuthorizedApi(
             responseMapper = { Unit },
         ) {
             url { appendPathSegments(id) }
+        }
+
+    override suspend fun getQuotes(id: String, maxId: String?): StatusPage =
+        doRequestWithHeaders<List<StatusResponse>, StatusPage>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = ::mapStatusPage,
+        ) {
+            url {
+                appendPathSegments(id, "quotes")
+                maxId?.let { parameters.append("max_id", it) }
+            }
+        }
+
+    override suspend fun revokeQuote(id: String, quotingStatusId: String): Status =
+        doRequest<StatusResponse, Status>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Post,
+            authenticated = true,
+            responseMapper = StatusMapper::map,
+        ) {
+            url { appendPathSegments(id, "quotes", quotingStatusId, "revoke") }
+        }
+
+    override suspend fun updateQuotePolicy(id: String, policy: String): Status =
+        doRequest<StatusResponse, Status>(
+            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestMethod = HttpMethod.Put,
+            authenticated = true,
+            responseMapper = StatusMapper::map,
+        ) {
+            url { appendPathSegments(id, "interaction_policy") }
+            contentType(ContentType.Application.Json)
+            setBody(UpdateQuotePolicyRequest(policy))
         }
 
     override suspend fun getFavouritedBy(id: String, maxId: String?): AccountPage =
