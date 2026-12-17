@@ -197,43 +197,9 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         verify(exactly(1)) { main.removeStatus("43") }
     }
 
-    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
     @Test
     fun ownProfileOpensEachTimelineAndAuthorReturnsToTheSamePosts() = runTest {
-        val main = component.childStack.active.instance
-        val own = ReplyFixtures.status.account.copy(id = settings.ownId)
-        val post = ReplyFixtures.status.copy(account = own)
-        everySuspend { authorized.getAccount(own.id) } returns own
-        mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
-        val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
-        assertThat(profile.component.model.value.account).isEqualTo(own)
-        assertThat(profile.component.model.value.relationship).isNull()
-        profile.component.onFollow()
-        profile.component.onSaveNote("ignored")
-        verifySuspend(exactly(0)) { authorized.getRelationships(any()) }
-        verifySuspend(exactly(0)) { authorized.getFamiliarFollowers(any()) }
-        verifySuspend(exactly(0)) { authorized.follow(any(), any()) }
-        verifySuspend(exactly(0)) { authorized.setAccountNote(any(), any()) }
-        val sections = listOf(ProfileSection.POSTS, ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED)
-        sections.forEach { section ->
-            everySuspend { authorized.accountStatuses(own.id, section, any()) } returns StatusPage(listOf(post), null)
-            profile.component.onSectionClick(section)
-            val timeline = component.childStack.active.instance as RootComponent.Child.ViewTimeline
-            assertThat(timeline.component.model.value.timeline).isEqualTo(Timeline.Account(own.id, section))
-            assertThat(timeline.component.items.value.items).isEqualTo(listOf(post))
-            if (section == ProfileSection.POSTS) {
-                timeline.component.items[post].onAuthorClick()
-                val author = component.childStack.active.instance as RootComponent.Child.AccountProfile
-                assertThat(author.component.model.value.account).isEqualTo(own)
-                author.component.onBack()
-                assertThat(component.childStack.active.instance).isEqualTo(timeline)
-            }
-            timeline.component.onBack()
-            assertThat(component.childStack.active.instance).isEqualTo(profile)
-            verifySuspend(exactly(1)) { authorized.accountStatuses(own.id, section, any()) }
-        }
-        profile.component.onBack()
-        assertThat(component.childStack.active.instance).isEqualTo(main)
+        component.checkOwnProfile(authorized, settings.ownId, mainOutput)
     }
 
     @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
@@ -258,28 +224,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
 
     @Test
     fun authorRequestReflectsApprovalOnReturnFromFamiliarFollower() = runTest {
-        val author = ReplyFixtures.status.account.copy(locked = true)
-        val familiar = author.copy(id = "84", acct = "reader@example.org")
-        val pending = Relationship(author.id, requested = true)
-        val approved = Relationship(author.id, following = true)
-        everySuspend { authorized.getAccount(author.id) } returns author
-        everySuspend { authorized.getAccount(familiar.id) } returns familiar
-        everySuspend { authorized.getFamiliarFollowers(author.id) } returns listOf(familiar)
-        everySuspend { authorized.follow(author.id, null) } returns pending
-        mainOutput(ComponentOutput.SingleStatus.AuthorRequested(author.id))
-        val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
-        repeat(2) { profile.onFollow() }
-        assertThat(profile.model.value.relationship).isEqualTo(pending)
-        verifySuspend(exactly(1)) { authorized.follow(author.id, null) }
-        profile.onFamiliarClick("unknown")
-        assertThat((component.childStack.active.instance as RootComponent.Child.AccountProfile).component).isEqualTo(profile)
-        profile.onFamiliarClick(familiar.id)
-        val nested = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
-        assertThat(nested.model.value.account).isEqualTo(familiar)
-        everySuspend { authorized.getRelationships(listOf(author.id)) } returns listOf(approved)
-        nested.onBack()
-        assertThat((component.childStack.active.instance as RootComponent.Child.AccountProfile).component).isEqualTo(profile)
-        assertThat(profile.model.value.relationship).isEqualTo(approved)
+        component.checkProfileApproval(authorized, mainOutput)
     }
 
     @Test
@@ -739,6 +684,69 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             )
         },
     )
+}
+
+@OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+private fun RootComponent.checkOwnProfile(authorized: AuthorizedApi, ownId: String, mainOutput: (ComponentOutput) -> Unit) {
+    val main = childStack.active.instance
+    val own = ReplyFixtures.status.account.copy(id = ownId)
+    val post = ReplyFixtures.status.copy(account = own)
+    everySuspend { authorized.getAccount(own.id) } returns own
+    mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
+    val profile = childStack.active.instance as RootComponent.Child.AccountProfile
+    assertThat(profile.component.model.value.account).isEqualTo(own)
+    assertThat(profile.component.model.value.relationship).isNull()
+    profile.component.onFollow()
+    profile.component.onSaveNote("ignored")
+    verifySuspend(exactly(0)) { authorized.getRelationships(any()) }
+    verifySuspend(exactly(0)) { authorized.getFamiliarFollowers(any()) }
+    verifySuspend(exactly(0)) { authorized.follow(any(), any()) }
+    verifySuspend(exactly(0)) { authorized.setAccountNote(any(), any()) }
+    val sections = listOf(ProfileSection.POSTS, ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED)
+    sections.forEach { section ->
+        everySuspend { authorized.accountStatuses(own.id, section, any()) } returns StatusPage(listOf(post), null)
+        profile.component.onSectionClick(section)
+        val timeline = childStack.active.instance as RootComponent.Child.ViewTimeline
+        assertThat(timeline.component.model.value.timeline).isEqualTo(Timeline.Account(own.id, section))
+        assertThat(timeline.component.items.value.items).isEqualTo(listOf(post))
+        if (section == ProfileSection.POSTS) {
+            timeline.component.items[post].onAuthorClick()
+            val author = childStack.active.instance as RootComponent.Child.AccountProfile
+            assertThat(author.component.model.value.account).isEqualTo(own)
+            author.component.onBack()
+            assertThat(childStack.active.instance).isEqualTo(timeline)
+        }
+        timeline.component.onBack()
+        assertThat(childStack.active.instance).isEqualTo(profile)
+        verifySuspend(exactly(1)) { authorized.accountStatuses(own.id, section, any()) }
+    }
+    profile.component.onBack()
+    assertThat(childStack.active.instance).isEqualTo(main)
+}
+
+private fun RootComponent.checkProfileApproval(authorized: AuthorizedApi, mainOutput: (ComponentOutput) -> Unit) {
+    val author = ReplyFixtures.status.account.copy(locked = true)
+    val familiar = author.copy(id = "84", acct = "reader@example.org")
+    val pending = Relationship(author.id, requested = true)
+    val approved = Relationship(author.id, following = true)
+    everySuspend { authorized.getAccount(author.id) } returns author
+    everySuspend { authorized.getAccount(familiar.id) } returns familiar
+    everySuspend { authorized.getFamiliarFollowers(author.id) } returns listOf(familiar)
+    everySuspend { authorized.follow(author.id, null) } returns pending
+    mainOutput(ComponentOutput.SingleStatus.AuthorRequested(author.id))
+    val profile = (childStack.active.instance as RootComponent.Child.AccountProfile).component
+    repeat(2) { profile.onFollow() }
+    assertThat(profile.model.value.relationship).isEqualTo(pending)
+    verifySuspend(exactly(1)) { authorized.follow(author.id, null) }
+    profile.onFamiliarClick("unknown")
+    assertThat((childStack.active.instance as RootComponent.Child.AccountProfile).component).isEqualTo(profile)
+    profile.onFamiliarClick(familiar.id)
+    val nested = (childStack.active.instance as RootComponent.Child.AccountProfile).component
+    assertThat(nested.model.value.account).isEqualTo(familiar)
+    everySuspend { authorized.getRelationships(listOf(author.id)) } returns listOf(approved)
+    nested.onBack()
+    assertThat((childStack.active.instance as RootComponent.Child.AccountProfile).component).isEqualTo(profile)
+    assertThat(profile.model.value.relationship).isEqualTo(approved)
 }
 
 private fun RootComponent.checkEndorsementsRetry(authorized: AuthorizedApi, list: RootComponent.Child.Reactions) {

@@ -60,21 +60,25 @@ import tackle.shared.compose.generated.resources.social_unfollow
 
 @Composable
 internal fun RelationshipActions(component: AccountProfileComponent, model: AccountProfileComponent.Model, account: Account) {
-    if (model.relationshipBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (model.relationshipFailed) Retry(stringResource(Res.string.social_load_error), component::onRetry)
-    model.relationship?.let { relationship ->
-        val enabled = !model.relationshipBusy && !model.relationshipFailed
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FollowControl(component, relationship, account, enabled)
-            RelationshipDetails(component, model, relationship, enabled)
+    val hasRelationship = model.relationship != null || model.relationshipBusy || model.relationshipFailed
+    if (!hasRelationship && !model.familiarFailed && model.familiarFollowers.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        if (model.relationshipBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (model.relationshipFailed) Retry(stringResource(Res.string.social_load_error), component::onRetry)
+        model.relationship?.let { relationship ->
+            val enabled = !model.relationshipBusy && !model.relationshipFailed
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FollowControl(component, relationship, account, enabled)
+                RelationshipDetails(component, model, relationship, enabled)
+            }
         }
-    }
-    if (model.familiarFailed) Retry(stringResource(Res.string.social_familiar_error), component::onRetry)
-    if (model.familiarFollowers.isNotEmpty()) {
-        Column {
-            Text(stringResource(Res.string.social_familiar), style = MaterialTheme.typography.titleSmall)
-            model.familiarFollowers.forEach { follower ->
-                TextButton(onClick = { component.onFamiliarClick(follower.id) }) { Text("@${follower.acct}") }
+        if (model.familiarFailed) Retry(stringResource(Res.string.social_familiar_error), component::onRetry)
+        if (model.familiarFollowers.isNotEmpty()) {
+            Column {
+                Text(stringResource(Res.string.social_familiar), style = MaterialTheme.typography.titleSmall)
+                model.familiarFollowers.forEach { follower ->
+                    TextButton(onClick = { component.onFamiliarClick(follower.id) }) { Text("@${follower.acct}") }
+                }
             }
         }
     }
@@ -82,22 +86,24 @@ internal fun RelationshipActions(component: AccountProfileComponent, model: Acco
 
 @Composable
 private fun FollowControl(component: AccountProfileComponent, relationship: Relationship, account: Account, enabled: Boolean) {
-    if (relationship.followedBy) {
-        Text(stringResource(Res.string.social_followed_by), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    when {
-        relationship.following || relationship.requested -> {
-            val status = if (relationship.following) Res.string.social_following else Res.string.social_pending
-            val action = if (relationship.following) Res.string.social_unfollow else Res.string.social_cancel_request
-            Text(stringResource(status), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            ConfirmAction(action, enabled, component::onUnfollow)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (relationship.followedBy) {
+            Text(stringResource(Res.string.social_followed_by), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        account.moved == null && !account.suspended -> TackleButton(
-            text = stringResource(if (account.locked) Res.string.social_request else Res.string.social_follow),
-            enabled = enabled,
-            onClick = component::onFollow,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        when {
+            relationship.following || relationship.requested -> {
+                val status = if (relationship.following) Res.string.social_following else Res.string.social_pending
+                val action = if (relationship.following) Res.string.social_unfollow else Res.string.social_cancel_request
+                Text(stringResource(status), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                ConfirmAction(action, enabled, component::onUnfollow)
+            }
+            account.moved == null && !account.suspended -> TackleButton(
+                text = stringResource(if (account.locked) Res.string.social_request else Res.string.social_follow),
+                enabled = enabled,
+                onClick = component::onFollow,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -142,54 +148,57 @@ private fun RelationshipDetails(
     val draft = codes?.let { FollowOptions(reblogs, notify, it) }
     val optionsEdited = relationship.following && draft != options
     val noteEdited = note != relationship.note
-    TextButton(onClick = { expanded = !expanded }) {
-        Text(stringResource(if (expanded) Res.string.profile_close else Res.string.social_details))
-    }
-    if (expanded) {
-        if (relationship.following) {
-            FollowSwitch(Res.string.social_reblogs, reblogs, enabled) { reblogs = it }
-            FollowSwitch(Res.string.social_notify, notify, enabled) { notify = it }
+    val edited = optionsEdited || noteEdited
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(stringResource(if (expanded) Res.string.profile_close else Res.string.social_details))
+        }
+        if (expanded) {
+            if (relationship.following) {
+                FollowSwitch(Res.string.social_reblogs, reblogs, enabled) { reblogs = it }
+                FollowSwitch(Res.string.social_notify, notify, enabled) { notify = it }
+                TackleTextField(
+                    value = languages,
+                    onValueChange = { languages = it },
+                    enabled = enabled,
+                    label = { Text(stringResource(Res.string.social_languages)) },
+                    isError = codes == null,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(Res.string.social_language_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (codes == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TackleButton(
+                    text = stringResource(Res.string.social_save_options),
+                    enabled = enabled && optionsEdited && draft != null,
+                    onClick = { draft?.let(component::onFollowOptions) },
+                )
+            }
             TackleTextField(
-                value = languages,
-                onValueChange = { languages = it },
+                value = note,
+                onValueChange = { note = it },
+                label = { Text(stringResource(Res.string.social_note)) },
                 enabled = enabled,
-                label = { Text(stringResource(Res.string.social_languages)) },
-                isError = codes == null,
-                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                stringResource(Res.string.social_language_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (codes == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             TackleButton(
-                text = stringResource(Res.string.social_save_options),
-                enabled = enabled && optionsEdited && draft != null,
-                onClick = { draft?.let(component::onFollowOptions) },
+                text = stringResource(Res.string.social_save_note),
+                enabled = enabled && noteEdited,
+                onClick = { component.onSaveNote(note) },
             )
+            if (relationship.followedBy) ConfirmAction(Res.string.social_remove, enabled, component::onRemoveFollower)
         }
-        TackleTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text(stringResource(Res.string.social_note)) },
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        TackleButton(
-            text = stringResource(Res.string.social_save_note),
-            enabled = enabled && noteEdited,
-            onClick = { component.onSaveNote(note) },
-        )
-        if (relationship.followedBy) ConfirmAction(Res.string.social_remove, enabled, component::onRemoveFollower)
-    }
-    if (model.changeFailed) {
-        Text(stringResource(Res.string.featured_change_error), color = MaterialTheme.colorScheme.error)
-        if (!model.editFailed && !optionsEdited && !noteEdited) {
-            TextButton(onClick = component::onRetryChange, enabled = enabled) { Text(stringResource(Res.string.common_retry)) }
+        if (model.changeFailed) {
+            Text(stringResource(Res.string.featured_change_error), color = MaterialTheme.colorScheme.error)
+            if (!model.editFailed && !edited) {
+                TextButton(onClick = component::onRetryChange, enabled = enabled) { Text(stringResource(Res.string.common_retry)) }
+            }
+        } else if (model.successCount > 0 && !edited && enabled) {
+            Text(stringResource(Res.string.profile_saved), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
-    } else if (model.successCount > 0 && !noteEdited && !optionsEdited && enabled) {
-        Text(stringResource(Res.string.profile_saved), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
 
