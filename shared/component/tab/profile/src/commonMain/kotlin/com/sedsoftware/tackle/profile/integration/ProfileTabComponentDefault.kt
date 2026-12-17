@@ -58,6 +58,10 @@ class ProfileTabComponentDefault(
 
     override fun onProfileClick() = output(ComponentOutput.ProfileTab.OwnProfileRequested)
 
+    override fun onEndorsementsClick() = output(ComponentOutput.ProfileTab.EndorsementsRequested)
+
+    override fun onFeaturedTagsClick() = output(ComponentOutput.ProfileTab.FeaturedTagsRequested)
+
     override fun onAddressSubmit(address: String): Boolean {
         val acct = address.trim().removePrefix("@")
         if (!accountAddress.matches(acct)) return false

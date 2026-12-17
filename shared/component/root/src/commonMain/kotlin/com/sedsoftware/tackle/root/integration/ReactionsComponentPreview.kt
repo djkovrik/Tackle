@@ -4,6 +4,7 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.AccountProfileComponent
+import com.sedsoftware.tackle.root.FeaturedTagsComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
 
 class ReactionsComponentPreview(model: ReactionsComponent.Model) : ReactionsComponent {
@@ -12,6 +13,18 @@ class ReactionsComponentPreview(model: ReactionsComponent.Model) : ReactionsComp
     override fun onRetry() = Unit
     override fun onLoadMore() = Unit
     override fun onAccountClick(id: String) = Unit
+    override fun onAdd(address: String) = Unit
+    override fun onRemove(id: String) = Unit
+    override fun onRetryChange() = Unit
+}
+
+class FeaturedTagsComponentPreview(model: FeaturedTagsComponent.Model) : FeaturedTagsComponent {
+    override val model: Value<FeaturedTagsComponent.Model> = MutableValue(model)
+    override fun onBack() = Unit
+    override fun onRetry() = Unit
+    override fun onAdd(name: String) = Unit
+    override fun onRemove(id: String) = Unit
+    override fun onRetryChange() = Unit
 }
 
 class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : AccountProfileComponent {

@@ -106,6 +106,18 @@ class MainComponentTest : ComponentTest<MainComponent>() {
     }
 
     @Test
+    fun profileRequestsEndorsementsForTheSignedInAccount() {
+        component.openProfile().onEndorsementsClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.ProfileTab.EndorsementsRequested)
+    }
+
+    @Test
+    fun profileRequestsFeaturedTagsForTheSignedInAccount() {
+        component.openProfile().onFeaturedTagsClick()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.ProfileTab.FeaturedTagsRequested)
+    }
+
+    @Test
     fun profileOpensOwnAccountAndSubmitsOnlyValidAddresses() {
         val profile = component.openProfile()
         profile.onProfileClick()

@@ -6,16 +6,25 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 
 internal class ProfileManager(private val api: AuthorizedApi) {
-    suspend fun resolve(address: String): Account {
+    suspend fun resolve(address: String, allowLocalSearch: Boolean = false): Account {
         val account = try {
             api.lookupAccount(address)
         } catch (error: RemoteServerException) {
-            if (error.code != NOT_FOUND || '@' !in address) throw error
-            val request = SearchRequestBundle(query = address, type = "accounts", resolve = true)
+            val remote = '@' in address
+            if (error.code != NOT_FOUND || !(remote || allowLocalSearch)) throw error
+            val request = SearchRequestBundle(query = address, type = "accounts", resolve = remote)
             api.search(request).accounts.firstOrNull { it.acct.equals(address, ignoreCase = true) } ?: throw error
         }
         return account.also { require(it.id.isNotBlank()) }
     }
+
+    suspend fun endorse(address: String, existing: List<Account>): Account {
+        val account = resolve(address, allowLocalSearch = true)
+        if (existing.none { it.id == account.id }) api.setEndorsed(account.id, true)
+        return account
+    }
+
+    suspend fun unendorse(id: String) = api.setEndorsed(id, false)
 
     private companion object {
         const val NOT_FOUND = 404

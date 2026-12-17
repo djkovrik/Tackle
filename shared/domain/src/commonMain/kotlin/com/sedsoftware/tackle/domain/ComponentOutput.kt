@@ -15,6 +15,8 @@ sealed class ComponentOutput {
 
     sealed class ProfileTab : ComponentOutput() {
         data object OwnProfileRequested : ProfileTab()
+        data object EndorsementsRequested : ProfileTab()
+        data object FeaturedTagsRequested : ProfileTab()
         data class AddressRequested(val address: String) : ProfileTab()
         data object LogoutRequested : ProfileTab()
     }

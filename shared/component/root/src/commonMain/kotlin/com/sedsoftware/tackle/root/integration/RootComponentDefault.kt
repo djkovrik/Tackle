@@ -310,6 +310,12 @@ class RootComponentDefault internal constructor(
 
             is Config.Reactions -> Child.Reactions(reactions(config, componentContext, output))
 
+            Config.FeaturedTags -> Child.FeaturedTags(
+                FeaturedTagsComponentDefault(componentContext, dispatchers, actions.api, ::onBack) {
+                    output(ComponentOutput.Common.ErrorCaught(it))
+                }
+            )
+
             is Config.AccountProfile -> Child.AccountProfile(
                 AccountProfileComponentDefault(
                     componentContext = componentContext,
@@ -358,7 +364,8 @@ class RootComponentDefault internal constructor(
     private fun openSection(id: String, section: ProfileSection) {
         val depth = stack.value.items.size
         val target = when (section) {
-            ProfileSection.FOLLOWERS, ProfileSection.FOLLOWING -> Config.Reactions(id, false, section, depth)
+            ProfileSection.FOLLOWERS, ProfileSection.FOLLOWING, ProfileSection.ENDORSEMENTS ->
+                Config.Reactions(id, false, section, depth)
             else -> Config.AccountTimeline(id, section, depth)
         }
         childNavigation.pushNew(target)
@@ -370,10 +377,16 @@ class RootComponentDefault internal constructor(
             dispatchers = dispatchers,
             reblogs = config.reblogs,
             section = config.section,
+            profiles = ProfileManager(actions.api),
             load = { cursor ->
-                if (config.section != null) actions.api.accountConnections(config.id, config.section == ProfileSection.FOLLOWERS, cursor)
-                else if (config.reblogs) actions.api.getRebloggedBy(config.id, cursor)
-                else actions.api.getFavouritedBy(config.id, cursor)
+                when (config.section) {
+                    ProfileSection.ENDORSEMENTS -> actions.api.getEndorsements(cursor)
+                    ProfileSection.FOLLOWERS -> actions.api.accountConnections(config.id, true, cursor)
+                    ProfileSection.FOLLOWING -> actions.api.accountConnections(config.id, false, cursor)
+                    null -> if (config.reblogs) actions.api.getRebloggedBy(config.id, cursor)
+                        else actions.api.getFavouritedBy(config.id, cursor)
+                    else -> error("Expected an account list")
+                }
             },
             openAccount = { id ->
                 if (stack.active.configuration == config) openProfile(id)
@@ -463,6 +476,10 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.ProfileTab.OwnProfileRequested -> openProfile(actions.ownId())
+
+            is ComponentOutput.ProfileTab.EndorsementsRequested -> openSection(actions.ownId(), ProfileSection.ENDORSEMENTS)
+
+            is ComponentOutput.ProfileTab.FeaturedTagsRequested -> childNavigation.pushNew(Config.FeaturedTags)
 
             is ComponentOutput.ProfileTab.AddressRequested -> openProfile(address = output.address)
 
@@ -564,6 +581,9 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data object Main : Config
+
+        @Serializable
+        data object FeaturedTags : Config
 
         @Serializable
         data class Editor(val reply: ReplyTarget? = null, val quote: QuoteTarget? = null) : Config
