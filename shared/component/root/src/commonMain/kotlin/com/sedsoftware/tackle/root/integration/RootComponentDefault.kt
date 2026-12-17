@@ -37,6 +37,7 @@ import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
+import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
@@ -97,7 +98,7 @@ private const val EDITOR_DEFAULTS_WAIT_MS = 1_500L
 internal class StatusDependencies(
     val api: AuthorizedApi,
     val ownId: () -> String,
-    val apiVersion: suspend () -> Int? = { null },
+    val instance: suspend () -> Instance? = { null },
     val createEditor: (ComponentContext, String, (ComponentOutput) -> Unit) -> EditComponent,
 )
 
@@ -130,7 +131,7 @@ class RootComponentDefault internal constructor(
         dispatchers = dispatchers,
         session = SessionManager(settings, oauthApi),
         actions = StatusDependencies(authorizedApi, { settings.ownId }, {
-            database.getCachedInstanceInfo().firstOrNull()?.config?.mastodonApiVersion
+            database.getCachedInstanceInfo().firstOrNull()
         }) { context, id, output ->
             val api = EditComponentApi(authorizedApi, settings, database)
             EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
@@ -296,6 +297,7 @@ class RootComponentDefault internal constructor(
     override fun onBack() {
         when (val child = stack.active.instance) {
             is Child.Edit -> child.component.onBack()
+            is Child.Lists -> child.component.onBack()
             is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()
             is Child.Moderation -> {
                 val model = child.component.model.value
@@ -344,7 +346,7 @@ class RootComponentDefault internal constructor(
 
             Config.Filters -> Child.Filters(
                 FiltersComponentDefault(
-                    componentContext, actions.api, actions.apiVersion, dispatchers.main,
+                    componentContext, actions.api, { actions.instance()?.config?.mastodonApiVersion }, dispatchers.main,
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                     onChanged = ::refreshAfterSafetyChange,
                 )
@@ -366,26 +368,7 @@ class RootComponentDefault internal constructor(
                 }
             )
 
-            is Config.AccountProfile -> Child.AccountProfile(
-                AccountProfileComponentDefault(
-                    componentContext = componentContext,
-                    dispatchers = dispatchers,
-                    address = config.address,
-                    ownId = actions.ownId(),
-                    relationships = RelationshipManager(actions.api),
-                    onSafety = { account -> openSafety(config, account.id, account.acct) },
-                    load = {
-                        if (config.address.isEmpty()) actions.api.getAccount(config.id)
-                        else ProfileManager(actions.api).resolve(config.address)
-                    },
-                    openAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
-                    openSection = { id, section ->
-                        if (stack.active.configuration == config) openSection(id, section)
-                    },
-                    close = ::onBack,
-                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
-                )
-            )
+            is Config.AccountProfile -> accountProfile(config, componentContext, output)
 
             is Config.Editor ->
                 Child.Editor(editorComponent(componentContext, config.reply, config.quote, output))
@@ -399,6 +382,16 @@ class RootComponentDefault internal constructor(
             is Config.Thread ->
                 Child.Thread(threadComponent(componentContext, config.statusId, ::onBack, output))
 
+            is Config.Lists -> lists(config, componentContext, output)
+
+            is Config.ListTimeline -> Child.ViewTimeline(
+                timelineComponent(componentContext, Timeline.List(config.id), ::onBack, output),
+                title = config.title,
+            )
+
+            Config.Favourites -> Child.ViewTimeline(timelineComponent(componentContext, Timeline.Favourites, ::onBack, output))
+            Config.Bookmarks -> Child.ViewTimeline(timelineComponent(componentContext, Timeline.Bookmarks, ::onBack, output))
+
             is Config.ViewHashTagTimeline ->
                 Child.ViewTimeline(timelineComponent(componentContext, Timeline.HashTag(config.hashTag), ::onBack, output))
 
@@ -407,6 +400,57 @@ class RootComponentDefault internal constructor(
             )
         }
     }
+
+    private fun accountProfile(
+        config: Config.AccountProfile,
+        componentContext: ComponentContext,
+        output: (ComponentOutput) -> Unit,
+    ): Child.AccountProfile =
+        Child.AccountProfile(
+            AccountProfileComponentDefault(
+                componentContext = componentContext,
+                dispatchers = dispatchers,
+                address = config.address,
+                ownId = actions.ownId(),
+                relationships = RelationshipManager(actions.api),
+                onLists = { account, following ->
+                    if (stack.active.configuration == config) {
+                        childNavigation.pushNew(Config.Lists(stack.value.items.size, account.id, account.acct, following))
+                    }
+                },
+                onSafety = { account -> openSafety(config, account.id, account.acct) },
+                load = {
+                    if (config.address.isEmpty()) actions.api.getAccount(config.id)
+                    else ProfileManager(actions.api).resolve(config.address)
+                },
+                openAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
+                openSection = { id, section ->
+                    if (stack.active.configuration == config) openSection(id, section)
+                },
+                close = ::onBack,
+                onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+            )
+        )
+
+    private fun lists(
+        config: Config.Lists,
+        componentContext: ComponentContext,
+        output: (ComponentOutput) -> Unit,
+    ): Child.Lists =
+        Child.Lists(
+            ListsComponentDefault(
+                componentContext, dispatchers, actions.api, actions.instance,
+                config.accountId, config.handle, config.following,
+                close = { if (stack.active.configuration == config) childNavigation.pop() },
+                open = { list ->
+                    if (stack.active.configuration == config) {
+                        childNavigation.pushNew(Config.ListTimeline(list.id, list.title, stack.value.items.size))
+                    }
+                },
+                onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                onChanged = ::onListChanged,
+            )
+        )
 
     private fun openSafety(profile: Config.AccountProfile, id: String, handle: String) {
         if (stack.active.configuration == profile && id != actions.ownId()) {
@@ -485,6 +529,19 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private fun onListChanged(id: String, affectsHome: Boolean) {
+        stack.value.backStack.forEach { entry ->
+            when (val child = entry.instance) {
+                is Child.Lists -> child.component.onInvalidate()
+                is Child.ViewTimeline -> if (child.component.model.value.timeline == Timeline.List(id)) {
+                    child.component.refreshAfterSafetyChange()
+                }
+                is Child.Main -> if (affectsHome) child.component.reloadHomeAfterListChange()
+                else -> Unit
+            }
+        }
+    }
+
     private fun refreshAfterSafetyChange() {
         stack.value.backStack.forEach { entry ->
             when (val child = entry.instance) {
@@ -497,7 +554,7 @@ class RootComponentDefault internal constructor(
     }
 
     private fun updateRows(status: Status) {
-        stack.value.backStack.forEach { entry ->
+        stack.value.items.forEach { entry ->
             when (val child = entry.instance) {
                 is Child.Main -> child.component.updateStatus(status)
                 is Child.Thread -> child.component.updateStatus(status)
@@ -594,6 +651,12 @@ class RootComponentDefault internal constructor(
 
             is ComponentOutput.StatusEditor.StatusUpdated -> onUpdated(output.status)
 
+            ComponentOutput.HomeTab.FavouritesRequested -> childNavigation.pushNew(Config.Favourites)
+            ComponentOutput.HomeTab.ListsRequested -> if (stack.active.instance is Child.Main) {
+                childNavigation.pushNew(Config.Lists(stack.value.items.size))
+            }
+            ComponentOutput.HomeTab.BookmarksRequested -> childNavigation.pushNew(Config.Bookmarks)
+
             is ComponentOutput.HomeTab.ScheduledStatusesRequested -> {
                 childNavigation.pushNew(Config.Scheduled())
             }
@@ -653,6 +716,8 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.SingleStatus.ViewVideo -> {
                 childNavigation.pushToFront(Config.ViewVideo(output.attachment))
             }
+
+            is ComponentOutput.SingleStatus.Updated -> updateRows(output.status)
 
             is ComponentOutput.SingleStatus.Deleted -> onDeleted(output.statusId)
 
@@ -741,6 +806,23 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class Thread(val statusId: String) : Config
+
+        @Serializable
+        data object Favourites : Config
+
+        @Serializable
+        data object Bookmarks : Config
+
+        @Serializable
+        data class Lists(
+            val depth: Int,
+            val accountId: String? = null,
+            val handle: String? = null,
+            val following: Boolean = false,
+        ) : Config
+
+        @Serializable
+        data class ListTimeline(val id: String, val title: String, val depth: Int) : Config
 
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config

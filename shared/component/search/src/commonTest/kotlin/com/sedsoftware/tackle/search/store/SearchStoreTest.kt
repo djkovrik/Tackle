@@ -1,0 +1,62 @@
+package com.sedsoftware.tackle.search.store
+
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
+import com.sedsoftware.tackle.domain.model.Search
+import com.sedsoftware.tackle.domain.model.SearchRequestBundle
+import com.sedsoftware.tackle.search.SearchApi
+import com.sedsoftware.tackle.search.SearchType
+import com.sedsoftware.tackle.search.domain.SearchManager
+import com.sedsoftware.tackle.search.store.SearchStore.Intent
+import com.sedsoftware.tackle.search.store.SearchStore.Label
+import com.sedsoftware.tackle.search.store.SearchStore.State
+import com.sedsoftware.tackle.utils.test.StoreTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+
+internal class SearchStoreTest : StoreTest<Intent, State, Label>() {
+    private val requests = mutableListOf<SearchRequestBundle>()
+    private val api = SearchApi { request ->
+        requests.add(request)
+        if (requests.size == 1) throw RemoteServerException(null, 429, "Slow down", retryAfter = "30")
+        Search(emptyList(), emptyList(), emptyList())
+    }
+
+    @BeforeTest
+    fun beforeTest() {
+        setUp()
+        store.init()
+    }
+
+    @AfterTest
+    fun afterTest() {
+        tearDown()
+    }
+
+    @Test
+    fun rateLimitPreservesTheFirstRequestForManualRetry() = runTest {
+        store.accept(Intent.Edit("@alex@remote.example"))
+        store.accept(Intent.Submit)
+        store.accept(Intent.More(SearchType.ACCOUNTS))
+        assertThat(store.state.failedType).isEqualTo(SearchType.ALL)
+        assertThat((labels.single().error as RemoteServerException).retryAfter).isEqualTo("30")
+        assertThat(requests.size).isEqualTo(1)
+
+        store.accept(Intent.Retry)
+        store.accept(Intent.Retry)
+        val request = SearchRequestBundle("@alex@remote.example", resolve = true, limit = 20)
+        assertThat(requests).isEqualTo(listOf(request, request))
+        assertThat(store.state.failedType).isEqualTo(null)
+        assertThat(store.state.results.showFullTextHint).isFalse()
+    }
+
+    override fun createStore(): SearchStore =
+        SearchStoreProvider(DefaultStoreFactory(), SearchManager(api), Dispatchers.Unconfined, Dispatchers.Unconfined)
+            .create(autoInit = false)
+}

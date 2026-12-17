@@ -39,6 +39,18 @@ class HomeTabComponentDefault(
         output(ComponentOutput.HomeTab.EditorRequested)
     }
 
+    override fun onFavouritesClick() {
+        output(ComponentOutput.HomeTab.FavouritesRequested)
+    }
+
+    override fun onListsClick() {
+        output(ComponentOutput.HomeTab.ListsRequested)
+    }
+
+    override fun onBookmarksClick() {
+        output(ComponentOutput.HomeTab.BookmarksRequested)
+    }
+
     override fun onScheduledPostsClick() {
         output(ComponentOutput.HomeTab.ScheduledStatusesRequested)
     }

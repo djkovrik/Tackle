@@ -10,8 +10,15 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
@@ -21,6 +28,7 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.RootContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
@@ -31,11 +39,18 @@ import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
+import com.sedsoftware.tackle.domain.model.HashTag
+import com.sedsoftware.tackle.domain.model.MastodonList
+import com.sedsoftware.tackle.domain.model.type.ListRepliesPolicy
+import com.sedsoftware.tackle.domain.model.Marker
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.SafetyRelationship
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
+import com.sedsoftware.tackle.domain.model.Search
+import com.sedsoftware.tackle.domain.model.SearchRequestBundle
+import com.sedsoftware.tackle.domain.model.StatusContext
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.root.integration.RootComponentDefault
 import java.lang.reflect.Proxy
@@ -43,10 +58,11 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
-class SafetyNavigationTest {
+class SafetyNavigationTest : NavigationTestSession() {
     @Test
     fun preferencesSurviveClosingAndReopeningTheScreen() = withProfile {
         onNodeWithText("App settings").performScrollTo().performClick()
@@ -99,14 +115,211 @@ class SafetyNavigationTest {
         onNodeWithText("Original post #42").performScrollTo().assertIsSelected()
     }
 
+    @Test
+    fun removingAFavouriteUpdatesTheHomeCard() = withSession(library = true) {
+        onNodeWithContentDescription("Remove from favourites").assertIsDisplayed()
+        onNodeWithContentDescription("Favourites").performClick()
+        onNodeWithText("Favourites").assertIsDisplayed()
+        onNodeWithContentDescription("Remove from favourites").performClick()
+        onNodeWithText("No favourites yet.", substring = true).assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithContentDescription("Add to favourites").assertIsDisplayed()
+    }
+
+    @Test
+    fun unbookmarkViaSavedPostMenuUpdatesTheHomeMenu() = withSession(library = true) {
+        onNodeWithContentDescription("Bookmarks").performClick()
+        onNodeWithText("Bookmarks").assertIsDisplayed()
+        onNodeWithContentDescription("Post actions").performClick()
+        onNodeWithText("Unbookmark").performClick()
+        onNodeWithText("No bookmarks yet.", substring = true).assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithContentDescription("Post actions").performClick()
+        onNodeWithText("Bookmark").assertIsDisplayed()
+    }
+
+    @Test
+    fun listsOpenMembersAndAnEmptyTimelineFromHome() = withSession {
+        onNodeWithContentDescription("Lists").performClick()
+        onNodeWithText("Members").performClick()
+        onNodeWithContentDescription("Remove @alex@example.org").performClick()
+        onNodeWithText("No members yet").assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithText("Friends").performClick()
+        onNodeWithText("No posts in this list yet.").assertIsDisplayed()
+        onNodeWithText("Friends").assertIsDisplayed()
+    }
+
+    @Test
+    fun listEditorCreatesRenamesAndConfirmsDeletion() = withSession {
+        onNodeWithContentDescription("Lists").performClick()
+        onNodeWithText("New list").performClick()
+        onNodeWithText("List name").performTextInput("Nature")
+        onNodeWithText("No replies").performScrollTo().performClick()
+        onNodeWithText("Hide members’ posts from Home").performScrollTo().performClick()
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithContentDescription("Edit Nature").performScrollTo().performClick()
+        onNode(hasSetTextAction()).performTextReplacement("Birds")
+        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithContentDescription("Edit Birds").performScrollTo().performClick()
+        onNodeWithText("Delete list").performScrollTo().performClick()
+        onNodeWithText("Delete").performClick()
+        onNodeWithText("Birds").assertDoesNotExist()
+        onNodeWithText("Friends").assertIsDisplayed()
+    }
+
+    @Test
+    fun followedProfileCanJoinAndLeaveAList() = withProfile {
+        onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
+        onNodeWithText("Find profile").performScrollTo().performClick()
+        onNodeWithText("Lists").performScrollTo().performClick()
+        val membership = onNodeWithContentDescription("Membership in Friends")
+        membership.assertIsOff().performClick()
+        membership.assertIsOn().performClick()
+        membership.assertIsOff()
+    }
+
+    @Test
+    fun openPublicTimelinesFromMain() = withSession {
+        onNodeWithContentDescription("Publications").performClick()
+        for (tab in listOf("All", "Local", "Remote")) {
+            onNodeWithText(tab).performClick().assertIsSelected()
+            onNodeWithText("No public posts here yet.").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun homeRestoresTheServerRowBeforeSavingNewerVisiblePosts() {
+        val writes = mutableListOf<String>()
+        withSession(writes = writes, ids = 52 downTo 32) {
+            onNodeWithText("Author 42").assertIsDisplayed()
+            onNodeWithText("Author 52").assertDoesNotExist()
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            kotlin.test.assertTrue(writes.isEmpty())
+            onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+            onNodeWithText("Author 52").assertIsDisplayed()
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            waitForIdle()
+            kotlin.test.assertEquals(listOf("52"), writes)
+        }
+    }
+
+    @Test
+    fun clampedHomeRestorationDoesNotMarkNewerPostsAsRead() {
+        val writes = mutableListOf<String>()
+        withSession(writes = writes, ids = 43 downTo 42) {
+            onNodeWithText("Author 43").assertIsDisplayed()
+            onNodeWithText("Author 42").assertIsDisplayed()
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            waitForIdle()
+            kotlin.test.assertTrue(writes.isEmpty())
+        }
+    }
+
     private fun withProfile(block: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = withSession {
         onNodeWithContentDescription("Profile").performClick()
         block()
     }
+}
 
-    private fun withSession(block: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = runComposeUiTest {
+@OptIn(ExperimentalTestApi::class)
+class ExploreNavigationTest : NavigationTestSession() {
+    @Test
+    fun exploreResolvesAnAddressAndReturnsToResultsFromTheProfile() {
+        val requests = mutableListOf<SearchRequestBundle>()
+        val alex = StatusPreviewStubs.status.account.copy(id = "2", acct = "alex@example.org", avatar = "", avatarStatic = "")
+        withSession(search = { request ->
+            requests.add(request)
+            Search(listOf(alex), emptyList(), emptyList())
+        }) {
+            onNodeWithContentDescription("Explore").performClick()
+            onNode(hasSetTextAction()).performTextInput(alex.acct)
+            waitForIdle()
+            assertEquals(emptyList(), requests)
+            onNodeWithContentDescription("Search").performClick()
+            onNodeWithText("@alex@example.org").performClick()
+            onNodeWithText("Account safety").assertIsDisplayed()
+            onNodeWithContentDescription("Close screen").performClick()
+            onNodeWithText("@alex@example.org").assertIsDisplayed()
+            assertEquals(listOf(SearchRequestBundle(alex.acct, resolve = true, limit = 20)), requests)
+        }
+    }
+
+    @Test
+    fun exploreLoadsMorePostsAndOpensTheThread() {
+        val requests = mutableListOf<SearchRequestBundle>()
+        val first = StatusPreviewStubs.status.copy(id = "41", contentAsPlainText = "First ride")
+        val next = first.copy(id = "42", contentAsPlainText = "Second ride")
+        withSession(search = { request ->
+            requests.add(request)
+            val post = if (request.offset == null) first else next
+            Search(emptyList(), listOf(post), emptyList())
+        }) {
+            onNodeWithContentDescription("Explore").performClick()
+            onNode(hasSetTextAction()).performTextInput("ride")
+            onNodeWithContentDescription("Search").performClick()
+            onNodeWithText("More posts").performScrollTo().performClick()
+            onNodeWithText("First ride").assertIsDisplayed()
+            onNodeWithText("Second ride").performScrollTo().performClick()
+            onNodeWithText("Thread").assertIsDisplayed()
+            onNodeWithText("Selected post").assertIsDisplayed()
+            val query = SearchRequestBundle("ride", limit = 20)
+            assertEquals(listOf(query, query.copy(type = "statuses", offset = 20)), requests)
+        }
+    }
+
+    @Test
+    fun exploreOpensTheHashtagTimelineAfterKeyboardSubmit() {
+        val tag = HashTag("cycling", "https://example.org/tags/cycling", emptyList(), false, true, true, false)
+        withSession(search = { Search(emptyList(), emptyList(), listOf(tag)) }) {
+            onNodeWithContentDescription("Explore").performClick()
+            onNodeWithText("Hashtags").performClick()
+            onNode(hasSetTextAction()).performTextInput("cycling")
+            onNode(hasSetTextAction()).performImeAction()
+            onNodeWithText("#cycling").performClick()
+            onNodeWithContentDescription("Close screen").assertIsDisplayed()
+            onNodeWithText("#cycling").assertIsDisplayed()
+            onNode(hasSetTextAction()).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun exploreRetriesAndCanSwitchAnEmptySearchToPosts() {
+        val requests = mutableListOf<SearchRequestBundle>()
+        withSession(search = { request ->
+            requests.add(request)
+            if (requests.size == 1) {
+                throw TackleException.RemoteServerException(null, java.net.HttpURLConnection.HTTP_UNAVAILABLE, "Offline")
+            }
+            Search(emptyList(), emptyList(), emptyList())
+        }) {
+            onNodeWithContentDescription("Explore").performClick()
+            onNode(hasSetTextAction()).performTextInput("cycling")
+            onNodeWithContentDescription("Search").performClick()
+            onNodeWithText("Retry").performClick()
+            onNodeWithText("No results").assertIsDisplayed()
+            onNode(hasText("Posts") and hasClickAction()).performClick()
+            onNodeWithText("No results").assertIsDisplayed()
+            onNodeWithText("Your server may limit full-text search", substring = true).assertIsDisplayed()
+            onNodeWithContentDescription("Clear search").performClick()
+            onNodeWithText("No results").assertDoesNotExist()
+            val first = SearchRequestBundle("cycling", limit = 20)
+            assertEquals(listOf(first, first, first.copy(type = "statuses")), requests)
+        }
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
+abstract class NavigationTestSession {
+    protected fun withSession(
+        library: Boolean = false,
+        writes: MutableList<String>? = null,
+        ids: IntProgression = IntRange.EMPTY,
+        search: ((SearchRequestBundle) -> Search)? = null,
+        block: androidx.compose.ui.test.ComposeUiTest.() -> Unit,
+    ) = runComposeUiTest {
         val lifecycle = LifecycleRegistry()
-        val root = runOnUiThread { createRoot(lifecycle).also { lifecycle.resume() } }
+        val root = runOnUiThread { createRoot(lifecycle, library, writes, ids, search).also { lifecycle.resume() } }
         val locale = Locale.getDefault()
         try {
             Locale.setDefault(Locale.ENGLISH)
@@ -121,7 +334,13 @@ class SafetyNavigationTest {
         }
     }
 
-    private fun createRoot(lifecycle: LifecycleRegistry): RootComponentDefault {
+    private fun createRoot(
+        lifecycle: LifecycleRegistry,
+        library: Boolean,
+        writes: MutableList<String>?,
+        ids: IntProgression,
+        search: ((SearchRequestBundle) -> Search)?,
+    ): RootComponentDefault {
         val own = StatusPreviewStubs.status.account.copy(id = "1", acct = "me", avatar = "", avatarStatic = "")
         val instance = Instance("example.org", config = Instance.Config(mastodonApiVersion = 5))
         val settings = fake<TackleSettings>(
@@ -135,12 +354,31 @@ class SafetyNavigationTest {
         val flags = SafetyRelationship(other.id, false, false, false, false)
         val warning = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
         val post = StatusPreviewStubs.status.copy(
-            id = "42", account = other, filtered = listOf(FilterResult(warning, emptyList(), emptyList())),
+            id = "42", account = other, favourited = library, bookmarked = library,
+            filtered = if (library) emptyList() else listOf(FilterResult(warning, emptyList(), emptyList())),
         )
+        val rows = if (writes == null) listOf(post) else ids.map { id ->
+            post.copy(id = id.toString(), account = other.copy(displayName = "Author $id"), filtered = emptyList())
+        }
+        val friends = MastodonList("7", "Friends", ListRepliesPolicy.LIST, false)
+        val nature = MastodonList("8", "Nature", ListRepliesPolicy.NONE, true)
         val api = fake<AuthorizedApi>(
+            "getLists" to listOf(friends),
+            "getList" to friends,
+            "getAccountLists" to emptyList<Any>(),
+            "getListAccounts" to AccountPage(listOf(other), null),
+            "addListAccounts" to Unit,
+            "removeListAccounts" to Unit,
+            "getListTimeline" to StatusPage(emptyList(), null),
+            "createList" to nature,
+            "updateList" to nature.copy(title = "Birds"),
+            "deleteList" to Unit,
             "getPreferences" to UserPreferences(expandSpoilers = true, expandMedia = "show_all"),
             "lookupAccount" to other,
-            "getRelationships" to listOf(Relationship(other.id)),
+            "getAccount" to other,
+            "getStatus" to post,
+            "getStatusContext" to StatusContext(emptyList(), emptyList()),
+            "getRelationships" to listOf(Relationship(other.id, following = true)),
             "getFamiliarFollowers" to emptyList<Any>(),
             "getSafetyRelationship" to flags,
             "muteAccount" to flags.copy(muting = true, mutingNotifications = true),
@@ -148,11 +386,20 @@ class SafetyNavigationTest {
             "reportStatuses" to StatusPage(emptyList(), null),
             "createFilter" to warning,
             "verifyCredentials" to own,
-            "getHomeTimeline" to StatusPage(listOf(post), null),
+            "getMarker" to Marker("42", 1),
+            "getPublicTimeline" to StatusPage(emptyList(), null),
+            "getHashTagTimeline" to StatusPage(emptyList(), null),
+            "favourites" to StatusPage(listOf(post), null),
+            "bookmarks" to StatusPage(listOf(post), null),
+            "unfavouriteStatus" to post.copy(favourited = false),
+            "unbookmarkStatus" to post.copy(bookmarked = false),
+            "getHomeTimeline" to StatusPage(rows, null),
             "getProfileLocked" to false,
             "getFilters" to emptyList<Any>(),
             "getMutes" to AccountPage(emptyList(), null),
             "getBlocks" to AccountPage(listOf(other), null),
+            writes = writes,
+            search = search,
         )
         val database = fake<TackleDatabase>("getCachedInstanceInfo" to flowOf(instance), "cacheInstanceInfo" to Unit)
         val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance)
@@ -168,10 +415,20 @@ class SafetyNavigationTest {
     }
 
     // Compose 1.8.2 cannot infer stability for the mock classes generated by Mokkery in desktopTest.
-    private inline fun <reified T> fake(vararg replies: Pair<String, Any>): T {
+    private inline fun <reified T> fake(
+        vararg replies: Pair<String, Any>,
+        writes: MutableList<String>? = null,
+        noinline search: ((SearchRequestBundle) -> Search)? = null,
+    ): T {
         val responses = replies.toMap()
-        return Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
-            responses.getValue(method.name)
+        return Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args ->
+            if (method.name == "search" && search != null) {
+                search(args[0] as SearchRequestBundle)
+            } else if (method.name == "saveMarker" && writes != null) {
+                val id = args[1] as String
+                writes.add(id)
+                Marker(id, 2)
+            } else responses.getValue(method.name)
         } as T
     }
 }

@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.domain.model.isHiddenIn
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.statuslist.domain.StatusListManager
+import com.sedsoftware.tackle.statuslist.domain.newerThan
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Intent
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Label
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Request
@@ -49,15 +50,16 @@ internal class StatusListStoreProvider(
                 }
 
                 onAction<Action.LoadNextTimelinePage> { action ->
-                    val maxId = if (action.forceRefresh) null else state().nextMaxId
+                    val before = state()
                     dispatch(Msg.TimelinePageLoadingStarted(action.forceRefresh))
                     pageJob = launch {
-                        val result = withContext(ioContext) { manager.loadStatusList(DEFAULT_PAGE_SIZE, maxId) }
+                        val result = withContext(ioContext) { loadPage(before, action.forceRefresh) }
                         ensureActive()
                         unwrap(
                             result = result,
-                            onSuccess = { page: StatusPage ->
-                                dispatch(Msg.TimelinePageLoaded(page, action.forceRefresh))
+                            onSuccess = { loaded ->
+                                dispatch(loaded)
+                                loaded.restoreError?.let { publish(Label.ErrorCaught(it)) }
                             },
                             onError = { throwable: Throwable ->
                                 dispatch(Msg.TimelinePageLoadingFailed(if (action.forceRefresh) Request.REFRESH else Request.APPEND))
@@ -67,8 +69,36 @@ internal class StatusListStoreProvider(
                     }
                 }
 
+                onIntent<Intent.Restored> { dispatch(Msg.Restored) }
+
+                onIntent<Intent.PositionChanged> {
+                    if (state().canSave(it.statusId)) forward(Action.SavePosition(it.statusId))
+                }
+
+                onAction<Action.SavePosition> { action ->
+                    launch {
+                        val result = withContext(ioContext) { manager.savePosition(action.id) }
+                        ensureActive()
+                        unwrap(
+                            result = result,
+                            onSuccess = { dispatch(Msg.PositionSaved(action.id)) },
+                            onError = {
+                                dispatch(Msg.PositionFailure(action.id))
+                                publish(Label.ErrorCaught(it))
+                            },
+                        )
+                    }
+                }
+
                 onIntent<Intent.Retry> {
-                    state().failedRequest?.let { forward(Action.LoadNextTimelinePage(forceRefresh = it == Request.REFRESH)) }
+                    state().failedPosition?.let {
+                        dispatch(Msg.PositionFailure(null))
+                        forward(Action.SavePosition(it))
+                    }
+                    val failed = state().failedRequest
+                    if (!state().isLoading && (failed != null || state().restoreFailed)) {
+                        forward(Action.LoadNextTimelinePage(forceRefresh = failed != Request.APPEND))
+                    }
                 }
 
                 onIntent<Intent.OnPullToRefreshCalled> {
@@ -97,7 +127,7 @@ internal class StatusListStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
-                    Msg.Reset -> State(timeline = timeline, pageRevision = pageRevision)
+                    Msg.Reset -> State(timeline = timeline, pageRevision = pageRevision, failedPosition = failedPosition)
 
                     is Msg.TimelinePageLoadingStarted -> copy(
                         failedRequest = null,
@@ -105,19 +135,14 @@ internal class StatusListStoreProvider(
                         loadMoreProgressVisible = items.isNotEmpty() && !msg.forcedRefresh,
                     )
 
-                    is Msg.TimelinePageLoaded -> {
-                        val incoming = editsDuringLoad.values.fold(msg.page.items) { rows, edit -> rows.withUpdatedStatus(edit) }
-                            .filterNot { it.isHiddenIn(timeline.filterContext) }
-                        val updated = if (msg.forcedRefresh) incoming else (items + incoming).distinctBy { it.id }
-                        copy(
-                            editsDuringLoad = emptyMap(),
-                            initialProgressVisible = false,
-                            loadMoreProgressVisible = false,
-                            emptyPlaceholderVisible = updated.isEmpty(),
-                            items = updated,
-                            nextMaxId = msg.page.nextMaxId?.takeUnless { !msg.forcedRefresh && it == nextMaxId },
-                            pageRevision = pageRevision + 1,
-                        )
+                    is Msg.TimelinePageLoaded -> applyPage(msg)
+                    Msg.Restored -> copy(restoreId = null)
+                    is Msg.PositionSaved -> copy(
+                        hasMarker = true,
+                        failedPosition = failedPosition?.takeIf { it.newerThan(msg.id) },
+                    )
+                    is Msg.PositionFailure -> {
+                        if (msg.id == null || msg.id.newerThan(failedPosition)) copy(failedPosition = msg.id) else this
                     }
 
                     is Msg.TimelinePageLoadingFailed -> copy(
@@ -128,9 +153,10 @@ internal class StatusListStoreProvider(
                     )
 
                     is Msg.StatusUpdated -> {
-                        val visible = items.withUpdatedStatus(msg.status).filterNot { it.isHiddenIn(timeline.filterContext) }
+                        val visible = items.withMembership(msg.status).filter(::belongs)
                         copy(
                             items = visible,
+                            restoreId = restoreId?.takeIf { id -> visible.any { it.id == id } },
                             emptyPlaceholderVisible = visible.isEmpty() && (items.isNotEmpty() || emptyPlaceholderVisible),
                             editsDuringLoad = if (isLoading) editsDuringLoad + (msg.status.id to msg.status) else emptyMap(),
                         )
@@ -140,26 +166,110 @@ internal class StatusListStoreProvider(
                         val remaining = items.filterNot { it.id == msg.statusId || it.reblog?.id == msg.statusId }
                         copy(
                             items = remaining,
+                            restoreId = restoreId?.takeIf { id -> remaining.any { it.id == id } },
                             emptyPlaceholderVisible = remaining.isEmpty() && (items.isNotEmpty() || emptyPlaceholderVisible),
                         )
                     }
 
                     is Msg.NewStatusCreated -> {
                         if (msg.status.isHiddenIn(timeline.filterContext)) this
-                        else copy(items = listOf(msg.status) + items, emptyPlaceholderVisible = false)
+                        else copy(items = (listOf(msg.status) + items).distinctBy { it.id }, emptyPlaceholderVisible = false)
                     }
                 }
             }
         ) {}
 
+    private fun State.canSave(id: String): Boolean {
+        val ready = restoreId == null && !restoreFailed
+        return timeline == Timeline.Home && ready && items.any { it.id == id }
+    }
+
+    private fun List<Status>.withMembership(status: Status): List<Status> {
+        val collection = timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
+        if (!collection || !belongs(status)) return withUpdatedStatus(status)
+        return if (none { it.id == status.id || it.reblog?.id == status.id }) {
+            listOf(status) + this
+        } else {
+            withUpdatedStatus(status)
+        }
+    }
+
+    private fun belongs(row: Status): Boolean {
+        val status = row.reblog ?: row
+        val saved = when (timeline) {
+            Timeline.Favourites -> status.favourited
+            Timeline.Bookmarks -> status.bookmarked
+            else -> true
+        }
+        return saved && !row.isHiddenIn(timeline.filterContext)
+    }
+
+    private suspend fun loadPage(before: State, refresh: Boolean): Result<Msg.TimelinePageLoaded> {
+        val anchor = before.newestId.takeUnless { before.restoreFailed }
+        val chronological = timeline == Timeline.Home || timeline is Timeline.Public
+        if (refresh && chronological && anchor != null) {
+            return manager.newer(DEFAULT_PAGE_SIZE, anchor).map { Msg.TimelinePageLoaded(it, refresh, prepend = true) }
+        }
+        val maxId = if (refresh) null else before.nextMaxId
+        return manager.loadStatusList(DEFAULT_PAGE_SIZE, maxId).map { page ->
+            if (refresh && timeline == Timeline.Home) {
+                manager.restoreHome(page, DEFAULT_PAGE_SIZE).fold(
+                    onSuccess = { home ->
+                        Msg.TimelinePageLoaded(home.page, refresh, restoreId = home.target, hasMarker = home.hasMarker)
+                    },
+                    onFailure = { Msg.TimelinePageLoaded(page, refresh, restoreError = it) },
+                )
+            } else {
+                Msg.TimelinePageLoaded(page, refresh)
+            }
+        }
+    }
+
+    private fun State.applyPage(msg: Msg.TimelinePageLoaded): State {
+        val incoming = editsDuringLoad.values.fold(msg.page.items) { rows, edit ->
+            if (msg.forcedRefresh) rows.withMembership(edit) else rows.withUpdatedStatus(edit)
+        }
+        val combined = when {
+            msg.prepend -> incoming + items
+            msg.forcedRefresh -> incoming
+            else -> items + incoming
+        }
+        val updated = combined.distinctBy { it.id }.filter(::belongs)
+        val restore = if (msg.forcedRefresh && !msg.prepend) msg.restoreId else restoreId
+        return copy(
+            editsDuringLoad = emptyMap(),
+            initialProgressVisible = false,
+            loadMoreProgressVisible = false,
+            emptyPlaceholderVisible = updated.isEmpty(),
+            items = updated,
+            nextMaxId = if (msg.prepend) nextMaxId else msg.page.nextMaxId?.takeUnless { !msg.forcedRefresh && it == nextMaxId },
+            newestId = if (msg.forcedRefresh) incoming.firstOrNull()?.id ?: newestId else newestId,
+            pageRevision = pageRevision + 1,
+            restoreId = restore?.takeIf { id -> updated.any { it.id == id } },
+            hasMarker = msg.hasMarker || hasMarker,
+            restoreFailed = if (msg.forcedRefresh) msg.restoreError != null else restoreFailed,
+        )
+    }
+
     private sealed interface Action {
+        data class SavePosition(val id: String) : Action
         data class LoadNextTimelinePage(val forceRefresh: Boolean) : Action
     }
 
     private sealed interface Msg {
         data object Reset : Msg
         data class TimelinePageLoadingStarted(val forcedRefresh: Boolean) : Msg
-        data class TimelinePageLoaded(val page: StatusPage, val forcedRefresh: Boolean) : Msg
+        data object Restored : Msg
+        data class PositionSaved(val id: String) : Msg
+        data class PositionFailure(val id: String?) : Msg
+        data class TimelinePageLoaded(
+            val page: StatusPage,
+            val forcedRefresh: Boolean,
+            val prepend: Boolean = false,
+            val restoreId: String? = null,
+            val restoreError: Throwable? = null,
+            val hasMarker: Boolean = false,
+        ) : Msg
         data class TimelinePageLoadingFailed(val request: Request) : Msg
         data class StatusUpdated(val status: Status) : Msg
         data class StatusDeleted(val statusId: String) : Msg

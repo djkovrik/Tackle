@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose.ui
 
+import com.sedsoftware.tackle.compose.ui.lists.ListsContent
 import com.sedsoftware.tackle.compose.ui.preferences.PreferencesContent
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.compose.ui.quotes.QuotesContent
@@ -59,6 +60,7 @@ import com.sedsoftware.tackle.compose.ui.thread.ThreadContent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.compose.ui.history.HistoryContent
 import com.sedsoftware.tackle.root.RootComponent.Child
+import org.jetbrains.compose.resources.rememberResourceEnvironment
 
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalDecomposeApi::class)
@@ -76,9 +78,10 @@ fun RootContent(
 
     Scaffold(modifier = modifier) { paddingValues: PaddingValues ->
 
-        LaunchedEffect(component) {
+        val environment = rememberResourceEnvironment()
+        LaunchedEffect(component, environment) {
             component.errorMessages.collect { exception ->
-                exceptionToString(exception).takeIf { it.isNotEmpty() }?.let { message ->
+                environment.exceptionToString(exception).takeIf { it.isNotEmpty() }?.let { message ->
                     snackbarHostState.showSnackbar(message)
                 }
             }
@@ -118,7 +121,8 @@ fun RootContent(
                                 is Child.ViewImage -> ImageViewerContent(child.component)
                                 is Child.ViewVideo -> VideoViewerContent(child.component)
                                 is Child.Thread -> ThreadContent(child.component)
-                                is Child.ViewTimeline -> StatusWrappedListContent(child.component)
+                                is Child.Lists -> ListsContent(child.component)
+                                is Child.ViewTimeline -> StatusWrappedListContent(child.component, title = child.title)
                             }
                         }
                     }

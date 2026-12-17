@@ -3,6 +3,8 @@ package com.sedsoftware.tackle.main
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.Marker
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
@@ -28,6 +30,10 @@ interface StatusComponentGateways {
         suspend fun unpin(statusId: String): Status
         suspend fun mute(statusId: String): Status
         suspend fun unmute(statusId: String): Status
+        suspend fun favourites(pagination: ParamsPagination): StatusPage
+        suspend fun bookmarks(pagination: ParamsPagination): StatusPage
+        suspend fun getMarker(timeline: MarkerTimeline): Marker?
+        suspend fun saveMarker(timeline: MarkerTimeline, lastReadId: String): Marker
         suspend fun homeTimeline(pagination: ParamsPagination): StatusPage
         suspend fun publicTimeline(pagination: ParamsPagination, content: ParamsContent?): StatusPage
         suspend fun hashTagTimeline(hashTag: String, pagination: ParamsPagination, content: ParamsContent?): StatusPage

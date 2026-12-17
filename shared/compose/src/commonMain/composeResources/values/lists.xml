@@ -1,0 +1,30 @@
+<resources>
+    <string name="lists_title">Lists</string>
+    <string name="lists_new">New list</string>
+    <string name="lists_edit">Edit list</string>
+    <string name="lists_edit_named">Edit %1$s</string>
+    <string name="lists_name">List name</string>
+    <string name="lists_delete">Delete list</string>
+    <string name="lists_confirm_delete">Delete “%1$s”? You will still follow its members.</string>
+    <string name="lists_members">Members</string>
+    <string name="lists_members_title">Members of %1$s</string>
+    <string name="lists_members_hint">To add someone you follow, open their profile and choose Lists.</string>
+    <string name="lists_members_empty">No members yet</string>
+    <string name="lists_remove">Remove @%1$s</string>
+    <string name="lists_membership">Membership in %1$s</string>
+    <string name="lists_follow_hint">Follow this account to add it to a list.</string>
+    <string name="lists_account_hint">Select which lists include @%1$s</string>
+    <string name="lists_open">Open timeline</string>
+    <string name="lists_empty">Create a list to read posts from a group of people you follow.</string>
+    <string name="lists_profile_empty">Create a list from Home first.</string>
+    <string name="lists_failed">Could not load lists.</string>
+    <string name="lists_members_failed">Could not load members.</string>
+    <string name="lists_change_failed">Could not save changes. Try again.</string>
+    <string name="lists_unsupported">This server does not support lists.</string>
+    <string name="lists_policy">Show replies in this list</string>
+    <string name="lists_reply_list">Replies to list members</string>
+    <string name="lists_reply_followed">Replies to people you follow</string>
+    <string name="lists_reply_none">No replies</string>
+    <string name="lists_exclusive">Hide members’ posts from Home</string>
+    <string name="lists_hidden">Hidden from Home</string>
+</resources>

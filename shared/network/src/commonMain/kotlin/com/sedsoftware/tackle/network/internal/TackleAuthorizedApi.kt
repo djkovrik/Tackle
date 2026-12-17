@@ -25,7 +25,6 @@ import com.sedsoftware.tackle.network.mapper.MediaAttachmentMapper
 import com.sedsoftware.tackle.network.mapper.PollMapper
 import com.sedsoftware.tackle.network.mapper.ScheduledStatusMapper
 import com.sedsoftware.tackle.network.mapper.SearchMapper
-import com.sedsoftware.tackle.network.mapper.StatusListMapper
 import com.sedsoftware.tackle.network.mapper.StatusEditMapper
 import com.sedsoftware.tackle.network.mapper.StatusMapper
 import com.sedsoftware.tackle.network.mapper.TranslationMapper
@@ -65,7 +64,7 @@ import kotlinx.serialization.SerializationException
 internal class TackleAuthorizedApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
-) : TackleSocialApi(domainProvider, tokenProvider) {
+) : TackleListsApi(domainProvider, tokenProvider) {
 
     override suspend fun sendFile(
         file: PlatformFileWrapper,
@@ -212,7 +211,7 @@ internal class TackleAuthorizedApi(
             url {
                 with(parameters) {
                     append("q", bundle.query)
-                    append("type", bundle.type)
+                    bundle.type?.let { append("type", it) }
 
                     bundle.resolve?.let { append("resolve", "$it") }
                     bundle.following?.let { append("following", "$it") }
@@ -348,6 +347,9 @@ internal class TackleAuthorizedApi(
 
     override suspend fun accountConnections(id: String, followers: Boolean, maxId: String?): AccountPage =
         getAccountPage(maxId, "accounts", id, if (followers) "followers" else "following")
+
+    override suspend fun getListAccounts(id: String, maxId: String?): AccountPage =
+        getAccountPage(maxId, "lists", id, "accounts")
 
     override suspend fun getFollowRequests(maxId: String?): AccountPage =
         getAccountPage(maxId, "follow_requests")
@@ -718,9 +720,6 @@ internal class TackleAuthorizedApi(
                 }
             }
         }
-
-    private fun mapStatusPage(statuses: List<StatusResponse>, headers: Headers): StatusPage =
-        StatusPage(items = StatusListMapper.map(statuses), nextMaxId = headers.nextMaxId())
 
     private companion object {
         const val MEDIA_POLL_ATTEMPTS = 60

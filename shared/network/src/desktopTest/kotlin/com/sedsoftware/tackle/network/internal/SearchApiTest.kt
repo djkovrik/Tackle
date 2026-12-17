@@ -13,11 +13,44 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import java.net.URLDecoder
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class SearchApiTest {
+
+    @Test
+    fun searchShouldOmitTypeForAllResultsAndPageOneCategoryAtATime() = runTest {
+        val url = "https://remote.example/@jo/123?x=a+b&y=2#post"
+        val requests = ConcurrentLinkedQueue<Map<String, String>>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/v2/search") { exchange ->
+            val params = exchange.requestURI.rawQuery.split('&').associate {
+                it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8")
+            }
+            requests.add(params)
+            val body = File("src/commonTest/resources/responses/api_v2_search_statuses.json").readBytes()
+            exchange.responseHeaders.set("Content-Type", "application/json")
+            exchange.sendResponseHeaders(HTTP_OK, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val api = TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" })
+            val result = api.search(SearchRequestBundle(query = url, resolve = true))
+            assertThat(result.statuses.isNotEmpty()).isEqualTo(true)
+            api.search(SearchRequestBundle(query = "cats", type = "statuses", limit = 20, offset = 20))
+            assertThat(requests.toList()).isEqualTo(
+                listOf(
+                    mapOf("q" to url, "resolve" to "true"),
+                    mapOf("q" to "cats", "type" to "statuses", "limit" to "20", "offset" to "20"),
+                )
+            )
+        } finally {
+            server.stop(0)
+        }
+    }
 
     @Test
     fun searchShouldSendAccountCursorsAndPreserveTheRequestedPageOnRetry() = runTest {

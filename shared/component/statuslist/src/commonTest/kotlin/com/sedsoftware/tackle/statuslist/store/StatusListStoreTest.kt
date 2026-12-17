@@ -39,9 +39,11 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
 
     private val firstPage = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
     private val nextPage = firstPage.copy(maxId = "server-next")
+    private val newerPage = firstPage.copy(minId = "0")
     private val items = List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") }
 
     private val api: StatusComponentGateways.Api = mock {
+        everySuspend { getMarker(any()) } returns null
         everySuspend { homeTimeline(firstPage) } returns StatusPage(items, nextPage.maxId)
     }
 
@@ -151,14 +153,14 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         store.accept(StatusListStore.Intent.StatusUpdated(original.copy(content = "draft")))
         store.accept(StatusListStore.Intent.StatusUpdated(edited))
         delayed.complete(StatusPage(listOf(original, boost), "next"))
-        assertThat(store.state.items).isEqualTo(listOf(edited, boost.copy(reblog = edited)))
-        assertThat(store.state.nextMaxId).isEqualTo("next")
+        assertThat(store.state.items).isEqualTo(listOf(edited, boost.copy(reblog = edited)) + items.drop(1))
+        assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
 
         pending = null
         val otherEdit = original.copy(content = "edited elsewhere")
-        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(listOf(otherEdit), null)
+        everySuspend { api.homeTimeline(newerPage) } returns StatusPage(listOf(otherEdit), null)
         store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
-        assertThat(store.state.items).isEqualTo(listOf(otherEdit))
+        assertThat(store.state.items.first()).isEqualTo(otherEdit)
     }
 
     @Test
@@ -183,13 +185,13 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         // given
         store.init()
         val refreshed = listOf(Responses.status.copy(id = "new"))
-        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(refreshed, "new-cursor")
+        everySuspend { api.homeTimeline(newerPage) } returns StatusPage(refreshed, "new-cursor")
         // when
         store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
         // then
-        assertThat(store.state.items).isEqualTo(refreshed)
-        assertThat(store.state.nextMaxId).isEqualTo("new-cursor")
-        verifySuspend(exactly(2)) { api.homeTimeline(firstPage) }
+        assertThat(store.state.items).isEqualTo(refreshed + items)
+        assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
+        verifySuspend(exactly(1)) { api.homeTimeline(newerPage) }
     }
 
     @Test
@@ -244,15 +246,50 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
     @Test
     fun retryRefreshIgnoresOldCursorAndRepeatedRetryAfterSuccess() = runTest {
         store.init()
-        everySuspend { api.homeTimeline(firstPage) } throws IllegalStateException("Unavailable")
+        everySuspend { api.homeTimeline(newerPage) } throws IllegalStateException("Unavailable")
         store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
         assertThat(store.state.failedRequest).isEqualTo(StatusListStore.Request.REFRESH)
         assertThat(store.state.items).isEqualTo(items)
-        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(emptyList(), null)
+        everySuspend { api.homeTimeline(newerPage) } returns StatusPage(emptyList(), null)
         repeat(2) { store.accept(StatusListStore.Intent.Retry) }
         assertThat(store.state.failedRequest).isEqualTo(null)
-        assertThat(store.state.items.isEmpty()).isTrue()
-        verifySuspend(exactly(3)) { api.homeTimeline(firstPage) }
+        assertThat(store.state.items).isEqualTo(items)
+        verifySuspend(exactly(2)) { api.homeTimeline(newerPage) }
+    }
+
+    @Test
+    fun ownPostDoesNotAdvanceGapAnchorOrAppearTwice() = runTest {
+        val own = Responses.status.copy(id = "own")
+        val missing = Responses.status.copy(id = "other")
+        everySuspend { api.homeTimeline(newerPage) } returns StatusPage(listOf(own, missing), null)
+        store.init()
+        store.accept(StatusListStore.Intent.StatusCreated(own))
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        assertThat(store.state.items).isEqualTo(listOf(own, missing) + items)
+        assertThat(store.state.failedRequest).isEqualTo(null)
+    }
+
+    @Test
+    fun failedGapRetriesFromOriginalAnchorAndKeepsTheOlderCursor() = runTest {
+        val third = newerPage.copy(minId = "server-prev")
+        val a = Responses.status.copy(id = "a")
+        val b = Responses.status.copy(id = "b")
+        everySuspend { api.homeTimeline(newerPage) } returns StatusPage(listOf(a, items.first()), "unused", third.minId)
+        everySuspend { api.homeTimeline(third) } throws IllegalStateException("Offline")
+        store.init()
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        assertThat(store.state.items).isEqualTo(items)
+        assertThat(store.state.failedRequest).isEqualTo(StatusListStore.Request.REFRESH)
+        assertThat(labels.size).isEqualTo(1)
+        everySuspend { api.homeTimeline(third) } returns StatusPage(listOf(b, a), "other", third.minId)
+        store.accept(StatusListStore.Intent.Retry)
+        assertThat(store.state.items).isEqualTo(listOf(b, a) + items)
+        assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
+        verifySuspend(exactly(2)) { api.homeTimeline(third) }
+        everySuspend { api.homeTimeline(firstPage.copy(minId = "b")) } returns StatusPage(emptyList(), null)
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        assertThat(store.state.items).isEqualTo(listOf(b, a) + items)
+        assertThat(store.state.failedRequest).isEqualTo(null)
     }
 
     @Test

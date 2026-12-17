@@ -9,6 +9,8 @@ import com.sedsoftware.tackle.compose.ui.profile.ProfileContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
+import com.sedsoftware.tackle.domain.model.HashTag
+import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
@@ -23,6 +25,8 @@ import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponen
 import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 import com.sedsoftware.tackle.profile.integration.ProfileTabComponentPreview
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentPreview
+import com.sedsoftware.tackle.search.SearchComponent
+import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -42,6 +46,12 @@ private fun PreviewHomeTimeline() = MainTabPreview(MainComponent.Child.HomeTab(H
 
 @Preview
 @Composable
+private fun PreviewHomePositionRetry() = MainTabPreview(
+    MainComponent.Child.HomeTab(HomeTabComponentPreview(statuses, positionFailed = true))
+)
+
+@Preview
+@Composable
 private fun PreviewStatusBoostedAuthor() = ScreenPreview {
     StatusContent(StatusComponentPreview(status = statuses.first(), rebloggedBy = "Alex Reed"))
 }
@@ -55,12 +65,83 @@ private fun PreviewPublicationsLocal() = MainTabPreview(
 @Preview
 @Composable
 private fun PreviewPublicationsFederated() = MainTabPreview(
-    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses, local = false))
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses))
 )
 
 @Preview
 @Composable
-private fun PreviewExploreTab() = MainTabPreview(MainComponent.Child.ExploreTab(ExploreTabComponentPreview()))
+private fun PreviewPublicationsRemote() = MainTabPreview(
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses, local = false))
+)
+
+private val searchQuery = SearchComponent.Model(query = "cycling", submitted = true)
+private val cyclingPost = "Join our Saturday cycling tour along the river.".let { text ->
+    statuses.first().copy(account = readers.first(), content = text, contentAsPlainText = text, text = text)
+}
+
+@Composable
+private fun ExplorePreview(model: SearchComponent.Model) =
+    MainTabPreview(MainComponent.Child.ExploreTab(ExploreTabComponentPreview(model)))
+
+@Preview
+@Composable
+private fun PreviewExploreTab() = ExplorePreview(SearchComponent.Model())
+
+@Preview
+@Composable
+private fun PreviewExploreResults() {
+    val tag = HashTag(
+        name = "Cycling",
+        url = "https://cycling.social/tags/Cycling",
+        history = emptyList(),
+        following = false,
+        trendable = true,
+        usable = true,
+        requiresReview = false,
+    )
+    val results = Search(accounts = readers.take(1), statuses = listOf(cyclingPost), hashtags = listOf(tag))
+    ExplorePreview(searchQuery.copy(results = results, hasMore = setOf(SearchType.STATUSES)))
+}
+
+@Preview
+@Composable
+private fun PreviewExploreAccounts() = ExplorePreview(
+    searchQuery.copy(type = SearchType.ACCOUNTS, results = searchQuery.results.copy(accounts = listOf(readers.first(), readers[2])))
+)
+
+@Preview
+@Composable
+private fun PreviewExploreLoading() = ExplorePreview(searchQuery.copy(query = "@alex@cycling.social", loading = true))
+
+@Preview
+@Composable
+private fun PreviewExploreEmptyPosts() = ExplorePreview(searchQuery.copy(type = SearchType.STATUSES, showFullTextHint = true))
+
+@Preview
+@Composable
+private fun PreviewExploreRetry() = ExplorePreview(searchQuery.copy(query = "https://cycling.social/@alex/123", failed = true))
+
+@Preview
+@Composable
+private fun PreviewExplorePageRetry() {
+    val text = "Alex won the first stage!"
+    val spoiler = cyclingPost.copy(
+        id = "race",
+        account = readers[2],
+        spoilerText = "Cycling race results",
+        text = text,
+        content = text,
+        contentAsPlainText = text,
+    )
+    ExplorePreview(
+        searchQuery.copy(
+            type = SearchType.STATUSES,
+            results = searchQuery.results.copy(statuses = listOf(cyclingPost, spoiler)),
+            hasMore = setOf(SearchType.STATUSES),
+            failed = true,
+        )
+    )
+}
 
 @Preview
 @Composable
@@ -125,6 +206,32 @@ private fun PreviewProfileLogout() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewFavourites() = ScreenPreview {
+    val posts = statuses.map { it.copy(favourited = true) }
+    StatusWrappedListContent(StatusListComponentPreview(posts, timeline = Timeline.Favourites))
+}
+
+@Preview
+@Composable
+private fun PreviewBookmarks() = ScreenPreview {
+    val posts = statuses.map { it.copy(bookmarked = true) }
+    StatusWrappedListContent(StatusListComponentPreview(posts, timeline = Timeline.Bookmarks))
+}
+
+@Preview
+@Composable
+private fun PreviewFavouritesEmpty() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Favourites, emptyPlaceholderVisible = true))
+}
+
+@Preview
+@Composable
+private fun PreviewBookmarksRetry() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Bookmarks, failed = true))
+}
+
+@Preview
+@Composable
 private fun PreviewHashtagTimeline() = ScreenPreview {
     StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.HashTag("mastodon")))
 }
@@ -155,4 +262,19 @@ private fun PreviewProfileMedia() = ScreenPreview {
 @Composable
 private fun PreviewProfilePinned() = ScreenPreview {
     StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Account("1", ProfileSection.PINNED), failed = true))
+}
+
+@Preview
+@Composable
+private fun PreviewListTimeline() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.List("7")), title = "Photography")
+}
+
+@Preview
+@Composable
+private fun PreviewListTimelineEmpty() = ScreenPreview {
+    StatusWrappedListContent(
+        StatusListComponentPreview(timeline = Timeline.List("7"), emptyPlaceholderVisible = true),
+        title = "Photography",
+    )
 }

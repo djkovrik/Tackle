@@ -1,49 +1,113 @@
 package com.sedsoftware.tackle.statuslist.domain
 
+import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
+import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.filterContext
+import com.sedsoftware.tackle.domain.model.isHiddenIn
 import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponentGateways
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal class StatusListManager(
     private val timeline: Timeline,
     private val api: StatusComponentGateways.Api,
 ) {
 
+    private val markerLock = Mutex()
+    private var confirmedId: String? = null
+
     suspend fun loadStatusList(pageSize: Int, maxId: String? = null): Result<StatusPage> =
-        runCatching {
-            val pagination = ParamsPagination(limit = pageSize, maxId = maxId)
-            when (timeline) {
-                is Timeline.Home -> api.homeTimeline(pagination)
+        runCatching { page(ParamsPagination(limit = pageSize, maxId = maxId)) }
 
-                is Timeline.Account -> api.accountStatuses(timeline.id, timeline.section, pagination)
+    private suspend fun page(pagination: ParamsPagination): StatusPage =
+        when (timeline) {
+            Timeline.Home -> api.homeTimeline(pagination)
+            Timeline.Favourites -> api.favourites(pagination)
+            Timeline.Bookmarks -> api.bookmarks(pagination)
+            is Timeline.Account -> api.accountStatuses(timeline.id, timeline.section, pagination)
+            is Timeline.Public -> api.publicTimeline(
+                pagination = pagination,
+                content = ParamsContent(
+                    local = true.takeIf { timeline.local },
+                    remote = true.takeIf { timeline.remote },
+                    onlyMedia = false,
+                ),
+            )
+            is Timeline.HashTag -> api.hashTagTimeline(timeline.hashtag, pagination, null)
+            is Timeline.List -> api.listTimeline(timeline.listId, pagination)
+        }
 
-                is Timeline.Public -> api.publicTimeline(
-                    pagination = pagination,
-                    content = if (timeline.local) {
-                        ParamsContent(
-                            local = true,
-                            onlyMedia = false,
-                        )
-                    } else {
-                        ParamsContent(
-                            remote = true,
-                            onlyMedia = false,
-                        )
-                    },
-                )
+    // min_id returns the nearest newer slice, in descending order. Each previous link leads further forward.
+    suspend fun newer(pageSize: Int, anchor: String): Result<StatusPage> = runCatching {
+        val visited = mutableSetOf<String>()
+        val pages = mutableListOf<List<Status>>()
+        var cursor: String? = anchor
+        while (cursor != null && visited.add(cursor) && pages.size < MAX_PAGES) {
+            currentCoroutineContext().ensureActive()
+            val result = page(ParamsPagination(limit = pageSize, minId = cursor))
+            pages.add(result.items)
+            cursor = result.prevMinId
+        }
+        StatusPage(pages.asReversed().flatten(), null)
+    }
 
-                is Timeline.HashTag -> api.hashTagTimeline(
-                    hashTag = timeline.hashtag,
-                    pagination = pagination,
-                    content = null,
-                )
+    data class RestoredHome(val page: StatusPage, val target: String? = null, val hasMarker: Boolean = false)
 
-                is Timeline.List -> api.listTimeline(
-                    listId = timeline.listId,
-                    pagination = pagination,
-                )
+    // A missing or deleted marker must not keep paging the entire archive indefinitely.
+    suspend fun restoreHome(first: StatusPage, pageSize: Int): Result<RestoredHome> = runCatching {
+        val id = markerLock.withLock {
+            api.getMarker(MarkerTimeline.HOME)?.lastReadId.also { confirmedId = it }
+        } ?: return@runCatching RestoredHome(first)
+        if (id == "0") return@runCatching RestoredHome(first)
+        val rows = first.items.toMutableList()
+        val visited = mutableSetOf<String>()
+        var cursor = first.nextMaxId
+        fun reached(row: Status): Boolean = !row.id.newerThan(id) && !row.isHiddenIn(timeline.filterContext)
+        while (rows.none(::reached) && cursor != null && visited.size < MAX_PAGES) {
+            if (!visited.add(cursor)) break
+            currentCoroutineContext().ensureActive()
+            val older = page(ParamsPagination(limit = pageSize, maxId = cursor))
+            rows.addAll(older.items)
+            cursor = older.nextMaxId
+        }
+        val target = rows.firstOrNull(::reached) ?: rows.lastOrNull { !it.isHiddenIn(timeline.filterContext) }
+        RestoredHome(StatusPage(rows, cursor), target?.id, hasMarker = true)
+    }
+
+    // Markers represent read progress, not a history of scroll events. A second device may have advanced
+    // since bootstrap. Mastodon's POST accepts no version, so re-read before writing and again on conflict.
+    suspend fun savePosition(id: String): Result<Unit> = runCatching {
+        markerLock.withLock {
+            if (!id.newerThan(confirmedId)) return@withLock
+            repeat(SAVE_ATTEMPTS) { attempt ->
+                currentCoroutineContext().ensureActive()
+                confirmedId = api.getMarker(MarkerTimeline.HOME)?.lastReadId
+                if (!id.newerThan(confirmedId)) return@withLock
+                try {
+                    currentCoroutineContext().ensureActive()
+                    confirmedId = api.saveMarker(MarkerTimeline.HOME, id).lastReadId
+                    return@withLock
+                } catch (error: TackleException.RemoteServerException) {
+                    if (error.code != CONFLICT || attempt == SAVE_ATTEMPTS - 1) throw error
+                }
             }
         }
+    }
+
+    private companion object {
+        const val CONFLICT = 409
+        const val SAVE_ATTEMPTS = 2
+        const val MAX_PAGES = 20
+    }
 }
+
+// Mastodon IDs are decimal strings that may exceed the host integer width.
+internal fun String.newerThan(other: String?): Boolean =
+    other == null || length > other.length || (length == other.length && this > other)

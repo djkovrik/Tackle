@@ -21,8 +21,9 @@ import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.publications_tab_global
+import tackle.shared.compose.generated.resources.publications_tab_all
 import tackle.shared.compose.generated.resources.publications_tab_local
+import tackle.shared.compose.generated.resources.publications_tab_remote
 
 @Composable
 internal fun TopNavigationBar(
@@ -89,11 +90,15 @@ private fun TopNavigationBarPreviewContent(index: Int) {
             selectedTabIndex = index,
             tabs = listOf(
                 TopNavigationTab(
+                    textResource = Res.string.publications_tab_all,
+                    onClick = {},
+                ),
+                TopNavigationTab(
                     textResource = Res.string.publications_tab_local,
                     onClick = {},
                 ),
                 TopNavigationTab(
-                    textResource = Res.string.publications_tab_global,
+                    textResource = Res.string.publications_tab_remote,
                     onClick = {},
                 )
             )

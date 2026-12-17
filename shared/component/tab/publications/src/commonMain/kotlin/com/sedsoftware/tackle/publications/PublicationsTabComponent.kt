@@ -8,11 +8,13 @@ interface PublicationsTabComponent {
 
     val childStack: Value<ChildStack<*, Child>>
 
+    fun onAllTabClick()
     fun onLocalTabClick()
     fun onRemoteTabClick()
 
-    sealed class Child {
-        class LocalTimeline(val component: StatusListComponent) : Child()
-        class RemoteTimeline(val component: StatusListComponent) : Child()
+    sealed class Child(val component: StatusListComponent) {
+        class AllTimeline(component: StatusListComponent) : Child(component)
+        class LocalTimeline(component: StatusListComponent) : Child(component)
+        class RemoteTimeline(component: StatusListComponent) : Child(component)
     }
 }

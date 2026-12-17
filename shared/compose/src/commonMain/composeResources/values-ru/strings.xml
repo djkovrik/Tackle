@@ -180,6 +180,11 @@
     <string name="editor_attachment_focus">Выберите основную точку фокуса на изображении, чтобы убедиться что выбранная область обязательно будет видна на превью:</string>
 
     <!-- Home component -->
+    <string name="home_position_error">Не удалось синхронизировать позицию чтения.</string>
+    <string name="home_favourites">Избранное</string>
+    <string name="home_bookmarks">Закладки</string>
+    <string name="home_favourites_empty">В избранном пока пусто.\nНажмите на звезду под публикацией, чтобы добавить её сюда.</string>
+    <string name="home_bookmarks_empty">Закладок пока нет.\nВыберите «В закладки» в меню публикации, чтобы сохранить её здесь.</string>
     <string name="home_scheduled_posts">Запланированные посты</string>
     <string name="scheduled_empty">Нет запланированных постов</string>
     <string name="scheduled_hint">Выберите дату и время публикации в редакторе, и пост появится здесь.</string>
@@ -248,6 +253,9 @@
     <string name="status_menu_delete">Удалить</string>
     <string name="status_menu_pin">Закрепить</string>
     <string name="status_menu_unpin">Открепить</string>
+    <string name="status_add_favourite">Добавить в избранное</string>
+    <string name="status_remove_favourite">Убрать из избранного</string>
+    <string name="status_is_bookmarked">В закладках</string>
     <string name="status_menu_bookmark">В закладки</string>
     <string name="status_menu_unbookmark">Убрать закладку</string>
     <string name="status_menu_mute">Не уведомлять</string>
@@ -256,8 +264,10 @@
     <string name="status_home_timeline_empty">Здесь пока пусто.\nПодпишитесь на кого-нибудь, чтобы заполнить вашу ленту сообщений.</string>
 
     <!-- Publications component -->
+    <string name="publications_tab_all">Все</string>
     <string name="publications_tab_local">Локальные</string>
-    <string name="publications_tab_global">Глобальные</string>
+    <string name="publications_tab_remote">Внешние</string>
+    <string name="publications_empty">Здесь пока нет публичных записей.</string>
     <string name="history_link">Правки</string>
     <string name="status_open_profile">Открыть профиль автора</string>
     <string name="history_title">История правок</string>
@@ -338,4 +348,19 @@
     <string name="social_familiar">Кто из ваших подписок читает этот профиль</string>
     <string name="social_familiar_error">Не удалось загрузить знакомых подписчиков</string>
     <string name="social_load_error">Не удалось загрузить сведения о подписке</string>
+    <string name="list_timeline_empty">В этом списке пока нет публикаций.</string>
+
+    <string name="search_query">Поисковый запрос</string>
+    <string name="search_submit">Найти</string>
+    <string name="search_clear">Очистить запрос</string>
+    <string name="search_placeholder">Слово, адрес или ссылка</string>
+    <string name="search_accounts">Аккаунты</string>
+    <string name="search_hashtags">Хештеги</string>
+    <string name="search_hint">Ищите по имени, теме или #хештегу. Чтобы найти конкретный аккаунт или пост, введите @имя@сервер или вставьте ссылку.</string>
+    <string name="search_empty">Ничего не найдено</string>
+    <string name="search_full_text_hint">Сервер может ограничивать поиск по тексту публикаций. Попробуйте вставить прямую ссылку на пост.</string>
+    <string name="search_error">Не удалось загрузить результаты поиска</string>
+    <string name="search_more_accounts">Ещё аккаунты</string>
+    <string name="search_more_posts">Ещё публикации</string>
+    <string name="search_more_hashtags">Ещё хештеги</string>
 </resources>

@@ -28,6 +28,7 @@ import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.StatusAction
 import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -364,6 +365,57 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         // then
         assertThat(activeModel.status.muted).isFalse()
         verifySuspend(exactly(1)) { api.unmute(testStatus.id) }
+    }
+
+    @Test
+    fun savedUpdatesKeepTimelineFiltersOnOriginalAndBoostUntilAnEdit() {
+        val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
+        val original = testStatus.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        val boost = testStatus.copy(id = "boost", reblog = original)
+        val posts = listOf(original, boost)
+        val saved = original.copy(bookmarked = true)
+        assertThat(posts.withUpdatedStatus(testStatus.copy(bookmarked = true)))
+            .isEqualTo(listOf(saved, boost.copy(reblog = saved)))
+        val edit = testStatus.copy(content = "Changed")
+        assertThat(posts.withUpdatedStatus(edit)).isEqualTo(listOf(edit, boost.copy(reblog = edit)))
+    }
+
+    @Test
+    fun savingBoostPublishesOriginalWithItsFiltersAndServerCounter() = runTest {
+        val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
+        val original = testStatus.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        val row = createRow(testStatus.copy(id = "boost", reblog = original))
+        everySuspend { api.favourite(original.id) } returns testStatus.copy(favourited = true, favouritesCount = 23)
+        row.onFilterToggle(FilterAction.WARN)
+        row.onStatusAction(StatusAction.FAVOURITE)
+        val favourite = original.copy(favourited = true, favouritesCount = 23)
+        assertThat(row.model.value.status).isEqualTo(favourite)
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.Updated(favourite))
+
+        row.onMenuActionClick(StatusContextAction.BOOKMARK)
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.SingleStatus.Updated(favourite.copy(bookmarked = true)))
+        verifySuspend(exactly(1)) { api.bookmark(original.id) }
+    }
+
+    @Test
+    fun failedRemovalRollsBackWithoutUpdatingParentAndCanBeRetried() = runTest {
+        val post = testStatus.copy(bookmarked = true, favourited = true)
+        val row = createRow(post)
+        val failure = IllegalStateException("offline")
+        everySuspend { api.unbookmark(post.id) } throws failure
+        everySuspend { api.unfavourite(post.id) } throws failure
+        row.onMenuActionClick(StatusContextAction.UNBOOKMARK)
+        row.onStatusAction(StatusAction.FAVOURITE)
+        assertThat(row.model.value.status).isEqualTo(post)
+        assertThat(componentOutput).isEqualTo(List(2) { ComponentOutput.Common.ErrorCaught(failure) })
+
+        everySuspend { api.unbookmark(post.id) } returns testStatus
+        everySuspend { api.unfavourite(post.id) } returns testStatus
+        row.onMenuActionClick(StatusContextAction.UNBOOKMARK)
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.SingleStatus.Updated(post.copy(bookmarked = false)))
+        row.onStatusAction(StatusAction.FAVOURITE)
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.SingleStatus.Updated(testStatus))
+        assertThat(row.model.value.status).isEqualTo(testStatus)
     }
 
     @Test

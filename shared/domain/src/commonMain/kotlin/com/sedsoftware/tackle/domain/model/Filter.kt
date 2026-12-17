@@ -36,7 +36,7 @@ data class FilterStatus(
 val Timeline.filterContext: FilterContext
     get() = when (this) {
         is Timeline.Account -> FilterContext.ACCOUNT
-        is Timeline.Home, is Timeline.List -> FilterContext.HOME
+        is Timeline.Home, is Timeline.List, Timeline.Favourites, Timeline.Bookmarks -> FilterContext.HOME
         is Timeline.Public, is Timeline.HashTag -> FilterContext.PUBLIC
     }
 
