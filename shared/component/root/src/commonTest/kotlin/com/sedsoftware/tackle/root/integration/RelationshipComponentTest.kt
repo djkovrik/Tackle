@@ -1,0 +1,219 @@
+package com.sedsoftware.tackle.root.integration
+
+import assertk.assertThat
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
+import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.essenty.lifecycle.pause
+import com.arkivanov.essenty.lifecycle.resume
+import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.model.FollowOptions
+import com.sedsoftware.tackle.domain.model.Relationship
+import com.sedsoftware.tackle.root.AccountProfileComponent
+import com.sedsoftware.tackle.utils.test.ComponentTest
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+
+class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
+    private val api = mock<AuthorizedApi>()
+    private val account = ReplyFixtures.status.account
+    private val id = account.id
+    private val initial = Relationship(id)
+    private val failure = TackleException.RemoteServerException(null, 503, null)
+    private val errors = mutableListOf<Throwable>()
+    private val model get() = component.model.value
+
+    override fun createComponent(): AccountProfileComponent = AccountProfileComponentDefault(
+        componentContext = DefaultComponentContext(lifecycle),
+        dispatchers = testDispatchers,
+        ownId = "me",
+        relationships = RelationshipManager(api),
+        address = account.acct,
+        load = { account },
+        openAccount = {},
+        openSection = { _, _ -> },
+        close = {},
+        onError = { errors.add(it) },
+    )
+
+    @BeforeTest
+    fun arrange() {
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial)
+        everySuspend { api.getFamiliarFollowers(id) } returns emptyList()
+    }
+
+    @AfterTest
+    fun close() {
+        lifecycle.destroy()
+        tearDown()
+    }
+
+    @Test
+    fun changingFollowOptionsUsesTheServerResultAndDoesNotCountAsANewFollower() = runTest {
+        val following = initial.copy(following = true)
+        val options = FollowOptions(reblogs = false, notify = true, languages = listOf("en", "ru"))
+        val saved = following.copy(options = options.copy(languages = listOf("ru", "en")))
+        everySuspend { api.follow(id, null) } returns following
+        everySuspend { api.follow(id, options) } returns saved
+        everySuspend { api.unfollow(id) } returns initial
+        setUp()
+        component.onFollowOptions(options)
+        verifySuspend(exactly(0)) { api.follow(any(), any()) }
+        component.onFollow()
+        assertThat(model.relationship).isEqualTo(following)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
+        component.onFollowOptions(options)
+        assertThat(model.relationship).isEqualTo(saved)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
+        repeat(2) { component.onUnfollow() }
+        assertThat(model.relationship).isEqualTo(initial)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
+        verifySuspend(exactly(1)) { api.unfollow(id) }
+        assertThat(errors).isEmpty()
+    }
+
+    @Test
+    fun cancellationOfPendingRequestDoesNotDecrementFollowerCount() = runTest {
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(requested = true))
+        everySuspend { api.unfollow(id) } returns initial
+        setUp()
+        component.onFollow()
+        component.onUnfollow()
+        assertThat(model.relationship).isEqualTo(initial)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
+        verifySuspend(exactly(0)) { api.follow(any(), any()) }
+    }
+
+    @Test
+    fun removingFollowerKeepsMySubscription() = runTest {
+        val mutual = initial.copy(followedBy = true, following = true)
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(mutual)
+        everySuspend { api.removeFollower(id) } returns mutual.copy(followedBy = false)
+        setUp()
+        repeat(2) { component.onRemoveFollower() }
+        assertThat(model.relationship).isEqualTo(mutual.copy(followedBy = false))
+        assertThat(model.account?.followingCount).isEqualTo(account.followingCount - 1)
+        verifySuspend(exactly(1)) { api.removeFollower(id) }
+        verifySuspend(exactly(0)) { api.unfollow(any()) }
+    }
+
+    @Test
+    fun failedNoteRetainsOldNoteUntilSuccessfulRetryAndCanBeCleared() = runTest {
+        val saved = initial.copy(note = "old")
+        val updated = initial.copy(note = "new")
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(saved)
+        everySuspend { api.setAccountNote(id, "new") } throws failure
+        setUp()
+        component.onSaveNote("new")
+        assertThat(model.changeFailed).isEqualTo(true)
+        assertThat(model.relationship).isEqualTo(saved)
+        assertThat(errors.single()).isEqualTo(failure)
+        everySuspend { api.setAccountNote(id, "new") } returns updated
+        repeat(2) { component.onRetryChange() }
+        assertThat(model.changeFailed).isEqualTo(false)
+        assertThat(model.relationship).isEqualTo(updated)
+        verifySuspend(exactly(2)) { api.setAccountNote(id, "new") }
+        everySuspend { api.setAccountNote(id, "") } returns initial
+        component.onSaveNote("")
+        assertThat(model.relationship).isEqualTo(initial)
+    }
+
+    @Test
+    fun pendingWriteBlocksDuplicateAndConflictingActions() = runTest {
+        val result = CompletableDeferred<Relationship>()
+        everySuspend { api.follow(id, null) } calls { result.await() }
+        setUp()
+        repeat(2) { component.onFollow() }
+        component.onSaveNote("ignored")
+        assertThat(model.relationshipBusy).isEqualTo(true)
+        assertThat(model.relationship).isEqualTo(initial)
+        result.complete(initial.copy(requested = true))
+        assertThat(model.relationshipBusy).isEqualTo(false)
+        assertThat(model.relationship).isEqualTo(initial.copy(requested = true))
+        verifySuspend(exactly(1)) { api.follow(id, null) }
+        verifySuspend(exactly(0)) { api.setAccountNote(any(), any()) }
+    }
+
+    @Test
+    fun missingRelationshipCannotExposeAnotherAccountsNoteOrEnableWrites() = runTest {
+        val other = Relationship("other", note = "private")
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(other)
+        setUp()
+        assertThat(model.relationship).isNull()
+        assertThat(model.relationshipFailed).isEqualTo(true)
+        assertThat(model.account).isEqualTo(account)
+        component.onFollow()
+        verifySuspend(exactly(0)) { api.follow(any(), any()) }
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial)
+        component.onRetry()
+        assertThat(model.relationshipFailed).isEqualTo(false)
+        assertThat(model.relationship).isEqualTo(initial)
+        verifySuspend(exactly(1)) { api.getFamiliarFollowers(id) }
+    }
+
+    @Test
+    fun retryFamiliarFollowersPreservesSavedNoteAndDoesNotReloadRelationship() = runTest {
+        val familiar = account.copy(id = "84")
+        val updated = initial.copy(note = "new")
+        everySuspend { api.getFamiliarFollowers(id) } throws failure
+        everySuspend { api.setAccountNote(id, "new") } returns updated
+        setUp()
+        assertThat(model.familiarFailed).isEqualTo(true)
+        component.onSaveNote("new")
+        everySuspend { api.getFamiliarFollowers(id) } returns listOf(account, familiar, familiar, account.copy(id = ""))
+        component.onRetry()
+        assertThat(model.familiarFailed).isEqualTo(false)
+        assertThat(model.familiarFollowers).isEqualTo(listOf(familiar))
+        assertThat(model.relationship).isEqualTo(updated)
+        verifySuspend(exactly(1)) { api.getRelationships(listOf(id)) }
+    }
+
+    @Test
+    fun failedRefreshKeepsVisibleDataButBlocksRetryAfterExternalChange() = runTest {
+        val familiar = account.copy(id = "84")
+        everySuspend { api.getFamiliarFollowers(id) } returns listOf(familiar)
+        everySuspend { api.follow(id, null) } throws failure
+        setUp()
+        component.onFollow()
+        assertThat(model.changeFailed).isEqualTo(true)
+        lifecycle.pause()
+        everySuspend { api.getRelationships(listOf(id)) } throws failure
+        everySuspend { api.getFamiliarFollowers(id) } throws failure
+        lifecycle.resume()
+        assertThat(model.relationshipFailed).isEqualTo(true)
+        assertThat(model.relationship).isEqualTo(initial)
+        assertThat(model.familiarFollowers).isEqualTo(listOf(familiar))
+        component.onRetryChange()
+        val following = initial.copy(following = true)
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(following)
+        everySuspend { api.getFamiliarFollowers(id) } returns emptyList()
+        component.onRetry()
+        component.onRetryChange()
+        assertThat(model.relationship).isEqualTo(following)
+        assertThat(model.familiarFollowers).isEmpty()
+        assertThat(model.changeFailed).isEqualTo(false)
+        verifySuspend(exactly(1)) { api.follow(id, null) }
+    }
+
+    @Test
+    fun followLanguagesNormalizeCodesAndAllowClearingTheFilter() {
+        assertThat(AccountProfileComponent.parseLanguages(" EN,ru, en ")).isEqualTo(listOf("en", "ru"))
+        assertThat(AccountProfileComponent.parseLanguages(" ")).isEqualTo(emptyList<String>())
+        assertThat(AccountProfileComponent.parseLanguages("en,eng")).isNull()
+        assertThat(AccountProfileComponent.parseLanguages("en,12")).isNull()
+    }
+}

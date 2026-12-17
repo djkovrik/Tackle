@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.root.integration
 
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.FeaturedTagsComponent
@@ -28,6 +29,13 @@ class FeaturedTagsComponentPreview(model: FeaturedTagsComponent.Model) : Feature
 }
 
 class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : AccountProfileComponent {
+    override fun onFollow() = Unit
+    override fun onUnfollow() = Unit
+    override fun onFollowOptions(options: FollowOptions) = Unit
+    override fun onRemoveFollower() = Unit
+    override fun onSaveNote(note: String) = Unit
+    override fun onFamiliarClick(id: String) = Unit
+    override fun onRetryChange() = Unit
     override fun onMovedClick() = Unit
     override fun onSectionClick(section: ProfileSection) = Unit
     override val model: Value<AccountProfileComponent.Model> = MutableValue(model)

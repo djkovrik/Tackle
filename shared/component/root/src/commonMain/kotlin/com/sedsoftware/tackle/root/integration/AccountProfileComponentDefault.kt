@@ -3,9 +3,11 @@ package com.sedsoftware.tackle.root.integration
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
-import com.arkivanov.essenty.lifecycle.doOnDestroy
+import com.arkivanov.essenty.lifecycle.subscribe
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.FollowOptions
+import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.AccountProfileComponent.Model
@@ -20,6 +22,8 @@ internal class AccountProfileComponentDefault(
     componentContext: ComponentContext,
     private val dispatchers: TackleDispatchers,
     private val address: String,
+    private val ownId: String,
+    private val relationships: RelationshipManager,
     private val openAccount: (String) -> Unit,
     private val openSection: (String, ProfileSection) -> Unit,
     private val load: suspend () -> Account,
@@ -30,8 +34,18 @@ internal class AccountProfileComponentDefault(
     private val state = MutableValue(Model(address = address))
     override val model: Value<Model> = state
 
+    private var retryChange: (() -> Unit)? = null
+
     init {
-        lifecycle.doOnDestroy { scope.cancel() }
+        var paused = false
+        lifecycle.subscribe(
+            onPause = { paused = true },
+            onResume = {
+                if (paused) loadSocial()
+                paused = false
+            },
+            onDestroy = { scope.cancel() },
+        )
         refresh()
     }
 
@@ -47,23 +61,124 @@ internal class AccountProfileComponentDefault(
     }
 
     override fun onRetry() {
-        if (state.value.failed) refresh()
+        if (state.value.failed) refresh() else loadSocial(onlyFailed = true)
+    }
+
+    override fun onFollow() {
+        val relation = state.value.relationship ?: return
+        if (!relation.following && !relation.requested) change { relationships.follow(it) }
+    }
+
+    override fun onUnfollow() {
+        val relation = state.value.relationship ?: return
+        if (relation.following || relation.requested) change { relationships.unfollow(it) }
+    }
+
+    override fun onFollowOptions(options: FollowOptions) {
+        val relation = state.value.relationship ?: return
+        if (relation.following && relation.options != options) change(edit = true) { relationships.follow(it, options) }
+    }
+
+    override fun onRemoveFollower() {
+        if (state.value.relationship?.followedBy == true) change { relationships.removeFollower(it) }
+    }
+
+    override fun onSaveNote(note: String) {
+        if (state.value.relationship?.note != note) change(edit = true) { relationships.saveNote(it, note) }
+    }
+
+    override fun onFamiliarClick(id: String) {
+        if (state.value.familiarFollowers.any { it.id == id }) openAccount(id)
+    }
+
+    override fun onRetryChange() {
+        retryChange?.invoke()
     }
 
     private fun refresh() {
         state.value = Model(address = address)
         scope.launch {
-            val result = withContext(dispatchers.io) {
-                runCatching {
-                    val account = load()
-                    Model(account, StringUtils.decodeHtml(account.note), loading = false)
-                }
+            val result = request {
+                val account = load()
+                Model(account, StringUtils.decodeHtml(account.note), loading = false)
             }
             state.value = result.getOrElse { error ->
-                if (error is CancellationException) throw error
                 onError(error)
                 Model(loading = false, failed = true, address = address)
             }
+            loadSocial()
         }
+    }
+
+    private fun loadSocial(onlyFailed: Boolean = false) {
+        val current = state.value
+        val id = current.account?.id ?: return
+        if (id.isBlank() || id == ownId || ownId.isBlank()) return
+        if (!current.relationshipBusy && (!onlyFailed || current.relationshipFailed)) loadRelationship(id)
+        if (!current.familiarBusy && (!onlyFailed || current.familiarFailed)) loadFamiliar(id)
+    }
+
+    private fun loadRelationship(id: String) {
+        state.value = state.value.copy(relationshipBusy = true, relationshipFailed = false)
+        scope.launch {
+            val result = request { relationships.load(id) }
+            val current = state.value
+            val before = current.relationship
+            val relation = result.getOrNull() ?: before
+            val account = current.account
+            if (before != relation) retryChange = null
+            state.value = current.copy(
+                account = if (account != null && before != null && relation != null) {
+                    relationships.updateCounts(account, before, relation)
+                } else account,
+                relationship = relation,
+                relationshipBusy = false,
+                relationshipFailed = result.isFailure,
+                changeFailed = retryChange != null,
+                editFailed = current.editFailed && retryChange != null,
+            )
+            result.exceptionOrNull()?.let(onError)
+        }
+    }
+
+    private fun loadFamiliar(id: String) {
+        state.value = state.value.copy(familiarBusy = true, familiarFailed = false)
+        scope.launch {
+            val result = request { relationships.familiar(id) }
+            state.value = state.value.copy(
+                familiarFollowers = result.getOrNull() ?: state.value.familiarFollowers,
+                familiarBusy = false,
+                familiarFailed = result.isFailure,
+            )
+            result.exceptionOrNull()?.let(onError)
+        }
+    }
+
+    private fun change(edit: Boolean = false, operation: suspend (String) -> Relationship) {
+        val current = state.value
+        val account = current.account ?: return
+        val before = current.relationship ?: return
+        if (current.relationshipBusy || current.relationshipFailed) return
+        retryChange = null
+        state.value = current.copy(relationshipBusy = true, changeFailed = false, editFailed = false)
+        scope.launch {
+            val result = request { operation(account.id).also { require(it.id == account.id) } }
+            val after = result.getOrElse {
+                retryChange = { change(edit, operation) }
+                state.value = state.value.copy(relationshipBusy = false, changeFailed = true, editFailed = edit)
+                onError(it)
+                return@launch
+            }
+            state.value = state.value.copy(
+                account = relationships.updateCounts(account, before, after),
+                relationship = after,
+                relationshipBusy = false,
+                successCount = current.successCount + 1,
+            )
+        }
+    }
+
+    private suspend fun <T> request(block: suspend () -> T): Result<T> = withContext(dispatchers.io) {
+        runCatching { block() }.onFailure { if (it is CancellationException) throw it }
     }
 }

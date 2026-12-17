@@ -5,7 +5,9 @@ import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
 import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
+import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.PollOption
+import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.root.AccountProfileComponent
@@ -22,7 +24,7 @@ private fun reader(name: String, handle: String) = StatusPreviewStubs.status.acc
     avatarStatic = "",
 )
 
-private val readers = listOf(
+internal val readers = listOf(
     reader("Alex Rivera", "alex@cycling.social"),
     reader("Jo", "jo"),
     reader("Riverside community cycling collective", "riverside@community.example.org"),
@@ -55,6 +57,53 @@ private fun PreviewAccountProfile() = ScreenPreview {
         account = readers.first(),
         bio = "Exploring the city by bike. I share traffic-free routes and weekend rides along the river.",
         loading = false,
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileRequestSent() = ScreenPreview {
+    val account = readers.first().copy(locked = true)
+    val model = AccountProfileComponent.Model(
+        account = account,
+        loading = false,
+        relationship = Relationship(account.id, requested = true),
+        familiarFollowers = readers.drop(1),
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileFollowSettings() = ScreenPreview {
+    val account = readers.first()
+    val model = AccountProfileComponent.Model(
+        account = account,
+        loading = false,
+        relationship = Relationship(
+            id = account.id,
+            following = true,
+            followedBy = true,
+            options = FollowOptions(reblogs = false, notify = true, languages = listOf("en", "fr")),
+            note = "Met at the Sunday ride",
+        ),
+        changeFailed = true,
+        editFailed = true,
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileFollowError() = ScreenPreview {
+    val account = readers.first()
+    val model = AccountProfileComponent.Model(
+        account = account,
+        loading = false,
+        relationship = Relationship(account.id),
+        changeFailed = true,
+        familiarFailed = true,
     )
     AccountProfileContent(AccountProfileComponentPreview(model))
 }

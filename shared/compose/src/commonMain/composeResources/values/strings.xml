@@ -310,4 +310,35 @@
     <string name="profile_load_failed">Couldn’t load your profile.</string>
     <string name="profile_refresh">Changes saved. Couldn’t reload your profile.</string>
     <string name="profile_saved">Changes saved</string>
+
+    <string name="requests_title">Follow requests</string>
+    <string name="requests_incoming">Incoming</string>
+    <string name="requests_accept">Accept</string>
+    <string name="requests_reject">Reject</string>
+    <string name="requests_accepted">Accepted</string>
+    <string name="requests_rejected">Rejected</string>
+    <string name="requests_inactive">No longer pending</string>
+    <string name="requests_check">Check incoming requests</string>
+    <string name="requests_empty">No pending follow requests</string>
+    <string name="requests_notifications_empty">No follow request notifications</string>
+    <string name="requests_error">Couldn’t load follow requests</string>
+    <string name="social_follow">Follow</string>
+    <string name="social_request">Request to follow</string>
+    <string name="social_pending">Request sent</string>
+    <string name="social_cancel_request">Cancel request</string>
+    <string name="social_following">You follow this account</string>
+    <string name="social_followed_by">Follows you</string>
+    <string name="social_unfollow">Unfollow</string>
+    <string name="social_remove">Remove follower</string>
+    <string name="social_details">Private note and settings</string>
+    <string name="social_note">Private note</string>
+    <string name="social_save_note">Save note</string>
+    <string name="social_reblogs">Show boosts</string>
+    <string name="social_notify">Notify me about new posts</string>
+    <string name="social_languages">Post languages</string>
+    <string name="social_language_hint">Enter two-letter codes (en, ru). Leave blank for all languages.</string>
+    <string name="social_save_options">Save follow settings</string>
+    <string name="social_familiar">Followed by people you follow</string>
+    <string name="social_familiar_error">Couldn’t load familiar followers</string>
+    <string name="social_load_error">Couldn’t load follow details</string>
 </resources>
