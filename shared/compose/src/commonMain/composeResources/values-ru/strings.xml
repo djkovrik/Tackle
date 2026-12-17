@@ -120,6 +120,13 @@
     <string name="editor_attachment_image">Изображение</string>
     <string name="editor_attachment_video">Видео</string>
     <string name="editor_attachment_unknown">Файл</string>
+    <string name="status_content_downloading">Скачивание…</string>
+    <string name="status_open_file">Открыть файл %1$d</string>
+    <string name="status_file_unavailable">Файл %1$d недоступен</string>
+    <string name="status_play_video">Воспроизвести видео</string>
+    <string name="status_open_image">Открыть изображение</string>
+    <string name="editor_attachment_load_failed">Не удалось загрузить сведения о вложении.</string>
+    <string name="editor_attachment_reset_focus">Вернуть фокус в центр</string>
     <string name="editor_attachment_failed">Ошибка отправки</string>
     <string name="editor_attachment_processing">Обработка</string>
     <string name="editor_attachment_alternate_text">Альтернативный текст</string>

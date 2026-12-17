@@ -16,9 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +24,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -45,36 +42,27 @@ internal fun AttachedImageFocusSelector(
     focus: Pair<Float, Float>,
     imageParams: AttachmentParams,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onFocusChange: (Float, Float) -> Unit = { _, _ -> },
 ) {
     val indicatorSize: Dp = 48.dp
 
+    val ratio = imageParams.ratio.takeIf { it.isFinite() && it > 0f } ?: 1f
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(
-                ratio = imageParams.ratio
-            )
+            .aspectRatio(ratio)
     ) {
-        val parentWidth: Int = remember { constraints.maxWidth }
-        val parentHeight: Int = remember { constraints.maxHeight }
-        val middlePointX: Float = remember { parentWidth / 2f }
-        val middlePointY: Float = remember { parentHeight / 2f }
-
-        val indicatorWidthPx: Float = with(LocalDensity.current) { indicatorSize.toPx() }
-        var offsetX: Float by remember { mutableFloatStateOf(0f) }
-        var offsetY: Float by remember { mutableFloatStateOf(0f) }
-
-        val initialOffset = focus.focusToOffset(middlePointX, middlePointY)
-        offsetX = initialOffset.first
-        offsetY = initialOffset.second
+        val middlePointX = (constraints.maxWidth / 2f).coerceAtLeast(1f)
+        val middlePointY = (constraints.maxHeight / 2f).coerceAtLeast(1f)
+        val focusOffset by rememberUpdatedState(focus.focusToOffset(middlePointX, middlePointY))
 
         TackleImage(
             imageUrl = url,
             imageParams = TackleImageParams(
                 blurhash = imageParams.blurhash,
-                ratio = imageParams.ratio,
+                ratio = ratio,
             ),
             contentDescription = null,
             modifier = Modifier
@@ -85,21 +73,20 @@ internal fun AttachedImageFocusSelector(
         FocusPointerIndicator(
             size = indicatorSize,
             modifier = Modifier
-                .offset { IntOffset(x = offsetX.roundToInt(), y = offsetY.roundToInt()) }
-                .pointerInput(Unit) {
-                    detectDragGestures { change: PointerInputChange, dragAmount: Offset ->
+                .offset { IntOffset(x = focusOffset.first.roundToInt(), y = focusOffset.second.roundToInt()) }
+                .pointerInput(enabled, middlePointX, middlePointY) {
+                    if (!enabled) return@pointerInput
+                    var offsetX = 0f
+                    var offsetY = 0f
+                    detectDragGestures(
+                        onDragStart = {
+                            offsetX = focusOffset.first
+                            offsetY = focusOffset.second
+                        }
+                    ) { change: PointerInputChange, dragAmount: Offset ->
                         change.consume()
-
-                        offsetX = (offsetX + dragAmount.x).coerceIn(
-                            minimumValue = -middlePointX + indicatorWidthPx,
-                            maximumValue = middlePointX - indicatorWidthPx,
-                        )
-
-                        offsetY = (offsetY + dragAmount.y).coerceIn(
-                            minimumValue = -middlePointY + indicatorWidthPx,
-                            maximumValue = middlePointY - indicatorWidthPx,
-                        )
-
+                        offsetX = (offsetX + dragAmount.x).coerceIn(-middlePointX, middlePointX)
+                        offsetY = (offsetY + dragAmount.y).coerceIn(-middlePointY, middlePointY)
                         val newFocus = (offsetX to offsetY).offsetToFocus(middlePointX, middlePointY)
                         onFocusChange.invoke(newFocus.first, newFocus.second)
                     }

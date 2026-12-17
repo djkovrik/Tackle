@@ -77,6 +77,10 @@ class EditorAttachmentDetailsComponentDefault(
         store.accept(EditorAttachmentDetailsStore.Intent.SendAttachmentUpdate)
     }
 
+    override fun onRetryClick() {
+        store.accept(EditorAttachmentDetailsStore.Intent.RetryLoad)
+    }
+
     override fun onBackButtonClick() {
         onDismiss.invoke()
     }

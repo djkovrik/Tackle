@@ -54,9 +54,9 @@ interface UnauthorizedApi {
      * Direct file download by given url
      *
      * @param url Target file url
-     * @param onDone Download completion callback
+     * @param write Consumes the response chunks once and closes the destination before returning.
      *
      * @return Download progress flow
      */
-    suspend fun downloadFile(url: String, onDone: suspend (ByteArray) -> Unit): Flow<Float>
+    suspend fun downloadFile(url: String, write: suspend (Flow<ByteArray>) -> Unit): Flow<Float>
 }

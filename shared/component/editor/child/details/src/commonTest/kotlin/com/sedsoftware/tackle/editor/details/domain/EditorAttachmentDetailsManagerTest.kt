@@ -9,6 +9,7 @@ import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
@@ -26,11 +27,12 @@ class EditorAttachmentDetailsManagerTest {
         // given
         val id = "id"
         val description = "description"
-        val focus = 1f to 1f
+        val focus = -0.42f to 0.69f
         // when
         val result = manager.updateFile(id, description, focus)
         // then
         assertThat(result.isSuccess).isTrue()
+        verifySuspend { api.updateFile(id, description, "-0.42,0.69") }
     }
 
     @Test

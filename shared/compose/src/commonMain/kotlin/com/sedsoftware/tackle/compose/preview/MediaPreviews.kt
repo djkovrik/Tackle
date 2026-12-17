@@ -12,8 +12,11 @@ import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTr
 import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextContent
 import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
 import com.sedsoftware.tackle.compose.ui.media.VideoViewerContent
+import com.sedsoftware.tackle.compose.ui.status.StatusContent
+import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentPreview
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -69,4 +72,49 @@ private fun PreviewVideoViewer() = MediaPreview {
 @Composable
 private fun PreviewAlternateTextSheet() = SheetPreview {
     AlternateTextContent(text = DESCRIPTION)
+}
+
+@Composable
+private fun StatusMediaPreview(vararg files: MediaAttachment) = MediaPreview {
+    val status = StatusPreviewStubs.status
+    StatusContent(
+        StatusComponentPreview(
+            status.copy(
+                account = status.account.copy(avatar = "", avatarStatic = ""),
+                mediaAttachments = files.toList(),
+            )
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewStatusUnknownFiles() = StatusMediaPreview(
+    attachment(MediaAttachmentType.UNKNOWN, "https://example.org/field-notes.pdf"),
+    attachment(MediaAttachmentType.UNKNOWN, "").copy(id = "second", remoteUrl = "https://example.org/map"),
+    attachment(MediaAttachmentType.UNKNOWN, "").copy(id = "third"),
+)
+
+@Preview
+@Composable
+private fun PreviewStatusVideoWithoutPreview() = StatusMediaPreview(
+    attachment(MediaAttachmentType.VIDEO, "https://example.org/landscape.mp4")
+)
+
+@Preview
+@Composable
+private fun PreviewStatusImageWithoutPreview() = StatusMediaPreview(
+    attachment(MediaAttachmentType.IMAGE, "https://example.org/landscape.webp")
+)
+
+@Preview
+@Composable
+private fun PreviewImageDownloadUnknownSize() = MediaPreview {
+    ImageViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.IMAGE, "landscape"), progress = 0f, downloading = true))
+}
+
+@Preview
+@Composable
+private fun PreviewVideoDownloadUnknownSize() = MediaPreview {
+    VideoViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "view.mp4"), progress = 0f, downloading = true))
 }

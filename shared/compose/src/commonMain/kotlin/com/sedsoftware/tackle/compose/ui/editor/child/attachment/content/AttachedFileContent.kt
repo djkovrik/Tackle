@@ -28,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,7 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.extension.getTypeTitle
 import com.sedsoftware.tackle.compose.extension.hasError
-import com.sedsoftware.tackle.compose.extension.hasProcessingVideo
+import com.sedsoftware.tackle.compose.extension.isProcessing
 import com.sedsoftware.tackle.compose.extension.hasVideoThumbnail
 import com.sedsoftware.tackle.compose.model.AttachedFilePreviewType
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
@@ -58,6 +57,8 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.common_delete
+import tackle.shared.compose.generated.resources.status_menu_edit
 import tackle.shared.compose.generated.resources.editor_attachment_failed
 import tackle.shared.compose.generated.resources.editor_delete
 import tackle.shared.compose.generated.resources.editor_done
@@ -68,6 +69,7 @@ import tackle.shared.compose.generated.resources.preview_sample
 internal fun AttachedFileContent(
     attachment: AttachedFile,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     onRetry: () -> Unit = {},
@@ -76,21 +78,14 @@ internal fun AttachedFileContent(
     previewImage: @Composable (() -> Unit)? = null,
 ) {
     var imageData: ByteArray by remember { mutableStateOf(ByteArray(0)) }
-    var progress: Float by remember { mutableFloatStateOf(0.0f) }
-    var showProcessingLabel: Boolean by remember { mutableStateOf(false) }
 
     val animatedProgress: Float by animateFloatAsState(
-        targetValue = progress,
+        targetValue = attachment.uploadProgress,
         animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
     )
 
     val animatedProgressAlpha: Float by animateFloatAsState(
         targetValue = if (attachment.status == AttachedFile.Status.LOADED) 0.5f else 1f,
-        animationSpec = tween(easing = LinearEasing)
-    )
-
-    val animatedProcessingLabelAlpha: Float by animateFloatAsState(
-        targetValue = if (showProcessingLabel) 0.75f else 0f,
         animationSpec = tween(easing = LinearEasing)
     )
 
@@ -109,8 +104,6 @@ internal fun AttachedFileContent(
             durationMillis = LOADED_ICON_ANIM_DURATION,
         )
     )
-
-    progress = attachment.uploadProgress
 
     LaunchedEffect(attachment.id) {
         if (attachment.file.isImage) {
@@ -175,7 +168,7 @@ internal fun AttachedFileContent(
             }
 
             // Upload failed indicator
-            if (attachment.hasError) {
+            if (enabled && attachment.hasError) {
                 AttachedFileUploadFailed(
                     onClick = onRetry,
                     indicatorSize = 48.dp,
@@ -185,15 +178,13 @@ internal fun AttachedFileContent(
                 )
             }
 
-            // Attachment is being processed
-            AttachedFileProcessing(
-                modifier = Modifier
-                    .padding(all = 16.dp)
-                    .align(alignment = Alignment.BottomEnd)
-                    .alpha(alpha = animatedProcessingLabelAlpha)
-            )
-
-            showProcessingLabel = attachment.hasProcessingVideo
+            if (attachment.isProcessing) {
+                AttachedFileProcessing(
+                    modifier = Modifier
+                        .padding(all = 16.dp)
+                        .align(alignment = Alignment.BottomEnd)
+                )
+            }
         }
 
         Column(
@@ -270,32 +261,47 @@ internal fun AttachedFileContent(
 
                 Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
 
-                IconButton(onClick = onEdit) {
-                    Icon(
-                        painterResource(resource = Res.drawable.editor_edit),
-                        contentDescription = null,
-                        tint = contentColor.copy(
-                            alpha = 0.75f
-                        ),
-                        modifier = Modifier
-                            .alpha(alpha = animatedEditIconState)
-                            .scale(scale = animatedEditIconState)
-                            .size(size = 24.dp),
-                    )
-                }
-
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        painterResource(resource = Res.drawable.editor_delete),
-                        contentDescription = null,
-                        tint = contentColor.copy(
-                            alpha = 0.75f
-                        ),
-                        modifier = Modifier
-                            .size(size = 24.dp),
-                    )
-                }
+                AttachmentActions(
+                    loaded = attachment.status == AttachedFile.Status.LOADED,
+                    enabled = enabled,
+                    contentColor = contentColor,
+                    editScale = animatedEditIconState,
+                    onEdit = onEdit,
+                    onDelete = onDelete,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun AttachmentActions(
+    loaded: Boolean,
+    enabled: Boolean,
+    contentColor: Color,
+    editScale: Float,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val tint = contentColor.copy(alpha = if (enabled) 0.75f else 0.38f)
+    Row {
+        if (loaded) {
+            IconButton(enabled = enabled, onClick = onEdit) {
+                Icon(
+                    painterResource(resource = Res.drawable.editor_edit),
+                    contentDescription = stringResource(Res.string.status_menu_edit),
+                    tint = tint,
+                    modifier = Modifier.alpha(editScale).scale(editScale).size(24.dp),
+                )
+            }
+        }
+        IconButton(enabled = enabled, onClick = onDelete) {
+            Icon(
+                painterResource(resource = Res.drawable.editor_delete),
+                contentDescription = stringResource(Res.string.common_delete),
+                tint = tint,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }

@@ -8,7 +8,6 @@ import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MediaAttachment
-import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.editor.attachments.domain.EditorAttachmentsManager
 import com.sedsoftware.tackle.editor.attachments.extension.delete
 import com.sedsoftware.tackle.editor.attachments.extension.getById
@@ -23,8 +22,11 @@ import com.sedsoftware.tackle.editor.attachments.store.EditorAttachmentsStore.In
 import com.sedsoftware.tackle.editor.attachments.store.EditorAttachmentsStore.Label
 import com.sedsoftware.tackle.editor.attachments.store.EditorAttachmentsStore.State
 import com.sedsoftware.tackle.utils.extension.isImage
-import com.sedsoftware.tackle.utils.extension.unwrap
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
@@ -49,6 +51,11 @@ internal class EditorAttachmentsStoreProvider(
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 val uploadJobs = mutableMapOf<String, Job>()
+                var submissionActive = false
+
+                onIntent<Intent.SetSubmissionActive> {
+                    submissionActive = it.active
+                }
 
                 onAction<Action.ObserveUploadProgress> {
                     launch {
@@ -59,44 +66,44 @@ internal class EditorAttachmentsStoreProvider(
                     }
                 }
 
-                onAction<Action.PrepareAttachment> {
-                    val config = state().config
-
-                    launch {
-                        unwrap(
-                            result = withContext(ioContext) { manager.prepare(it.file, config) },
-                            onSuccess = { attachment: AttachedFile ->
-                                dispatch(Msg.AttachmentPrepared(attachment))
-                                forward(Action.UploadAttachment(attachment))
-                            },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
-                            },
-                        )
-                    }
-                }
-
                 onAction<Action.UploadAttachment> {
-                    val target = it.attachment
-                    dispatch(Msg.AttachmentStatusChanged(target.id, AttachedFile.Status.LOADING))
-
-                    uploadJobs[target.id] = launch {
-                        unwrap(
-                            result = withContext(ioContext) { manager.upload(target) },
-                            onSuccess = { mediaAttachment: MediaAttachment ->
-                                dispatch(Msg.AttachmentStatusChanged(target.id, AttachedFile.Status.LOADED))
-                                dispatch(Msg.AttachmentLoaded(target.id, mediaAttachment))
-                                publish(Label.LoadedAttachmentsCountUpdated(state().selectedFiles.size))
-                            },
-                            onError = { throwable: Throwable ->
+                    val target = state().selectedFiles.getById(it.id) ?: return@onAction
+                    if (target.status != AttachedFile.Status.PENDING && target.status != AttachedFile.Status.ERROR) return@onAction
+                    val config = state().config
+                    val executor = this
+                    val job = launch(start = CoroutineStart.LAZY) {
+                        var serverId: String? = null
+                        try {
+                            val result = withContext(ioContext) {
+                                manager.upload(target, onAccepted = { id -> serverId = id })
+                            }
+                            ensureActive()
+                            val media = result.getOrElse { throwable ->
+                                uploadJobs.remove(target.id)
                                 dispatch(Msg.AttachmentStatusChanged(target.id, AttachedFile.Status.ERROR))
                                 publish(Label.ErrorCaught(throwable))
+                                return@launch
                             }
-                        )
+                            serverId = media.id
+                            dispatch(Msg.AttachmentLoaded(target.id, media))
+                            publish(Label.LoadedAttachmentsCountUpdated(state().loadedCount))
+                            // The draft owns this upload until publication, removal or store disposal.
+                            awaitCancellation()
+                        } finally {
+                            val id = serverId
+                            if (id != null && !submissionActive) {
+                                val deleted = withContext(ioContext + NonCancellable) { manager.deleteUnused(id, config) }
+                                deleted.onFailure { error -> executor.launch { publish(Label.ErrorCaught(error)) } }
+                            }
+                        }
                     }
+                    uploadJobs[target.id] = job
+                    dispatch(Msg.AttachmentStatusChanged(target.id, AttachedFile.Status.LOADING))
+                    job.start()
                 }
 
                 onIntent<Intent.OnFilesSelected> {
+                    if (submissionActive) return@onIntent
                     val currentSelectionSize = state().selectedFiles.size
                     var limit = state().config.statuses.maxMediaAttachments
                     var newSelectionSize = it.files.size
@@ -133,39 +140,31 @@ internal class EditorAttachmentsStoreProvider(
                         newSelectionSize = limit - currentSelectionSize
                     }
 
-                    it.files.take(newSelectionSize).forEach { file ->
-                        forward(Action.PrepareAttachment(file))
+                    val config = state().config
+                    val prepared = it.files.take(newSelectionSize).mapNotNull { file ->
+                        manager.prepare(file, config)
+                            .onFailure { error -> publish(Label.ErrorCaught(error)) }
+                            .getOrNull()
                     }
-
-                    publish(Label.PendingAttachmentsCountUpdated(newSelectionSize))
+                    prepared.forEach { file -> dispatch(Msg.AttachmentPrepared(file)) }
+                    publish(Label.PendingAttachmentsCountUpdated(state().selectedFiles.size))
+                    prepared.forEach { file -> forward(Action.UploadAttachment(file.id)) }
                 }
 
                 onIntent<Intent.OnFileDeleted> {
-                    val currentAttachmentsCount = state().selectedFiles.size
-                    publish(Label.PendingAttachmentsCountUpdated(currentAttachmentsCount - 1))
-                    publish(Label.LoadedAttachmentsCountUpdated(currentAttachmentsCount - 1))
+                    if (submissionActive) return@onIntent
+                    if (state().selectedFiles.getById(it.id) == null) return@onIntent
+                    uploadJobs.remove(it.id)?.cancel()
                     dispatch(Msg.FileDeleted(it.id))
-                    uploadJobs[it.id]?.cancel()
+                    publish(Label.PendingAttachmentsCountUpdated(state().selectedFiles.size))
+                    publish(Label.LoadedAttachmentsCountUpdated(state().loadedCount))
                 }
 
                 onIntent<Intent.OnFileRetryClicked> {
-                    state().selectedFiles.getById(id = it.id)?.let { target ->
-                        dispatch(Msg.AttachmentStatusChanged(target.id, AttachedFile.Status.LOADING))
-
-                        uploadJobs[target.id] = launch {
-                            unwrap(
-                                result = withContext(ioContext) { manager.upload(target) },
-                                onSuccess = { mediaAttachment: MediaAttachment ->
-                                    dispatch(Msg.AttachmentStatusChanged(target.id, AttachedFile.Status.LOADED))
-                                    dispatch(Msg.AttachmentLoaded(target.id, mediaAttachment))
-                                    publish(Label.LoadedAttachmentsCountUpdated(state().selectedFiles.size))
-                                },
-                                onError = { throwable: Throwable ->
-                                    dispatch(Msg.AttachmentStatusChanged(target.id, AttachedFile.Status.ERROR))
-                                    publish(Label.ErrorCaught(throwable))
-                                }
-                            )
-                        }
+                    if (submissionActive) return@onIntent
+                    val target = state().selectedFiles.getById(it.id) ?: return@onIntent
+                    if (target.status == AttachedFile.Status.ERROR) {
+                        forward(Action.UploadAttachment(target.id))
                     }
                 }
 
@@ -204,6 +203,7 @@ internal class EditorAttachmentsStoreProvider(
 
                     is Msg.AttachmentLoaded -> copy(
                         selectedFiles = selectedFiles.updateServerCopy(msg.id, msg.serverAttachment)
+                            .updateStatus(msg.id, AttachedFile.Status.LOADED)
                     )
 
                     is Msg.AttachmentsAtLimit -> copy(
@@ -213,10 +213,12 @@ internal class EditorAttachmentsStoreProvider(
             }
         ) {}
 
+    private val State.loadedCount: Int
+        get() = selectedFiles.count { it.status == AttachedFile.Status.LOADED }
+
     private sealed interface Action {
         data object ObserveUploadProgress : Action
-        data class PrepareAttachment(val file: PlatformFileWrapper) : Action
-        data class UploadAttachment(val attachment: AttachedFile) : Action
+        data class UploadAttachment(val id: String) : Action
     }
 
     private sealed interface Msg {

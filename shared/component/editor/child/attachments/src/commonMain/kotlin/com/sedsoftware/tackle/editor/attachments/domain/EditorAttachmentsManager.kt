@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.editor.attachments.model.UploadProgress
 import com.sedsoftware.tackle.utils.extension.isImage
 import com.sedsoftware.tackle.utils.extension.isVideo
 import com.sedsoftware.tackle.utils.generateUUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -55,20 +56,33 @@ internal class EditorAttachmentsManager(
 
     suspend fun upload(
         attachment: AttachedFile,
+        onAccepted: (String) -> Unit = {},
         onUpload: (Float) -> Unit = { updateProgress(attachment.id, it) },
     ): Result<MediaAttachment> = runCatching {
-        val response: MediaAttachment = api.sendFile(
+        updateProgress(attachment.id, 0f)
+        api.sendFile(
             file = attachment.file,
             onUpload = onUpload,
             thumbnail = null,
             description = null,
             focus = null,
+            onAccepted = onAccepted,
         )
+    }.onFailure {
+        if (it is CancellationException) throw it
+    }
 
-        return@runCatching response
+    suspend fun deleteUnused(id: String, config: Instance.Config): Result<Unit> = runCatching {
+        if ((config.mastodonApiVersion ?: 0) >= DELETE_MEDIA_API_VERSION) {
+            api.deleteFile(id)
+        }
     }
 
     private fun updateProgress(id: String, progress: Float) {
         uploadProgress.value = UploadProgress(id, progress)
+    }
+
+    private companion object {
+        const val DELETE_MEDIA_API_VERSION = 4
     }
 }

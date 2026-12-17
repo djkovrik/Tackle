@@ -159,6 +159,7 @@ class EditorComponentDefault(
                     }
 
                     is Label.ErrorCaught -> {
+                        if (!store.state.sendingActive) attachments.setSubmissionActive(false)
                         editorOutput(ComponentOutput.Common.ErrorCaught(label.throwable))
                     }
                 }
@@ -169,6 +170,7 @@ class EditorComponentDefault(
             scope.cancel()
         }
 
+        attachments.setSubmissionActive(store.state.sendingActive)
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
     }
 
@@ -235,6 +237,9 @@ class EditorComponentDefault(
     }
 
     override fun onSendButtonClick() {
+        if (store.state.sendingActive || store.state.statusText.length > store.state.statusCharactersLimit) return
+        if (!attachmentsReady() || attachmentDetailsDialog.value.child != null) return
+
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
             reply?.let { inReplyToId(it.statusId) }
             applyStatus(this)
@@ -247,6 +252,8 @@ class EditorComponentDefault(
         }
             .build()
 
+        // Once submitted, these IDs may already be in use even if the editor closes before the response.
+        attachments.setSubmissionActive(true)
         store.accept(EditorStore.Intent.SendStatus(bundle))
     }
 
@@ -316,29 +323,32 @@ class EditorComponentDefault(
     }
 
     private fun onAttachmentDetailsRequested(attachment: MediaAttachment) {
+        if (store.state.sendingActive) return
+        val meta = attachment.meta
+        val preview = attachment.previewUrl.takeIf { it.isNotBlank() }
+        val info = meta?.small?.takeIf { preview != null } ?: meta?.original
+        val width = info?.width ?: meta?.width ?: 0
+        val height = info?.height ?: meta?.height ?: 0
+        val ratio = (info?.aspect ?: meta?.aspect)?.takeIf { it.isFinite() && it > 0f }
+            ?: if (width > 0 && height > 0) width.toFloat() / height else 1f
         val config = AttachmentDetailsConfig(
             attachmentType = attachment.type,
-            attachmentUrl = attachment.previewUrl,
+            attachmentUrl = preview ?: attachment.url.takeIf { attachment.type == MediaAttachmentType.IMAGE }.orEmpty(),
             attachmentId = attachment.id,
-            attachmentImageParams = attachment.meta?.small?.let {
-                AttachmentParams(
-                    width = it.width,
-                    height = it.height,
-                    ratio = it.aspect,
-                    blurhash = attachment.blurhash
-                )
-            } ?: AttachmentParams.empty(),
+            attachmentImageParams = AttachmentParams(width, height, ratio, attachment.blurhash),
         )
 
         attachmentDetailsNavigation.activate(config)
     }
 
-    private fun updateSendingAvailability(
-        hasAttachments: Boolean = attachmentsModel.attachments.any { !it.serverCopy?.id.isNullOrEmpty() },
-    ) {
+    private fun attachmentsReady(): Boolean =
+        attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }
+
+    private fun updateSendingAvailability() {
         val state = store.state
+        val hasContent = state.statusText.isNotEmpty() || attachmentsModel.attachments.isNotEmpty()
         header.changeSendingAvailability(
-            available = state.statusText.length <= state.statusCharactersLimit && (state.statusText.isNotEmpty() || hasAttachments),
+            available = state.statusText.length <= state.statusCharactersLimit && hasContent && attachmentsReady(),
         )
     }
 
@@ -346,10 +356,11 @@ class EditorComponentDefault(
         when (output) {
             is ComponentOutput.StatusEditor.PendingAttachmentsCountUpdated -> {
                 poll.changeComponentAvailability(available = output.count == 0)
+                updateSendingAvailability()
             }
 
             is ComponentOutput.StatusEditor.LoadedAttachmentsCountUpdated -> {
-                updateSendingAvailability(hasAttachments = output.count != 0)
+                updateSendingAvailability()
             }
 
             is ComponentOutput.StatusEditor.EmojiSelected -> {

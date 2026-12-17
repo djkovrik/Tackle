@@ -16,6 +16,8 @@ import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -121,6 +123,29 @@ class ViewMediaStoreTest : StoreTest<ViewMediaStore.Intent, ViewMediaStore.State
         assertThat(store.state.downloadInProgress[1]).isFalse()
         assertThat(store.state.downloadInProgress.count { it }).isEqualTo(0)
         assertThat(store.state.downloadCompleted.count { it }).isEqualTo(2)
+    }
+
+    @Test
+    fun unknownSizeDownloadShouldIgnoreDuplicateClicksAndRetryAfterFailure() = runTest {
+        val click = ViewMediaStore.Intent.OnDownloadClicked(PlatformFile("test"))
+        val updates = MutableStateFlow(0f)
+        everySuspend { api.downloadFile("url1", any()) } returns flow {
+            updates.collect { if (it < 0f) error("Write failed") else emit(it) }
+        }
+        store.init()
+        store.accept(click)
+        store.accept(click)
+        assertThat(store.state.downloadInProgress.first()).isTrue()
+        assertThat(store.state.downloadProgress.first()).isEqualTo(0f)
+        updates.value = -1f
+        assertThat(store.state.downloadInProgress.first()).isFalse()
+        assertThat(labels.size).isEqualTo(1)
+        updates.value = 0f
+        store.accept(click)
+        updates.value = 1f
+        assertThat(store.state.downloadCompleted.first()).isTrue()
+        assertThat(store.state.downloadInProgress.first()).isFalse()
+        verifySuspend(exactly(2)) { api.downloadFile("url1", any()) }
     }
 
     @Test

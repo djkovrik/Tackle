@@ -12,13 +12,16 @@ class EditorAttachmentDetailsComponentPreview(
     focus: Pair<Float, Float> = 0f to 0f,
     updatingAvailable: Boolean = true,
     sending: Boolean = false,
+    loadFailed: Boolean = false,
+    type: MediaAttachmentType = MediaAttachmentType.IMAGE,
+    url: String = "landscape.webp",
 ) : EditorAttachmentDetailsComponent {
 
     override val model: Value<Model> =
         MutableValue(
             Model(
-                type = MediaAttachmentType.IMAGE,
-                url = "",
+                type = type,
+                url = url,
                 description = description,
                 params = AttachmentParams(
                     blurhash = "UJOoqX\$P*|oz}@%gELX9+sIW9vrr?GZhxYVs",
@@ -27,13 +30,15 @@ class EditorAttachmentDetailsComponentPreview(
                     ratio = 588f / 392f,
                 ),
                 focus = focus,
-                dataChanged = updatingAvailable,
+                dataChanged = updatingAvailable && !sending && !loadFailed,
                 loading = sending,
+                loadFailed = loadFailed,
             )
         )
 
     override fun onAttachmentDescriptionInput(text: String) = Unit
     override fun onAttachmentFocusInput(x: Float, y: Float) = Unit
     override fun onUpdateButtonClick() = Unit
+    override fun onRetryClick() = Unit
     override fun onBackButtonClick() = Unit
 }

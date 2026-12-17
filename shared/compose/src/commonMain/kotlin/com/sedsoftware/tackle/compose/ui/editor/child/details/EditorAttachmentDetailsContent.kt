@@ -16,8 +16,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -26,6 +28,7 @@ import com.sedsoftware.tackle.compose.TackleScreenTemplate
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.editor.child.details.content.AttachedImageFocusSelector
 import com.sedsoftware.tackle.compose.widget.TackleAppBarButton
+import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent
@@ -37,7 +40,10 @@ import tackle.shared.compose.generated.resources.editor_attachment_alternate_tex
 import tackle.shared.compose.generated.resources.editor_attachment_alternate_text_description
 import tackle.shared.compose.generated.resources.editor_attachment_focus
 import tackle.shared.compose.generated.resources.editor_back
-import tackle.shared.compose.generated.resources.editor_content_description_send
+import tackle.shared.compose.generated.resources.common_retry
+import tackle.shared.compose.generated.resources.edit_save
+import tackle.shared.compose.generated.resources.editor_attachment_load_failed
+import tackle.shared.compose.generated.resources.editor_attachment_reset_focus
 import tackle.shared.compose.generated.resources.editor_done
 
 @Composable
@@ -70,7 +76,7 @@ internal fun EditorAttachmentDetailsContent(
 
             TackleAppBarButton(
                 iconRes = Res.drawable.editor_done,
-                contentDescriptionRes = Res.string.editor_content_description_send,
+                contentDescriptionRes = Res.string.edit_save,
                 onClick = component::onUpdateButtonClick,
                 enabled = model.dataChanged,
             )
@@ -78,6 +84,22 @@ internal fun EditorAttachmentDetailsContent(
         modifier = modifier,
     ) {
         LazyColumn(modifier = Modifier.fillMaxSize()) {
+            if (model.loadFailed) {
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.editor_attachment_load_failed),
+                            modifier = Modifier.padding(bottom = 16.dp),
+                        )
+                        TackleButton(text = stringResource(Res.string.common_retry), onClick = component::onRetryClick)
+                    }
+                }
+                return@LazyColumn
+            }
+
             item {
                 Text(
                     text = stringResource(resource = Res.string.editor_attachment_alternate_text_description),
@@ -91,6 +113,7 @@ internal fun EditorAttachmentDetailsContent(
             item {
                 TackleTextField(
                     value = model.description,
+                    enabled = !model.loading,
                     onValueChange = component::onAttachmentDescriptionInput,
                     maxLines = 6,
                     textStyle = MaterialTheme.typography.bodyMedium,
@@ -107,7 +130,7 @@ internal fun EditorAttachmentDetailsContent(
             }
 
             item {
-                if (model.type == MediaAttachmentType.IMAGE || model.type == MediaAttachmentType.VIDEO) {
+                if (model.url.isNotBlank() && (model.type == MediaAttachmentType.IMAGE || model.type == MediaAttachmentType.VIDEO)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = stringResource(resource = Res.string.editor_attachment_focus),
@@ -121,9 +144,18 @@ internal fun EditorAttachmentDetailsContent(
                             url = model.url,
                             focus = model.focus,
                             imageParams = model.params,
+                            enabled = !model.loading,
                             onFocusChange = component::onAttachmentFocusInput,
                             modifier = Modifier.padding(all = 16.dp)
                         )
+
+                        TextButton(
+                            onClick = { component.onAttachmentFocusInput(0f, 0f) },
+                            enabled = !model.loading && model.focus != (0f to 0f),
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(stringResource(Res.string.editor_attachment_reset_focus))
+                        }
                     }
                 }
             }

@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,8 +32,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,13 +49,12 @@ import com.github.panpf.sketch.AsyncImageState
 import com.github.panpf.sketch.rememberAsyncImageState
 import com.github.panpf.sketch.request.LoadState
 import com.github.panpf.zoomimage.SketchZoomAsyncImage
-import com.sedsoftware.tackle.compose.model.TackleImageParams
+import com.sedsoftware.tackle.compose.extension.displayRatio
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
 import com.sedsoftware.tackle.compose.widget.TackleAppBarButton
 import com.sedsoftware.tackle.compose.widget.TackleImageProgress
-import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.utils.extension.orZero
 import io.github.vinceglb.filekit.FileKit
@@ -86,17 +82,12 @@ internal fun ImageViewerContent(
     val downloadInProgress = model.downloadInProgress[model.selectedIndex]
     val downloadCompleted = model.downloadCompleted[model.selectedIndex]
     val currentProgress = model.downloadProgress[model.selectedIndex]
-    var displayedAttachment: MediaAttachment by remember { mutableStateOf(model.attachments[model.selectedIndex]) }
-    val lazyListState: LazyListState = rememberLazyListState()
-    val visibleItemIndex: Int by lazyListState.visibleItemIndex()
+    val displayedAttachment = model.attachments[model.selectedIndex]
+    val lazyListState: LazyListState = rememberLazyListState(initialFirstVisibleItemIndex = model.selectedIndex)
 
-    LaunchedEffect(Unit) {
-        lazyListState.scrollToItem(model.selectedIndex)
-    }
-
-    LaunchedEffect(visibleItemIndex) {
-        if (visibleItemIndex != -1) {
-            displayedAttachment = model.attachments[visibleItemIndex]
+    LaunchedEffect(lazyListState.firstVisibleItemIndex, lazyListState.isScrollInProgress) {
+        if (!lazyListState.isScrollInProgress && model.selectedIndex != lazyListState.firstVisibleItemIndex) {
+            component.onSelectNewItem(lazyListState.firstVisibleItemIndex)
         }
     }
 
@@ -109,8 +100,7 @@ internal fun ImageViewerContent(
     val dialogSettings: FileKitDialogSettings =
         LocalFileKitDialogSettings.current ?: error("No dialog settings found")
 
-    val fullName = remember { displayedAttachment.url.substringAfterLast("/") }
-    val (name, extension) = fullName.split(".")
+    val (name, extension) = displayedAttachment.downloadName()
     var dialogVisible: Boolean by remember { mutableStateOf(false) }
 
     LaunchedEffect(dialogVisible) {
@@ -152,7 +142,7 @@ internal fun ImageViewerContent(
                     TackleAppBarButton(
                         iconRes = Res.drawable.attachment_download_alt,
                         contentDescriptionRes = Res.string.status_content_description_download,
-                        enabled = !downloadInProgress && !downloadCompleted,
+                        enabled = !lazyListState.isScrollInProgress && !downloadInProgress && !downloadCompleted,
                         onClick = { dialogVisible = true },
                     )
                 },
@@ -177,14 +167,7 @@ internal fun ImageViewerContent(
                         .background(color = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     AnimatedVisibility(visible = downloadInProgress || downloadCompleted) {
-                        LinearProgressIndicator(
-                            progress = { currentProgress },
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                        )
+                        MediaDownloadProgress(currentProgress)
                     }
 
                     AnimatedVisibility(visible = downloadCompleted) {
@@ -214,16 +197,7 @@ internal fun ImageViewerContent(
                         )
                         .fillMaxSize(),
                 ) {
-                    itemsIndexed(items = model.attachments) { index: Int, attachment ->
-                        val displayedAttachmentParams: TackleImageParams = remember {
-                            TackleImageParams(
-                                blurhash = displayedAttachment.blurhash,
-                                ratio = displayedAttachment.meta?.small?.aspect
-                                    ?: displayedAttachment.meta?.original?.aspect
-                                    ?: 1f,
-                            )
-                        }
-
+                    itemsIndexed(items = model.attachments) { _, attachment ->
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -244,20 +218,20 @@ internal fun ImageViewerContent(
 
                             SketchZoomAsyncImage(
                                 uri = attachment.url,
-                                contentDescription = null,
+                                contentDescription = attachment.description,
                                 state = imageState,
                                 contentScale = ContentScale.FillWidth,
                                 modifier = Modifier.fillMaxSize()
                             )
 
                             if (imageState.loadState is LoadState.Started) {
-                                BlurHashImage(
-                                    hash = displayedAttachmentParams.blurhash,
-                                    contentDescription = "",
-                                    modifier = Modifier
-                                        .aspectRatio(ratio = displayedAttachmentParams.ratio)
-                                        .fillMaxWidth()
-                                )
+                                if (attachment.blurhash.isNotBlank()) {
+                                    BlurHashImage(
+                                        hash = attachment.blurhash,
+                                        contentDescription = "",
+                                        modifier = Modifier.aspectRatio(attachment.displayRatio).fillMaxWidth()
+                                    )
+                                }
 
                                 if (progress != 0f) {
                                     TackleImageProgress(
@@ -296,20 +270,6 @@ internal fun ImageViewerContent(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun LazyListState.visibleItemIndex(): State<Int> {
-    return remember(this) {
-        derivedStateOf {
-            val layoutInfo = layoutInfo
-            val visibleItemsInfo = layoutInfo.visibleItemsInfo
-            val firstItem = visibleItemsInfo.firstOrNull()
-
-            val index = firstItem?.index ?: -1
-            index
         }
     }
 }

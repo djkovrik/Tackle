@@ -43,7 +43,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
 
     private val api: EditorComponentGateways.Api = mock {
         everySuspend { getServerEmojis() } returns Responses.emojis
-        everySuspend { sendFile(any(), any()) } returns Responses.buildAttachmentResponse(null, null)
+        everySuspend { sendFile(any(), any(), onAccepted = any()) } returns Responses.buildAttachmentResponse(null, null)
         everySuspend { search(any()) } returns Responses.searchResponseDefault
         everySuspend { sendStatus(any()) } returns Responses.statusNormal
         everySuspend { sendStatusScheduled(any()) } returns Responses.statusScheduled

@@ -26,7 +26,7 @@ import kotlin.test.Test
 class EditorAttachmentsComponentTest : ComponentTest<EditorAttachmentsComponent>() {
 
     private val api: EditorAttachmentsGateways.Api = mock {
-        everySuspend { sendFile(any(), any(), any()) } returns Responses.sendFileCorrectResponse
+        everySuspend { sendFile(any(), any(), any(), onAccepted = any()) } returns Responses.sendFileCorrectResponse
     }
 
     private val activeModel: EditorAttachmentsComponent.Model
@@ -105,12 +105,12 @@ class EditorAttachmentsComponentTest : ComponentTest<EditorAttachmentsComponent>
         component.changeComponentAvailability(available = true)
         component.onWrappedFilesSelect(files1)
 
-        everySuspend { api.sendFile(any(), any(), any()) } throws IllegalStateException("Test")
+        everySuspend { api.sendFile(any(), any(), any(), onAccepted = any()) } throws IllegalStateException("Test")
         component.onWrappedFilesSelect(files2)
         // then
         assertThat(activeModel.attachments.count { it.status == AttachedFile.Status.ERROR }).isEqualTo(files2.size)
         // and when
-        everySuspend { api.sendFile(any(), any(), any()) } returns Responses.sendFileCorrectResponse
+        everySuspend { api.sendFile(any(), any(), any(), onAccepted = any()) } returns Responses.sendFileCorrectResponse
         val target = activeModel.attachments.first { it.status == AttachedFile.Status.ERROR }
         component.onFileRetry(target.id)
         // then

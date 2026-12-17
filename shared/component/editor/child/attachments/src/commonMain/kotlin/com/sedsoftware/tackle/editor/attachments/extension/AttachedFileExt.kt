@@ -22,7 +22,13 @@ internal val List<AttachedFile>.firstPending: AttachedFile
     get() = first { it.status == AttachedFile.Status.PENDING }
 
 internal fun List<AttachedFile>.updateStatus(id: String, newStatus: AttachedFile.Status): List<AttachedFile> =
-    map { if (it.id == id) it.copy(status = newStatus) else it }
+    map {
+        when {
+            it.id != id -> it
+            newStatus == AttachedFile.Status.LOADING -> it.copy(status = newStatus, uploadProgress = 0f)
+            else -> it.copy(status = newStatus)
+        }
+    }
 
 internal fun List<AttachedFile>.updateServerCopy(id: String, newCopy: MediaAttachment): List<AttachedFile> =
     map { if (it.id == id) it.copy(serverCopy = newCopy) else it }

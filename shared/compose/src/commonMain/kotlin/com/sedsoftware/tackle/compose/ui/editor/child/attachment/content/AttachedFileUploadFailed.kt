@@ -16,8 +16,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_retry
 
 @Composable
@@ -37,7 +39,7 @@ internal fun AttachedFileUploadFailed(
 
         Icon(
             painter = painterResource(resource = Res.drawable.editor_retry),
-            contentDescription = null,
+            contentDescription = stringResource(Res.string.common_retry),
             tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(
                 alpha = 0.6f
             ),

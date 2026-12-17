@@ -22,6 +22,7 @@ import com.sedsoftware.tackle.main.store.StatusStore
 import com.sedsoftware.tackle.main.store.StatusStore.Label
 import com.sedsoftware.tackle.main.store.StatusStoreProvider
 import com.sedsoftware.tackle.utils.extension.asValue
+import com.sedsoftware.tackle.utils.extension.openableUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -152,10 +153,13 @@ class StatusComponentDefault(
     override fun onAttachmentClick(attachment: MediaAttachment) {
         when (attachment.type) {
             MediaAttachmentType.IMAGE -> {
+                val images = model.value.status.mediaAttachments.filter { it.type == MediaAttachmentType.IMAGE }
+                val index = images.indexOfFirst { it.id == attachment.id }
+                if (index < 0) return
                 output(
                     ComponentOutput.SingleStatus.ViewImage(
-                        attachments = model.value.status.mediaAttachments,
-                        selectedIndex = model.value.status.mediaAttachments.indexOfFirst { it.id == attachment.id },
+                        attachments = images,
+                        selectedIndex = index,
                     )
                 )
             }
@@ -178,6 +182,7 @@ class StatusComponentDefault(
                 )
             }
 
+            MediaAttachmentType.UNKNOWN -> attachment.openableUrl?.let(::onUrlClick)
             else -> Unit
         }
     }

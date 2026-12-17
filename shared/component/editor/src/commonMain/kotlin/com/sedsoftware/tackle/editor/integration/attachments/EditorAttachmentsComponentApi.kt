@@ -15,5 +15,8 @@ internal class EditorAttachmentsComponentApi(
         thumbnail: PlatformFileWrapper?,
         description: String?,
         focus: String?,
-    ): MediaAttachment = api.sendFile(file, onUpload, thumbnail, description)
+        onAccepted: (String) -> Unit,
+    ): MediaAttachment = api.sendFile(file, onUpload, thumbnail, description, focus, onAccepted)
+
+    override suspend fun deleteFile(id: String) = api.deleteFile(id)
 }

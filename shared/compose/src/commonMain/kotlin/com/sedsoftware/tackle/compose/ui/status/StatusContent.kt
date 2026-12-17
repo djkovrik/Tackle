@@ -88,7 +88,6 @@ internal fun StatusContent(
         }
 
         if (model.status.mediaAttachments.isNotEmpty()) {
-            // TODO Attachment management
             StatusAttachment(
                 attachments = model.status.mediaAttachments,
                 hasSensitiveContent = model.status.sensitive,
@@ -96,8 +95,6 @@ internal fun StatusContent(
                 onContentClick = component::onAttachmentClick,
                 onContentAltClick = component::onAlternateTextRequest,
                 onSensitiveClick = component::onSensitiveContentToggle,
-                onDownloadClick = {},
-                onCancelClick = {},
             )
         }
 

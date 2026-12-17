@@ -9,6 +9,8 @@ import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusMention
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
@@ -276,6 +278,20 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         verify(exactly(1)) { tools.shareUrl(testStatus.account.displayName, testStatus.url) }
     }
 
+
+    @Test
+    fun unknownAttachmentOpensOnlyWebLinksAndDoesNotEnterImageGallery() = runTest {
+        val remote = "https://cdn.example.org/file?x=3"
+        val file = MediaAttachment("a", MediaAttachmentType.UNKNOWN, "javascript:void(0)", "", remote, "", "", null)
+        val image = file.copy(id = "b", type = MediaAttachmentType.IMAGE, url = remote)
+        val row = createRow(testStatus.copy(mediaAttachments = listOf(file, image)))
+        row.onAttachmentClick(file)
+        verify(exactly(1)) { tools.openUrl(remote) }
+        row.onAttachmentClick(file.copy(remoteUrl = "file:///secret"))
+        verify(exactly(0)) { tools.openUrl(any()) }
+        row.onAttachmentClick(image)
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0))
+    }
 
     @Test
     fun `onUrlClick should call for open url`() = runTest {
