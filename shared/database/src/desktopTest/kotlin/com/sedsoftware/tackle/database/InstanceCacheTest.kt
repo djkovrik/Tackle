@@ -13,6 +13,7 @@ import kotlin.test.Test
 
 private const val LEGACY_CHARACTER_LIMIT = 750
 private const val FUTURE_API_VERSION = 99
+private const val PROFILE_FIELD_LIMIT = 6
 
 class InstanceCacheTest {
 
@@ -41,13 +42,19 @@ class InstanceCacheTest {
 
             val legacy = database.getCachedInstanceInfo().first()
             assertThat(legacy.config.mastodonApiVersion).isNull()
+            assertThat(legacy.config.accounts.maxProfileFields).isNull()
             assertThat(legacy.config.statuses.maxCharacters).isEqualTo(LEGACY_CHARACTER_LIMIT)
             assertThat(legacy.config.translationEnabled).isTrue()
 
-            val updated = legacy.config.copy(mastodonApiVersion = FUTURE_API_VERSION, translationEnabled = false)
+            val updated = legacy.config.copy(
+                mastodonApiVersion = FUTURE_API_VERSION,
+                translationEnabled = false,
+                accounts = legacy.config.accounts.copy(maxProfileFields = PROFILE_FIELD_LIMIT),
+            )
             database.cacheInstanceInfo(legacy.copy(config = updated))
             val cached = database.getCachedInstanceInfo().first().config
             assertThat(cached.mastodonApiVersion).isEqualTo(FUTURE_API_VERSION)
+            assertThat(cached.accounts.maxProfileFields).isEqualTo(PROFILE_FIELD_LIMIT)
             assertThat(cached.statuses.maxCharacters).isEqualTo(LEGACY_CHARACTER_LIMIT)
             assertThat(cached.translationEnabled).isFalse()
         } finally {

@@ -54,6 +54,7 @@ internal class InstanceThumbnailResponse(
 internal class InstanceConfigurationAccountsResponse(
     @SerialName("max_featured_tags") val maxFeatureTags: Long = 0,
     @SerialName("max_pinned_statuses") val maxPinnedStatuses: Long = 0,
+    @SerialName("max_profile_fields") val maxProfileFields: Int? = null,
 )
 
 @Serializable

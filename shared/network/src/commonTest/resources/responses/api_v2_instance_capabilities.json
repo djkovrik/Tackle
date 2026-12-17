@@ -9,6 +9,7 @@
     "other": 1
   },
   "configuration": {
+    "accounts": { "max_profile_fields": 6 },
     "statuses": { "max_characters": 1500 },
     "translation": { "enabled": false }
   }

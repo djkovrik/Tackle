@@ -13,6 +13,7 @@ internal object CachedConfigMapper {
         accounts = CachedAccounts(
             maxFeatureTags = from.accounts.maxFeatureTags,
             maxPinnedStatuses = from.accounts.maxPinnedStatuses,
+            maxProfileFields = from.accounts.maxProfileFields,
         ),
         mediaAttachments = CachedMediaAttachments(
             imageSizeLimit = from.mediaAttachments.imageSizeLimit,
@@ -42,6 +43,7 @@ internal object CachedConfigMapper {
         accounts = Instance.Config.Accounts(
             maxFeatureTags = from.accounts.maxFeatureTags,
             maxPinnedStatuses = from.accounts.maxPinnedStatuses,
+            maxProfileFields = from.accounts.maxProfileFields,
         ),
         mediaAttachments = Instance.Config.MediaAttachments(
             imageSizeLimit = from.mediaAttachments.imageSizeLimit,
