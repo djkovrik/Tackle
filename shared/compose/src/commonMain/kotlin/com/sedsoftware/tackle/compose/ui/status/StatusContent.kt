@@ -68,9 +68,13 @@ internal fun StatusContent(
         StatusBody(component, model, modifier, inlinedContent)
     } else {
         Column(modifier) {
-            FilterWarning(model.postWarnings, model.postVisible, media = false, modifier = Modifier.padding(horizontal = 16.dp)) {
-                component.onFilterToggle(FilterAction.WARN)
-            }
+            FilterWarning(
+                names = model.postWarnings,
+                expanded = model.postVisible,
+                media = false,
+                onToggle = { component.onFilterToggle(FilterAction.WARN) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
             if (model.postVisible) StatusBody(component, model, Modifier, inlinedContent)
         }
     }
@@ -81,8 +85,8 @@ private fun FilterWarning(
     names: List<String>,
     expanded: Boolean,
     media: Boolean,
-    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     TackleWarningContainer(modifier = modifier.padding(vertical = 8.dp)) {
         Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -105,7 +109,7 @@ private fun FilterWarning(
 private fun StatusBody(
     component: StatusComponent,
     model: StatusComponent.Model,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     inlinedContent: @Composable (String) -> Unit,
 ) {
     StatusContentWrapper(
@@ -148,9 +152,12 @@ private fun StatusBody(
         }
 
         if (model.status.mediaAttachments.isNotEmpty() && model.mediaWarnings.isNotEmpty()) {
-            FilterWarning(model.mediaWarnings, model.mediaVisible, media = true) {
-                component.onFilterToggle(FilterAction.BLUR)
-            }
+            FilterWarning(
+                names = model.mediaWarnings,
+                expanded = model.mediaVisible,
+                media = true,
+                onToggle = { component.onFilterToggle(FilterAction.BLUR) },
+            )
         }
 
         if (model.status.mediaAttachments.isNotEmpty() && model.mediaVisible) {
