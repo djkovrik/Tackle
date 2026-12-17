@@ -18,6 +18,7 @@ import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
@@ -47,6 +48,7 @@ import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
 import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import com.sedsoftware.tackle.utils.test.ComponentTest
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.every
@@ -81,6 +83,8 @@ class RootSessionTest : ComponentTest<RootComponent>() {
 
     @BeforeTest
     fun signIn() {
+        everySuspend { authorized.getRelationships(any()) } calls { (ids: List<String>) -> ids.map { Relationship(it) } }
+        everySuspend { authorized.getFamiliarFollowers(any()) } returns emptyList()
         everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(emptyList(), null)
         setUp()
         authOutput(ComponentOutput.Auth.AuthFlowCompleted)
@@ -203,6 +207,13 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
         val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
         assertThat(profile.component.model.value.account).isEqualTo(own)
+        assertThat(profile.component.model.value.relationship).isNull()
+        profile.component.onFollow()
+        profile.component.onSaveNote("ignored")
+        verifySuspend(exactly(0)) { authorized.getRelationships(any()) }
+        verifySuspend(exactly(0)) { authorized.getFamiliarFollowers(any()) }
+        verifySuspend(exactly(0)) { authorized.follow(any(), any()) }
+        verifySuspend(exactly(0)) { authorized.setAccountNote(any(), any()) }
         val sections = listOf(ProfileSection.POSTS, ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED)
         sections.forEach { section ->
             everySuspend { authorized.accountStatuses(own.id, section, any()) } returns StatusPage(listOf(post), null)
@@ -243,6 +254,32 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         assertThat(timeline.items.value.items.isEmpty()).isEqualTo(true)
         assertThat(timeline.model.value.emptyPlaceholderVisible).isEqualTo(true)
         verify(exactly(1)) { main.removeStatus(post.id) }
+    }
+
+    @Test
+    fun authorRequestReflectsApprovalOnReturnFromFamiliarFollower() = runTest {
+        val author = ReplyFixtures.status.account.copy(locked = true)
+        val familiar = author.copy(id = "84", acct = "reader@example.org")
+        val pending = Relationship(author.id, requested = true)
+        val approved = Relationship(author.id, following = true)
+        everySuspend { authorized.getAccount(author.id) } returns author
+        everySuspend { authorized.getAccount(familiar.id) } returns familiar
+        everySuspend { authorized.getFamiliarFollowers(author.id) } returns listOf(familiar)
+        everySuspend { authorized.follow(author.id, null) } returns pending
+        mainOutput(ComponentOutput.SingleStatus.AuthorRequested(author.id))
+        val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+        repeat(2) { profile.onFollow() }
+        assertThat(profile.model.value.relationship).isEqualTo(pending)
+        verifySuspend(exactly(1)) { authorized.follow(author.id, null) }
+        profile.onFamiliarClick("unknown")
+        assertThat((component.childStack.active.instance as RootComponent.Child.AccountProfile).component).isEqualTo(profile)
+        profile.onFamiliarClick(familiar.id)
+        val nested = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+        assertThat(nested.model.value.account).isEqualTo(familiar)
+        everySuspend { authorized.getRelationships(listOf(author.id)) } returns listOf(approved)
+        nested.onBack()
+        assertThat((component.childStack.active.instance as RootComponent.Child.AccountProfile).component).isEqualTo(profile)
+        assertThat(profile.model.value.relationship).isEqualTo(approved)
     }
 
     @Test
