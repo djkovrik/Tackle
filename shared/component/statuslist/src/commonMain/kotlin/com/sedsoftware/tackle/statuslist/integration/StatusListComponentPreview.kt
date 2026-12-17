@@ -19,6 +19,7 @@ class StatusListComponentPreview(
     timeline: Timeline = Timeline.Home,
     extendedStatusId: String? = null,
     failed: Boolean = false,
+    positionFailed: Boolean = false,
 ) : StatusListComponent {
 
     override val model: Value<StatusListComponent.Model> =
@@ -29,6 +30,7 @@ class StatusListComponentPreview(
                 loadMoreProgressVisible = loadMoreProgressVisible,
                 emptyPlaceholderVisible = emptyPlaceholderVisible,
                 failed = failed,
+                positionFailed = positionFailed,
             )
         )
 
@@ -41,6 +43,8 @@ class StatusListComponentPreview(
 
     override fun onBack() = Unit
     override fun onRetry() = Unit
+    override fun onPositionChanged(statusId: String) = Unit
+    override fun onRestored() = Unit
     override fun onPullToRefresh() = Unit
     override fun onLoadMoreRequest() = Unit
     override fun refreshAfterSafetyChange() = Unit

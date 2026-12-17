@@ -52,20 +52,23 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.status_more_actions
 import tackle.shared.compose.generated.resources.common_time_now
 import tackle.shared.compose.generated.resources.history_link
 import tackle.shared.compose.generated.resources.history_title
+import tackle.shared.compose.generated.resources.status_add_favourite
 import tackle.shared.compose.generated.resources.status_bookmarked
 import tackle.shared.compose.generated.resources.status_boosted
 import tackle.shared.compose.generated.resources.status_favorite
 import tackle.shared.compose.generated.resources.status_info_created
 import tackle.shared.compose.generated.resources.status_info_edited
+import tackle.shared.compose.generated.resources.status_is_bookmarked
 import tackle.shared.compose.generated.resources.status_more
+import tackle.shared.compose.generated.resources.status_more_actions
 import tackle.shared.compose.generated.resources.status_muted
 import tackle.shared.compose.generated.resources.status_open_profile
 import tackle.shared.compose.generated.resources.status_pinned
 import tackle.shared.compose.generated.resources.status_reblog
+import tackle.shared.compose.generated.resources.status_remove_favourite
 import tackle.shared.compose.generated.resources.status_reply
 import tackle.shared.compose.generated.resources.status_sensitive_hide
 import tackle.shared.compose.generated.resources.status_sensitive_show
@@ -218,7 +221,7 @@ internal fun StatusContentWrapper(
                 ) {
                     Image(
                         painter = painterResource(resource = Res.drawable.status_bookmarked),
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.status_is_bookmarked),
                         colorFilter = ColorFilter.tint(color = MaterialTheme.colorScheme.primary),
                         modifier = Modifier
                             .alpha(alpha = 0.8f)
@@ -413,8 +416,12 @@ internal fun StatusContentWrapper(
                 onClick = onReblogClick,
             )
 
+            val favouriteAction = stringResource(
+                if (model.status.favourited) Res.string.status_remove_favourite else Res.string.status_add_favourite
+            )
             TackleStatusButton(
                 iconRes = Res.drawable.status_favorite,
+                modifier = Modifier.semantics { contentDescription = favouriteAction },
                 counter = model.status.favouritesCount,
                 normalColor = contentColor,
                 toggled = model.status.favourited,

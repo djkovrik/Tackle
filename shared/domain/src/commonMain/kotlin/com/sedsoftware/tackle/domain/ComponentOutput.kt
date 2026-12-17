@@ -26,6 +26,8 @@ sealed class ComponentOutput {
 
     sealed class HomeTab : ComponentOutput() {
         data object EditorRequested : HomeTab()
+        data object FavouritesRequested : HomeTab()
+        data object BookmarksRequested : HomeTab()
         data object ScheduledStatusesRequested : HomeTab()
     }
 
@@ -43,6 +45,7 @@ sealed class ComponentOutput {
 
     sealed class SingleStatus : ComponentOutput() {
         data class Deleted(val statusId: String) : SingleStatus()
+        data class Updated(val status: Status) : SingleStatus()
         data class ReportRequested(val accountId: String, val handle: String, val statusId: String) : SingleStatus()
         data class AuthorRequested(val accountId: String) : SingleStatus()
         data class ThreadRequested(val statusId: String) : SingleStatus()

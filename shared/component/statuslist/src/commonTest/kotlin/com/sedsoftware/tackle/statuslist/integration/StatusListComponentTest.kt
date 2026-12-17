@@ -14,6 +14,9 @@ import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.items.ChildItems
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.Marker
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
@@ -34,6 +37,7 @@ import com.sedsoftware.tackle.statuslist.Responses
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.store.StatusListStoreProvider
 import com.sedsoftware.tackle.utils.test.ComponentTest
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.every
@@ -54,6 +58,7 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     private val timeline: Timeline = Timeline.Home
 
     private val api: StatusComponentGateways.Api = mock {
+        everySuspend { getMarker(any()) } returns null
         everySuspend { homeTimeline(any()) } returns StatusPage(
             items = List(StatusListStoreProvider.DEFAULT_PAGE_SIZE) { Responses.status.copy(id = "$it") },
             nextMaxId = "server-next",
@@ -192,7 +197,7 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         // when
         component.onPullToRefresh()
         // then
-        verifySuspend(exactly(1)) { api.homeTimeline(any()) }
+        verifySuspend(exactly(1)) { api.homeTimeline(ParamsPagination(minId = "0", limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)) }
     }
 
     @Test
@@ -201,7 +206,7 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         val next = first.copy(maxId = "more")
         everySuspend { api.homeTimeline(first) } returns StatusPage(emptyList(), next.maxId)
         everySuspend { api.homeTimeline(next) } throws IllegalStateException("Unavailable")
-        component.onPullToRefresh()
+        component.refreshAfterSafetyChange()
         val key = requireNotNull(activeModel.loadMoreKey)
         assertThat(activeModel.lastItemId).isNull()
 
@@ -293,6 +298,132 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         assertThat(componentOutput).contains(statusOutput)
     }
 
+
+    @Test
+    fun homeRestoresFromOlderPageAndNeverOverwritesNewerReadProgressAfterConflict() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val home = MarkerTimeline.HOME
+        val recent = Responses.status.copy(id = "100")
+        val previous = Responses.status.copy(id = "99")
+        var remote = Marker(previous.id, 1)
+        everySuspend { api.getMarker(home) } calls { remote }
+        everySuspend { api.homeTimeline(first) } returns StatusPage(listOf(recent), "older")
+        everySuspend { api.homeTimeline(first.copy(maxId = "older")) } returns StatusPage(listOf(previous), "end")
+        everySuspend { api.saveMarker(home, recent.id) } calls {
+            remote = Marker("101", 2)
+            throw TackleException.RemoteServerException(null, 409, "Conflict")
+        }
+        val list = createList(Timeline.Home)
+        assertThat(list.model.value.restoreId).isEqualTo(previous.id)
+        assertThat(list.items.value.items).isEqualTo(listOf(recent, previous))
+        list.onPositionChanged(recent.id)
+        verifySuspend(exactly(0)) { api.saveMarker(any(), any()) }
+        list.onRestored()
+        assertThat(list.model.value.restoreId).isNull()
+        list.onPositionChanged(previous.id)
+        list.onPositionChanged(recent.id)
+        list.onPositionChanged(recent.id)
+        verifySuspend(exactly(1)) { api.saveMarker(home, recent.id) }
+        assertThat(list.model.value.failed).isFalse()
+    }
+
+    @Test
+    fun returningToConfirmedRowDoesNotLoseFailedNewerPosition() = runTest {
+        val home = MarkerTimeline.HOME
+        val confirmed = Responses.status.copy(id = "42")
+        val recent = Responses.status.copy(id = "52")
+        everySuspend { api.getMarker(home) } returns Marker(confirmed.id, 1)
+        everySuspend { api.homeTimeline(any()) } returns StatusPage(listOf(recent, confirmed), null)
+        everySuspend { api.saveMarker(home, recent.id) } throws IllegalStateException("Offline")
+        val list = createList(Timeline.Home)
+        assertThat(list.model.value.hasMarker).isEqualTo(true)
+        list.onRestored()
+        list.onPositionChanged(recent.id)
+        list.onPositionChanged(confirmed.id)
+        assertThat(list.model.value.positionFailed).isEqualTo(true)
+        everySuspend { api.saveMarker(home, recent.id) } returns Marker(recent.id, 2)
+        list.onRetry()
+        verifySuspend(exactly(2)) { api.saveMarker(home, recent.id) }
+        assertThat(list.model.value.positionFailed).isFalse()
+    }
+
+    @Test
+    fun markerFailureKeepsHomeReadableAndBothReadAndWriteCanRetry() = runTest {
+        val home = MarkerTimeline.HOME
+        everySuspend { api.getMarker(home) } throws IllegalStateException("Offline")
+        val list = createList(Timeline.Home)
+        assertThat(list.model.value.positionFailed).isEqualTo(true)
+        assertThat(list.items.value.items.first().id).isEqualTo("0")
+        list.onPositionChanged("1")
+        verifySuspend(exactly(0)) { api.saveMarker(any(), any()) }
+        everySuspend { api.getMarker(home) } returns null
+        list.onRetry()
+        assertThat(list.model.value.failed).isFalse()
+        everySuspend { api.saveMarker(home, "1") } throws TackleException.RemoteServerException(null, 409, "Conflict")
+        list.onPositionChanged("1")
+        verifySuspend(exactly(2)) { api.saveMarker(home, "1") }
+        assertThat(list.model.value.positionFailed).isEqualTo(true)
+        everySuspend { api.saveMarker(home, "1") } returns Marker("1", 1)
+        list.onRetry()
+        list.onPositionChanged("0")
+        list.onPositionChanged("1")
+        verifySuspend(exactly(1)) { api.saveMarker(home, "1") }
+        assertThat(list.model.value.failed).isFalse()
+    }
+
+    @Test
+    fun restoreSkipsHiddenMarkerAndPreservesCursorBeyondIt() = runTest {
+        val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.HIDE, emptyList(), emptyList())
+        val hidden = Responses.status.copy(id = "50", filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val before = Responses.status.copy(id = "60")
+        val after = Responses.status.copy(id = "42")
+        everySuspend { api.getMarker(MarkerTimeline.HOME) } returns Marker(hidden.id, 1)
+        everySuspend { api.homeTimeline(first) } returns StatusPage(listOf(before, hidden), "later")
+        everySuspend { api.homeTimeline(first.copy(maxId = "later")) } returns StatusPage(listOf(after), "end")
+        val list = createList(Timeline.Home)
+        assertThat(list.items.value.items).isEqualTo(listOf(before, after))
+        assertThat(list.model.value.restoreId).isEqualTo(after.id)
+        list.onRestored()
+        assertThat(list.model.value.hasMarker).isEqualTo(true)
+        everySuspend { api.homeTimeline(first.copy(maxId = "end")) } returns StatusPage(emptyList(), null)
+        list.onLoadMoreRequest()
+        assertThat(list.model.value.failed).isFalse()
+        assertThat(list.model.value.loadMoreKey).isNull()
+    }
+
+    @Test
+    fun savedPagesUseTheirOwnCursorAndRemoveOnlyMatchingMembership() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val next = first.copy(maxId = "saved-cursor")
+        val saved = Responses.status.copy(id = "both", favourited = true, bookmarked = true)
+        val more = saved.copy(id = "more")
+        everySuspend { api.favourites(first) } returns StatusPage(listOf(saved), next.maxId)
+        everySuspend { api.bookmarks(first) } returns StatusPage(listOf(saved), next.maxId)
+        everySuspend { api.favourites(next) } throws IllegalStateException("Offline")
+        everySuspend { api.bookmarks(next) } returns StatusPage(listOf(saved, more), null)
+        val favourites = createList(Timeline.Favourites)
+        val bookmarks = createList(Timeline.Bookmarks)
+        bookmarks.onLoadMoreRequest()
+        favourites.onLoadMoreRequest()
+        assertThat(favourites.model.value.failed).isEqualTo(true)
+        assertThat(favourites.items.value.items).isEqualTo(listOf(saved))
+        everySuspend { api.favourites(next) } returns StatusPage(listOf(more), null)
+        favourites.onRetry()
+        assertThat(favourites.model.value.failed).isFalse()
+        assertThat(favourites.items.value.items).isEqualTo(listOf(saved, more))
+        assertThat(bookmarks.items.value.items).isEqualTo(listOf(saved, more))
+        val unstarred = saved.copy(favourited = false)
+        favourites.updateStatus(unstarred)
+        bookmarks.updateStatus(unstarred)
+        assertThat(favourites.items.value.items).isEqualTo(listOf(more))
+        assertThat(bookmarks.items.value.items).isEqualTo(listOf(unstarred, more))
+        bookmarks.updateStatus(unstarred.copy(bookmarked = false))
+        bookmarks.updateStatus(more.copy(bookmarked = false))
+        assertThat(bookmarks.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        verifySuspend(exactly(2)) { api.favourites(next) }
+        verifySuspend(exactly(1)) { api.bookmarks(next) }
+    }
 
     override fun createComponent(): StatusListComponent = createList(timeline)
 

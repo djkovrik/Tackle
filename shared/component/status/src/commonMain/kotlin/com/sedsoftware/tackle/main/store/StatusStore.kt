@@ -49,6 +49,7 @@ internal interface StatusStore : Store<Intent, State, Label> {
 
     sealed class Label {
         data class StatusDeleted(val statusId: String) : Label()
+        data class SavedStatusChanged(val status: Status) : Label()
         data class ErrorCaught(val exception: Throwable) : Label()
     }
 }

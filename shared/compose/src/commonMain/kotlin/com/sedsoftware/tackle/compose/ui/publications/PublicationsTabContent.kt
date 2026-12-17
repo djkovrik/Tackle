@@ -25,8 +25,9 @@ import com.sedsoftware.tackle.publications.model.PublicationsScreenTab
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.main_tab_publications
-import tackle.shared.compose.generated.resources.publications_tab_global
+import tackle.shared.compose.generated.resources.publications_tab_all
 import tackle.shared.compose.generated.resources.publications_tab_local
+import tackle.shared.compose.generated.resources.publications_tab_remote
 
 @Composable
 internal fun PublicationsTabContent(
@@ -35,13 +36,11 @@ internal fun PublicationsTabContent(
 ) {
 
     val stack by component.childStack.subscribeAsState()
-    val activeComponent: PublicationsTabComponent.Child = stack.active.instance
-    val activeTab: PublicationsScreenTab =
-        if (activeComponent is PublicationsTabComponent.Child.LocalTimeline) {
-            PublicationsScreenTab.LOCAL
-        } else {
-            PublicationsScreenTab.REMOTE
-        }
+    val activeTab = when (stack.active.instance) {
+        is PublicationsTabComponent.Child.AllTimeline -> PublicationsScreenTab.ALL
+        is PublicationsTabComponent.Child.LocalTimeline -> PublicationsScreenTab.LOCAL
+        is PublicationsTabComponent.Child.RemoteTimeline -> PublicationsScreenTab.REMOTE
+    }
 
     TackleScreenTemplate(
         titleResource = Res.string.main_tab_publications,
@@ -56,11 +55,15 @@ internal fun PublicationsTabContent(
                 selectedTabIndex = activeTab.index,
                 tabs = listOf(
                     TopNavigationTab(
+                        textResource = Res.string.publications_tab_all,
+                        onClick = component::onAllTabClick,
+                    ),
+                    TopNavigationTab(
                         textResource = Res.string.publications_tab_local,
                         onClick = component::onLocalTabClick,
                     ),
                     TopNavigationTab(
-                        textResource = Res.string.publications_tab_global,
+                        textResource = Res.string.publications_tab_remote,
                         onClick = component::onRemoteTabClick,
                     )
                 ),
@@ -85,10 +88,7 @@ private fun ChildrenContent(
         animation = stackAnimation(animator = fade()),
         modifier = modifier,
     ) {
-        when (val child = it.instance) {
-            is PublicationsTabComponent.Child.LocalTimeline -> StatusListContent(component = child.component)
-            is PublicationsTabComponent.Child.RemoteTimeline -> StatusListContent(component = child.component)
-        }
+        StatusListContent(component = it.instance.component)
     }
 }
 

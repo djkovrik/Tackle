@@ -14,17 +14,20 @@ import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.ProfileField
 import com.sedsoftware.tackle.domain.model.ProfileImage
 import com.sedsoftware.tackle.domain.model.ProfileUpdate
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.model.MainScreenTab
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
+import com.sedsoftware.tackle.publications.PublicationsTabComponent
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -56,6 +59,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         every { settings.domainShort } returns "social.example"
         every { settings.ownAvatar = any() } returns Unit
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(instance)
+        everySuspend { authorizedApi.getMarker(MarkerTimeline.HOME) } returns null
         everySuspend { authorizedApi.getHomeTimeline(null, null, null, any()) } returns StatusPage(emptyList(), null)
         everySuspend { authorizedApi.getProfileLocked(8) } returns false
         setUp()
@@ -149,14 +153,24 @@ class MainComponentTest : ComponentTest<MainComponent>() {
     }
 
     @Test
-    fun safetyChangesReloadHomeAndBothRetainedPublicTimelinesFromProfile() {
+    fun safetyChangesReloadHomeAndAllRetainedPublicTimelinesFromProfile() {
         everySuspend { authorizedApi.getPublicTimeline(any(), any(), false, null, null, null, any()) } returns StatusPage(emptyList(), null)
         component.onTabClick(MainScreenTab.PUBLICATIONS)
         val tab = (component.childStack.active.instance as MainComponent.Child.PublicationsTab).component
+        val all = tab.childStack.active.instance as PublicationsTabComponent.Child.AllTimeline
+        assertThat(all.component.model.value.timeline).isEqualTo(Timeline.Public(local = false, remote = false))
+        tab.onLocalTabClick()
+        val local = tab.childStack.active.instance as PublicationsTabComponent.Child.LocalTimeline
+        assertThat(local.component.model.value.timeline).isEqualTo(Timeline.Public(local = true, remote = false))
         tab.onRemoteTabClick()
+        val remote = tab.childStack.active.instance as PublicationsTabComponent.Child.RemoteTimeline
+        assertThat(remote.component.model.value.timeline).isEqualTo(Timeline.Public(local = false, remote = true))
+        tab.onAllTabClick()
+        assertThat(tab.childStack.active.instance).isEqualTo(all)
         component.openProfile()
         component.refreshAfterSafetyChange()
         verifySuspend(exactly(2)) { authorizedApi.getHomeTimeline(null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, null, false, null, null, null, any()) }
         verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(true, null, false, null, null, null, any()) }
         verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, true, false, null, null, null, any()) }
         assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.ProfileTab::class)

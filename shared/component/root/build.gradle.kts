@@ -5,6 +5,11 @@ plugins {
 
 kotlin {
     sourceSets {
+        commonTest {
+            dependencies {
+                implementation(project(":shared:component:tab:home"))
+            }
+        }
         commonMain {
             dependencies {
                 implementation(project(":shared:utils"))

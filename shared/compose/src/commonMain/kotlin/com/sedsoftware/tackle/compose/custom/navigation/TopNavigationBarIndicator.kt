@@ -27,8 +27,8 @@ import com.sedsoftware.tackle.compose.model.TopNavigationTab
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.publications_tab_global
 import tackle.shared.compose.generated.resources.publications_tab_local
+import tackle.shared.compose.generated.resources.publications_tab_remote
 
 @Composable
 internal fun TopNavigationBarIndicator(
@@ -77,7 +77,7 @@ private fun TopNavigationBarIndicatorPreview() {
                     onClick = {},
                 ),
                 TopNavigationTab(
-                    textResource = Res.string.publications_tab_global,
+                    textResource = Res.string.publications_tab_remote,
                     onClick = {},
                 ),
             )

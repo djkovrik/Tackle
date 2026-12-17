@@ -42,6 +42,12 @@ private fun PreviewHomeTimeline() = MainTabPreview(MainComponent.Child.HomeTab(H
 
 @Preview
 @Composable
+private fun PreviewHomePositionRetry() = MainTabPreview(
+    MainComponent.Child.HomeTab(HomeTabComponentPreview(statuses, positionFailed = true))
+)
+
+@Preview
+@Composable
 private fun PreviewStatusBoostedAuthor() = ScreenPreview {
     StatusContent(StatusComponentPreview(status = statuses.first(), rebloggedBy = "Alex Reed"))
 }
@@ -55,6 +61,12 @@ private fun PreviewPublicationsLocal() = MainTabPreview(
 @Preview
 @Composable
 private fun PreviewPublicationsFederated() = MainTabPreview(
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses))
+)
+
+@Preview
+@Composable
+private fun PreviewPublicationsRemote() = MainTabPreview(
     MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses, local = false))
 )
 
@@ -121,6 +133,32 @@ private fun PreviewProfileLogout() = ScreenPreview {
         ProfileContent(ProfileTabComponentPreview(), confirming = true, onConfirmationChange = {}, modifier = Modifier.weight(1f))
         BottomNavigationBar(activeTab = MainScreenTab.PROFILE)
     }
+}
+
+@Preview
+@Composable
+private fun PreviewFavourites() = ScreenPreview {
+    val posts = statuses.map { it.copy(favourited = true) }
+    StatusWrappedListContent(StatusListComponentPreview(posts, timeline = Timeline.Favourites))
+}
+
+@Preview
+@Composable
+private fun PreviewBookmarks() = ScreenPreview {
+    val posts = statuses.map { it.copy(bookmarked = true) }
+    StatusWrappedListContent(StatusListComponentPreview(posts, timeline = Timeline.Bookmarks))
+}
+
+@Preview
+@Composable
+private fun PreviewFavouritesEmpty() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Favourites, emptyPlaceholderVisible = true))
+}
+
+@Preview
+@Composable
+private fun PreviewBookmarksRetry() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Bookmarks, failed = true))
 }
 
 @Preview

@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
@@ -31,6 +33,7 @@ import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
+import com.sedsoftware.tackle.domain.model.Marker
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.SafetyRelationship
@@ -99,14 +102,79 @@ class SafetyNavigationTest {
         onNodeWithText("Original post #42").performScrollTo().assertIsSelected()
     }
 
+    @Test
+    fun removingAFavouriteUpdatesTheHomeCard() = withSession(library = true) {
+        onNodeWithContentDescription("Remove from favourites").assertIsDisplayed()
+        onNodeWithContentDescription("Favourites").performClick()
+        onNodeWithText("Favourites").assertIsDisplayed()
+        onNodeWithContentDescription("Remove from favourites").performClick()
+        onNodeWithText("No favourites yet.", substring = true).assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithContentDescription("Add to favourites").assertIsDisplayed()
+    }
+
+    @Test
+    fun unbookmarkViaSavedPostMenuUpdatesTheHomeMenu() = withSession(library = true) {
+        onNodeWithContentDescription("Bookmarks").performClick()
+        onNodeWithText("Bookmarks").assertIsDisplayed()
+        onNodeWithContentDescription("Post actions").performClick()
+        onNodeWithText("Unbookmark").performClick()
+        onNodeWithText("No bookmarks yet.", substring = true).assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithContentDescription("Post actions").performClick()
+        onNodeWithText("Bookmark").assertIsDisplayed()
+    }
+
+    @Test
+    fun openPublicTimelinesFromMain() = withSession {
+        onNodeWithContentDescription("Publications").performClick()
+        for (tab in listOf("All", "Local", "Remote")) {
+            onNodeWithText(tab).performClick().assertIsSelected()
+            onNodeWithText("No public posts here yet.").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun homeRestoresTheServerRowBeforeSavingNewerVisiblePosts() {
+        val writes = mutableListOf<String>()
+        withSession(writes = writes, ids = 52 downTo 32) {
+            onNodeWithText("Author 42").assertIsDisplayed()
+            onNodeWithText("Author 52").assertDoesNotExist()
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            kotlin.test.assertTrue(writes.isEmpty())
+            onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+            onNodeWithText("Author 52").assertIsDisplayed()
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            waitForIdle()
+            kotlin.test.assertEquals(listOf("52"), writes)
+        }
+    }
+
+    @Test
+    fun clampedHomeRestorationDoesNotMarkNewerPostsAsRead() {
+        val writes = mutableListOf<String>()
+        withSession(writes = writes, ids = 43 downTo 42) {
+            onNodeWithText("Author 43").assertIsDisplayed()
+            onNodeWithText("Author 42").assertIsDisplayed()
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            waitForIdle()
+            kotlin.test.assertTrue(writes.isEmpty())
+        }
+    }
+
     private fun withProfile(block: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = withSession {
         onNodeWithContentDescription("Profile").performClick()
         block()
     }
 
-    private fun withSession(block: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = runComposeUiTest {
+    private fun withSession(
+        library: Boolean = false,
+        writes: MutableList<String>? = null,
+        ids: IntProgression = IntRange.EMPTY,
+        block: androidx.compose.ui.test.ComposeUiTest.() -> Unit,
+    ) = runComposeUiTest {
         val lifecycle = LifecycleRegistry()
-        val root = runOnUiThread { createRoot(lifecycle).also { lifecycle.resume() } }
+        val root = runOnUiThread { createRoot(lifecycle, library, writes, ids).also { lifecycle.resume() } }
         val locale = Locale.getDefault()
         try {
             Locale.setDefault(Locale.ENGLISH)
@@ -121,7 +189,7 @@ class SafetyNavigationTest {
         }
     }
 
-    private fun createRoot(lifecycle: LifecycleRegistry): RootComponentDefault {
+    private fun createRoot(lifecycle: LifecycleRegistry, library: Boolean, writes: MutableList<String>?, ids: IntProgression): RootComponentDefault {
         val own = StatusPreviewStubs.status.account.copy(id = "1", acct = "me", avatar = "", avatarStatic = "")
         val instance = Instance("example.org", config = Instance.Config(mastodonApiVersion = 5))
         val settings = fake<TackleSettings>(
@@ -135,8 +203,12 @@ class SafetyNavigationTest {
         val flags = SafetyRelationship(other.id, false, false, false, false)
         val warning = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
         val post = StatusPreviewStubs.status.copy(
-            id = "42", account = other, filtered = listOf(FilterResult(warning, emptyList(), emptyList())),
+            id = "42", account = other, favourited = library, bookmarked = library,
+            filtered = if (library) emptyList() else listOf(FilterResult(warning, emptyList(), emptyList())),
         )
+        val rows = if (writes == null) listOf(post) else ids.map { id ->
+            post.copy(id = id.toString(), account = other.copy(displayName = "Author $id"), filtered = emptyList())
+        }
         val api = fake<AuthorizedApi>(
             "getPreferences" to UserPreferences(expandSpoilers = true, expandMedia = "show_all"),
             "lookupAccount" to other,
@@ -148,11 +220,18 @@ class SafetyNavigationTest {
             "reportStatuses" to StatusPage(emptyList(), null),
             "createFilter" to warning,
             "verifyCredentials" to own,
-            "getHomeTimeline" to StatusPage(listOf(post), null),
+            "getMarker" to Marker("42", 1),
+            "getPublicTimeline" to StatusPage(emptyList(), null),
+            "favourites" to StatusPage(listOf(post), null),
+            "bookmarks" to StatusPage(listOf(post), null),
+            "unfavouriteStatus" to post.copy(favourited = false),
+            "unbookmarkStatus" to post.copy(bookmarked = false),
+            "getHomeTimeline" to StatusPage(rows, null),
             "getProfileLocked" to false,
             "getFilters" to emptyList<Any>(),
             "getMutes" to AccountPage(emptyList(), null),
             "getBlocks" to AccountPage(listOf(other), null),
+            writes = writes,
         )
         val database = fake<TackleDatabase>("getCachedInstanceInfo" to flowOf(instance), "cacheInstanceInfo" to Unit)
         val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance)
@@ -168,10 +247,14 @@ class SafetyNavigationTest {
     }
 
     // Compose 1.8.2 cannot infer stability for the mock classes generated by Mokkery in desktopTest.
-    private inline fun <reified T> fake(vararg replies: Pair<String, Any>): T {
+    private inline fun <reified T> fake(vararg replies: Pair<String, Any>, writes: MutableList<String>? = null): T {
         val responses = replies.toMap()
-        return Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
-            responses.getValue(method.name)
+        return Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args ->
+            if (method.name == "saveMarker" && writes != null) {
+                val id = args[1] as String
+                writes.add(id)
+                Marker(id, 2)
+            } else responses.getValue(method.name)
         } as T
     }
 }
