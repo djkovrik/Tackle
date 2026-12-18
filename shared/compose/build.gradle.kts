@@ -79,6 +79,8 @@ kotlin {
         }
         val desktopTest by getting
         desktopTest.dependencies {
+            implementation(project(":shared:network"))
+            implementation(libs.oidc.appsupport)
             implementation(compose.desktop.uiTestJUnit4)
             implementation(libs.ark.mvikotlin.core)
             implementation(libs.ark.mvikotlin.main)

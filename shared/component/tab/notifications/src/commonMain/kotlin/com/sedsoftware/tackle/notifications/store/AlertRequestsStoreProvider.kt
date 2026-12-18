@@ -1,0 +1,267 @@
+package com.sedsoftware.tackle.notifications.store
+
+import com.arkivanov.mvikotlin.core.store.Store
+import com.arkivanov.mvikotlin.core.store.StoreFactory
+import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
+import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
+import com.sedsoftware.tackle.domain.api.TackleDispatchers
+import com.sedsoftware.tackle.domain.model.AlertPolicy
+import com.sedsoftware.tackle.domain.model.AlertRequest
+import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager
+import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager.Page
+import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager.Preview
+import com.sedsoftware.tackle.notifications.store.AlertRequestsStore.Intent
+import com.sedsoftware.tackle.notifications.store.AlertRequestsStore.Label
+import com.sedsoftware.tackle.notifications.store.AlertRequestsStore.State
+import com.sedsoftware.tackle.utils.extension.unwrap
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class AlertRequestsStoreProvider(
+    private val storeFactory: StoreFactory,
+    private val manager: AlertRequestsManager,
+    private val dispatchers: TackleDispatchers,
+) {
+    @StoreCreate
+    fun create(autoInit: Boolean = true): AlertRequestsStore =
+        object : AlertRequestsStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
+            name = "AlertRequestsStore",
+            initialState = State(),
+            autoInit = autoInit,
+            executorFactory = coroutineExecutorFactory(dispatchers.main) {
+                var mergeJob: Job? = null
+                var detailsJob: Job? = null
+                onIntent<Intent.Load> { intent ->
+                    val current = state()
+                    val skip = intent.append && (!current.model.hasMore || current.model.failed)
+                    if (!current.model.loading && !skip) forward(Action.Page(if (intent.append) current.nextMaxId else null))
+                }
+                onIntent<Intent.Retry> {
+                    if (!state().model.loading && state().model.failed) forward(Action.Page(state().nextMaxId))
+                }
+                onAction<Action.Page> { page ->
+                    if (!manager.isCurrent()) return@onAction
+                    dispatch(Msg.Loading(page.cursor))
+                    launch {
+                        val result = withContext(dispatchers.io) { manager.load(page.cursor) }
+                        ensureActive()
+                        if (!manager.isCurrent()) return@launch
+                        unwrap(
+                            result = result,
+                            onSuccess = { dispatch(Msg.Loaded(it)) },
+                            onError = {
+                                val unsupported = page.cursor == null && it.unsupported()
+                                dispatch(Msg.Failed(unsupported))
+                                if (!unsupported) publish(Label.Error(it))
+                            },
+                        )
+                    }
+                }
+                onIntent<Intent.Policy> { intent ->
+                    val model = state().model
+                    if (model.policyLoading || !manager.isCurrent()) return@onIntent
+                    dispatch(Msg.PolicyLoading)
+                    launch {
+                        val result = withContext(dispatchers.io) { manager.policy(intent.change) }
+                        ensureActive()
+                        if (!manager.isCurrent()) return@launch
+                        unwrap(
+                            result = result,
+                            onSuccess = { dispatch(Msg.PolicyLoaded(it)) },
+                            onError = {
+                                val unsupported = intent.change == null && it.unsupported()
+                                dispatch(Msg.PolicyFailed(unsupported))
+                                if (!unsupported) publish(Label.Error(it))
+                            },
+                        )
+                    }
+                }
+                onIntent<Intent.Toggle> {
+                    if (state().actionable(it.id)) dispatch(Msg.Toggle(it.id))
+                }
+                onIntent<Intent.Blocked> { dispatch(Msg.Blocked(it.accountId)) }
+                onIntent<Intent.Dismiss> {
+                    if (detailsJob?.isActive == true) {
+                        detailsJob?.cancel()
+                        dispatch(Msg.Unchanged)
+                    }
+                    dispatch(Msg.Dismiss)
+                }
+                onIntent<Intent.Details> { intent ->
+                    if (!state().actionable(intent.id) || !manager.isCurrent()) return@onIntent
+                    dispatch(Msg.Busy)
+                    detailsJob = launch {
+                        val result = withContext(dispatchers.io) { manager.details(intent.id) }
+                        ensureActive()
+                        if (!manager.isCurrent()) return@launch
+                        unwrap(
+                            result = result,
+                            onSuccess = { dispatch(Msg.Details(it)) },
+                            onError = {
+                                dispatch(Msg.Unchanged)
+                                publish(Label.Error(it))
+                            },
+                        )
+                    }
+                }
+                onIntent<Intent.Respond> { intent ->
+                    val ids = intent.id?.let { listOf(it) } ?: state().model.selected.toList()
+                    if (ids.isEmpty() || !ids.all(state()::actionable) || !manager.isCurrent()) return@onIntent
+                    dispatch(Msg.Busy)
+                    launch {
+                        val result = withContext(dispatchers.io) { manager.respond(ids, intent.id == null, intent.accept) }
+                        ensureActive()
+                        if (!manager.isCurrent()) return@launch
+                        unwrap(
+                            result = result,
+                            onSuccess = {
+                                dispatch(Msg.Handled(ids.toSet(), intent.accept))
+                                if (intent.accept) forward(Action.Merge) else publish(Label.RefreshFeed)
+                            },
+                            onError = {
+                                dispatch(Msg.Unchanged)
+                                publish(Label.Error(it))
+                            },
+                        )
+                    }
+                }
+                onAction<Action.Merge> {
+                    // The endpoint covers all accepted requests for the session, even across overlapping decisions.
+                    mergeJob?.cancel()
+                    mergeJob = launch {
+                        val merged = withContext(dispatchers.io) { manager.awaitMerge() }
+                        ensureActive()
+                        if (manager.isCurrent()) {
+                            dispatch(Msg.MergeFinished(merged))
+                            if (merged) publish(Label.RefreshFeed)
+                        }
+                    }
+                }
+            },
+            reducer = { msg ->
+                when (msg) {
+                    is Msg.Loading -> copy(
+                        opened = true,
+                        model = model.copy(loading = true, failed = false, unsupported = false, detail = null),
+                        nextMaxId = msg.cursor,
+                        blocked = if (msg.cursor == null) emptySet() else blocked,
+                    )
+                    is Msg.Loaded -> loaded(msg.page)
+                    is Msg.Failed -> if (msg.unsupported) {
+                        copy(model = model.copy(
+                            loading = false, unsupported = true, items = emptyList(), selected = emptySet(), hasMore = false,
+                        ))
+                    } else {
+                        copy(model = model.copy(loading = false, failed = true))
+                    }
+                    Msg.PolicyLoading -> copy(model = model.copy(policyLoading = true, policyFailed = false, policyUnsupported = false))
+                    is Msg.PolicyLoaded -> copy(model = model.copy(policyLoading = false, policy = msg.policy))
+                    is Msg.PolicyFailed -> copy(
+                        model = model.copy(policyLoading = false, policyFailed = !msg.unsupported, policyUnsupported = msg.unsupported),
+                    )
+                    is Msg.Toggle -> {
+                        val selected = if (msg.id in model.selected) model.selected - msg.id else model.selected + msg.id
+                        copy(model = model.copy(selected = selected))
+                    }
+                    is Msg.Blocked -> {
+                        val ids = model.items.filter { it.account.id == msg.accountId }.map { it.id }.toSet()
+                        copy(
+                            blocked = blocked + msg.accountId,
+                            model = model.copy(
+                                items = model.items.filterNot { it.id in ids },
+                                selected = model.selected - ids,
+                                detail = model.detail?.takeUnless { it.id in ids },
+                            ),
+                        )
+                    }
+                    Msg.Busy -> copy(model = model.copy(loading = true))
+                    Msg.Unchanged -> copy(model = model.copy(loading = false))
+                    is Msg.Details -> details(msg.preview)
+                    Msg.Dismiss -> copy(model = model.copy(detail = null))
+                    is Msg.Handled -> copy(
+                        handled = handled + msg.ids,
+                        model = model.copy(
+                            loading = false,
+                            detail = null,
+                            items = model.items.filterNot { it.id in msg.ids },
+                            selected = model.selected - msg.ids,
+                            accepted = msg.accept,
+                            merging = msg.accept || model.merging,
+                            mergePending = false,
+                        ),
+                    )
+                    is Msg.MergeFinished -> copy(model = model.copy(merging = false, mergePending = !msg.ready && model.accepted == true))
+                }
+            },
+        ) {
+            override fun isCurrent(): Boolean = manager.isCurrent()
+        }
+
+    // Details and overlapping pages may omit filtered. Keep restrictions until a new first page replaces the list.
+    private fun State.details(preview: Preview): State {
+        val restricted = if (preview.suppressed) suppressed + preview.request.id else suppressed
+        return copy(
+            suppressed = restricted,
+            model = model.copy(
+                loading = false,
+                items = model.items.map { it.redact(restricted) },
+                detail = preview.request.takeUnless { it.account.id in blocked }?.redact(restricted),
+            ),
+        )
+    }
+
+    private fun AlertRequest.redact(restricted: Set<String>): AlertRequest =
+        if (id in restricted) copy(lastStatus = null) else this
+
+    private fun State.loaded(page: Page): State {
+        val cursors = if (nextMaxId == null) emptySet() else consumed + nextMaxId
+        val next = page.nextMaxId?.takeUnless { it.isBlank() || it in cursors }
+        val previous = if (nextMaxId == null) emptyList() else model.items
+        val restricted = (if (nextMaxId == null) emptySet() else suppressed) + page.items.filter { it.suppressed }.map { it.request.id }
+        val incoming = page.items.map { it.request }.filterNot { it.id in handled || it.account.id in blocked }
+        val rows = (previous + incoming).distinctBy { it.id }.map { it.redact(restricted) }
+        return copy(
+            suppressed = restricted,
+            model = model.copy(
+                items = rows,
+                selected = model.selected.intersect(rows.map { it.id }.toSet()),
+                loading = false,
+                hasMore = next != null,
+            ),
+            nextMaxId = next,
+            consumed = cursors,
+        )
+    }
+
+    private fun Throwable.unsupported(): Boolean = this is RemoteServerException && (code == NOT_FOUND || code == METHOD_NOT_ALLOWED)
+
+    private sealed interface Action {
+        data class Page(val cursor: String?) : Action
+        data object Merge : Action
+    }
+
+    private sealed interface Msg {
+        data class Loading(val cursor: String?) : Msg
+        data class Loaded(val page: Page) : Msg
+        data class Failed(val unsupported: Boolean) : Msg
+        data object PolicyLoading : Msg
+        data class PolicyLoaded(val policy: AlertPolicy) : Msg
+        data class PolicyFailed(val unsupported: Boolean) : Msg
+        data class Toggle(val id: String) : Msg
+        data class Blocked(val accountId: String) : Msg
+        data object Busy : Msg
+        data object Unchanged : Msg
+        data class Details(val preview: Preview) : Msg
+        data object Dismiss : Msg
+        data class Handled(val ids: Set<String>, val accept: Boolean) : Msg
+        data class MergeFinished(val ready: Boolean) : Msg
+    }
+
+    private companion object {
+        const val NOT_FOUND = 404
+        const val METHOD_NOT_ALLOWED = 405
+    }
+}

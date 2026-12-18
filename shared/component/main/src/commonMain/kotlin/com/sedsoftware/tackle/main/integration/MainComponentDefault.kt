@@ -103,6 +103,11 @@ class MainComponentDefault internal constructor(
         notificationsTabComponent = { childContext, componentOutput ->
             NotificationsTabComponentDefault(
                 api = NotificationsComponentApi(authorizedApi),
+                alertsApi = authorizedApi,
+                statusApi = StatusComponentApi(authorizedApi, database),
+                settings = StatusComponentSettings(settings),
+                tools = StatusComponentTools(platformTools),
+                session = { "${settings.domainNormalized}|${settings.ownId}|${settings.token}" },
                 dispatchers = dispatchers,
                 componentContext = childContext,
                 storeFactory = storeFactory,
@@ -151,9 +156,7 @@ class MainComponentDefault internal constructor(
     override fun onAccountBlocked(accountId: String) {
         explore?.search?.invalidateResults()
         explore?.discovery?.invalidateResults()
-        stack.value.items.forEach { entry ->
-            (entry.instance as? Child.NotificationsTab)?.component?.onAccountBlocked(accountId)
-        }
+        notifications?.onAccountBlocked(accountId)
     }
 
     override fun reloadHomeAfterListChange() {
@@ -166,19 +169,26 @@ class MainComponentDefault internal constructor(
     private val explore: ExploreTabComponent?
         get() = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.ExploreTab)?.component }
 
+    private val notifications: NotificationsTabComponent?
+        get() = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.NotificationsTab)?.component }
+
     override fun refreshAfterSafetyChange() {
+        notifications?.alerts?.refreshAfterSafetyChange()
+        notifications?.alertRequests?.onDetailsDismiss()
         explore?.search?.invalidateResults()
         explore?.discovery?.invalidateResults()
         forEachTimeline { it.refreshAfterSafetyChange() }
     }
 
     override fun removeStatus(statusId: String) {
+        notifications?.alerts?.removeStatus(statusId)
         explore?.search?.removeStatus(statusId)
         explore?.discovery?.removeStatus(statusId)
         forEachTimeline { it.removeStatus(statusId) }
     }
 
     override fun updateStatus(status: Status) {
+        notifications?.alerts?.updateStatus(status)
         explore?.search?.updateStatus(status)
         explore?.discovery?.updateStatus(status)
         forEachTimeline { it.updateStatus(status) }

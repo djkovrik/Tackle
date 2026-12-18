@@ -4,6 +4,13 @@ import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Account
 
 interface NotificationsTabComponent {
+    enum class Section { ALERTS, REQUESTS, POLICY, FOLLOW }
+
+    val alerts: AlertsComponent
+    val alertRequests: AlertRequestsComponent
+    val section: Value<Section>
+    fun onSectionClick(section: Section)
+
     val model: Value<Model>
     fun onSourceClick(notifications: Boolean)
     fun onAccountClick(id: String)

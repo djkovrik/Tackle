@@ -5,6 +5,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal data class MarkerResponse(
-    @SerialName("last_read_id") val lastReadId: String,
+    @Serializable(with = IdSerializer::class) @SerialName("last_read_id") val lastReadId: String,
     @SerialName("version") val version: Int,
 )

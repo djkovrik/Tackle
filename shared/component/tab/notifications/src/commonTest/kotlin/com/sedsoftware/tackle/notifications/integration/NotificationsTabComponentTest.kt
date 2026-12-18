@@ -9,8 +9,13 @@ import com.arkivanov.essenty.lifecycle.resume
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.AlertsApi
 import com.sedsoftware.tackle.domain.model.AccountPage
+import com.sedsoftware.tackle.domain.model.Alert
+import com.sedsoftware.tackle.domain.model.AlertPage
+import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.Relationship
+import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.notifications.Instances
 import com.sedsoftware.tackle.notifications.NotificationsApi
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent
@@ -30,20 +35,42 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
     private val account = Instances.account
     private val empty = AccountPage(emptyList(), null)
 
+    private val alerts = mock<AlertsApi>()
+    private val statuses = mock<StatusComponentGateways.Api>()
+
     override fun createComponent(): NotificationsTabComponent = NotificationsTabComponentDefault(
-        DefaultComponentContext(lifecycle), DefaultStoreFactory(), api, testDispatchers, componentOutput::add,
+        DefaultComponentContext(lifecycle), DefaultStoreFactory(), api, testDispatchers,
+        alerts, statuses, mock(), mock(), { "session" }, componentOutput::add,
     )
 
     @BeforeTest
     fun before() {
         everySuspend { api.getFollowRequests(null) } returns empty
+        everySuspend { alerts.alerts(null, null, true) } returns AlertPage(emptyList(), null)
+        everySuspend { alerts.unreadAlerts(true) } returns 0
+        everySuspend { statuses.getMarker(MarkerTimeline.NOTIFICATIONS) } returns null
         setUp()
+        component.onSectionClick(NotificationsTabComponent.Section.FOLLOW)
     }
 
     @AfterTest
     fun after() {
         lifecycle.destroy()
         tearDown()
+    }
+
+    @Test
+    fun followNotificationOpensIncomingRequestsWithoutUsingNotificationModeration() {
+        val follow = Instances.account
+        val row = Alert("opaque", "76", "follow_request", listOf(follow))
+        everySuspend { alerts.alerts(null, null, true) } returns AlertPage(listOf(row), null)
+        everySuspend { api.getFollowRequests(null) } returns AccountPage(listOf(follow), null)
+        component.onSectionClick(NotificationsTabComponent.Section.ALERTS)
+        component.alerts.refresh()
+        component.alerts.onFollowRequestClick(row.key)
+        assertThat(component.section.value).isEqualTo(NotificationsTabComponent.Section.FOLLOW)
+        assertThat(component.model.value.items).isEqualTo(listOf(follow))
+        verifySuspend(exactly(0)) { alerts.alertRequests(null) }
     }
 
     @Test
