@@ -196,7 +196,8 @@ private fun Document(component: InstanceComponent, model: Model, section: Sectio
         val host = documentHost(url)
         if (content.isNotBlank() && expanded) Text(content, Modifier.padding(bottom = 8.dp))
         if (host != null && (content.isBlank() || expanded)) BrowserLink(url, host)
-        if (host == null && content.isBlank() && section !in model.errors && section !in model.loading) {
+        val loaded = section !in model.errors && section !in model.loading
+        if (loaded && host == null && content.isBlank()) {
             Text(
                 stringResource(Res.string.instance_missing),
                 style = MaterialTheme.typography.bodyMedium,
@@ -210,11 +211,13 @@ private fun Document(component: InstanceComponent, model: Model, section: Sectio
 private fun BrowserLink(url: String, host: String) {
     val handler = LocalUriHandler.current
     var failed by remember(url) { mutableStateOf(false) }
-    TextButton(onClick = { failed = runCatching { handler.openUri(url) }.isFailure }) {
-        Icon(Icons.Default.OpenInNew, contentDescription = null)
-        Text(stringResource(Res.string.instance_browser, host), Modifier.padding(start = 8.dp))
+    Column {
+        TextButton(onClick = { failed = runCatching { handler.openUri(url) }.isFailure }) {
+            Icon(Icons.Default.OpenInNew, contentDescription = null)
+            Text(stringResource(Res.string.instance_browser, host), Modifier.padding(start = 8.dp))
+        }
+        if (failed) Text(stringResource(Res.string.instance_link_failed), color = MaterialTheme.colorScheme.error)
     }
-    if (failed) Text(stringResource(Res.string.instance_link_failed), color = MaterialTheme.colorScheme.error)
 }
 
 @Composable
@@ -222,10 +225,11 @@ internal fun plainContent(html: String): String = remember(html) { instanceText(
 
 @Composable
 internal fun SectionStatus(component: InstanceComponent, model: Model, section: Section) {
-    if (section in model.loading) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-    } else {
-        model.errors[section]?.let { failure ->
+    val failure = model.errors[section]
+    Column {
+        if (section in model.loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else if (failure != null) {
             val write = section == Section.ANNOUNCEMENTS && model.failedId != null
             val message = when (failure) {
                 Failure.UNAUTHORIZED -> Res.string.instance_unauthorized

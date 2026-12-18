@@ -47,11 +47,19 @@ import tackle.shared.compose.generated.resources.instance_remove_reaction
 internal fun Announcements(component: InstanceComponent, model: Model) {
     val section = Section.ANNOUNCEMENTS
     val idle = section !in model.loading && section !in model.errors && model.busyId == null
-    if (model.failedId == null && !idle && model.busyId == null) {
-        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
-            SectionStatus(component, model, section)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (model.failedId == null && !idle && model.busyId == null) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
+                SectionStatus(component, model, section)
+            }
         }
+        AnnouncementList(component, model, idle)
     }
+}
+
+@Composable
+private fun AnnouncementList(component: InstanceComponent, model: Model, idle: Boolean) {
+    val section = Section.ANNOUNCEMENTS
     LazyColumn(
         modifier = Modifier.widthIn(max = 600.dp).fillMaxSize().testTag("instance-announcements-list"),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),

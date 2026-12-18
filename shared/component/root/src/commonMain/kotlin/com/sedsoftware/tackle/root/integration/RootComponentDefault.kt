@@ -406,18 +406,7 @@ class RootComponentDefault internal constructor(
             is Config.ViewVideo ->
                 Child.ViewVideo(mediaComponent(componentContext, listOf(config.attachment), 0, childNavigation::pop, output))
 
-            Config.Instance -> Child.Instance(
-                InstanceComponentDefault(
-                    componentContext = componentContext,
-                    storeFactory = actions.storeFactory,
-                    api = actions.api,
-                    initial = actions.instance,
-                    sessionActive = session.currentSessionCheck(),
-                    onBack = ::onBack,
-                    dispatchers = dispatchers,
-                )
-            )
-            Config.Inbox -> inbox(componentContext, output)
+            is Config.HomeDestination -> homeDestination(config, componentContext, output)
 
             is Config.Thread ->
                 Child.Thread(threadComponent(componentContext, config.statusId, ::onBack, output))
@@ -447,6 +436,25 @@ class RootComponentDefault internal constructor(
 
     private fun openThreadFrom(origin: Config): (String) -> Unit = { id ->
         if (stack.active.configuration == origin) childNavigation.pushToFront(Config.Thread(id))
+    }
+
+    private fun homeDestination(
+        config: Config.HomeDestination,
+        componentContext: ComponentContext,
+        output: (ComponentOutput) -> Unit,
+    ): Child = when (config) {
+        Config.Instance -> Child.Instance(
+            InstanceComponentDefault(
+                componentContext = componentContext,
+                storeFactory = actions.storeFactory,
+                api = actions.api,
+                initial = actions.instance,
+                sessionActive = session.currentSessionCheck(),
+                onBack = ::onBack,
+                dispatchers = dispatchers,
+            )
+        )
+        Config.Inbox -> inbox(componentContext, output)
     }
 
     private fun inbox(componentContext: ComponentContext, output: (ComponentOutput) -> Unit) =
@@ -911,10 +919,13 @@ class RootComponentDefault internal constructor(
         data class Collections(val profileId: String, val collectionId: String?, val depth: Int) : Discovery
 
         @Serializable
-        data object Inbox : Config
+        sealed interface HomeDestination : Config
 
         @Serializable
-        data object Instance : Config
+        data object Inbox : HomeDestination
+
+        @Serializable
+        data object Instance : HomeDestination
 
         @Serializable
         data class Editor(val reply: ReplyTarget? = null, val quote: QuoteTarget? = null, val direct: Boolean = false) : Config
