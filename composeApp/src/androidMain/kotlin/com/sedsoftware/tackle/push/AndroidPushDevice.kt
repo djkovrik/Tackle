@@ -17,6 +17,7 @@ import com.russhwolf.settings.Settings
 import com.sedsoftware.tackle.BuildConfig
 import com.sedsoftware.tackle.MainActivity
 import com.sedsoftware.tackle.R
+import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
 import com.sedsoftware.tackle.network.pushApi
 import com.sedsoftware.tackle.settings.SettingsModule
 import com.sedsoftware.tackle.settings.SettingsModuleDependencies
@@ -32,7 +33,7 @@ import java.util.concurrent.TimeUnit
 
 internal const val PUSH_TAP = "com.sedsoftware.tackle.OPEN_NOTIFICATIONS"
 internal const val PUSH_ID = "installation_id"
-private const val CHANNEL = "mastodon"
+internal const val CHANNEL = "mastodon"
 private const val NOTIFICATION = 1
 
 internal fun messagingAutoInit(app: Context) = MessagingAutoInit(
@@ -104,13 +105,13 @@ private class AndroidPushDevice(private val app: Context, private val autoInit: 
         autoInit.onEnrollmentChanged(value != null)
     }
 
-    override fun permitted(): Boolean {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return false
-        return notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 ||
-            notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
-    }
+    override fun permission(): PushPermissionAction = notificationAccess(
+        missingRuntimePermission = Build.VERSION.SDK_INT >= 33 &&
+            app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED,
+        appEnabled = notifications.areNotificationsEnabled(),
+        channelBlocked = Build.VERSION.SDK_INT >= 26 &&
+            notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE,
+    )
 
     override fun token(): String {
         createChannel()

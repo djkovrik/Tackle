@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.notifications.LocalPushController
 import com.sedsoftware.tackle.compose.ui.notifications.PushController
+import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
 import com.sedsoftware.tackle.compose.ui.notifications.PushSettings
 import com.sedsoftware.tackle.compose.ui.notifications.PushState
 import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
@@ -25,6 +26,7 @@ private fun previewController(initial: PushState) = object : PushController {
     override val state = MutableStateFlow(initial)
     override fun refresh() = Unit
     override fun permission() = Unit
+    override fun openSettings() = Unit
     override fun enable(code: String, alerts: Set<String>, policy: String) = Unit
     override fun update(alerts: Set<String>, policy: String) = Unit
     override fun disable() = Unit
@@ -57,7 +59,11 @@ private fun PreviewPushActive() = PushDialogPreview(PushState(PushStatus.ON, pol
 
 @Preview
 @Composable
-private fun PreviewPushBlocked() = PushDialogPreview(PushState(PushStatus.BLOCKED))
+private fun PreviewPushBlocked() = PushDialogPreview(PushState(PushStatus.BLOCKED, permission = PushPermissionAction.APP_SETTINGS))
+
+@Preview
+@Composable
+private fun PreviewPushRationale() = PushDialogPreview(PushState(PushStatus.PERMISSION, permission = PushPermissionAction.RATIONALE))
 
 @Preview
 @Composable

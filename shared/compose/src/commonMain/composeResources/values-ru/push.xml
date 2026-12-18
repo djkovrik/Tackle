@@ -3,8 +3,12 @@
     <string name="push_title">Push-уведомления</string>
     <string name="push_unavailable">Для доставки уведомлений в этой сборке нужно настроить Firebase и сервер пересылки.</string>
     <string name="push_unsupported">Push недоступен для текущего сеанса. Лента уведомлений по-прежнему работает.</string>
-    <string name="push_ask">Разрешите уведомления Android для этого аккаунта. Затем понадобится код бета-теста.</string>
-    <string name="push_denied">Уведомления Android отключены. В настройках системы разрешите уведомления для Tackle и канала push-уведомлений.</string>
+    <string name="push_ask">Разрешите Tackle показывать уведомления на этом устройстве.</string>
+    <string name="push_rationale">Разрешение нужно, чтобы Tackle показывал уведомления в фоновом режиме. Без него вы по-прежнему можете читать уведомления в приложении.</string>
+    <string name="push_retry">Разрешение на уведомления пока не получено. Можно повторить запрос или проверить настройки Android.</string>
+    <string name="push_request_again">Повторить запрос</string>
+    <string name="push_app_settings">Уведомления для Tackle отключены. Включите их в настройках Android.</string>
+    <string name="push_channel_settings">Канал push-уведомлений отключён. Включите его в настройках Android.</string>
     <string name="push_allow">Разрешить уведомления</string>
     <string name="push_settings">Открыть настройки</string>
     <string name="push_info">В бета-версии уведомления без превью приходят через сервер пересылки и Google Firebase. Эти настройки действуют только для push на этом устройстве.</string>

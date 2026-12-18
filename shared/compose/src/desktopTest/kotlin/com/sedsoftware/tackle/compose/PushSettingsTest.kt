@@ -13,6 +13,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.notifications.NotificationsTabContent
 import com.sedsoftware.tackle.compose.ui.notifications.PushController
+import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
 import com.sedsoftware.tackle.compose.ui.notifications.PushSettings
 import com.sedsoftware.tackle.compose.ui.notifications.PushState
 import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
@@ -66,6 +67,64 @@ class PushSettingsTest {
         runOnIdle { assertEquals(listOf("permission", "enable", "update", "disable"), controller.calls) }
     }
 
+    @Test
+    fun requestAndBothRetriesOfferSettingsWithoutAutomaticRequestsOrEnrollment() = runComposeUiTest {
+        val controller = FakePushController()
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                TackleTheme { PushSettings(controller) {} }
+            }
+        }
+        val actions = listOf(PushPermissionAction.REQUEST, PushPermissionAction.RATIONALE, PushPermissionAction.RETRY)
+        for (status in listOf(PushStatus.PERMISSION, PushStatus.BLOCKED)) {
+            for (action in actions) {
+                runOnIdle {
+                    controller.calls.clear()
+                    controller.state.value = PushState(status, permission = action)
+                }
+                onNodeWithTag("push-permission").assertIsEnabled()
+                onNodeWithTag("push-code").assertDoesNotExist()
+                if (status == PushStatus.BLOCKED) onNodeWithTag("push-disable").assertIsEnabled()
+                runOnIdle { assertEquals(emptyList<String>(), controller.calls) }
+                onNodeWithTag("push-settings").performScrollTo().performClick()
+                runOnIdle { assertEquals(listOf("settings"), controller.calls) }
+                onNodeWithTag("push-permission").performScrollTo().performClick()
+                onNodeWithTag("push-permission").assertDoesNotExist()
+                onNodeWithTag("push-settings").assertDoesNotExist()
+                onNodeWithTag("push-submit").assertIsNotEnabled()
+                runOnIdle { assertEquals(listOf("settings", "permission"), controller.calls) }
+            }
+        }
+    }
+
+    @Test
+    fun disabledAppOrChannelOnlyOffersSettingsAndPreservesExistingOptOut() = runComposeUiTest {
+        val controller = FakePushController()
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                TackleTheme { PushSettings(controller) {} }
+            }
+        }
+        for (status in listOf(PushStatus.PERMISSION, PushStatus.BLOCKED)) {
+            for (action in listOf(PushPermissionAction.APP_SETTINGS, PushPermissionAction.CHANNEL_SETTINGS)) {
+                runOnIdle {
+                    controller.calls.clear()
+                    controller.state.value = PushState(status, permission = action)
+                }
+                onNodeWithTag("push-permission").assertDoesNotExist()
+                onNodeWithTag("push-submit").assertDoesNotExist()
+                onNodeWithTag("push-settings").performScrollTo().performClick()
+                runOnIdle { assertEquals(listOf("settings"), controller.calls) }
+                if (status == PushStatus.BLOCKED) {
+                    onNodeWithTag("push-disable").performScrollTo().performClick()
+                    runOnIdle { assertEquals(listOf("settings", "disable"), controller.calls) }
+                } else {
+                    onNodeWithTag("push-disable").assertDoesNotExist()
+                }
+            }
+        }
+    }
+
     private class FakePushController : PushController {
         override val state = MutableStateFlow(PushState(PushStatus.UNAVAILABLE))
         val calls = mutableListOf<String>()
@@ -74,7 +133,12 @@ class PushSettingsTest {
 
         override fun permission() {
             calls += "permission"
-            state.value = PushState(PushStatus.OFF)
+            val status = if (state.value.status == PushStatus.BLOCKED) PushStatus.ON else PushStatus.OFF
+            state.value = PushState(status, permission = PushPermissionAction.GRANTED)
+        }
+
+        override fun openSettings() {
+            calls += "settings"
         }
 
         override fun enable(code: String, alerts: Set<String>, policy: String) {

@@ -11,6 +11,7 @@ interface PushController {
     val state: StateFlow<PushState>
     fun refresh()
     fun permission()
+    fun openSettings()
     fun enable(code: String, alerts: Set<String>, policy: String)
     fun update(alerts: Set<String>, policy: String)
     fun disable()
@@ -18,13 +19,15 @@ interface PushController {
 
 enum class PushStatus { UNAVAILABLE, UNSUPPORTED, PERMISSION, OFF, ON, BLOCKED }
 
+enum class PushPermissionAction { REQUEST, RATIONALE, RETRY, APP_SETTINGS, CHANNEL_SETTINGS, GRANTED }
+
 data class PushState(
     val status: PushStatus,
     val alerts: Set<String> = setOf("mention", "follow", "reblog", "favourite"),
     val policy: String = "all",
     val busy: Boolean = false,
     val failed: Boolean = false,
-    val permissionDenied: Boolean = false,
+    val permission: PushPermissionAction = PushPermissionAction.REQUEST,
 ) {
     companion object {
         // Subscription fields common to all supported server versions.

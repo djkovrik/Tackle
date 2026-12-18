@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.push
 
+import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
 import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.PushApi
@@ -32,17 +33,58 @@ class PushManagerTest {
         missing.enable("beta", setOf("mention"), "all")
         assertEquals(PushStatus.UNAVAILABLE, missing.state.value.status)
         device.allowed = false
-        manager.permissionResult(false)
+        manager.permissionChanged(showRationale = false, requestFinished = true)
         manager.enable("beta", setOf("mention"), "all")
         assertEquals(PushStatus.PERMISSION, manager.state.value.status)
-        assertTrue(manager.state.value.permissionDenied)
+        assertEquals(PushPermissionAction.RETRY, manager.state.value.permission)
         device.allowed = true
-        manager.permissionResult(true)
+        manager.permissionChanged(showRationale = false, requestFinished = true)
         manager.enable("", setOf("mention"), "all")
         drain()
         assertTrue(engine.requestHistory.isEmpty())
         assertEquals(0, device.tokenReads)
         assertEquals(PushStatus.OFF, manager.state.value.status)
+    }
+
+    @Test
+    fun denialRetryAndSettingsReturnDoNotEnrollOrReadAToken() = scenario {
+        device.allowed = false
+        manager.permissionChanged(showRationale = true, requestFinished = true)
+        assertEquals(PushPermissionAction.RATIONALE, manager.state.value.permission)
+        manager.permissionChanged(showRationale = false, requestFinished = true)
+        assertEquals(PushPermissionAction.RETRY, manager.state.value.permission)
+        manager.refresh()
+        assertEquals(PushPermissionAction.RETRY, manager.state.value.permission)
+        device.allowed = true
+        manager.permissionChanged(showRationale = false)
+        drain()
+        assertEquals(PushStatus.OFF, manager.state.value.status)
+        assertEquals(0, device.tokenReads)
+        assertTrue(engine.requestHistory.isEmpty())
+        assertNull(first.subscription)
+    }
+
+    @Test
+    fun blockedSubscriptionCanRecoverOrBeDisabledWithoutEnrollingAgain() = scenario {
+        val item = enroll()
+        device.allowed = false
+        manager.permissionChanged(showRationale = true)
+        assertEquals(PushStatus.BLOCKED, manager.state.value.status)
+        assertEquals(PushPermissionAction.RATIONALE, manager.state.value.permission)
+        deliver(item)
+        assertTrue(device.shown.isEmpty())
+        device.allowed = true
+        manager.permissionChanged(showRationale = false)
+        assertEquals(PushStatus.ON, manager.state.value.status)
+        assertTrue(manager.current(item.id))
+        assertEquals(1, device.tokenReads)
+        device.allowed = false
+        manager.permissionChanged(showRationale = false)
+        manager.disable()
+        drain()
+        assertEquals(PushStatus.PERMISSION, manager.state.value.status)
+        assertNull(device.saved)
+        assertNull(first.subscription)
     }
 
     @Test
@@ -279,7 +321,7 @@ class PushManagerTest {
         override fun login() = account
         override fun load() = saved
         override fun save(value: Installation?) { saved = value }
-        override fun permitted() = allowed
+        override fun permission() = if (allowed) PushPermissionAction.GRANTED else PushPermissionAction.REQUEST
         override fun token(): String {
             tokenReads++
             return fcm

@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.push
 
+import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
 import com.sedsoftware.tackle.compose.ui.notifications.PushState
 import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
 import com.sedsoftware.tackle.domain.TackleException
@@ -41,7 +42,8 @@ internal interface PushDevice {
     fun login(): PushLogin?
     fun load(): Installation?
     fun save(value: Installation?)
-    fun permitted(): Boolean
+    fun permission(): PushPermissionAction
+    fun permitted(): Boolean = permission() == PushPermissionAction.GRANTED
     fun token(): String
     fun notifyUser(id: String)
 }
@@ -55,23 +57,34 @@ internal class PushManager(
     private val requests = Mutex()
     private var generation = 0L
     private var active = device.load()
-    private var denied = false
+    private var rationale = false
+    private var attempted = false
     val state = MutableStateFlow(localState())
 
     private fun localState(): PushState {
+        if (relay == null) return PushState(PushStatus.UNAVAILABLE)
         val value = active
+        val action = permissionAction(device.permission(), rationale, attempted)
+        val allowed = action == PushPermissionAction.GRANTED
         return when {
-            relay == null -> PushState(PushStatus.UNAVAILABLE)
-            value != null -> PushState(if (device.permitted()) PushStatus.ON else PushStatus.BLOCKED, value.alerts, value.policy)
-            !device.permitted() -> PushState(PushStatus.PERMISSION, permissionDenied = denied)
-            else -> PushState(PushStatus.OFF)
+            value != null -> PushState(
+                if (allowed) PushStatus.ON else PushStatus.BLOCKED, value.alerts, value.policy, permission = action,
+            )
+            !allowed -> PushState(PushStatus.PERMISSION, permission = action)
+            else -> PushState(PushStatus.OFF, permission = action)
         }
     }
 
+    // Re-read Android's state even on a false callback. No token lookup or subscription work here.
     @Synchronized
-    fun permissionResult(granted: Boolean) {
-        denied = !granted
-        if (!state.value.busy) state.value = localState()
+    fun permissionChanged(showRationale: Boolean, requestFinished: Boolean = false) {
+        rationale = showRationale
+        attempted = attempted || requestFinished
+        val previous = state.value
+        if (previous.status == PushStatus.UNSUPPORTED) return
+        val next = localState()
+        if (next.permission == PushPermissionAction.GRANTED) attempted = false
+        state.value = next.copy(busy = previous.busy, failed = previous.failed)
     }
 
     @Synchronized

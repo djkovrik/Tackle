@@ -1,8 +1,8 @@
 package com.sedsoftware.tackle
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,9 +18,11 @@ import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitD
 import com.sedsoftware.tackle.compose.ui.RootContent
 import com.sedsoftware.tackle.compose.ui.notifications.LocalPushController
 import com.sedsoftware.tackle.compose.ui.notifications.PushController
-import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
+import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
+import com.sedsoftware.tackle.push.CHANNEL
 import com.sedsoftware.tackle.push.PUSH_ID
 import com.sedsoftware.tackle.push.PUSH_TAP
+import com.sedsoftware.tackle.push.canRequest
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.RootComponentFactory
 import io.github.vinceglb.filekit.FileKit
@@ -40,24 +42,65 @@ class MainActivity : ComponentActivity() {
     private lateinit var root: RootComponent
     private val push get() = (application as TackleApp).push
     private val requestPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        push.permissionResult(it)
+        updatePermission(requestFinished = true)
     }
     private val settings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        push.refresh()
+        updatePermission()
     }
     private val controller = object : PushController {
         override val state get() = push.state
-        override fun refresh() = push.refresh()
+        override fun refresh() {
+            updatePermission()
+            push.refresh()
+        }
         override fun enable(code: String, alerts: Set<String>, policy: String) = push.enable(code, alerts, policy)
         override fun update(alerts: Set<String>, policy: String) = push.update(alerts, policy)
         override fun disable() = push.disable()
         override fun permission() {
-            if (Build.VERSION.SDK_INT >= 33 && !state.value.permissionDenied && state.value.status != PushStatus.BLOCKED &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
+            val displayed = state.value.permission
+            updatePermission()
+            if (Build.VERSION.SDK_INT >= 33 && displayed == state.value.permission && displayed.canRequest()) {
                 requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                settings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+
+        override fun openSettings() {
+            updatePermission()
+            openNotificationSettings(state.value.permission == PushPermissionAction.CHANNEL_SETTINGS)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updatePermission()
+    }
+
+    private fun updatePermission(requestFinished: Boolean = false) {
+        val rationale = Build.VERSION.SDK_INT >= 33 &&
+            shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        push.permissionChanged(rationale, requestFinished)
+    }
+
+    private fun openNotificationSettings(channelBlocked: Boolean) {
+        val destinations = buildList {
+            if (Build.VERSION.SDK_INT >= 26) {
+                if (channelBlocked) add(
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
+                )
+                add(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+            add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+        for (destination in destinations) {
+            try {
+                settings.launch(destination)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Some devices omit the channel or app notification settings screen.
+            } catch (_: SecurityException) {
+                // A vendor settings screen can be private. Try the next destination.
             }
         }
     }

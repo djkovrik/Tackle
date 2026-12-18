@@ -3,8 +3,12 @@
     <string name="push_title">Push notifications</string>
     <string name="push_unavailable">This build needs Firebase and a push relay to receive notifications.</string>
     <string name="push_unsupported">Push is unavailable for this sign-in. Your notification feed still works.</string>
-    <string name="push_ask">Allow Android notifications to set up push for this account. You’ll also need a beta code.</string>
-    <string name="push_denied">Android notifications are off. Allow notifications for Tackle and its push channel in system settings.</string>
+    <string name="push_ask">Allow Tackle to show notifications on this device.</string>
+    <string name="push_rationale">Tackle needs permission to alert you when the app is in the background. You can still read notifications in the app without it.</string>
+    <string name="push_retry">Android hasn’t granted notification access. You can ask again or check system settings.</string>
+    <string name="push_request_again">Ask again</string>
+    <string name="push_app_settings">Notifications are off for Tackle. Turn them on in Android settings.</string>
+    <string name="push_channel_settings">The push notification channel is off. Turn it on in Android settings.</string>
     <string name="push_allow">Allow notifications</string>
     <string name="push_settings">Open settings</string>
     <string name="push_info">In this beta, a relay and Google’s Firebase deliver notifications without previews. These choices only affect push on this device.</string>

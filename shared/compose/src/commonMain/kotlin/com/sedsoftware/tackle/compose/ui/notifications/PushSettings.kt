@@ -44,9 +44,10 @@ import tackle.shared.compose.generated.resources.edit_save
 import tackle.shared.compose.generated.resources.history_close
 import tackle.shared.compose.generated.resources.push_all
 import tackle.shared.compose.generated.resources.push_allow
+import tackle.shared.compose.generated.resources.push_app_settings
 import tackle.shared.compose.generated.resources.push_ask
+import tackle.shared.compose.generated.resources.push_channel_settings
 import tackle.shared.compose.generated.resources.push_code
-import tackle.shared.compose.generated.resources.push_denied
 import tackle.shared.compose.generated.resources.push_disable
 import tackle.shared.compose.generated.resources.push_enable
 import tackle.shared.compose.generated.resources.push_enroll_error
@@ -57,6 +58,9 @@ import tackle.shared.compose.generated.resources.push_info
 import tackle.shared.compose.generated.resources.push_none
 import tackle.shared.compose.generated.resources.push_on
 import tackle.shared.compose.generated.resources.push_open
+import tackle.shared.compose.generated.resources.push_rationale
+import tackle.shared.compose.generated.resources.push_request_again
+import tackle.shared.compose.generated.resources.push_retry
 import tackle.shared.compose.generated.resources.push_settings
 import tackle.shared.compose.generated.resources.push_source
 import tackle.shared.compose.generated.resources.push_title
@@ -96,7 +100,7 @@ internal fun PushSettingsButton(controller: PushController, modifier: Modifier =
 internal fun PushSettings(controller: PushController, modifier: Modifier = Modifier, close: () -> Unit) {
     val state by controller.state.collectAsState()
     val scroll = rememberScrollState()
-    LaunchedEffect(state.status, state.failed) {
+    LaunchedEffect(state.status, state.permission, state.failed) {
         scroll.scrollTo(0)
     }
     Surface(modifier = modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -129,14 +133,34 @@ internal fun PushSettings(controller: PushController, modifier: Modifier = Modif
 @Composable
 private fun PushPermission(state: PushState, controller: PushController) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val settings = state.permissionDenied || state.status == PushStatus.BLOCKED
-        Text(stringResource(if (settings) Res.string.push_denied else Res.string.push_ask))
-        TackleButton(
-            text = stringResource(if (settings) Res.string.push_settings else Res.string.push_allow),
-            modifier = Modifier.fillMaxWidth().testTag("push-permission"),
-            enabled = !state.busy,
-            onClick = controller::permission,
-        )
+        val (message, request) = when (state.permission) {
+            PushPermissionAction.REQUEST -> Res.string.push_ask to Res.string.push_allow
+            PushPermissionAction.RATIONALE -> Res.string.push_rationale to Res.string.push_request_again
+            PushPermissionAction.RETRY -> Res.string.push_retry to Res.string.push_request_again
+            PushPermissionAction.APP_SETTINGS -> Res.string.push_app_settings to null
+            PushPermissionAction.CHANNEL_SETTINGS -> Res.string.push_channel_settings to null
+            PushPermissionAction.GRANTED -> null to null
+        }
+        if (message != null) {
+            Text(stringResource(message), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (request != null) {
+                TackleButton(
+                    text = stringResource(request),
+                    modifier = Modifier.fillMaxWidth().testTag("push-permission"),
+                    enabled = !state.busy,
+                    onClick = controller::permission,
+                )
+                TextButton(onClick = controller::openSettings, modifier = Modifier.testTag("push-settings")) {
+                    Text(stringResource(Res.string.push_settings))
+                }
+            } else {
+                TackleButton(
+                    text = stringResource(Res.string.push_settings),
+                    modifier = Modifier.fillMaxWidth().testTag("push-settings"),
+                    onClick = controller::openSettings,
+                )
+            }
+        }
         if (state.status == PushStatus.BLOCKED) DisablePush(controller)
     }
 }
