@@ -89,7 +89,7 @@ internal class AuthFlowManager(
     }
 
     private fun rememberPushCapabilities(instance: Instance) {
-        if (!instance.domain.equals(settings.domainShort, ignoreCase = true)) return
+        // The verified request origin can differ from the local domain used in handles.
         val key = instance.config.vapidPublicKey
         if (key.isNotBlank()) settings.vapidPublicKey = key
         settings.standardPush = supportsStandardPush(instance.version)

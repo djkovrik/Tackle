@@ -379,7 +379,10 @@ class RootComponentDefault internal constructor(
             is Config.Auth ->
                 Child.Auth(authComponent(componentContext, output))
 
-            Config.Main -> mainComponent(componentContext, output).also { session.ready() }
+            Config.Main -> {
+                session.ready()
+                mainComponent(componentContext, output)
+            }
 
             Config.Preferences -> Child.Preferences
 

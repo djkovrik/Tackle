@@ -101,12 +101,30 @@ class AuthFlowManagerTest {
     }
 
     @Test
-    fun foreignInstanceCannotReplaceVerifiedKey() = runTest {
+    fun splitWebAndAccountDomainsUseTheVerifiedOrigin() = runTest {
+        savedSession()
+        settings.domainShort = "social.example.org"
+        settings.domainNormalized = "https://social.example.org"
+        val config = Instance.Config(vapidPublicKey = "split")
+        everySuspend { api.getServerInfo("https://social.example.org") } returns
+            Instance(domain = "example.org", version = "4.4.0", config = config)
+        manager.verifyCredentials().getOrThrow()
+        assertThat(settings.vapidPublicKey).isEqualTo("split")
+        assertThat(settings.standardPush).isEqualTo(true)
+    }
+
+    @Test
+    fun changedSessionCannotReceiveAnOldPublicKey() = runTest {
         savedSession()
         settings.vapidPublicKey = "original"
         val config = Instance.Config(vapidPublicKey = "foreign")
-        everySuspend { api.getServerInfo(any()) } returns Instance(domain = "other.example", version = "4.5.0", config = config)
-        manager.verifyCredentials().getOrThrow()
+        val switched = object : AuthComponentGateways.Api by api {
+            override suspend fun getServerInfo(url: String): Instance {
+                settings.domainNormalized = "https://other.example"
+                return Instance(domain = "mastodon.social", version = "4.5.0", config = config)
+            }
+        }
+        AuthFlowManager(switched, database, settings, tools).verifyCredentials().getOrThrow()
         assertThat(settings.vapidPublicKey).isEqualTo("original")
         assertThat(settings.standardPush).isEqualTo(false)
     }

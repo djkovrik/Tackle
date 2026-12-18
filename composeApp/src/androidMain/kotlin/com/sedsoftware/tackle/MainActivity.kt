@@ -2,6 +2,7 @@ package com.sedsoftware.tackle
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -51,7 +52,9 @@ class MainActivity : ComponentActivity() {
         override fun update(alerts: Set<String>, policy: String) = push.update(alerts, policy)
         override fun disable() = push.disable()
         override fun permission() {
-            if (Build.VERSION.SDK_INT >= 33 && !state.value.permissionDenied && state.value.status != PushStatus.BLOCKED) {
+            if (Build.VERSION.SDK_INT >= 33 && !state.value.permissionDenied && state.value.status != PushStatus.BLOCKED &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
                 requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 settings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))

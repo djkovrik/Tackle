@@ -6,7 +6,9 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.PushApi
 import com.sedsoftware.tackle.domain.model.PushSubscription
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -107,10 +109,14 @@ internal class PushManager(
         }
     }
 
-    fun rotate() {
-        val item = synchronized(this) { active } ?: return
-        scope.launch {
+    @Synchronized
+    fun rotate(): Job? {
+        if (active == null && !state.value.busy) return null
+        val epoch = generation
+        return scope.launch {
             requests.withLock {
+                // An onNewToken callback can race the first PUT. Wait for enrollment to commit.
+                val item = synchronized(this@PushManager) { active?.takeIf { generation == epoch } } ?: return@withLock
                 if (!current(item.id)) return@withLock
                 runCatching {
                     // Fetch the latest value even if callbacks from Play Services arrived out of order.
@@ -170,15 +176,16 @@ internal class PushManager(
         generation++
         val item = active
         active = null
-        device.save(null)
+        if (item != null) device.save(null)
         state.value = localState()
         if (item == null) return
         val login = device.login()?.takeIf { it.session == item.session }
         scope.launch { requests.withLock { revoke(item, login) } }
     }
 
-    private suspend fun revoke(item: Installation, login: PushLogin?) {
-        if (item.origin == relay?.origin) runCatching { relay.delete(item.id, item.secret) }
+    private suspend fun revoke(item: Installation, login: PushLogin?) = coroutineScope {
+        // A slow relay must not delay the last chance to use the old OAuth token.
+        if (item.origin == relay?.origin) launch { runCatching { relay.delete(item.id, item.secret) } }
         if (login != null) removeSubscription(login.api, item.endpoint)
     }
 
@@ -214,7 +221,11 @@ internal class PushManager(
                             active = value
                             state.value = localState()
                         }
-                        failure == null || code == 401 -> disable()
+                        code == 401 -> {
+                            disable()
+                            state.value = PushState(PushStatus.UNSUPPORTED)
+                        }
+                        failure == null -> disable()
                         active == null && (failure is MissingKey || code == 403) ->
                             state.value = PushState(PushStatus.UNSUPPORTED)
                         else -> state.value = localState().copy(failed = true)

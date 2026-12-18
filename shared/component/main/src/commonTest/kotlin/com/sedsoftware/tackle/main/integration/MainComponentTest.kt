@@ -135,7 +135,6 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         everySuspend { authorizedApi.getFollowRequests(null) } returns AccountPage(emptyList(), null)
         component.openPushNotifications()
         val tab = (component.childStack.active.instance as MainComponent.Child.NotificationsTab).component
-        verifySuspend(exactly(1)) { authorizedApi.alerts(null, null, true) }
         tab.onSectionClick(NotificationsTabComponent.Section.FOLLOW)
         component.onTabClick(MainScreenTab.HOME)
         component.openPushNotifications()

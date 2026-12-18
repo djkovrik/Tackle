@@ -46,6 +46,23 @@ class PushManagerTest {
     }
 
     @Test
+    fun missingLegacyKeyOrPushScopePreservesLoginWithoutStartingFcm() = scenario {
+        first.appKey = ""
+        val login = PushLogin("session-old", first, "", false)
+        device.account = login
+        manager.enable("beta", setOf("mention"), "all")
+        drain()
+        assertEquals(PushStatus.UNSUPPORTED, manager.state.value.status)
+        first.failure = TackleException.RemoteServerException(null, 403, null)
+        manager.enable("beta", setOf("mention"), "all")
+        drain()
+        assertEquals(PushStatus.UNSUPPORTED, manager.state.value.status)
+        assertEquals(login, device.account)
+        assertEquals(0, device.tokenReads)
+        assertTrue(engine.requestHistory.isEmpty())
+    }
+
+    @Test
     fun fakeFcmRotationKeepsKeysAndEndpointAndChecksPermissionAndPolicyOnDelivery() = scenario {
         val item = enroll()
         assertTrue(first.subscription!!.standard)
@@ -73,6 +90,41 @@ class PushManagerTest {
         assertEquals("none", first.subscription?.policy)
         deliver(item)
         assertEquals(listOf(item.id), device.shown)
+    }
+
+    @Test
+    fun rotationWhileCreatingSubscriptionUpdatesTheSameRoute() = scenario {
+        first.beforeReply = {
+            device.fcm = "changed"
+            manager.rotate()
+        }
+        val item = enroll()
+        val (create, rotate) = engine.requestHistory
+        assertEquals(create.url, rotate.url)
+        assertTrue((rotate.body as TextContent).text.contains("changed"))
+        assertNull(rotate.headers["X-Enroll-Code"])
+        assertTrue(manager.current(item.id))
+    }
+
+    @Test
+    fun fakeFcmAuthenticatesBothPublishedVectorsBeforeShowingReminder() = scenario {
+        val vectors = WebPushCryptoTest()
+        val item = enroll()
+        val examples = listOf(vectors.standardKeys to vectors.standard, vectors.legacyKeys to vectors.legacy)
+        examples.forEach { (keys, message) ->
+            device.saved = Installation(
+                item.session, item.origin, item.id, item.secret, keys, item.endpoint, item.vapid, item.alerts, item.policy,
+            )
+            val restored = PushManager(device, RelayClient(origin, client), scope)
+            val data = message + ("installation_id" to item.id)
+            restored.receive(data + ("installation_id" to "wrong"))
+            restored.receive(data + ("ciphertext" to "broken"))
+            restored.receive(data)
+            restored.disable()
+            restored.receive(data)
+            drain()
+        }
+        assertEquals(listOf(item.id, item.id), device.shown)
     }
 
     @Test
@@ -172,7 +224,7 @@ class PushManagerTest {
         val first = FakeApi()
         val device = FakeDevice(PushLogin("session-A", first, "vapid", true))
         var offline = false
-        private val origin = "https://relay.example"
+        val origin = "https://relay.example"
         val engine = MockEngine { request ->
             val id = request.url.toString().substringAfterLast('/')
             when {
@@ -227,7 +279,8 @@ class PushManagerTest {
         var failure: Exception? = null
         var beforeReply: () -> Unit = {}
 
-        override suspend fun appVapidPublicKey() = "vapid="
+        var appKey = "vapid="
+        override suspend fun appVapidPublicKey() = appKey
         override suspend fun get(): PushSubscription? {
             failure?.let { throw it }
             return subscription

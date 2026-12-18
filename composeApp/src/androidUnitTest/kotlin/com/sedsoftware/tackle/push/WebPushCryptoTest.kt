@@ -8,12 +8,12 @@ import kotlin.test.assertTrue
 
 class WebPushCryptoTest {
     // Public examples only. https://www.rfc-editor.org/rfc/rfc8291#section-5
-    private val standardKeys = WebPushKeys(
+    internal val standardKeys = WebPushKeys(
         p256dh = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
         auth = "BTBZMqHH6r4Tts7J_aSIgg",
         privateKey = "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
     )
-    private val standard = mapOf(
+    internal val standard = mapOf(
         "kind" to "webpush",
         "encoding" to "aes128gcm",
         "ciphertext" to "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27ml" +
@@ -22,12 +22,12 @@ class WebPushCryptoTest {
     )
 
     // https://datatracker.ietf.org/doc/html/draft-ietf-webpush-encryption-04#section-5
-    private val legacyKeys = WebPushKeys(
+    internal val legacyKeys = WebPushKeys(
         p256dh = "BCEkBjzL8Z3C-oi2Q7oE5t2Np-p7osjGLg93qUP0wvqRT21EEWyf0cQDQcakQMqz4hQKYOQ3il2nNZct4HgAUQU",
         auth = "R29vIGdvbyBnJyBqb29iIQ",
         privateKey = "9FWl15_QUQAWDaD3k3l50ZBZQJ4au27F1V4F0uLSD_M",
     )
-    private val legacy = mapOf(
+    internal val legacy = mapOf(
         "kind" to "webpush",
         "encoding" to "aesgcm",
         "encryption" to "salt=\"lngarbyKfMoi9Z75xYXmkg\"",
