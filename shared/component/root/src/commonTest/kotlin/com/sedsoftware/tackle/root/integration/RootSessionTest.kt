@@ -330,63 +330,16 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         verifySuspend(exactly(0)) { authorized.search(any()) }
     }
 
-    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
     @Test
-    fun featuredTagUsesResolvedAuthorAndBackRestoresProfile() = runTest {
-        val author = ReplyFixtures.status.account.copy(id = "056", acct = "writer@remote.example")
-        val post = ReplyFixtures.status.copy(account = author)
-        val tag = FeaturedTag("feature-id", "Books")
-        everySuspend { authorized.lookupAccount(author.acct) } returns author
-        everySuspend { authorized.getAccountFeaturedTags(author.id) } returns listOf(tag)
-        everySuspend { authorized.accountStatuses(author.id, ProfileSection.POSTS, any(), tag.name) } returns StatusPage(listOf(post), null)
-
-        mainOutput(ComponentOutput.ProfileTab.AddressRequested(author.acct))
-        val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
-        assertThat(profile.component.model.value.featuredTags).isEqualTo(listOf(tag.name))
-        profile.component.onFeaturedTagClick(tag.id)
-        assertThat(component.childStack.active.instance).isEqualTo(profile)
-        profile.component.onFeaturedTagClick(tag.name)
-        val timeline = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
-        assertThat(timeline.model.value.timeline).isEqualTo(Timeline.Account(author.id, ProfileSection.POSTS, tagged = tag.name))
-        assertThat(timeline.items.value.items).isEqualTo(listOf(post))
-        timeline.onBack()
-        assertThat(component.childStack.active.instance).isEqualTo(profile)
-        assertThat(profile.component.model.value.featuredTags).isEqualTo(listOf(tag.name))
-        verifySuspend(exactly(1)) { authorized.lookupAccount(author.acct) }
-        settings.token = "second"
-        profile.component.onFeaturedTagClick(tag.name)
-        assertThat(component.childStack.active.instance).isEqualTo(profile)
-    }
+    fun featuredTagUsesResolvedAuthorAndBackRestoresProfile() =
+        component.checkFeaturedTag(authorized, mainOutput, settings)
 
     @Test
-    fun emptyUnsupportedAndFailedFeaturedTagsLeaveProfileUsable() = runTest {
-        everySuspend { authorized.getAccountFeaturedTags("404") } throws TackleException.RemoteServerException(null, 404, null)
-        everySuspend { authorized.getAccountFeaturedTags("500") } throws IllegalStateException("Offline")
-        listOf("200", "404", "500").forEach { id ->
-            val author = ReplyFixtures.status.account.copy(id = id)
-            everySuspend { authorized.getAccount(id) } returns author
-            mainOutput(ComponentOutput.SingleStatus.AuthorRequested(id))
-            val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
-            assertThat(profile.model.value.account).isEqualTo(author)
-            assertThat(profile.model.value.failed).isEqualTo(false)
-            assertThat(profile.model.value.featuredTags).isEqualTo(emptyList<String>())
-            assertThat(profile.model.value.relationship?.id).isEqualTo(id)
-            verifySuspend(exactly(1)) { authorized.getAccountFeaturedTags(id) }
-            profile.onBack()
-        }
-    }
+    fun emptyUnsupportedAndFailedFeaturedTagsLeaveProfileUsable() =
+        component.checkMissingTags(authorized, mainOutput)
 
     @Test
-    fun featuredTagsOpenFromProfileAndReturnToMain() {
-        val main = component.childStack.active.instance
-        everySuspend { authorized.getFeaturedTags() } returns emptyList()
-        everySuspend { authorized.getFeaturedTagSuggestions() } returns listOf("kotlin")
-        mainOutput(ComponentOutput.ProfileTab.FeaturedTagsRequested)
-        val screen = component.childStack.active.instance as RootComponent.Child.FeaturedTags
-        assertThat(screen.component.model.value.suggestions).isEqualTo(listOf("kotlin"))
-        screen.component.onBack()
-        assertThat(component.childStack.active.instance).isEqualTo(main)
-    }
+    fun featuredTagsOpenFromProfileAndReturnToMain() = component.checkOwnTags(authorized, mainOutput)
 
     @Test
     fun endorsementsRetryAndReturnFromProfileWithBothPages() = runTest {
@@ -779,6 +732,65 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             )
         },
     )
+}
+
+private fun RootComponent.checkOwnTags(authorized: AuthorizedApi, mainOutput: (ComponentOutput) -> Unit) {
+    val main = childStack.active.instance
+    everySuspend { authorized.getFeaturedTags() } returns emptyList()
+    everySuspend { authorized.getFeaturedTagSuggestions() } returns listOf("kotlin")
+    mainOutput(ComponentOutput.ProfileTab.FeaturedTagsRequested)
+    val screen = childStack.active.instance as RootComponent.Child.FeaturedTags
+    assertThat(screen.component.model.value.suggestions).isEqualTo(listOf("kotlin"))
+    screen.component.onBack()
+    assertThat(childStack.active.instance).isEqualTo(main)
+}
+
+@OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+private fun RootComponent.checkFeaturedTag(
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+    settings: SessionSettings,
+) {
+    val author = ReplyFixtures.status.account.copy(id = "056", acct = "writer@remote.example")
+    val post = ReplyFixtures.status.copy(account = author)
+    val tag = FeaturedTag("feature-id", "Books")
+    everySuspend { authorized.lookupAccount(author.acct) } returns author
+    everySuspend { authorized.getAccountFeaturedTags(author.id) } returns listOf(tag)
+    everySuspend { authorized.accountStatuses(author.id, ProfileSection.POSTS, any(), tag.name) } returns StatusPage(listOf(post), null)
+
+    mainOutput(ComponentOutput.ProfileTab.AddressRequested(author.acct))
+    val profile = childStack.active.instance as RootComponent.Child.AccountProfile
+    assertThat(profile.component.model.value.featuredTags).isEqualTo(listOf(tag.name))
+    profile.component.onFeaturedTagClick(tag.id)
+    assertThat(childStack.active.instance).isEqualTo(profile)
+    profile.component.onFeaturedTagClick(tag.name)
+    val timeline = (childStack.active.instance as RootComponent.Child.ViewTimeline).component
+    assertThat(timeline.model.value.timeline).isEqualTo(Timeline.Account(author.id, ProfileSection.POSTS, tagged = tag.name))
+    assertThat(timeline.items.value.items).isEqualTo(listOf(post))
+    timeline.onBack()
+    assertThat(childStack.active.instance).isEqualTo(profile)
+    assertThat(profile.component.model.value.featuredTags).isEqualTo(listOf(tag.name))
+    verifySuspend(exactly(1)) { authorized.lookupAccount(author.acct) }
+    settings.token = "second"
+    profile.component.onFeaturedTagClick(tag.name)
+    assertThat(childStack.active.instance).isEqualTo(profile)
+}
+
+private fun RootComponent.checkMissingTags(authorized: AuthorizedApi, mainOutput: (ComponentOutput) -> Unit) {
+    everySuspend { authorized.getAccountFeaturedTags("404") } throws TackleException.RemoteServerException(null, 404, null)
+    everySuspend { authorized.getAccountFeaturedTags("500") } throws IllegalStateException("Offline")
+    listOf("200", "404", "500").forEach { id ->
+        val author = ReplyFixtures.status.account.copy(id = id)
+        everySuspend { authorized.getAccount(id) } returns author
+        mainOutput(ComponentOutput.SingleStatus.AuthorRequested(id))
+        val profile = (childStack.active.instance as RootComponent.Child.AccountProfile).component
+        assertThat(profile.model.value.account).isEqualTo(author)
+        assertThat(profile.model.value.failed).isEqualTo(false)
+        assertThat(profile.model.value.featuredTags).isEqualTo(emptyList<String>())
+        assertThat(profile.model.value.relationship?.id).isEqualTo(id)
+        verifySuspend(exactly(1)) { authorized.getAccountFeaturedTags(id) }
+        profile.onBack()
+    }
 }
 
 @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)

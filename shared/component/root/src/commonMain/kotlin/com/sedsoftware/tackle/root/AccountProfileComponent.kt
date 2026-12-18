@@ -6,7 +6,7 @@ import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
-interface AccountProfileComponent {
+interface AccountProfileComponent : ProfileRelationshipActions {
     val model: Value<Model>
     fun onBack()
     fun onRetry()
@@ -16,14 +16,6 @@ interface AccountProfileComponent {
     fun onListsClick()
     fun onSafetyClick()
     fun onSectionClick(section: ProfileSection)
-
-    fun onFollow()
-    fun onUnfollow()
-    fun onFollowOptions(options: FollowOptions)
-    fun onRemoveFollower()
-    fun onSaveNote(note: String)
-    fun onFamiliarClick(id: String)
-    fun onRetryChange()
 
     data class Model(
         val account: Account? = null,
@@ -59,4 +51,14 @@ interface AccountProfileComponent {
             return codes.map { it.lowercase() }.distinct()
         }
     }
+}
+
+interface ProfileRelationshipActions {
+    fun onFollow()
+    fun onUnfollow()
+    fun onFollowOptions(options: FollowOptions)
+    fun onRemoveFollower()
+    fun onSaveNote(note: String)
+    fun onFamiliarClick(id: String)
+    fun onRetryChange()
 }
