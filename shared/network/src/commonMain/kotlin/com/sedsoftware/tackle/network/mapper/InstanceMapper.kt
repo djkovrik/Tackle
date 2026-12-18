@@ -60,6 +60,9 @@ internal object InstanceMapper {
             streamingUrl = from.urls?.streaming.orEmpty(),
             translationEnabled = from.translation?.enabled.orFalse(),
             mastodonApiVersion = mastodonApiVersion,
+            aboutUrl = from.urls?.about.orEmpty(),
+            privacyPolicyUrl = from.urls?.privacyPolicy.orEmpty(),
+            termsOfServiceUrl = from.urls?.termsOfService.orEmpty(),
         )
     }
 }

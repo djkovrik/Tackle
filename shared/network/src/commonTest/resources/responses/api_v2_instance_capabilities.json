@@ -9,6 +9,11 @@
     "other": 1
   },
   "configuration": {
+    "urls": {
+      "about": "https://example.org/about",
+      "privacy_policy": "https://policy.example.org/privacy",
+      "terms_of_service": "https://example.org/terms"
+    },
     "accounts": { "max_profile_fields": 6 },
     "statuses": { "max_characters": 1500 },
     "translation": { "enabled": false }

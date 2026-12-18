@@ -89,6 +89,9 @@ class InstanceMapperTest : JsonBasedTest() {
         val config = InstanceMapper.map(response).config
 
         assertThat(config.mastodonApiVersion).isEqualTo(99)
+        assertThat(config.aboutUrl).isEqualTo("https://example.org/about")
+        assertThat(config.privacyPolicyUrl).isEqualTo("https://policy.example.org/privacy")
+        assertThat(config.termsOfServiceUrl).isEqualTo("https://example.org/terms")
         assertThat(config.accounts.maxProfileFields).isEqualTo(6)
         assertThat(config.statuses.maxCharacters).isEqualTo(1500)
         assertThat(config.translationEnabled).isFalse()

@@ -90,6 +90,9 @@ internal class InstanceConfigurationTranslationResponse(
 @Serializable
 internal class InstanceConfigurationUrlsResponse(
     @SerialName("streaming") val streaming: String = "",
+    @SerialName("about") val about: String? = null,
+    @SerialName("privacy_policy") val privacyPolicy: String? = null,
+    @SerialName("terms_of_service") val termsOfService: String? = null,
 )
 
 @Serializable
@@ -113,4 +116,9 @@ internal class RuleItemResponse(
 internal class ContactAccountResponse(
     @SerialName("email") val email: String = "",
     @SerialName("account") val account: AccountResponse? = null,
+)
+
+@Serializable
+internal class InstanceDocumentResponse(
+    @SerialName("content") val content: String?,
 )
