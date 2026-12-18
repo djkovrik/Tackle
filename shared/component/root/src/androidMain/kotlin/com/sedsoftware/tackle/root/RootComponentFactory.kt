@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.database.DatabaseModuleDependencies
 import com.sedsoftware.tackle.database.TackleDatabaseDriverFactory
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
+import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.network.NetworkModule
 import com.sedsoftware.tackle.network.NetworkModuleDependencies
 import com.sedsoftware.tackle.root.integration.RootComponentDefault
@@ -26,6 +27,8 @@ fun RootComponentFactory(
     platformTools: TacklePlatformTools,
     authFlowFactory: CodeAuthFlowFactory,
     dispatchers: TackleDispatchers,
+    onSessionReady: (TackleSettings) -> Unit = {},
+    onSessionEnded: (TackleSettings) -> Unit = {},
 ): RootComponent {
     val settingsModule = SettingsModule(
         dependencies = object : SettingsModuleDependencies {
@@ -71,5 +74,7 @@ fun RootComponentFactory(
         settings = settingsModule.settings,
         platformTools = platformTools,
         dispatchers = dispatchers,
+        onSessionReady = onSessionReady,
+        onSessionEnded = onSessionEnded,
     )
 }

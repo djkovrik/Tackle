@@ -126,10 +126,12 @@ fun RootComponentDefault(
     settings: TackleSettings,
     platformTools: TacklePlatformTools,
     dispatchers: TackleDispatchers,
+    onSessionReady: (TackleSettings) -> Unit = {},
+    onSessionEnded: (TackleSettings) -> Unit = {},
 ): RootComponentDefault = RootComponentDefault(
     componentContext = componentContext,
     dispatchers = dispatchers,
-    session = SessionManager(settings, oauthApi),
+    session = SessionManager(settings, oauthApi, onSessionReady, onSessionEnded),
     actions = StatusDependencies(storeFactory, authorizedApi, { settings.ownId }, discoveryApi, collectionsApi, {
         database.getCachedInstanceInfo().firstOrNull()
     }) { context, id, output ->
@@ -142,7 +144,7 @@ fun RootComponentDefault(
             storeFactory = storeFactory,
             api = AuthComponentApi(unauthorizedApi, authorizedApi, oauthApi),
             database = AuthComponentDatabase(database),
-            settings = AuthComponentSettings(settings),
+            settings = AuthComponentSettings(settings, onSessionEnded = onSessionEnded),
             tools = AuthComponentTools(platformTools),
             dispatchers = dispatchers,
             authOutput = output,
@@ -320,6 +322,37 @@ class RootComponentDefault internal constructor(
     override val errorMessages: Flow<TackleException>
         get() = exceptionHandler.messaging
 
+    private var pendingPush: (() -> Boolean)? = null
+
+    init {
+        // Keep a tap in memory while Auth verifies credentials or an editor holds unsaved changes.
+        val subscription = stack.subscribe { state ->
+            val main = state.active.instance as? Child.Main
+            if (main != null && pendingPush != null) {
+                val current = pendingPush
+                pendingPush = null
+                if (current?.invoke() == true) main.component.openPushNotifications()
+            }
+        }
+        lifecycle.doOnDestroy { subscription.cancel() }
+    }
+
+    override fun openPushNotifications(isCurrent: () -> Boolean) {
+        val entries = stack.value.items
+        if (entries.any { it.instance is Child.Auth || it.instance is Child.Editor || it.instance is Child.Edit }) {
+            val sameSession = session.currentSessionCheck()
+            pendingPush = { sameSession() && isCurrent() }
+        } else if (isCurrent()) {
+            openingEditor?.cancel()
+            alternateTextSlotNavigation.dismiss()
+            historyNavigation.dismiss()
+            childNavigation.replaceAll(Config.Main) {
+                val main = stack.active.instance as? Child.Main
+                if (isCurrent()) main?.component?.openPushNotifications()
+            }
+        }
+    }
+
     override fun onBack() {
         when (val child = stack.active.instance) {
             is Child.Edit -> child.component.onBack()
@@ -346,7 +379,10 @@ class RootComponentDefault internal constructor(
             is Config.Auth ->
                 Child.Auth(authComponent(componentContext, output))
 
-            Config.Main -> mainComponent(componentContext, output)
+            Config.Main -> {
+                session.ready()
+                mainComponent(componentContext, output)
+            }
 
             Config.Preferences -> Child.Preferences
 
@@ -619,6 +655,7 @@ class RootComponentDefault internal constructor(
         )
 
     private fun signOut(revoke: Boolean) {
+        pendingPush = null
         openingEditor?.cancel()
         val revokeToken = session.clear(revoke)
         alternateTextSlotNavigation.dismiss()

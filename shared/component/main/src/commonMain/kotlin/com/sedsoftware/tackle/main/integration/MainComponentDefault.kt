@@ -149,6 +149,14 @@ class MainComponentDefault internal constructor(
         }
     }
 
+    override fun openPushNotifications() {
+        // A new tab loads automatically. Refresh a retained list without changing its filters.
+        val retained = notifications
+        retained?.onSectionClick(NotificationsTabComponent.Section.ALERTS)
+        onTabClick(MainScreenTab.NOTIFICATIONS)
+        retained?.alerts?.refresh()
+    }
+
     override fun onCollectionChanged(id: String, collection: AccountCollection?) {
         explore?.search?.onCollectionChanged(id, collection)
     }

@@ -103,6 +103,12 @@ internal class InstanceConfigurationResponse(
     @SerialName("statuses") val statuses: InstanceConfigurationStatusesResponse? = null,
     @SerialName("translation") val translation: InstanceConfigurationTranslationResponse? = null,
     @SerialName("urls") val urls: InstanceConfigurationUrlsResponse? = null,
+    @SerialName("vapid") val vapid: InstanceVapidResponse? = null,
+)
+
+@Serializable
+internal class InstanceVapidResponse(
+    @SerialName("public_key") val publicKey: String? = null,
 )
 
 @Serializable

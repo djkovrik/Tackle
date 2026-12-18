@@ -147,10 +147,11 @@ internal class AuthStoreProvider(
                     val registering = action.registration != null
                     dispatch(Msg.OAuthFlowStateChanged(active = true, registering = registering))
                     val domain = state().instanceUrl.removePrefix("https://")
+                    val instance = state().instanceInfo
 
                     authJob = launch {
                         unwrap(
-                            result = withContext(ioContext) { manager.authenticate(domain, action.registration) },
+                            result = withContext(ioContext) { manager.authenticate(domain, action.registration, instance) },
                             onSuccess = { isAuthorized: Boolean ->
                                 if (registering) dispatch(Msg.RegistrationStarted)
                                 if (isAuthorized) {

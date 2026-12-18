@@ -8,9 +8,18 @@ import com.github.panpf.sketch.cache.MemoryCache
 import com.github.panpf.sketch.fetch.KtorHttpUriFetcher
 import com.github.panpf.sketch.fetch.internal.KtorHttpUriFetcherProvider
 import com.github.panpf.sketch.http.KtorStack
+import com.sedsoftware.tackle.push.createPushManager
+import com.sedsoftware.tackle.push.messagingAutoInit
 import io.ktor.client.HttpClient
 
 class TackleApp : Application(), SingletonSketch.Factory {
+    private val autoInit by lazy { messagingAutoInit(this) }
+    internal val push by lazy { createPushManager(this, autoInit) }
+
+    override fun onCreate() {
+        super.onCreate()
+        autoInit.onStartup()
+    }
 
     override fun createSketch(context: PlatformContext): Sketch =
         Sketch.Builder(this).apply {

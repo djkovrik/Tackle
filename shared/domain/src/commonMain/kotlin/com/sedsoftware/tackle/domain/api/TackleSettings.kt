@@ -7,6 +7,8 @@ interface TackleSettings {
     var domainShort: String
     var clientId: String
     var clientSecret: String
+    var vapidPublicKey: String
+    var standardPush: Boolean
     var token: String
     var ownAvatar: String
     var ownUsername: String

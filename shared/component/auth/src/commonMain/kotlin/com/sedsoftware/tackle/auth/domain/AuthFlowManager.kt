@@ -72,10 +72,14 @@ internal class AuthFlowManager(
     private suspend fun refreshCachedInstance() {
         // A failed refresh must leave the verified session and the last usable editor limits intact.
         runCatching {
+            val origin = settings.domainNormalized
+            val token = settings.token
             val instance = withTimeoutOrNull(INSTANCE_REFRESH_TIMEOUT_MS) {
-                api.getServerInfo(settings.domainNormalized)
+                api.getServerInfo(origin)
             } ?: return
 
+            if (origin != settings.domainNormalized || token != settings.token) return
+            rememberPushCapabilities(instance)
             if (instance.domain == settings.domainShort && instance.config.statuses.maxCharacters > 0) {
                 database.cacheInstanceInfo(instance)
             }
@@ -84,11 +88,32 @@ internal class AuthFlowManager(
         }
     }
 
-    suspend fun authenticate(domain: String, registration: OAuthRegistration? = null): Result<Boolean> =
-        createApp(domain).fold(
-            onSuccess = { startAuthFlow(it, registration) },
-            onFailure = { Result.failure(it) },
-        )
+    private fun rememberPushCapabilities(instance: Instance) {
+        // The verified request origin can differ from the local domain used in handles.
+        val key = instance.config.vapidPublicKey
+        if (key.isNotBlank()) settings.vapidPublicKey = key
+        settings.standardPush = supportsStandardPush(instance.version)
+    }
+
+    // subscription[standard] arrived in Mastodon 4.4. Unknown versions default to legacy.
+    private fun supportsStandardPush(version: String): Boolean {
+        val parts = MASTODON_VERSION.find(version)?.groupValues ?: return false
+        val major = parts[1].toIntOrNull() ?: 0
+        val minor = parts[2].toIntOrNull() ?: 0
+        return major > STANDARD_MAJOR || (major == STANDARD_MAJOR && minor >= STANDARD_MINOR)
+    }
+
+    suspend fun authenticate(
+        domain: String,
+        registration: OAuthRegistration? = null,
+        instance: Instance? = null,
+    ): Result<Boolean> = createApp(domain).fold(
+        onSuccess = {
+            instance?.let(::rememberPushCapabilities)
+            startAuthFlow(it, registration)
+        },
+        onFailure = { Result.failure(it) },
+    )
 
     suspend fun createApp(domain: String): Result<ObtainedCredentials> = runCatching {
         clearCredentials()
@@ -100,6 +125,7 @@ internal class AuthFlowManager(
 
         settings.clientId = response.clientId
         settings.clientSecret = response.clientSecret
+        settings.vapidPublicKey = response.vapidPublicKey
 
         return@runCatching ObtainedCredentials(
             clientId = response.clientId,
@@ -144,6 +170,8 @@ internal class AuthFlowManager(
         settings.token = ""
         settings.clientId = ""
         settings.clientSecret = ""
+        settings.vapidPublicKey = ""
+        settings.standardPush = false
         settings.ownId = ""
         settings.ownUsername = ""
         settings.ownAvatar = ""
@@ -152,6 +180,9 @@ internal class AuthFlowManager(
     fun getTextInputEndDelay(): Long = tools.getTextInputEndDelay()
 
     private companion object {
+        const val STANDARD_MAJOR = 4
+        const val STANDARD_MINOR = 4
+        val MASTODON_VERSION = Regex("""^(\d+)\.(\d+)(?:\.|$)""")
         val REGISTRATION_URL = Regex("""https://[a-zA-Z0-9.-]+(?::[0-9]+)?(?:[/?#][^\s\\]*)?""")
     }
 }

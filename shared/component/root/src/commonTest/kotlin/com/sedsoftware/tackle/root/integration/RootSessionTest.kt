@@ -100,6 +100,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         component.checkPreferences(settings, mainOutput, tools, authorized)
 
     private val settings = SessionSettings()
+    private val sessions = mutableListOf<String>()
     private val authorized = mock<AuthorizedApi>()
     private val oauth = mock<OAuthApi>()
     private val tools = mock<TacklePlatformTools>()
@@ -636,6 +637,19 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun pushTapReturnsToExistingMainOnlyForCurrentInstallation() = component.checkPushTap(mainOutput)
+
+    @Test
+    fun pushTapWaitsForEditorAndRechecksInstallationOnReturn() = component.checkEditorTap(mainOutput) { editorOutput(it) }
+
+    @Test
+    fun pushTapWaitsForAuthenticationAndCannotCrossSessions() = runTest {
+        component.checkPendingTap(
+            settings, sessions, { mainOutput(unauthorized()) }, { authOutput(ComponentOutput.Auth.AuthFlowCompleted) },
+        )
+    }
+
+    @Test
     fun logoutClearsSessionAndIgnoresStaleOutputsAfterNewLogin() = runTest {
         everySuspend { oauth.revokeToken(any(), any(), any(), any()) } returns Unit
         val oldMain = mainOutput
@@ -646,6 +660,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         oldMain(ComponentOutput.ProfileTab.LogoutRequested)
         oldMain(unauthorized())
         assertThat(settings.token).isEqualTo("second")
+        assertThat(sessions).isEqualTo(listOf("ready first", "ended first", "ready second"))
         assertThat(component.childStack.active.instance).hasClass(RootComponent.Child.Main::class)
         verifySuspend(exactly(1)) { oauth.revokeToken("https://example.org", "id", "secret", "first") }
     }
@@ -675,7 +690,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     override fun createComponent(): RootComponent = RootComponentDefault(
         componentContext = DefaultComponentContext(lifecycle),
         dispatchers = testDispatchers,
-        session = SessionManager(settings, oauth),
+        session = testSession(settings, oauth, sessions),
         actions = StatusDependencies(DefaultStoreFactory(), authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
             val api = EditComponentApi(authorized, settings, mock())
             EditComponentDefault(context, DefaultStoreFactory(), api, id, testDispatchers, output)
@@ -683,14 +698,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         authComponent = { _, output -> authOutput = output; mock<AuthComponent>() },
         mainComponent = { context, output ->
             mainOutput = output
-            RootComponent.Child.Main(
-                mock<MainComponent>(),
-                PreferencesComponentDefault(
-                    context.childContext("preferences"), DefaultStoreFactory(), testDispatchers,
-                    PreferencesAdapter(settings, authorized, tools),
-                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
-                ),
-            )
+            testMain(context, settings, authorized, tools, testDispatchers, output)
         },
         editorComponent = { _, reply, quote, _, output ->
             editorQuote = quote
@@ -819,6 +827,8 @@ internal class SessionSettings : TackleSettings {
     override var domainNormalized = "https://example.org"
     override var domainShort = "example.org"
     override var clientId = "id"
+    override var vapidPublicKey = ""
+    override var standardPush = false
     override var clientSecret = "secret"
     override var token = "first"
     override var ownAvatar = "avatar"
@@ -999,4 +1009,74 @@ private fun RootComponent.checkInstanceRetry(
     assertThat(instance.model.value.announcements).isEqualTo(emptyList())
     instance.onBackClick()
     assertThat(childStack.active.instance).isEqualTo(home)
+}
+
+private fun testSession(settings: TackleSettings, oauth: OAuthApi, sessions: MutableList<String>) =
+    SessionManager(
+        settings, oauth,
+        onSessionReady = { sessions.add("ready " + it.token) },
+        onSessionEnded = { sessions.add("ended " + it.token) },
+    )
+
+private fun testMain(
+    context: ComponentContext,
+    settings: TackleSettings,
+    authorized: AuthorizedApi,
+    tools: TacklePlatformTools,
+    dispatchers: TackleDispatchers,
+    output: (ComponentOutput) -> Unit,
+): RootComponent.Child.Main = RootComponent.Child.Main(
+    mock<MainComponent> { every { openPushNotifications() } returns Unit },
+    PreferencesComponentDefault(
+        context.childContext("preferences"), DefaultStoreFactory(), dispatchers,
+        PreferencesAdapter(settings, authorized, tools),
+        onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+    ),
+)
+
+private fun RootComponent.checkPushTap(mainOutput: (ComponentOutput) -> Unit) {
+    val main = childStack.active.instance as RootComponent.Child.Main
+    mainOutput(ComponentOutput.ProfileTab.PreferencesRequested)
+    openPushNotifications { false }
+    assertThat(childStack.active.instance).isEqualTo(RootComponent.Child.Preferences)
+    openPushNotifications { true }
+    assertThat(childStack.value.items.single().instance).isEqualTo(main)
+    verify(exactly(1)) { main.component.openPushNotifications() }
+}
+
+private fun RootComponent.checkEditorTap(mainOutput: (ComponentOutput) -> Unit, editorOutput: (ComponentOutput) -> Unit) {
+    val main = childStack.active.instance as RootComponent.Child.Main
+    mainOutput(ComponentOutput.HomeTab.EditorRequested)
+    var active = true
+    openPushNotifications { active }
+    assertThat(childStack.active.instance).hasClass(RootComponent.Child.Editor::class)
+    active = false
+    editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
+    verify(exactly(0)) { main.component.openPushNotifications() }
+}
+
+private fun RootComponent.checkPendingTap(
+    settings: SessionSettings,
+    sessions: List<String>,
+    unauthorized: () -> Unit,
+    signIn: () -> Unit,
+) {
+    settings.vapidPublicKey = "first-key"
+    settings.standardPush = true
+    unauthorized()
+    assertThat(sessions).isEqualTo(listOf("ready first", "ended first"))
+    assertThat(settings.vapidPublicKey).isEqualTo("")
+    assertThat(settings.standardPush).isEqualTo(false)
+    settings.token = "second"
+    openPushNotifications { true }
+    assertThat(childStack.active.instance).hasClass(RootComponent.Child.Auth::class)
+    signIn()
+    val current = childStack.active.instance as RootComponent.Child.Main
+    verify(exactly(1)) { current.component.openPushNotifications() }
+    unauthorized()
+    openPushNotifications { true }
+    settings.token = "third"
+    signIn()
+    val next = childStack.active.instance as RootComponent.Child.Main
+    verify(exactly(0)) { next.component.openPushNotifications() }
 }

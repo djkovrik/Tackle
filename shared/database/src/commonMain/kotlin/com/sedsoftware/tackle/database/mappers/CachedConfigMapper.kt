@@ -37,6 +37,7 @@ internal object CachedConfigMapper {
         streamingUrl = from.streamingUrl,
         translationEnabled = from.translationEnabled,
         mastodonApiVersion = from.mastodonApiVersion,
+        vapidPublicKey = from.vapidPublicKey,
     )
 
     fun fromCache(from: CachedConfig): Instance.Config = Instance.Config(
@@ -67,5 +68,6 @@ internal object CachedConfigMapper {
         streamingUrl = from.streamingUrl,
         translationEnabled = from.translationEnabled,
         mastodonApiVersion = from.mastodonApiVersion,
+        vapidPublicKey = from.vapidPublicKey,
     )
 }

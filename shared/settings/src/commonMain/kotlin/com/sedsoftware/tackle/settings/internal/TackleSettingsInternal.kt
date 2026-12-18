@@ -36,6 +36,21 @@ internal class TackleSettingsInternal(
             settings.setValue(PREF_KEY_CLIENT_SECRET, value)
         }
 
+    override var vapidPublicKey: String
+        get() = serverKey(PREF_KEY_VAPID)?.let { settings.getString(it, "") }.orEmpty()
+        set(value) {
+            serverKey(PREF_KEY_VAPID)?.let { settings.putString(it, value) }
+        }
+
+    override var standardPush: Boolean
+        get() = serverKey(PREF_KEY_STANDARD_PUSH)?.let { settings.getBoolean(it, false) } ?: false
+        set(value) {
+            serverKey(PREF_KEY_STANDARD_PUSH)?.let { settings.putBoolean(it, value) }
+        }
+
+    private fun serverKey(prefix: String): String? =
+        domainNormalized.takeIf { it.isNotBlank() }?.let { "$prefix.${it.encodeUtf8().sha256().hex()}" }
+
     override var token: String
         get() = settings.getValue(PREF_KEY_TOKEN, "")
         set(value) {
@@ -137,6 +152,8 @@ internal class TackleSettingsInternal(
         const val PREF_KEY_DOMAIN_SHORT = "dns"
         const val PREF_KEY_CLIENT_ID = "ci"
         const val PREF_KEY_CLIENT_SECRET = "cs"
+        const val PREF_KEY_VAPID = "vapid"
+        const val PREF_KEY_STANDARD_PUSH = "stdPush"
         const val PREF_KEY_TOKEN = "tn"
         const val PREF_KEY_AVATAR = "av"
         const val PREF_KEY_USERNAME = "un"

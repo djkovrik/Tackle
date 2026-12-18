@@ -63,6 +63,7 @@ internal object InstanceMapper {
             aboutUrl = from.urls?.about.orEmpty(),
             privacyPolicyUrl = from.urls?.privacyPolicy.orEmpty(),
             termsOfServiceUrl = from.urls?.termsOfService.orEmpty(),
+            vapidPublicKey = from.vapid?.publicKey.orEmpty(),
         )
     }
 }
