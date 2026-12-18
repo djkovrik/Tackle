@@ -15,6 +15,7 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.editor.EditComponent
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.inbox.InboxComponent
+import com.sedsoftware.tackle.instance.InstanceComponent
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
@@ -51,6 +52,7 @@ interface RootComponent : BackHandlerOwner {
         data class AccountProfile(val component: AccountProfileComponent) : Child()
         data class Edit(val component: EditComponent) : Child()
         data class Inbox(val component: InboxComponent) : Child()
+        data class Instance(val component: InstanceComponent) : Child()
         data class Thread(val component: ThreadComponent) : Child()
         data class Lists(val component: ListsComponent) : Child()
         data class FollowedTags(val component: DiscoveryComponent) : Child()

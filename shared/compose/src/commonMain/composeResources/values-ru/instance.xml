@@ -1,0 +1,23 @@
+<resources>
+    <string name="instance_title">О сервере</string>
+    <string name="instance_about">Обзор</string>
+    <string name="instance_rules">Правила сервера</string>
+    <string name="instance_description">Подробнее о сервере</string>
+    <string name="instance_privacy">Политика конфиденциальности</string>
+    <string name="instance_terms">Условия использования</string>
+    <string name="instance_missing">Сервер не опубликовал этот документ или не поддерживает его.</string>
+    <string name="instance_unauthorized">Войдите снова, чтобы продолжить.</string>
+    <string name="instance_limited">Слишком много запросов. Попробуйте позже.</string>
+    <string name="instance_failed">Не удалось загрузить раздел.</string>
+    <string name="instance_write_failed">Не удалось подтвердить изменение.</string>
+    <string name="instance_expand">Показать документ</string>
+    <string name="instance_collapse">Скрыть документ</string>
+    <string name="instance_browser">Открыть %1$s в браузере</string>
+    <string name="instance_link_failed">Не удалось открыть ссылку.</string>
+    <string name="instance_announcements">Объявления</string>
+    <string name="instance_empty">Объявлений пока нет.</string>
+    <string name="instance_read">Прочитано</string>
+    <string name="instance_mark_read">Отметить как прочитанное</string>
+    <string name="instance_add_reaction">Добавить реакцию %1$s</string>
+    <string name="instance_remove_reaction">Убрать реакцию %1$s</string>
+</resources>

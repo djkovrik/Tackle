@@ -35,6 +35,7 @@ kotlin {
             implementation(project(":shared:component:status"))
             implementation(project(":shared:component:statuslist"))
             implementation(project(":shared:component:inbox"))
+            implementation(project(":shared:component:instance"))
             implementation(project(":shared:component:thread"))
             implementation(project(":shared:component:quotes"))
             implementation(project(":shared:component:scheduled"))

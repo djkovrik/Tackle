@@ -28,6 +28,9 @@ data class Instance(
         val streamingUrl: String = "",
         val translationEnabled: Boolean = false,
         val mastodonApiVersion: Int? = null,
+        val aboutUrl: String = "",
+        val privacyPolicyUrl: String = "",
+        val termsOfServiceUrl: String = "",
     ) {
 
         data class Accounts(

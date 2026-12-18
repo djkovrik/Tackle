@@ -13,6 +13,7 @@ class HomeTabComponentPreview(statuses: List<Status>, positionFailed: Boolean = 
     override fun onNewPostClick() = Unit
     override fun onFavouritesClick() = Unit
     override fun onInboxClick() = Unit
+    override fun onInstanceClick() = Unit
     override fun onListsClick() = Unit
     override fun onBookmarksClick() = Unit
     override fun onScheduledPostsClick() = Unit

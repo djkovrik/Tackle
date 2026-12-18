@@ -411,6 +411,8 @@ class DiscoveryNavigationTest : NavigationTestSession() {
 
 @OptIn(ExperimentalTestApi::class)
 abstract class NavigationTestSession {
+    protected data class Credentials(val id: String, val token: String, val username: String)
+    protected open val credentials = Credentials(id = "1", token = "test", username = "me")
     protected open val savedPreferences = UserPreferences()
     protected open val mainDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined
     protected open fun authorizedApi(default: AuthorizedApi): AuthorizedApi = default
@@ -441,7 +443,7 @@ abstract class NavigationTestSession {
 
     private fun testSettings(instance: Instance, own: Account): TackleSettings = fake<TackleSettings>(
             "getDomainNormalized" to "https://example.org", "getDomainShort" to instance.domain,
-            "getToken" to "test", "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
+            "getToken" to credentials.token, "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
             "getUseServerPreferences" to true, "getPreferences" to savedPreferences,
             "getEmojiLastCachedTimestamp" to "2020-01-01", "setEmojiLastCachedTimestamp" to Unit,
             "getLastSelectedLanguageCode" to "", "getLastSelectedLanguageName" to "",
@@ -467,7 +469,9 @@ abstract class NavigationTestSession {
         search: ((SearchRequestBundle) -> Search)?,
         version: Int?,
     ): RootComponentDefault {
-        val own = StatusPreviewStubs.status.account.copy(id = "1", acct = "me", avatar = "", avatarStatic = "")
+        val own = StatusPreviewStubs.status.account.copy(
+            id = credentials.id, acct = credentials.username, avatar = "", avatarStatic = "",
+        )
         val config = Instance.Config(mastodonApiVersion = version, statuses = Instance.Config.Statuses(maxCharacters = 500))
         val instance = Instance("example.org", config = config)
         val settings = testSettings(instance, own)

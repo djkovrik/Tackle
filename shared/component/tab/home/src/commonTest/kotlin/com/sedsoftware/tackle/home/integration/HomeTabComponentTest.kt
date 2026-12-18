@@ -47,6 +47,12 @@ class HomeTabComponentTest : ComponentTest<HomeTabComponent>() {
     }
 
     @Test
+    fun instanceOpensFromHome() = runTest {
+        component.onInstanceClick()
+        assertThat(componentOutput.count { it is ComponentOutput.HomeTab.InstanceRequested }).isEqualTo(1)
+    }
+
+    @Test
     fun `onNewPostClick should publish output`() = runTest {
         // given
         // when
