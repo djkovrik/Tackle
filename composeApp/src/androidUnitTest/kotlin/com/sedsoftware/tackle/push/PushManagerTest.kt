@@ -46,6 +46,22 @@ class PushManagerTest {
     }
 
     @Test
+    fun updatingEnrolledBetaToOrdinaryBuildKeepsLoginAndDropsOldDelivery() = scenario {
+        val item = enroll()
+        val login = device.account
+        val ordinary = PushManager(device, null, scope)
+        ordinary.receive(refresh(item))
+        ordinary.rotate()
+        ordinary.refresh()
+        drain()
+        assertEquals(PushStatus.UNAVAILABLE, ordinary.state.value.status)
+        assertEquals(login, device.account)
+        assertNull(device.saved)
+        assertTrue(device.shown.isEmpty())
+        assertEquals(1, device.tokenReads)
+    }
+
+    @Test
     fun missingLegacyKeyOrPushScopePreservesLoginWithoutStartingFcm() = scenario {
         first.appKey = ""
         val login = PushLogin("session-old", first, "", false)

@@ -35,16 +35,39 @@ internal const val PUSH_ID = "installation_id"
 private const val CHANNEL = "mastodon"
 private const val NOTIFICATION = 1
 
-internal fun createPushManager(app: Context): PushManager {
-    val configured = BuildConfig.PUSH_RELAY.isNotBlank() && FirebaseApp.getApps(app).isNotEmpty()
+internal fun messagingAutoInit(app: Context) = MessagingAutoInit(
+    firebaseReady = FirebaseApp.getApps(app).any { it.name == FirebaseApp.DEFAULT_APP_NAME },
+    relayOrigin = BuildConfig.PUSH_RELAY,
+) { enabled ->
+    runCatching { FirebaseMessaging.getInstance().isAutoInitEnabled = enabled }
+}
+
+internal class MessagingAutoInit(
+    private val firebaseReady: Boolean,
+    val relayOrigin: String,
+    private val setEnabled: (Boolean) -> Unit,
+) {
+    val configured = firebaseReady && relayOrigin.isNotBlank()
+
+    fun onStartup() {
+        // A previous APK's runtime preference overrides the manifest, even before a login is restored.
+        if (!configured) onEnrollmentChanged(false)
+    }
+
+    fun onEnrollmentChanged(enrolled: Boolean) {
+        if (firebaseReady) setEnabled(configured && enrolled)
+    }
+}
+
+internal fun createPushManager(app: Context, autoInit: MessagingAutoInit): PushManager {
     return PushManager(
-        AndroidPushDevice(app, configured),
-        if (configured) RelayClient(BuildConfig.PUSH_RELAY) else null,
+        AndroidPushDevice(app, autoInit),
+        if (autoInit.configured) RelayClient(autoInit.relayOrigin) else null,
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
     )
 }
 
-private class AndroidPushDevice(private val app: Context, private val configured: Boolean) : PushDevice {
+private class AndroidPushDevice(private val app: Context, private val autoInit: MessagingAutoInit) : PushDevice {
     private val notifications = app.getSystemService(NotificationManager::class.java)
     private val file = AtomicFile(File(app.noBackupFilesDir, "webpush.json"))
     private val settings = SettingsModule(object : SettingsModuleDependencies {
@@ -78,7 +101,7 @@ private class AndroidPushDevice(private val app: Context, private val configured
                 throw error
             }
         }
-        if (configured) runCatching { FirebaseMessaging.getInstance().isAutoInitEnabled = value != null }
+        autoInit.onEnrollmentChanged(value != null)
     }
 
     override fun permitted(): Boolean {
