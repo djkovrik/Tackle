@@ -4,4 +4,6 @@
     <string name="app_host" translatable="false">sedsoftware.com</string>
     <string name="app_website" translatable="false">https://sedsoftware.com</string>
     <string name="app_scopes" translatable="false">read write push</string>
+    <string name="push_channel">Notifications</string>
+    <string name="push_message">Check your notifications</string>
 </resources>

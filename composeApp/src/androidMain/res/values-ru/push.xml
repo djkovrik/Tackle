@@ -1,0 +1,4 @@
+<resources>
+    <string name="push_channel">Уведомления</string>
+    <string name="push_message">Проверьте уведомления</string>
+</resources>

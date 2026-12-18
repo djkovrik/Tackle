@@ -96,7 +96,7 @@ import tackle.shared.compose.generated.resources.scheduled_refresh
 
 private const val POSITION_SETTLE_MS = 500L
 
-private val types = mapOf(
+internal val alertTypeLabels = mapOf(
     null to Res.string.alerts_all,
     "mention" to Res.string.alerts_mention,
     "status" to Res.string.alerts_status,
@@ -220,10 +220,10 @@ private fun TypeSelector(component: AlertsComponent, model: Model) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton({ expanded = true }, Modifier.testTag("alerts-types"), enabled = !model.loading) {
-            Text(stringResource(types.getValue(model.type)) + " ▾")
+            Text(stringResource(alertTypeLabels.getValue(model.type)) + " ▾")
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            types.forEach { (type, label) ->
+            alertTypeLabels.forEach { (type, label) ->
                 DropdownMenuItem(
                     text = { Text(stringResource(label)) },
                     modifier = Modifier.testTag("alerts-type-${type ?: "all"}"),
@@ -242,7 +242,7 @@ private fun AlertHeader(component: AlertsComponent, alert: Alert, model: Model) 
     val expanded = model.detailsKey == alert.key
     var dismiss by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        val label = types[alert.type]?.let { stringResource(it) } ?: alert.type
+        val label = alertTypeLabels[alert.type]?.let { stringResource(it) } ?: alert.type
         Text(
             text = if (alert.count > 1) "$label · ${alert.count}" else label,
             style = MaterialTheme.typography.labelLarge,

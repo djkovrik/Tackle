@@ -6,6 +6,7 @@ import com.sedsoftware.tackle.domain.api.TackleSettings
 
 internal class AuthComponentSettings(
     private val settings: TackleSettings,
+    private val onSessionEnded: (TackleSettings) -> Unit = {},
 ) : AuthComponentGateways.Settings {
 
     override var domainNormalized: String
@@ -32,9 +33,13 @@ internal class AuthComponentSettings(
             settings.clientSecret = value
         }
 
+    override var vapidPublicKey: String by settings::vapidPublicKey
+    override var standardPush: Boolean by settings::standardPush
+
     override var token: String
         get() = settings.token
         set(value) {
+            if (value.isBlank() && settings.token.isNotBlank()) onSessionEnded(settings)
             settings.token = value
         }
 

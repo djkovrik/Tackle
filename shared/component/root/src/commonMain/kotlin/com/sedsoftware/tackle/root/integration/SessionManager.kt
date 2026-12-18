@@ -9,7 +9,11 @@ private const val REVOCATION_TIMEOUT_MS = 10_000L
 internal class SessionManager(
     private val settings: TackleSettings,
     private val oauth: OAuthApi,
+    private val onSessionReady: (TackleSettings) -> Unit = {},
+    private val onSessionEnded: (TackleSettings) -> Unit = {},
 ) {
+    fun ready() = onSessionReady(settings)
+
     fun currentSessionCheck(): () -> Boolean {
         val domain = settings.domainNormalized
         val owner = settings.ownId
@@ -24,7 +28,10 @@ internal class SessionManager(
         val id = settings.clientId
         val secret = settings.clientSecret
 
+        onSessionEnded(settings)
         settings.token = ""
+        settings.vapidPublicKey = ""
+        settings.standardPush = false
         settings.clientId = ""
         settings.clientSecret = ""
         settings.ownAvatar = ""

@@ -11,5 +11,6 @@ internal object ApplicationMapper {
             website = from.website.orEmpty(),
             clientId = from.clientId.orEmpty(),
             clientSecret = from.clientSecret.orEmpty(),
+            vapidPublicKey = from.vapidPublicKey.orEmpty(),
         )
 }

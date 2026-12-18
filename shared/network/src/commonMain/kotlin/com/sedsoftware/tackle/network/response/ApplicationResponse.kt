@@ -9,4 +9,5 @@ internal class ApplicationResponse(
     @SerialName("website") val website: String? = null,
     @SerialName("client_id") val clientId: String? = null,
     @SerialName("client_secret") val clientSecret: String? = null,
+    @SerialName("vapid_key") val vapidPublicKey: String? = null,
 )

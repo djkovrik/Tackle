@@ -33,6 +33,8 @@ class AuthComponentSettingsStub : AuthComponentGateways.Settings {
             clientIdStub = value
         }
 
+    override var vapidPublicKey = ""
+    override var standardPush = false
     override var clientSecret: String
         get() = clientSecretStub
         set(value) {

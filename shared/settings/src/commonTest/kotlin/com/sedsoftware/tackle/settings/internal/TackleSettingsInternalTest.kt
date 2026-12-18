@@ -22,6 +22,25 @@ class TackleSettingsInternalTest {
     )
 
     @Test
+    fun pushCapabilitiesAreScopedToTheServerBeforeAccountVerification() {
+        settings.domainNormalized = server
+        assertThat(settings.vapidPublicKey).isEqualTo("")
+        assertThat(settings.standardPush).isEqualTo(false)
+        settings.vapidPublicKey = "public-key"
+        settings.standardPush = true
+        assertThat(storage.keys.all { it.length <= 80 }).isTrue()
+
+        settings.domainNormalized = "https://other.example"
+        assertThat(settings.vapidPublicKey).isEqualTo("")
+        assertThat(settings.standardPush).isEqualTo(false)
+
+        settings.domainNormalized = server
+        val reopened = TackleSettingsInternal(storage)
+        assertThat(reopened.vapidPublicKey).isEqualTo("public-key")
+        assertThat(reopened.standardPush).isTrue()
+    }
+
+    @Test
     fun preferencesAndManualLanguageFollowTheAccountAfterLogoutAndReopen() {
         settings.domainNormalized = server
         settings.ownId = "1234567890123456789"

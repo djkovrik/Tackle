@@ -16,6 +16,7 @@ interface MainComponent {
     val childStack: Value<ChildStack<*, Child>>
 
     fun onTabClick(tab: MainScreenTab)
+    fun openPushNotifications()
     fun onCollectionChanged(id: String, collection: AccountCollection?)
     fun onAccountBlocked(accountId: String)
     fun reloadHomeAfterListChange()

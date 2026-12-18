@@ -36,6 +36,7 @@ class InstanceMapperTest : JsonBasedTest() {
         assertThat(mapped.rules).isNotEmpty()
         assertThat(mapped.registrationsOpen).isEqualTo(true)
         assertThat(mapped.config.mastodonApiVersion).isNull()
+        assertThat(mapped.config.vapidPublicKey).isNotEmpty()
         assertThat(mapped.config.accounts.maxFeatureTags).isNotZero()
         assertThat(mapped.config.accounts.maxPinnedStatuses).isNotZero()
         assertThat(mapped.config.accounts.maxProfileFields).isNull()
@@ -116,6 +117,7 @@ class InstanceMapperTest : JsonBasedTest() {
         val config = InstanceMapper.map(response).config
 
         assertThat(config.mastodonApiVersion).isNull()
+        assertThat(config.vapidPublicKey).isEqualTo("")
         assertThat(config.translationEnabled).isFalse()
     }
 

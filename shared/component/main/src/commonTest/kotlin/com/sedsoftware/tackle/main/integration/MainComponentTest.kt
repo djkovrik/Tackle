@@ -128,6 +128,24 @@ class MainComponentTest : ComponentTest<MainComponent>() {
     }
 
     @Test
+    fun pushTapLoadsAlertsOnceAndReturnsFromFollowRequestsToFreshAlerts() {
+        everySuspend { authorizedApi.alerts(null, null, true) } returns AlertPage(emptyList(), null)
+        everySuspend { authorizedApi.unreadAlerts(true) } returns 0
+        everySuspend { authorizedApi.getMarker(MarkerTimeline.NOTIFICATIONS) } returns null
+        everySuspend { authorizedApi.getFollowRequests(null) } returns AccountPage(emptyList(), null)
+        component.openPushNotifications()
+        val tab = (component.childStack.active.instance as MainComponent.Child.NotificationsTab).component
+        verifySuspend(exactly(1)) { authorizedApi.alerts(null, null, true) }
+        tab.onSectionClick(NotificationsTabComponent.Section.FOLLOW)
+        component.onTabClick(MainScreenTab.HOME)
+        component.openPushNotifications()
+        assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.NotificationsTab::class)
+        assertThat(tab.section.value).isEqualTo(NotificationsTabComponent.Section.ALERTS)
+        verifySuspend(exactly(2)) { authorizedApi.alerts(null, null, true) }
+        assertThat(componentOutput.size).isEqualTo(0)
+    }
+
+    @Test
     fun accountBlockReachesRetainedNotificationsTabWithoutNavigating() {
         val notifications = mock<NotificationsTabComponent>()
         every { notifications.onAccountBlocked("applicant") } returns Unit

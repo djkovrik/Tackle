@@ -11,6 +11,7 @@ internal class CachedConfig(
     val streamingUrl: String = "",
     val translationEnabled: Boolean = false,
     val mastodonApiVersion: Int? = null,
+    val vapidPublicKey: String = "",
 ) {
 
     @Serializable

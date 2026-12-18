@@ -14,6 +14,7 @@ class MainComponentPreview(child: MainComponent.Child) : MainComponent {
         MutableValue(ChildStack(active = Child.Created(configuration = Unit, instance = child)))
 
     override fun onTabClick(tab: MainScreenTab) = Unit
+    override fun openPushNotifications() = Unit
     override fun onCollectionChanged(id: String, collection: AccountCollection?) = Unit
     override fun onAccountBlocked(accountId: String) = Unit
     override fun reloadHomeAfterListChange() = Unit

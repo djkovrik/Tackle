@@ -11,6 +11,7 @@ import com.github.panpf.sketch.http.KtorStack
 import io.ktor.client.HttpClient
 
 class TackleApp : Application(), SingletonSketch.Factory {
+    internal val push by lazy { com.sedsoftware.tackle.push.createPushManager(this) }
 
     override fun createSketch(context: PlatformContext): Sketch =
         Sketch.Builder(this).apply {

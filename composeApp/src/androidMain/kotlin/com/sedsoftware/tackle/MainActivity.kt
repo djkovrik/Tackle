@@ -1,14 +1,25 @@
 package com.sedsoftware.tackle
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import com.arkivanov.decompose.defaultComponentContext
 import com.arkivanov.essenty.instancekeeper.getOrCreateSimple
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.RootContent
+import com.sedsoftware.tackle.compose.ui.notifications.LocalPushController
+import com.sedsoftware.tackle.compose.ui.notifications.PushController
+import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
+import com.sedsoftware.tackle.push.PUSH_ID
+import com.sedsoftware.tackle.push.PUSH_TAP
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.RootComponentFactory
 import io.github.vinceglb.filekit.FileKit
@@ -25,6 +36,41 @@ import org.publicvalue.multiplatform.oidc.types.AuthCodeRequest
 
 class MainActivity : ComponentActivity() {
 
+    private lateinit var root: RootComponent
+    private val push get() = (application as TackleApp).push
+    private val requestPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        push.permissionResult(it)
+    }
+    private val settings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        push.refresh()
+    }
+    private val controller = object : PushController {
+        override val state get() = push.state
+        override fun refresh() = push.refresh()
+        override fun enable(code: String, alerts: Set<String>, policy: String) = push.enable(code, alerts, policy)
+        override fun update(alerts: Set<String>, policy: String) = push.update(alerts, policy)
+        override fun disable() = push.disable()
+        override fun permission() {
+            if (Build.VERSION.SDK_INT >= 33 && !state.value.permissionDenied && state.value.status != PushStatus.BLOCKED) {
+                requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                settings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleTap(intent)
+    }
+
+    private fun handleTap(intent: Intent) {
+        if (intent.action != PUSH_TAP) return
+        val id = intent.getStringExtra(PUSH_ID) ?: return
+        intent.removeExtra(PUSH_ID)
+        if (push.current(id)) root.openPushNotifications { push.current(id) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FileKit.init(this)
@@ -36,19 +82,28 @@ class MainActivity : ComponentActivity() {
         }
         val dialogSettings = createDialogSettings()
 
-        val root: RootComponent = RootComponentFactory(
+        root = RootComponentFactory(
             componentContext = componentContext,
             context = applicationContext,
             platformTools = PlatformToolsFactory(applicationContext),
             authFlowFactory = BrowserFlowFactory(authFlowFactory),
             dispatchers = DefaultDispatchers,
+            onSessionReady = {
+                push.refresh()
+                push.rotate()
+            },
+            onSessionEnded = { push.disable() },
         )
 
         authFlowFactory.registerActivity(this)
+        handleTap(intent)
 
         setContent {
             TackleTheme {
-                CompositionLocalProvider(LocalFileKitDialogSettings provides dialogSettings) {
+                CompositionLocalProvider(
+                    LocalFileKitDialogSettings provides dialogSettings,
+                    LocalPushController provides controller,
+                ) {
                     RootContent(component = root)
                 }
             }

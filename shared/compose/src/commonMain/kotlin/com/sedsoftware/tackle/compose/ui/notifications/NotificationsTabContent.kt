@@ -80,6 +80,7 @@ internal fun NotificationsTabContent(component: NotificationsTabComponent, modif
                     modifier = Modifier.testTag(tag),
                 )
             }
+            LocalPushController.current?.let { PushSettingsButton(it) }
         }
         HorizontalDivider()
         val sections = rememberSaveableStateHolder()

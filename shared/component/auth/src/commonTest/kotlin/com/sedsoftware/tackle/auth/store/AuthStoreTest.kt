@@ -204,6 +204,12 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
     fun `OnAuthenticateButtonClicked should run auth flow`() {
         // given
         asUnauthorized()
+        everySuspend { api.getServerInfo(any()) } returns Responses.validInstanceDetails.copy(
+            domain = "mastodon.social",
+            version = "4.4.0",
+            config = Instance.Config(vapidPublicKey = "modern"),
+        )
+        everySuspend { api.createApp(any()) } returns Responses.validApplicationDetails.copy(vapidPublicKey = "legacy")
         // when
         store.init()
         // then
@@ -213,6 +219,8 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
         // then
         assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.AUTHORIZED)
+        assertThat(settings.vapidPublicKey).isEqualTo("modern")
+        assertThat(settings.standardPush).isEqualTo(true)
         assertThat(labels).contains(AuthStore.Label.NavigateToMainScreen)
     }
 

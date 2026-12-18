@@ -1,0 +1,23 @@
+<resources>
+    <string name="push_open">Push</string>
+    <string name="push_title">Push notifications</string>
+    <string name="push_unavailable">This build needs Firebase and a push relay to receive notifications.</string>
+    <string name="push_unsupported">Push is unavailable for this sign-in. Your notification feed still works.</string>
+    <string name="push_ask">Allow Android notifications to set up push for this account. You’ll also need a beta code.</string>
+    <string name="push_denied">Android notifications are off. Allow notifications for Tackle and its push channel in system settings.</string>
+    <string name="push_allow">Allow notifications</string>
+    <string name="push_settings">Open settings</string>
+    <string name="push_info">In this beta, a relay and Google’s Firebase deliver notifications without previews. These choices only affect push on this device.</string>
+    <string name="push_on">Push is on for this account on this device.</string>
+    <string name="push_code">Beta code</string>
+    <string name="push_enable">Turn on push</string>
+    <string name="push_disable">Turn off push</string>
+    <string name="push_enroll_error">Couldn’t turn on push. Check your beta code and connection, then try again.</string>
+    <string name="push_error">Couldn’t sync push settings. Check your connection and try again.</string>
+    <string name="push_types">Notify me about</string>
+    <string name="push_source">Receive notifications from</string>
+    <string name="push_all">Everyone</string>
+    <string name="push_followed">People I follow</string>
+    <string name="push_follower">My followers</string>
+    <string name="push_none">Nobody</string>
+</resources>

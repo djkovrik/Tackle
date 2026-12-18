@@ -31,6 +31,7 @@ data class Instance(
         val aboutUrl: String = "",
         val privacyPolicyUrl: String = "",
         val termsOfServiceUrl: String = "",
+        val vapidPublicKey: String = "",
     ) {
 
         data class Accounts(

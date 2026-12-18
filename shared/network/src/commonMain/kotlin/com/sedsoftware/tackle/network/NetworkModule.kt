@@ -4,11 +4,13 @@ import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.CollectionsApi
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
+import com.sedsoftware.tackle.domain.api.PushApi
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
 import com.sedsoftware.tackle.network.internal.TackleAuthorizedApi
 import com.sedsoftware.tackle.network.internal.TackleCollectionsApi
 import com.sedsoftware.tackle.network.internal.TackleDiscoveryApi
 import com.sedsoftware.tackle.network.internal.TackleOAuthApi
+import com.sedsoftware.tackle.network.internal.TacklePushApi
 import com.sedsoftware.tackle.network.internal.TackleUnauthorizedApi
 import org.publicvalue.multiplatform.oidc.appsupport.CodeAuthFlowFactory
 
@@ -63,4 +65,10 @@ fun NetworkModule(dependencies: NetworkModuleDependencies): NetworkModule {
             )
         }
     }
+}
+
+/** Capture both values together so deferred cleanup cannot switch to a newer login. */
+fun pushApi(domain: String, token: String): PushApi {
+    require(domain.startsWith("https://") && token.isNotBlank())
+    return TacklePushApi(domain.trimEnd('/'), token)
 }

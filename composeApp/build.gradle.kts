@@ -2,11 +2,20 @@ import org.gradle.kotlin.dsl.implementation
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
+    id("com.google.gms.google-services") version "4.4.2" apply false
     alias(libs.plugins.multiplatform)
+    alias(libs.plugins.kotlinx.serialization)
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose)
     alias(libs.plugins.compose.compiler)
 }
+
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
+val relayOrigin = providers.gradleProperty("tackle.pushRelay").orNull.orEmpty().trimEnd('/')
+    .takeIf { it.matches(Regex("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?")) }.orEmpty()
 
 kotlin {
     androidTarget {
@@ -56,7 +65,17 @@ kotlin {
             implementation(libs.oidc.appsupport)
             implementation(libs.ktor.core)
         }
+        getByName("androidUnitTest").dependencies {
+            implementation(libs.test.kotlin)
+            implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
+        }
         androidMain.dependencies {
+            implementation(project(":shared:network"))
+            implementation(project(":shared:settings"))
+            implementation(libs.lib.settings.core)
+            implementation(libs.lib.okio)
+            implementation(libs.kotlinx.serialization.json)
+            implementation("com.google.firebase:firebase-messaging:24.1.2")
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.android)
@@ -76,6 +95,7 @@ kotlin {
 }
 
 android {
+    buildFeatures { buildConfig = true }
     namespace = "com.sedsoftware.tackle"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
@@ -87,6 +107,7 @@ android {
         applicationId = "com.sedsoftware.tackle"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        buildConfigField("String", "PUSH_RELAY", "\"$relayOrigin\"")
         versionCode = 1
         versionName = "1.0"
 

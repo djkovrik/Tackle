@@ -36,6 +36,9 @@ interface RootComponent : BackHandlerOwner {
 
     fun onBack()
 
+    /** Recheck the installation after authentication, immediately before opening the tab. */
+    fun openPushNotifications(isCurrent: () -> Boolean)
+
     sealed class Child {
         data class Auth(val component: AuthComponent) : Child()
         data class Main(val component: MainComponent, val preferences: PreferencesComponent) : Child()

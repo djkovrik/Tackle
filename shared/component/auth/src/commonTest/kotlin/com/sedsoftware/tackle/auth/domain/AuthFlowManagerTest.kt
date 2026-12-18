@@ -52,6 +52,65 @@ class AuthFlowManagerTest {
 
     private val manager: AuthFlowManager = AuthFlowManager(api, database, settings, tools)
 
+    @Test
+    fun legacyLoginRetainsAppKeyUntilSessionEnds() = runTest {
+        val app = Responses.validApplicationDetails.copy(vapidPublicKey = "legacy")
+        everySuspend { api.createApp(any()) } returns app
+        val instance = Instance(domain = "mastodon.social", version = "4.2.0")
+        manager.authenticate(instance.domain, instance = instance).getOrThrow()
+        assertThat(settings.vapidPublicKey).isEqualTo("legacy")
+        assertThat(settings.standardPush).isEqualTo(false)
+
+        manager.clearCredentials()
+        assertThat(settings.vapidPublicKey).isEqualTo("")
+    }
+
+    @Test
+    fun verifiedExistingLoginRefreshesKeyAndChecksStandardSeparately() = runTest {
+        savedSession()
+        val versions = mapOf("4.3.9" to false, "4.4.0" to true, "4.10.2+custom" to true, "5.0.0" to true, "unknown" to false)
+        versions.forEach { (version, standard) ->
+            val config = Instance.Config(vapidPublicKey = version)
+            val info = Instance(domain = settings.domainShort, version = version, config = config)
+            everySuspend { api.getServerInfo(any()) } returns info
+            assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+            assertThat(settings.vapidPublicKey).isEqualTo(version)
+            assertThat(settings.standardPush).isEqualTo(standard)
+            assertThat(settings.token).isEqualTo(Constants.TOKEN)
+        }
+        verifySuspend(exactly(0)) { api.createApp(any()) }
+    }
+
+    @Test
+    fun onlyAccountVerificationUnauthorizedInvalidatesCredentials() = runTest {
+        savedSession()
+        settings.vapidPublicKey = "saved"
+        settings.standardPush = true
+        val unauthorized = TackleException.RemoteServerException(null, 401, null)
+        everySuspend { api.getServerInfo(any()) } throws unauthorized
+        assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+        assertThat(settings.token).isEqualTo(Constants.TOKEN)
+        assertThat(settings.vapidPublicKey).isEqualTo("saved")
+        assertThat(settings.standardPush).isEqualTo(true)
+
+        everySuspend { api.verifyCredentials() } throws unauthorized
+        assertThat(manager.verifyCredentials().exceptionOrNull()).isSameInstanceAs(unauthorized)
+        assertThat(settings.token).isEqualTo("")
+        assertThat(settings.vapidPublicKey).isEqualTo("")
+        assertThat(settings.standardPush).isEqualTo(false)
+    }
+
+    @Test
+    fun foreignInstanceCannotReplaceVerifiedKey() = runTest {
+        savedSession()
+        settings.vapidPublicKey = "original"
+        val config = Instance.Config(vapidPublicKey = "foreign")
+        everySuspend { api.getServerInfo(any()) } returns Instance(domain = "other.example", version = "4.5.0", config = config)
+        manager.verifyCredentials().getOrThrow()
+        assertThat(settings.vapidPublicKey).isEqualTo("original")
+        assertThat(settings.standardPush).isEqualTo(false)
+    }
+
     private fun savedSession() {
         settings.domainNormalized = Constants.DOMAIN
         settings.domainShort = "mastodon.social"
