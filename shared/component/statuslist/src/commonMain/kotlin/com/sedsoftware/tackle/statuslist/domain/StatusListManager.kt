@@ -31,7 +31,7 @@ internal class StatusListManager(
             Timeline.Home -> api.homeTimeline(pagination)
             Timeline.Favourites -> api.favourites(pagination)
             Timeline.Bookmarks -> api.bookmarks(pagination)
-            is Timeline.Account -> api.accountStatuses(timeline.id, timeline.section, pagination)
+            is Timeline.Account -> api.accountStatuses(timeline.id, timeline.section, pagination, timeline.tagged)
             is Timeline.Public -> api.publicTimeline(
                 pagination = pagination,
                 content = ParamsContent(

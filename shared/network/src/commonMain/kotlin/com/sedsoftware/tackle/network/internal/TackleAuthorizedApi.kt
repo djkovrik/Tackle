@@ -392,7 +392,12 @@ internal class TackleAuthorizedApi(
             url { parameters.append("acct", acct) }
         }
 
-    override suspend fun accountStatuses(id: String, section: ProfileSection, pagination: ParamsPagination): StatusPage =
+    override suspend fun accountStatuses(
+        id: String,
+        section: ProfileSection,
+        pagination: ParamsPagination,
+        tagged: String?,
+    ): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
             requestUrl = "$instanceUrl/api/v1/accounts",
             requestMethod = HttpMethod.Get,
@@ -402,13 +407,13 @@ internal class TackleAuthorizedApi(
             url {
                 appendPathSegments(id, "statuses")
                 with(parameters) {
-                    when (section) {
-                        ProfileSection.POSTS -> append("exclude_replies", "true")
-                        ProfileSection.REPLIES -> append("exclude_replies", "false")
-                        ProfileSection.MEDIA -> append("only_media", "true")
-                        ProfileSection.PINNED -> append("pinned", "true")
-                        ProfileSection.FOLLOWING, ProfileSection.FOLLOWERS, ProfileSection.ENDORSEMENTS ->
-                            error("Expected a status section")
+                    when {
+                        tagged != null -> append("tagged", tagged)
+                        section == ProfileSection.POSTS -> append("exclude_replies", "true")
+                        section == ProfileSection.REPLIES -> append("exclude_replies", "false")
+                        section == ProfileSection.MEDIA -> append("only_media", "true")
+                        section == ProfileSection.PINNED -> append("pinned", "true")
+                        else -> error("Expected a status section")
                     }
                     pagination.maxId?.let { append("max_id", it) }
                     pagination.sinceId?.let { append("since_id", it) }

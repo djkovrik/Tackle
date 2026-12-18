@@ -465,7 +465,7 @@ class RootComponentDefault internal constructor(
             )
 
             is Config.AccountTimeline -> Child.ViewTimeline(
-                timelineComponent(componentContext, Timeline.Account(config.id, config.section), ::onBack, output)
+                timelineComponent(componentContext, Timeline.Account(config.id, config.section, config.tagged), ::onBack, output)
             )
         }
     }
@@ -559,14 +559,23 @@ class RootComponentDefault internal constructor(
         config: Config.AccountProfile,
         componentContext: ComponentContext,
         output: (ComponentOutput) -> Unit,
-    ): Child.AccountProfile =
-        Child.AccountProfile(
+    ): Child.AccountProfile {
+        val sameSession = session.currentSessionCheck()
+        return Child.AccountProfile(
             AccountProfileComponentDefault(
                 componentContext = componentContext,
                 dispatchers = dispatchers,
                 address = config.address,
                 ownId = actions.ownId(),
                 relationships = RelationshipManager(actions.api),
+                featuredTags = { id ->
+                    if (sameSession()) actions.api.getAccountFeaturedTags(id).map { it.name }.filter(String::isNotBlank) else emptyList()
+                },
+                openTag = { id, tag ->
+                    if (stack.active.configuration == config && sameSession()) {
+                        childNavigation.pushNew(Config.AccountTimeline(id, ProfileSection.POSTS, stack.value.items.size, tag))
+                    }
+                },
                 supportsCollections = { CollectionsComponent.supported(apiVersion()) },
                 openCollections = { id -> if (stack.active.configuration == config) openCollections(id) },
                 onLists = { account, following ->
@@ -587,6 +596,7 @@ class RootComponentDefault internal constructor(
                 onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
             )
         )
+    }
 
     private fun lists(
         config: Config.Lists,
@@ -985,7 +995,7 @@ class RootComponentDefault internal constructor(
         data class AccountProfile(val id: String, val address: String, val depth: Int) : Config
 
         @Serializable
-        data class AccountTimeline(val id: String, val section: ProfileSection, val depth: Int) : Config
+        data class AccountTimeline(val id: String, val section: ProfileSection, val depth: Int, val tagged: String? = null) : Config
 
         @Serializable
         data class Scheduled(@Transient val initialStatus: ScheduledStatus? = null) : Config

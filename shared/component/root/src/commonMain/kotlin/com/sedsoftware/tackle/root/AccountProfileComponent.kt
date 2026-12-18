@@ -12,6 +12,7 @@ interface AccountProfileComponent {
     fun onRetry()
     fun onMovedClick()
     fun onCollectionsClick()
+    fun onFeaturedTagClick(tag: String)
     fun onListsClick()
     fun onSafetyClick()
     fun onSectionClick(section: ProfileSection)
@@ -37,6 +38,7 @@ interface AccountProfileComponent {
         // Edits are retried via the current draft, never via a generic button with a potentially stale value.
         val editFailed: Boolean = false,
         val successCount: Int = 0,
+        val featuredTags: List<String> = emptyList(),
         val familiarFollowers: List<Account> = emptyList(),
         val familiarBusy: Boolean = false,
         val familiarFailed: Boolean = false,

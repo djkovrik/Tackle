@@ -100,8 +100,19 @@ interface AuthorizedApi : SafetyApi, ListsApi, ConversationsApi, AlertsApi, Inst
     /** @see <a href="https://docs.joinmastodon.org/methods/accounts/#lookup">Look up a known account without WebFinger</a> */
     suspend fun lookupAccount(acct: String): Account
 
-    /** @see <a href="https://docs.joinmastodon.org/methods/accounts/#statuses">Get account statuses</a> */
-    suspend fun accountStatuses(id: String, section: ProfileSection, pagination: ParamsPagination): StatusPage
+    /** @see <a href="https://docs.joinmastodon.org/methods/accounts/#featured_tags">Get account's featured tags</a> */
+    suspend fun getAccountFeaturedTags(id: String): List<FeaturedTag>
+
+    /**
+     * A [tagged] name without # replaces the section filter, including matching replies.
+     * @see <a href="https://docs.joinmastodon.org/methods/accounts/#statuses">Get account statuses</a>
+     */
+    suspend fun accountStatuses(
+        id: String,
+        section: ProfileSection,
+        pagination: ParamsPagination,
+        tagged: String? = null,
+    ): StatusPage
 
     /**
      * @see <a href="https://docs.joinmastodon.org/methods/accounts/#followers">Get followers</a>

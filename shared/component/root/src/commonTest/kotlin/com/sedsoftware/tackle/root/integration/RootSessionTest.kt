@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.root.integration
 import com.sedsoftware.tackle.domain.model.AccountReport
 import com.sedsoftware.tackle.domain.model.Announcement
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.domain.model.FeaturedTag
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.SafetyRelationship
 import com.sedsoftware.tackle.domain.model.type.FilterAction
@@ -115,6 +116,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     fun signIn() {
         everySuspend { authorized.getRelationships(any()) } calls { (ids: List<String>) -> ids.map { Relationship(it) } }
         everySuspend { authorized.getFamiliarFollowers(any()) } returns emptyList()
+        everySuspend { authorized.getAccountFeaturedTags(any()) } returns emptyList()
         everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(emptyList(), null)
         everySuspend { authorized.getPreferences() } returns UserPreferences(language = "fr")
         setUp()
@@ -326,6 +328,49 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             verifySuspend(exactly(1)) { authorized.lookupAccount(address) }
         }
         verifySuspend(exactly(0)) { authorized.search(any()) }
+    }
+
+    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    @Test
+    fun featuredTagUsesResolvedAuthorAndBackRestoresProfile() = runTest {
+        val author = ReplyFixtures.status.account.copy(id = "056", acct = "writer@remote.example")
+        val post = ReplyFixtures.status.copy(account = author)
+        val tag = FeaturedTag("feature-id", "Books")
+        everySuspend { authorized.lookupAccount(author.acct) } returns author
+        everySuspend { authorized.getAccountFeaturedTags(author.id) } returns listOf(tag)
+        everySuspend { authorized.accountStatuses(author.id, ProfileSection.POSTS, any(), tag.name) } returns StatusPage(listOf(post), null)
+
+        mainOutput(ComponentOutput.ProfileTab.AddressRequested(author.acct))
+        val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
+        assertThat(profile.component.model.value.featuredTags).isEqualTo(listOf(tag.name))
+        profile.component.onFeaturedTagClick(tag.id)
+        assertThat(component.childStack.active.instance).isEqualTo(profile)
+        profile.component.onFeaturedTagClick(tag.name)
+        val timeline = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        assertThat(timeline.model.value.timeline).isEqualTo(Timeline.Account(author.id, ProfileSection.POSTS, tagged = tag.name))
+        assertThat(timeline.items.value.items).isEqualTo(listOf(post))
+        timeline.onBack()
+        assertThat(component.childStack.active.instance).isEqualTo(profile)
+        assertThat(profile.component.model.value.featuredTags).isEqualTo(listOf(tag.name))
+        verifySuspend(exactly(1)) { authorized.lookupAccount(author.acct) }
+    }
+
+    @Test
+    fun emptyUnsupportedAndFailedFeaturedTagsLeaveProfileUsable() = runTest {
+        everySuspend { authorized.getAccountFeaturedTags("404") } throws TackleException.RemoteServerException(null, 404, null)
+        everySuspend { authorized.getAccountFeaturedTags("500") } throws IllegalStateException("Offline")
+        listOf("200", "404", "500").forEach { id ->
+            val author = ReplyFixtures.status.account.copy(id = id)
+            everySuspend { authorized.getAccount(id) } returns author
+            mainOutput(ComponentOutput.SingleStatus.AuthorRequested(id))
+            val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+            assertThat(profile.model.value.account).isEqualTo(author)
+            assertThat(profile.model.value.failed).isEqualTo(false)
+            assertThat(profile.model.value.featuredTags).isEqualTo(emptyList<String>())
+            assertThat(profile.model.value.relationship?.id).isEqualTo(id)
+            verifySuspend(exactly(1)) { authorized.getAccountFeaturedTags(id) }
+            profile.onBack()
+        }
     }
 
     @Test
@@ -747,6 +792,7 @@ private fun RootComponent.checkOwnProfile(authorized: AuthorizedApi, ownId: Stri
     profile.component.onSaveNote("ignored")
     verifySuspend(exactly(0)) { authorized.getRelationships(any()) }
     verifySuspend(exactly(0)) { authorized.getFamiliarFollowers(any()) }
+    verifySuspend(exactly(0)) { authorized.getAccountFeaturedTags(any()) }
     verifySuspend(exactly(0)) { authorized.follow(any(), any()) }
     verifySuspend(exactly(0)) { authorized.setAccountNote(any(), any()) }
     val sections = listOf(ProfileSection.POSTS, ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED)
