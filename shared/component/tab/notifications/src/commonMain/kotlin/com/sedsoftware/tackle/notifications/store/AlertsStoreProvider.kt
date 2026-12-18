@@ -231,21 +231,23 @@ internal class AlertsStoreProvider(
         return row
     }
 
+    private fun State.loaded(msg: Msg.Loaded): State {
+        val appending = nextMaxId != null
+        val rows = (if (appending) items + msg.rows else msg.rows).distinctBy { it.key }
+        val base = if (appending) this else collapse()
+        return base.copy(
+            loading = false,
+            grouped = msg.page.alerts.grouped,
+            nextMaxId = msg.next,
+            restoreKey = if (appending) restoreKey else msg.page.restoreKey,
+            restoreFailed = if (appending) restoreFailed else msg.page.restoreError != null,
+        ).withRows(rows)
+    }
+
     private fun State.reduce(msg: Msg): State = when (msg) {
         is Msg.Reset -> State(type = msg.type, grouped = grouped, failedPosition = failedPosition, loading = true)
         is Msg.Loading -> copy(loading = true, failed = false, nextMaxId = msg.cursor)
-        is Msg.Loaded -> {
-            val appending = nextMaxId != null
-            val rows = (if (appending) items + msg.rows else msg.rows).distinctBy { it.key }
-            val base = if (appending) this else collapse()
-            base.copy(
-                loading = false,
-                grouped = msg.page.alerts.grouped,
-                nextMaxId = msg.next,
-                restoreKey = if (appending) restoreKey else msg.page.restoreKey,
-                restoreFailed = if (appending) restoreFailed else msg.page.restoreError != null,
-            ).withRows(rows)
-        }
+        is Msg.Loaded -> loaded(msg)
         Msg.Failed -> copy(loading = false, failed = true)
         Msg.Busy -> copy(loading = true)
         Msg.Idle -> copy(loading = false)

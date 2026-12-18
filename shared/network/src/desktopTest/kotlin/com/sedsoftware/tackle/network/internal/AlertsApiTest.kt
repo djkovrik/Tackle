@@ -37,6 +37,8 @@ class AlertsApiTest : JsonBasedTest() {
     private val v2 = "/api/v2/notifications"
     private val request = "$v1/requests"
     private val key = "opaque%2Fgroup"
+    private val unreadCount = 3
+    private val requestCount = 12
     private val notificationId = "124000000000000049"
 
     @Test
@@ -48,7 +50,7 @@ class AlertsApiTest : JsonBasedTest() {
             Reply("GET $v2/$key", single.toString()),
             Reply("GET $v2/$key/accounts", accounts.toString(), link = next),
             Reply("GET $v2/$key/accounts?max_id=007", "[]"),
-            Reply("GET $v2/unread_count", """{"count":3}"""),
+            Reply("GET $v2/unread_count", """{"count":$unreadCount}"""),
             Reply("GET /api/v1/markers?timeline[]=notifications", marker),
             Reply("POST /api/v1/markers notifications[last_read_id]=$notificationId", marker),
             Reply("POST $v2/$key/dismiss", "{}"),
@@ -62,7 +64,7 @@ class AlertsApiTest : JsonBasedTest() {
             val participants = alertAccounts(row.key)
             assertThat(participants.items.single().id).isEqualTo("124000000000000021")
             assertThat(alertAccounts(row.key, participants.nextMaxId).items).isEmpty()
-            assertThat(unreadAlerts(page.grouped)).isEqualTo(3)
+            assertThat(unreadAlerts(page.grouped)).isEqualTo(unreadCount)
             val timeline = MarkerTimeline.NOTIFICATIONS
             assertThat(getMarker(timeline)?.lastReadId).isEqualTo(notificationId)
             assertThat(saveMarker(timeline, row.notificationId).lastReadId).isEqualTo(notificationId)
@@ -117,7 +119,7 @@ class AlertsApiTest : JsonBasedTest() {
         val policy = """{"for_not_following":"accept","for_not_followers":"filter","for_new_accounts":"drop",
                        "for_private_mentions":"accept","for_limited_accounts":"filter"}"""
         val form = "for_not_following=drop&for_not_followers=filter&for_new_accounts=drop&for_private_mentions=accept&for_limited_accounts=filter"
-        val item = """{"id":"0042","notifications_count":"12","account":${accounts.single()},"last_status":$post}"""
+        val item = """{"id":"0042","notifications_count":"$requestCount","account":${accounts.single()},"last_status":$post}"""
         withServer(
             Reply("GET $v2/policy", policy),
             Reply("PATCH $v2/policy $form", policy.replaceFirst("accept", "drop")),
@@ -132,7 +134,7 @@ class AlertsApiTest : JsonBasedTest() {
             val page = alertRequests()
             assertThat(alertRequests(page.nextMaxId).items).isEmpty()
             val detail = alertRequest(page.items.single().id)
-            assertThat(detail.count).isEqualTo(12)
+            assertThat(detail.count).isEqualTo(requestCount)
             assertThat(detail.lastStatus?.id).isEqualTo("124000000000000031")
         }
     }

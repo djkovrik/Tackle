@@ -412,6 +412,7 @@ class DiscoveryNavigationTest : NavigationTestSession() {
 @OptIn(ExperimentalTestApi::class)
 abstract class NavigationTestSession {
     protected open val savedPreferences = UserPreferences()
+    protected open val mainDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined
     protected open fun authorizedApi(default: AuthorizedApi): AuthorizedApi = default
 
     protected fun withSession(
@@ -524,7 +525,7 @@ abstract class NavigationTestSession {
         )
         val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance, "getServerEmojis" to emptyList<Any>())
         val dispatchers = object : TackleDispatchers {
-            override val main = Dispatchers.Unconfined
+            override val main = mainDispatcher
             override val io = Dispatchers.Unconfined
             override val unconfined = Dispatchers.Unconfined
         }

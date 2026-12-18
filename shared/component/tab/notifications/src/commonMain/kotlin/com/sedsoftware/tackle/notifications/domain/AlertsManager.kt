@@ -45,7 +45,8 @@ internal class AlertsManager(
         val visited = mutableSetOf<String>()
         var cursor = first.nextMaxId
         fun reached(item: Alert): Boolean = !item.notificationId.newerThan(id)
-        while (cursor != null && rows.none(::reached) && visited.size < MAX_PAGES && visited.add(cursor)) {
+        while (cursor != null && rows.none(::reached) && visited.size < MAX_PAGES) {
+            if (!visited.add(cursor)) break
             currentCoroutineContext().ensureActive()
             val older = api.alerts(null, cursor, first.grouped).visible()
             older.items.filterTo(rows) { keys.add(it.key) }
