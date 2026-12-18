@@ -44,7 +44,7 @@ private val accountName = Regex(ACCOUNT_NAME)
 
 // Exclude email addresses and profile links. The server resolves the typed mentions.
 private val recipient = Regex(
-    """(?:^|[^=/@\p{L}\p{N}_])@$ACCOUNT_NAME(?:@[\p{L}\d_]+(?:[.-]+[\p{L}\d_]+)*)?(?![@\p{L}\p{N}_])"""
+    """(?:^|[^=/@\p{L}\p{N}_])@$ACCOUNT_NAME(?:@[\p{L}\d_]+(?:[.-]+[\p{L}\d_]+)*)?(?![@\p{L}\p{N}_]|[.-]+[@\p{L}\p{N}_])"""
 )
 
 internal fun String.hasRecipient(): Boolean = recipient.containsMatchIn(this)

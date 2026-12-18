@@ -537,7 +537,7 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
         editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
         assertThat(editor.model.value.replyVisibility).isEqualTo(StatusVisibility.DIRECT)
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.DIRECT)
-        listOf("Hi!", "Hi @", "contact@example.org", "https://example.org/@joe", "@joe@").forEach { draft ->
+        listOf("Hi!", "Hi @", "contact@example.org", "https://example.org/@joe", "@joe@", "@a.b-c@", "@alex@social.example@").forEach { draft ->
             editor.onTextInput(draft, draft.length to draft.length)
             assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
             editor.onSendButtonClick()
@@ -556,6 +556,19 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
                 it.status == addressed && it.inReplyToId.isEmpty() && it.visibility == StatusVisibility.DIRECT
             })
         }
+    }
+
+    @Test
+    fun selectingDirectInOrdinaryEditorNeverTruncatesRemoteHandle() = runTest {
+        component.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        val prefix = "x".repeat(Instances.instanceConfig.statuses.maxCharacters - 6) + " "
+        val partial = prefix + "@ale"
+        component.onTextInput(partial, partial.length to partial.length)
+        component.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@remote.example"))
+        assertThat(component.model.value.statusText).isEqualTo(prefix + "@alex@remote.example")
+        assertThat(component.header.model.value.sendButtonAvailable).isFalse()
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
     }
 
     @Test

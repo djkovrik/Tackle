@@ -138,7 +138,6 @@ class EditorComponentDefault(
                 storeFactory = storeFactory,
                 manager = EditorManager(api, database, tools),
                 preferences = preferences,
-                direct = replyVisibility == StatusVisibility.DIRECT,
                 initialText = reply?.recipients.orEmpty().joinToString("") { "@$it " },
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,

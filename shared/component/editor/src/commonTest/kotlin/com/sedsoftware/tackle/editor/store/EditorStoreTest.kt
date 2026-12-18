@@ -374,28 +374,17 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
 
     @Test
     fun directHintNeverTruncatesRemoteRecipientAtServerLimit() = runTest {
-        val direct = EditorStoreProvider(
-            storeFactory = DefaultStoreFactory(),
-            manager = manager,
-            mainContext = Dispatchers.Unconfined,
-            ioContext = Dispatchers.Unconfined,
-            direct = true,
-        ).create(autoInit = false)
-        try {
-            direct.init()
-            direct.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-            val prefix = "a".repeat(direct.state.statusCharactersLimit - 6) + " "
-            val draft = prefix + "@jo@ex"
-            direct.accept(EditorStore.Intent.OnTextInput(draft, draft.length to draft.length))
-            assertThat(direct.state.currentSuggestionRequest).isEqualTo(EditorInputHintRequest.Accounts("@jo@ex"))
-            direct.accept(EditorStore.Intent.OnInputHintSelected(EditorInputHintItem.Account("", "jo", "jo@example.org")))
-            val expected = prefix + "@jo@example.org"
-            assertThat(direct.state.statusText).isEqualTo(expected)
-            assertThat(direct.state.statusTextSelection).isEqualTo(expected.length to expected.length)
-            assertThat(direct.state.statusCharactersLeft).isEqualTo(direct.state.statusCharactersLimit - expected.length)
-        } finally {
-            direct.dispose()
-        }
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val prefix = "a".repeat(store.state.statusCharactersLimit - 6) + " "
+        val draft = prefix + "@jo@ex"
+        store.accept(EditorStore.Intent.OnTextInput(draft, draft.length to draft.length))
+        assertThat(store.state.currentSuggestionRequest).isEqualTo(EditorInputHintRequest.Accounts("@jo@ex"))
+        store.accept(EditorStore.Intent.OnInputHintSelected(EditorInputHintItem.Account("", "jo", "jo@example.org")))
+        val expected = prefix + "@jo@example.org"
+        assertThat(store.state.statusText).isEqualTo(expected)
+        assertThat(store.state.statusTextSelection).isEqualTo(expected.length to expected.length)
+        assertThat(store.state.statusCharactersLeft).isEqualTo(store.state.statusCharactersLimit - expected.length)
     }
 
     @Test
