@@ -4,8 +4,17 @@ This is a closed, opt-in test. A successful build or fixture run does not establ
 
 ## Configuration
 
-- A normal build requires no Firebase project or relay. Notifications → Push explains when configuration is unavailable. Desktop and iOS keep their existing notifications feed.
-- For a device smoke test, use a Firebase Android client for `com.sedsoftware.tackle`. Put its matching `google-services.json` in `composeApp/` locally. Build with `-Ptackle.pushRelay=https://<relay-host>` using the HTTPS origin without a path. The relay needs FCM HTTP v1 access to that same project. Keep server credentials exclusively on the relay.
+The repository tracks the reviewed [Firebase Android client configuration](../composeApp/google-services.json) for `com.sedsoftware.tackle`. No production relay URL has been selected. An ordinary `./gradlew :composeApp:assembleDebug` build works without the relay property and leaves delivery disabled. Notifications → Push explains the missing configuration. Desktop and iOS keep their existing notifications feed.
+
+For a local device smoke test, replace `<relay-host>` with the approved test host. Supply only an HTTPS origin, optionally with a port, without a path, query or fragment.
+
+```sh
+./gradlew "-Ptackle.pushRelay=https://<relay-host>" :composeApp:assembleDebug
+```
+
+On Windows use `.\gradlew.bat` with the same quoted arguments. Rebuild the APK whenever the relay origin changes.
+
+- The relay needs FCM HTTP v1 access to the same Firebase project. Keep server Application Default Credentials (ADC) and service account JSON on the relay. Never commit these credentials, enrollment codes or other secrets.
 - Use a device with Play services. Sign in with a Mastodon token with the push scope. In Notifications → Push grant notification permission, select types and policy, and enter the private enrollment code supplied by the relay operator. The code is only sent on creation. No Analytics SDK or automatic initial enrollment is required.
 - The relay sees the installation ID, FCM token, server public key, opaque route, encrypted messages and delivery metadata. It never receives Mastodon OAuth credentials or receiver private keys from Tackle. The device stores installation keys in app-private, non-backed-up storage. A separate OAuth token has a separate Mastodon subscription. Enrolling replaces any prior subscription for that same token.
 

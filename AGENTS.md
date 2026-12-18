@@ -48,6 +48,12 @@ For competitive research or best practices use `lazyweb-design-research`. Use `l
 | Creating a post            | Home opens Editor. Editor owns attachment, emoji, header, poll and warning children plus an attachment-details slot. It combines child models into `NewStatusBundle`. Publishing pops Editor and sends the created status back to Main. Scheduled posting has a separate result. Opening the scheduled-status list is still a TODO in root.                                                                                                                     |
 | Media, hashtags and sheets | Root's stack hosts image, video and hashtag timeline screens. Its alternate-text slot drives a sheet in `RootContent`. Choose the nearest parent with the required lifetime when introducing a child or a cross-component output.                                                                                                                                                                                                                               |
 
+## Android push builds
+
+The repository tracks the reviewed Firebase Android client file `composeApp/google-services.json` for `com.sedsoftware.tackle`. Keep it in place. Never commit server Application Default Credentials (ADC), service account JSON, enrollment codes or other secrets.
+
+For a local [Android push smoke test](docs/android-push.md), replace `<relay-host>` with the approved test host and run `./gradlew "-Ptackle.pushRelay=https://<relay-host>" :composeApp:assembleDebug`. Use only an HTTPS origin without a path, query or fragment. No production origin has been selected. Omit the property for ordinary builds. They build successfully with push delivery disabled.
+
 ## Verification
 
 Run the wrapper from the repository root. CI uses JDK 21 and the project configures a JVM toolchain of 17. On macOS/Linux use `./gradlew` in place of `.\gradlew.bat`.

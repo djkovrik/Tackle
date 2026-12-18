@@ -19,3 +19,4 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 /detekt/reports
 google-services.json
+!/composeApp/google-services.json
