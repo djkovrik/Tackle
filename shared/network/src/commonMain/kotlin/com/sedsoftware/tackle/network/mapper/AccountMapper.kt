@@ -30,6 +30,7 @@ internal object AccountMapper {
             group = from.group,
             discoverable = from.discoverable,
             noIndex = from.noIndex,
+            showFeatured = from.showFeatured ?: true,
             moved = from.moved?.let { map(it) },
             suspended = from.suspended,
             limited = from.limited,

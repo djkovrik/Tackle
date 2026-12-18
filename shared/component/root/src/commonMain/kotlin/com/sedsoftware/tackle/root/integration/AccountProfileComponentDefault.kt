@@ -138,7 +138,7 @@ internal class AccountProfileComponentDefault(
                 Model(loading = false, failed = true, address = address)
             }
             loadSocial()
-            val id = state.value.account?.id
+            val id = state.value.account?.takeIf { it.showFeatured }?.id
             if (!id.isNullOrBlank() && ownId.isNotBlank() && id != ownId) {
                 scope.launch {
                     val tags = request { featuredTags(id) }.getOrDefault(emptyList())

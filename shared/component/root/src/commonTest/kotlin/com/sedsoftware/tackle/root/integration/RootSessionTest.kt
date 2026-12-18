@@ -335,6 +335,9 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         component.checkFeaturedTag(authorized, mainOutput, settings)
 
     @Test
+    fun hiddenFeaturedTagsAreNeverRequested() = component.checkHiddenTags(authorized, mainOutput)
+
+    @Test
     fun emptyUnsupportedAndFailedFeaturedTagsLeaveProfileUsable() =
         component.checkMissingTags(authorized, mainOutput)
 
@@ -774,6 +777,19 @@ private fun RootComponent.checkFeaturedTag(
     settings.token = "second"
     profile.component.onFeaturedTagClick(tag.name)
     assertThat(childStack.active.instance).isEqualTo(profile)
+}
+
+private fun RootComponent.checkHiddenTags(authorized: AuthorizedApi, mainOutput: (ComponentOutput) -> Unit) {
+    val author = ReplyFixtures.status.account.copy(id = "056", showFeatured = false)
+    everySuspend { authorized.getAccount(author.id) } returns author
+    everySuspend { authorized.getAccountFeaturedTags(author.id) } returns listOf(FeaturedTag("87", "Kotlin"))
+    mainOutput(ComponentOutput.SingleStatus.AuthorRequested(author.id))
+    val profile = childStack.active.instance as RootComponent.Child.AccountProfile
+    assertThat(profile.component.model.value.featuredTags).isEqualTo(emptyList<String>())
+    assertThat(profile.component.model.value.relationship?.id).isEqualTo(author.id)
+    profile.component.onFeaturedTagClick("Kotlin")
+    assertThat(childStack.active.instance).isEqualTo(profile)
+    verifySuspend(exactly(0)) { authorized.getAccountFeaturedTags(author.id) }
 }
 
 private fun RootComponent.checkMissingTags(authorized: AuthorizedApi, mainOutput: (ComponentOutput) -> Unit) {

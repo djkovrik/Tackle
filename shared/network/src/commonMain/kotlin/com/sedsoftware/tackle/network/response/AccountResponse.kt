@@ -33,6 +33,7 @@ internal class AccountResponse(
     @SerialName("following_count") val followingCount: Long,
     @SerialName("source") val source: CredentialAccountSourceResponse? = null,
     @SerialName("role") val role: RoleResponse? = null,
+    @SerialName("show_featured") val showFeatured: Boolean? = null,
     @SerialName("feature_approval") val featureApproval: FeatureApprovalResponse? = null,
 )
 
