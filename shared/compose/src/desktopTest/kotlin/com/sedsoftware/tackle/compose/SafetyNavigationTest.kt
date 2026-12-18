@@ -40,6 +40,7 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
+import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
 import com.sedsoftware.tackle.domain.model.UserPreferences
@@ -410,6 +411,9 @@ class DiscoveryNavigationTest : NavigationTestSession() {
 
 @OptIn(ExperimentalTestApi::class)
 abstract class NavigationTestSession {
+    protected open val savedPreferences = UserPreferences()
+    protected open fun authorizedApi(default: AuthorizedApi): AuthorizedApi = default
+
     protected fun withSession(
         library: Boolean = false,
         version: Int? = 5,
@@ -437,10 +441,22 @@ abstract class NavigationTestSession {
     private fun testSettings(instance: Instance, own: Account): TackleSettings = fake<TackleSettings>(
             "getDomainNormalized" to "https://example.org", "getDomainShort" to instance.domain,
             "getToken" to "test", "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
-            "getUseServerPreferences" to true, "getPreferences" to UserPreferences(),
+            "getUseServerPreferences" to true, "getPreferences" to savedPreferences,
+            "getEmojiLastCachedTimestamp" to "2020-01-01", "setEmojiLastCachedTimestamp" to Unit,
+            "getLastSelectedLanguageCode" to "", "getLastSelectedLanguageName" to "",
             "setUseServerPreferences" to Unit, "setPreferences" to Unit,
             "setOwnAvatar" to Unit, "setOwnUsername" to Unit, "setOwnId" to Unit,
         )
+
+    private fun testDatabase(instance: Instance): TackleDatabase = fake(
+        "getCachedInstanceInfo" to flowOf(instance), "cacheInstanceInfo" to Unit,
+        "observeEmojis" to flowOf(emptyMap<String, List<Any>>()), "insertEmojis" to Unit,
+    )
+
+    private fun testTools(): TacklePlatformTools = fake(
+        "getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit,
+        "getAvailableLocales" to listOf(AppLocale("English", "en")),
+    )
 
     private fun createRoot(
         lifecycle: LifecycleRegistry,
@@ -451,7 +467,8 @@ abstract class NavigationTestSession {
         version: Int?,
     ): RootComponentDefault {
         val own = StatusPreviewStubs.status.account.copy(id = "1", acct = "me", avatar = "", avatarStatic = "")
-        val instance = Instance("example.org", config = Instance.Config(mastodonApiVersion = version))
+        val config = Instance.Config(mastodonApiVersion = version, statuses = Instance.Config.Statuses(maxCharacters = 500))
+        val instance = Instance("example.org", config = config)
         val settings = testSettings(instance, own)
         val other = own.copy(id = "2", acct = "alex@example.org", header = "", headerStatic = "")
         val flags = SafetyRelationship(other.id, false, false, false, false)
@@ -505,8 +522,7 @@ abstract class NavigationTestSession {
             writes = writes,
             search = search,
         )
-        val database = fake<TackleDatabase>("getCachedInstanceInfo" to flowOf(instance), "cacheInstanceInfo" to Unit)
-        val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance)
+        val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance, "getServerEmojis" to emptyList<Any>())
         val dispatchers = object : TackleDispatchers {
             override val main = Dispatchers.Unconfined
             override val io = Dispatchers.Unconfined
@@ -530,9 +546,8 @@ abstract class NavigationTestSession {
             "createCollection" to AccountCollection("9", own.id, "Friends"),
         )
         return RootComponentDefault(
-            DefaultComponentContext(lifecycle), DefaultStoreFactory(), publicApi, api,
-            discovery, collections, fake(), database, settings,
-            fake("getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit), dispatchers,
+            DefaultComponentContext(lifecycle), DefaultStoreFactory(), publicApi, authorizedApi(api),
+            discovery, collections, fake(), testDatabase(instance), settings, testTools(), dispatchers,
         )
     }
 

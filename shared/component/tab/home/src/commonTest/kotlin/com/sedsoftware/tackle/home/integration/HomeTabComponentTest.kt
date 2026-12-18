@@ -41,6 +41,12 @@ class HomeTabComponentTest : ComponentTest<HomeTabComponent>() {
     }
 
     @Test
+    fun inboxOpensFromHome() = runTest {
+        component.onInboxClick()
+        assertThat(componentOutput.count { it is ComponentOutput.HomeTab.InboxRequested }).isEqualTo(1)
+    }
+
+    @Test
     fun `onNewPostClick should publish output`() = runTest {
         // given
         // when

@@ -8,6 +8,7 @@ interface HomeTabComponent {
 
     fun onNewPostClick()
     fun onFavouritesClick()
+    fun onInboxClick()
     fun onListsClick()
     fun onBookmarksClick()
     fun onScheduledPostsClick()

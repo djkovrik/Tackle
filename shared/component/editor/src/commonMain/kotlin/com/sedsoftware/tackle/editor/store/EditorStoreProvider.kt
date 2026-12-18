@@ -351,12 +351,16 @@ internal class EditorStoreProvider(
         data object StatusSendFailed : Msg
     }
 
-    // Truncating a reply at the server limit can turn a remote address into a different local mention.
+    // Truncating a mention at the server limit can turn a remote address into a different local mention.
     private val State.editingState: State
-        get() = if (initialText.isNotEmpty() || statusCharactersLimit < 0) copy(statusCharactersLimit = Int.MAX_VALUE) else this
+        get() = if ('@' in statusText || initialText.isNotEmpty() || statusCharactersLimit < 0) {
+            copy(statusCharactersLimit = Int.MAX_VALUE)
+        } else {
+            this
+        }
 
     private fun State.withInput(text: String, selection: Pair<Int, Int>): State {
-        val accepted = text.take(editingState.statusCharactersLimit)
+        val accepted = if ('@' in text) text else text.take(editingState.statusCharactersLimit)
         return copy(
             statusText = accepted,
             statusTextSelection = if (accepted.length == text.length) selection else accepted.length to accepted.length,

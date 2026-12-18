@@ -1,0 +1,14 @@
+<resources>
+    <string name="inbox_title">Inbox</string>
+    <string name="inbox_new">New message</string>
+    <string name="inbox_empty">No direct messages yet.</string>
+    <string name="inbox_failed">Couldn’t load conversations.</string>
+    <string name="inbox_unread">Unread</string>
+    <string name="inbox_unavailable">Last post unavailable</string>
+    <string name="inbox_conversation">Conversation</string>
+    <string name="inbox_read">Mark as read</string>
+    <string name="inbox_remove">Remove from inbox</string>
+    <string name="inbox_remove_prompt">Remove this conversation from your inbox? The posts will stay available.</string>
+    <string name="inbox_confirm">Remove</string>
+    <string name="inbox_recipients">Mention each recipient with @name or @name@server. Everyone you mention will see this message. There’s no end-to-end encryption.</string>
+</resources>

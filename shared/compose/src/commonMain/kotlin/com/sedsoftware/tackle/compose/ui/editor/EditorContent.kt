@@ -97,6 +97,7 @@ import tackle.shared.compose.generated.resources.editor_input_hint
 import tackle.shared.compose.generated.resources.editor_quote_manual
 import tackle.shared.compose.generated.resources.editor_quote_target
 import tackle.shared.compose.generated.resources.editor_reply_to
+import tackle.shared.compose.generated.resources.inbox_recipients
 
 private val editorTags = Regex(
     """#[\p{L}\p{N}_]+|(?<![\p{L}\p{N}_@])@[\p{L}\p{N}_]+(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*)?"""
@@ -191,6 +192,7 @@ internal fun EditorContent(
             EditorHeaderContent(
                 model = headerModel,
                 isReply = editorModel.replyAuthor != null,
+                isDirect = editorModel.replyVisibility == StatusVisibility.DIRECT,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -219,6 +221,16 @@ internal fun EditorContent(
                     item {
                         Text(
                             text = stringResource(Res.string.editor_reply_to, author),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        )
+                    }
+                }
+                if (headerModel.statusVisibility == StatusVisibility.DIRECT) {
+                    item {
+                        Text(
+                            text = stringResource(Res.string.inbox_recipients),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),

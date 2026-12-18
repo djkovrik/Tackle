@@ -373,6 +373,21 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     }
 
     @Test
+    fun directHintNeverTruncatesRemoteRecipientAtServerLimit() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val prefix = "a".repeat(store.state.statusCharactersLimit - 6) + " "
+        val draft = prefix + "@jo@ex"
+        store.accept(EditorStore.Intent.OnTextInput(draft, draft.length to draft.length))
+        assertThat(store.state.currentSuggestionRequest).isEqualTo(EditorInputHintRequest.Accounts("@jo@ex"))
+        store.accept(EditorStore.Intent.OnInputHintSelected(EditorInputHintItem.Account("", "jo", "jo@example.org")))
+        val expected = prefix + "@jo@example.org"
+        assertThat(store.state.statusText).isEqualTo(expected)
+        assertThat(store.state.statusTextSelection).isEqualTo(expected.length to expected.length)
+        assertThat(store.state.statusCharactersLeft).isEqualTo(store.state.statusCharactersLimit - expected.length)
+    }
+
+    @Test
     fun `OnInputHintSelected should insert input hint`() = runTest {
         // given
         val hint = EditorInputHintItem.Account("", "testtest", "")

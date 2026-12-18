@@ -48,7 +48,7 @@ internal fun InputHintAccount(
             )
 
             Text(
-                text = hint.username,
+                text = "@" + hint.acct.ifBlank { hint.username }.removePrefix("@"),
                 color = contentColor,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 8.dp),

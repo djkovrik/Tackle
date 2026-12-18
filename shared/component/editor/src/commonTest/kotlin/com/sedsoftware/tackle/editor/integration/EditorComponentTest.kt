@@ -26,6 +26,7 @@ import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.ReplyTarget
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.EditorComponentGateways
@@ -60,7 +61,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
-class EditorComponentTest : ComponentTest<EditorComponent>() {
+class EditorComponentTest : EditorTestSession() {
 
     private val editorActiveModel: EditorComponent.Model
         get() = component.model.value
@@ -80,39 +81,8 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
     private val warningActiveModel: EditorWarningComponent.Model
         get() = component.warning.model.value
 
-    private val api: EditorComponentGateways.Api = mock {
-        everySuspend { getServerEmojis() } returns Responses.emojis
-        everySuspend { sendFile(any(), any(), onAccepted = any()) } returns Responses.buildAttachmentResponse(null, null)
-        everySuspend { search(any()) } returns Responses.searchResponseDefault
-        everySuspend { sendStatus(any()) } returns Responses.statusNormal
-        everySuspend { sendStatusScheduled(any()) } returns Responses.statusScheduled
-        everySuspend { updateFile(any(), any(), any()) } returns Responses.buildAttachmentResponse(null, null)
-        everySuspend { getFile(any()) } returns Responses.buildAttachmentResponse(null, null)
-    }
-
-    private val database: EditorComponentGateways.Database = mock {
-        everySuspend { cacheServerEmojis(any()) } returns Unit
-        everySuspend { observeCachedEmojis() } returns flowOf(Instances.customEmojiList.groupBy { it.category })
-        everySuspend { findEmojis(any()) } returns flowOf(Instances.customEmojiList)
-        everySuspend { getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo)
-    }
-
-    private val tools: EditorComponentGateways.Tools = EditorComponentToolsStub()
-
-    private val context: DefaultComponentContext = DefaultComponentContext(lifecycle)
-    private val storeFactory: DefaultStoreFactory = DefaultStoreFactory()
     private val navigation = SlotNavigation<AttachmentDetailsConfig>()
     private val childComponentOutput: MutableList<ComponentOutput> = mutableListOf()
-
-    @BeforeTest
-    fun beforeTest() {
-        setUp()
-    }
-
-    @AfterTest
-    fun afterTest() {
-        tearDown()
-    }
 
     @Test
     fun `component creation should initialize all available children`() = runTest {
@@ -733,27 +703,149 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.DIRECT)
     }
 
-    override fun createComponent(): EditorComponentDefault = createEditor(null)
-
     private fun quoteEditor(target: QuoteTarget, version: Int = 7): EditorComponentDefault {
         val config = Instances.instanceConfig.copy(mastodonApiVersion = version)
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
         return createEditor(null, quoteTarget = target)
     }
+}
 
-    private fun createEditor(
+class DirectEditorTest : EditorTestSession() {
+    @Test
+    fun inboxRequiresAddressedDirectMessageEvenWithPublicPreference() = runTest {
+        val editor = createEditor(null, direct = true, preferences = UserPreferences(visibility = StatusVisibility.PUBLIC))
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
+        assertThat(editor.model.value.replyVisibility).isEqualTo(StatusVisibility.DIRECT)
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.DIRECT)
+        listOf("Hi!", "Hi @", "contact@example.org", "https://example.org/@joe", "@joe@", "@a.b-c@", "@alex@social.example@").forEach { draft ->
+            editor.onTextInput(draft, draft.length to draft.length)
+            assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+            editor.onSendButtonClick()
+        }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+
+        val input = "Hi @alex @alex@ex"
+        editor.onTextInput(input, input.length to input.length)
+        editor.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@example.org"))
+        val addressed = "Hi @alex @alex@example.org"
+        assertThat(editor.model.value.statusTextSelection).isEqualTo(addressed.length to addressed.length)
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching {
+                it.status == addressed && it.inReplyToId.isEmpty() && it.visibility == StatusVisibility.DIRECT
+            })
+        }
+    }
+
+    @Test
+    fun selectingDirectInOrdinaryEditorNeverTruncatesRemoteHandle() = runTest {
+        component.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        val prefix = "x".repeat(Instances.instanceConfig.statuses.maxCharacters - 6) + " "
+        val partial = prefix + "@ale"
+        component.onTextInput(partial, partial.length to partial.length)
+        component.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@remote.example"))
+        assertThat(component.model.value.statusText).isEqualTo(prefix + "@alex@remote.example")
+        assertThat(component.header.model.value.sendButtonAvailable).isFalse()
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
+    fun directRetryKeepsDraftAndSubmissionKey() = runTest {
+        val submissions = mutableListOf<NewStatusBundle>()
+        val gateway = object : EditorComponentGateways.Api by api {
+            override suspend fun sendStatus(bundle: NewStatusBundle): Status {
+                submissions += bundle
+                if (submissions.size == 1) error("Offline")
+                return Responses.statusNormal
+            }
+        }
+        val editor = createEditor(null, gateway, direct = true)
+        val draft = "@a.b-c@example.org Hello!"
+        editor.onTextInput(draft, draft.length to draft.length)
+        editor.onSendButtonClick()
+        assertThat(componentOutput.last() is ComponentOutput.Common.ErrorCaught).isTrue()
+        assertThat(editor.model.value.statusText).isEqualTo(draft)
+        assertThat(editor.model.value.sending).isFalse()
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        repeat(2) { editor.onSendButtonClick() }
+        assertThat(submissions.size).isEqualTo(2)
+        assertThat(submissions.first().status).isEqualTo(draft)
+        assertThat(submissions.first().visibility).isEqualTo(StatusVisibility.DIRECT)
+        assertThat(submissions.last().idempotencyKey).isEqualTo(submissions.first().idempotencyKey)
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.StatusEditor.StatusPublished(Responses.statusNormal))
+    }
+
+    @Test
+    fun directReplyRequiresRecipientsAndDoesNotWidenVisibility() = runTest {
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex", "alex@example.org"), StatusVisibility.DIRECT))
+        val prefill = "@alex @alex@example.org "
+        assertThat(editor.model.value.statusText).isEqualTo(prefill)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PRIVATE)
+        editor.onTextInput("Hi", 2 to 2)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        val draft = prefill + "Hi"
+        editor.onTextInput(draft, draft.length to draft.length)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching { it.inReplyToId == "42" && it.status == draft && it.visibility == StatusVisibility.DIRECT })
+        }
+    }
+}
+
+abstract class EditorTestSession : ComponentTest<EditorComponent>() {
+    protected val api: EditorComponentGateways.Api = mock {
+        everySuspend { getServerEmojis() } returns Responses.emojis
+        everySuspend { sendFile(any(), any(), onAccepted = any()) } returns Responses.buildAttachmentResponse(null, null)
+        everySuspend { search(any()) } returns Responses.searchResponseDefault
+        everySuspend { sendStatus(any()) } returns Responses.statusNormal
+        everySuspend { sendStatusScheduled(any()) } returns Responses.statusScheduled
+        everySuspend { updateFile(any(), any(), any()) } returns Responses.buildAttachmentResponse(null, null)
+        everySuspend { getFile(any()) } returns Responses.buildAttachmentResponse(null, null)
+    }
+
+    protected val database: EditorComponentGateways.Database = mock {
+        everySuspend { cacheServerEmojis(any()) } returns Unit
+        everySuspend { observeCachedEmojis() } returns flowOf(Instances.customEmojiList.groupBy { it.category })
+        everySuspend { findEmojis(any()) } returns flowOf(Instances.customEmojiList)
+        everySuspend { getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo)
+    }
+
+    protected val tools: EditorComponentGateways.Tools = EditorComponentToolsStub()
+
+    protected val context: DefaultComponentContext = DefaultComponentContext(lifecycle)
+    protected val storeFactory: DefaultStoreFactory = DefaultStoreFactory()
+
+    @BeforeTest
+    fun beforeTest() {
+        setUp()
+    }
+
+    @AfterTest
+    fun afterTest() {
+        tearDown()
+    }
+
+    override fun createComponent(): EditorComponentDefault = createEditor(null)
+
+    protected fun createEditor(
         reply: ReplyTarget?,
         gateway: EditorComponentGateways.Api = api,
         quoteTarget: QuoteTarget? = null,
+        direct: Boolean = false,
+        preferences: UserPreferences = UserPreferences(),
     ): EditorComponentDefault =
         EditorComponentDefault(
-            componentContext = if (reply == null && quoteTarget == null) context else context.childContext("response"),
+            componentContext = if (!direct && reply == null && quoteTarget == null) context else context.childContext("response"),
             reply = reply,
+            direct = direct,
             quoteTarget = quoteTarget,
             storeFactory = storeFactory,
             api = gateway,
             database = database,
-            settings = EditorComponentSettingsStub(),
+            settings = EditorComponentSettingsStub(preferences),
             tools = tools,
             dispatchers = testDispatchers,
             editorOutput = { componentOutput.add(it) },

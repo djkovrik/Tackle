@@ -31,84 +31,49 @@ internal fun String.getNewLength(emoji: CustomEmoji, state: EditorStore.State): 
     return newLength
 }
 
+// Keep the domain when selecting an account, including when editing the part after the second @.
+private val EditorInputHintItem.insertion: String
+    get() = when (this) {
+        is EditorInputHintItem.Account -> "@${acct.ifBlank { username }.removePrefix("@")}"
+        is EditorInputHintItem.Emoji -> ":${shortcode}:"
+        is EditorInputHintItem.HashTag -> "#${text}"
+    }
+
+private const val ACCOUNT_NAME = "[a-zA-Z0-9_]+(?:[.-]+[a-zA-Z0-9_]+)*"
+private val accountName = Regex(ACCOUNT_NAME)
+
+// Exclude email addresses and profile links. The server resolves the typed mentions.
+private val recipient = Regex(
+    """(?:^|[^=/@\p{L}\p{N}_])@$ACCOUNT_NAME(?:@[\p{L}\d_]+(?:[.-]+[\p{L}\d_]+)*)?(?![@\p{L}\p{N}_]|[.-]+[@\p{L}\p{N}_])"""
+)
+
+internal fun String.hasRecipient(): Boolean = recipient.containsMatchIn(this)
+
+internal fun String.hintRange(cursor: Int): IntRange? {
+    val prefix = take(cursor)
+    val start = prefix.indexOfLast { it.isWhitespace() } + 1
+    val token = prefix.substring(start)
+    val marker = token.lastIndexOfAny(charArrayOf('@', ':', '#'))
+    if (marker < 0) return null
+    val offset = if (token[marker] == '@') {
+        val previous = token.lastIndexOf('@', marker - 1)
+        if (previous >= 0 && token.substring(previous + 1, marker).matches(accountName)) previous else marker
+    } else {
+        marker
+    }
+    val end = cursor + drop(cursor).takeWhile { !it.isWhitespace() }.length
+    return (start + offset) until end
+}
+
 internal fun String.insertHint(hint: EditorInputHintItem, state: EditorStore.State): String {
-    val markers = setOf(':', '#', '@')
-    val currentText = state.statusText
-    val currentSelection = state.statusTextSelection
-    val limit = state.statusCharactersLimit
-
-    val textToInsert = when (hint) {
-        is EditorInputHintItem.Account -> "@${hint.username}"
-        is EditorInputHintItem.Emoji -> ":${hint.shortcode}:"
-        is EditorInputHintItem.HashTag -> "#${hint.text}"
-    }
-
-    val currentPosition = currentSelection.second - 1
-    var startIndex = currentPosition
-    var endIndex = currentPosition
-    var marker: Char = ' '
-    var character: Char
-
-    // find lower bound
-    for (index in currentPosition downTo 0) {
-        character = currentText[index]
-        startIndex = index
-
-        if (markers.contains(character)) {
-            marker = character
-            break
-        }
-    }
-
-    // find upper bound
-    for (index in currentPosition..currentText.lastIndex) {
-        character = currentText[index]
-
-        if (character.isWhitespace()) {
-            break
-        }
-
-        endIndex = index
-    }
-
-    val chunkedText = listOf(
-        currentText.substring(0, startIndex),
-        currentText.substring(startIndex, endIndex + 1),
-        currentText.substring(endIndex + 1),
-    )
-
-    val result = chunkedText[0] + textToInsert + chunkedText[2]
-    return result.take(limit)
+    val range = hintRange(state.statusTextSelection.second) ?: return this
+    return replaceRange(range, hint.insertion).take(state.statusCharactersLimit)
 }
 
 internal fun String.getNewPosition(hint: EditorInputHintItem, state: EditorStore.State): Pair<Int, Int> {
-    val markers = setOf(':', '#', '@')
-    val currentText = state.statusText
-    val currentSelection = state.statusTextSelection
-    val textToInsert = when (hint) {
-        is EditorInputHintItem.Account -> "@${hint.username}"
-        is EditorInputHintItem.Emoji -> ":${hint.shortcode}:"
-        is EditorInputHintItem.HashTag -> "#${hint.text}"
-    }
-
-    val currentPosition = currentSelection.second - 1
-    var startIndex = currentPosition
-    var character: Char
-
-    // find lower bound
-    for (index in currentPosition downTo 0) {
-        character = currentText[index]
-        startIndex = index
-
-        if (markers.contains(character)) {
-            break
-        }
-    }
-
-    var resultingPosition = startIndex + textToInsert.length
-    if (resultingPosition > state.statusCharactersLimit) resultingPosition = state.statusCharactersLimit
-
-    return resultingPosition to resultingPosition
+    val range = hintRange(state.statusTextSelection.second) ?: return state.statusTextSelection
+    val position = (range.first + hint.insertion.length).coerceAtMost(state.statusCharactersLimit)
+    return position to position
 }
 
 internal fun String.getNewLength(hint: EditorInputHintItem, state: EditorStore.State): Int {
@@ -118,11 +83,7 @@ internal fun String.getNewLength(hint: EditorInputHintItem, state: EditorStore.S
         is EditorInputHintRequest.HashTags -> request.query
         else -> ""
     }
-    val textToInsert = when (hint) {
-        is EditorInputHintItem.Account -> "@${hint.username}"
-        is EditorInputHintItem.Emoji -> ":${hint.shortcode}:"
-        is EditorInputHintItem.HashTag -> "#${hint.text}"
-    }
+    val textToInsert = hint.insertion
     val limit = state.statusCharactersLimit
     var newLength = length + textToInsert.length - currentRequest.length
     if (newLength > limit) newLength = limit

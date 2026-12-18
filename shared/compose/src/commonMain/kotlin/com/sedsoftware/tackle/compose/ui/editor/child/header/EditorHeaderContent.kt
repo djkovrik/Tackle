@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.extension.getIcon
 import com.sedsoftware.tackle.compose.extension.getTitle
@@ -30,6 +33,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_back
+import tackle.shared.compose.generated.resources.editor_content_description_send
+import tackle.shared.compose.generated.resources.inbox_new
+import tackle.shared.compose.generated.resources.status_content_description_back
 import tackle.shared.compose.generated.resources.editor_language
 import tackle.shared.compose.generated.resources.editor_send
 import tackle.shared.compose.generated.resources.editor_reply_title
@@ -40,6 +46,7 @@ internal fun EditorHeaderContent(
     model: EditorHeaderComponent.Model,
     modifier: Modifier = Modifier,
     isReply: Boolean = false,
+    isDirect: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     onLocalePickerRequest: () -> Unit = {},
@@ -47,6 +54,13 @@ internal fun EditorHeaderContent(
     onSendClick: () -> Unit = {},
     onBackClick: () -> Unit = {},
 ) {
+    val sendDescription = stringResource(Res.string.editor_content_description_send)
+    val backDescription = stringResource(Res.string.status_content_description_back)
+    val title = when {
+        isReply -> Res.string.editor_reply_title
+        isDirect -> Res.string.inbox_new
+        else -> Res.string.editor_title
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -59,6 +73,7 @@ internal fun EditorHeaderContent(
             ) {
                 TackleIconButton(
                     iconRes = Res.drawable.editor_back,
+                    modifier = Modifier.semantics { contentDescription = backDescription },
                     containerColor = MaterialTheme.colorScheme.background,
                     contentColor = MaterialTheme.colorScheme.onBackground,
                     onClick = onBackClick,
@@ -67,12 +82,13 @@ internal fun EditorHeaderContent(
                 Spacer(modifier = Modifier.width(width = 16.dp))
 
                 Text(
-                    text = stringResource(if (isReply) Res.string.editor_reply_title else Res.string.editor_title),
+                    text = stringResource(title),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.titleSmall,
                 )
-
-                Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
 
                 TackleIconButton(
                     iconRes = Res.drawable.editor_language,
@@ -87,6 +103,7 @@ internal fun EditorHeaderContent(
 
                 TackleIconButton(
                     iconRes = Res.drawable.editor_send,
+                    modifier = Modifier.semantics { contentDescription = sendDescription },
                     enabled = model.sendButtonAvailable,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -108,21 +125,23 @@ internal fun EditorHeaderContent(
                         .clip(shape = CircleShape)
                 )
 
-                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Text(
                         text = model.nickname,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.titleSmall,
                     )
 
                     Text(
                         text = model.domain,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.secondary,
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
-
-                Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
 
                 TackleIconButton(
                     iconRes = model.statusVisibility.getIcon(),

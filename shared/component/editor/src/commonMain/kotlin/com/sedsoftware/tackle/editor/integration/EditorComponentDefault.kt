@@ -33,6 +33,7 @@ import com.sedsoftware.tackle.editor.details.model.AttachmentParams
 import com.sedsoftware.tackle.editor.domain.EditorManager
 import com.sedsoftware.tackle.editor.emojis.EditorEmojisComponent
 import com.sedsoftware.tackle.editor.emojis.integration.EditorEmojisComponentDefault
+import com.sedsoftware.tackle.editor.extension.hasRecipient
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponent
 import com.sedsoftware.tackle.editor.header.integration.EditorHeaderComponentDefault
 import com.sedsoftware.tackle.editor.integration.attachments.EditorAttachmentDetailsComponentApi
@@ -67,6 +68,7 @@ class EditorComponentDefault(
     private val editorOutput: (ComponentOutput) -> Unit,
     private val reply: ReplyTarget? = null,
     private val quoteTarget: QuoteTarget? = null,
+    direct: Boolean = false,
 ) : EditorComponent, ComponentContext by componentContext {
 
     override val attachments: EditorAttachmentsComponent =
@@ -91,9 +93,10 @@ class EditorComponentDefault(
 
     private val preferences = settings.preferences
 
-    private val replyVisibility = when (reply?.visibility) {
-        StatusVisibility.UNKNOWN -> StatusVisibility.DIRECT
-        else -> reply?.visibility
+    private val replyVisibility = if (direct || reply?.visibility == StatusVisibility.UNKNOWN) {
+        StatusVisibility.DIRECT
+    } else {
+        reply?.visibility
     }
 
     override val header: EditorHeaderComponent =
@@ -250,6 +253,7 @@ class EditorComponentDefault(
 
     override fun onSendButtonClick() {
         if (store.state.sendingActive || store.state.statusText.length > store.state.statusCharactersLimit) return
+        if (!recipientsReady()) return
         if (!quoteReady() || !attachmentsReady() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
@@ -363,12 +367,15 @@ class EditorComponentDefault(
         return store.state.quotesSupported && target.id.isNotBlank() && target.visibility <= StatusVisibility.PRIVATE
     }
 
+    private fun recipientsReady(): Boolean =
+        replyVisibility != StatusVisibility.DIRECT || store.state.statusText.hasRecipient()
+
     private fun attachmentsReady(): Boolean =
         attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }
 
     private fun updateSendingAvailability() {
         val state = store.state
-        val hasContent = state.statusText.isNotEmpty() || attachmentsModel.attachments.isNotEmpty()
+        val hasContent = (state.statusText.isNotEmpty() || attachmentsModel.attachments.isNotEmpty()) && recipientsReady()
         header.changeSendingAvailability(
             available = state.statusText.length <= state.statusCharactersLimit && hasContent && quoteReady() && attachmentsReady(),
         )

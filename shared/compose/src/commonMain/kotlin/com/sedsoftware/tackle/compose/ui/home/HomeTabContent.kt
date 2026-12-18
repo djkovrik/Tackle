@@ -31,6 +31,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.lists_title
+import tackle.shared.compose.generated.resources.home_inbox
+import tackle.shared.compose.generated.resources.inbox_title
 import tackle.shared.compose.generated.resources.home_lists
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.home_position_error
@@ -54,6 +56,11 @@ internal fun HomeTabContent(
             headerContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         actions = {
+            TackleAppBarButton(
+                iconRes = Res.drawable.home_inbox,
+                contentDescriptionRes = Res.string.inbox_title,
+                onClick = component::onInboxClick,
+            )
             TackleAppBarButton(
                 iconRes = Res.drawable.home_lists,
                 contentDescriptionRes = Res.string.lists_title,
