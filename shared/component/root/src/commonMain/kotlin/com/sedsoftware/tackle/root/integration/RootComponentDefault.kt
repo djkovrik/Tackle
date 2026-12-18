@@ -361,7 +361,7 @@ class RootComponentDefault internal constructor(
                     statusId = config.id,
                     ownId = actions.ownId(),
                     gateway = QuotesApi(actions.api),
-                    openThread = { id -> if (stack.active.configuration == config) childNavigation.pushToFront(Config.Thread(id)) },
+                    openThread = openThreadFrom(config),
                     close = ::onBack,
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                     onUpdated = ::updateRows,
@@ -405,16 +405,7 @@ class RootComponentDefault internal constructor(
             is Config.ViewVideo ->
                 Child.ViewVideo(mediaComponent(componentContext, listOf(config.attachment), 0, childNavigation::pop, output))
 
-            Config.Inbox -> Child.Inbox(
-                InboxComponentDefault(
-                    componentContext, actions.storeFactory, actions.api,
-                    onBack = ::onBack,
-                    openThread = { id -> if (stack.active.configuration == config) childNavigation.pushToFront(Config.Thread(id)) },
-                    compose = { if (stack.active.configuration == config) openEditor(Config.Editor(direct = true)) },
-                    output = output,
-                    dispatchers = dispatchers,
-                )
-            )
+            Config.Inbox -> inbox(componentContext, output)
 
             is Config.Thread ->
                 Child.Thread(threadComponent(componentContext, config.statusId, ::onBack, output))
@@ -441,6 +432,22 @@ class RootComponentDefault internal constructor(
             )
         }
     }
+
+    private fun openThreadFrom(origin: Config): (String) -> Unit = { id ->
+        if (stack.active.configuration == origin) childNavigation.pushToFront(Config.Thread(id))
+    }
+
+    private fun inbox(componentContext: ComponentContext, output: (ComponentOutput) -> Unit) =
+        Child.Inbox(
+            InboxComponentDefault(
+                componentContext, actions.storeFactory, actions.api,
+                onBack = ::onBack,
+                openThread = openThreadFrom(Config.Inbox),
+                compose = { if (stack.active.configuration == Config.Inbox) openEditor(Config.Editor(direct = true)) },
+                output = output,
+                dispatchers = dispatchers,
+            )
+        )
 
     private fun discoverChild(
         config: Config.Discovery,

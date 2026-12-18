@@ -253,7 +253,8 @@ class EditorComponentDefault(
 
     override fun onSendButtonClick() {
         if (store.state.sendingActive || store.state.statusText.length > store.state.statusCharactersLimit) return
-        if (!recipientsReady() || !quoteReady() || !attachmentsReady() || attachmentDetailsDialog.value.child != null) return
+        if (!recipientsReady()) return
+        if (!quoteReady() || !attachmentsReady() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
             reply?.let { inReplyToId(it.statusId) }
