@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.editor.EditorComponentGateways
 import com.sedsoftware.tackle.editor.extension.hasScheduledDate
+import com.sedsoftware.tackle.editor.extension.hintRange
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.model.EditorInputHintRequest
 import com.sedsoftware.tackle.editor.model.toEditorInputHintAccount
@@ -85,50 +86,9 @@ internal class EditorManager(
     }
 
     fun checkForInputHint(inputText: String, inputPosition: Pair<Int, Int>): EditorInputHintRequest {
-        val currentPosition = inputPosition.second - 1
-        if (currentPosition < 0) return EditorInputHintRequest.None
-
-        val markers = setOf(ACCOUNT_MARKER, EMOJI_MARKER, HASHTAG_MARKER)
-
-        var markerNotUsed = false
-        var startIndex = currentPosition
-        var endIndex = currentPosition
-        var marker: Char = ' '
-        var character: Char
-
-        // find lower bound
-        for (index in currentPosition downTo 0) {
-            character = inputText[index]
-            startIndex = index
-
-            if (character.isWhitespace()) {
-                markerNotUsed = true
-                break
-            }
-
-            if (markers.contains(character)) {
-                marker = character
-                break
-            }
-        }
-
-        if (markerNotUsed) {
-            return EditorInputHintRequest.None
-        }
-
-        // find upper bound
-        for (index in currentPosition..inputText.lastIndex) {
-            character = inputText[index]
-
-            if (character.isWhitespace()) {
-                break
-            }
-
-            endIndex = index
-        }
-
-        // get sequence
-        val sequence = inputText.substring(startIndex, endIndex + 1)
+        val range = inputText.hintRange(inputPosition.second) ?: return EditorInputHintRequest.None
+        val sequence = inputText.substring(range)
+        val marker = sequence.first()
         val sequenceLongEnough = sequence.length >= MINIMAL_INPUT_HELP_LENGTH
 
         return when {

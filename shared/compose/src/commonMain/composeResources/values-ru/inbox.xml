@@ -1,0 +1,14 @@
+<resources>
+    <string name="inbox_title">Сообщения</string>
+    <string name="inbox_new">Новое сообщение</string>
+    <string name="inbox_empty">Личных сообщений пока нет.</string>
+    <string name="inbox_failed">Не удалось загрузить переписку.</string>
+    <string name="inbox_unread">Не прочитано</string>
+    <string name="inbox_unavailable">Последний пост недоступен</string>
+    <string name="inbox_conversation">Беседа</string>
+    <string name="inbox_read">Прочитано</string>
+    <string name="inbox_remove">Убрать из списка</string>
+    <string name="inbox_remove_prompt">Убрать беседу из списка? Сами посты останутся доступны.</string>
+    <string name="inbox_confirm">Убрать</string>
+    <string name="inbox_recipients">Укажите получателей в формате @имя или @имя@сервер. Сообщение увидят все, кого вы упомянете. Сквозного шифрования нет.</string>
+</resources>

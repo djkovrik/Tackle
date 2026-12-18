@@ -40,6 +40,7 @@ internal class EditorStoreProvider(
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
     private val initialText: String = "",
+    private val direct: Boolean = false,
     private val preferences: UserPreferences = UserPreferences(),
     private val today: () -> LocalDateTime = { System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault()) },
 ) {
@@ -351,9 +352,9 @@ internal class EditorStoreProvider(
         data object StatusSendFailed : Msg
     }
 
-    // Truncating a reply at the server limit can turn a remote address into a different local mention.
+    // Truncating a mention at the server limit can turn a remote address into a different local mention.
     private val State.editingState: State
-        get() = if (initialText.isNotEmpty() || statusCharactersLimit < 0) copy(statusCharactersLimit = Int.MAX_VALUE) else this
+        get() = if (direct || initialText.isNotEmpty() || statusCharactersLimit < 0) copy(statusCharactersLimit = Int.MAX_VALUE) else this
 
     private fun State.withInput(text: String, selection: Pair<Int, Int>): State {
         val accepted = text.take(editingState.statusCharactersLimit)

@@ -58,6 +58,7 @@ import com.sedsoftware.tackle.compose.ui.scheduled.ScheduledContent
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
 import com.sedsoftware.tackle.compose.widget.TackleSnackbar
 import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
+import com.sedsoftware.tackle.compose.ui.inbox.InboxContent
 import com.sedsoftware.tackle.compose.ui.thread.ThreadContent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.compose.ui.history.HistoryContent
@@ -174,6 +175,7 @@ private fun RootChild(child: Child, preferences: PreferencesComponent?, onBack: 
         is Child.Scheduled -> ScheduledContent(child.component)
         is Child.ViewImage -> ImageViewerContent(child.component)
         is Child.ViewVideo -> VideoViewerContent(child.component)
+        is Child.Inbox -> InboxContent(child.component)
         is Child.Thread -> ThreadContent(child.component)
         is Child.Lists -> ListsContent(child.component)
         is Child.Collections -> CollectionsContent(child.component, child.onAccount)

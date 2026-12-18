@@ -26,6 +26,7 @@ import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.ReplyTarget
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.EditorComponentGateways
@@ -531,6 +532,76 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
     }
 
     @Test
+    fun inboxRequiresAddressedDirectMessageEvenWithPublicPreference() = runTest {
+        val editor = createEditor(null, direct = true, preferences = UserPreferences(visibility = StatusVisibility.PUBLIC))
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
+        assertThat(editor.model.value.replyVisibility).isEqualTo(StatusVisibility.DIRECT)
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.DIRECT)
+        listOf("Hi!", "Hi @", "contact@example.org", "https://example.org/@joe", "@joe@").forEach { draft ->
+            editor.onTextInput(draft, draft.length to draft.length)
+            assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+            editor.onSendButtonClick()
+        }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+
+        val input = "Hi @alex @alex@ex"
+        editor.onTextInput(input, input.length to input.length)
+        editor.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@example.org"))
+        val addressed = "Hi @alex @alex@example.org"
+        assertThat(editor.model.value.statusTextSelection).isEqualTo(addressed.length to addressed.length)
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching {
+                it.status == addressed && it.inReplyToId.isEmpty() && it.visibility == StatusVisibility.DIRECT
+            })
+        }
+    }
+
+    @Test
+    fun directRetryKeepsDraftAndSubmissionKey() = runTest {
+        val submissions = mutableListOf<NewStatusBundle>()
+        val gateway = object : EditorComponentGateways.Api by api {
+            override suspend fun sendStatus(bundle: NewStatusBundle): Status {
+                submissions += bundle
+                if (submissions.size == 1) error("Offline")
+                return Responses.statusNormal
+            }
+        }
+        val editor = createEditor(null, gateway, direct = true)
+        val draft = "@a.b-c@example.org Hello!"
+        editor.onTextInput(draft, draft.length to draft.length)
+        editor.onSendButtonClick()
+        assertThat(componentOutput.last() is ComponentOutput.Common.ErrorCaught).isTrue()
+        assertThat(editor.model.value.statusText).isEqualTo(draft)
+        assertThat(editor.model.value.sending).isFalse()
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        repeat(2) { editor.onSendButtonClick() }
+        assertThat(submissions.size).isEqualTo(2)
+        assertThat(submissions.first().status).isEqualTo(draft)
+        assertThat(submissions.first().visibility).isEqualTo(StatusVisibility.DIRECT)
+        assertThat(submissions.last().idempotencyKey).isEqualTo(submissions.first().idempotencyKey)
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.StatusEditor.StatusPublished(Responses.statusNormal))
+    }
+
+    @Test
+    fun directReplyRequiresRecipientsAndDoesNotWidenVisibility() = runTest {
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex", "alex@example.org"), StatusVisibility.DIRECT))
+        val prefill = "@alex @alex@example.org "
+        assertThat(editor.model.value.statusText).isEqualTo(prefill)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PRIVATE)
+        editor.onTextInput("Hi", 2 to 2)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        val draft = prefill + "Hi"
+        editor.onTextInput(draft, draft.length to draft.length)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching { it.inReplyToId == "42" && it.status == draft && it.visibility == StatusVisibility.DIRECT })
+        }
+    }
+
+    @Test
     fun replyPrefillsMentionsAndPreservesEditedRecipientsOnRetry() = runTest {
         val target = ReplyTarget("042", "alex@example.org", listOf("alex@example.org", "jo"), StatusVisibility.PRIVATE)
         val editor = createEditor(target)
@@ -745,15 +816,18 @@ class EditorComponentTest : ComponentTest<EditorComponent>() {
         reply: ReplyTarget?,
         gateway: EditorComponentGateways.Api = api,
         quoteTarget: QuoteTarget? = null,
+        direct: Boolean = false,
+        preferences: UserPreferences = UserPreferences(),
     ): EditorComponentDefault =
         EditorComponentDefault(
-            componentContext = if (reply == null && quoteTarget == null) context else context.childContext("response"),
+            componentContext = if (!direct && reply == null && quoteTarget == null) context else context.childContext("response"),
             reply = reply,
+            direct = direct,
             quoteTarget = quoteTarget,
             storeFactory = storeFactory,
             api = gateway,
             database = database,
-            settings = EditorComponentSettingsStub(),
+            settings = EditorComponentSettingsStub(preferences),
             tools = tools,
             dispatchers = testDispatchers,
             editorOutput = { componentOutput.add(it) },

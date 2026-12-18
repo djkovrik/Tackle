@@ -63,6 +63,7 @@ class EditorComponentPreview(
     quotesSupported: Boolean = false,
     quoteApprovalPolicy: String? = null,
     sendButtonAvailable: Boolean = statusText.isNotEmpty() || attachments.isNotEmpty(),
+    direct: Boolean = false,
 ) : EditorComponent {
 
     override val attachments: EditorAttachmentsComponent =
@@ -89,7 +90,7 @@ class EditorComponentPreview(
             availableLocales = availableLocales,
             localePickerAvailable = localePickerAvailable,
             localePickerDisplayed = localePickerDisplayed,
-            statusVisibility = statusVisibility,
+            statusVisibility = if (direct) StatusVisibility.DIRECT else statusVisibility,
             statusVisibilityPickerDisplayed = statusVisibilityPickerDisplayed,
             sendButtonAvailable = sendButtonAvailable,
         )
@@ -129,7 +130,7 @@ class EditorComponentPreview(
                 scheduledDateLabel = scheduledDateLabel,
                 sending = sendingActive,
                 replyAuthor = replyAuthor,
-                replyVisibility = statusVisibility.takeIf { replyAuthor != null },
+                replyVisibility = if (direct) StatusVisibility.DIRECT else statusVisibility.takeIf { replyAuthor != null },
                 quoteTarget = quoteTarget,
                 quotesSupported = quotesSupported,
                 quoteApprovalPolicy = quoteApprovalPolicy,

@@ -81,6 +81,7 @@ import com.sedsoftware.tackle.scheduled.ScheduledComponent
 import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
+import com.sedsoftware.tackle.inbox.integration.InboxComponentDefault
 import com.sedsoftware.tackle.thread.ThreadComponent
 import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import kotlinx.coroutines.CancellationException
@@ -102,6 +103,7 @@ import kotlinx.serialization.Transient
 private const val EDITOR_DEFAULTS_WAIT_MS = 1_500L
 
 internal class StatusDependencies(
+    val storeFactory: StoreFactory,
     val api: AuthorizedApi,
     val ownId: () -> String,
     val discovery: DiscoveryApi,
@@ -127,7 +129,7 @@ fun RootComponentDefault(
     componentContext = componentContext,
     dispatchers = dispatchers,
     session = SessionManager(settings, oauthApi),
-    actions = StatusDependencies(authorizedApi, { settings.ownId }, discoveryApi, collectionsApi, {
+    actions = StatusDependencies(storeFactory, authorizedApi, { settings.ownId }, discoveryApi, collectionsApi, {
         database.getCachedInstanceInfo().firstOrNull()
     }) { context, id, output ->
         val api = EditComponentApi(authorizedApi, settings, database)
@@ -146,7 +148,7 @@ fun RootComponentDefault(
         )
     },
     mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers),
-    editorComponent = { childContext, reply, quote, componentOutput ->
+    editorComponent = { childContext, reply, quote, direct, componentOutput ->
         EditorComponentDefault(
             componentContext = childContext,
             storeFactory = storeFactory,
@@ -158,6 +160,7 @@ fun RootComponentDefault(
             editorOutput = componentOutput,
             reply = reply,
             quoteTarget = quote,
+            direct = direct,
         )
     },
     mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
@@ -247,7 +250,7 @@ class RootComponentDefault internal constructor(
     private val session: SessionManager,
     private val authComponent: (ComponentContext, (ComponentOutput) -> Unit) -> AuthComponent,
     private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> Child.Main,
-    private val editorComponent: (ComponentContext, ReplyTarget?, QuoteTarget?, (ComponentOutput) -> Unit) -> EditorComponent,
+    private val editorComponent: (ComponentContext, ReplyTarget?, QuoteTarget?, Boolean, (ComponentOutput) -> Unit) -> EditorComponent,
     private val mediaComponent: (ComponentContext, List<MediaAttachment>, Int, () -> Unit, (ComponentOutput) -> Unit) -> ViewMediaComponent,
     private val scheduledComponent: (ComponentContext, ScheduledStatus?, () -> Unit, (ComponentOutput) -> Unit) -> ScheduledComponent,
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
@@ -394,13 +397,24 @@ class RootComponentDefault internal constructor(
             is Config.AccountProfile -> accountProfile(config, componentContext, output)
 
             is Config.Editor ->
-                Child.Editor(editorComponent(componentContext, config.reply, config.quote, output))
+                Child.Editor(editorComponent(componentContext, config.reply, config.quote, config.direct, output))
 
             is Config.ViewImage ->
                 Child.ViewImage(mediaComponent(componentContext, config.attachments, config.index, childNavigation::pop, output))
 
             is Config.ViewVideo ->
                 Child.ViewVideo(mediaComponent(componentContext, listOf(config.attachment), 0, childNavigation::pop, output))
+
+            Config.Inbox -> Child.Inbox(
+                InboxComponentDefault(
+                    componentContext, actions.storeFactory, actions.api,
+                    onBack = ::onBack,
+                    openThread = { id -> if (stack.active.configuration == config) childNavigation.pushToFront(Config.Thread(id)) },
+                    compose = { if (stack.active.configuration == config) openEditor(Config.Editor(direct = true)) },
+                    output = output,
+                    dispatchers = dispatchers,
+                )
+            )
 
             is Config.Thread ->
                 Child.Thread(threadComponent(componentContext, config.statusId, ::onBack, output))
@@ -629,6 +643,7 @@ class RootComponentDefault internal constructor(
         stack.value.backStack.forEach { entry ->
             when (val child = entry.instance) {
                 is Child.Main -> child.component.refreshAfterSafetyChange()
+                is Child.Inbox -> child.component.refreshAfterSafetyChange()
                 is Child.Thread -> child.component.refreshAfterSafetyChange()
                 is Child.ViewTimeline -> child.component.refreshAfterSafetyChange()
                 else -> Unit
@@ -640,6 +655,7 @@ class RootComponentDefault internal constructor(
         stack.value.items.forEach { entry ->
             when (val child = entry.instance) {
                 is Child.Main -> child.component.updateStatus(status)
+                is Child.Inbox -> child.component.updateStatus(status)
                 is Child.Thread -> child.component.updateStatus(status)
                 is Child.ViewTimeline -> child.component.updateStatus(status)
                 else -> Unit
@@ -649,6 +665,7 @@ class RootComponentDefault internal constructor(
 
     private fun onPublished(status: Status) {
         val editor = stack.active.configuration as? Config.Editor ?: return
+        stack.value.backStack.forEach { (it.instance as? Child.Inbox)?.component?.refresh() }
         if (editor.reply == null) {
             childNavigation.pop()
             (stack.active.instance as? Child.Main)?.component?.showCreatedStatus(status)
@@ -675,6 +692,7 @@ class RootComponentDefault internal constructor(
         stack.value.items.forEach {
             when (val child = it.instance) {
                 is Child.Main -> child.component.removeStatus(id)
+                is Child.Inbox -> child.component.removeStatus(id)
                 is Child.Thread -> child.component.removeStatus(id)
                 is Child.ViewTimeline -> child.component.removeStatus(id)
                 else -> Unit
@@ -736,6 +754,9 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.StatusEditor.StatusUpdated -> onUpdated(output.status)
 
             ComponentOutput.HomeTab.FavouritesRequested -> childNavigation.pushNew(Config.Favourites)
+            ComponentOutput.HomeTab.InboxRequested -> if (stack.active.instance is Child.Main) {
+                childNavigation.pushNew(Config.Inbox)
+            }
             ComponentOutput.HomeTab.ListsRequested -> if (stack.active.instance is Child.Main) {
                 childNavigation.pushNew(Config.Lists(stack.value.items.size))
             }
@@ -868,7 +889,10 @@ class RootComponentDefault internal constructor(
         data class Collections(val profileId: String, val collectionId: String?, val depth: Int) : Discovery
 
         @Serializable
-        data class Editor(val reply: ReplyTarget? = null, val quote: QuoteTarget? = null) : Config
+        data object Inbox : Config
+
+        @Serializable
+        data class Editor(val reply: ReplyTarget? = null, val quote: QuoteTarget? = null, val direct: Boolean = false) : Config
 
         @Serializable
         data class Edit(val id: String) : Config
