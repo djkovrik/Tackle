@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "592720118663",
+    "project_id": "tackle-cf4d3",
+    "storage_bucket": "tackle-cf4d3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:592720118663:android:7d143b4813ac6bc6408922",
+        "android_client_info": {
+          "package_name": "com.sedsoftware.tackle"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDVyaaTpany7OZh5hPRX-SYeZ_1IejSLSY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
