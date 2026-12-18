@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal class AccountResponse(
-    @SerialName("id") val id: String,
+    @Serializable(with = IdSerializer::class) @SerialName("id") val id: String,
     @SerialName("username") val username: String,
     @SerialName("acct") val acct: String,
     @SerialName("display_name") val displayName: String,

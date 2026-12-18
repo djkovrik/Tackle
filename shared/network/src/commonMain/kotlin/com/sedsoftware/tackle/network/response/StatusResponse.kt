@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable
 internal class StatusResponse(
-    @SerialName("id") val id: String,
+    @Serializable(with = IdSerializer::class) @SerialName("id") val id: String,
     @SerialName("uri") val uri: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("account") val account: AccountResponse,

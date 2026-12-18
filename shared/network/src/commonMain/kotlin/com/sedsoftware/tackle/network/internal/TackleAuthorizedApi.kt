@@ -64,7 +64,7 @@ import kotlinx.serialization.SerializationException
 internal class TackleAuthorizedApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
-) : TackleConversationsApi(domainProvider, tokenProvider) {
+) : TackleAlertsApi(domainProvider, tokenProvider) {
 
     override suspend fun sendFile(
         file: PlatformFileWrapper,
