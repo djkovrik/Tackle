@@ -116,8 +116,13 @@ class StatusComponentApi(
             limit = pagination.limit,
         )
 
-    override suspend fun accountStatuses(id: String, section: ProfileSection, pagination: ParamsPagination): StatusPage =
-        authorizedApi.accountStatuses(id, section, pagination)
+    override suspend fun accountStatuses(
+        id: String,
+        section: ProfileSection,
+        pagination: ParamsPagination,
+        tagged: String?,
+    ): StatusPage =
+        authorizedApi.accountStatuses(id, section, pagination, tagged)
 
     override suspend fun listTimeline(listId: String, pagination: ParamsPagination): StatusPage =
         authorizedApi.getListTimeline(

@@ -70,6 +70,21 @@ private fun PreviewAccountProfile() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewAccountProfileFeaturedTags() = ScreenPreview {
+    val account = readers.first()
+    val model = AccountProfileComponent.Model(
+        account = account,
+        bio = "Exploring the city by bike.",
+        loading = false,
+        canModerate = true,
+        relationship = Relationship(account.id),
+        featuredTags = listOf("Cycling", "CarFree", "CityRides", "WeekendAdventures"),
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
 private fun PreviewProfileRequestSent() = ScreenPreview {
     val account = readers.first().copy(locked = true)
     val model = AccountProfileComponent.Model(

@@ -6,23 +6,16 @@ import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
-interface AccountProfileComponent {
+interface AccountProfileComponent : ProfileRelationshipActions {
     val model: Value<Model>
     fun onBack()
     fun onRetry()
     fun onMovedClick()
     fun onCollectionsClick()
+    fun onFeaturedTagClick(tag: String)
     fun onListsClick()
     fun onSafetyClick()
     fun onSectionClick(section: ProfileSection)
-
-    fun onFollow()
-    fun onUnfollow()
-    fun onFollowOptions(options: FollowOptions)
-    fun onRemoveFollower()
-    fun onSaveNote(note: String)
-    fun onFamiliarClick(id: String)
-    fun onRetryChange()
 
     data class Model(
         val account: Account? = null,
@@ -37,6 +30,7 @@ interface AccountProfileComponent {
         // Edits are retried via the current draft, never via a generic button with a potentially stale value.
         val editFailed: Boolean = false,
         val successCount: Int = 0,
+        val featuredTags: List<String> = emptyList(),
         val familiarFollowers: List<Account> = emptyList(),
         val familiarBusy: Boolean = false,
         val familiarFailed: Boolean = false,
@@ -57,4 +51,14 @@ interface AccountProfileComponent {
             return codes.map { it.lowercase() }.distinct()
         }
     }
+}
+
+interface ProfileRelationshipActions {
+    fun onFollow()
+    fun onUnfollow()
+    fun onFollowOptions(options: FollowOptions)
+    fun onRemoveFollower()
+    fun onSaveNote(note: String)
+    fun onFamiliarClick(id: String)
+    fun onRetryChange()
 }

@@ -34,6 +34,7 @@ data class Account(
     val source: CredentialAccountSource?,
     val role: Role?,
     val featureApproval: FeatureApproval = FeatureApproval.DENIED,
+    val showFeatured: Boolean = true,
 )
 
 data class Field(

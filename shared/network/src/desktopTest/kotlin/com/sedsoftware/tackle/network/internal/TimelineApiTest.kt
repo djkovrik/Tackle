@@ -83,6 +83,13 @@ class TimelineApiTest {
         }
     }
 
+    @Test
+    fun featuredTagUsesTheLocalAuthorAndTagInsteadOfSectionFiltersOnBothPages() = runTest {
+        checkPagination("accounts/003/statuses", listOf("tagged=новости")) { maxId ->
+            accountStatuses("003", ProfileSection.POSTS, ParamsPagination(maxId = maxId, limit = 2), tagged = "новости")
+        }
+    }
+
     private suspend fun checkPagination(
         path: String,
         filters: List<String> = emptyList(),

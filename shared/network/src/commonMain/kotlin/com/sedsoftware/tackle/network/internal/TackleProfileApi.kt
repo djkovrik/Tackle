@@ -147,6 +147,16 @@ internal abstract class TackleProfileApi(
             url { appendPathSegments(id, action) }
         }
 
+    override suspend fun getAccountFeaturedTags(id: String): List<FeaturedTag> =
+        doRequest<List<FeaturedTagResponse>, List<FeaturedTag>>(
+            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { tags -> tags.map { FeaturedTag(it.id, it.name) } },
+        ) {
+            url { appendPathSegments(id, "featured_tags") }
+        }
+
     override suspend fun getFeaturedTags(): List<FeaturedTag> =
         doRequest<List<FeaturedTagResponse>, List<FeaturedTag>>(
             requestUrl = "$instanceUrl/api/v1/featured_tags",

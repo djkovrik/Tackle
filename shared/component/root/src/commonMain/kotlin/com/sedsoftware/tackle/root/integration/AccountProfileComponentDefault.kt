@@ -26,6 +26,8 @@ internal class AccountProfileComponentDefault(
     private val relationships: RelationshipManager,
     private val openAccount: (String) -> Unit,
     private val openSection: (String, ProfileSection) -> Unit,
+    private val featuredTags: suspend (String) -> List<String> = { emptyList() },
+    private val openTag: (String, String) -> Unit = { _, _ -> },
     private val supportsCollections: suspend () -> Boolean = { false },
     private val openCollections: (String) -> Unit = {},
     private val onLists: (Account, Boolean) -> Unit = { _, _ -> },
@@ -58,6 +60,11 @@ internal class AccountProfileComponentDefault(
     override fun onCollectionsClick() {
         val current = state.value
         if (current.canOpenCollections) current.account?.let { openCollections(it.id) }
+    }
+
+    override fun onFeaturedTagClick(tag: String) {
+        val current = state.value
+        if (tag in current.featuredTags) current.account?.let { openTag(it.id, tag) }
     }
 
     override fun onListsClick() {
@@ -131,6 +138,13 @@ internal class AccountProfileComponentDefault(
                 Model(loading = false, failed = true, address = address)
             }
             loadSocial()
+            val id = state.value.account?.takeIf { it.showFeatured }?.id
+            if (!id.isNullOrBlank() && ownId.isNotBlank() && id != ownId) {
+                scope.launch {
+                    val tags = request { featuredTags(id) }.getOrDefault(emptyList())
+                    state.value = state.value.copy(featuredTags = tags)
+                }
+            }
             if (!state.value.account?.id.isNullOrBlank()) {
                 val available = request { supportsCollections() }.getOrDefault(false)
                 state.value = state.value.copy(canOpenCollections = available)

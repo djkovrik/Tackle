@@ -35,7 +35,7 @@ internal fun StatusWrappedListContent(
             Timeline.Bookmarks -> stringResource(Res.string.home_bookmarks)
             is Timeline.List -> title
             is Timeline.HashTag -> "#${timeline.hashtag}"
-            is Timeline.Account -> stringResource(timeline.section.title())
+            is Timeline.Account -> timeline.tagged?.let { "#$it" } ?: stringResource(timeline.section.title())
             else -> ""
         },
         navigationDescription = stringResource(Res.string.status_content_description_back),

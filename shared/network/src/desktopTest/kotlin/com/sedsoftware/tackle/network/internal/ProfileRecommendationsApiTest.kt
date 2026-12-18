@@ -63,6 +63,20 @@ class ProfileRecommendationsApiTest {
     }
 
     @Test
+    fun accountFeaturedTagsUseLocalAccountIdAndPreserveFailures() = runTest {
+        val tags = """[{"id":"009","name":"Café","url":"https://remote.example/@a/tagged/Café","last_status_at":null}]"""
+        val calls = requests(HTTP_OK to tags, HTTP_OK to "[]", HTTP_NOT_FOUND to "{}", HTTP_UNAUTHORIZED to "{}") {
+            assertThat(getAccountFeaturedTags("003")).isEqualTo(listOf(FeaturedTag("009", "Café")))
+            assertThat(getAccountFeaturedTags("003")).isEqualTo(emptyList<FeaturedTag>())
+            for (code in listOf(HTTP_NOT_FOUND, HTTP_UNAUTHORIZED)) {
+                val failure = assertFailsWith<TackleException.RemoteServerException> { getAccountFeaturedTags("003") }
+                assertThat(failure.code).isEqualTo(code)
+            }
+        }
+        assertThat(calls).isEqualTo(List(calls.size) { "GET /api/v1/accounts/003/featured_tags Bearer token []" })
+    }
+
+    @Test
     fun featureByNameAndRemoveByFeaturedId() = runTest {
         val tag = """{"id":"009","name":"Café","last_status_at":null}"""
         val suggestions = """[{"name":"Café","history":[]}]"""

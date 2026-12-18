@@ -38,7 +38,12 @@ interface StatusComponentGateways {
         suspend fun publicTimeline(pagination: ParamsPagination, content: ParamsContent?): StatusPage
         suspend fun hashTagTimeline(hashTag: String, pagination: ParamsPagination, content: ParamsContent?): StatusPage
         suspend fun listTimeline(listId: String, pagination: ParamsPagination): StatusPage
-        suspend fun accountStatuses(id: String, section: ProfileSection, pagination: ParamsPagination): StatusPage
+        suspend fun accountStatuses(
+            id: String,
+            section: ProfileSection,
+            pagination: ParamsPagination,
+            tagged: String? = null,
+        ): StatusPage
     }
 
     interface Settings {

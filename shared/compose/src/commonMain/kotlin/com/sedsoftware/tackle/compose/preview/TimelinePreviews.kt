@@ -246,6 +246,16 @@ private fun PreviewProfilePosts() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewProfileTaggedPosts() = ScreenPreview {
+    val account = readers.first()
+    val timeline = Timeline.Account(account.id, ProfileSection.POSTS, tagged = "Cycling")
+    val text = "The riverside path is open again! #Cycling"
+    val post = statuses.first().copy(account = account, content = text, contentAsPlainText = text, text = text)
+    StatusWrappedListContent(StatusListComponentPreview(listOf(post), timeline = timeline))
+}
+
+@Preview
+@Composable
 private fun PreviewProfileReplies() = ScreenPreview {
     val timeline = Timeline.Account("1", ProfileSection.REPLIES)
     StatusWrappedListContent(StatusListComponentPreview(statuses.take(1), timeline = timeline, failed = true))
