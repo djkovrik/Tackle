@@ -30,7 +30,7 @@ import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
-interface AuthorizedApi : SafetyApi, ListsApi {
+interface AuthorizedApi : SafetyApi, ListsApi, ConversationsApi {
 
     /**
      * Confirms that the user token works.

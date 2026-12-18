@@ -228,9 +228,10 @@ class ScheduledStatusApiTest {
     fun lostResponseRetryAndSeparateIdenticalPostsHaveDifferentSubmissionSemantics() = runTest {
         val fixture = File("src/commonTest/resources/responses/api_v1_statuses_normal.json").readText()
         val keys = ConcurrentLinkedQueue<String>()
+        val bodies = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/api/v1/statuses") { exchange ->
-            exchange.requestBody.use { it.readBytes() }
+            bodies.add(exchange.requestBody.use { it.readBytes().decodeToString() })
             keys.add(exchange.requestHeaders.getFirst("Idempotency-Key").orEmpty())
             // The first submission was accepted but the client did not receive its result.
             val code = if (keys.size == 1) HTTP_UNAVAILABLE else HTTP_OK
@@ -243,14 +244,19 @@ class ScheduledStatusApiTest {
         server.start()
         try {
             val api = TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" })
-            val first = NewStatusBundle.Builder().status("Hello").build()
+            val text = "@alice@social.example @alice Hello"
+            val first = NewStatusBundle.Builder().visibility(StatusVisibility.DIRECT).status(text).build()
             assertFailsWith<TackleException.RemoteServerException> { api.sendStatus(first) }
             api.sendStatus(first)
-            val second = NewStatusBundle.Builder().status("Hello").build()
+            val second = first.copy()
             api.sendStatus(second)
             assertThat(keys.first()).isNotEmpty()
             assertThat(keys.toList()).isEqualTo(listOf(first.idempotencyKey, first.idempotencyKey, second.idempotencyKey))
             assertThat(keys.distinct().size).isEqualTo(2)
+            val request = Json.parseToJsonElement(bodies.distinct().single()).jsonObject
+            assertThat(request["status"]).isEqualTo(JsonPrimitive(text))
+            assertThat(request["visibility"]).isEqualTo(JsonPrimitive("direct"))
+            assertThat(request["in_reply_to_id"]?.jsonPrimitive?.contentOrNull).isNull()
         } finally {
             server.stop(0)
         }
