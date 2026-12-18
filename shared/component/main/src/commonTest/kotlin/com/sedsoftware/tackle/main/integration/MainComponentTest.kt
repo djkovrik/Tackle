@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.AccountPage
+import com.sedsoftware.tackle.domain.model.AlertPage
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MarkerTimeline
@@ -107,11 +108,16 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @Test
     fun `click to NOTIFICATIONS tab should switch to TabNotifications`() {
+        everySuspend { authorizedApi.alerts(null, null, true) } returns AlertPage(emptyList(), null)
+        everySuspend { authorizedApi.unreadAlerts(true) } returns 0
+        everySuspend { authorizedApi.getMarker(MarkerTimeline.NOTIFICATIONS) } returns null
         everySuspend { authorizedApi.getFollowRequests(null) } returns AccountPage(emptyList(), "next")
         everySuspend { authorizedApi.getFollowRequests("next") } returns AccountPage(emptyList(), null)
         everySuspend { authorizedApi.getFollowRequestNotifications(null) } returns AccountPage(emptyList(), null)
         component.onTabClick(MainScreenTab.NOTIFICATIONS)
         val tab = (component.childStack.active.instance as MainComponent.Child.NotificationsTab).component
+        assertThat(tab.section.value).isEqualTo(NotificationsTabComponent.Section.ALERTS)
+        tab.onSectionClick(NotificationsTabComponent.Section.FOLLOW)
         assertThat(tab.model.value.hasMore).isEqualTo(true)
         tab.onLoadMore()
         assertThat(tab.model.value.hasMore).isEqualTo(false)

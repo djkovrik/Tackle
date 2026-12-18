@@ -1,6 +1,8 @@
 package com.sedsoftware.tackle.notifications.integration
 
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.childContext
+import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.Lifecycle
@@ -9,10 +11,15 @@ import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.api.AlertsApi
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
+import com.sedsoftware.tackle.main.StatusComponentGateways
+import com.sedsoftware.tackle.notifications.AlertRequestsComponent
+import com.sedsoftware.tackle.notifications.AlertsComponent
 import com.sedsoftware.tackle.notifications.NotificationsApi
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent.Model
+import com.sedsoftware.tackle.notifications.NotificationsTabComponent.Section
 import com.sedsoftware.tackle.notifications.domain.RequestsManager
 import com.sedsoftware.tackle.notifications.store.RequestsStore
 import com.sedsoftware.tackle.notifications.store.RequestsStore.Intent
@@ -27,6 +34,11 @@ class NotificationsTabComponentDefault(
     storeFactory: StoreFactory,
     api: NotificationsApi,
     dispatchers: TackleDispatchers,
+    alertsApi: AlertsApi,
+    statusApi: StatusComponentGateways.Api,
+    settings: StatusComponentGateways.Settings,
+    tools: StatusComponentGateways.Tools,
+    session: () -> String,
     private val output: (ComponentOutput) -> Unit,
 ) : NotificationsTabComponent, ComponentContext by componentContext {
     private val store: RequestsStore = instanceKeeper.getStore {
@@ -34,6 +46,27 @@ class NotificationsTabComponentDefault(
     }
 
     override val model: Value<Model> = store.asValue().map { it.model }
+
+    private val currentSection = MutableValue(Section.ALERTS)
+    override val section: Value<Section> = currentSection
+    override val alerts: AlertsComponent = AlertsComponentDefault(
+        childContext("Alerts"), storeFactory, alertsApi, statusApi, settings, tools, dispatchers, output,
+        openFollowRequests = { onSectionClick(Section.FOLLOW) },
+    )
+    override val alertRequests: AlertRequestsComponent = AlertRequestsComponentDefault(
+        childContext("Notification requests"), storeFactory, alertsApi, dispatchers, session, alerts::refresh, output,
+    )
+
+    override fun onSectionClick(section: Section) {
+        if (section == currentSection.value) return
+        currentSection.value = section
+        when (section) {
+            Section.ALERTS -> Unit // Keep pages and position when returning from another section.
+            Section.FOLLOW -> onRefresh()
+            Section.REQUESTS -> alertRequests.onOpen()
+            Section.POLICY -> alertRequests.onPolicyOpen()
+        }
+    }
 
     private var returningFromProfile = false
 
@@ -47,7 +80,7 @@ class NotificationsTabComponentDefault(
         lifecycle.subscribe(object : Lifecycle.Callbacks {
             override fun onResume() {
                 // Keep later pages and scroll position when returning from a requester's profile.
-                if (!returningFromProfile) onRefresh()
+                if (section.value == Section.FOLLOW && !returningFromProfile) onRefresh()
                 returningFromProfile = false
             }
         })
@@ -65,7 +98,12 @@ class NotificationsTabComponentDefault(
     }
 
     override fun onDecision(id: String, accept: Boolean) = store.accept(Intent.Respond(id, accept))
-    override fun onAccountBlocked(accountId: String) = store.accept(Intent.AccountBlocked(accountId))
+
+    override fun onAccountBlocked(accountId: String) {
+        store.accept(Intent.AccountBlocked(accountId))
+        alertRequests.onAccountBlocked(accountId)
+    }
+
     override fun onRefresh() = store.accept(Intent.Load(model.value.notifications))
     override fun onLoadMore() = store.accept(Intent.Load(model.value.notifications, append = true))
     override fun onRetry() = store.accept(Intent.Retry)
