@@ -40,6 +40,7 @@ include(
     ":shared:component:search",
     ":shared:component:statuslist",
     ":shared:component:inbox",
+    ":shared:component:instance",
     ":shared:component:thread",
     ":shared:component:quotes",
     ":shared:component:tab:home",

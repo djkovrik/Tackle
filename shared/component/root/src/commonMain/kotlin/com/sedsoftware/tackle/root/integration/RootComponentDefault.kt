@@ -82,6 +82,7 @@ import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
 import com.sedsoftware.tackle.inbox.integration.InboxComponentDefault
+import com.sedsoftware.tackle.instance.integration.InstanceComponentDefault
 import com.sedsoftware.tackle.thread.ThreadComponent
 import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import kotlinx.coroutines.CancellationException
@@ -405,6 +406,17 @@ class RootComponentDefault internal constructor(
             is Config.ViewVideo ->
                 Child.ViewVideo(mediaComponent(componentContext, listOf(config.attachment), 0, childNavigation::pop, output))
 
+            Config.Instance -> Child.Instance(
+                InstanceComponentDefault(
+                    componentContext = componentContext,
+                    storeFactory = actions.storeFactory,
+                    api = actions.api,
+                    initial = actions.instance,
+                    sessionActive = session.currentSessionCheck(),
+                    onBack = ::onBack,
+                    dispatchers = dispatchers,
+                )
+            )
             Config.Inbox -> inbox(componentContext, output)
 
             is Config.Thread ->
@@ -764,6 +776,9 @@ class RootComponentDefault internal constructor(
             ComponentOutput.HomeTab.InboxRequested -> if (stack.active.instance is Child.Main) {
                 childNavigation.pushNew(Config.Inbox)
             }
+            ComponentOutput.HomeTab.InstanceRequested -> if (stack.active.instance is Child.Main) {
+                childNavigation.pushNew(Config.Instance)
+            }
             ComponentOutput.HomeTab.ListsRequested -> if (stack.active.instance is Child.Main) {
                 childNavigation.pushNew(Config.Lists(stack.value.items.size))
             }
@@ -897,6 +912,9 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data object Inbox : Config
+
+        @Serializable
+        data object Instance : Config
 
         @Serializable
         data class Editor(val reply: ReplyTarget? = null, val quote: QuoteTarget? = null, val direct: Boolean = false) : Config

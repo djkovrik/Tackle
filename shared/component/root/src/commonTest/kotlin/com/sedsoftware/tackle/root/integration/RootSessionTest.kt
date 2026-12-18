@@ -1,6 +1,8 @@
 package com.sedsoftware.tackle.root.integration
 
 import com.sedsoftware.tackle.domain.model.AccountReport
+import com.sedsoftware.tackle.domain.model.Announcement
+import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.SafetyRelationship
 import com.sedsoftware.tackle.domain.model.type.FilterAction
@@ -86,6 +88,27 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 
 class RootSessionTest : ComponentTest<RootComponent>() {
+    @Test
+    fun instanceCannotRetryAnAnnouncementWriteWithAnotherToken() {
+        val home = component.childStack.active.instance
+        val notice = Announcement("007", "Maintenance", false, emptyList())
+        everySuspend { authorized.getServerInfo() } returns Instance()
+        everySuspend { authorized.getInstanceDocument(any()) } returns null
+        everySuspend { authorized.getAnnouncements() } returns listOf(notice)
+        everySuspend { authorized.dismissAnnouncement(notice.id) } throws TackleException.RemoteServerException(null, 503, null)
+        mainOutput(ComponentOutput.HomeTab.InstanceRequested)
+        val instance = (component.childStack.active.instance as RootComponent.Child.Instance).component
+        instance.onReadClick(notice.id)
+        assertThat(instance.model.value.failedId).isEqualTo(notice.id)
+        settings.token = "second"
+        instance.onRetryWriteClick()
+        verifySuspend(exactly(1)) { authorized.dismissAnnouncement(notice.id) }
+        verifySuspend(exactly(1)) { authorized.getAnnouncements() }
+        assertThat(instance.model.value.announcements).isEqualTo(emptyList())
+        instance.onBackClick()
+        assertThat(component.childStack.active.instance).isEqualTo(home)
+    }
+
     @Test
     fun openingEditorWaitsForPostingDefaults() = component.checkDelayedPreferences(authorized, mainOutput, settings)
 

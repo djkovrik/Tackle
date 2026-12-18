@@ -10,6 +10,13 @@ internal class SessionManager(
     private val settings: TackleSettings,
     private val oauth: OAuthApi,
 ) {
+    fun currentSessionCheck(): () -> Boolean {
+        val domain = settings.domainNormalized
+        val owner = settings.ownId
+        val token = settings.token
+        return { domain == settings.domainNormalized && owner == settings.ownId && token == settings.token }
+    }
+
     // Capture the old credentials before Auth can start a new session on another server.
     fun clear(revoke: Boolean): (suspend () -> Unit)? {
         val token = settings.token
