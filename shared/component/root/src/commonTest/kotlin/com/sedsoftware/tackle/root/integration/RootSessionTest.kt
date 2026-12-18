@@ -353,6 +353,9 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         assertThat(component.childStack.active.instance).isEqualTo(profile)
         assertThat(profile.component.model.value.featuredTags).isEqualTo(listOf(tag.name))
         verifySuspend(exactly(1)) { authorized.lookupAccount(author.acct) }
+        settings.token = "second"
+        profile.component.onFeaturedTagClick(tag.name)
+        assertThat(component.childStack.active.instance).isEqualTo(profile)
     }
 
     @Test

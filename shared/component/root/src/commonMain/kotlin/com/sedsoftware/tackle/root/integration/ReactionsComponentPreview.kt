@@ -38,6 +38,7 @@ class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : Acc
     override fun onRetryChange() = Unit
     override fun onMovedClick() = Unit
     override fun onCollectionsClick() = Unit
+    override fun onFeaturedTagClick(tag: String) = Unit
     override fun onListsClick() = Unit
     override fun onSafetyClick() = Unit
     override fun onSectionClick(section: ProfileSection) = Unit

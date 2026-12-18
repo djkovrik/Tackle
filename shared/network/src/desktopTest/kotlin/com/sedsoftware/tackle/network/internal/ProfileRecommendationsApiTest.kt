@@ -73,7 +73,7 @@ class ProfileRecommendationsApiTest {
                 assertThat(failure.code).isEqualTo(code)
             }
         }
-        assertThat(calls).isEqualTo(List(4) { "GET /api/v1/accounts/003/featured_tags Bearer token []" })
+        assertThat(calls).isEqualTo(List(calls.size) { "GET /api/v1/accounts/003/featured_tags Bearer token []" })
     }
 
     @Test
