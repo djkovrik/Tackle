@@ -33,6 +33,8 @@ import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.lists_title
 import tackle.shared.compose.generated.resources.home_inbox
 import tackle.shared.compose.generated.resources.inbox_title
+import tackle.shared.compose.generated.resources.instance_title
+import tackle.shared.compose.generated.resources.status_app_info
 import tackle.shared.compose.generated.resources.home_lists
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.home_position_error
@@ -55,6 +57,9 @@ internal fun HomeTabContent(
             headerContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             headerContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
+        navigationIcon = Res.drawable.status_app_info,
+        navigationDescription = stringResource(Res.string.instance_title),
+        onNavigationClick = component::onInstanceClick,
         actions = {
             TackleAppBarButton(
                 iconRes = Res.drawable.home_inbox,
