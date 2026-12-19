@@ -12,6 +12,10 @@ internal class TackleSettingsInternal(
     private val settings: Settings,
 ) : TackleSettings {
 
+    init {
+        restoreAccountPreferences()
+    }
+
     override var domainNormalized: String
         get() = settings.getValue(PREF_KEY_DOMAIN, "")
         set(value) {
@@ -73,6 +77,7 @@ internal class TackleSettingsInternal(
         get() = settings.getValue(PREF_KEY_OWN_ID, "")
         set(value) {
             settings.setValue(PREF_KEY_OWN_ID, value)
+            restoreAccountPreferences()
         }
 
     override var emojiLastCachedTimestamp: String
@@ -118,6 +123,30 @@ internal class TackleSettingsInternal(
         val id = ownId
         if (server.isBlank() || id.isBlank()) return null
 
+        return accountKey(prefix, server.lowercase(), id)
+    }
+
+    // The stored origin contains only https://, a DNS host and an optional port.
+    // Preserve the spelling used for login so older keys can still be identified.
+    private fun restoreAccountPreferences() {
+        val server = domainNormalized
+        val canonical = server.lowercase()
+        val id = ownId
+        if (server == canonical || id.isBlank()) return
+
+        for (prefix in ACCOUNT_KEYS) {
+            val target = accountKey(prefix, canonical, id)
+            if (settings.hasKey(target)) continue
+            val source = accountKey(prefix, server, id)
+            if (prefix == PREF_KEY_USE_SERVER) {
+                settings.getBooleanOrNull(source)?.let { settings.putBoolean(target, it) }
+            } else {
+                settings.getStringOrNull(source)?.let { settings.putString(target, it) }
+            }
+        }
+    }
+
+    private fun accountKey(prefix: String, server: String, id: String): String {
         // Desktop Java Preferences limits keys to 80 characters, even for long instance URLs.
         val account = "${server.length}:$server$id".encodeUtf8().sha256().hex()
         return "$prefix.$account"
@@ -161,5 +190,8 @@ internal class TackleSettingsInternal(
         const val PREF_KEY_EMOJI_TIMESTAMP = "et"
         const val PREF_KEY_LAST_SELECTED_LANGUAGE_NAME = "lsln"
         const val PREF_KEY_LAST_SELECTED_LANGUAGE_CODE = "lslc"
+        val ACCOUNT_KEYS = listOf(
+            PREF_KEY_PREFERENCES, PREF_KEY_USE_SERVER, PREF_KEY_LAST_SELECTED_LANGUAGE_NAME, PREF_KEY_LAST_SELECTED_LANGUAGE_CODE,
+        )
     }
 }

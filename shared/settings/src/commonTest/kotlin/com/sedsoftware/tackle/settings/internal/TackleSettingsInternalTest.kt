@@ -6,6 +6,7 @@ import assertk.assertions.isTrue
 import com.russhwolf.settings.MapSettings
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import okio.ByteString.Companion.encodeUtf8
 import kotlin.test.Test
 
 class TackleSettingsInternalTest {
@@ -67,6 +68,59 @@ class TackleSettingsInternalTest {
         assertThat(reopened.useServerPreferences).isEqualTo(false)
         assertThat(reopened.lastSelectedLanguageName).isEqualTo("English")
         assertThat(reopened.lastSelectedLanguageCode).isEqualTo("en")
+    }
+
+    @Test
+    fun mixedCaseLoginSharesPreferencesOnlyForTheSameHostPortAndAccount() {
+        settings.domainNormalized = "https://Social.Example:8443"
+        settings.ownId = "Alice"
+        settings.preferences = remote
+        settings.useServerPreferences = false
+        settings.lastSelectedLanguageCode = "en"
+        settings.lastSelectedLanguageName = "English"
+        settings.ownId = ""
+        settings.domainNormalized = ""
+
+        settings.domainNormalized = "https://social.example:8443"
+        settings.ownId = "Alice"
+        assertThat(settings.preferences).isEqualTo(remote)
+        assertThat(settings.useServerPreferences).isEqualTo(false)
+        assertThat(settings.lastSelectedLanguageCode).isEqualTo("en")
+        assertThat(settings.lastSelectedLanguageName).isEqualTo("English")
+        settings.ownId = "alice"
+        assertDefaults()
+        settings.ownId = "Alice"
+        settings.domainNormalized = "https://social.example"
+        assertDefaults()
+        settings.domainNormalized = "https://other.example:8443"
+        assertDefaults()
+    }
+
+    @Test
+    fun restoredAndVerifiedAccountsRecoverOldSpellingWithoutOverwritingNewerChoices() {
+        val origin = "https://Social.Example:8443"
+        val suffix = "${origin.length}:${origin}Alice".encodeUtf8().sha256().hex()
+        storage.putString("prefs.$suffix", """{"language":"de"}""")
+        storage.putBoolean("usp.$suffix", false)
+        storage.putString("lsln.$suffix", "English")
+        storage.putString("lslc.$suffix", "en")
+        storage.putString("dn", origin)
+        storage.putString("oi", "Alice")
+        val reopened = TackleSettingsInternal(storage)
+        reopened.ownId = ""
+        reopened.domainNormalized = origin.lowercase()
+        reopened.ownId = "Alice"
+        assertThat(reopened.preferences.language).isEqualTo("de")
+        assertThat(reopened.useServerPreferences).isEqualTo(false)
+        assertThat(reopened.lastSelectedLanguageName).isEqualTo("English")
+        assertThat(reopened.lastSelectedLanguageCode).isEqualTo("en")
+
+        reopened.lastSelectedLanguageCode = "fr"
+        reopened.ownId = ""
+        reopened.domainNormalized = origin
+        reopened.ownId = "Alice"
+        assertThat(reopened.lastSelectedLanguageCode).isEqualTo("fr")
+        assertThat(storage.getStringOrNull("lslc.$suffix")).isEqualTo("en")
     }
 
     @Test
