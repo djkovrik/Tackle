@@ -293,6 +293,15 @@ class ExtensionsTest {
     }
 
     @Test
+    fun videoDurationPadsOnlySingleDigits() {
+        assertThat(9f.toVideoDuration()).isEqualTo("09")
+        assertThat(10f.toVideoDuration()).isEqualTo("10")
+        assertThat(11f.toVideoDuration()).isEqualTo("11")
+        assertThat(70f.toVideoDuration()).isEqualTo("01:10")
+        assertThat(610f.toVideoDuration()).isEqualTo("10:10")
+    }
+
+    @Test
     fun `toDurationFormat returns formatted string`() = runTest {
         // given
         val x1 = 8
