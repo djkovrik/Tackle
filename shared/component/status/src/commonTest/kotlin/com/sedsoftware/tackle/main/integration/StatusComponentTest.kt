@@ -499,6 +499,17 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun sharingABoostUsesTheOriginalAuthorAndUrlAndSkipsMissingLinks() = runTest {
+        val original = testStatus.copy(url = "https://example.org/@author/42")
+        val boost = testStatus.copy(id = "boost", account = testStatus.account.copy(displayName = "Reader"), url = "", reblog = original)
+        createRow(boost).onStatusAction(StatusAction.SHARE)
+        verify(exactly(1)) { tools.shareUrl(original.account.displayName, original.url) }
+
+        createRow(boost.copy(reblog = original.copy(url = " "))).onStatusAction(StatusAction.SHARE)
+        verify(exactly(0)) { tools.shareUrl(any(), any()) }
+    }
+
+    @Test
     fun `on share click should call for share`() = runTest {
         // given
         // when

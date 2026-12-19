@@ -239,8 +239,9 @@ internal class StatusStoreProvider(
 
                 onIntent<Intent.OnShareClicked> {
                     launch {
-                        val title = status.account.displayName.takeIf { it.isNotEmpty() } ?: status.account.username
-                        val url = status.url
+                        val post = targetStatus
+                        val url = post.url.takeIf { it.isNotBlank() } ?: return@launch
+                        val title = post.account.displayName.ifBlank { post.account.username }
 
                         unwrap(
                             result = manager.share(title, url),
