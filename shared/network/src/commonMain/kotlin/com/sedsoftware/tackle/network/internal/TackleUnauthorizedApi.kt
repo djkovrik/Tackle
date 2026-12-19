@@ -25,6 +25,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.utils.io.ByteReadChannel
@@ -119,6 +120,8 @@ internal class TackleUnauthorizedApi(
                     }
                 }
             }.execute { response ->
+                // The file host did not receive our bearer token and cannot invalidate it.
+                if (response.status == HttpStatusCode.Unauthorized) throw TackleException.FileNotAvailable
                 response.ensureSuccess()
                 val source = response.bodyAsChannel()
                 val first = source.nextChunk() ?: throw TackleException.DownloadableFileEmpty
