@@ -12,15 +12,12 @@ import com.sedsoftware.tackle.editor.poll.store.EditorPollStore.Intent
 import com.sedsoftware.tackle.editor.poll.store.EditorPollStore.State
 import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.utils.generateUUID
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
 internal class EditorPollStoreProvider(
     private val storeFactory: StoreFactory,
     private val manager: EditorPollManager,
     private val mainContext: CoroutineContext,
-    private val ioContext: CoroutineContext,
 ) {
 
     private val emptyPollOption: PollChoiceOption
@@ -28,21 +25,13 @@ internal class EditorPollStoreProvider(
 
     @StoreCreate
     fun create(autoInit: Boolean = true): EditorPollStore =
-        object : EditorPollStore, Store<Intent, State, Nothing> by storeFactory.create<Intent, Action, Msg, State, Nothing>(
+        object : EditorPollStore, Store<Intent, State, Nothing> by storeFactory.create<Intent, Nothing, Msg, State, Nothing>(
             name = "EditorPollStore",
             initialState = State(),
             autoInit = autoInit,
             executorFactory = coroutineExecutorFactory(mainContext) {
-                onAction<Action.RefreshAvailableDurations> {
-                    launch {
-                        val durations = withContext(ioContext) { manager.getAvailableDurations(state().config) }
-                        dispatch(Msg.DurationsAvailable(durations))
-                    }
-                }
-
                 onIntent<Intent.UpdateInstanceConfig> {
-                    dispatch(Msg.InstanceConfigAvailable(it.config))
-                    forward(Action.RefreshAvailableDurations)
+                    dispatch(Msg.InstanceConfigAvailable(it.config, manager.getAvailableDurations(it.config)))
                 }
 
                 onIntent<Intent.OnDurationPickerRequested> { dispatch(Msg.DurationDialogVisibilityChanged(it.show)) }
@@ -65,19 +54,19 @@ internal class EditorPollStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
-                    is Msg.InstanceConfigAvailable -> copy(
-                        config = msg.config,
-                        configLoaded = true,
-                        options = listOf(emptyPollOption, emptyPollOption),
-                        insertionAvailable = true,
-                        deletionAvailable = false,
-                        maxTextOptionLength = msg.config.polls.maxCharactersPerOption,
-                    )
-
-                    is Msg.DurationsAvailable -> copy(
-                        availableDurations = msg.durations,
-                        duration = msg.durations.first(),
-                    )
+                    is Msg.InstanceConfigAvailable -> {
+                        val choices = options.ifEmpty { listOf(emptyPollOption, emptyPollOption) }
+                        copy(
+                            config = msg.config,
+                            configLoaded = true,
+                            options = choices,
+                            insertionAvailable = choices.size < msg.config.polls.maxOptions,
+                            deletionAvailable = choices.size > MINIMUM_POLL_OPTIONS,
+                            maxTextOptionLength = msg.config.polls.maxCharactersPerOption,
+                            availableDurations = msg.durations,
+                            duration = duration.takeIf { it in msg.durations } ?: msg.durations.firstOrNull() ?: PollDuration.NOT_SELECTED,
+                        )
+                    }
 
                     is Msg.DurationDialogVisibilityChanged -> copy(
                         durationPickerVisible = msg.visible,
@@ -116,19 +105,14 @@ internal class EditorPollStoreProvider(
                     is Msg.PollOptionDeleted -> copy(
                         options = options.filterNot { it.id == msg.id },
                         deletionAvailable = options.size - 1 > MINIMUM_POLL_OPTIONS,
-                        insertionAvailable = true,
+                        insertionAvailable = options.size - 1 < config.polls.maxOptions,
                     )
                 }
             },
         ) {}
 
-    sealed interface Action {
-        data object RefreshAvailableDurations : Action
-    }
-
     sealed interface Msg {
-        data class InstanceConfigAvailable(val config: Instance.Config) : Msg
-        data class DurationsAvailable(val durations: List<PollDuration>) : Msg
+        data class InstanceConfigAvailable(val config: Instance.Config, val durations: List<PollDuration>) : Msg
         data class DurationDialogVisibilityChanged(val visible: Boolean) : Msg
         data class DurationSelected(val duration: PollDuration) : Msg
         data class MultiselectEnabled(val enabled: Boolean) : Msg

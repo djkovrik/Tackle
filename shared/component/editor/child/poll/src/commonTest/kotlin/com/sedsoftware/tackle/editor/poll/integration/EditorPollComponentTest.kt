@@ -96,6 +96,7 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
     fun `changeComponentAvailability should update component availability`() = runTest {
         // given
         // when
+        component.updateInstanceConfig(Instances.config)
         component.changeComponentAvailability(true)
         // then
         assertThat(activeModel.pollButtonAvailable).isTrue()
@@ -116,6 +117,25 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
         component.toggleComponentVisibility()
         // then
         assertThat(activeModel.pollContentVisible).isFalse()
+    }
+
+    @Test
+    fun repeatedConfigurationPreservesChoicesAndSelectedDuration() = runTest {
+        component.updateInstanceConfig(Instances.config)
+        component.toggleComponentVisibility()
+        component.onAddPollOptionClick()
+        activeModel.options.forEachIndexed { index, option -> component.onTextInput(option.id, "Choice $index") }
+        component.onDurationSelect(PollDuration.ONE_DAY)
+        val draft = activeModel
+        component.updateInstanceConfig(Instances.config)
+        assertThat(activeModel).isEqualTo(draft)
+
+        val polls = Instances.config.polls.copy(maxOptions = 3, maxExpiration = 3600L)
+        component.updateInstanceConfig(Instances.config.copy(polls = polls))
+        assertThat(activeModel.options).isEqualTo(draft.options)
+        assertThat(activeModel.insertionAvailable).isFalse()
+        assertThat(activeModel.deletionAvailable).isTrue()
+        assertThat(activeModel.duration).isEqualTo(PollDuration.TEN_MINUTES)
     }
 
     @Test

@@ -27,7 +27,6 @@ class EditorPollComponentDefault(
                 storeFactory = storeFactory,
                 manager = EditorPollManager(),
                 mainContext = dispatchers.main,
-                ioContext = dispatchers.io,
             ).create()
         }
 

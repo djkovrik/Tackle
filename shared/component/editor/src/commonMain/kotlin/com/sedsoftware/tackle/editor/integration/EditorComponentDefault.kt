@@ -214,10 +214,11 @@ class EditorComponentDefault(
     }
 
     override fun onPollButtonClick() {
-        if (quoteTarget != null) return
+        if (quoteTarget != null || !pollModel.pollButtonAvailable) return
         val isPollVisibleNow = poll.model.value.pollContentVisible
         attachments.changeComponentAvailability(available = isPollVisibleNow)
         poll.toggleComponentVisibility()
+        updateSendingAvailability()
     }
 
     override fun onEmojisButtonClick() {
@@ -254,7 +255,7 @@ class EditorComponentDefault(
 
     override fun onSendButtonClick() {
         if (store.state.sendingActive || store.state.statusText.length > store.state.statusCharactersLimit) return
-        if (!recipientsReady()) return
+        if (!recipientsReady() || !pollReady()) return
         if (!quoteReady() || !attachmentsReady() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
@@ -371,6 +372,9 @@ class EditorComponentDefault(
     private fun recipientsReady(): Boolean =
         headerModel.statusVisibility != StatusVisibility.DIRECT || store.state.statusText.hasRecipient()
 
+    private fun pollReady(): Boolean =
+        !pollModel.pollContentVisible || pollModel.duration in pollModel.availableDurations
+
     private fun attachmentsReady(): Boolean =
         attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }
 
@@ -378,7 +382,7 @@ class EditorComponentDefault(
         val state = store.state
         val hasContent = (state.statusText.isNotEmpty() || attachmentsModel.attachments.isNotEmpty()) && recipientsReady()
         header.changeSendingAvailability(
-            available = state.statusText.length <= state.statusCharactersLimit && hasContent && quoteReady() && attachmentsReady(),
+            available = state.statusText.length <= state.statusCharactersLimit && hasContent && pollReady() && quoteReady() && attachmentsReady(),
         )
     }
 

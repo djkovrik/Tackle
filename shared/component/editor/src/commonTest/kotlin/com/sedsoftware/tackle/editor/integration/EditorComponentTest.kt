@@ -132,6 +132,20 @@ class EditorComponentTest : EditorTestSession() {
     }
 
     @Test
+    fun unsupportedPollDurationsStillAllowTextPosts() = runTest {
+        val config = Instances.instanceConfig
+        listOf(900L to 1200L, 0L to 0L).forEach { (min, max) ->
+            component.poll.updateInstanceConfig(config.copy(polls = config.polls.copy(minExpiration = min, maxExpiration = max)))
+            assertThat(pollActiveModel.pollButtonAvailable).isFalse()
+            component.onPollButtonClick()
+            assertThat(pollActiveModel.pollContentVisible).isFalse()
+        }
+        component.onTextInput("Hello", 5 to 5)
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.status == "Hello" && it.pollOptions.isEmpty() }) }
+    }
+
+    @Test
     fun `onPollButtonClick should display poll and update buttons`() = runTest {
         // given
         // when
