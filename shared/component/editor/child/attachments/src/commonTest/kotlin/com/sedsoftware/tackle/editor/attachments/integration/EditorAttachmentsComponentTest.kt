@@ -43,6 +43,17 @@ class EditorAttachmentsComponentTest : ComponentTest<EditorAttachmentsComponent>
     }
 
     @Test
+    fun rejectedVideoSelectionLeavesPickerAvailable() = runTest {
+        component.updateInstanceConfig(Instances.config)
+        component.onWrappedFilesSelect(listOf(Instances.videoBig, Instances.videoNormal))
+        assertThat(activeModel.attachmentsContentVisible).isFalse()
+        assertThat(activeModel.attachmentsButtonAvailable).isTrue()
+
+        component.onWrappedFilesSelect(listOf(Instances.imageNormal))
+        assertThat(activeModel.attachments.single().file).isEqualTo(Instances.imageNormal)
+    }
+
+    @Test
     fun `onWrappedFilesSelect should update component model`() = runTest {
         // given
         val files = listOf(

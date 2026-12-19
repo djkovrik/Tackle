@@ -120,7 +120,6 @@ internal class EditorAttachmentsStoreProvider(
 
                         // No attachments + selected multiple non-images
                         currentSelectionSize == 0 && imagesCount == 0 && nonImagesCount > 1 -> {
-                            dispatch(Msg.AttachmentsAtLimit)
                             limit = 1
                         }
 
@@ -129,7 +128,6 @@ internal class EditorAttachmentsStoreProvider(
                             val firstFileType = state().selectedFiles.first().file.type
                             if (it.files.count { file -> file.type != firstFileType } > 0) {
                                 publish(Label.ErrorCaught(TackleException.AttachmentDifferentType))
-                                dispatch(Msg.AttachmentsAtLimit)
                                 return@onIntent
                             }
                         }
@@ -206,9 +204,6 @@ internal class EditorAttachmentsStoreProvider(
                             .updateStatus(msg.id, AttachedFile.Status.LOADED)
                     )
 
-                    is Msg.AttachmentsAtLimit -> copy(
-                        attachmentsAtLimit = true,
-                    )
                 }
             }
         ) {}
@@ -229,6 +224,5 @@ internal class EditorAttachmentsStoreProvider(
         data class FileDeleted(val id: String) : Msg
         data class AttachmentStatusChanged(val id: String, val status: AttachedFile.Status) : Msg
         data class AttachmentLoaded(val id: String, val serverAttachment: MediaAttachment) : Msg
-        data object AttachmentsAtLimit : Msg
     }
 }
