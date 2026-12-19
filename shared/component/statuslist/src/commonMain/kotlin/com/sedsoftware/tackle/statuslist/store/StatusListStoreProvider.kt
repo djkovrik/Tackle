@@ -189,11 +189,12 @@ internal class StatusListStoreProvider(
 
     private fun List<Status>.withMembership(status: Status): List<Status> {
         val collection = timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
-        if (!collection || !belongs(status)) return withUpdatedStatus(status)
+        val updated = withUpdatedStatus(status)
+        if (!collection || !belongs(status)) return updated
         return if (none { it.id == status.id || it.reblog?.id == status.id }) {
-            listOf(status) + this
+            listOf(status) + updated
         } else {
-            withUpdatedStatus(status)
+            updated
         }
     }
 

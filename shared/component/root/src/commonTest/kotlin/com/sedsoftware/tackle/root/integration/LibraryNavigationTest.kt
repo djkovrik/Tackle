@@ -17,6 +17,8 @@ import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.HashTag
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MarkerTimeline
+import com.sedsoftware.tackle.domain.model.QuoteState
+import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.StatusContext
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.UserPreferences
@@ -123,6 +125,26 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
         component.onBack()
         assertThat(home.homeTimeline.items.value.items.single()).isEqualTo(removed)
         verifySuspend(exactly(2)) { api.unbookmarkStatus(post.id) }
+    }
+
+    @Test
+    fun deletingQuotedPostInsideThreadLeavesANonOpenableCardInHome() {
+        val timeline = home.homeTimeline
+        val own = post.copy(id = "43", account = post.account.copy(id = "own"))
+        val quoting = post.copy(quote = StatusQuote(QuoteState.ACCEPTED, own))
+        timeline.updateStatus(quoting)
+        everySuspend { api.getStatus(own.id) } returns own
+        everySuspend { api.getStatusContext(own.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { api.deleteStatus(own.id, true) } returns Unit
+
+        timeline.items[quoting].onStatusClick(quoted = true)
+        val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        thread.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        thread.onBack()
+        val remaining = timeline.items.value.items.single()
+        assertThat(remaining.quote).isEqualTo(StatusQuote(QuoteState.DELETED))
+        timeline.items[remaining].onStatusClick(quoted = true)
+        assertThat(home.homeTimeline).isEqualTo(timeline)
     }
 
     @Test
