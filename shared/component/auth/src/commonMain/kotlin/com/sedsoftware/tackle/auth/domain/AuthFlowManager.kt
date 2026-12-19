@@ -171,6 +171,9 @@ internal class AuthFlowManager(
         if (it is CancellationException) throw it
     }
 
+    // A fresh OAuth flow clears ownId. Only successful verification restores it, even across restarts.
+    fun hasVerifiedAccount(): Boolean = settings.ownId.isNotBlank()
+
     fun clearCredentials() {
         settings.token = ""
         settings.clientId = ""

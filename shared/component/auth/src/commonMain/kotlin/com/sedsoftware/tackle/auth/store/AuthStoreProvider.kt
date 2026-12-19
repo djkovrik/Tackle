@@ -58,7 +58,8 @@ internal class AuthStoreProvider(
                                 }
                             },
                             onError = { throwable: Throwable ->
-                                if (throwable is RemoteServerException && throwable.code == HTTP_FORBIDDEN && state().registrationStarted) {
+                                val forbidden = throwable is RemoteServerException && throwable.code == HTTP_FORBIDDEN
+                                if (forbidden && (state().registrationStarted || !manager.hasVerifiedAccount())) {
                                     manager.clearCredentials()
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.UNAUTHORIZED))
                                 } else if (throwable is MissedRegistrationData || throwable.isUnauthorized) {

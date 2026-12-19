@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.auth.domain.AuthFlowManager
 import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.auth.model.InstanceInfoState
 import com.sedsoftware.tackle.auth.stubs.AuthComponentSettingsStub
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.utils.test.StoreTest
 import dev.mokkery.answering.calls
@@ -179,6 +180,21 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         verifySuspend(exactly(1)) { database.cacheInstanceInfo(instance) }
         assertThat(store.state.credentialsState).isEqualTo(CredentialsState.AUTHORIZED)
         assertThat(labels).contains(AuthStore.Label.NavigateToMainScreen)
+    }
+
+    @Test
+    fun `temporary verification failure keeps the verified identity and retries with the saved token`() = runTest {
+        asAuthorized()
+        settings.ownId = Constants.OWN_USER_ID
+        everySuspend { api.verifyCredentials() } throws TackleException.RemoteServerException(null, 503, null)
+        store.init()
+        assertThat(store.state.credentialsState).isEqualTo(CredentialsState.EXISTING_USER_CHECK_FAILED)
+        assertThat(settings.token).isEqualTo(Constants.TOKEN)
+        assertThat(settings.ownId).isEqualTo(Constants.OWN_USER_ID)
+
+        everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails
+        store.accept(AuthStore.Intent.OnRetryButtonClicked)
+        assertThat(labels.last()).isEqualTo(AuthStore.Label.NavigateToMainScreen)
     }
 
     @Test

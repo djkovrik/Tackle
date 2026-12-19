@@ -401,6 +401,43 @@ class AuthComponentTest : ComponentTest<AuthComponent>() {
     }
 
     @Test
+    fun `restart after interrupted registration returns to sign-in on forbidden verification`() {
+        everySuspend { api.getServerInfo(any()) } returns openServer.copy(registrationOAuth = true)
+        everySuspend { api.verifyCredentials() } throws IllegalStateException("Offline")
+        component.onTextInput("mastodon.social")
+        component.onRegisterClick()
+        assertThat(activeModel.credentialsState).isEqualTo(CredentialsState.EXISTING_USER_CHECK_FAILED)
+        assertThat(settings.token).isEqualTo(Responses.TOKEN)
+
+        everySuspend { api.verifyCredentials() } throws TackleException.RemoteServerException("Pending", 403, "Pending")
+        val restored = createComponent()
+        assertThat(restored.model.value.credentialsState).isEqualTo(CredentialsState.UNAUTHORIZED)
+        assertThat(settings.token).isEqualTo("")
+        assertThat(settings.clientId).isEqualTo("")
+
+        everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails
+        restored.onTextInput("mastodon.social")
+        restored.onAuthenticateClick()
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.Auth.AuthFlowCompleted)
+    }
+
+    @Test
+    fun `forbidden verification of a previously verified account preserves the session for retry`() {
+        asAuthorized()
+        settings.ownId = Constants.OWN_USER_ID
+        everySuspend { api.verifyCredentials() } throws TackleException.RemoteServerException(null, 403, null)
+        val restored = createComponent()
+        assertThat(restored.model.value.credentialsState).isEqualTo(CredentialsState.EXISTING_USER_CHECK_FAILED)
+        assertThat(settings.token).isEqualTo(Constants.TOKEN)
+        assertThat(settings.ownId).isEqualTo(Constants.OWN_USER_ID)
+
+        everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails
+        restored.onRetryButtonClick()
+        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.Auth.AuthFlowCompleted)
+        verifySuspend(exactly(0)) { api.startAuthFlow(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `restart with a valid token should deliver navigation even for immediate verification`() {
         asAuthorized()
         componentOutput.clear()
