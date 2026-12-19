@@ -206,6 +206,29 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun pushTapPreservesCollectionDraftAndRechecksInstallationOnReturn() {
+        val url = "https://example.org/@me/collections/7"
+        val card = AccountCollection("7", settings.ownId, "Trail guides", url = url)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instance(config = Instance.Config(mastodonApiVersion = 10)))
+        everySuspend { api.search(any()) } returns Search(emptyList(), emptyList(), emptyList(), listOf(card))
+        everySuspend { collections.getCollection(card.id) } returns card
+        search.onQueryChanged(url)
+        search.onSubmit()
+        search.onCollectionClicked(card.id)
+        val screen = active as RootComponent.Child.Collections
+        val draft = CollectionDraft("New title")
+        screen.component.onEdit(draft)
+        var current = true
+        component.openPushNotifications { current }
+        assertThat(active).isEqualTo(screen)
+        assertThat(screen.component.model.value.draft).isEqualTo(draft)
+        current = false
+        component.onBack()
+        component.onBack()
+        assertThat(main.childStack.active.instance).hasClass(MainComponent.Child.ExploreTab::class)
+    }
+
+    @Test
     fun editingAndDeletingACollectionUpdatesTheOriginalSearch() {
         val url = "https://example.org/@me/collections/7"
         val card = AccountCollection("7", settings.ownId, "Trail guides", url = url)
