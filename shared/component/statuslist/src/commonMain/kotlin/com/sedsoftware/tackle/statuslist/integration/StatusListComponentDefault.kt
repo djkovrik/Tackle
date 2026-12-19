@@ -169,11 +169,7 @@ class StatusListComponentDefault(
     }
 
     internal fun onStatusComponentOutput(statusOutput: ComponentOutput) {
-        val shared = timeline is Timeline.Account || timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
-        if (statusOutput is ComponentOutput.SingleStatus.Deleted && !shared) {
-            removeStatus(statusOutput.statusId)
-        } else {
-            output(statusOutput)
-        }
+        if (statusOutput is ComponentOutput.SingleStatus.Deleted) removeStatus(statusOutput.statusId)
+        output(statusOutput)
     }
 }

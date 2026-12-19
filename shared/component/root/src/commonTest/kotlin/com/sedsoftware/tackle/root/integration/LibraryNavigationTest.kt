@@ -8,11 +8,13 @@ import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.HashTag
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.StatusContext
@@ -44,6 +46,7 @@ import kotlin.test.Test
 @OptIn(ExperimentalDecomposeApi::class)
 class LibraryNavigationTest : ComponentTest<RootComponent>() {
     private val api = mock<AuthorizedApi>()
+    private val discovery = mock<DiscoveryApi>()
     private val server = mock<UnauthorizedApi>()
     private val database = mock<TackleDatabase>()
     private val tools = mock<TacklePlatformTools>()
@@ -123,6 +126,27 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun deletingFromHashtagAlsoRemovesTheOriginalAndBoostFromHome() {
+        val timeline = home.homeTimeline
+        val own = post.copy(account = post.account.copy(id = "own"))
+        val boost = post.copy(id = "43", reblog = own)
+        timeline.updateStatus(own)
+        timeline.showCreatedStatus(boost)
+        everySuspend { discovery.getTag("music") } returns
+            HashTag("music", "https://example.org/tags/music", emptyList(), false, true, true, false)
+        everySuspend { api.getHashTagTimeline("music", null, null, null, null, null, null, any()) } returns StatusPage(listOf(own), null)
+        everySuspend { api.deleteStatus(own.id, true) } returns Unit
+
+        timeline.items[own].onHashTagClick("music")
+        val tag = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        tag.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        assertThat(tag.items.value.items.isEmpty()).isEqualTo(true)
+        tag.onBack()
+        assertThat(home.homeTimeline.items.value.items.isEmpty()).isEqualTo(true)
+        verifySuspend(exactly(1)) { api.deleteStatus(own.id, true) }
+    }
+
+    @Test
     fun deletingOwnBookmarkedPostRemovesItFromHomeAndSavedRows() {
         val origin = home
         val ownPost = post.copy(account = post.account.copy(id = "own"))
@@ -167,7 +191,7 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
         storeFactory = DefaultStoreFactory(),
         unauthorizedApi = server,
         authorizedApi = api,
-        discoveryApi = mock(),
+        discoveryApi = discovery,
         collectionsApi = mock(),
         oauthApi = mock(),
         database = database,
