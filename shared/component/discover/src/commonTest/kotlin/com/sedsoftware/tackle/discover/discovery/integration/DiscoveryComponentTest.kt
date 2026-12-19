@@ -91,6 +91,17 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
     }
 
     @Test
+    fun openingABoostUsesTheOriginalThreadWhileTheRowIsVisible() = runTest {
+        val boost = post.copy(id = "boost", reblog = post)
+        everySuspend { api.getTrendingStatuses(0, 20) } returns listOf(boost)
+        component.onSection(Section.Posts)
+        component.onStatusClick(boost.id)
+        component.removeStatus(post.id)
+        component.onStatusClick(boost.id)
+        assertThat(componentOutput.single()).isEqualTo(SingleStatus.ThreadRequested(post.id))
+    }
+
+    @Test
     fun publicFiltersAreAppliedBeforeOpeningTrendingPosts() = runTest {
         val filter = Filter("f", "blocked", listOf(FilterContext.PUBLIC), null, FilterAction.HIDE, emptyList(), emptyList())
         val hidden = post.copy(id = "hidden", filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
