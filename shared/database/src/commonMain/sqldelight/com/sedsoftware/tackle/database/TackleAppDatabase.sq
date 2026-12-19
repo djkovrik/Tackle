@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS ServerEmojiEntity (
     category TEXT NOT NULL
 );
 
+deleteEmojisForDomain:
+DELETE FROM ServerEmojiEntity WHERE domain = :domain;
+
 insertEmoji:
 INSERT OR REPLACE INTO ServerEmojiEntity(key, domain, shortcode, url, staticUrl, visibleInPicker, category)
 VALUES (:key, :domain, :shortcode, :url, :staticUrl, :visibleInPicker, :category);
