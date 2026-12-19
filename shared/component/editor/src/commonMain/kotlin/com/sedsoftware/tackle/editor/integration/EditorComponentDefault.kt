@@ -107,6 +107,7 @@ class EditorComponentDefault(
             tools = EditorHeaderComponentTools(tools),
             replyVisibility = replyVisibility ?: quoteTarget?.visibility?.takeIf { it == StatusVisibility.PRIVATE },
             allowDirect = quoteTarget == null,
+            onVisibilityChanged = ::updateSendingAvailability,
             preferences = preferences,
             dispatchers = dispatchers,
             output = ::onChildOutput,
@@ -368,7 +369,7 @@ class EditorComponentDefault(
     }
 
     private fun recipientsReady(): Boolean =
-        replyVisibility != StatusVisibility.DIRECT || store.state.statusText.hasRecipient()
+        headerModel.statusVisibility != StatusVisibility.DIRECT || store.state.statusText.hasRecipient()
 
     private fun attachmentsReady(): Boolean =
         attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }

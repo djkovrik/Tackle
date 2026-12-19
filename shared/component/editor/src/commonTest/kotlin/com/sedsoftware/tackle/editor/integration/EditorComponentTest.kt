@@ -739,6 +739,26 @@ class DirectEditorTest : EditorTestSession() {
     }
 
     @Test
+    fun changingVisibilityRechecksRecipientsInOrdinaryEditor() = runTest {
+        component.onTextInput("Hi", 2 to 2)
+        assertThat(component.header.model.value.sendButtonAvailable).isTrue()
+        component.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        assertThat(component.header.model.value.sendButtonAvailable).isFalse()
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+
+        component.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
+        assertThat(component.header.model.value.sendButtonAvailable).isTrue()
+        component.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        component.onTextInput("Hi @alex", 8 to 8)
+        assertThat(component.header.model.value.sendButtonAvailable).isTrue()
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching { it.visibility == StatusVisibility.DIRECT && it.status == "Hi @alex" })
+        }
+    }
+
+    @Test
     fun selectingDirectInOrdinaryEditorNeverTruncatesRemoteHandle() = runTest {
         component.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
         val prefix = "x".repeat(Instances.instanceConfig.statuses.maxCharacters - 6) + " "
