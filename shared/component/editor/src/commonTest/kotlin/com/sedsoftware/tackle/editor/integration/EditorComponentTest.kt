@@ -243,13 +243,37 @@ class EditorComponentTest : EditorTestSession() {
     }
 
     @Test
-    fun `onScheduleDateSelect should update scheduled date`() = runTest {
-        // given
-        val newDate = 54321L
-        // when
-        component.onScheduleDateSelect(newDate)
-        // then
-        assertThat(editorActiveModel.scheduledDate).isEqualTo(newDate)
+    fun cancelledTimePickerKeepsImmediatePublication() = runTest {
+        component.onTextInput("Draft", 5 to 5)
+        selectDateAndCancelTime(4_102_444_800_000L)
+        assertThat(editorActiveModel.scheduledDateLabel).isEmpty()
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+    }
+
+    @Test
+    fun cancelledTimePickerPreservesPreviousSchedule() = runTest {
+        val original = 4_102_444_800_000L
+        component.onTextInput("Draft", 5 to 5)
+        component.onScheduleDateSelect(original)
+        component.onScheduleTimeSelect(12, 15, true)
+        selectDateAndCancelTime(original + 86_400_000L)
+        assertThat(editorActiveModel.scheduledDate).isEqualTo(original)
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatusScheduled(matching {
+                it.scheduledAtDate == original && it.scheduledAtHour == 12 && it.scheduledAtMinute == 15
+            })
+        }
+    }
+
+    private fun selectDateAndCancelTime(date: Long) {
+        component.onScheduleDatePickerRequest(true)
+        component.onScheduleDateSelect(date)
+        component.onScheduleDatePickerRequest(false)
+        component.onScheduleTimePickerRequest(true)
+        component.onScheduleTimePickerRequest(false)
     }
 
     @Test

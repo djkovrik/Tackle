@@ -132,28 +132,6 @@ internal fun EditorContent(
 
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val datePickerState: DatePickerState = rememberDatePickerState(
-        initialDisplayMode = DisplayMode.Picker,
-        initialSelectedDateMillis = editorModel.scheduledDate.takeIf { it > 0L },
-        selectableDates = object : SelectableDates {
-            override fun isSelectableYear(year: Int): Boolean {
-                val todayYear = todayDateTime.year
-                val max = todayYear + 3
-                return year in todayYear..max
-            }
-
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                return utcTimeMillis >= thresholdMillis
-            }
-        }
-    )
-
-    val timePickerState: TimePickerState = rememberTimePickerState(
-        initialHour = editorModel.scheduledHour,
-        initialMinute = editorModel.scheduledMinute,
-        is24Hour = editorModel.scheduledIn24hrFormat,
-    )
-
     val annotatedText: AnnotatedString = buildAnnotatedString {
         var lastIndex = 0
 
@@ -455,6 +433,22 @@ internal fun EditorContent(
 
     // Date picker dialog
     if (editorModel.datePickerVisible) {
+        val datePickerState: DatePickerState = rememberDatePickerState(
+            initialDisplayMode = DisplayMode.Picker,
+            initialSelectedDateMillis = editorModel.scheduledDate.takeIf { it > 0L },
+            selectableDates = object : SelectableDates {
+                override fun isSelectableYear(year: Int): Boolean {
+                    val todayYear = todayDateTime.year
+                    val max = todayYear + 3
+                    return year in todayYear..max
+                }
+
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return utcTimeMillis >= thresholdMillis
+                }
+            }
+        )
+
         ScheduleDatePickerDialog(
             datePickerState = datePickerState,
             onDismissRequest = {
@@ -470,6 +464,12 @@ internal fun EditorContent(
 
     // Time picker dialog
     if (editorModel.timePickerVisible) {
+        val timePickerState: TimePickerState = rememberTimePickerState(
+            initialHour = editorModel.scheduledHour.coerceAtLeast(0),
+            initialMinute = editorModel.scheduledMinute.coerceAtLeast(0),
+            is24Hour = editorModel.scheduledIn24hrFormat,
+        )
+
         ScheduleTimePickerDialog(
             timePickerState = timePickerState,
             onDismissRequest = {

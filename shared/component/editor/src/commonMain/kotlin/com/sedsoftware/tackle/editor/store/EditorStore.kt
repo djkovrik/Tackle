@@ -39,6 +39,7 @@ interface EditorStore : Store<Intent, State, Label> {
         val currentSuggestionRequest: EditorInputHintRequest = EditorInputHintRequest.None,
         val datePickerVisible: Boolean = false,
         val scheduledDate: Long = -1L,
+        val pendingDate: Long? = null,
         val timePickerVisible: Boolean = false,
         val scheduledHour: Int = -1,
         val scheduledMinute: Int = -1,
