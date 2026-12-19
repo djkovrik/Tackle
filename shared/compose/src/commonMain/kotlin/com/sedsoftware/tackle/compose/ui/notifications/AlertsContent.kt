@@ -201,7 +201,7 @@ private fun AlertsToolbar(component: AlertsComponent, model: Model, hasRows: Boo
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             TypeSelector(component, model)
             if (model.type == null && hasRows) {
-                TextButton(component::onMarkRead, Modifier.testTag("alerts-mark-read"), enabled = !model.loading) {
+                TextButton(component::onMarkRead, Modifier.testTag("alerts-mark-read"), enabled = model.canMarkRead) {
                     Text(stringResource(Res.string.alerts_mark))
                 }
             }
