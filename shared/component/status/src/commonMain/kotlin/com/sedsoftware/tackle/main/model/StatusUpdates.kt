@@ -36,6 +36,20 @@ fun List<Status>.withUpdatedStatus(updated: Status): List<Status> =
 
 // A saved collection may omit matches present in the original timeline for the same revision.
 private fun Status.withExistingFilters(previous: Status): Status {
+    val lastEdit = previous.editedAt
+    val incomingEdit = editedAt
+    // An action may originate in a retained copy which predates an edit on another screen.
+    if (lastEdit != null && (incomingEdit == null || incomingEdit < lastEdit)) {
+        return previous.copy(
+            favourited = favourited,
+            favouritesCount = favouritesCount,
+            bookmarked = bookmarked,
+            reblogged = reblogged,
+            reblogsCount = reblogsCount,
+            pinned = pinned,
+            muted = muted,
+        )
+    }
     val currentQuote = quote
     val quoted = currentQuote?.quotedStatus
     val oldQuote = previous.quote?.quotedStatus

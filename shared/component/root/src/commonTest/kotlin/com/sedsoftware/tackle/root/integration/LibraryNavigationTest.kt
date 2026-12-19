@@ -204,6 +204,26 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun boostingInThreadUpdatesRetainedHomeOnlyAfterSuccess() {
+        val timeline = home.homeTimeline
+        val boosted = post.copy(reblogged = true, reblogsCount = 8)
+        val wrapper = post.copy(id = "43", reblog = boosted)
+        everySuspend { api.getStatus(post.id) } returns post
+        everySuspend { api.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { api.boostStatus(post.id) } throws IllegalStateException("offline")
+        timeline.items[post].onStatusClick()
+        val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        thread.items[post].onStatusAction(StatusAction.REBLOG)
+        assertThat(timeline.items.value.items.single()).isEqualTo(post)
+
+        everySuspend { api.boostStatus(post.id) } returns wrapper
+        thread.items[post].onStatusAction(StatusAction.REBLOG)
+        thread.onBack()
+        assertThat(home.homeTimeline.items.value.items.single()).isEqualTo(boosted)
+        verifySuspend(exactly(2)) { api.boostStatus(post.id) }
+    }
+
+    @Test
     fun togglingBookmarkInThreadUpdatesBothRetainedTimelines() {
         val origin = home
         val removed = post.copy(bookmarked = false)

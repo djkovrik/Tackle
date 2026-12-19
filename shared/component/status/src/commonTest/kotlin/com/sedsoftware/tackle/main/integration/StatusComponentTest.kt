@@ -368,6 +368,19 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun boostFromOlderCardDoesNotReplaceAnEditedPostOrItsFilters() {
+        val filter = Filter("1", "Music", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
+        val latest = testStatus.copy(
+            content = "updated",
+            filtered = listOf(FilterResult(filter, emptyList(), emptyList())),
+            quote = StatusQuote(QuoteState.ACCEPTED, quotedStatusId = "42"),
+        )
+        val old = testStatus.copy(editedAt = null, reblogged = true, reblogsCount = 7)
+        val updated = listOf(latest).withUpdatedStatus(old)
+        assertThat(updated.single()).isEqualTo(latest.copy(reblogged = true, reblogsCount = 7))
+    }
+
+    @Test
     fun savedUpdatesKeepTimelineFiltersOnOriginalAndBoostUntilAnEdit() {
         val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
         val original = testStatus.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
