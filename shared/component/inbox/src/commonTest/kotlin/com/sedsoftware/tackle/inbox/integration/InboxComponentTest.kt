@@ -10,15 +10,20 @@ import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.ConversationsApi
 import com.sedsoftware.tackle.domain.model.Conversation
 import com.sedsoftware.tackle.domain.model.ConversationPage
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.FilterResult
+import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.inbox.InboxComponent
 import com.sedsoftware.tackle.inbox.integration.InboxFixtures.status
 import com.sedsoftware.tackle.utils.test.ComponentTest
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -70,6 +75,46 @@ class InboxComponentTest : ComponentTest<InboxComponent>() {
         assertThat(composing).isTrue()
         component.onBackClick()
         assertThat(back).isTrue()
+    }
+
+    @Test
+    fun readAndRefreshKeepPreviewFiltersOnlyForTheSameMessageRevision() = runTest {
+        val rule = Filter("filter", "Topics", emptyList(), null, FilterAction.WARN, emptyList(), emptyList())
+        val matches = listOf(FilterResult(rule, emptyList(), emptyList()))
+        val filtered = row.copy(lastStatus = status.copy(filtered = matches))
+        everySuspend { api.conversations(null) } returns ConversationPage(listOf(filtered), null)
+        everySuspend { api.readConversation(row.id) } returns row.copy(unread = false)
+        component.refresh()
+        component.onReadClick(row.id)
+        assertThat(component.model.value.conversations.single()).isEqualTo(filtered.copy(unread = false))
+        component.updateStatus(status.copy(bookmarked = true))
+        assertThat(component.model.value.conversations.single().lastStatus?.filtered).isEqualTo(matches)
+        everySuspend { api.conversations(null) } returns ConversationPage(listOf(row), null)
+        component.refresh()
+        assertThat(component.model.value.conversations.single()).isEqualTo(filtered)
+        val edited = status.copy(content = "Edited", contentAsPlainText = "Edited")
+        component.updateStatus(edited)
+        assertThat(component.model.value.conversations.single().lastStatus).isEqualTo(edited)
+
+        component.updateStatus(status.copy(filtered = matches))
+        everySuspend { api.readConversation(row.id) } returns row.copy(unread = false, lastStatus = status.copy(id = "next"))
+        component.onReadClick(row.id)
+        assertThat(component.model.value.conversations.single().lastStatus).isEqualTo(status.copy(id = "next"))
+    }
+
+    @Test
+    fun delayedReceiptKeepsBothItsFilterAndTheConcurrentBookmarkChange() = runTest {
+        val rule = Filter("filter", "Topics", emptyList(), null, FilterAction.WARN, emptyList(), emptyList())
+        val matches = listOf(FilterResult(rule, emptyList(), emptyList()))
+        val receipt = CompletableDeferred<Conversation>()
+        everySuspend { api.conversations(null) } returns ConversationPage(listOf(row), null)
+        everySuspend { api.readConversation(row.id) } calls { receipt.await() }
+        component.refresh()
+        component.onReadClick(row.id)
+        component.updateStatus(status.copy(bookmarked = true))
+        receipt.complete(row.copy(unread = false, lastStatus = status.copy(filtered = matches)))
+        val expected = row.copy(unread = false, lastStatus = status.copy(bookmarked = true, filtered = matches))
+        assertThat(component.model.value.conversations.single()).isEqualTo(expected)
     }
 
     @Test
