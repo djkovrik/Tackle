@@ -13,7 +13,7 @@ internal val stateToModel: (State) -> Model = {
         durationPickerVisible = it.durationPickerVisible,
         insertionAvailable = it.insertionAvailable,
         deletionAvailable = it.deletionAvailable,
-        pollButtonAvailable = it.pollAvailable,
+        pollButtonAvailable = it.pollVisible || (it.pollAvailable && it.availableDurations.isNotEmpty()),
         pollContentVisible = it.pollVisible,
     )
 }

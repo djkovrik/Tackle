@@ -21,6 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.extension.alsoIf
 import com.sedsoftware.tackle.compose.extension.clickableOnce
@@ -75,6 +79,10 @@ internal fun TackleStatusButton(
         modifier = modifier
             .height(height = BUTTON_SIZE.dp)
             .clip(shape = MaterialTheme.shapes.extraLarge)
+            .semantics {
+                role = Role.Button
+                if (!enabled) disabled()
+            }
             .alsoIf(condition = enabled, other = Modifier.clickableOnce(onClick = onClick))
             .alpha(alpha = animatedAlphaEnabled)
             .background(

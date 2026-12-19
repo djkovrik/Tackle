@@ -34,6 +34,8 @@ class EditorHeaderComponentDefault(
     replyVisibility: StatusVisibility? = null,
     private val allowDirect: Boolean = true,
     preferences: UserPreferences = UserPreferences(),
+    private val onVisibilityChanged: () -> Unit = {},
+    private val canEdit: () -> Boolean = { true },
 ) : EditorHeaderComponent, ComponentContext by componentContext {
 
     private val store: EditorHeaderStore =
@@ -67,20 +69,21 @@ class EditorHeaderComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onLocalePickerRequest(show: Boolean) {
-        store.accept(EditorHeaderStore.Intent.OnLocalePickerRequested(show))
+        if (canEdit()) store.accept(EditorHeaderStore.Intent.OnLocalePickerRequested(show))
     }
 
     override fun onLocaleSelect(language: AppLocale) {
-        store.accept(EditorHeaderStore.Intent.OnLocaleSelected(language))
+        if (canEdit()) store.accept(EditorHeaderStore.Intent.OnLocaleSelected(language))
     }
 
     override fun onStatusVisibilityPickerRequest(show: Boolean) {
-        store.accept(EditorHeaderStore.Intent.OnVisibilityPickerRequested(show))
+        if (canEdit()) store.accept(EditorHeaderStore.Intent.OnVisibilityPickerRequested(show))
     }
 
     override fun onStatusVisibilitySelect(visibility: StatusVisibility) {
-        if (!allowDirect && visibility >= StatusVisibility.DIRECT) return
+        if (!canEdit() || (!allowDirect && visibility >= StatusVisibility.DIRECT)) return
         store.accept(EditorHeaderStore.Intent.OnVisibilityPickerSelected(visibility))
+        onVisibilityChanged()
     }
 
     override fun changeSendingAvailability(available: Boolean) {

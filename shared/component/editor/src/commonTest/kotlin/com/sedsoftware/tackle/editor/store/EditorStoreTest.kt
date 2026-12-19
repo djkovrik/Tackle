@@ -423,7 +423,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     }
 
     @Test
-    fun `OnDateScheduled should update scheduled date`() = runTest {
+    fun `OnDateScheduled should stage a date until time confirmation`() = runTest {
         // given
         val newDate = 1234567L
         // when
@@ -431,7 +431,8 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
         store.accept(EditorStore.Intent.OnDateScheduled(newDate))
         // then
-        assertThat(store.state.scheduledDate).isEqualTo(newDate)
+        assertThat(store.state.pendingDate).isEqualTo(newDate)
+        assertThat(store.state.scheduledDate).isEqualTo(-1L)
     }
 
     @Test
@@ -474,8 +475,8 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         // when
         store.init()
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
         store.accept(EditorStore.Intent.OnDateScheduled(newDate))
+        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
         // then
         assertThat(store.state.scheduledHour).isEqualTo(hour)
         assertThat(store.state.scheduledMinute).isEqualTo(minute)
@@ -518,8 +519,8 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         // when
         store.init()
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
         store.accept(EditorStore.Intent.OnDateScheduled(newDate))
+        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
         store.accept(EditorStore.Intent.SendStatus(bundle))
         // then
         assertThat(labels.count { it is EditorStore.Label.ScheduledStatusSent }).isEqualTo(1)

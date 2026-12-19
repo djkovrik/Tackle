@@ -55,6 +55,10 @@ import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_time_now
 import tackle.shared.compose.generated.resources.history_link
 import tackle.shared.compose.generated.resources.history_title
+import tackle.shared.compose.generated.resources.status_action_boost
+import tackle.shared.compose.generated.resources.status_action_reply
+import tackle.shared.compose.generated.resources.status_action_share
+import tackle.shared.compose.generated.resources.status_action_undo_boost
 import tackle.shared.compose.generated.resources.status_add_favourite
 import tackle.shared.compose.generated.resources.status_bookmarked
 import tackle.shared.compose.generated.resources.status_boosted
@@ -91,7 +95,9 @@ internal fun StatusContentWrapper(
     onMenuActionClick: (StatusContextAction) -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
-    val simplifiedDate: Pair<Int, StringResource> = remember { model.status.createdAtShort.getSimplifiedDate() }
+    val simplifiedDate: Pair<Int, StringResource> = remember(model.status.createdAtShort) {
+        model.status.createdAtShort.getSimplifiedDate()
+    }
     val expanded = model.expandPost(LocalReadingPreferences.current)
 
     Column(
@@ -400,15 +406,21 @@ internal fun StatusContentWrapper(
                 .padding(top = 16.dp)
                 .fillMaxWidth()
         ) {
+            val replyAction = stringResource(Res.string.status_action_reply)
             TackleStatusButton(
                 iconRes = Res.drawable.status_reply,
+                modifier = Modifier.semantics { contentDescription = replyAction },
                 counter = model.status.repliesCount,
                 normalColor = contentColor,
                 onClick = onReplyClick,
             )
 
+            val boostAction = stringResource(
+                if (model.status.reblogged) Res.string.status_action_undo_boost else Res.string.status_action_boost
+            )
             TackleStatusButton(
                 iconRes = Res.drawable.status_reblog,
+                modifier = Modifier.semantics { contentDescription = boostAction },
                 counter = model.status.reblogsCount,
                 enabled = model.reblogAvailable,
                 toggled = model.status.reblogged,
@@ -428,8 +440,10 @@ internal fun StatusContentWrapper(
                 onClick = onFavouriteClick,
             )
 
+            val shareAction = stringResource(Res.string.status_action_share)
             TackleStatusButton(
                 iconRes = Res.drawable.status_share,
+                modifier = Modifier.semantics { contentDescription = shareAction },
                 showCounter = false,
                 normalColor = contentColor,
                 onClick = onShareClick,

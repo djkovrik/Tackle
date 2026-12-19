@@ -31,6 +31,10 @@ import com.sedsoftware.tackle.editor.attachments.model.AttachedFile.Status.PENDI
 import com.sedsoftware.tackle.utils.extension.isAudio
 import com.sedsoftware.tackle.utils.extension.isImage
 import com.sedsoftware.tackle.utils.extension.isVideo
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -42,14 +46,22 @@ import tackle.shared.compose.generated.resources.editor_file_video
 
 @Composable
 internal fun AttachedFileImageThumbnail(
-    imageData: ByteArray,
+    file: PlatformFileWrapper,
     modifier: Modifier = Modifier,
 ) {
-    var imageBitmap: ImageBitmap? by remember { mutableStateOf(null) }
+    var imageBitmap: ImageBitmap? by remember(file) { mutableStateOf(null) }
 
-    LaunchedEffect(imageData) {
-        if (imageData.isNotEmpty()) {
-            imageBitmap = imageData.toImageBitmap()
+    LaunchedEffect(file) {
+        imageBitmap = try {
+            withContext(Dispatchers.IO) {
+                val bytes = file.readBytes()
+                if (bytes.isEmpty()) null else bytes.toImageBitmap()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Local files can disappear or fail to decode independently of upload.
+            null
         }
     }
 

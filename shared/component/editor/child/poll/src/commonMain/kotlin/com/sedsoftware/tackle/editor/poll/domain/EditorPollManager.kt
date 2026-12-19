@@ -10,7 +10,7 @@ internal class EditorPollManager {
         val maxExpiration: Long = config.polls.maxExpiration
 
         return PollDuration.entries
-            .filter { it.seconds in minExpiration..maxExpiration }
+            .filter { it != PollDuration.NOT_SELECTED && it.seconds in minExpiration..maxExpiration }
             .sortedBy { it.seconds }
     }
 }

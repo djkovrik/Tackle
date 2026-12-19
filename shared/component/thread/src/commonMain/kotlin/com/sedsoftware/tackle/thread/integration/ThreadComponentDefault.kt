@@ -21,6 +21,7 @@ import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.integration.StatusComponentDefault
 import com.sedsoftware.tackle.main.model.withUpdatedStatus
+import com.sedsoftware.tackle.main.model.withoutDeletedStatuses
 import com.sedsoftware.tackle.thread.ThreadComponent
 import com.sedsoftware.tackle.thread.ThreadComponent.Model
 import com.sedsoftware.tackle.thread.ThreadGateway
@@ -51,6 +52,7 @@ class ThreadComponentDefault(
     private val scope = CoroutineScope(dispatchers.main)
     private var loadJob: Job? = null
     private val navigation = ItemsNavigation<Status>()
+    private val deletedDuringLoad = mutableSetOf<String>()
     private val editsDuringLoad = mutableMapOf<String, Status>()
     private val state = MutableValue(Model(statusId, loading = true))
     override val model: Value<Model> = state
@@ -75,6 +77,7 @@ class ThreadComponentDefault(
 
     override fun refreshAfterSafetyChange() {
         loadJob?.cancel()
+        deletedDuringLoad.clear()
         editsDuringLoad.clear()
         navigation.setItems { emptyList() }
         load()
@@ -85,6 +88,8 @@ class ThreadComponentDefault(
         loadJob = scope.launch {
             val result = withContext(dispatchers.io) { manager.load(statusId) }
             ensureActive()
+            val deleted = deletedDuringLoad.toSet()
+            deletedDuringLoad.clear()
             val edits = editsDuringLoad.values.toList()
             editsDuringLoad.clear()
             val rows = result.getOrElse { error ->
@@ -95,7 +100,8 @@ class ThreadComponentDefault(
                 if (remote?.action == TackleException.Action.LOGOUT) output(ComponentOutput.Common.ErrorCaught(error))
                 return@launch
             }
-            showRows(edits.fold(rows) { current, edit -> current.withUpdatedStatus(edit) })
+            val updated = edits.fold(rows) { current, edit -> current.withUpdatedStatus(edit) }
+            showRows(updated.withoutDeletedStatuses(deleted))
         }
     }
 
@@ -140,9 +146,13 @@ class ThreadComponentDefault(
     }
 
     override fun removeStatus(statusId: String) {
+        if (state.value.loading) {
+            deletedDuringLoad.add(statusId)
+            return
+        }
         val rows = items.value.items
-        val remaining = rows.filterNot { it.id == statusId || it.reblog?.id == statusId }
-        if (remaining.size == rows.size) return
+        val remaining = rows.withoutDeletedStatuses(setOf(statusId))
+        if (remaining == rows) return
         showRows(remaining)
     }
 

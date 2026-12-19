@@ -164,6 +164,22 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
     }
 
     @Test
+    fun delayedAppendCannotRestoreADeletedPostOrItsBoost() = runTest {
+        store.init()
+        val original = items.first()
+        val boost = original.copy(id = "boost", reblog = original)
+        val delayed = CompletableDeferred<StatusPage>()
+        pending = delayed
+        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+        store.accept(StatusListStore.Intent.StatusUpdated(original.copy(content = "edited")))
+        store.accept(StatusListStore.Intent.StatusDeleted(original.id))
+        delayed.complete(StatusPage(listOf(original, boost), "older"))
+        assertThat(store.state.items).isEqualTo(items.drop(1))
+        assertThat(store.state.nextMaxId).isEqualTo("older")
+        assertThat(store.state.deletedDuringLoad.isEmpty()).isTrue()
+    }
+
+    @Test
     fun delayedAppendAppliesEditToNewlyLoadedBoost() = runTest {
         store.init()
         val original = items.first()

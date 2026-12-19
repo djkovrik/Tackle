@@ -109,6 +109,26 @@ private fun PreviewStatusImageWithoutPreview() = StatusMediaPreview(
 
 @Preview
 @Composable
+private fun PreviewStatusImageGallery() = StatusMediaPreview(
+    attachment(MediaAttachmentType.IMAGE, "landscape.webp"),
+    attachment(MediaAttachmentType.IMAGE, "lake.webp").copy(id = "lake"),
+    attachment(MediaAttachmentType.IMAGE, "forest.webp").copy(id = "forest"),
+)
+
+@Preview
+@Composable
+private fun PreviewImageDownloading() = MediaPreview {
+    ImageViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.IMAGE, "landscape.webp"), progress = 0.62f))
+}
+
+@Preview
+@Composable
+private fun PreviewImageDownloaded() = MediaPreview {
+    ImageViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.IMAGE, "landscape.webp"), progress = 1f))
+}
+
+@Preview
+@Composable
 private fun PreviewImageDownloadUnknownSize() = MediaPreview {
     ImageViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.IMAGE, "landscape"), progress = 0f, downloading = true))
 }

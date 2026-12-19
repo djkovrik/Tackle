@@ -226,6 +226,5 @@ internal class EditorPollStoreTest : StoreTest<EditorPollStore.Intent, EditorPol
             storeFactory = DefaultStoreFactory(),
             manager = manager,
             mainContext = Dispatchers.Unconfined,
-            ioContext = Dispatchers.Unconfined,
         ).create(autoInit = false)
 }

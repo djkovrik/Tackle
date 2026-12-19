@@ -33,12 +33,14 @@ internal class TackleSharedDatabase(
         get() = database.tackleAppDatabaseQueries
 
     override suspend fun insertEmojis(list: List<CustomEmoji>) {
+        val domain = currentDomain
         queries.transaction {
+            // Replace the complete snapshot, including legacy rows keyed by shortcode + domain.
+            queries.deleteEmojisForDomain(domain)
             list.forEach { emojiItem ->
-                val key = emojiItem.shortcode + currentDomain
                 queries.insertEmoji(
-                    key = key,
-                    domain = currentDomain,
+                    key = "|${domain.length}:$domain${emojiItem.shortcode}",
+                    domain = domain,
                     shortcode = emojiItem.shortcode,
                     url = emojiItem.url,
                     staticUrl = emojiItem.staticUrl,

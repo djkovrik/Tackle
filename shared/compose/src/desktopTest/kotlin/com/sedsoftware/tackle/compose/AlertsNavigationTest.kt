@@ -4,6 +4,8 @@ package com.sedsoftware.tackle.compose
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -193,8 +195,11 @@ class AlertsNavigationTest : AlertsHttpSession() {
         }
         replies["POST /api/v1/markers"] = { Reply("""{"home":{"last_read_id":"52","version":2}}""") }
         withAlerts {
+            awaitTag("alerts-marker-retry")
+            onNodeWithTag("alerts-mark-read").assertIsNotEnabled()
             click("alerts-marker-retry")
             awaitTag("alerts-row-item-38")
+            onNodeWithTag("alerts-mark-read").assertIsEnabled()
             onNodeWithTag("alerts-row-item-38").assertIsDisplayed()
             onNodeWithTag("alerts-feed").performScrollToIndex(0)
             mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)

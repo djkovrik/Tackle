@@ -16,6 +16,7 @@ class EditorWarningComponentDefault(
     private val componentContext: ComponentContext,
     private val storeFactory: StoreFactory,
     private val dispatchers: TackleDispatchers,
+    private val canEdit: () -> Boolean = { true },
 ) : EditorWarningComponent, ComponentContext by componentContext {
 
     private val store: EditorWarningStore =
@@ -29,14 +30,14 @@ class EditorWarningComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onTextInput(text: String) {
-        store.accept(EditorWarningStore.Intent.OnTextInput(text))
+        if (canEdit()) store.accept(EditorWarningStore.Intent.OnTextInput(text))
     }
 
     override fun onClearTextInput() {
-        store.accept(EditorWarningStore.Intent.OnTextInput(""))
+        if (canEdit()) store.accept(EditorWarningStore.Intent.OnTextInput(""))
     }
 
     override fun toggleComponentVisibility() {
-        store.accept(EditorWarningStore.Intent.ToggleComponentVisibility)
+        if (canEdit()) store.accept(EditorWarningStore.Intent.ToggleComponentVisibility)
     }
 }

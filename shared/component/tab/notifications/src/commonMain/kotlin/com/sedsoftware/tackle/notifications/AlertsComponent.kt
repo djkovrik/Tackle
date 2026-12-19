@@ -44,5 +44,6 @@ interface AlertsComponent {
         val hasMoreAccounts: Boolean = false,
         val restoreKey: String? = null,
         val positionFailed: Boolean = false,
+        val canMarkRead: Boolean = !loading && type == null && restoreKey == null,
     )
 }

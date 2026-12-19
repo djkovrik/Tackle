@@ -132,28 +132,6 @@ internal fun EditorContent(
 
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val datePickerState: DatePickerState = rememberDatePickerState(
-        initialDisplayMode = DisplayMode.Picker,
-        initialSelectedDateMillis = editorModel.scheduledDate.takeIf { it > 0L },
-        selectableDates = object : SelectableDates {
-            override fun isSelectableYear(year: Int): Boolean {
-                val todayYear = todayDateTime.year
-                val max = todayYear + 3
-                return year in todayYear..max
-            }
-
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                return utcTimeMillis >= thresholdMillis
-            }
-        }
-    )
-
-    val timePickerState: TimePickerState = rememberTimePickerState(
-        initialHour = editorModel.scheduledHour,
-        initialMinute = editorModel.scheduledMinute,
-        is24Hour = editorModel.scheduledIn24hrFormat,
-    )
-
     val annotatedText: AnnotatedString = buildAnnotatedString {
         var lastIndex = 0
 
@@ -190,6 +168,7 @@ internal fun EditorContent(
         ) {
             // Header
             EditorHeaderContent(
+                enabled = !editorModel.sending,
                 model = headerModel,
                 isReply = editorModel.replyAuthor != null,
                 isDirect = editorModel.replyVisibility == StatusVisibility.DIRECT,
@@ -252,6 +231,7 @@ internal fun EditorContent(
                 item {
                     AnimatedVisibility(visible = warningModel.warningContentVisible) {
                         EditorWarningContent(
+                            enabled = !editorModel.sending,
                             text = warningModel.text,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                             onTextInput = component.warning::onTextInput,
@@ -264,6 +244,7 @@ internal fun EditorContent(
                     // Scheduled post
                     AnimatedVisibility(visible = editorModel.scheduledDateLabel.isNotEmpty()) {
                         ScheduledPostDate(
+                            enabled = !editorModel.sending,
                             text = editorModel.scheduledDateLabel,
                             onClose = component::resetScheduledDateTime,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -278,6 +259,7 @@ internal fun EditorContent(
                 // Input
                 item {
                     TackleTextField(
+                        enabled = !editorModel.sending,
                         value = TextFieldValue(
                             annotatedString = annotatedText,
                             selection = TextRange(
@@ -330,6 +312,7 @@ internal fun EditorContent(
                 item {
                     AnimatedVisibility(visible = pollModel.pollContentVisible) {
                         EditorPollContent(
+                            enabled = !editorModel.sending,
                             model = pollModel,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -455,6 +438,22 @@ internal fun EditorContent(
 
     // Date picker dialog
     if (editorModel.datePickerVisible) {
+        val datePickerState: DatePickerState = rememberDatePickerState(
+            initialDisplayMode = DisplayMode.Picker,
+            initialSelectedDateMillis = editorModel.scheduledDate.takeIf { it > 0L },
+            selectableDates = object : SelectableDates {
+                override fun isSelectableYear(year: Int): Boolean {
+                    val todayYear = todayDateTime.year
+                    val max = todayYear + 3
+                    return year in todayYear..max
+                }
+
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return utcTimeMillis >= thresholdMillis
+                }
+            }
+        )
+
         ScheduleDatePickerDialog(
             datePickerState = datePickerState,
             onDismissRequest = {
@@ -470,6 +469,12 @@ internal fun EditorContent(
 
     // Time picker dialog
     if (editorModel.timePickerVisible) {
+        val timePickerState: TimePickerState = rememberTimePickerState(
+            initialHour = editorModel.scheduledHour.coerceAtLeast(0),
+            initialMinute = editorModel.scheduledMinute.coerceAtLeast(0),
+            is24Hour = editorModel.scheduledIn24hrFormat,
+        )
+
         ScheduleTimePickerDialog(
             timePickerState = timePickerState,
             onDismissRequest = {

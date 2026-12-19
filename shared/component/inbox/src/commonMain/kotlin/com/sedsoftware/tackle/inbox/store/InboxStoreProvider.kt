@@ -71,7 +71,10 @@ internal class InboxStoreProvider(
                             result = result,
                             onSuccess = { page ->
                                 cursor?.let(consumed::add)
-                                val rows = page.conversations.filterNot { it.id in removed }.map { it.applyChanges(changed) }
+                                val previous = state().conversations.associateBy { it.id }
+                                val rows = page.conversations.filterNot { it.id in removed }.map {
+                                    it.applyChanges(changed).retainPreviewFilters(previous[it.id]?.lastStatus)
+                                }
                                 val next = page.nextMaxId?.takeUnless { it.isBlank() || it in consumed }
                                 dispatch(Msg.Loaded(ConversationPage(rows, next)))
                             },
@@ -144,10 +147,15 @@ internal class InboxStoreProvider(
                     is Msg.Confirmation -> copy(removingId = msg.id)
                     is Msg.Started -> copy(busyId = msg.id, removingId = null)
                     Msg.Unchanged -> copy(busyId = null)
-                    is Msg.Read -> copy(busyId = null, conversations = conversations.map { if (it.id == msg.row.id) msg.row else it })
+                    is Msg.Read -> copy(
+                        busyId = null,
+                        conversations = conversations.map { if (it.id == msg.row.id) msg.row.retainPreviewFilters(it.lastStatus) else it },
+                    )
                     is Msg.Removed -> copy(busyId = null, conversations = conversations.filterNot { it.id == msg.id })
                     is Msg.StatusChanged -> copy(
-                        conversations = conversations.map { if (it.lastStatus?.id == msg.id) it.copy(lastStatus = msg.status) else it },
+                        conversations = conversations.map {
+                            if (it.lastStatus?.id == msg.id) it.copy(lastStatus = msg.status).retainPreviewFilters(it.lastStatus) else it
+                        },
                     )
                 }
             },
@@ -159,7 +167,17 @@ internal class InboxStoreProvider(
 
     private fun Conversation.applyChanges(changed: Map<String, Status?>): Conversation {
         val id = lastStatus?.id ?: return this
-        return if (id in changed) copy(lastStatus = changed[id]) else this
+        return if (id in changed) copy(lastStatus = changed[id]).retainPreviewFilters(lastStatus) else this
+    }
+
+    // Read receipts and status actions can omit the filter matches of the same message revision.
+    private fun Conversation.retainPreviewFilters(previous: Status?): Conversation {
+        val current = lastStatus ?: return this
+        if (previous == null || previous.filtered.isEmpty()) return this
+        val sameRevision = current.id == previous.id && current.editedAt == previous.editedAt && current.content == previous.content
+        return if (sameRevision) {
+            copy(lastStatus = current.copy(filtered = (current.filtered + previous.filtered).distinctBy { it.filter.id }))
+        } else this
     }
 
     private sealed interface Action {

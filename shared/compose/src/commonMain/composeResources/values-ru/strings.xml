@@ -253,6 +253,10 @@
     <string name="status_menu_delete">Удалить</string>
     <string name="status_menu_pin">Закрепить</string>
     <string name="status_menu_unpin">Открепить</string>
+    <string name="status_action_reply">Ответить</string>
+    <string name="status_action_boost">Сделать репост</string>
+    <string name="status_action_undo_boost">Отменить репост</string>
+    <string name="status_action_share">Поделиться</string>
     <string name="status_add_favourite">Добавить в избранное</string>
     <string name="status_remove_favourite">Убрать из избранного</string>
     <string name="status_is_bookmarked">В закладках</string>

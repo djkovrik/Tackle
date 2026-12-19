@@ -5,7 +5,11 @@ import com.github.panpf.sketch.SingletonSketch
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.AppLocale
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.suspendCancellableCoroutine
+import platform.CoreGraphics.CGRectGetMidX
+import platform.CoreGraphics.CGRectGetMidY
+import platform.CoreGraphics.CGRectMake
 import platform.Foundation.ISOLanguageCodes
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleLanguageCode
@@ -72,11 +76,18 @@ fun PlatformToolsFactory(): TacklePlatformTools =
                 .distinctBy { it.languageCode }
         }
 
+        @OptIn(ExperimentalForeignApi::class)
         override fun shareStatus(title: String, url: String) {
             val textToShare = "$title\n$url"
-            val currentViewController = UIApplication.sharedApplication().keyWindow?.rootViewController
+            val currentViewController = UIApplication.sharedApplication().keyWindow?.rootViewController ?: return
             val activityViewController = UIActivityViewController(listOf(textToShare), null)
-            currentViewController?.presentViewController(
+            activityViewController.popoverPresentationController?.let { popover ->
+                val anchor = currentViewController.view
+                val bounds = anchor.bounds
+                popover.sourceView = anchor
+                popover.sourceRect = CGRectMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds), 1.0, 1.0)
+            }
+            currentViewController.presentViewController(
                 viewControllerToPresent = activityViewController,
                 animated = true,
                 completion = null

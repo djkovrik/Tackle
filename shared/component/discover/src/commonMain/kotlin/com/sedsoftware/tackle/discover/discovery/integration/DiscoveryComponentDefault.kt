@@ -134,7 +134,8 @@ class DiscoveryComponentDefault(
     }
 
     override fun onStatusClick(id: String) {
-        if (state.value.statuses.any { it.id == id }) output(SingleStatus.ThreadRequested(id))
+        val post = state.value.statuses.firstOrNull { it.id == id } ?: return
+        output(SingleStatus.ThreadRequested(post.reblog?.id ?: post.id))
     }
 
     override fun onOpenLink(url: String) {

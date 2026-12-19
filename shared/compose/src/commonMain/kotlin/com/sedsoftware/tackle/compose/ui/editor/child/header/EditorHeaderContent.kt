@@ -45,6 +45,7 @@ import tackle.shared.compose.generated.resources.editor_title
 internal fun EditorHeaderContent(
     model: EditorHeaderComponent.Model,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     isReply: Boolean = false,
     isDirect: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
@@ -96,6 +97,7 @@ internal fun EditorHeaderContent(
                     containerColor = containerColor,
                     contentColor = contentColor,
                     borderWidth = 1.dp,
+                    enabled = enabled,
                     onClick = onLocalePickerRequest,
                 )
 
@@ -104,7 +106,7 @@ internal fun EditorHeaderContent(
                 TackleIconButton(
                     iconRes = Res.drawable.editor_send,
                     modifier = Modifier.semantics { contentDescription = sendDescription },
-                    enabled = model.sendButtonAvailable,
+                    enabled = enabled && model.sendButtonAvailable,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     onClick = onSendClick,
@@ -149,6 +151,7 @@ internal fun EditorHeaderContent(
                     containerColor = containerColor,
                     contentColor = contentColor,
                     borderWidth = 1.dp,
+                    enabled = enabled,
                     onClick = onVisibilityPickerRequest,
                 )
             }

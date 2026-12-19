@@ -325,7 +325,7 @@ class RootComponentDefault internal constructor(
     private var pendingPush: (() -> Boolean)? = null
 
     init {
-        // Keep a tap in memory while Auth verifies credentials or an editor holds unsaved changes.
+        // Keep a tap in memory while Auth verifies credentials or a form holds unsaved changes.
         val subscription = stack.subscribe { state ->
             val main = state.active.instance as? Child.Main
             if (main != null && pendingPush != null) {
@@ -337,12 +337,19 @@ class RootComponentDefault internal constructor(
         lifecycle.doOnDestroy { subscription.cancel() }
     }
 
+    private fun Child.deferPush(): Boolean = when (this) {
+        is Child.Auth, is Child.Editor, is Child.Edit -> true
+        is Child.Moderation -> component.model.value.report != null
+        is Child.Collections -> component.model.value.draft != null
+        else -> false
+    }
+
     override fun openPushNotifications(isCurrent: () -> Boolean) {
-        val entries = stack.value.items
-        if (entries.any { it.instance is Child.Auth || it.instance is Child.Editor || it.instance is Child.Edit }) {
+        if (stack.value.items.any { it.instance.deferPush() }) {
             val sameSession = session.currentSessionCheck()
             pendingPush = { sameSession() && isCurrent() }
         } else if (isCurrent()) {
+            pendingPush = null
             openingEditor?.cancel()
             alternateTextSlotNavigation.dismiss()
             historyNavigation.dismiss()

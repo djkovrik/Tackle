@@ -8,10 +8,14 @@ import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AlertsApi
+import com.sedsoftware.tackle.domain.model.AccountPage
+import com.sedsoftware.tackle.domain.model.Alert
 import com.sedsoftware.tackle.domain.model.AlertPage
 import com.sedsoftware.tackle.domain.model.Marker
 import com.sedsoftware.tackle.domain.model.MarkerTimeline.HOME
 import com.sedsoftware.tackle.domain.model.MarkerTimeline.NOTIFICATIONS
+import com.sedsoftware.tackle.domain.model.QuoteState
+import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.notifications.AlertFixtures.filtered
@@ -299,6 +303,76 @@ internal class AlertsStoreTest : StoreTest<Intent, State, Label>() {
         everySuspend { api.alerts(null, "older", true) } returns AlertPage(listOf(previous, other), null)
         store.accept(Intent.LoadMore)
         assertThat(store.state.items).isEqualTo(listOf(other))
+    }
+
+    private fun quotingRows(quote: StatusQuote): List<Alert> {
+        val post = status.copy(id = "parent", quote = quote)
+        val boost = status.copy(id = "boost", reblog = post)
+        return listOf(recent.copy(status = post), previous.copy(type = "reblog", status = boost))
+    }
+
+    @Test
+    fun quoteChangesPreserveFiltersAndKeepBothAlertsUntilTheParentIsDeleted() = runTest {
+        val hidden = filtered(FilterAction.HIDE)
+        val quote = StatusQuote(QuoteState.ACCEPTED, hidden)
+        everySuspend { api.alerts(null, null, true) } returns AlertPage(quotingRows(quote), null)
+        store.init()
+        store.accept(Intent.StatusChanged(status.id, status.copy(bookmarked = true)))
+        assertThat(store.state.items).isEqualTo(quotingRows(quote.copy(quotedStatus = hidden.copy(bookmarked = true))))
+        val edited = status.copy(content = "edited", contentAsPlainText = "edited")
+        store.accept(Intent.StatusChanged(status.id, edited))
+        assertThat(store.state.items).isEqualTo(quotingRows(quote.copy(quotedStatus = edited)))
+        store.accept(Intent.StatusChanged(status.id, null))
+        assertThat(store.state.items).isEqualTo(quotingRows(StatusQuote(QuoteState.DELETED)))
+        store.accept(Intent.StatusChanged("parent", null))
+        assertThat(store.state.items.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun delayedRefreshReplaysQuoteEditsAndRemovalsOnIncomingAlerts() = runTest {
+        val quote = StatusQuote(QuoteState.ACCEPTED, status)
+        val pending = CompletableDeferred<AlertPage>()
+        val stale = AlertPage(quotingRows(quote), null)
+        val edited = status.copy(content = "edited", contentAsPlainText = "edited")
+        store.init()
+        everySuspend { api.alerts(null, null, true) } calls { pending.await() }
+        store.accept(Intent.Refresh())
+        store.accept(Intent.StatusChanged(status.id, edited))
+        pending.complete(stale)
+        assertThat(store.state.items).isEqualTo(quotingRows(quote.copy(quotedStatus = edited)))
+
+        val next = CompletableDeferred<AlertPage>()
+        everySuspend { api.alerts(null, null, true) } calls { next.await() }
+        store.accept(Intent.Refresh())
+        store.accept(Intent.StatusChanged(status.id, null))
+        next.complete(stale)
+        assertThat(store.state.loading).isFalse()
+        assertThat(store.state.items).isEqualTo(quotingRows(StatusQuote(QuoteState.DELETED)))
+    }
+
+    @Test
+    fun delayedDetailsReplayQuoteEditsAndRemovalsWithoutCollapsingTheParent() = runTest {
+        val quote = StatusQuote(QuoteState.ACCEPTED, status)
+        val rows = quotingRows(quote)
+        val edited = status.copy(content = "edited", contentAsPlainText = "edited")
+        everySuspend { api.alerts(null, null, true) } returns AlertPage(rows, null)
+        everySuspend { api.alertAccounts(any(), null) } returns AccountPage(emptyList(), null)
+        store.init()
+        val pending = CompletableDeferred<Alert>()
+        everySuspend { api.alert(recent.key, true) } calls { pending.await() }
+        store.accept(Intent.Details(recent.key))
+        store.accept(Intent.StatusChanged(status.id, edited))
+        pending.complete(rows.first())
+        assertThat(store.state.detailsKey).isEqualTo(recent.key)
+        assertThat(store.state.items).isEqualTo(quotingRows(quote.copy(quotedStatus = edited)))
+
+        val next = CompletableDeferred<Alert>()
+        everySuspend { api.alert(previous.key, true) } calls { next.await() }
+        store.accept(Intent.Details(previous.key))
+        store.accept(Intent.StatusChanged(status.id, null))
+        next.complete(rows.last())
+        assertThat(store.state.detailsKey).isEqualTo(previous.key)
+        assertThat(store.state.items).isEqualTo(quotingRows(StatusQuote(QuoteState.DELETED)))
     }
 
     @Test

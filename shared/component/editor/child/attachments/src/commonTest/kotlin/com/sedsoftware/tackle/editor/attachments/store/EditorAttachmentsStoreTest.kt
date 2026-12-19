@@ -310,7 +310,7 @@ internal class EditorAttachmentsStoreTest : StoreTest<EditorAttachmentsStore.Int
         // and when
         store.accept(EditorAttachmentsStore.Intent.OnFilesSelected(files2))
         // then
-        assertThat(store.state.attachmentsAtLimit).isTrue()
+        assertThat(store.state.attachmentsAtLimit).isFalse()
         assertThat(labels.count { it is EditorAttachmentsStore.Label.ErrorCaught }).isEqualTo(1)
         assertThat(labels.contains(EditorAttachmentsStore.Label.ErrorCaught(TackleException.AttachmentDifferentType)))
     }

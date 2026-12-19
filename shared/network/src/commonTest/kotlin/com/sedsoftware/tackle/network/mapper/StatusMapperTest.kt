@@ -23,6 +23,7 @@ import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.network.response.StatusResponse
 import com.sedsoftware.tackle.utils.test.JsonBasedTest
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -31,6 +32,30 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 
 class StatusMapperTest : JsonBasedTest() {
+
+    @Test
+    fun refreshedStatusUsesCurrentTimeForCreationAndEdit() {
+        val original = responseFromFile<JsonObject>("src/commonTest/resources/responses/api_v1_statuses_normal.json")
+        val row = JsonObject(
+            original + mapOf(
+                "created_at" to JsonPrimitive("2025-01-14T11:00:00Z"),
+                "edited_at" to JsonPrimitive("2025-01-14T11:45:00Z"),
+            )
+        )
+        val response = json.decodeFromJsonElement<StatusResponse>(row)
+        val clock = object : Clock {
+            var current = Instant.parse("2025-01-14T11:45:00Z")
+            override fun now(): Instant = current
+        }
+        val initial = StatusMapper.mapWithClock(response, clock)
+        assertThat(initial.createdAtShort).isEqualTo(ShortDateUnit.Minutes(45))
+        assertThat(initial.editedAtShort).isEqualTo(ShortDateUnit.Now)
+
+        clock.current = Instant.parse("2025-01-14T12:00:00Z")
+        val refreshed = StatusMapper.mapWithClock(response, clock)
+        assertThat(refreshed.createdAtShort).isEqualTo(ShortDateUnit.Hours(1))
+        assertThat(refreshed.editedAtShort).isEqualTo(ShortDateUnit.Minutes(15))
+    }
 
     @Test
     fun mastodon40NullableMatchesAnd44MediaActionSurviveBoostMapping() {

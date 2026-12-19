@@ -22,21 +22,21 @@ internal fun buildToolbarState(
     EditorToolbarItem(
         type = EditorToolbarItem.Type.EMOJIS,
         active = emojis.emojisContentVisible,
-        enabled = emojis.emojisButtonAvailable,
+        enabled = !editor.sending && emojis.emojisButtonAvailable,
     ),
     EditorToolbarItem(
         type = EditorToolbarItem.Type.POLL,
         active = poll.pollContentVisible,
-        enabled = editor.quoteTarget == null && poll.pollButtonAvailable,
+        enabled = !editor.sending && editor.quoteTarget == null && poll.pollButtonAvailable,
     ),
     EditorToolbarItem(
         type = EditorToolbarItem.Type.WARNING,
         active = warning.warningContentVisible,
-        enabled = true,
+        enabled = !editor.sending,
     ),
     EditorToolbarItem(
         type = EditorToolbarItem.Type.SCHEDULE,
         active = editor.datePickerVisible || editor.timePickerVisible || editor.scheduledDateLabel.isNotEmpty(),
-        enabled = true,
+        enabled = !editor.sending,
     ),
 )

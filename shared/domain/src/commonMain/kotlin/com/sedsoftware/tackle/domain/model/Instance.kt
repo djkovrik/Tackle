@@ -18,7 +18,12 @@ data class Instance(
     val registrationUrl: String? = null,
     val registrationOAuth: Boolean = false,
     val approvalRequired: Boolean = false,
+    /** Origin of the API response, independent of the public domain used in handles. */
+    val apiOrigin: String? = null,
 ) {
+    val cacheDomain: String
+        get() = apiOrigin?.substringAfter("://") ?: domain
+
 
     data class Config(
         val accounts: Accounts = Accounts(),

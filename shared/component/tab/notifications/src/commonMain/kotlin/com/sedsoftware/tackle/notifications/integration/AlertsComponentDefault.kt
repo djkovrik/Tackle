@@ -86,6 +86,7 @@ class AlertsComponentDefault(
             participants = state.participants,
             hasMoreAccounts = state.accountsCursor != null,
             restoreKey = state.restoreKey,
+            canMarkRead = state.canSave && state.items.isNotEmpty(),
             positionFailed = state.restoreFailed || (state.type == null && state.failedPosition != null),
         )
     }

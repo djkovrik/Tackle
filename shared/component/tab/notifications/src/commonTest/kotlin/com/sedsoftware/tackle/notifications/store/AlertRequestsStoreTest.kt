@@ -94,6 +94,25 @@ internal class AlertRequestsStoreTest : StoreTest<Intent, State, Label>() {
     }
 
     @Test
+    fun rejectingAnotherRequestDoesNotHideAnUnfinishedMerge() = runTest {
+        everySuspend { api.alertRequestsMerged() } returns false
+        everySuspend { api.respondToAlertRequest(second.id, false) } returns Unit
+        everySuspend { api.respondToAlertRequest(third.id, false) } returns Unit
+        store.accept(Intent.Respond(first.id, true))
+        store.accept(Intent.Respond(second.id, false))
+        assertThat(store.state.model.merging).isTrue()
+        dispatchers.io.scheduler.advanceUntilIdle()
+        assertThat(store.state.model.merging).isFalse()
+        assertThat(store.state.model.mergePending).isTrue()
+        store.accept(Intent.Respond(third.id, false))
+        assertThat(store.state.model.mergePending).isTrue()
+        assertThat(store.state.model.accepted).isEqualTo(false)
+        assertThat(store.state.model.items.isEmpty()).isTrue()
+        assertThat(labels).isEqualTo(listOf(Label.RefreshFeed, Label.RefreshFeed))
+        verifySuspend(exactly(1)) { api.respondToAlertRequest(first.id, true) }
+    }
+
+    @Test
     fun secondAcceptanceReplacesEarlierPollForTheSameAccount() = runTest {
         val probes = ArrayDeque(listOf(false, false, true))
         everySuspend { api.alertRequestsMerged() } calls { probes.removeFirst() }

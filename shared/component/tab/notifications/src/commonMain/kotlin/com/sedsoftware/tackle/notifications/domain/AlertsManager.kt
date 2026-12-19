@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.model.isHiddenIn
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.withUpdatedStatus
+import com.sedsoftware.tackle.main.model.withoutDeletedStatuses
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -111,8 +112,13 @@ internal val Alert.hidden: Boolean
 
 internal fun Alert.applyChange(id: String, updated: Status?): Alert? {
     val previous = status ?: return this
-    if (previous.id != id && previous.reblog?.id != id) return this
-    return updated?.let { copy(status = previous.reconcile(it)) }?.takeUnless { it.hidden }
+    val changed = when {
+        previous.id == id || previous.reblog?.id == id -> updated?.let { previous.reconcile(it) }
+        (previous.reblog ?: previous).quote == null -> return this
+        updated == null -> listOf(previous).withoutDeletedStatuses(setOf(id)).singleOrNull()
+        else -> listOf(previous).withUpdatedStatus(updated).single()
+    }
+    return changed?.let { copy(status = it) }?.takeUnless { it.hidden }
 }
 
 // Details and status actions can omit filter matches on either the boost or its original.

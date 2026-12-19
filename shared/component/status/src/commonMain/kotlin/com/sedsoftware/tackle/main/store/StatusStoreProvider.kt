@@ -45,14 +45,15 @@ internal class StatusStoreProvider(
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 val pending = mutableSetOf<Intent>()
-                var savedChanged = false
+                var confirmedChange = false
+                var deleted = false
                 var confirmedPoll = (status.reblog ?: status).poll
 
                 // Replacing a row destroys its store. Never send an optimistic toggle or a draft vote to the parent.
                 fun CoroutineExecutorScope<State, Msg, Action, Label>.settle(intent: Intent) {
                     pending.remove(intent)
-                    if (pending.isEmpty() && savedChanged) {
-                        savedChanged = false
+                    if (!deleted && pending.isEmpty() && confirmedChange) {
+                        confirmedChange = false
                         publish(Label.SavedStatusChanged(targetStatus.copy(poll = confirmedPoll)))
                     }
                 }
@@ -85,7 +86,7 @@ internal class StatusStoreProvider(
                         unwrap(
                             result = withContext(ioContext) { manager.delete(statusId = statusId, deleteMedia = true) },
                             onSuccess = {
-                                savedChanged = false
+                                deleted = true
                                 publish(Label.StatusDeleted(statusId))
                             },
                             onError = { publish(Label.ErrorCaught(it)) },
@@ -143,7 +144,7 @@ internal class StatusStoreProvider(
                             result = result,
                             onSuccess = {
                                 dispatch(action.changeFrom(it))
-                                savedChanged = true
+                                confirmedChange = true
                             },
                             onError = {
                                 dispatch(action.changeFrom(original))
@@ -168,7 +169,12 @@ internal class StatusStoreProvider(
 
                         unwrap(
                             result = withContext(ioContext) { manager.boost(statusId, newValue) },
-                            onSuccess = { forward(Action.RefreshContextMenu) },
+                            onSuccess = {
+                                val original = it.reblog ?: it
+                                dispatch(Msg.StatusReblogged(original.reblogged, original.reblogsCount))
+                                confirmedChange = true
+                                forward(Action.RefreshContextMenu)
+                            },
                             onError = { throwable: Throwable ->
                                 publish(Label.ErrorCaught(throwable))
                                 dispatch(Msg.StatusReblogged(oldValue, oldCounter))
@@ -190,7 +196,11 @@ internal class StatusStoreProvider(
 
                         unwrap(
                             result = withContext(ioContext) { manager.pin(statusId, newValue) },
-                            onSuccess = { forward(Action.RefreshContextMenu) },
+                            onSuccess = {
+                                dispatch(Msg.StatusPinned(it.pinned))
+                                confirmedChange = true
+                                forward(Action.RefreshContextMenu)
+                            },
                             onError = { throwable: Throwable ->
                                 publish(Label.ErrorCaught(throwable))
                                 dispatch(Msg.StatusPinned(oldValue))
@@ -212,7 +222,11 @@ internal class StatusStoreProvider(
 
                         unwrap(
                             result = withContext(ioContext) { manager.mute(statusId, newValue) },
-                            onSuccess = { forward(Action.RefreshContextMenu) },
+                            onSuccess = {
+                                dispatch(Msg.StatusMuted(it.muted))
+                                confirmedChange = true
+                                forward(Action.RefreshContextMenu)
+                            },
                             onError = { throwable: Throwable ->
                                 publish(Label.ErrorCaught(throwable))
                                 dispatch(Msg.StatusMuted(oldValue))
@@ -225,8 +239,9 @@ internal class StatusStoreProvider(
 
                 onIntent<Intent.OnShareClicked> {
                     launch {
-                        val title = status.account.displayName.takeIf { it.isNotEmpty() } ?: status.account.username
-                        val url = status.url
+                        val post = targetStatus
+                        val url = post.url.takeIf { it.isNotBlank() } ?: return@launch
+                        val title = post.account.displayName.ifBlank { post.account.username }
 
                         unwrap(
                             result = manager.share(title, url),
@@ -274,6 +289,7 @@ internal class StatusStoreProvider(
                                 val changed = !current.hasSameChoices(it)
                                 confirmedPoll = if (!it.voted && !changed) it.copy(ownVotes = emptyList()) else it
                                 dispatch(Msg.PollUpdated(it, changed))
+                                if (action.vote) confirmedChange = true
                                 if (changed) forward(Action.RefreshContextMenu)
                             },
                             onError = {

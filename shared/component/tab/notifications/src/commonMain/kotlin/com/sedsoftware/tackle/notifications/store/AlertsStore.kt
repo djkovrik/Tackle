@@ -38,7 +38,10 @@ internal interface AlertsStore : Store<Intent, State, Label> {
         val restoreKey: String? = null,
         val restoreFailed: Boolean = false,
         val failedPosition: String? = null,
-    )
+    ) {
+        val canSave: Boolean
+            get() = type == null && restoreKey == null && !restoreFailed && !loading
+    }
 
     data class Label(val exception: Throwable)
 }

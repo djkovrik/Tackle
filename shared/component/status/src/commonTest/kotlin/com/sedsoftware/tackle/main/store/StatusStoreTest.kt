@@ -409,6 +409,16 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     }
 
     @Test
+    fun pinAndMutePublishConfirmedChangesWithoutASaveAction() = runTest {
+        store.init()
+        store.accept(StatusStore.Intent.OnPinClicked)
+        val pinned = testStatus.copy(pinned = true)
+        assertThat(labels.single()).isEqualTo(StatusStore.Label.SavedStatusChanged(pinned))
+        store.accept(StatusStore.Intent.OnMuteClicked)
+        assertThat(labels.last()).isEqualTo(StatusStore.Label.SavedStatusChanged(pinned.copy(muted = true)))
+    }
+
+    @Test
     fun `OnPinClicked should pin status on success`() = runTest {
         // given
         store.init()
@@ -529,6 +539,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnVoteClicked)
         // then
         assertThat(store.state.baseStatus.poll?.voted).isEqualTo(true)
+        assertThat(labels.single()).isEqualTo(StatusStore.Label.SavedStatusChanged(store.state.baseStatus))
     }
 
     @Test

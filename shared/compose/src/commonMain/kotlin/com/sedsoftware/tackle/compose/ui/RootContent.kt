@@ -9,6 +9,7 @@ import com.sedsoftware.tackle.compose.ui.quotes.QuotesContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -67,6 +68,9 @@ import com.sedsoftware.tackle.root.RootComponent.Child
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import org.jetbrains.compose.resources.rememberResourceEnvironment
 
+internal fun BoxScope.rootSnackbarModifier(paddingValues: PaddingValues): Modifier =
+    Modifier.align(Alignment.TopCenter).padding(paddingValues).padding(16.dp)
+
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalDecomposeApi::class)
 fun RootContent(
@@ -118,10 +122,7 @@ fun RootContent(
 
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier
-                    .align(alignment = Alignment.TopCenter)
-                    .padding(paddingValues = paddingValues)
-                    .padding(all = 16.dp),
+                modifier = rootSnackbarModifier(paddingValues),
             ) { snackbarData: SnackbarData ->
                 TackleSnackbar(
                     message = snackbarData.visuals.message,

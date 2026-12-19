@@ -275,14 +275,17 @@ internal class EditorStoreProvider(
                     )
 
                     is Msg.ScheduleDateSelected -> copy(
-                        scheduledDate = msg.millis,
+                        pendingDate = msg.millis,
                     )
 
                     is Msg.TimeDialogVisibilityChanged -> copy(
                         timePickerVisible = msg.visible,
+                        pendingDate = pendingDate.takeIf { msg.visible },
                     )
 
                     is Msg.ScheduleTimeSelected -> copy(
+                        scheduledDate = pendingDate ?: scheduledDate,
+                        pendingDate = null,
                         scheduledHour = msg.hour,
                         scheduledMinute = msg.minute,
                         scheduledIn24hFormat = msg.formatIn24hr,
@@ -290,6 +293,7 @@ internal class EditorStoreProvider(
 
                     is Msg.ScheduledDateTimeReset -> copy(
                         scheduledDate = -1L,
+                        pendingDate = null,
                         scheduledHour = -1,
                         scheduledMinute = -1,
                     )
@@ -310,6 +314,7 @@ internal class EditorStoreProvider(
                         currentSuggestionRequest = EditorInputHintRequest.None,
                         datePickerVisible = false,
                         scheduledDate = -1L,
+                        pendingDate = null,
                         timePickerVisible = false,
                         scheduledHour = -1,
                         scheduledMinute = -1,

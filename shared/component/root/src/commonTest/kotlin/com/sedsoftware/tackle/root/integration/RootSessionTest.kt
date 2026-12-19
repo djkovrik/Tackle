@@ -647,6 +647,9 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     fun pushTapWaitsForEditorAndRechecksInstallationOnReturn() = component.checkEditorTap(mainOutput) { editorOutput(it) }
 
     @Test
+    fun pushTapPreservesReportUntilReturnToMain() = component.checkReportTap(authorized, mainOutput)
+
+    @Test
     fun pushTapWaitsForAuthenticationAndCannotCrossSessions() = runTest {
         component.checkPendingTap(
             settings, sessions, { mainOutput(unauthorized()) }, { authOutput(ComponentOutput.Auth.AuthFlowCompleted) },
@@ -686,10 +689,6 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         component.assertSignedOut(settings)
         verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
     }
-
-    private fun unauthorized() = ComponentOutput.Common.ErrorCaught(
-        TackleException.RemoteServerException(null, 401, null)
-    )
 
     override fun createComponent(): RootComponent = RootComponentDefault(
         componentContext = DefaultComponentContext(lifecycle),
@@ -735,6 +734,27 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             )
         },
     )
+}
+
+private fun unauthorized() = ComponentOutput.Common.ErrorCaught(
+    TackleException.RemoteServerException(null, 401, null)
+)
+
+private fun RootComponent.checkReportTap(authorized: AuthorizedApi, mainOutput: (ComponentOutput) -> Unit) {
+    val main = childStack.active.instance as RootComponent.Child.Main
+    everySuspend { authorized.getRules() } returns emptyList()
+    everySuspend { authorized.reportStatuses("2", null) } returns StatusPage(emptyList(), null)
+    everySuspend { authorized.getSafetyRelationship("2") } returns SafetyRelationship("2", false, false, false, false)
+    mainOutput(ComponentOutput.SingleStatus.ReportRequested("2", "alex", "44"))
+    val moderation = childStack.active.instance as RootComponent.Child.Moderation
+    moderation.component.onComment("Draft comment")
+    openPushNotifications { true }
+    assertThat(childStack.active.instance).isEqualTo(moderation)
+    assertThat(moderation.component.model.value.report?.comment).isEqualTo("Draft comment")
+    onBack()
+    verify(exactly(0)) { main.component.openPushNotifications() }
+    onBack()
+    verify(exactly(1)) { main.component.openPushNotifications() }
 }
 
 private fun RootComponent.checkOwnTags(authorized: AuthorizedApi, mainOutput: (ComponentOutput) -> Unit) {

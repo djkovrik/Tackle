@@ -132,6 +132,20 @@ class EditorComponentTest : EditorTestSession() {
     }
 
     @Test
+    fun unsupportedPollDurationsStillAllowTextPosts() = runTest {
+        val config = Instances.instanceConfig
+        listOf(900L to 1200L, 0L to 0L).forEach { (min, max) ->
+            component.poll.updateInstanceConfig(config.copy(polls = config.polls.copy(minExpiration = min, maxExpiration = max)))
+            assertThat(pollActiveModel.pollButtonAvailable).isFalse()
+            component.onPollButtonClick()
+            assertThat(pollActiveModel.pollContentVisible).isFalse()
+        }
+        component.onTextInput("Hello", 5 to 5)
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.status == "Hello" && it.pollOptions.isEmpty() }) }
+    }
+
+    @Test
     fun `onPollButtonClick should display poll and update buttons`() = runTest {
         // given
         // when
@@ -229,13 +243,37 @@ class EditorComponentTest : EditorTestSession() {
     }
 
     @Test
-    fun `onScheduleDateSelect should update scheduled date`() = runTest {
-        // given
-        val newDate = 54321L
-        // when
-        component.onScheduleDateSelect(newDate)
-        // then
-        assertThat(editorActiveModel.scheduledDate).isEqualTo(newDate)
+    fun cancelledTimePickerKeepsImmediatePublication() = runTest {
+        component.onTextInput("Draft", 5 to 5)
+        selectDateAndCancelTime(4_102_444_800_000L)
+        assertThat(editorActiveModel.scheduledDateLabel).isEmpty()
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+    }
+
+    @Test
+    fun cancelledTimePickerPreservesPreviousSchedule() = runTest {
+        val original = 4_102_444_800_000L
+        component.onTextInput("Draft", 5 to 5)
+        component.onScheduleDateSelect(original)
+        component.onScheduleTimeSelect(12, 15, true)
+        selectDateAndCancelTime(original + 86_400_000L)
+        assertThat(editorActiveModel.scheduledDate).isEqualTo(original)
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatusScheduled(matching {
+                it.scheduledAtDate == original && it.scheduledAtHour == 12 && it.scheduledAtMinute == 15
+            })
+        }
+    }
+
+    private fun selectDateAndCancelTime(date: Long) {
+        component.onScheduleDatePickerRequest(true)
+        component.onScheduleDateSelect(date)
+        component.onScheduleDatePickerRequest(false)
+        component.onScheduleTimePickerRequest(true)
+        component.onScheduleTimePickerRequest(false)
     }
 
     @Test
@@ -535,6 +573,52 @@ class EditorComponentTest : EditorTestSession() {
     }
 
     @Test
+    fun submissionLocksDraftUntilFailure() = runTest {
+        val response = CompletableDeferred<Status>()
+        val gateway = object : EditorComponentGateways.Api by api {
+            override suspend fun sendStatus(bundle: NewStatusBundle): Status = response.await()
+        }
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex"), StatusVisibility.PUBLIC), gateway)
+        editor.onTextInput("Draft", 5 to 5)
+        editor.onWarningButtonClick()
+        editor.warning.onTextInput("Warning")
+        editor.onPollButtonClick()
+        val choices = editor.poll.model.value.options
+        editor.poll.onTextInput(choices.first().id, "Yes")
+        editor.poll.onTextInput(choices.last().id, "No")
+        val originalPoll = editor.poll.model.value
+        editor.onSendButtonClick()
+        assertThat(editor.model.value.sending).isTrue()
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+
+        editor.onTextInput("Changed", 7 to 7)
+        editor.onEmojiSelect(Instances.emoji)
+        editor.onScheduleDateSelect(4_102_444_800_000L)
+        editor.onScheduleTimeSelect(12, 0, true)
+        editor.warning.onClearTextInput()
+        editor.poll.onTextInput(choices.first().id, "Maybe")
+        editor.poll.onAddPollOptionClick()
+        editor.onPollButtonClick()
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PRIVATE)
+        assertThat(editor.model.value.statusText).isEqualTo("Draft")
+        assertThat(editor.model.value.scheduledDate).isEqualTo(-1L)
+        assertThat(editor.warning.model.value.text).isEqualTo("Warning")
+        assertThat(editor.poll.model.value).isEqualTo(originalPoll)
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PUBLIC)
+
+        response.completeExceptionally(IllegalStateException("Offline"))
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        editor.onTextInput("Changed", 7 to 7)
+        editor.warning.onClearTextInput()
+        editor.poll.onTextInput(choices.first().id, "Maybe")
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PRIVATE)
+        assertThat(editor.model.value.statusText).isEqualTo("Changed")
+        assertThat(editor.warning.model.value.text).isEmpty()
+        assertThat(editor.poll.model.value.options.first().text).isEqualTo("Maybe")
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+    }
+
+    @Test
     fun submissionProtectsMediaUntilFailureOrPublication() = runTest {
         val config = Instances.instanceConfig.copy(mastodonApiVersion = 4)
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
@@ -735,6 +819,26 @@ class DirectEditorTest : EditorTestSession() {
             api.sendStatus(matching {
                 it.status == addressed && it.inReplyToId.isEmpty() && it.visibility == StatusVisibility.DIRECT
             })
+        }
+    }
+
+    @Test
+    fun changingVisibilityRechecksRecipientsInOrdinaryEditor() = runTest {
+        component.onTextInput("Hi", 2 to 2)
+        assertThat(component.header.model.value.sendButtonAvailable).isTrue()
+        component.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        assertThat(component.header.model.value.sendButtonAvailable).isFalse()
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+
+        component.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
+        assertThat(component.header.model.value.sendButtonAvailable).isTrue()
+        component.header.onStatusVisibilitySelect(StatusVisibility.DIRECT)
+        component.onTextInput("Hi @alex", 8 to 8)
+        assertThat(component.header.model.value.sendButtonAvailable).isTrue()
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching { it.visibility == StatusVisibility.DIRECT && it.status == "Hi @alex" })
         }
     }
 

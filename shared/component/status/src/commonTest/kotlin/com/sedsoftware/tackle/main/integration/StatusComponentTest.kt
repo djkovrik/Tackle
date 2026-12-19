@@ -368,6 +368,19 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun boostFromOlderCardDoesNotReplaceAnEditedPostOrItsFilters() {
+        val filter = Filter("1", "Music", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
+        val latest = testStatus.copy(
+            content = "updated",
+            filtered = listOf(FilterResult(filter, emptyList(), emptyList())),
+            quote = StatusQuote(QuoteState.ACCEPTED, quotedStatusId = "42"),
+        )
+        val old = testStatus.copy(editedAt = null, reblogged = true, reblogsCount = 7)
+        val updated = listOf(latest).withUpdatedStatus(old)
+        assertThat(updated.single()).isEqualTo(latest.copy(reblogged = true, reblogsCount = 7))
+    }
+
+    @Test
     fun savedUpdatesKeepTimelineFiltersOnOriginalAndBoostUntilAnEdit() {
         val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.WARN, emptyList(), emptyList())
         val original = testStatus.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
@@ -483,6 +496,17 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         // then
         assertThat(activeModel.status.poll).isEqualTo(Responses.poll)
         verifySuspend(exactly(1)) { api.vote(activeModel.status.poll?.id.orEmpty(), listOf(1)) }
+    }
+
+    @Test
+    fun sharingABoostUsesTheOriginalAuthorAndUrlAndSkipsMissingLinks() = runTest {
+        val original = testStatus.copy(url = "https://example.org/@author/42")
+        val boost = testStatus.copy(id = "boost", account = testStatus.account.copy(displayName = "Reader"), url = "", reblog = original)
+        createRow(boost).onStatusAction(StatusAction.SHARE)
+        verify(exactly(1)) { tools.shareUrl(original.account.displayName, original.url) }
+
+        createRow(boost.copy(reblog = original.copy(url = " "))).onStatusAction(StatusAction.SHARE)
+        verify(exactly(0)) { tools.shareUrl(any(), any()) }
     }
 
     @Test

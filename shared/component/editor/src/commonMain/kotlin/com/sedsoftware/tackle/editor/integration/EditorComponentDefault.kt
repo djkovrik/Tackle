@@ -101,12 +101,14 @@ class EditorComponentDefault(
 
     override val header: EditorHeaderComponent =
         EditorHeaderComponentDefault(
+            canEdit = ::canEdit,
             componentContext = childContext(key = "Editor header"),
             storeFactory = storeFactory,
             settings = EditorHeaderComponentSettings(settings),
             tools = EditorHeaderComponentTools(tools),
             replyVisibility = replyVisibility ?: quoteTarget?.visibility?.takeIf { it == StatusVisibility.PRIVATE },
             allowDirect = quoteTarget == null,
+            onVisibilityChanged = ::updateSendingAvailability,
             preferences = preferences,
             dispatchers = dispatchers,
             output = ::onChildOutput,
@@ -114,6 +116,7 @@ class EditorComponentDefault(
 
     override val poll: EditorPollComponent =
         EditorPollComponentDefault(
+            canEdit = ::canEdit,
             componentContext = childContext(key = "Editor poll"),
             storeFactory = storeFactory,
             dispatchers = dispatchers,
@@ -121,6 +124,7 @@ class EditorComponentDefault(
 
     override val warning: EditorWarningComponent =
         EditorWarningComponentDefault(
+            canEdit = ::canEdit,
             componentContext = childContext(key = "Editor warning"),
             storeFactory = storeFactory,
             dispatchers = dispatchers,
@@ -169,7 +173,10 @@ class EditorComponentDefault(
                     }
 
                     is Label.ErrorCaught -> {
-                        if (!store.state.sendingActive) attachments.setSubmissionActive(false)
+                        if (canEdit()) {
+                            attachments.setSubmissionActive(false)
+                            updateSendingAvailability()
+                        }
                         editorOutput(ComponentOutput.Common.ErrorCaught(label.throwable))
                     }
                 }
@@ -200,27 +207,34 @@ class EditorComponentDefault(
 
     override val attachmentDetailsDialog: Value<ChildSlot<*, EditorAttachmentDetailsComponent>> = _attachmentDetailsSlot
 
+    private fun canEdit(): Boolean = !store.state.sendingActive
+
+    private fun edit(intent: EditorStore.Intent) {
+        if (canEdit()) store.accept(intent)
+    }
+
     override fun onTextInput(text: String, selection: Pair<Int, Int>) {
-        store.accept(EditorStore.Intent.OnTextInput(text, selection))
+        edit(EditorStore.Intent.OnTextInput(text, selection))
     }
 
     override fun onEmojiSelect(emoji: CustomEmoji) {
-        store.accept(EditorStore.Intent.OnEmojiSelected(emoji))
+        edit(EditorStore.Intent.OnEmojiSelected(emoji))
     }
 
     override fun onInputHintSelect(hint: EditorInputHintItem) {
-        store.accept(EditorStore.Intent.OnInputHintSelected(hint))
+        edit(EditorStore.Intent.OnInputHintSelected(hint))
     }
 
     override fun onPollButtonClick() {
-        if (quoteTarget != null) return
+        if (!canEdit() || quoteTarget != null || !pollModel.pollButtonAvailable) return
         val isPollVisibleNow = poll.model.value.pollContentVisible
         attachments.changeComponentAvailability(available = isPollVisibleNow)
         poll.toggleComponentVisibility()
+        updateSendingAvailability()
     }
 
     override fun onEmojisButtonClick() {
-        emojis.toggleComponentVisibility()
+        if (canEdit()) emojis.toggleComponentVisibility()
     }
 
     override fun onWarningButtonClick() {
@@ -228,32 +242,32 @@ class EditorComponentDefault(
     }
 
     override fun onScheduleDatePickerRequest(show: Boolean) {
-        store.accept(EditorStore.Intent.OnDatePickerRequested(show))
+        edit(EditorStore.Intent.OnDatePickerRequested(show))
     }
 
     override fun onScheduleDateSelect(millis: Long) {
-        store.accept(EditorStore.Intent.OnDateScheduled(millis))
+        edit(EditorStore.Intent.OnDateScheduled(millis))
     }
 
     override fun onScheduleTimePickerRequest(show: Boolean) {
-        store.accept(EditorStore.Intent.OnTimePickerRequested(show))
+        edit(EditorStore.Intent.OnTimePickerRequested(show))
     }
 
     override fun onScheduleTimeSelect(hour: Int, minute: Int, formatIn24hr: Boolean) {
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, formatIn24hr))
+        edit(EditorStore.Intent.OnTimeScheduled(hour, minute, formatIn24hr))
     }
 
     override fun resetScheduledDateTime() {
-        store.accept(EditorStore.Intent.OnScheduledDateTimeReset)
+        edit(EditorStore.Intent.OnScheduledDateTimeReset)
     }
 
     override fun onQuoteApprovalPolicySelect(policy: String?) {
-        store.accept(EditorStore.Intent.OnQuotePolicySelected(policy))
+        edit(EditorStore.Intent.OnQuotePolicySelected(policy))
     }
 
     override fun onSendButtonClick() {
         if (store.state.sendingActive || store.state.statusText.length > store.state.statusCharactersLimit) return
-        if (!recipientsReady()) return
+        if (!recipientsReady() || !pollReady()) return
         if (!quoteReady() || !attachmentsReady() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
@@ -273,6 +287,7 @@ class EditorComponentDefault(
             .build()
 
         // Once submitted, these IDs may already be in use even if the editor closes before the response.
+        header.changeSendingAvailability(false)
         attachments.setSubmissionActive(true)
         store.accept(EditorStore.Intent.SendStatus(bundle))
     }
@@ -368,7 +383,10 @@ class EditorComponentDefault(
     }
 
     private fun recipientsReady(): Boolean =
-        replyVisibility != StatusVisibility.DIRECT || store.state.statusText.hasRecipient()
+        headerModel.statusVisibility != StatusVisibility.DIRECT || store.state.statusText.hasRecipient()
+
+    private fun pollReady(): Boolean =
+        !pollModel.pollContentVisible || pollModel.duration in pollModel.availableDurations
 
     private fun attachmentsReady(): Boolean =
         attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }
@@ -377,7 +395,8 @@ class EditorComponentDefault(
         val state = store.state
         val hasContent = (state.statusText.isNotEmpty() || attachmentsModel.attachments.isNotEmpty()) && recipientsReady()
         header.changeSendingAvailability(
-            available = state.statusText.length <= state.statusCharactersLimit && hasContent && quoteReady() && attachmentsReady(),
+            available = !state.sendingActive && state.statusText.length <= state.statusCharactersLimit &&
+                hasContent && pollReady() && quoteReady() && attachmentsReady(),
         )
     }
 

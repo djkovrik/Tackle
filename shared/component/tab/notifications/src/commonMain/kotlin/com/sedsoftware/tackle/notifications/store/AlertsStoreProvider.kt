@@ -222,9 +222,6 @@ internal class AlertsStoreProvider(
             reducer = { msg -> reduce(msg) },
         ) {}
 
-    private val State.canSave: Boolean
-        get() = type == null && restoreKey == null && !restoreFailed && !loading
-
     private fun Alert.changed(edits: List<Intent.StatusChanged>): Alert? {
         var row: Alert? = this
         for (edit in edits) row = row?.applyChange(edit.id, edit.status)

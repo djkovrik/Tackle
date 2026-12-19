@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
@@ -39,19 +40,21 @@ internal fun EditorAttachmentsContent(
         modifier = modifier,
     ) {
         model.attachments.forEachIndexed { index: Int, attachment: AttachedFile ->
-            AttachedFileContent(
-                attachment = attachment,
-                enabled = enabled,
-                onDelete = { onDelete.invoke(attachment.id) },
-                onRetry = { onRetry.invoke(attachment.id) },
-                onEdit = { attachment.serverCopy?.let { onEdit.invoke(it) } },
-                containerColor = containerColor,
-                contentColor = contentColor,
-                previewImage = previewImage,
-                modifier = Modifier
-                    .fillMaxWidth(fraction = getFraction(index, model.attachments.size))
-                    .padding(paddingValues = getPadding(index, model.attachments.size)),
-            )
+            key(attachment.id) {
+                AttachedFileContent(
+                    attachment = attachment,
+                    enabled = enabled,
+                    onDelete = { onDelete.invoke(attachment.id) },
+                    onRetry = { onRetry.invoke(attachment.id) },
+                    onEdit = { attachment.serverCopy?.let { onEdit.invoke(it) } },
+                    containerColor = containerColor,
+                    contentColor = contentColor,
+                    previewImage = previewImage,
+                    modifier = Modifier
+                        .fillMaxWidth(fraction = getFraction(index, model.attachments.size))
+                        .padding(paddingValues = getPadding(index, model.attachments.size)),
+                )
+            }
         }
     }
 }

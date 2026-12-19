@@ -8,13 +8,17 @@ import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.HashTag
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MarkerTimeline
+import com.sedsoftware.tackle.domain.model.QuoteState
+import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.StatusContext
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.UserPreferences
@@ -44,6 +48,7 @@ import kotlin.test.Test
 @OptIn(ExperimentalDecomposeApi::class)
 class LibraryNavigationTest : ComponentTest<RootComponent>() {
     private val api = mock<AuthorizedApi>()
+    private val discovery = mock<DiscoveryApi>()
     private val server = mock<UnauthorizedApi>()
     private val database = mock<TackleDatabase>()
     private val tools = mock<TacklePlatformTools>()
@@ -123,6 +128,66 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun deletingQuotedPostInsideThreadLeavesANonOpenableCardInHome() {
+        val timeline = home.homeTimeline
+        val own = post.copy(id = "43", account = post.account.copy(id = "own"))
+        val quoting = post.copy(quote = StatusQuote(QuoteState.ACCEPTED, own))
+        timeline.updateStatus(quoting)
+        everySuspend { api.getStatus(own.id) } returns own
+        everySuspend { api.getStatusContext(own.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { api.deleteStatus(own.id, true) } returns Unit
+
+        timeline.items[quoting].onStatusClick(quoted = true)
+        val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        thread.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        thread.onBack()
+        val remaining = timeline.items.value.items.single()
+        assertThat(remaining.quote).isEqualTo(StatusQuote(QuoteState.DELETED))
+        timeline.items[remaining].onStatusClick(quoted = true)
+        assertThat(home.homeTimeline).isEqualTo(timeline)
+    }
+
+    @Test
+    fun deletingFromHashtagAlsoRemovesTheOriginalAndBoostFromHome() {
+        val timeline = home.homeTimeline
+        val own = post.copy(account = post.account.copy(id = "own"))
+        val boost = post.copy(id = "43", reblog = own)
+        timeline.updateStatus(own)
+        timeline.showCreatedStatus(boost)
+        everySuspend { discovery.getTag("music") } returns
+            HashTag("music", "https://example.org/tags/music", emptyList(), false, true, true, false)
+        everySuspend { api.getHashTagTimeline("music", null, null, null, null, null, null, any()) } returns StatusPage(listOf(own), null)
+        everySuspend { api.deleteStatus(own.id, true) } returns Unit
+
+        timeline.items[own].onHashTagClick("music")
+        val tag = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        tag.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        assertThat(tag.items.value.items.isEmpty()).isEqualTo(true)
+        tag.onBack()
+        assertThat(home.homeTimeline.items.value.items.isEmpty()).isEqualTo(true)
+        verifySuspend(exactly(1)) { api.deleteStatus(own.id, true) }
+    }
+
+    @Test
+    fun deletingFromBookmarksWhileRefreshingCannotBringThePostBack() {
+        val own = post.copy(account = post.account.copy(id = "own"))
+        home.homeTimeline.updateStatus(own)
+        everySuspend { api.bookmarks(first) } returns StatusPage(listOf(own), null)
+        everySuspend { api.deleteStatus(own.id, true) } returns Unit
+        home.onBookmarksClick()
+        val saved = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        val delayed = CompletableDeferred<StatusPage>()
+        everySuspend { api.bookmarks(first) } calls { delayed.await() }
+        saved.onPullToRefresh()
+        saved.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        delayed.complete(StatusPage(listOf(own), "older"))
+        assertThat(saved.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(saved.model.value.loadMoreKey != null).isEqualTo(true)
+        saved.onBack()
+        assertThat(home.homeTimeline.items.value.items.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
     fun deletingOwnBookmarkedPostRemovesItFromHomeAndSavedRows() {
         val origin = home
         val ownPost = post.copy(account = post.account.copy(id = "own"))
@@ -136,6 +201,26 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
         assertThat(saved.model.value.emptyPlaceholderVisible).isEqualTo(true)
         saved.onBack()
         assertThat(home.homeTimeline.items.value.items.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
+    fun boostingInThreadUpdatesRetainedHomeOnlyAfterSuccess() {
+        val timeline = home.homeTimeline
+        val boosted = post.copy(reblogged = true, reblogsCount = 8)
+        val wrapper = post.copy(id = "43", reblog = boosted)
+        everySuspend { api.getStatus(post.id) } returns post
+        everySuspend { api.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { api.boostStatus(post.id) } throws IllegalStateException("offline")
+        timeline.items[post].onStatusClick()
+        val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        thread.items[post].onStatusAction(StatusAction.REBLOG)
+        assertThat(timeline.items.value.items.single()).isEqualTo(post)
+
+        everySuspend { api.boostStatus(post.id) } returns wrapper
+        thread.items[post].onStatusAction(StatusAction.REBLOG)
+        thread.onBack()
+        assertThat(home.homeTimeline.items.value.items.single()).isEqualTo(boosted)
+        verifySuspend(exactly(2)) { api.boostStatus(post.id) }
     }
 
     @Test
@@ -167,7 +252,7 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
         storeFactory = DefaultStoreFactory(),
         unauthorizedApi = server,
         authorizedApi = api,
-        discoveryApi = mock(),
+        discoveryApi = discovery,
         collectionsApi = mock(),
         oauthApi = mock(),
         database = database,

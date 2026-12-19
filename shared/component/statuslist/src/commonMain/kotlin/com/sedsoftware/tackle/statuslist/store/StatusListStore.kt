@@ -31,6 +31,7 @@ interface StatusListStore : Store<Intent, State, Label> {
         val emptyPlaceholderVisible: Boolean = false,
         val nextMaxId: String? = null,
         val pageRevision: Long = 0,
+        val deletedDuringLoad: Set<String> = emptySet(),
         val editsDuringLoad: Map<String, Status> = emptyMap(),
         val failedRequest: Request? = null,
         val restoreId: String? = null,

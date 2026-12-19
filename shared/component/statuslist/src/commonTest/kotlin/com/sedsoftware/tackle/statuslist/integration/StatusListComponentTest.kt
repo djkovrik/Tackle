@@ -160,6 +160,48 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun updatingAnIdOnlyQuoteRetainsTheFilterInItsApplicableContext() = runTest {
+        val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.HIDE, emptyList(), emptyList())
+        val original = Responses.status.copy(id = "original", filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        val link = StatusQuote(QuoteState.ACCEPTED, quotedStatusId = original.id)
+        val post = Responses.status.copy(id = "post", quote = link)
+        everySuspend { api.publicTimeline(any(), any()) } returns StatusPage(listOf(post), null)
+        val publicList = createList(Timeline.Public(local = true))
+        component.showCreatedStatus(post)
+        for (list in listOf(component, publicList)) {
+            list.updateStatus(original)
+            list.updateStatus(post.copy(bookmarked = true))
+            val row = list.items.value.items.first()
+            assertThat(row.quote?.quotedStatus).isEqualTo(original)
+            list.items[row].onStatusClick(quoted = true)
+        }
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ThreadRequested(original.id))
+    }
+
+    @Test
+    fun quotesInPostsAndBoostsRespectFiltersAcrossUpdatesAndDeletion() = runTest {
+        val filter = Filter("1", "Sports", listOf(FilterContext.HOME), null, FilterAction.HIDE, emptyList(), emptyList())
+        val original = Responses.status.copy(id = "original")
+        val hidden = original.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        val post = Responses.status.copy(id = "post", quote = StatusQuote(QuoteState.ACCEPTED, hidden))
+        val boost = post.copy(id = "boost", reblog = post)
+        component.showCreatedStatus(post)
+        component.showCreatedStatus(boost)
+        fun quotes() = activeComponents.items.take(2).map { component.items[it].model.value.status.quote }
+
+        component.updateStatus(original.copy(bookmarked = true))
+        component.updateStatus(post.copy(quote = StatusQuote(QuoteState.ACCEPTED, original)))
+        assertThat(quotes().map { it?.openableId }).isEqualTo(listOf(null, null))
+        val edited = original.copy(content = "changed", contentAsPlainText = "changed")
+        component.updateStatus(edited)
+        assertThat(quotes().map { it?.quotedStatus }).isEqualTo(listOf(edited, edited))
+        component.removeStatus(original.id)
+        component.updateStatus(post.copy(bookmarked = true))
+        assertThat(quotes()).isEqualTo(List(2) { StatusQuote(QuoteState.DELETED) })
+        assertThat(activeComponents.items.take(2).map { it.id }).isEqualTo(listOf("boost", "post"))
+    }
+
+    @Test
     fun editsRefreshOriginalAndBoostWithoutReloadingOrMovingRows() = runTest {
         val original = activeComponents.items[1]
         val boost = original.copy(id = "boost", reblog = original, sensitive = false)

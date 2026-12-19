@@ -24,6 +24,7 @@ import tackle.shared.compose.generated.resources.editor_close
 internal fun ScheduledPostDate(
     text: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     onClose: () -> Unit = {},
@@ -47,6 +48,7 @@ internal fun ScheduledPostDate(
         Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
 
         IconButton(
+            enabled = enabled,
             onClick = onClose,
             modifier = Modifier.size(size = 32.dp)
         ) {
