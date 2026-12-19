@@ -5,12 +5,14 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.sedsoftware.tackle.domain.TackleException.Action
+import com.sedsoftware.tackle.domain.TackleException.NetworkException
 import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.test.runTest
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
+import java.net.HttpURLConnection.HTTP_MOVED_TEMP
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.InetSocketAddress
@@ -18,6 +20,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.fail
+
+private const val INSTANCE_LIMIT = 1500
 
 class RemoteServerErrorTest {
 
@@ -75,6 +79,32 @@ class RemoteServerErrorTest {
     }
 
     @Test
+    fun publicInstanceResponseKeepsOriginSeparateFromAccountDomain() = runTest {
+        val details = """
+            {"domain":"example.org","title":"Example","version":"4.5.0","description":"","source_url":"",
+             "configuration":{"statuses":{"max_characters":1500}}}
+        """.trimIndent()
+        withServer(Response(HTTP_OK, details)) { url ->
+            val api = TackleUnauthorizedApi({ "https://previous.example" }, { "" })
+            val info = api.getServerInfo(url)
+            assertThat(info.apiOrigin).isEqualTo(url)
+            assertThat(info.domain).isEqualTo("example.org")
+            assertThat(info.config.statuses.maxCharacters).isEqualTo(INSTANCE_LIMIT)
+        }
+    }
+
+    @Test
+    fun instanceOnAnotherPortCannotSupplyLimitsForTheRequestedOrigin() = runTest {
+        val details = """{"domain":"example.org","title":"Example","version":"4.5.0","description":"","source_url":""}"""
+        withServer(Response(HTTP_OK, details)) { other ->
+            withServer(Response(HTTP_MOVED_TEMP, "", location = "$other/api/v2/instance")) { url ->
+                val api = TackleUnauthorizedApi({ url }, { "" })
+                assertFailsWith<NetworkException> { api.getServerInfo(url) }
+            }
+        }
+    }
+
+    @Test
     fun downloadPropagatesRateLimitInsteadOfDeliveringErrorBody() = runTest {
         val reset = "2030-01-15T13:19:00Z"
         withServer(Response(TOO_MANY_REQUESTS, """{"error":"Limited"}""", reset = reset)) { url ->
@@ -96,6 +126,7 @@ class RemoteServerErrorTest {
             val response = queue.remove()
             val bytes = response.body.encodeToByteArray()
             exchange.responseHeaders.set("Content-Type", "application/json")
+            response.location?.let { exchange.responseHeaders.set("Location", it) }
             response.retryAfter?.let { exchange.responseHeaders.set("Retry-After", it) }
             response.reset?.let { exchange.responseHeaders.set("X-RateLimit-Reset", it) }
             exchange.sendResponseHeaders(response.code, bytes.size.toLong())
@@ -109,7 +140,13 @@ class RemoteServerErrorTest {
         }
     }
 
-    private data class Response(val code: Int, val body: String, val retryAfter: String? = null, val reset: String? = null)
+    private data class Response(
+        val code: Int,
+        val body: String,
+        val retryAfter: String? = null,
+        val reset: String? = null,
+        val location: String? = null,
+    )
 
     private companion object {
         const val TOO_MANY_REQUESTS = 429

@@ -7,6 +7,7 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.database.internal.TackleSharedDatabase
+import com.sedsoftware.tackle.domain.model.Instance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -16,6 +17,31 @@ private const val FUTURE_API_VERSION = 99
 private const val PROFILE_FIELD_LIMIT = 6
 
 class InstanceCacheTest {
+
+    @Test
+    fun splitDomainLimitsAreReadByWebHostWithoutReplacingTheAccountDomainRow() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            TackleAppDatabase.Schema.create(driver)
+            val webHost = "social.example.org:8443"
+            val accountDomain = "example.org"
+            val database = TackleSharedDatabase({ webHost }, coroutineContext, driver)
+            val legacy = Instance(domain = accountDomain, title = "Legacy")
+            database.cacheInstanceInfo(legacy)
+            val config = Instance.Config(statuses = Instance.Config.Statuses(maxCharacters = LEGACY_CHARACTER_LIMIT))
+            val instance = Instance(domain = accountDomain, apiOrigin = "https://$webHost", config = config)
+            database.cacheInstanceInfo(instance)
+
+            val cached = database.getCachedInstanceInfo().first()
+            assertThat(cached.domain).isEqualTo(accountDomain)
+            assertThat(cached.cacheDomain).isEqualTo(webHost)
+            assertThat(cached.config.statuses.maxCharacters).isEqualTo(LEGACY_CHARACTER_LIMIT)
+            val other = TackleSharedDatabase({ accountDomain }, coroutineContext, driver)
+            assertThat(other.getCachedInstanceInfo().first().title).isEqualTo("Legacy")
+        } finally {
+            driver.close()
+        }
+    }
 
     @Test
     fun legacyInstanceCanBeReadAndReplacedWithNewCapabilities() = runTest {

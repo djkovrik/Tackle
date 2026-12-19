@@ -14,6 +14,7 @@ import com.sedsoftware.tackle.auth.model.InstanceInfoState
 import com.sedsoftware.tackle.auth.stubs.AuthComponentSettingsStub
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.utils.test.StoreTest
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
@@ -88,6 +89,64 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         // then
         assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.AUTHORIZED)
         assertThat(labels).contains(AuthStore.Label.NavigateToMainScreen)
+    }
+
+    @Test
+    fun `OAuth should leave editor limits readable under the web host when account domains differ`() = runTest {
+        asUnauthorized()
+        val cache = recordInstanceCache()
+        everySuspend { api.getServerInfo("https://social.example.org:8443") } returns splitInstance
+
+        store.init()
+        store.accept(AuthStore.Intent.OnTextInput("social.example.org:8443"))
+        store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
+
+        assertThat(labels).isEqualTo(listOf(AuthStore.Label.NavigateToMainScreen))
+        assertThat(settings.token).isEqualTo(Responses.TOKEN)
+        assertThat(settings.domainShort).isEqualTo("social.example.org:8443")
+        val cached = cache.getValue(settings.domainShort)
+        assertThat(cached.domain).isEqualTo("example.org")
+        assertThat(cached.config.statuses.maxCharacters).isEqualTo(1500)
+    }
+
+    @Test
+    fun `restoring a split domain session should refresh limits under the web host`() = runTest {
+        savedSplitSession()
+        val cache = recordInstanceCache()
+        everySuspend { api.getServerInfo(settings.domainNormalized) } returns splitInstance
+
+        store.init()
+
+        assertThat(labels).isEqualTo(listOf(AuthStore.Label.NavigateToMainScreen))
+        assertThat(cache.getValue(settings.domainShort)).isEqualTo(splitInstance)
+        verifySuspend(exactly(0)) { api.startAuthFlow(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `refresh should discard split domain limits after a token change`() = runTest {
+        savedSplitSession()
+        everySuspend { api.getServerInfo(settings.domainNormalized) } calls {
+            settings.token = "replacement"
+            splitInstance
+        }
+
+        store.init()
+
+        verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
+        assertThat(settings.token).isEqualTo("replacement")
+    }
+
+    @Test
+    fun `refresh should discard split domain limits after an origin change`() = runTest {
+        savedSplitSession()
+        everySuspend { api.getServerInfo(settings.domainNormalized) } calls {
+            settings.domainNormalized = "https://other.example.org"
+            splitInstance
+        }
+
+        store.init()
+
+        verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
     }
 
     @Test
@@ -285,6 +344,26 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
             mainContext = Dispatchers.Unconfined,
             ioContext = Dispatchers.Unconfined,
         ).create(autoInit = false)
+    }
+
+    private val splitInstance = Responses.validInstanceDetails.copy(
+        apiOrigin = "https://social.example.org:8443",
+        domain = "example.org",
+        config = Instance.Config(statuses = Instance.Config.Statuses(maxCharacters = 1500)),
+    )
+
+    private fun savedSplitSession() {
+        settings.domainNormalized = "https://social.example.org:8443"
+        settings.domainShort = "social.example.org:8443"
+        settings.token = Constants.TOKEN
+    }
+
+    private fun recordInstanceCache(): Map<String, Instance> {
+        val cache = mutableMapOf<String, Instance>()
+        everySuspend { database.cacheInstanceInfo(any()) } calls { (info: Instance) ->
+            cache[info.cacheDomain] = info
+        }
+        return cache
     }
 
     private fun asAuthorized() {

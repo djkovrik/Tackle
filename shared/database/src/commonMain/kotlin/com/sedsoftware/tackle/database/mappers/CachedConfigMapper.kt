@@ -9,7 +9,8 @@ import com.sedsoftware.tackle.domain.model.Instance
 
 internal object CachedConfigMapper {
 
-    fun toCache(from: Instance.Config): CachedConfig = CachedConfig(
+    fun toCache(from: Instance.Config, accountDomain: String? = null): CachedConfig = CachedConfig(
+        accountDomain = accountDomain,
         accounts = CachedAccounts(
             maxFeatureTags = from.accounts.maxFeatureTags,
             maxPinnedStatuses = from.accounts.maxPinnedStatuses,

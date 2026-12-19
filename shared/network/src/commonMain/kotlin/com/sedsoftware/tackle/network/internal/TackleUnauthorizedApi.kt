@@ -17,6 +17,7 @@ import com.sedsoftware.tackle.network.response.CustomEmojiResponse
 import com.sedsoftware.tackle.network.response.InstanceResponse
 import com.sedsoftware.tackle.network.response.TokenResponse
 import com.sedsoftware.tackle.utils.extension.roundToDecimals
+import io.ktor.client.call.body
 import io.ktor.client.plugins.onDownload
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.prepareGet
@@ -24,12 +25,14 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.io.IOException
 import kotlin.time.Duration.Companion.minutes
 
 internal class TackleUnauthorizedApi(
@@ -38,11 +41,19 @@ internal class TackleUnauthorizedApi(
 ) : BaseApi(domainProvider = domainProvider, tokenProvider = tokenProvider), UnauthorizedApi {
 
     override suspend fun getServerInfo(url: String): Instance =
-        doRequest<InstanceResponse, Instance>(
+        executeRequest(
             requestUrl = "$url/api/v2/instance",
             requestMethod = HttpMethod.Get,
             authenticated = false,
-            responseMapper = InstanceMapper::map,
+            responseMapper = { response ->
+                val requested = Url(url)
+                val actual = response.call.request.url
+                val sameOrigin = requested.protocol == actual.protocol &&
+                    requested.host.equals(actual.host, ignoreCase = true) && requested.port == actual.port
+                if (!sameOrigin) throw TackleException.NetworkException(IOException("Instance origin changed"))
+                val info = json.decodeFromString<InstanceResponse>(response.body())
+                InstanceMapper.map(info).copy(apiOrigin = url)
+            },
         )
 
     override suspend fun createApp(client: String, uri: String, scopes: String, website: String): Application =

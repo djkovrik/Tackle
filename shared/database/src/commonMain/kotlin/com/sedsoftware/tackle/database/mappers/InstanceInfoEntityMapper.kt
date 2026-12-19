@@ -25,7 +25,8 @@ internal object InstanceInfoEntityMapper {
         val config: Instance.Config = CachedConfigMapper.fromCache(cachedConfig)
 
         return Instance(
-            domain = from.domain,
+            domain = cachedConfig.accountDomain ?: from.domain,
+            apiOrigin = cachedConfig.accountDomain?.let { "https://${from.domain}" },
             title = from.title,
             version = from.version,
             sourceUrl = from.sourceUrl,
@@ -44,11 +45,13 @@ internal object InstanceInfoEntityMapper {
         val languagesStr: String = json.encodeToString(from.languages)
         val rulesCache: List<CachedRuleItemData> = from.rules.map { CachedRuleItemData(id = it.id, text = it.text, hint = it.hint) }
         val rulesStr: String = json.encodeToString(rulesCache)
-        val configCache: CachedConfig = CachedConfigMapper.toCache(from.config)
+        // Older rows used the public domain as the key. Keep them readable without a schema change.
+        val accountDomain = from.domain.takeIf { it != from.cacheDomain }
+        val configCache: CachedConfig = CachedConfigMapper.toCache(from.config, accountDomain)
         val configStr: String = json.encodeToString(configCache)
 
         return InstanceInfoEntity(
-            domain = from.domain,
+            domain = from.cacheDomain,
             title = from.title,
             version = from.version,
             sourceUrl = from.sourceUrl,

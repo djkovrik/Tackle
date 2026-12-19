@@ -30,11 +30,16 @@ internal class AuthFlowManager(
 
     suspend fun getInstanceInfo(url: String): Result<Instance> = runCatching {
         val response = api.getServerInfo(url)
-        database.cacheInstanceInfo(response)
+        currentCoroutineContext().ensureActive()
+        if (response.canCacheFor(url)) database.cacheInstanceInfo(response)
         return@runCatching response
     }.onFailure {
         if (it is CancellationException) throw it
     }
+
+    private fun Instance.canCacheFor(origin: String): Boolean =
+        domain.isNotBlank() && config.statuses.maxCharacters > 0 &&
+            (apiOrigin ?: "https://$domain") == origin
 
     suspend fun verifyCredentials(refreshInstance: Boolean = true): Result<Boolean> = runCatching {
         if (settings.domainNormalized.isEmpty() || settings.token.isEmpty()) {
@@ -80,7 +85,7 @@ internal class AuthFlowManager(
 
             if (origin != settings.domainNormalized || token != settings.token) return
             rememberPushCapabilities(instance)
-            if (instance.domain == settings.domainShort && instance.config.statuses.maxCharacters > 0) {
+            if (instance.canCacheFor(origin) && instance.cacheDomain == settings.domainShort) {
                 database.cacheInstanceInfo(instance)
             }
         }.onFailure {

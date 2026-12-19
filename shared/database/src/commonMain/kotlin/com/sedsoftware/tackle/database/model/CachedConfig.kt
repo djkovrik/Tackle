@@ -12,6 +12,7 @@ internal class CachedConfig(
     val translationEnabled: Boolean = false,
     val mastodonApiVersion: Int? = null,
     val vapidPublicKey: String = "",
+    val accountDomain: String? = null,
 ) {
 
     @Serializable
