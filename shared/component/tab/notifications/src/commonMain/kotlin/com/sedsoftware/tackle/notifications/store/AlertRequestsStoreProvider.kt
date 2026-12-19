@@ -190,10 +190,10 @@ internal class AlertRequestsStoreProvider(
                             selected = model.selected - msg.ids,
                             accepted = msg.accept,
                             merging = msg.accept || model.merging,
-                            mergePending = false,
+                            mergePending = !msg.accept && model.mergePending,
                         ),
                     )
-                    is Msg.MergeFinished -> copy(model = model.copy(merging = false, mergePending = !msg.ready && model.accepted == true))
+                    is Msg.MergeFinished -> copy(model = model.copy(merging = false, mergePending = !msg.ready))
                 }
             },
         ) {
