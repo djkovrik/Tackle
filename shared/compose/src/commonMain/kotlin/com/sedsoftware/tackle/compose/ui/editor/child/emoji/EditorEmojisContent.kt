@@ -70,6 +70,7 @@ internal fun EditorEmojisContent(
                                 chunk.forEach { emoji: CustomEmoji ->
                                     EditorEmoji(
                                         painter = painter.invoke(emoji.url),
+                                        shortcode = emoji.shortcode,
                                         modifier = Modifier.size(size = emojiContainerSize),
                                         onClick = { onClick.invoke(emoji) },
                                     )
