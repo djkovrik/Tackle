@@ -33,12 +33,14 @@ import tackle.shared.compose.generated.resources.editor_warning_hint
 internal fun EditorWarningContent(
     text: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onTextInput: (String) -> Unit = {},
     onTextClear: () -> Unit = {},
 ) {
 
     TackleWarningContainer(modifier = modifier) {
         TackleTextField(
+            enabled = enabled,
             value = text,
             onValueChange = onTextInput,
             singleLine = false,
@@ -55,7 +57,7 @@ internal fun EditorWarningContent(
                         tint = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier
                             .size(size = 18.dp)
-                            .clickable(onClick = onTextClear),
+                            .clickable(enabled = enabled, onClick = onTextClear),
                     )
                 }
             },

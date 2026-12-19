@@ -38,6 +38,7 @@ import tackle.shared.compose.generated.resources.editor_poll_multiple
 internal fun EditorPollContent(
     model: EditorPollComponent.Model,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     checkboxColor: Color = MaterialTheme.colorScheme.primary,
@@ -53,6 +54,7 @@ internal fun EditorPollContent(
     Column(modifier = modifier) {
         model.options.forEachIndexed { index, pollOption ->
             CustomPollChoice(
+                enabled = enabled,
                 index = index,
                 option = pollOption,
                 modifier = Modifier,
@@ -66,7 +68,7 @@ internal fun EditorPollContent(
             // Add icon
             TackleIconButton(
                 iconRes = Res.drawable.editor_add,
-                enabled = model.insertionAvailable,
+                enabled = enabled && model.insertionAvailable,
                 containerColor = containerColor,
                 contentColor = contentColor,
                 borderWidth = 1.dp,
@@ -86,7 +88,7 @@ internal fun EditorPollContent(
                         color = containerColor,
                         shape = MaterialTheme.shapes.extraLarge
                     )
-                    .clickable(onClick = onDurationPickerCall),
+                    .clickable(enabled = enabled, onClick = onDurationPickerCall),
             ) {
                 Text(
                     text = stringResource(resource = model.duration.getTitle()),
@@ -102,6 +104,7 @@ internal fun EditorPollContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
+                enabled = enabled,
                 checked = model.multiselectEnabled,
                 onCheckedChange = onMultiselectEnable,
                 colors = CheckboxDefaults.colors(
@@ -124,6 +127,7 @@ internal fun EditorPollContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
+                enabled = enabled,
                 checked = model.hideTotalsEnabled,
                 onCheckedChange = onHideTotalsEnable,
                 colors = CheckboxDefaults.colors(

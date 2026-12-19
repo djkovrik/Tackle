@@ -35,6 +35,7 @@ internal fun CustomPollChoice(
     index: Int,
     option: PollChoiceOption,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     deletionAvailable: Boolean = false,
     onTextInput: (String, String) -> Unit = { _, _ -> },
     onDelete: () -> Unit = {},
@@ -44,6 +45,7 @@ internal fun CustomPollChoice(
         modifier = modifier.padding(bottom = 4.dp),
     ) {
         TackleTextField(
+            enabled = enabled,
             value = option.text,
             onValueChange = { onTextInput.invoke(option.id, it) },
             textStyle = MaterialTheme.typography.bodyMedium,
@@ -66,6 +68,7 @@ internal fun CustomPollChoice(
             exit = scaleOut() + fadeOut(),
         ) {
             IconButton(
+                enabled = enabled,
                 onClick = onDelete,
                 modifier = Modifier
                     .size(size = 32.dp)

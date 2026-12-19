@@ -19,6 +19,7 @@ class EditorPollComponentDefault(
     private val componentContext: ComponentContext,
     private val storeFactory: StoreFactory,
     private val dispatchers: TackleDispatchers,
+    private val canEdit: () -> Boolean = { true },
 ) : EditorPollComponent, ComponentContext by componentContext {
 
     private val store: EditorPollStore =
@@ -33,31 +34,31 @@ class EditorPollComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onDurationPickerRequest(show: Boolean) {
-        store.accept(EditorPollStore.Intent.OnDurationPickerRequested(show))
+        if (canEdit()) store.accept(EditorPollStore.Intent.OnDurationPickerRequested(show))
     }
 
     override fun onDurationSelect(duration: PollDuration) {
-        store.accept(EditorPollStore.Intent.OnDurationSelected(duration))
+        if (canEdit()) store.accept(EditorPollStore.Intent.OnDurationSelected(duration))
     }
 
     override fun onMultiselectEnable(enabled: Boolean) {
-        store.accept(EditorPollStore.Intent.OnMultiselectEnabled(enabled))
+        if (canEdit()) store.accept(EditorPollStore.Intent.OnMultiselectEnabled(enabled))
     }
 
     override fun onHideTotalsEnable(enabled: Boolean) {
-        store.accept(EditorPollStore.Intent.OnHideTotalsEnabled(enabled))
+        if (canEdit()) store.accept(EditorPollStore.Intent.OnHideTotalsEnabled(enabled))
     }
 
     override fun onTextInput(id: String, text: String) {
-        store.accept(EditorPollStore.Intent.OnTextInput(id, text))
+        if (canEdit()) store.accept(EditorPollStore.Intent.OnTextInput(id, text))
     }
 
     override fun onAddPollOptionClick() {
-        store.accept(EditorPollStore.Intent.OnPollOptionAdded)
+        if (canEdit()) store.accept(EditorPollStore.Intent.OnPollOptionAdded)
     }
 
     override fun onDeletePollOptionClick(id: String) {
-        store.accept(EditorPollStore.Intent.OnPollOptionDeleted(id))
+        if (canEdit()) store.accept(EditorPollStore.Intent.OnPollOptionDeleted(id))
     }
 
     override fun changeComponentAvailability(available: Boolean) {
@@ -65,7 +66,7 @@ class EditorPollComponentDefault(
     }
 
     override fun toggleComponentVisibility() {
-        store.accept(EditorPollStore.Intent.ToggleComponentVisibility)
+        if (canEdit()) store.accept(EditorPollStore.Intent.ToggleComponentVisibility)
     }
 
     override fun updateInstanceConfig(config: Config) {
