@@ -17,6 +17,7 @@ import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
 import com.sedsoftware.tackle.editor.details.integration.EditorAttachmentDetailsComponentPreview
 import com.sedsoftware.tackle.editor.emojis.integration.EditorEmojisComponentPreview
 import com.sedsoftware.tackle.editor.integration.EditorComponentPreview
+import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.poll.model.PollChoiceOption
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -40,21 +41,29 @@ private fun PreviewPostEditor() = ScreenPreview {
 
 @Preview
 @Composable
-private fun PreviewPostEditorProcessingVideo() = PostEditorVideoPreview(sending = false)
+private fun PreviewPostEditorUploadingVideo() = PostEditorVideoPreview(AttachedFile.Status.LOADING, progress = 0.42f)
 
 @Preview
 @Composable
-private fun PreviewPostEditorSendingMedia() = PostEditorVideoPreview(sending = true)
+private fun PreviewPostEditorUploadFailed() = PostEditorVideoPreview(AttachedFile.Status.ERROR, progress = 0.42f)
+
+@Preview
+@Composable
+private fun PreviewPostEditorProcessingVideo() = PostEditorVideoPreview(AttachedFile.Status.LOADING, progress = 1f)
+
+@Preview
+@Composable
+private fun PreviewPostEditorSendingMedia() = PostEditorVideoPreview(AttachedFile.Status.LOADED, progress = 1f)
 
 @Composable
-private fun PostEditorVideoPreview(sending: Boolean) = ScreenPreview {
+private fun PostEditorVideoPreview(status: AttachedFile.Status, progress: Float) = ScreenPreview {
+    val sending = status == AttachedFile.Status.LOADED
     val video = PlatformFileWrapper("sunset.mp4", "mp4", "", "video/mp4", 2097152L, "2 MB") { ByteArray(0) }
     val uploaded = if (sending) {
         MediaAttachment("video", MediaAttachmentType.VIDEO, "https://example.org/sunset.mp4", "", "", "", "", null)
     } else {
         null
     }
-    val status = if (sending) AttachedFile.Status.LOADED else AttachedFile.Status.LOADING
     EditorContent(
         EditorComponentPreview(
             nickname = "tackle",
@@ -64,11 +73,28 @@ private fun PostEditorVideoPreview(sending: Boolean) = ScreenPreview {
             statusText = "Sunset at the lake",
             sendingActive = sending,
             statusCharactersLeft = 482,
-            attachments = listOf(AttachedFile("video", video, status, uploadProgress = 1f, serverCopy = uploaded)),
+            attachments = listOf(AttachedFile("video", video, status, uploadProgress = progress, serverCopy = uploaded)),
             attachmentsContentVisible = true,
             attachmentsButtonAvailable = false,
             pollButtonAvailable = false,
             sendButtonAvailable = false,
+        )
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewPostEditorScheduled() = ScreenPreview {
+    EditorContent(
+        EditorComponentPreview(
+            nickname = "tackle",
+            domain = "mastodon.social",
+            selectedLocale = AppLocale("English", "en"),
+            emojisButtonAvailable = true,
+            statusText = "Morning walk #nat",
+            statusCharactersLeft = 483,
+            scheduledDateLabel = "30.08.2030 12:34",
+            suggestions = listOf(EditorInputHintItem.HashTag("nature"), EditorInputHintItem.HashTag("naturephotography")),
         )
     )
 }
