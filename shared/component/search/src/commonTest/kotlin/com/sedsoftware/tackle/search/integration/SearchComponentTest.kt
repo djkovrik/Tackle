@@ -276,6 +276,29 @@ class SearchComponentTest : ComponentTest<SearchComponent>() {
     }
 
     @Test
+    fun editsDuringTheFirstSearchApplyOnlyToMatchingResultsOfThatRequest() = runTest {
+        collectionsEnabled = true
+        val original = AccountCollection("007", "003", "Artists")
+        val updated = original.copy(name = "Photographers", sensitive = true)
+        val boost = post.copy(id = "boost", reblog = post)
+        val edited = post.copy(content = "edited", contentAsPlainText = "edited")
+        val page = empty.copy(statuses = listOf(boost), collections = listOf(original))
+        val delayed = CompletableDeferred<Search>()
+        responses.add(delayed)
+        submit("artists")
+        component.updateStatus(edited)
+        component.updateStatus(post.copy(id = "other"))
+        component.onCollectionChanged(original.id, updated)
+        delayed.complete(page)
+        assertThat(model.results.statuses.single().reblog).isEqualTo(edited)
+        assertThat(model.results.collections).isEqualTo(listOf(updated))
+
+        respond(page)
+        component.onSubmit()
+        assertThat(model.results).isEqualTo(page)
+    }
+
+    @Test
     fun editsSurviveAnOverlappingPageAndDeletingTheOriginalRemovesItsBoost() = runTest {
         val boost = post.copy(id = "boost", reblog = post)
         respond(empty.copy(statuses = listOf(boost)))
@@ -325,13 +348,15 @@ class SearchComponentTest : ComponentTest<SearchComponent>() {
         val delayed = CompletableDeferred<Search>()
         responses.add(delayed)
         submit("old")
+        component.updateStatus(post.copy(content = "old edit"))
         assertThat(model.loading).isTrue()
         component.onQueryChanged("new")
         assertThat(model.loading).isFalse()
-        respond(empty.copy(accounts = listOf(account)))
+        val fresh = empty.copy(accounts = listOf(account), statuses = listOf(post))
+        respond(fresh)
         component.onSubmit()
         delayed.complete(empty.copy(statuses = listOf(post)))
-        assertThat(model.results).isEqualTo(empty.copy(accounts = listOf(account)))
+        assertThat(model.results).isEqualTo(fresh)
         assertThat(componentOutput.isEmpty()).isTrue()
     }
 
