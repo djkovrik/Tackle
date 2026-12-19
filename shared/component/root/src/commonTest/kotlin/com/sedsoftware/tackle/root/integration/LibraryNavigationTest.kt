@@ -147,6 +147,25 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun deletingFromBookmarksWhileRefreshingCannotBringThePostBack() {
+        val own = post.copy(account = post.account.copy(id = "own"))
+        home.homeTimeline.updateStatus(own)
+        everySuspend { api.bookmarks(first) } returns StatusPage(listOf(own), null)
+        everySuspend { api.deleteStatus(own.id, true) } returns Unit
+        home.onBookmarksClick()
+        val saved = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        val delayed = CompletableDeferred<StatusPage>()
+        everySuspend { api.bookmarks(first) } calls { delayed.await() }
+        saved.onPullToRefresh()
+        saved.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        delayed.complete(StatusPage(listOf(own), "older"))
+        assertThat(saved.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(saved.model.value.loadMoreKey != null).isEqualTo(true)
+        saved.onBack()
+        assertThat(home.homeTimeline.items.value.items.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
     fun deletingOwnBookmarkedPostRemovesItFromHomeAndSavedRows() {
         val origin = home
         val ownPost = post.copy(account = post.account.copy(id = "own"))

@@ -108,6 +108,15 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     }
 
     @Test
+    fun deletionWhileLoadingContextTakesPrecedenceOverAnEarlierEdit() = runTest {
+        component.updateStatus(ancestor.copy(content = "edited"))
+        component.removeStatus(ancestor.id)
+        pending.complete(focus)
+        assertThat(rows).isEqualTo(listOf(focus, reply))
+        assertThat(model.focusIndex).isEqualTo(0)
+    }
+
+    @Test
     fun delayedThreadLoadKeepsEditsSavedWhileWaitingForContext() = runTest {
         val updated = ancestor.copy(content = "revised")
         component.updateStatus(updated)

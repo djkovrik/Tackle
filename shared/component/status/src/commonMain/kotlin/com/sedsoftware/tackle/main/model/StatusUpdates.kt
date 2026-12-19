@@ -2,6 +2,9 @@ package com.sedsoftware.tackle.main.model
 
 import com.sedsoftware.tackle.domain.model.Status
 
+fun List<Status>.withoutDeletedStatuses(ids: Set<String>): List<Status> =
+    if (ids.isEmpty()) this else filterNot { it.id in ids || it.reblog?.id in ids }
+
 fun List<Status>.withUpdatedStatus(updated: Status): List<Status> =
     map { row ->
         val original = row.reblog

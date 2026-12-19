@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.model.filterContext
 import com.sedsoftware.tackle.domain.model.isHiddenIn
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.model.withUpdatedStatus
+import com.sedsoftware.tackle.main.model.withoutDeletedStatuses
 import com.sedsoftware.tackle.statuslist.domain.StatusListManager
 import com.sedsoftware.tackle.statuslist.domain.newerThan
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Intent
@@ -147,12 +148,13 @@ internal class StatusListStoreProvider(
 
                     is Msg.TimelinePageLoadingFailed -> copy(
                         failedRequest = msg.request,
+                        deletedDuringLoad = emptySet(),
                         editsDuringLoad = emptyMap(),
                         initialProgressVisible = false,
                         loadMoreProgressVisible = false,
                     )
 
-                    is Msg.StatusUpdated -> {
+                    is Msg.StatusUpdated -> if (msg.status.id in deletedDuringLoad) this else {
                         val visible = items.withMembership(msg.status).filter(::belongs)
                         copy(
                             items = visible,
@@ -163,9 +165,10 @@ internal class StatusListStoreProvider(
                     }
 
                     is Msg.StatusDeleted -> {
-                        val remaining = items.filterNot { it.id == msg.statusId || it.reblog?.id == msg.statusId }
+                        val remaining = items.withoutDeletedStatuses(setOf(msg.statusId))
                         copy(
                             items = remaining,
+                            deletedDuringLoad = if (isLoading) deletedDuringLoad + msg.statusId else emptySet(),
                             restoreId = restoreId?.takeIf { id -> remaining.any { it.id == id } },
                             emptyPlaceholderVisible = remaining.isEmpty() && (items.isNotEmpty() || emptyPlaceholderVisible),
                         )
@@ -234,9 +237,10 @@ internal class StatusListStoreProvider(
             msg.forcedRefresh -> incoming
             else -> items + incoming
         }
-        val updated = combined.distinctBy { it.id }.filter(::belongs)
+        val updated = combined.withoutDeletedStatuses(deletedDuringLoad).distinctBy { it.id }.filter(::belongs)
         val restore = if (msg.forcedRefresh && !msg.prepend) msg.restoreId else restoreId
         return copy(
+            deletedDuringLoad = emptySet(),
             editsDuringLoad = emptyMap(),
             initialProgressVisible = false,
             loadMoreProgressVisible = false,
