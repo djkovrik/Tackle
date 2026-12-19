@@ -1,8 +1,11 @@
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.decompose.extensions.compose.lifecycle.LifecycleController
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.github.panpf.sketch.PlatformContext
 import com.github.panpf.sketch.SingletonSketch
@@ -52,7 +55,9 @@ fun main() {
     }
 
     application {
-        Window(onCloseRequest = ::exitApplication, title = "Tackle") {
+        val windowState = rememberWindowState()
+        Window(onCloseRequest = ::exitApplication, state = windowState, title = "Tackle") {
+            LifecycleController(lifecycle, windowState, LocalWindowInfo.current)
             val dialogSettings = createDialogSettings(window)
             TackleTheme {
                 CompositionLocalProvider(LocalFileKitDialogSettings provides dialogSettings) {

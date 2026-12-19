@@ -1,7 +1,7 @@
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.window.ComposeUIViewController
 import com.arkivanov.decompose.DefaultComponentContext
-import com.arkivanov.essenty.lifecycle.LifecycleRegistry
+import com.arkivanov.essenty.lifecycle.ApplicationLifecycle
 import com.github.panpf.sketch.PlatformContext
 import com.github.panpf.sketch.SingletonSketch
 import com.github.panpf.sketch.Sketch
@@ -21,7 +21,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.ktor.client.HttpClient
 import platform.UIKit.UIViewController
 
-private val lifecycle: LifecycleRegistry = LifecycleRegistry()
+private val lifecycle = ApplicationLifecycle()
 private val dialogSettings: FileKitDialogSettings = createDialogSettings()
 private val root: RootComponent = RootComponentFactory(
     componentContext = DefaultComponentContext(lifecycle),
