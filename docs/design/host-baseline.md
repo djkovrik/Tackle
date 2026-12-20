@@ -4,7 +4,7 @@
 
 | Хост | Пост с аудио | Просмотр видео | Локальные миниатюры | Выбор файлов |
 |---|---|---|---|---|
-| Desktop JVM · Windows 11 | [Сбой при прокрутке](baseline/windows/README.md#audio) | [Сбой MP4 и GIF](baseline/windows/README.md#video) | [Две миниатюры и ALT](baseline/windows/README.md#editor) | [Отмена и выбор](baseline/windows/README.md#editor) |
+| Desktop JVM · Windows 11 | [MP3 и пауза](baseline/windows/README.md#recheck) | [MP4 и GIFV после исправления](baseline/windows/README.md#recheck) | [Две миниатюры и ALT](baseline/windows/README.md#editor) | [Отмена и выбор](baseline/windows/README.md#editor) |
 | Android · Pixel 6a | [MP3, пауза](baseline/android/README.md#audio) | [MP4, GIF, YouTube](baseline/android/README.md#video) | [Проверено, дефект удаления](baseline/android/README.md#thumbs) | [Отмена и множественный выбор](baseline/android/README.md#picker) |
 | iOS | Не проверено | Не проверено | Не проверено | Не проверено |
 
