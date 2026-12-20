@@ -76,6 +76,12 @@ kotlin {
             implementation(libs.lib.sketch.compose.extensions)
             implementation(libs.lib.sketch.ktor3)
             implementation(libs.lib.sketch.gif)
+        }
+        // The JVM publication of mediaplayer-kmp 2.0.9 pins mac-aarch64 even on Windows.
+        androidMain.dependencies {
+            implementation(libs.lib.mediaPlayer)
+        }
+        iosMain.dependencies {
             implementation(libs.lib.mediaPlayer)
         }
         val desktopTest by getting
@@ -88,6 +94,21 @@ kotlin {
         }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
+            val os = providers.systemProperty("os.name").get().lowercase()
+            val arch = providers.systemProperty("os.arch").get().lowercase()
+            val classifier = when {
+                os.startsWith("windows") -> "win"
+                os.startsWith("mac") -> "mac"
+                else -> "linux"
+            } + when (arch) {
+                "aarch64", "arm64" -> "-aarch64"
+                else -> ""
+            }
+            for (module in listOf("base", "graphics", "media", "swing")) {
+                implementation("org.openjfx:javafx-$module:${libs.versions.javafx.get()}:$classifier") {
+                    isTransitive = false
+                }
+            }
         }
     }
 }

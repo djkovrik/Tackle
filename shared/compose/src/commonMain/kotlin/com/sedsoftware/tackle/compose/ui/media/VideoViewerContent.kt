@@ -1,6 +1,5 @@
 package com.sedsoftware.tackle.compose.ui.media
 
-import VideoPlayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -35,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -135,6 +136,10 @@ internal fun VideoViewerContent(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier,
     ) { paddingValues: PaddingValues ->
+        // Native Swing surfaces paint above Compose, including captions and download status.
+        val density = LocalDensity.current
+        var progressHeight by remember { mutableStateOf(0.dp) }
+        var captionHeight by remember(displayedAttachment.description) { mutableStateOf(0.dp) }
         Box(
             modifier = Modifier
                 .padding(paddingValues = paddingValues)
@@ -147,6 +152,7 @@ internal fun VideoViewerContent(
                     .align(alignment = Alignment.TopCenter)
                     .zIndex(1f)
                     .animateContentSize()
+                    .onSizeChanged { if (requiresVideoInsets) progressHeight = with(density) { it.height.toDp() } }
                     .background(color = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 AnimatedVisibility(visible = downloadInProgress || downloadCompleted) {
@@ -168,6 +174,7 @@ internal fun VideoViewerContent(
 
             with(sharedTransitionScope) {
                 val playerModifier = Modifier
+                    .padding(top = progressHeight, bottom = captionHeight)
                     .fillMaxWidth()
                     .aspectRatio(ratio = displayedAttachment.displayRatio)
                     .align(alignment = Alignment.Center)
@@ -188,10 +195,8 @@ internal fun VideoViewerContent(
                         modifier = playerModifier,
                     )
                 } else {
-                    VideoPlayer(
-                        url = displayedAttachment.url,
-                        showControls = false,
-                        autoPlay = true,
+                    AttachmentPlayer(
+                        attachment = displayedAttachment,
                         modifier = playerModifier,
                     )
                 }
@@ -202,6 +207,7 @@ internal fun VideoViewerContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 64.dp, max = 160.dp)
+                        .onSizeChanged { if (requiresVideoInsets) captionHeight = with(density) { it.height.toDp() } }
                         .verticalScroll(state = rememberScrollState())
                         .align(alignment = Alignment.BottomCenter)
                         .background(color = MaterialTheme.colorScheme.surfaceVariant)

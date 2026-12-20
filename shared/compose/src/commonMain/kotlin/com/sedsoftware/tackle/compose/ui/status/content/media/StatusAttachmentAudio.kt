@@ -1,6 +1,5 @@
 package com.sedsoftware.tackle.compose.ui.status.content.media
 
-import MediaPlayer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.ui.media.AttachmentPlayer
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 
 @Composable
@@ -30,18 +30,9 @@ internal fun StatusAttachmentAudio(
                 shape = MaterialTheme.shapes.extraSmall,
             )
     ) {
-        MediaPlayer(
+        AttachmentPlayer(
+            attachment = displayedAttachment,
             modifier = Modifier.fillMaxWidth(),
-            url = displayedAttachment.url,
-            startTime = MaterialTheme.colorScheme.onSurface,
-            endTime =  MaterialTheme.colorScheme.onSurface,
-            volumeIconColor = MaterialTheme.colorScheme.primary,
-            playIconColor = MaterialTheme.colorScheme.primary,
-            sliderTrackColor = MaterialTheme.colorScheme.primary,
-            sliderIndicatorColor = MaterialTheme.colorScheme.primary,
-            showControls = false,
-            autoPlay = false,
-            headers = emptyMap(),
         )
     }
 }
