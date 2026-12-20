@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кого я рекомендую · D08.45 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+
+.bar > div { flex: 1; min-width: 0 }
+.bar h3 { max-width: none }
+.address { color: var(--muted); font-size: .8125em; line-height: calc(18 / 13); display: block }
+.results { overflow: auto; scrollbar-width: thin; flex: 1 }
+.hint { font-size: .875em; padding: 12px 16px }
+.member { display: flex; align-items: center; gap: 10px; padding: 0 6px 0 16px; min-height: 56px }
+.avatar { display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--neutral); color: var(--accent); width: 36px; height: 36px; font: 600 15px Inter, sans-serif }
+.identity { flex: 1; min-width: 0; padding: 9px 0 }
+.name { display: block; font-size: .9375em; line-height: calc(20 / 15); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.scene button:not(.back) { padding: 8px; font-size: .875em; font-weight: 600; color: var(--accent) }
+.scene { position:relative }
+.scene button:disabled { opacity:.45; cursor:default }
+.scene .open { gap:8px }
+#B .open { width:100%; justify-content:start; padding-left:16px; border-bottom:1px solid var(--line); border-radius:0 }
+.editor { padding:16px 16px 8px; border-bottom:1px solid var(--line) }
+.editor label { display:block; font-size:.8125em; color:var(--muted) }
+input { display:block; width:100%; margin-top:4px; font:inherit; font-size:calc(16px * var(--scale)); color:inherit; background:transparent; padding:12px; border:1px solid var(--muted); border-radius:12px }
+input::placeholder { color:var(--muted) }
+.actions { display:flex; justify-content:end; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px }
+.scene .actions .add { padding:4px 0 }
+.add span { border-radius:12px; padding:10px 16px; color:var(--on-accent); background:var(--accent); line-height:1.4 }
+.error, .scene .actions .confirm { color:var(--error) }
+.error { margin-top:8px; font-size:.875em }
+.error:empty { margin:0 }
+.empty { text-align:center; padding:96px 16px 0; font-size:.875em }
+.overlay { position:absolute; inset:0; display:grid; place-items:center; background:#100C1666 }
+.panel { width:min(320px, 100% - 32px); padding:20px; max-height:95%; overflow:auto; background:var(--surface); border-radius:20px }
+.sheet .panel { width:100%; align-self:end; border-radius:20px 20px 0 0; padding:20px 16px 12px }
+h4 { font-size:1.125em; margin:0 0 12px }
+.panel p { font-size:.875em }
+.panel strong { color:var(--ink) }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+footer { margin-top:12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.45 · Профиль</nav>
+<h1>Кого я рекомендую</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Добавьте @dasha@velo.example и попробуйте убрать рекомендацию. У каждого варианта свой список.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+  <label>Сценарий<select id="state">
+    <option value="ready">Рекомендации</option>
+    <option value="long">Длинные имена и адреса</option>
+    <option value="empty">Пусто</option>
+    <option value="addError">Ошибка при первом добавлении</option>
+    <option value="removeError">Ошибка при первом удалении</option>
+  </select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Строки аккаунтов из <a href="reaction-accounts.html#B">D08.5</a>, подтверждение из <a href="list-members.html#B">D08.26</a>. В макете имена и адреса вымышлены. Запросы к серверу не отправляются. Стрелка возвращает к <a href="profile-tab.html#B">профилю</a>.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const back = `<button class="back" aria-label="Назад">${icon('M20 12H4m8-8-8 8 8 8')}</button>`
+
+const minus = icon('M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12h8')
+const firstPage = [
+  ['Анна Ветрова','@anna@velo.example'],
+  ['Михаил Орлов','@misha@social.example'],
+  ['Крутим педали','@ride@velo.example'],
+  ['Соня','@sonya@city.example'],
+  ['Олег Серов','@oleg@social.example'],
+  ['Вера Никитина','@vera@velo.example'],
+  ['Денис Ким','@den@city.example'],
+  ['Лена','@lena@social.example']
+]
+
+const plus = icon('M12 4v16M4 12h16')
+const variants = [
+  ['A','Поле над списком','Адрес можно ввести сразу. Поле и кнопка занимают место даже при просмотре списка.'],
+  ['B','Раскрывающаяся строка','Под шапкой видна команда «Добавить по адресу». При нажатии на её месте появляется форма.'],
+  ['C','Плюс в шапке','Список начинается сразу под заголовком. Плюс открывает форму в нижней шторке.']
+]
+const panels = variants.map(([id,title,caption]) => {
+  const article = document.createElement('article')
+  article.id = id
+  const openButton = `<button class="open" aria-label="Добавить по адресу">${plus}${id==='B'?'Добавить по адресу':''}</button>`
+  const editor = `<form class="editor ${id==='C'?'panel':''}" ${id==='B'?'hidden':''}>
+    ${id==='C'?'<h4>Добавить по адресу</h4>':''}
+    <label>Адрес аккаунта<input autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@имя@сервер"></label>
+    <p class="error" role="alert"></p>
+    <div class="actions">
+      ${id==='A'?'':'<button type="button" class="cancel">Отмена</button>'}
+      <button class="add" disabled><span>Добавить</span></button>
+    </div>
+  </form>`
+  article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${caption}</p>
+    <div class="viewport"><div class="scene">
+      <header class="bar">${back}<div><h3>Кого я рекомендую</h3></div>${id==='C'?openButton:''}</header>
+      <div class="results" tabindex="0" role="region" aria-label="Рекомендации">
+        ${id==='B'?openButton:''}${id==='C'?'':editor}
+        <div class="members" role="list"></div>
+        <p class="empty">Вы пока никого не рекомендуете</p>
+        <div class="sr" role="status"></div>
+      </div>
+      ${id==='C'?`<div class="overlay sheet" hidden role="dialog" aria-label="Добавить по адресу">${editor}</div>`:''}
+      <div class="overlay removal" hidden role="dialog" aria-labelledby="title-${id}" aria-describedby="text-${id}">
+        <div class="panel">
+          <h4 id="title-${id}">Убрать из рекомендаций?</h4>
+          <p id="text-${id}">Аккаунт <strong></strong> исчезнет из рекомендаций в вашем профиле. Подписка сохранится.</p>
+          <p class="error" role="alert"></p>
+          <div class="actions"><button class="cancel">Отмена</button><button class="confirm">Убрать</button></div>
+        </div>
+      </div>
+    </div></div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const results = find('.results'), members = find('.members'), open = find('.open')
+  const form = find('.editor'), input = find('input'), add = find('.add'), sheet = find('.sheet')
+  const removal = find('.removal'), confirm = find('.confirm')
+  let timer, failure, target, busy
+  function overlay(node, visible) {
+    node.hidden = !visible
+    results.inert = find('.bar').inert = visible
+  }
+  function row(name,address) {
+    const member = document.createElement('div')
+    member.className = 'member'
+    member.setAttribute('role','listitem')
+    member.innerHTML = `<span class="avatar" aria-hidden="true"></span>
+      <div class="identity"><strong class="name"></strong><span class="address"></span></div>
+      <button class="remove" title="Убрать из рекомендаций">${minus}</button>`
+    member.querySelector('.avatar').textContent = Array.from(name)[0].toUpperCase()
+    member.querySelector('.name').textContent = name
+    member.querySelector('.name').title = name
+    member.querySelector('.address').textContent = address
+    member.querySelector('.remove').setAttribute('aria-label', 'Убрать из рекомендаций ' + address)
+    return member
+  }
+  const account = () => input.value.trim().replace(/^@/,'').trim()
+  function refresh() {
+    add.disabled = busy || !account()
+    find('.empty').hidden = !!members.childElementCount
+  }
+  function clearError() {
+    find('.editor .error').textContent = ''
+    find('.add span').textContent = 'Добавить'
+    refresh()
+  }
+  input.oninput = clearError
+  function closeEditor() {
+    input.value = ''
+    clearError()
+    if (sheet) overlay(sheet,false)
+    if (id==='B') {
+      form.hidden = true
+      open.hidden = false
+    }
+  }
+  if (open) {
+    open.onclick = () => {
+      if (sheet) overlay(sheet,true)
+      else {
+        open.hidden = true
+        form.hidden = false
+      }
+      input.focus()
+    }
+    find('.editor .cancel').onclick = () => {
+      closeEditor()
+      open.focus()
+    }
+  }
+  function lock(value) {
+    busy = value
+    input.readOnly = busy
+    article.querySelectorAll('button').forEach(button => button.disabled = busy)
+    refresh()
+  }
+  function change(kind,success) {
+    lock(true)
+    const adding = kind==='addError'
+    const label = adding ? find('.add span') : confirm
+    const error = find(adding ? '.editor .error' : '.removal .error')
+    error.textContent = ''
+    label.textContent = adding?'Добавляем…':'Убираем…'
+    timer = setTimeout(() => {
+      lock(false)
+      if (failure===kind) {
+        failure = null
+        error.textContent = adding?'Не удалось добавить аккаунт.':'Не удалось убрать рекомендацию.'
+        label.textContent = 'Повторить'
+        ;(adding?add:confirm).focus()
+        return
+      }
+      success()
+      refresh()
+    },500)
+  }
+  form.onsubmit = event => {
+    event.preventDefault()
+    if (add.disabled) return
+    const address = '@' + account()
+    change('addError', () => {
+      const existing = [...members.children].find(item =>
+        item.querySelector('.address').textContent.toLowerCase()===address.toLowerCase())
+      const name = address.toLowerCase()==='@dasha@velo.example'?'Дарья':address.slice(1).split('@')[0] || address
+      members.prepend(existing || row(name,address))
+      closeEditor()
+      results.scrollTop = 0
+      find('.sr').textContent = address + ' в начале списка рекомендаций'
+      ;(open || input).focus()
+    })
+  }
+  members.onclick = event => {
+    const button = event.target.closest('.remove')
+    if (!button || busy) return
+    target = button.closest('.member')
+    find('.removal strong').textContent = target.querySelector('.address').textContent
+    find('.removal .error').textContent = ''
+    confirm.textContent = 'Убрать'
+    overlay(removal,true)
+    find('.removal .cancel').focus()
+  }
+  find('.removal .cancel').onclick = () => {
+    overlay(removal,false)
+    target.querySelector('.remove').focus()
+  }
+  confirm.onclick = () => change('removeError', () => {
+    overlay(removal,false)
+    const adjacent = target.nextElementSibling || target.previousElementSibling
+    target.remove()
+    find('.sr').textContent = 'Рекомендация удалена'
+    ;(adjacent?.querySelector('.remove') || (id==='B' && !form.hidden ? input : open) || input).focus()
+  })
+  find('.back').onclick = () => {
+    if (id==='B' && !form.hidden) find('.editor .cancel').click()
+    else location.href = 'profile-tab.html#B'
+  }
+  article.addEventListener('keydown',event => {
+    if (event.key!=='Escape' || busy) return
+    if (!removal.hidden) find('.removal .cancel').click()
+    else if (open && !form.hidden && !sheet?.hidden) find('.editor .cancel').click()
+  })
+  return state => {
+    clearTimeout(timer)
+    lock(false)
+    overlay(removal,false)
+    closeEditor()
+    failure = state
+    members.replaceChildren()
+    if (state==='long') members.append(row('Александра Константинопольская','@alexandra@cycling.community.example'))
+    if (state!=='empty') firstPage.forEach(person => members.append(row(...person)))
+    find('.sr').textContent = ''
+    results.scrollTop = 0
+    refresh()
+  }
+})
+function update(event) {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  if (!event || event.target===get('state')) panels.forEach(render => render(get('state').value))
+}
+document.querySelector('form').addEventListener('change',update)
+document.querySelector('form').addEventListener('reset',() => setTimeout(update,0))
+update()
+</script>
+</body>
+</html>

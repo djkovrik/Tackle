@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Настройки подписки · D08.32 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header strong { flex: 1; font-weight: inherit }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+.identity { margin-top: 8px }
+.follow { max-width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.follow:hover { background: transparent; filter: brightness(.9) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats div { display:flex; align-items:center; justify-content:center; min-height:48px; flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0 }
+.bar button { flex: none }
+.results { overflow-y: auto; scrollbar-width: thin; flex: auto; min-height: 0 }
+:root:has(#height [value=compact]:checked) .scene { height: 388px }
+.bar h3 { font-size: 1.125em; flex: 1 1 7ch; overflow-wrap: normal }
+.action, .save { font-size: .9em; font-weight: 600; color: var(--accent); padding: 0 12px }
+.bar .save { margin-left: auto }
+.results { padding: 14px 16px; scroll-padding: 12px }
+fieldset { border: none; min-width: 0; padding: 0; margin: 0 }
+.field { display: block; position: relative }
+.field input {
+  display: block; width: 100%; padding: 14px 12px; color: inherit; caret-color: var(--accent);
+  border-radius: 8px; border: 1px solid var(--muted); background: transparent; font: inherit; resize: none;
+}
+.field :focus-visible { outline: 2px solid var(--accent) }
+.field > span, .hint, small, legend { font-size: .8125em; line-height: 1.385; color: var(--muted) }
+.field > span { display: block; margin-bottom: 6px }
+.outline > span { position: absolute; top: 0; transform: translateY(-50%); left: 9px; padding: 0 4px; background: var(--surface) }
+.hint { display: flex; justify-content: space-between; gap: 8px; margin: 4px 4px 18px }
+.field:has([aria-invalid=true]) > span, .invalid, .error { color: var(--error) }
+.field [aria-invalid=true] { border-color: var(--error); outline-color: var(--error) }
+.choice { display: flex; gap: 12px; min-height: 48px; align-items: center; cursor: pointer; padding: 6px 0 }
+.choice input { flex: none; margin: 0; cursor: inherit; appearance: none; border: 2px solid var(--muted); width: 20px; height: 20px; border-radius: 20px }
+.choice input:focus-visible { outline-offset: 2px }
+.choice input:checked { border-color: var(--accent); background: var(--accent) }
+.choice [role=switch] { width: 40px; height: 24px; margin-left: auto; background: var(--neutral) }
+[role=switch]::before { content: ''; display: block; margin: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted) }
+[role=switch]:checked::before { transform: translateX(16px); background: var(--on-accent) }
+small { display: block; margin-top: 3px }
+button:disabled, fieldset:disabled { opacity: .55; cursor: default }
+.scene { position: relative }
+footer { margin-top: 12px }
+.scrim { position: absolute; inset: 0; background: #100C1666 }
+.editor { position: relative; background: var(--surface); display: flex; flex-direction: column; height: 100% }
+.sheet { height: auto; max-height: calc(100% - 12px); margin-top: auto; border-radius: 20px 20px 0 0 }
+.sheet::before { content: ""; flex: none; margin: 10px auto 0; width: 32px; height: 4px; background: var(--muted); border-radius: 4px }
+.bar .save { padding: 0 8px }
+.catalog { position: absolute; inset: 0; overflow: auto }
+.follow span { background: var(--neutral); color: var(--ink); gap: 6px; display: flex; align-items: center }
+.bar { flex: none }
+.bar h3 { flex-basis: auto; overflow-wrap: anywhere }
+.results { padding-top: 0 }
+.results .address { margin: 0 0 12px }
+.filter { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 16px }
+.open { padding: 0; text-align: left; justify-content: space-between; width: 100%; gap: 8px }
+.action { padding-inline: 4px }
+.reset { margin-top: 6px }
+.chips { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 4px }
+.chips button { padding: 0; max-width: 100%; text-align: left }
+.chips span { display: flex; align-items: center; gap: 6px; background: var(--neutral); padding: 6px 10px; border-radius: 10px; font-size: .875em }
+.chips svg { width: 18px; height: 18px }
+.chips .add { width: auto }
+.chips .add span { background: transparent; border: 1px solid var(--line); font-size: 1em }
+.picker { height: 84% }
+.options .choice input { border-radius: 4px }
+.options input:checked::before { content: ""; display: block; width: 5px; height: 10px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: translate(5px,1px) rotate(45deg) }
+.options small { margin-left: auto }
+.error { margin-top: 8px; font-size: .875em }
+.hint { margin-bottom: 0 }
+dialog { border: none; padding: 20px; background: var(--surface); color: var(--ink); width: min(var(--width), 92vw); font-size: calc(16px * var(--scale)); border-radius: 20px }
+dialog::backdrop { background: #100c1670 }
+dialog button { margin-left: auto }
+dialog h3 { margin-bottom: 16px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.32 · Публичный профиль</nav>
+<h1>Настройки подписки</h1>
+<p><strong>Утверждён вариант B «Список с поиском» со всеми рекомендациями.</strong> Откройте настройки из меню <a href="profile-follow.html#B">«Вы подписаны»</a>. Измените параметры или выберите языки постов. Пустой выбор означает, что вы увидите посты на всех языках.</p>
+<form>
+  <label>Языки<select id="state"><option value="ready">Русский, Английский</option><option value="all">Все языки</option><option value="unknown">Неизвестный код</option><option value="long">Много языков</option></select></label>
+  <label>Следующий ответ<select id="response"><option value="ok">Успех</option><option value="error">Ошибка</option></select></label>
+  <label>Имя и адрес<select id="data"><option value="normal">Обычные</option><option value="long">Длинные</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Высота<select id="height"><option value="full">Обычная</option><option value="compact">С клавиатурой</option></select></label>
+</form>
+<main></main>
+<footer>Варианты работают независимо. Справочник языков приведён для примера. Сервер имитируется локально. «Ошибка» действует на одно сохранение. Смена набора языков в панели примеров начинает сценарий заново.</footer>
+<dialog aria-labelledby="confirmTitle">
+  <h3 id="confirmTitle">Выйти без сохранения?</h3>
+  <button class="action" autofocus>Продолжить правку</button>
+  <button class="discard error">Выйти без сохранения</button>
+</dialog>
+<script>
+const names = {
+  EN: 'Английский', AR: 'Арабский', BE: 'Белорусский', BG: 'Болгарский', HU: 'Венгерский',
+  VI: 'Вьетнамский', EL: 'Греческий', DA: 'Датский', ES: 'Испанский', IT: 'Итальянский',
+  ZH: 'Китайский', KO: 'Корейский', DE: 'Немецкий', NL: 'Нидерландский', PL: 'Польский',
+  PT: 'Португальский', RU: 'Русский', GD: 'Шотландский гэльский', TR: 'Турецкий',
+  UK: 'Украинский', FI: 'Финский', FR: 'Французский', CS: 'Чешский', SV: 'Шведский', JA: 'Японский'
+}
+const codes = Object.keys(names).sort((a, b) => names[a].localeCompare(names[b], 'ru'))
+const long = () => byId('data').value === 'long'
+const address = () => long() ? '@anna.vetrova@velotravel.community.example' : '@anna@velo.social'
+const byId = id => document.getElementById(id)
+const dialog = document.querySelector('dialog')
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const cross = icon('M6 6l12 12M18 6 6 18')
+const label = code => names[code.toUpperCase()] || code.toUpperCase()
+const summary = list => list.length ? list.map(label).join(', ') : 'Все языки'
+const samples = {ready:['ru','en'], all:[], unknown:['ru','zz'], long:['ru','en','gd','nl','de','es','ja','cs']}
+const examples = [
+  ['A','Коды языков','Введите двухбуквенные коды через запятую.'],
+  ['B','Список с поиском','Нажмите «Языки постов» и отметьте несколько языков.'],
+  ['C','Чипы','Удалите язык крестиком или найдите новый через «Добавить».']
+]
+function parse(text) {
+  if (!text.trim()) return []
+  const parts = text.split(',').map(item => item.trim())
+  return parts.every(item => /^[a-zA-Z]{2}$/.test(item)) ? [...new Set(parts.map(item => item.toLowerCase()))] : null
+}
+function example([id,title,description]) {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport scene">
+      <div class="catalog" inert>
+        <header>${icon('M20 12H4m8-8-8 8 8 8')}<strong>Профиль</strong>${icon('M5 12h1m6 0h1m6 0h1')}</header>
+        <div class="cover"></div>
+        <div class="profile">
+          <div class="row"><span class="avatar bike"></span><button class="follow"><span>Вы подписаны ${icon('m6 9 6 6 6-6')}</span></button></div>
+          <div class="identity"><div class="name"></div><div class="address"></div></div>
+          <p class="bio">Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.</p>
+          <div class="stats"><div><b>1,3 К</b>Посты</div><div><b>218</b>Подписки</div><div><b>947</b>Подписчики</div></div>
+          <button class="action reopen">Настройки подписки</button>
+          <p role="status"></p>
+        </div>
+      </div>
+      <div class="scrim"></div>
+      <section class="editor sheet" aria-label="Подписка"></section>
+    </div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const sheet = find('.sheet')
+  let saved = {reblogs:true, notify:false, languages:samples[byId('state').value]}
+  let draft, text, busy = false, failed = false
+  const dirty = () => draft.reblogs !== saved.reblogs || draft.notify !== saved.notify ||
+    !draft.languages || [...draft.languages].sort().join() !== [...saved.languages].sort().join()
+  function reset() {
+    draft = structuredClone(saved)
+    text = draft.languages.join(', ')
+    failed = false
+    find('.catalog').inert = true
+    sheet.hidden = find('.scrim').hidden = false
+    render()
+  }
+  function close(message = '') {
+    sheet.hidden = find('.scrim').hidden = true
+    find('.catalog').inert = false
+    find('.reopen').focus({preventScroll:true})
+    find('[role=status]').textContent = message
+  }
+  function exit() {
+    if (busy || sheet.hidden) return
+    if (sheet.classList.contains('picker')) return render('.open')
+    if (!dirty()) return close()
+    dialog.querySelector('.discard').onclick = () => { dialog.close(); close() }
+    dialog.showModal()
+  }
+  function update() {
+    find('.save').disabled = busy || !dirty() || !draft.languages
+    find('.failure').hidden = !failed
+    find('.reset').hidden = id === 'B' || draft.languages?.length === 0
+    if (id === 'A') {
+      find('.codes').setAttribute('aria-invalid',!draft.languages)
+      find('.hint').classList.toggle('invalid',!draft.languages)
+      find('.hint').textContent = !draft.languages ? 'Введите по две латинские буквы через запятую, например ru, en.' :
+        draft.languages.length ? 'Коды из двух латинских букв через запятую.' : 'Все языки'
+    }
+  }
+  function render(focus) {
+    sheet.classList.remove('picker')
+    const list = draft.languages
+    const filter = id === 'A' ? `
+      <label class="field outline"><span>Языки постов</span><input class="codes" aria-describedby="hint" autocomplete="off"></label>
+      <div class="hint" id="hint" aria-live="polite"></div>` : id === 'B' ? `
+      <button class="open"><span>Языки постов<small>${summary(list)}</small></span>${icon('m9 6 6 6-6 6')}</button>` : `
+      Языки постов${list.length ? '' : '<small>Все языки</small>'}
+      <div class="chips">${list.map(code => `<button data-code="${code}" aria-label="Убрать ${label(code)}"><span>${label(code)} ${cross}</span></button>`).join('')}
+      <button class="open add action"><span>+ Добавить</span></button></div>`
+    sheet.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Закрыть">${cross}</button>
+        <h3>Подписка</h3><button class="save">Сохранить</button></div>
+      <div class="results">
+        <div class="address">${address()}</div>
+        <fieldset>
+          <label class="choice">Показывать репосты<input type="checkbox" role="switch" name="reblogs"></label>
+          <label class="choice">Уведомлять о новых постах<input type="checkbox" role="switch" name="notify"></label>
+          <div class="filter">${filter}<button class="reset action">Сбросить до всех языков</button></div>
+          <div class="failure error" role="alert" hidden>Не удалось сохранить настройки.<button class="action retry">Повторить</button></div>
+        </fieldset>
+      </div>`
+    find('.back').onclick = exit
+    find('.retry').onclick = find('.save').onclick = save
+    for (const input of sheet.querySelectorAll('[role=switch]')) {
+      input.checked = draft[input.name]
+      input.onchange = () => { draft[input.name] = input.checked; failed = false; update() }
+    }
+    if (id === 'A') {
+      find('.codes').value = text
+      find('.codes').oninput = event => {
+        text = event.target.value
+        draft.languages = parse(text)
+        failed = false
+        update()
+      }
+    } else {
+      find('.open').onclick = picker
+      for (const chip of sheet.querySelectorAll('[data-code]')) {
+        chip.onclick = () => changeList(list.filter(code => code !== chip.dataset.code))
+      }
+    }
+    find('.reset').onclick = () => changeList([])
+    update()
+    if (focus) find(focus).focus({preventScroll:true})
+  }
+  function changeList(next) {
+    draft.languages = next
+    text = next.join(', ')
+    failed = false
+    render(id === 'A' ? '.codes' : '.open')
+  }
+  function picker() {
+    const selection = new Set(draft.languages)
+    const choices = [...new Set([...selection,...saved.languages,...codes.map(code => code.toLowerCase())])]
+    sheet.classList.add('picker')
+    sheet.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Назад без изменений">${icon('M20 12H4m8-8-8 8 8 8')}</button>
+        <h3>Языки постов</h3><button class="done save">Готово</button></div>
+      <div class="results">
+        <label class="field"><input type="search" aria-label="Название или код" placeholder="Название или код"></label>
+        <button class="all action">Все языки</button>
+        <div class="options"></div>
+      </div>`
+    const input = find('[type=search]')
+    function status() {
+      find('.all').disabled = !selection.size
+      find('.all').textContent = selection.size ? 'Сбросить до всех языков' : 'Все языки'
+    }
+    function search() {
+      const query = input.value.toLowerCase().trim()
+      find('.options').innerHTML = choices.filter(code => code.includes(query) || label(code).toLowerCase().includes(query))
+        .map(code => `<label class="choice"><input type="checkbox" value="${code}" ${selection.has(code) ? 'checked' : ''}>
+          ${label(code)}<small>${names[code.toUpperCase()] ? code : 'Нет в справочнике'}</small></label>`).join('') ||
+        '<p role="status">Языки не найдены</p>'
+      status()
+    }
+    find('.options').onchange = ({target}) => {
+      if (target.checked) selection.add(target.value)
+      else selection.delete(target.value)
+      status()
+    }
+    input.oninput = search
+    find('.all').onclick = () => { selection.clear(); input.value = ''; search(); input.focus() }
+    find('.back').onclick = exit
+    find('.done').onclick = () => changeList([...selection])
+    search()
+    input.focus({preventScroll:true})
+  }
+  function save() {
+    if (busy || !dirty() || !draft.languages) return
+    busy = true
+    failed = false
+    const error = byId('response').value === 'error'
+    byId('response').value = 'ok'
+    byId('state').disabled = true
+    find('fieldset').disabled = find('.back').disabled = true
+    find('.save').textContent = 'Сохраняем…'
+    update()
+    setTimeout(() => {
+      busy = false
+
+      find('fieldset').disabled = find('.back').disabled = false
+      byId('state').disabled = !!document.querySelector('fieldset:disabled')
+      find('.save').textContent = 'Сохранить'
+      if (error) {
+        failed = true
+        update()
+        find('.results').scrollTop = find('.results').scrollHeight
+        find('.retry').focus({preventScroll:true})
+      } else {
+        saved = structuredClone(draft)
+        close('Настройки сохранены')
+      }
+    },900)
+  }
+  article.onkeydown = event => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault()
+      exit()
+    }
+  }
+  find('.scrim').onclick = exit
+  find('.reopen').onclick = find('.follow').onclick = () => { reset(); find('.back').focus({preventScroll:true}) }
+  reset()
+}
+function show() {
+  document.querySelector('main').replaceChildren()
+  examples.forEach(example)
+  layout()
+}
+function layout() {
+  document.documentElement.style.setProperty('--width',byId('width').value+'px')
+  document.documentElement.style.setProperty('--scale',byId('scale').value)
+  document.querySelectorAll('.name').forEach(node => node.textContent = long() ? 'Анна Ветрова • Велопутешествия и фотография' : 'Анна Ветрова')
+  document.querySelectorAll('.address').forEach(node => node.textContent = address())
+}
+dialog.querySelector('.action').onclick = () => dialog.close()
+document.querySelector('form').onchange = event => event.target.id === 'state' ? show() : layout()
+show()
+</script>
+</body>
+</html>

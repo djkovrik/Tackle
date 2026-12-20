@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Знакомые подписчики · D08.35 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header strong { flex: 1; font-weight: inherit }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+.identity { margin-top: 8px }
+.follow { max-width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats div { display:flex; align-items:center; justify-content:center; min-height:48px; flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+.stats.vertical { flex-direction: column }
+.stats.vertical div { flex-direction: row-reverse; justify-content: space-between; padding-inline: 8px }
+.placeholder { border-top: 1px solid var(--line); padding: 22px 16px; display: grid; gap: 18px }
+.placeholder i { width: 63%; height: 10px; border-radius: 5px; background: var(--neutral) }
+.placeholder i:last-child { width: 39% }
+dialog { background: var(--surface); color: var(--ink); border: 0; border-radius: 20px; padding: 20px; width: min(var(--width),92vw); font-size: calc(16px * var(--scale)); overflow-wrap: anywhere }
+dialog::backdrop { background: #100c1670 }
+dialog button { justify-content: start; width: 100%; text-align: left }
+h3 { margin: 0 0 12px }
+
+.row { min-height: 48px }
+.row > :nth-child(2) { margin-left: auto }
+.quiet { color: var(--muted); font-size: .875em }
+.back { display: grid; place-items: center; width: 48px }
+.back svg { width: 24px; height: 24px }
+button:disabled { opacity: .6; cursor: wait }
+.error { font-size: .875em; color: var(--error); margin-top: 8px }
+footer { margin-top: 12px }
+dialog.sheet { margin-bottom: 0; border-radius: 20px 20px 0 0; padding-top: 12px }
+.sheet::before { display: block; content: ""; width: 32px; height: 4px; background: var(--line); border-radius: 4px; margin: 0 auto 20px }
+.entry { display:flex; align-items:center; min-height:48px; border-radius:12px; width:100%; justify-content:start; text-align:left; gap:10px; padding:8px 12px; font-size:.9375em }
+.entry { background:var(--neutral); color:var(--on-neutral); margin-bottom:14px }
+
+.entry svg { width:20px; height:20px }
+.entry svg:last-child { margin-left:auto }
+.follow svg { width:20px; height:20px }
+.follow.following span { border:0; padding-right:10px; display:flex; align-items:center; gap:4px; background:var(--neutral); color:var(--on-neutral) }
+.familiar { margin:0 -16px 12px; border-top:1px solid var(--line) }
+.familiar h3 { margin:12px 16px 4px; font-size:.9375em; font-weight:600 }
+.account, .summary { position:relative; width:100%; justify-content:start; padding:8px 16px; gap:12px; min-height:56px; text-align:left }
+.account + .account::before { content:""; position:absolute; inset:0 0 auto 64px; height:1px; background:var(--line) }
+.face { display:grid; place-items:center; width:36px; height:36px; flex:none; background:var(--tint); color:var(--accent); border-radius:50%; font:600 16px Inter,sans-serif }
+.face.t1 { color:#1D5157; background:#CBE6E4 }
+.face.t2 { color:#574584; background:#E1DAFA }
+.face.t3 { color:#785136; background:#F5E1C5 }
+.account .identity { min-width:0; margin:0 }
+.account .name { display:block; font-size:.9375em; line-height:1.33334; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.account .address { display:block; font-size:.8125em; line-height:1.38462; margin:0 }
+.faces { display:flex; flex:none; isolation:isolate }
+.faces .face { width:32px; height:32px; font-size:14px; box-shadow:0 0 0 2px var(--surface) }
+.faces .face + .face { margin-left:-9px }
+.summary { gap:10px; font-size:.9375em; font-weight:600 }
+.summary .copy { min-width:0; flex:1 }
+.summary small { display:block; font-size:.87em; color:var(--muted); font-weight:400 }
+.summary svg,.entry svg { color:var(--muted); flex:none; width:20px; height:20px }
+.notice { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 16px; font-size:.875em; min-height:48px }
+.notice span { flex:1 1 140px }
+.retry { font-weight:600; color:var(--accent) }
+dialog { max-height:88dvh; padding:0 0 12px }
+dialog header { font-size:1em; padding-left:16px }
+dialog h3 { flex:1; margin:0; font-size:1.125em }
+dialog p { margin:0 16px 12px; font-size:.875em }
+dialog header button { width:48px; justify-content:center }
+dialog :focus-visible { outline-offset:-2px }
+#person .face { width:64px; height:64px; font-size:26px; margin-bottom:12px }
+#person .profile { padding-bottom:12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.35 · Публичный профиль</nav>
+<h1>Знакомые подписчики</h1>
+<p><strong>Утверждён вариант B «Аватары и имена» со всеми рекомендациями.</strong> Кто из ваших подписок читает Анну? Нажмите на строку под счётчиками, откройте профиль и вернитесь к списку.</p>
+<form>
+  <label>Ответ сервера<select id="sample"><option value="5">5 аккаунтов</option><option value="2">2 аккаунта</option><option value="1">1 аккаунт</option><option value="empty">Пусто</option><option value="loading">Загрузка</option><option value="error">Ошибка</option></select></label>
+  <label>Профиль<select id="state"><option value="following">Вы подписаны</option><option value="open">Без подписки</option><option value="self">Свой профиль</option></select></label>
+  <label>Личная заметка<select id="note"><option value="empty">Нет</option><option value="saved">Есть</option></select></label>
+  <label>Имя и адрес<select id="data"><option value="normal">Обычные</option><option value="long">Длинные</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>Число «ещё 3» относится только к полученному списку. Если пришёл один аккаунт, сразу открываем его профиль. При возврате восстанавливаем позицию прокрутки и фокус на выбранной строке. Все данные вымышлены. Повтор после ошибки имитирует успешный ответ. Остальные действия в <a href="profile-header.html#B">шапке</a> и <a href="profile-note.html#B">заметка</a> показаны для контекста.</footer>
+<dialog id="list" class="sheet" aria-labelledby="title" aria-describedby="hint">
+  <header><h3 id="title">Из ваших подписок</h3><button class="close" autofocus aria-label="Закрыть">×</button></header>
+  <p id="hint">Вы подписаны на эти аккаунты, а они читают Анну. Сервер мог вернуть только часть списка.</p>
+  <div id="rows"></div>
+</dialog>
+<dialog id="person" aria-labelledby="personName">
+  <header><button class="return" autofocus aria-label="Назад"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg></button>Профиль</header>
+  <div class="profile"></div>
+</dialog>
+<script>
+const variants = [
+  ['A','Список в профиле','Имена и адреса видны сразу. Посты сдвигаются вниз с каждой строкой.'],
+  ['B','Аватары и имена','Видны первые два имени. Нажмите, чтобы увидеть адреса и остальных читателей.'],
+  ['C','Только аватары','Короткая строка. Чтобы узнать имена, нужно открыть список.']
+]
+const byId = id => document.getElementById(id)
+const main = document.querySelector('main')
+const state = () => byId('state').value
+const selfProfile = () => state() === 'self'
+const long = () => byId('data').value === 'long'
+const address = () => long() ? '@anna.vetrova@velotravel.community.example' : '@anna@velo.example'
+const icon = path => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+const lock = icon('M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM8 10V7a4 4 0 1 1 8 0v3m-4 4v3')
+function control() {
+  if (selfProfile()) return '<span class="quiet">Ваш профиль</span>'
+  return state()==='following'
+    ? '<div class="follow following"><span>Вы подписаны'+icon('m6 9 6 6 6-6')+'</span></div>'
+    : '<div class="follow"><span>Подписаться</span></div>'
+}
+const chevron = icon('m9 6 6 6-6 6')
+const list = byId('list')
+const person = byId('person')
+const sample = byId('sample')
+const face = i => '<span class="face t'+i+'" aria-hidden="true">'+people[i][0][0]+'</span>'
+let people = []
+let retryTimer
+function accounts() {
+  return people.map(([name,handle],i) => `
+    <button class="account" data-index="${i}">
+      ${face(i)}
+      <span class="identity"><span class="name">${name}</span>
+        <span class="address">@${handle.replace('@','<wbr>@')}</span></span>
+    </button>`).join('')
+}
+function familiar(id) {
+  if (selfProfile() || sample.value==='empty') return ''
+  let content
+  if (sample.value==='loading') {
+    content = '<p class="notice" role="status">Ищем читателей из ваших подписок…</p>'
+  } else if (sample.value==='error') {
+    content = '<div class="notice error"><span>Не удалось загрузить читателей из ваших подписок.</span><button class="retry">Повторить</button></div>'
+  } else if (id==='A') {
+    content = '<h3>Из ваших подписок</h3>'+accounts()
+  } else {
+    const faces = '<span class="faces">'+people.slice(0,3).map((_,i)=>face(i)).join('')+'</span>'
+    const names = people.slice(0,2).map(([name])=>name)
+    const caption = people.length>2 ? names.join(', ')+' и ещё '+(people.length-2) : names.join(' и ')
+    const label = id==='B'
+      ? faces+'<span class="copy"><small>Из ваших подписок</small>'+caption+'</span>'
+      : '<span class="copy">Из ваших подписок</span>'+faces
+    const action = people.length===1 ? 'data-index="0" aria-label="Открыть профиль '+names[0]+' из ваших подписок"' : 'aria-haspopup="dialog"'
+    content = '<button class="summary" '+action+'>'+label+chevron+'</button>'
+  }
+  return '<section class="familiar">'+content+'</section>'
+}
+function render() {
+  sample.disabled = byId('note').disabled = selfProfile()
+  people = [
+    long() ? ['Мира Левина • Городские веломаршруты','mira.levina@bicycle-travel.community.example'] : ['Мира','mira@social.example'],
+    long() ? ['Алекс Александров • Пейзажная фотография','alex.alexandrov@landscape.photography.example'] : ['Алекс','alex@town.example'],
+    ['Алекс','alex@photo.example'], ['Лена Орлова','lena'], ['Саша','sasha@velo.example']
+  ].slice(0,Number(sample.value))
+  document.documentElement.style.setProperty('--width',byId('width').value+'px')
+  document.documentElement.style.setProperty('--scale',byId('scale').value)
+  main.innerHTML = variants.map(([id,title,description]) => `
+    <article id="${id}">
+      <h2><span>${id}</span>${title}</h2><p>${description}</p>
+      <div class="viewport scene">
+        <header>
+          <span class="back" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg></span>
+          <strong>Профиль</strong>
+          ${selfProfile() ? '' : '<span class="back" aria-hidden="true">'+icon('M5 12h.1M12 12h.1M19 12h.1')+'</span>'}
+        </header>
+        <div class="cover"></div>
+        <div class="profile">
+          <div class="row"><span class="avatar bike" aria-hidden="true"></span>${control(id)}</div>
+          <div class="identity">
+            <div class="name">${long() ? 'Анна Ветрова • Велопутешествия и фотография' : 'Анна Ветрова'}</div>
+            <div class="address">${address()}</div>
+          </div>
+          <p class="bio">Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.</p>
+          <div class="stats">
+            <div><b>1,3 К</b><span>Посты</span></div>
+            <div><b>218</b><span>Подписки</span></div>
+            <div><b class="followers">${state() === 'following' ? 947 : 946}</b><span>Подписчики</span></div>
+          </div>
+          ${familiar(id)}
+          ${selfProfile() || byId('note').value==='empty' ? '' : '<div class="entry">'+lock+'Личная заметка'+chevron+'</div>'}
+        </div>
+        <div aria-hidden="true" class="placeholder"><i></i><i></i></div>
+      </div>
+    </article>`).join('')
+  measure()
+}
+function measure() {
+  for (const stats of main.querySelectorAll('.stats')) {
+    stats.classList.remove('vertical')
+    const wrapped = [...stats.querySelectorAll('span,b')].some(el => el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1)
+    stats.classList.toggle('vertical',wrapped)
+  }
+}
+function interact(event) {
+  const button = event.target.closest('button')
+  if (!button) return
+  if (button.matches('.retry')) {
+    const id = button.closest('article').id
+    sample.value = 'loading'
+    render()
+    retryTimer = setTimeout(()=>{
+      sample.value = '5'
+      render()
+      byId(id).querySelector('button')?.focus()
+    },800)
+  } else if (button.matches('[data-index]')) {
+    const i = Number(button.dataset.index)
+    const [name,handle] = people[i]
+    person.querySelector('.profile').innerHTML = face(i)+'<div class="name" id="personName">'+name+'</div><div class="address">@'+handle+(handle.includes('@')?'':'@social.example')+'</div>'
+    button.focus({preventScroll:true})
+    person.showModal()
+    person.scrollTop = 0
+  } else if (button.matches('.summary')) {
+    byId('rows').innerHTML = accounts()
+    button.focus({preventScroll:true})
+    list.showModal()
+    list.scrollTop = 0
+  }
+}
+main.onclick = list.onclick = interact
+person.querySelector('.return').onclick = () => person.close()
+list.querySelector('.close').onclick = () => list.close()
+document.querySelector('form').onchange = event => {
+  if (event.target===sample) clearTimeout(retryTimer)
+  render()
+}
+window.addEventListener('resize',measure)
+render()
+document.fonts.ready.then(measure)
+</script>
+</body>
+</html>

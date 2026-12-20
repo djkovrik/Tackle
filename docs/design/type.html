@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D02 · Шрифт ленты · Tackle</title>
+<style>
+@font-face { font-family: "Open Sans"; font-weight: 400; src: url("../../shared/compose/src/commonMain/composeResources/font/open_sans_regular.ttf") }
+@font-face { font-family: "Open Sans"; font-weight: 600; src: url("../../shared/compose/src/commonMain/composeResources/font/open_sans_semibold.ttf") }
+@font-face { font-family: Inter; font-weight: 100 900; src: url("fonts/Inter.ttf") }
+@font-face { font-family: "Noto Sans"; font-weight: 100 900; src: url("fonts/NotoSans.ttf") }
+:root {
+  color-scheme: light;
+  --base: #FCFBFC; --ink: #241D26; --accent: #943569; --on-accent: #FFFFFF;
+  --paper: #F4F3F5; --muted: #68616D; --chip: #EDEBEF; --label: #49444F;
+}
+:root.dark {
+  color-scheme: dark;
+  --base: #19161D; --ink: #F4EDF4; --accent: #F39BCB; --on-accent: #40142E;
+  --paper: #26232B; --muted: #BAB3C0; --chip: #353139; --label: #E1DDE6;
+}
+* { box-sizing: border-box }
+body { margin: auto; max-width: 1220px; padding: 4vh 4% 6vh; box-sizing: content-box;
+  background: var(--paper); color: var(--ink); font: 15px/1.5 system-ui, sans-serif }
+nav, .controls, .group, header, footer, footer span, h2 { display: flex; align-items: center; gap: 12px }
+nav, footer { justify-content: space-between }
+a, em, .tag, .letter { color: var(--accent); font-style: normal }
+nav { font-weight: 600 }
+h1 { font-size: clamp(32px, 4vw, 52px); letter-spacing: -.04em; line-height: 1.1; margin: 32px 0 12px }
+p, h2, blockquote { margin: 0 }
+.note, small, footer, .load { color: var(--muted) }
+.controls { margin: 24px 0 32px; flex-wrap: wrap }
+.group { border-radius: 12px; background: var(--chip); gap: 2px; padding: 3px }
+button { font: inherit; font-weight: 600; cursor: pointer; padding: 9px 14px;
+  background: transparent; color: var(--label); border: none; border-radius: 9px }
+button[aria-pressed=true], .letter { background: var(--accent); color: var(--on-accent) }
+button:hover { text-decoration: underline }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+h2 { font-size: 20px; letter-spacing: -.02em }
+.letter { font-size: 14px; text-align: center; width: 28px; line-height: 28px; border-radius: 50% }
+.load { font-size: 13px; margin: 6px 0 12px 40px }
+.error { color: var(--accent); font-weight: 600 }
+article { padding: clamp(16px, 1.8vw, 24px); background: var(--base); border-radius: 18px;
+  font-size: var(--size, 16px); line-height: 1.5; font-synthesis: none; font-optical-sizing: none;
+  overflow-wrap: anywhere; letter-spacing: 0 }
+strong, blockquote b { display: block; font-weight: 600 }
+small, blockquote, footer { display: block; font-size: .875em; line-height: calc(20 / 14) }
+.avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--chip);
+  color: var(--label); font-size: 16px; font-weight: 600; display: grid; place-items: center }
+article p { margin: 16px 0; white-space: pre-line }
+blockquote { padding: 12px 14px; border-left: 3px solid var(--accent);
+  background: var(--paper); border-radius: 0 10px 10px 0 }
+blockquote b { margin-bottom: 4px }
+footer { display: flex; margin-top: 18px; gap: 8px; flex-wrap: wrap }
+footer span { gap: 6px }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round }
+aside { border-top: 1px solid var(--chip); padding-top: 18px; margin-top: 32px }
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; gap: 28px }
+  body { max-width: 470px }
+  .controls { gap: 8px }
+  button { padding-inline: 10px }
+}
+</style>
+<nav><a href="README.md">← Tackle</a><span>D02 · Типографика</span></nav>
+<h1>Шрифт ленты</h1>
+<p class="note">Сравните переносы строк, форму букв «ё» и «д», цифры в цитате и под постом.</p>
+<div class="controls">
+  <div class="group" role="group" aria-label="Тема">
+    <button aria-pressed="true" data-theme="light">Светлая</button>
+    <button aria-pressed="false" data-theme="dark">Тёмная</button>
+  </div>
+  <div class="group" role="group" aria-label="Язык поста">
+    <button aria-pressed="true" data-language="ru">RU</button>
+    <button aria-pressed="false" data-language="en">EN</button>
+  </div>
+  <div class="group" role="group" aria-label="Длина поста">
+    <button aria-pressed="true" data-length="short">Короткий</button>
+    <button aria-pressed="false" data-length="long">Длинный</button>
+  </div>
+  <div class="group" role="group" aria-label="Размер основного текста в пикселях">
+    <button aria-pressed="false" data-size="14">14</button>
+    <button aria-pressed="true" data-size="16">16</button>
+    <button aria-pressed="false" data-size="18">18</button>
+    <button aria-pressed="false" data-size="20">20</button>
+  </div>
+</div>
+<noscript>Чтобы увидеть образцы, включите JavaScript.</noscript>
+<main></main>
+<template>
+  <section>
+    <h2><span class="letter"></span><span class="family"></span></h2>
+    <div class="load" role="status">Загружаю шрифт…</div>
+    <article hidden>
+      <header>
+        <div class="avatar" aria-hidden="true"></div>
+        <div><strong></strong><small></small></div>
+      </header>
+      <p><span class="copy"></span> <span class="tag"></span></p>
+      <blockquote lang="en"><b>Alex Bell</b>The last ferry left at 11:45.</blockquote>
+      <footer lang="ru">
+        <span><svg viewBox="0 0 24 24"><title>Ответы</title><path d="M10 5 3 12l7 7v-5q8 0 11 5-1-10-11-10Z"/></svg>12</span>
+        <span><svg viewBox="0 0 24 24"><title>Продвижения</title><path d="m14 3 4 4-4 4M18 7H6q-3 0-3 3v3m7 8-4-4 4-4m-4 4h12q3 0 3-3v-3"/></svg>38</span>
+        <span><svg viewBox="0 0 24 24"><title>Избранное</title><path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg>104</span>
+      </footer>
+    </article>
+  </section>
+</template>
+<aside>
+  <p id="metrics" aria-live="polite"></p>
+  <p class="note">Размер и высота строки указаны в пикселях. Имена набраны полужирным (600), остальной текст обычным (400). Межбуквенный интервал равен нулю.</p>
+</aside>
+<script>
+const posts = {
+  ru: {
+    initials: "МЛ", name: "Мира Левина", meta: "@mira · 5 мин", tag: "#море",
+    text: "Вышла к причалу до рассвета. В городе ещё тихо, а на воде уже видны первые лодки.",
+    more: "На табло всё ещё горит вчерашнее расписание. Пока жду паром, читаю записку на двери кассы. «Билеты на рейс в 07:30 продаёт капитан».\n\nС другого берега машет Алекс. Прислал мне вчера сообщение, а я прочла его только сейчас."
+  },
+  en: {
+    initials: "ML", name: "Mira Levina", meta: "@mira · 5 min", tag: "#sea",
+    text: "I walked down to the pier before dawn. The city is still quiet, and the first boats are already out on the water.",
+    more: "The board still shows yesterday’s schedule. While I wait for the ferry, I read the note on the ticket office door. “For the 07:30 crossing, buy your ticket from the captain.”\n\nAlex is waving from the other side. He sent me a message yesterday, but I only just saw it."
+  }
+};
+const main = document.querySelector("main");
+async function addSample(family, index) {
+  const section = document.querySelector("template").content.firstElementChild.cloneNode(true);
+  section.querySelector(".letter").textContent = "ABC"[index];
+  section.querySelector(".family").textContent = family;
+  const sample = section.querySelector("article");
+  sample.style.fontFamily = '"' + family + '"';
+  main.append(section);
+  const status = section.querySelector(".load");
+  try {
+    const faces = await Promise.all([400, 600].map(weight =>
+      document.fonts.load(weight + ' 16px "' + family + '"', "Мира Alex 104")));
+    if (faces.some(list => !list.length)) throw new Error();
+    status.textContent = "Шрифт загружен";
+    sample.hidden = false;
+  } catch {
+    status.classList.add("error");
+    status.textContent = "Шрифт не загрузился. Проверьте доступ к локальным файлам TTF.";
+  }
+}
+function render() {
+  const options = {};
+  document.querySelectorAll('[aria-pressed="true"]').forEach(button => Object.assign(options, button.dataset));
+  document.documentElement.classList.toggle("dark", options.theme === "dark");
+  const post = posts[options.language];
+  main.style.setProperty("--size", options.size + "px");
+  for (const item of main.querySelectorAll("article")) {
+    item.lang = options.language;
+    item.querySelector(".avatar").textContent = post.initials;
+    item.querySelector("strong").textContent = post.name;
+    item.querySelector("small").textContent = post.meta;
+    item.querySelector(".copy").textContent = post.text + (options.length === "long" ? "\n\n" + post.more : "");
+    item.querySelector(".tag").textContent = post.tag;
+  }
+  const size = Number(options.size);
+  const pair = (a, b) => [a, b].map(value => value.toLocaleString("ru")).join(" / ");
+  document.querySelector("#metrics").textContent = "Имя и пост — " + pair(size, size * 1.5) +
+    " · Адрес, время, цитата и счётчики — " + pair(size * .875, size * 1.25);
+}
+document.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
+  for (const option of button.parentElement.children) option.setAttribute("aria-pressed", option === button);
+  render();
+}));
+["Open Sans", "Inter", "Noto Sans"].forEach(addSample);
+render();
+</script>
+</html>

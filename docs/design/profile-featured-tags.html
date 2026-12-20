@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Теги в профиле · D08.46 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+
+.bar > div { flex: 1; min-width: 0 }
+.bar h3 { max-width: none }
+
+.results { overflow: auto; scrollbar-width: thin; flex: 1 }
+.hint { font-size: .875em; padding: 12px 16px }
+
+.scene button:not(.back) { padding: 8px; font-size: .875em; font-weight: 600; color: var(--accent) }
+.scene { position:relative }
+.scene button:disabled { opacity:.45; cursor:default }
+.scene .open { gap:8px }
+.results .open { width:100%; justify-content:start; padding-left:16px; border-bottom:1px solid var(--line); border-radius:0 }
+.editor { padding:16px 16px 8px; border-bottom:1px solid var(--line) }
+.editor label { display:block; font-size:.8125em; color:var(--muted) }
+input { display:block; width:100%; margin-top:4px; font:inherit; font-size:calc(16px * var(--scale)); color:inherit; background:transparent; padding:12px; border:1px solid var(--muted); border-radius:12px }
+input::placeholder { color:var(--muted) }
+.actions { display:flex; justify-content:end; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px }
+.scene .actions .add { padding:4px 0 }
+.add span { border-radius:12px; padding:10px 16px; color:var(--on-accent); background:var(--accent); line-height:1.4 }
+.error, .scene .actions .confirm { color:var(--error) }
+.error { margin-top:8px; font-size:.875em }
+.error:empty { margin:0 }
+.empty { text-align:center; padding:32px 16px; font-size:.875em }
+.overlay { position:absolute; inset:0; display:grid; place-items:center; background:#100C1666 }
+.panel { width:min(320px, 100% - 32px); padding:20px; max-height:95%; overflow:auto; background:var(--surface); border-radius:20px }
+.sheet .panel { width:100%; align-self:end; border-radius:20px 20px 0 0; padding:20px 16px 12px }
+h4 { font-size:1.125em; margin:0 0 12px }
+.panel p { font-size:.875em }
+
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+footer { margin-top:12px }
+
+.selected { padding: 4px 0 }
+.row { display:flex; align-items:center; min-height:56px; padding:0 6px 0 16px; gap:8px; font-weight:600 }
+.row span { flex:1; padding:8px 0 }
+.chips { display:flex; flex-wrap:wrap; gap:4px 8px }
+#B .selected { padding:12px 16px }
+.recent { border-top:1px solid var(--line); padding:20px 16px }
+.sheet .recent { border:0; padding:16px 0 4px }
+.sheet .editor { padding:0 0 12px }
+.recent h4 { font-size:.875em; font-weight:600; margin-bottom:8px }
+.scene .chips button { max-width:100%; padding:0; text-align:left; border-radius:16px }
+.chips button > span { display:flex; align-items:center; gap:6px; border-radius:16px; padding:8px 12px; background:var(--neutral); color:var(--on-neutral) }
+.chips button svg { width:18px; height:18px }
+.selected.chips button > span { background:var(--tint); color:var(--accent) }
+.chips button:hover > span { box-shadow:inset 0 0 0 1px var(--accent) }
+.bar h3 { text-wrap:balance }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.46 · Профиль</nav>
+<h1>Теги в профиле</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Добавьте #Закат из недавних, введите свой тег и попробуйте убрать его из профиля. У каждого варианта свой список.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+  <label>Сценарий<select id="state">
+    <option value="ready">Теги и подсказки</option>
+    <option value="long">Длинные теги</option>
+    <option value="empty">Пусто</option>
+    <option value="suggestionsError">Ошибка подсказок</option>
+  </select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Так теги видят <a href="profile-tags.html#B">посетители профиля</a>. Добавление и подтверждение удаления можно сравнить с <a href="profile-endorsements.html#B">рекомендациями</a>. Изменения остаются в макете.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const back = `<button class="back" aria-label="Назад">${icon('M20 12H4m8-8-8 8 8 8')}</button>`
+
+const minus = icon('M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12h8')
+const plus = icon('M5 12h14M12 5v14')
+const cross = icon('M6 6l12 12M6 18L18 6')
+const variants = [
+  ['A','Список','У каждого тега своя строка. Нажмите минус, чтобы убрать тег из профиля.'],
+  ['B','Метки','Теги занимают несколько строк. У выбранных меток есть крестик, у недавних — плюс.'],
+  ['C','Шторка','На экране только выбранные теги. Плюс в шапке открывает ввод и недавние теги.']
+]
+const recent = ['Закат','Плёнка','Выходные','Город','Вело','Фото','Озёра']
+const normal = ['Вело','Фото','Маршруты']
+const long = ['ВелопутешествияПоМаленькимГородам','ФотографияНаПлёнку','МаршрутыВыходногоДня']
+
+function createPanel([id,title,description]) {
+  const article = document.createElement('article')
+  article.id = id
+  const sheet = id === 'C'
+  const compact = id === 'B'
+  const openButton = `<button class="open" aria-label="Добавить тег">${plus}${sheet ? '' : 'Добавить тег'}</button>`
+  const editor = `
+    <form class="editor" ${sheet ? '' : 'hidden'}>
+      <label>Хештег<input type="text" autocomplete="off" placeholder="#Вело" aria-describedby="validation${id}"></label>
+      <p class="error" id="validation${id}" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" class="cancel">Отмена</button>
+        <button class="add" disabled><span>Добавить</span></button>
+      </div>
+    </form>`
+  const suggestions = '<section class="recent"></section>'
+  article.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport scene">
+      <header class="bar">${back}<div><h3>Теги в профиле</h3></div>${sheet ? openButton : ''}</header>
+      <div class="results">
+        ${sheet ? '' : openButton + editor}
+        <p class="hint">По этим тегам в вашем профиле можно найти ваши посты.</p>
+        <div class="selected ${compact ? 'chips' : ''}"></div>
+        <p class="empty">Вы пока не добавили теги в профиль</p>
+        ${sheet ? '' : suggestions}
+      </div>
+      ${sheet ? `<div class="overlay sheet" hidden>
+        <section class="panel" role="dialog" aria-labelledby="addTitle">
+          <h4 id="addTitle">Добавить тег</h4>${editor}${suggestions}
+        </section></div>` : ''}
+      <div class="overlay removal" hidden>
+        <section class="panel" role="dialog" aria-labelledby="remove${id}">
+          <h4 id="remove${id}"></h4>
+          <p>Посты с этим тегом останутся на месте.</p>
+          <div class="actions"><button class="cancel">Отмена</button><button class="confirm">Убрать</button></div>
+        </section>
+      </div>
+      <span class="sr" role="status"></span>
+    </div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const selected = find('.selected')
+  const section = find('.recent')
+  const form = find('.editor')
+  const input = find('input')
+  const open = find('.open')
+  const removal = find('.removal')
+  const drawer = find('.sheet')
+  let tags, suggestionsFailed, target
+  const includes = name => tags.some(tag => tag.toLowerCase() === name.toLowerCase())
+  const normalized = () => input.value.trim().replace(/^#/, '').trim()
+
+  function validate() {
+    const name = normalized()
+    const message = !name ? 'Введите тег.' : /[\s#]/.test(name) ? 'Введите один тег без пробелов и знака # внутри.'
+      : includes(name) ? 'Этот тег уже есть в профиле.' : ''
+    find('.add').disabled = !!message
+    find('.editor .error').textContent = input.value ? message : ''
+    input.setAttribute('aria-invalid', String(!!input.value && !!message))
+  }
+  function overlay(element,visible) {
+    element.hidden = !visible
+    find('.bar').inert = find('.results').inert = visible
+    if (visible) element.querySelector('.panel').scrollTop = 0
+  }
+  function toggleEditor(visible) {
+    if (sheet) overlay(drawer,visible)
+    else {
+      open.hidden = visible
+      form.hidden = !visible
+    }
+    if (!visible) form.reset()
+    validate()
+    if (visible) input.focus()
+  }
+  function tagControl(name,remove) {
+    const button = document.createElement('button')
+    button.className = remove ? 'remove' : 'suggestion'
+    button.setAttribute('aria-label',remove ? 'Убрать #'+name+' из профиля' : 'Добавить #'+name)
+    const label = document.createElement('span')
+    label.textContent = '#' + name
+    if (remove && !compact) {
+      const row = document.createElement('div')
+      row.className = 'row'
+      button.innerHTML = minus
+      row.append(label,button)
+      return row
+    }
+    button.innerHTML = remove ? '<span>'+cross+'</span>' : '<span>'+plus+'</span>'
+    if (remove) button.firstChild.prepend(label)
+    else button.firstChild.append(label)
+    return button
+  }
+  function renderRecent() {
+    const available = recent.filter(name => !includes(name))
+    section.hidden = !suggestionsFailed && !available.length
+    section.innerHTML = '<h4>Добавить из недавних</h4>'
+    if (suggestionsFailed) {
+      section.insertAdjacentHTML('beforeend','<p class="error">Не удалось загрузить подсказки</p><button class="retry">Повторить</button>')
+      find('.retry').onclick = () => {
+        suggestionsFailed = false
+        renderRecent()
+        const focus = find('.suggestion') || (sheet || open.hidden ? input : open)
+        focus.focus()
+      }
+      return
+    }
+    const chips = document.createElement('div')
+    chips.className = 'chips'
+    for (const name of available) {
+      const chip = tagControl(name,false)
+      chip.onclick = () => add(name)
+      chips.append(chip)
+    }
+    section.append(chips)
+  }
+  function render() {
+    selected.hidden = !tags.length
+    find('.empty').hidden = !!tags.length
+    selected.replaceChildren()
+    tags.forEach((name,index) => {
+      const item = tagControl(name,true)
+      const button = compact ? item : item.querySelector('button')
+      button.onclick = () => {
+        target = index
+        find('.removal h4').textContent = 'Убрать #'+name+' из профиля?'
+        overlay(removal,true)
+        find('.removal .cancel').focus()
+      }
+      selected.append(item)
+    })
+    renderRecent()
+    validate()
+  }
+  function add(name) {
+    tags.push(name)
+    toggleEditor(false)
+    render()
+    find('.sr').textContent = 'Тег #'+name+' добавлен в профиль'
+    article.querySelectorAll('.remove')[tags.length-1].focus()
+  }
+  input.oninput = validate
+  form.onsubmit = event => {
+    event.preventDefault()
+    validate()
+    if (!find('.add').disabled) add(normalized())
+  }
+  open.onclick = () => toggleEditor(true)
+  find('.editor .cancel').onclick = () => {
+    toggleEditor(false)
+    open.focus()
+  }
+  find('.removal .cancel').onclick = () => {
+    overlay(removal,false)
+    article.querySelectorAll('.remove')[target].focus()
+  }
+  find('.confirm').onclick = () => {
+    const [name] = tags.splice(target,1)
+    overlay(removal,false)
+    render()
+    find('.sr').textContent = 'Тег #'+name+' убран из профиля'
+    const next = article.querySelectorAll('.remove')[Math.min(target,tags.length-1)]
+    const focus = next || (open.hidden ? input : open)
+    focus.focus()
+  }
+  function dismiss() {
+    if (!removal.hidden) find('.removal .cancel').click()
+    else if (!(drawer || form).hidden) find('.editor .cancel').click()
+    else return false
+    return true
+  }
+  find('.back').onclick = () => {
+    if (!dismiss()) location.href = 'profile-tab.html#B'
+  }
+  article.onkeydown = event => {
+    if (event.key === 'Escape') dismiss()
+  }
+  return state => {
+    tags = state === 'empty' ? [] : state === 'long' ? [...long,...normal] : [...normal]
+    suggestionsFailed = state === 'suggestionsError'
+    overlay(removal,false)
+    toggleEditor(false)
+    render()
+    find('.results').scrollTop = 0
+    find('.sr').textContent = ''
+  }
+}
+
+const panels = variants.map(createPanel)
+function update(event) {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  if (!event || event.target === get('state')) panels.forEach(reset => reset(get('state').value))
+}
+document.querySelector('body > form').onchange = update
+document.querySelector('body > form').onreset = () => setTimeout(update,0)
+update()
+</script>
+</body>
+</html>

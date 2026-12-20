@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Запросы уведомлений · D08.59 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.scene { position:relative }
+
+.bar,.actions,.summary,.person,.info {display:flex;align-items:center;gap:8px}
+.bar,.actions,.summary {flex-wrap:wrap}
+.bar,.panel,.message {padding:8px 12px;flex:none}
+.bar {border-bottom:1px solid var(--line)}
+h3 {font-size:1.12em;font-weight:600;margin:0;letter-spacing:-.03em;flex:1 1 9em}
+.bar button {margin-left:auto}
+.content {flex:1;overflow:auto;scrollbar-width:thin}
+section {padding:12px 14px;border-bottom:1px solid var(--line)}
+#A section {margin:10px;padding:12px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.person {min-width:0;text-align:left;justify-content:flex-start;color:inherit;padding:0;flex:1}
+.info {align-items:start;gap:0}
+.avatar {flex:none;width:40px;height:40px;display:grid;place-items:center;background:#f6d9e7;color:#472238;border-radius:50%;font-size:16px}
+section:nth-child(2n) .avatar {background:#c8e9e1;color:#254139}
+section:nth-child(3n) .avatar {background:#dedaf6;color:#3a3163}
+.identity {min-width:0}
+b,small {display:block}
+small {font-size:.85em;color:var(--muted)}
+section:not(.open) :is(b,small) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scene button:not(.person) {font-size:.875em;font-weight:600;color:var(--accent);padding:6px 8px;gap:4px}
+.scene button[data-do=reject] {color:var(--error)}
+.scene button[data-do=accept],.scene button[data-do=confirm] {background:var(--accent);color:var(--on-accent)}
+.scene .danger button[data-do=confirm] {background:var(--error)}
+
+.actions button {flex:1 0 auto;max-width:100%}
+.actions {gap:5px}
+section {container-type:inline-size}
+#C section {cursor:pointer}
+#C .preview {cursor:text}
+.scene button[data-do=details] svg {width:18px}
+.scene button:disabled[data-do] {background:var(--neutral);color:var(--muted);cursor:default}
+@container (min-width: 20em) {
+  #B .actions,#B [data-do=details] {margin-left:48px}
+}
+.scene button[data-do=details] {max-width:100%;text-align:left;padding-inline:0}
+[aria-expanded=true] svg {transform:rotate(180deg)}
+label.check {display:grid;place-items:center;min-width:48px;min-height:48px;cursor:pointer}
+input {accent-color:var(--accent);width:21px;height:21px}
+.panel {border-top:1px solid var(--line)}
+.summary {justify-content:space-between;font-size:.9375em}
+.message,.preview,.empty {font-size:.875em}
+.message {background:var(--tint)}
+.message:empty {display:none}
+.preview {padding:0 0 12px}
+.empty {padding:32px 18px;text-align:center}
+.empty button {margin:12px auto}
+dialog {position:absolute;inset:0;margin:auto;width:calc(100% - 24px);max-height:95%;border:0;border-radius:16px;padding:20px;color:inherit;background:var(--surface)}
+dialog p {margin:12px 0;font-size:.9375em}
+.scene:has(dialog[open])::before {content:"";position:absolute;inset:0;background:#140e1c80;z-index:1}
+dialog {z-index:2}
+#B section {padding-block:8px}
+#B section .actions button {flex:0 1 auto;padding-inline:14px}
+#B section .actions button[data-do=accept]:enabled {position:relative;isolation:isolate;background:transparent}
+#B section .actions button[data-do=accept]:enabled:before {content:"";position:absolute;inset:5px 0;background:var(--accent);border-radius:10px;z-index:-1}
+.bar {min-height:60px}
+.bar h3 {flex:1;min-width:7em}
+.bar::before {content:"←";font-size:1.2em}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.59 · Уведомления</nav>
+<h1>Запросы уведомлений</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Примите запрос, чтобы увидеть уведомления от автора в ленте. Нажмите на число уведомлений, чтобы посмотреть доступный фрагмент последней записи. Во втором запросе текст скрыт.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+<label>Сценарий<select id="scenario">
+<option value="normal">Обычные запросы</option><option value="long">Длинные имена</option>
+<option value="pending">Перенос отложен после принятия</option>
+<option value="failed">Ошибка при первом решении</option>
+<option value="error">Ошибка загрузки</option>
+<option value="empty">Пустой список</option>
+<option value="unsupported">Сервер без поддержки запросов</option>
+</select></label>
+<button type="reset">Сбросить</button></form>
+<main></main>
+<footer>Варианты работают независимо. Перенос в ленту и ответы сервера имитируются.
+<p>Расположение двух действий под именем в B опирается на список входящих запросов Facebook из <a href="https://www.lazyweb.com/">Lazyweb</a> (2024-11-10-23-07-04-.png).</p></footer>
+<script>
+const get = id => document.getElementById(id)
+
+const variants = [
+  ['A','Карточки','Можно сразу отметить несколько запросов. Кнопки в карточке действуют только на её автора.'],
+  ['B','Решение в строке','Оба действия видны сразу. Нажмите «Выбрать», чтобы обработать несколько запросов.'],
+  ['C','Сначала детали','Нажмите на строку, чтобы увидеть детали и принять решение. Для нескольких авторов нажмите «Выбрать».']
+]
+const people = [
+  ['Аня','anya',3,'Встретимся у маяка? Оттуда можно пройти по берегу до самой пристани.'],
+  ['Миша','misha',1,null],
+  ['Вера','vera',12,'Спасибо за маршрут! Уже отметила пару мест на карте.'],
+  ['Артур','artur',2,'Выложил снимки с воскресной прогулки.'],
+  ['Лена','lena',5,'На выходных будет открыта новая выставка.']
+]
+function setup([id,title,caption]) {
+  const scenario=get('scenario').value
+  const article=document.createElement('article')
+  article.id=id
+  article.innerHTML=`<h2><span>${id}</span>${title}</h2><p>${caption}</p>
+  <div class="viewport"><div class="scene">
+    <header class="bar"></header><div class="message" role="status"></div><div class="message transfer" role="status"></div>
+    <div class="content"></div><div class="panel" hidden></div>
+    <dialog aria-labelledby="title-${id}" aria-modal="true"></dialog>
+  </div></div>`
+  document.querySelector('main').append(article)
+  const find=selector=>article.querySelector(selector)
+  const content=find('.content'), panel=find('.panel'), dialog=find('dialog')
+  const selected=new Set()
+  let rows=scenario==='empty'?[]:people.map((_,i)=>i)
+  let loadingError=scenario==='error', decisionError=scenario==='failed'
+  let selecting=false, detail=null, pending, timer
+  const message=find('.message')
+  const name=i=>people[i][0]+(scenario==='long'?' Северная · Путешествия по побережью Балтийского моря':'')
+  const address=i=>'@'+people[i][1]+(scenario==='long'?'@verylongcommunityname.example':'@sea.example')
+  const actions=(disabled=false)=>`<div class="actions">
+    <button data-do="reject" ${disabled?'disabled':''}>Отклонить</button>
+    <button data-do="accept" ${disabled?'disabled':''}>Принять</button></div>`
+  function row(i){
+    const [first,,count,preview]=people[i]
+    const open=detail===i
+    const identity=`<span class="avatar" aria-hidden="true">${first[0]}</span>
+      <span class="identity"><b>${name(i)}</b><small>${address(i)}</small></span>`
+    return `<section data-id="${i}" class="${open?'open':''}">
+      <div class="info">
+      ${id==='C'?`<button class="person" data-do="details" aria-expanded="${open}">${identity}</button>`:`<div class="person">${identity}</div>`}
+      ${id==='A'||selecting?`<label class="check"><input type="checkbox" aria-label="Выбрать ${address(i)}" ${selected.has(i)?'checked':''}></label>`:''}
+      </div>
+      <button data-do="details" aria-expanded="${open}">Уведомления · ${count}
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      ${open?`<p class="preview">${preview||'Предпросмотр недоступен.'}</p>`:''}
+      ${!selecting&&(id!=='C'||open)?actions():''}
+    </section>`
+  }
+  function renderPanel(){
+    panel.hidden=!selecting&&!selected.size
+    panel.innerHTML=panel.hidden?'':`<div class="summary">Выбрано · ${selected.size}
+      <button data-do="cancel">Отмена</button></div>${actions(!selected.size)}`
+  }
+  function render(){
+    const empty=scenario==='unsupported'?'Сервер не поддерживает запросы уведомлений.':
+      loadingError?'Не удалось загрузить запросы.<button data-do="retry">Повторить</button>':
+      !rows.length?'Запросов уведомлений пока нет.':''
+    find('.bar').innerHTML=`<h3 tabindex="-1">Запросы уведомлений</h3>
+      ${!empty&&id!=='A'&&!selecting?'<button data-do="select">Выбрать</button>':''}`
+    content.innerHTML=empty?`<div class="empty">${empty}</div>`:rows.map(row).join('')
+    renderPanel()
+  }
+  function decide({ids,accept,batch}){
+    if(decisionError){
+      decisionError=false
+      message.textContent='Не удалось отправить решение. Повторите действие.'
+      return
+    }
+    rows=rows.filter(i=>!ids.includes(i))
+    ids.forEach(i=>selected.delete(i))
+    if(ids.includes(detail)) detail=null
+    if(batch) selecting=false
+    message.textContent=accept?'':'Отклонено.'
+    if(accept){
+      clearTimeout(timer)
+      find('.transfer').textContent='Принято. Переносим уведомления в ленту…'
+    }
+    if(accept) timer=setTimeout(()=>{
+      find('.transfer').textContent=scenario==='pending'?'Принято. Обновите ленту позже, чтобы увидеть уведомления.':
+        'Принято. Уведомления перенесены в ленту.'
+    },1300)
+    render()
+    find('h3').focus()
+  }
+  function confirmDecision(request){
+    pending=request
+    const {ids,accept,batch}=request
+    const action=accept?'Принять':'Отклонить'
+    dialog.className=accept?'':'danger'
+    dialog.innerHTML=`<h3 id="title-${id}">${action} ${batch?'выбранные запросы':'запрос'}?</h3>
+      <p>${batch?'Выбрано · '+ids.length:address(ids[0])}</p>
+      <p>${accept?'Уведомления от выбранных авторов появятся в ленте.':'Эти уведомления не попадут в ленту.'}</p>
+      <div class="actions"><button data-do="cancel">Отмена</button><button data-do="confirm">${action}</button></div>`
+    for(const sibling of find('.scene').children) sibling.inert=sibling!==dialog
+    dialog.show()
+    dialog.querySelector('button').focus()
+  }
+  dialog.onkeydown=e=>{
+    if(e.key==='Escape') dialog.querySelector('button').click()
+    if(e.key==='Tab'){
+      e.preventDefault()
+      const buttons=dialog.querySelectorAll('button')
+      buttons[buttons[0]===document.activeElement?1:0].focus()
+    }
+  }
+  article.onchange=e=>{
+    const i=Number(e.target.closest('section').dataset.id)
+    if(e.target.checked) selected.add(i)
+    else selected.delete(i)
+    renderPanel()
+  }
+  article.onclick=e=>{
+    const button=e.target.closest('button') ||
+      (id==='C'&&!e.target.closest('label,.preview,.actions')&&e.target.closest('section')?.querySelector('.person'))
+    if(!button) return
+    const action=button.dataset.do
+    const section=button.closest('section')
+    const i=Number(section?.dataset.id)
+    if(dialog.open){
+      for(const sibling of find('.scene').children) sibling.inert=false
+      dialog.close()
+      if(action==='confirm') decide(pending)
+      else pending.trigger.focus()
+      return
+    }
+    if(action==='accept'||action==='reject'){
+      const request={ids:section?[i]:[...selected],batch:!section,accept:action==='accept',trigger:button}
+      if(request.batch||!request.accept) confirmDecision(request)
+      else decide(request)
+      return
+    }
+    if(action==='details'){
+      detail=detail===i?null:i
+      render()
+      find(`[data-id="${i}"] button[data-do=details]:not(.person)`).focus()
+      return
+    }
+    if(action==='retry') loadingError=false
+    if(action==='select') selecting=true
+    if(action==='cancel'){ selecting=false; selected.clear() }
+    render()
+    find(action==='select'?'input':'h3').focus()
+  }
+  render()
+}
+function update() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+}
+function reset() {
+  update()
+  document.querySelector('main').replaceChildren()
+  variants.forEach(setup)
+}
+document.querySelector('form').onchange=e=>e.target.id==='scenario'?reset():update()
+document.querySelector('form').onreset=()=>setTimeout(reset)
+reset()
+</script>
+</body>
+</html>

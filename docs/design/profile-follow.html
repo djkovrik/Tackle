@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Подписка в профиле · D08.31 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header strong { flex: 1; font-weight: inherit }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+.identity { margin-top: 8px }
+.follow { max-width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.follow:hover { background: transparent; filter: brightness(.9) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats div { display:flex; align-items:center; justify-content:center; min-height:48px; flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+.stats.vertical { flex-direction: column }
+.stats.vertical div { flex-direction: row-reverse; justify-content: space-between; padding-inline: 8px }
+.placeholder { border-top: 1px solid var(--line); padding: 22px 16px; display: grid; gap: 18px }
+.placeholder i { width: 63%; height: 10px; border-radius: 5px; background: var(--neutral) }
+.placeholder i:last-child { width: 39% }
+dialog { background: var(--surface); color: var(--ink); border: 0; border-radius: 20px; padding: 20px; width: min(var(--width),92vw); font-size: calc(16px * var(--scale)); overflow-wrap: anywhere }
+dialog::backdrop { background: #100c1670 }
+dialog button { justify-content: start; width: 100%; text-align: left }
+dialog .close { justify-content: center; color: var(--accent); margin-top: 8px }
+h3 { margin: 0 0 12px }
+
+.row { min-height: 48px }
+.row > :nth-child(2) { margin-left: auto }
+.follow.following span { background: transparent; color: var(--accent); border: 1px solid var(--line) }
+#B .following span { display: flex; gap: 4px; border: none; color: var(--on-neutral); background: var(--neutral); padding-right: 10px }
+.follow svg { width: 20px; height: 20px }
+.quiet, .incoming { color: var(--muted); font-size: .875em }
+.incoming { display: inline-block; padding: 3px 8px; margin-top: 6px; background: var(--neutral); color: var(--on-neutral); border-radius: 8px; font-size: .8125em }
+.back { display: grid; place-items: center; width: 48px }
+.back svg { width: 24px; height: 24px }
+button:disabled { opacity: .6; cursor: wait }
+.error { font-size: .875em; color: var(--error); margin-top: 8px }
+.retry { color: var(--accent); font-weight: 600 }
+footer { margin-top: 12px }
+dialog.sheet { margin-bottom: 0; border-radius: 20px 20px 0 0; padding-top: 12px }
+.sheet::before { display: block; content: ""; width: 32px; height: 4px; background: var(--line); border-radius: 4px; margin: 0 auto 20px }
+dialog .address { margin-bottom: 12px }
+.confirm, .remove { color: var(--error); font-weight: 600 }
+.confirm { justify-content: center }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.31 · Публичный профиль</nav>
+<h1>Подписка в профиле</h1>
+<p><strong>Утверждён вариант B «Кнопка со статусом».</strong> В <a href="profile-header.html#B">шапке B</a> нажмите на статус рядом с аватаром. На Android и iOS откроется шторка, на Desktop — меню у кнопки. Настройки доступны только при действующей подписке. «Подписан на вас» показываем независимо от вашей подписки. Для отписки и отзыва заявки запрашиваем подтверждение с адресом аккаунта. Отправка и отзыв заявки не меняют счётчик подписчиков.</p>
+<form>
+  <label>Сценарий<select id="state">
+    <option value="following">Вы подписаны</option>
+    <option value="requested">Заявка отправлена</option>
+    <option value="open">Открытый профиль</option>
+    <option value="locked">Закрытый профиль</option>
+    <option value="self">Свой профиль</option>
+    <option value="moved">Аккаунт переехал</option>
+    <option value="suspended">Аккаунт приостановлен</option>
+  </select></label>
+  <label>Подписан на вас<select id="incoming"><option value="yes">Да</option><option value="no">Нет</option></select></label>
+  <label>Следующий ответ<select id="response"><option value="ok">Успех</option><option value="error">Ошибка</option></select></label>
+  <label>Имя и адрес<select id="data"><option value="normal">Обычные</option><option value="long">Длинные</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>Все три варианта показывают один профиль и меняются вместе. Ответ сервера имитируется локально. При выборе «Ошибка» сбой произойдёт один раз. Настройки подписки и остальные разделы показаны схематично.</footer>
+<dialog aria-labelledby="title" aria-describedby="address">
+  <h3 id="title"></h3>
+  <div class="address" id="address"></div>
+  <div id="details"></div>
+  <button class="close" autofocus>Отмена</button>
+</dialog>
+<script>
+const variants = [
+  ['A','Явная команда','Отписка и отзыв заявки видны сразу. Настройки подписки в меню ⋯.'],
+  ['B','Кнопка со статусом','Нажмите на статус, чтобы открыть шторку управления подпиской.'],
+  ['C','Статус без кнопки','Статус виден рядом с аватаром. Все действия в меню ⋯.']
+]
+const byId = id => document.getElementById(id)
+const main = document.querySelector('main')
+const dialog = document.querySelector('dialog')
+const state = () => byId('state').value
+const active = () => ['following','requested'].includes(state())
+const unavailable = {self:'Ваш профиль', moved:'Аккаунт переехал', suspended:'Аккаунт приостановлен'}
+const statusText = () => state() === 'following' ? 'Вы подписаны' : 'Заявка отправлена'
+const removeText = () => state() === 'following' ? 'Отписаться' : 'Отозвать заявку'
+const long = () => byId('data').value === 'long'
+const address = () => long() ? '@anna.vetrova@velotravel.community.example' : '@anna@velo.social'
+let busy = false
+let failed = false
+let origin
+
+function control(id) {
+  if (unavailable[state()]) return '<span class="quiet">'+unavailable[state()]+'</span>'
+  if (busy) return '<button class="follow" disabled><span>Сохраняем…</span></button>'
+  if (!active()) return `<button class="follow"><span>${state() === 'locked' ? 'Запросить подписку' : 'Подписаться'}</span></button>`
+  if (id === 'C') return `<span class="quiet">${statusText()}</span>`
+  const arrow = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>'
+  return `<button class="follow following" aria-haspopup="dialog"><span>${id === 'A' ? removeText() : statusText()+arrow}</span></button>`
+}
+function render() {
+  document.documentElement.style.setProperty('--width',byId('width').value+'px')
+  document.documentElement.style.setProperty('--scale',byId('scale').value)
+  byId('incoming').disabled = !!unavailable[state()]
+  byId('response').disabled = byId('state').disabled = busy
+  main.innerHTML = variants.map(([id,title,description]) => `
+    <article id="${id}">
+      <h2><span>${id}</span>${title}</h2><p>${description}</p>
+      <div class="viewport scene">
+        <header>
+          <span class="back" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg></span>
+          <strong>Профиль</strong>
+          <button class="menu" aria-label="Действия профиля" aria-haspopup="dialog" ${busy ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.5" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+        </header>
+        <div class="cover"></div>
+        <div class="profile">
+          <div class="row"><span class="avatar bike" aria-hidden="true"></span>${control(id)}</div>
+          <div class="identity">
+            <div class="name">${long() ? 'Анна Ветрова • Велопутешествия и фотография' : 'Анна Ветрова'}</div>
+            <div class="address">${address()}</div>
+            ${!unavailable[state()] && byId('incoming').value === 'yes' ? '<span class="incoming">Подписан на вас</span>' : ''}
+          </div>
+          ${failed ? '<div class="error">Не удалось изменить подписку.<button class="retry">Повторить</button></div>' : ''}
+          <p class="bio">Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.</p>
+          <div class="stats">
+            <div><b>1,3 К</b><span>Посты</span></div>
+            <div><b>218</b><span>Подписки</span></div>
+            <div><b class="followers">${state() === 'following' ? 947 : 946}</b><span>Подписчики</span></div>
+          </div>
+        </div>
+        <div aria-hidden="true" class="placeholder"><i></i><i></i></div>
+      </div>
+    </article>`).join('')
+  measure()
+}
+function measure() {
+  for (const stats of main.querySelectorAll('.stats')) {
+    stats.classList.remove('vertical')
+    const wrapped = [...stats.querySelectorAll('span,b')].some(el => el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1)
+    stats.classList.toggle('vertical',wrapped)
+  }
+}
+function show(title, content, sheet = false, close = 'Отмена') {
+  dialog.classList.toggle('sheet',sheet)
+  byId('title').textContent = title
+  byId('address').textContent = address()
+  byId('details').innerHTML = content
+  dialog.querySelector('.close').textContent = close
+  if (!dialog.open) dialog.showModal()
+  dialog.querySelector('.close').focus()
+  dialog.scrollTop = 0
+}
+function confirmRemoval() {
+  show(removeText()+'?',`<button class="confirm">${removeText()}</button>`)
+}
+function sheet(id, profileMenu) {
+  const settings = state() === 'following' && (!profileMenu || id !== 'B')
+  const remove = active() && (!profileMenu || id === 'C')
+  let items = ''
+  if (settings) items += '<button class="settings">Настройки подписки</button>'
+  if (profileMenu) {
+    items += '<button>Коллекции</button>'
+    if (state() !== 'self') items += '<button>Списки</button><button>Безопасность</button>'
+  }
+  if (remove) items += `<button class="remove">${removeText()}</button>`
+  show(profileMenu ? 'Действия профиля' : statusText(),items,true)
+}
+const after = {following:'open', requested:'locked', open:'following', locked:'requested'}
+const live = document.createElement('div')
+live.setAttribute('role','status')
+live.style.cssText = 'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden'
+document.body.append(live)
+function change() {
+  if (busy || !after[state()]) return
+  busy = true
+  failed = false
+  live.textContent = 'Сохраняем…'
+  render()
+  setTimeout(() => {
+    busy = false
+    failed = byId('response').value === 'error'
+    byId('response').value = 'ok'
+    if (!failed) byId('state').value = after[state()]
+    render()
+    live.textContent = failed ? 'Не удалось изменить подписку. Повторите попытку.' :
+      active() ? statusText() : state() === 'locked' ? 'Заявка отозвана' : 'Вы отписались'
+    if (document.activeElement === document.body) {
+      const article = byId(origin)
+      const focus = article.querySelector(failed ? '.retry' : '.follow') || article.querySelector('.menu')
+      focus.focus({preventScroll:true})
+    }
+  },900)
+}
+main.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button || busy) return
+  origin = button.closest('article').id
+  if (button.matches('.menu')) sheet(origin,true)
+  else if (button.matches('.retry') || !active()) change()
+  else if (origin === 'A') confirmRemoval()
+  else sheet(origin,false)
+})
+dialog.querySelector('.close').onclick = () => dialog.close()
+byId('details').onclick = event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  if (button.matches('.remove')) confirmRemoval()
+  else if (button.matches('.confirm')) {
+    dialog.close()
+    change()
+  } else {
+    show(button.textContent, button.matches('.settings') ?
+      'Здесь можно настроить показ продвижений, уведомления о новых постах и языки публикаций.' :
+      'Переход из меню профиля.',false,'Закрыть')
+  }
+}
+document.querySelector('form').onchange = event => {
+  if (event.target.id === 'state') failed = false
+  render()
+}
+window.addEventListener('resize',measure)
+render()
+document.fonts.ready.then(measure)
+</script>
+</body>
+</html>

@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Правка поста · D08.10 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+#leave { background: var(--surface); color: var(--ink); padding: 20px; border: 0; border-radius: 20px; width: min(380px, 92vw) }
+#leave::backdrop { background: rgb(12 5 14 / 38%) }
+#leave div { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 16px }
+#leave button { color: var(--accent); min-height: 48px; padding: 0 8px; font-weight: 600 }
+#leave #discard { color: var(--error) }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+#toggle { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+.row { display: flex; align-items: center }
+.keyboard { height: 224px; background: var(--neutral); padding: 10px 6px; display: grid; gap: 6px }
+.row { gap: 4px; font: 500 16px Inter, sans-serif }
+.row span, .row button { flex: 1; display: grid; place-items: center; background: var(--surface); border-radius: 6px; min-width: 0; height: 100%; min-height: 0; padding: 0 }
+.row .space { flex: 4; font-size: 12px; color: var(--muted) }
+.row .enter { background: var(--accent); color: var(--on-accent) }
+footer { margin-top: 12px }
+
+.send { margin-left: auto; font-size: .875em; font-weight: 600; padding: 0 14px; color: var(--on-accent); background: var(--accent) }
+.send:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.send:disabled { background: var(--neutral); color: var(--muted) }
+:disabled { cursor: default }
+.scene textarea { flex: 1; min-height: 0; padding: 14px 16px; resize: none; font: inherit; color: var(--ink);
+  caret-color: var(--accent); background: transparent; border: 0; outline: none; scrollbar-width: thin }
+textarea::placeholder { color: var(--muted) }
+textarea:focus-visible { box-shadow: inset 2px 0 var(--accent) }
+:root { --warning: #7E5009; --amber: #FFF1D6 }
+:root:has(#theme [value=dark]:checked) { --warning: #FFD38C; --amber: #40301A }
+.entry { display: flex; align-items: center; gap: 8px }
+.entry { min-height: 56px }
+.entry label { flex: 1; min-width: 0; cursor: text }
+.caption { display: flex; gap: 6px; align-items: center; color: var(--warning); font-weight: 600; font-size: .8125em }
+.caption svg { flex: none }
+.scene .reason { display: block; width: 100%; padding: 2px 0; margin: 0; field-sizing: content;
+  min-height: calc(1lh + 4px); max-height: calc(3lh + 4px); overflow-wrap: anywhere }
+.entry:focus-within { box-shadow: inset 0 -2px var(--accent) }
+.reason:focus-visible { box-shadow: none }
+.clear { color: var(--on-neutral) }
+.entry { background: var(--amber); padding: 8px 4px 8px 12px; border-radius: 12px }
+.overlay { position: absolute; inset: 0; display: flex; align-items: end; background: rgb(12 5 14 / 38%) }
+.sheet { width: 100%; padding: 12px 16px; overflow: auto; max-height: 96%; border-radius: 20px 20px 0 0; background: var(--surface) }
+.sheet::before { content: ""; display: block; width: 32px; height: 4px; margin: 0 auto 16px; border-radius: 2px; background: var(--muted) }
+
+.scene { position: relative }
+header, .bar, .summary, .sensitive, .sheetHead { display: flex; align-items: center; gap: 8px }
+header { padding: 6px 12px 6px 4px; min-height: 64px; flex-wrap: wrap }
+h3 { font-weight: 600; font-size: 1.12em; line-height: 1.3; margin: 0 }
+.scene .writing { flex: 1; min-height: 0; overflow: auto; padding: 8px 16px 16px; scrollbar-width: thin }
+.scene .post { display: block; width: 100%; field-sizing: content; min-height: 4lh; padding: 8px 0; margin: 0 0 8px }
+.entry { margin-bottom: 8px }
+.notice { color: var(--error); font-size: .875em; padding: 8px 0 }
+.add, .summary, .sensitive, .inspect { font-size: .875em; font-weight: 500 }
+.add, .inspect { gap: 6px; color: var(--accent) }
+.add svg, .inspect svg { width: 20px }
+.sensitive { width: 100%; justify-content: space-between; text-align: left; padding: 0 }
+.sensitive::after { content: ''; flex: none; width: 40px; height: 24px; border-radius: 14px;
+  background: radial-gradient(circle at 12px, var(--muted) 7px, transparent 8px), var(--neutral);
+  box-shadow: inset 0 0 0 1px var(--muted) }
+.sensitive[aria-checked=true]::after {
+  background: radial-gradient(circle at 28px, var(--on-accent) 9px, transparent 10px), var(--accent); box-shadow: none }
+button:disabled:not(.send) { opacity: .6 }
+.summary { text-align: left; width: 100%; justify-content: start; padding: 8px; background: var(--neutral) }
+.summary svg:last-child { margin-left: auto }
+.summary[aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+.photos { display: flex; gap: 4px; border-radius: 12px; overflow: hidden }
+.photo { background: url("photo-samples.png") 1% 1% / 204% 204%; flex: 1; aspect-ratio: 1 }
+.photo + .photo { background-position: 99% 1% }
+.summary .photos { flex: none; width: 76px; border-radius: 6px; gap: 2px }
+.detail { margin: 10px 0 }
+.legend { color: var(--muted); font-size: .8125em; margin-bottom: 8px; font-weight: 500 }
+ul { padding-left: 1.3em; margin: 0; line-height: 1.65 }
+.bar { border-top: 1px solid var(--line); padding: 4px 12px; flex-wrap: wrap; gap: 4px }
+.bar .add { color: var(--on-neutral) }
+.bar .add[aria-pressed=true] { background: var(--amber); color: var(--warning) }
+.bar .sensitive { width: auto; padding: 0 8px; margin-left: auto }
+.bar .sensitive::after { display: none }
+.bar .sensitive[aria-checked=true] { background: var(--tint); color: var(--accent) }
+.sheetHead { justify-content: space-between; margin-bottom: 10px }
+.scene .empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 16px; text-align: center }
+.retry { background: var(--accent); color: var(--on-accent); padding: 0 14px }
+article { container-type: inline-size }
+@container (width < 350px) {
+  header { gap: 4px; padding-right: 8px }
+  .send { padding-inline: 10px }
+}
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.10 · Редактор</nav>
+<h1>Правка опубликованного поста</h1>
+<p><a href="#B">Для внедрения утверждён B · Краткая сводка</a>. Предупреждение оформляем как в редакторе нового поста. В приложении пока действует прежний экран.</p>
+<p>Измените текст, предупреждение или отметку о чувствительном контенте в любом окне. Правки видны во всех трёх вариантах. Вложения и варианты опроса доступны только для просмотра.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Пример<select id="state">
+    <option value="photos">Два фото</option>
+    <option value="text">Только текст</option>
+    <option value="warning">С предупреждением</option>
+    <option value="poll">Опрос</option>
+    <option value="locked">Заблокированный опрос</option>
+    <option value="loadError">Ошибка загрузки</option>
+    <option value="saveError">Ошибка сохранения</option>
+  </select></label>
+<button type="button" id="toggle">Скрыть клавиатуру</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+
+<symbol id="icon-editor_attachment" viewBox="0 0 24 24"><path d="M19 12L11.5 19.5A5 5 0 0 1 4.5 12.5L13.5 3.5A4 4 0 0 1 19.2 9.2L10 18.4A2.1 2.1 0 0 1 7 15.4L15 7.4"/></symbol>
+<symbol id="icon-editor_alert" viewBox="0 0 24 24"><path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/></symbol>
+<symbol id="icon-editor_chart" viewBox="0 0 24 24"><path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/></symbol>
+<symbol id="icon-editor_back" viewBox="0 0 24 24"><path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/></symbol>
+<symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="icon-clear" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM3 3L21 21"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+<main></main>
+<p role="status"></p>
+<footer>«Сохранить» доступно после правок, если остался текст, опрос или вложения. Отметка о чувствительном контенте не зависит от предупреждения. При ошибке правки остаются в редакторе. «Назад» и Escape запрашивают подтверждение выхода при несохранённых изменениях. Во время сохранения выход недоступен. Клавиатура показана для сравнения. Сохранение работает только в макете.</footer>
+<dialog id="leave" aria-labelledby="leave-title" aria-describedby="leave-note">
+  <h2 id="leave-title">Выйти без сохранения?</h2>
+  <p id="leave-note">Несохранённые правки будут потеряны.</p>
+  <div><button id="stay" autofocus>Остаться</button><button id="discard">Выйти без сохранения</button></div>
+</dialog>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function keyboard(letters) {
+  return '<div class="row" aria-hidden="true">' + [...letters].map(letter => '<span>' + letter + '</span>').join('') + '</div>'
+}
+
+const $ = selector => document.querySelector(selector)
+const variants = [
+  ['A', 'Всё в посте', 'Фото или опрос видны целиком. Настройки идут следом за ними.'],
+  ['B', 'Краткая сводка', 'Нажмите на строку под текстом, чтобы развернуть фото или опрос.'],
+  ['C', 'Нижняя панель', 'Настройки под рукой при наборе. Фото и опрос открываются в шторке.']
+]
+const photos = `<div class="photos">
+  <span class="photo" role="img" aria-label="Дорога вдоль озера"></span>
+  <span class="photo" role="img" aria-label="Оранжевый велосипед у ограды"></span>
+</div>`
+const road = 'У озера нашли тихую дорогу. Вернёмся сюда на закате.'
+let original, draft, locked, retained, warning, failure, saving, timer
+const panels = []
+function example() {
+  clearTimeout(timer)
+  const state = $('#state').value
+  locked = state === 'locked'
+  const poll = locked || state === 'poll'
+  retained = state !== 'text'
+  original = {
+    post: poll ? 'Куда поедем в воскресенье?' : road,
+    reason: state === 'warning' ? 'Высота и крутые спуски' : '',
+    sensitive: false
+  }
+  draft = {...original}
+  warning = !!draft.reason
+  failure = state === 'saveError'
+  if (failure) draft.post = road.replace('на закате', 'к вечеру')
+  saving = false
+  panels.length = 0
+  $('main').replaceChildren()
+  const name = poll ? 'Опрос' : '2 фото'
+  const detail = retained ? `<div class="detail">
+    <div class="legend">${poll ? 'Варианты опроса' : '2 фото'} · без изменений</div>
+    ${poll ? '<ul><li>К озеру</li><li>В сосновый лес</li><li>К маяку</li></ul>' : photos}
+  </div>` : ''
+  for (const [id, title, description] of variants) {
+    const panel = document.createElement('article')
+    panel.id = id
+    const find = selector => panel.querySelector(selector)
+    panels.push(find)
+    const bar = id === 'C'
+    const add = `<button class="add" aria-label="Предупреждение" title="Предупреждение">${icon('editor_alert')}${bar ? '' : 'Добавить предупреждение'}</button>`
+    const sensitive = `<button class="sensitive" role="switch" aria-label="Чувствительный контент" title="Чувствительный контент">
+      ${bar ? icon('eye') : 'Чувствительный контент'}</button>`
+    panel.innerHTML = `
+      <h2><span>${id}</span>${title}</h2><p>${description}</p>
+      <section class="viewport scene" aria-label="Правка поста · ${title}">
+        <header><button class="dismiss" aria-label="Назад">${icon('editor_back')}</button>
+          <h3>Правка поста</h3><button class="send">Сохранить</button>
+        </header>
+        <div class="empty" hidden><span>Не удалось загрузить исходный пост.</span><button class="retry">Повторить</button></div>
+        <div class="writing">
+          <div class="notice" role="status"></div>
+          <div class="entry">
+            <label><span class="caption">${icon('editor_alert')}Предупреждение</span>
+              <textarea class="reason" rows="1" placeholder="О чём предупредить?"></textarea></label>
+            <button class="clear" aria-label="Убрать предупреждение">${icon('clear')}</button>
+          </div>
+          <textarea class="post" aria-label="Текст поста" rows="2" placeholder="Текст поста"></textarea>
+          ${id === 'B' && retained ? `<button class="summary" aria-expanded="false" aria-controls="details">
+            ${poll ? icon('editor_chart') : photos}<span>${name} · без изменений</span>${icon('down')}
+          </button><div id="details" hidden>${detail}</div>` : ''}
+          ${id === 'A' ? detail : ''}
+          ${bar ? '' : add + sensitive}
+        </div>
+        ${bar ? `<div class="bar">${add}
+          ${retained ? `<button class="inspect" aria-haspopup="dialog">${icon(poll ? 'editor_chart' : 'editor_attachment')}${name}</button>` : ''}
+          ${sensitive}</div>` : ''}
+      <div class="keyboard">
+        ${keyboard('йцукенгшщзхъ')}${keyboard('фывапролджэ')}${keyboard('⇧ячсмитьбю⌫')}
+        <div class="row">
+          <button class="down" aria-label="Скрыть клавиатуру">${icon('down')}</button>
+          <span>123</span><span class="space">Русский</span>
+          <span class="enter">↵</span>
+        </div>
+      </div>
+
+        ${bar && retained ? `<div class="overlay" hidden>
+          <section class="sheet" role="dialog" aria-label="Просмотр">
+            <div class="sheetHead"><h3>${poll ? 'Опрос' : 'Вложения'}</h3>
+            <button class="close" aria-label="Закрыть">${icon('clear')}</button></div>
+            ${detail}
+          </section>
+        </div>` : ''}
+      </section>`
+    $('main').append(panel)
+    for (const key of ['reason','post']) {
+      const field = find('.' + key)
+      field.oninput = () => {
+        draft[key] = field.value
+        changed()
+      }
+      field.onfocus = () => { if (!field.readOnly) showKeyboard(true) }
+    }
+    find('.add').onclick = () => {
+      warning = true
+      update()
+      find('.reason').focus()
+    }
+    find('.clear').onclick = () => {
+      warning = false
+      draft.reason = ''
+      changed()
+      find('.post').focus()
+    }
+    find('.sensitive').onclick = () => {
+      draft.sensitive = !draft.sensitive
+      changed()
+    }
+    find('.down').onclick = () => showKeyboard(false)
+    find('.dismiss').onclick = requestExit
+    find('.retry').onclick = () => {
+      $('#state').value = 'photos'
+      example()
+    }
+    find('.send').onclick = save
+    if (find('.summary')) find('.summary').onclick = () => {
+      const content = find('#details')
+      content.hidden = !content.hidden
+      find('.summary').setAttribute('aria-expanded', !content.hidden)
+    }
+    if (find('.inspect')) {
+      find('.inspect').onclick = () => sheet(true)
+      find('.close').onclick = () => sheet(false)
+      find('.overlay').onclick = event => { if (event.target === find('.overlay')) sheet(false) }
+    }
+  }
+  changed(false)
+  showKeyboard(!locked && state !== 'loadError')
+}
+function hasChanges() {
+  return Object.keys(draft).some(key => draft[key] !== original[key])
+}
+function requestExit() {
+  if (saving) return
+  if (hasChanges()) $('#leave').showModal()
+  else exitEditor()
+}
+function exitEditor() {
+  if ($('#leave').open) $('#leave').close()
+  draft = {...original}
+  warning = !!draft.reason
+  changed()
+  showKeyboard(false)
+  $('body > [role=status]').textContent = $('#state').value === 'loadError'
+    ? 'Правка закрыта.' : 'Правка закрыта. В макете показан последний сохранённый пост.'
+}
+$('#stay').onclick = () => $('#leave').close()
+$('#discard').onclick = exitEditor
+function sheet(open) {
+  const overlay = $('#C .overlay')
+  overlay.hidden = !open
+  for (const child of $('#C .scene').children) if (child !== overlay) child.inert = open
+  $(open ? '#C .close' : '#C .inspect').focus()
+}
+function changed(reset = true) {
+  if (reset) failure = false
+  $('body > [role=status]').textContent = ''
+  update()
+}
+function save() {
+  saving = true
+  changed()
+  timer = setTimeout(() => {
+    original = {...draft}
+    saving = false
+    warning = !!draft.reason
+    update()
+    $('body > [role=status]').textContent = 'Изменения сохранены в макете.'
+    showKeyboard(false)
+  }, 900)
+}
+function update() {
+  const failed = $('#state').value === 'loadError'
+  const readonly = saving || locked
+  const dirty = hasChanges()
+  $('#state').disabled = saving
+  for (const find of panels) {
+    find('.dismiss').disabled = saving
+    find('.empty').hidden = !failed
+    find('.writing').hidden = find('.send').hidden = failed
+    if (find('.bar')) find('.bar').hidden = failed
+    find('.notice').hidden = !failure && !locked
+    find('.notice').textContent = locked
+      ? 'Опрос завершён или скоро завершится. Сохранить правки без изменения срока нельзя. Текст можно скопировать.'
+      : failure ? 'Не удалось сохранить изменения. Текст остался в редакторе. Попробуйте сохранить ещё раз.' : ''
+    for (const key of ['post','reason']) {
+      const field = find('.' + key)
+      if (field.value !== draft[key]) field.value = draft[key]
+      field.readOnly = readonly
+    }
+    find('.entry').hidden = !warning
+    find('.clear').hidden = locked
+    find('.clear').disabled = readonly
+    if (find('.bar')) find('.add').setAttribute('aria-pressed', warning)
+    else find('.add').hidden = warning || locked
+    find('.add').disabled = find('.sensitive').disabled = readonly
+    find('.sensitive').setAttribute('aria-checked', draft.sensitive)
+    find('.send').disabled = readonly || !dirty || (!draft.post.trim() && !retained)
+    find('.send').textContent = saving ? 'Сохранение…' : 'Сохранить'
+  }
+}
+function showKeyboard(visible) {
+  document.querySelectorAll('.keyboard').forEach(keyboard => keyboard.hidden = !visible)
+  $('#toggle').textContent = visible ? 'Скрыть клавиатуру' : 'Показать клавиатуру'
+}
+
+function resize() {
+  document.documentElement.style.setProperty('--width', $('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', $('#scale').value)
+}
+$('#toggle').onclick = () => showKeyboard($('.keyboard').hidden)
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !event.repeat && !event.isComposing && !$('#leave').open) {
+    event.preventDefault()
+    if ($('#C .overlay:not([hidden])')) sheet(false)
+    else requestExit()
+  }
+})
+$('#width').onchange = $('#scale').onchange = resize
+$('#state').onchange = example
+resize()
+example()
+</script></body></html>

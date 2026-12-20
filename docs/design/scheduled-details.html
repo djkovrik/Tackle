@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Запланированный пост · D08.12 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+.more svg { stroke-width: 3.5 }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { display: flex; flex-direction: column; height: 720px; background: #efdee6; container-type: inline-size }
+:root:has(#theme [value=dark]:checked) .scene { background: #51444c }
+header { display: flex; align-items: center; gap: 4px; padding: 6px 8px; color: var(--on-neutral) }
+header strong { flex: 1; font-size: 1.125em; font-weight: 500 }
+header button:disabled { opacity: .38; cursor: default }
+.photo { flex: none; width: 64px; aspect-ratio: 1; border-radius: 8px; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.notice { padding: 24px; display: grid; justify-items: center; gap: 12px; text-align: center }
+.notice:only-child { margin: auto }
+.notice svg { color: var(--accent); width: 40px; height: 40px }
+.notice p { font-size: .9em }
+.action { background: var(--accent); color: var(--on-accent); font-size: .9em; padding: 8px 20px; border-radius: 32px; font-weight: 600 }
+.action:hover { background: var(--ink); color: var(--surface) }
+.pictures { display: flex; gap: 8px; margin: 16px 0 }
+.photo + .photo { background-position: 99% 1% }
+.scene { position: relative }
+.overlay { position: absolute; inset: 0; display: flex; align-items: end; background: rgb(12 5 14 / 38%) }
+.sheet { display: flex; flex-direction: column; width: 100%; max-height: 93%; background: var(--surface);
+  border-radius: 20px 20px 0 0; padding-bottom: 12px }
+.sheet::before { content: ""; flex: none; width: 32px; height: 4px; margin: 12px auto 4px; border-radius: 2px; background: var(--muted) }
+.top { display: flex; flex: none; align-items: center; padding: 0 4px 4px 16px }
+
+h3 { margin: 0; font-weight: 600 }
+h3 { font-size: 1.125em; flex: 1 }
+.options { overflow: auto; scrollbar-width: thin; overscroll-behavior: contain }
+
+.options { padding: 0 16px }
+.zone { color: var(--muted); font-size: .8125em; margin: 0 0 12px }
+.actions, .row, .month, .presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.actions { flex: none; justify-content: end; padding: 12px 16px 0; font-size: .875em; font-weight: 600 }
+.actions button { padding: 8px 16px; color: var(--accent) }
+.actions .apply { background: var(--accent); color: var(--on-accent) }
+.apply:disabled { background: var(--neutral); color: var(--muted) }
+.row { width: 100%; justify-content: space-between; min-height: 60px; padding: 6px 0; border-top: 1px solid var(--line) }
+.row > span { display: flex; align-items: center; gap: 8px }
+.row b { margin-left: auto; font-size: .875em; font-weight: 500; color: var(--accent) }
+.row svg { color: var(--muted) }
+.time { color: var(--ink); background: var(--neutral); border: 0; border-radius: 10px; font: 500 1em Inter,sans-serif; padding: 0 8px; min-height: 48px; max-width: 100% }
+.presets { margin: 10px 0 4px }
+.presets button { font-size: .875em; font-weight: 500; background: var(--neutral); padding-inline: 12px; color: var(--on-neutral) }
+.presets button:hover { background: var(--tint); color: var(--accent) }
+
+
+
+.hint { margin: 8px 0 0; font-size: .8125em }
+.invalid { color: var(--error) }
+.month { font-weight: 600; gap: 0 }
+.month span { flex: 1 }
+.month button { font-size: 1.35em }
+.days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; align-items: center; margin-bottom: 8px }
+.days span { color: var(--muted); font-size: .75em; padding-block: 6px }
+.days button { min-width: 0; min-height: 44px; padding: 0; font-size: min(.9375em,6.3cqw); font-variant-numeric: tabular-nums; border-radius: 24px }
+.days [aria-current] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent) }
+.days [aria-pressed=true] { background: var(--accent); color: var(--on-accent) }
+.calendar :disabled { color: var(--muted); opacity: .45; background: none }
+
+.scene { isolation: isolate }
+.page { display: flex; flex-direction: column; height: 100% }
+.details { flex: 1; overflow: auto; scrollbar-width: thin; border-radius: 8px 8px 0 0; background: var(--surface) }
+.details:has(.notice) { display: grid; place-items: center }
+.post { padding: 20px 16px; line-height: 1.5 }
+.pictures { margin-bottom: 0 }
+.photo { flex: 1 }
+.summary { display:flex; align-items:center; gap: 12px; padding:16px; border-block-end:1px solid var(--line) }
+.summary svg { flex:none; color:var(--accent) }
+.stamp { display:grid; gap:3px; font-size:.94em; font-weight:600; font-variant-numeric: tabular-nums }
+.stamp small { font-weight:400; color:var(--muted) }
+.summary.edit { width:100%; border-radius:0; justify-content:space-between; flex-wrap:wrap; text-align:left }
+.edit-label, .toggle { display:flex; gap:6px; align-items:center; color:var(--accent); font-size:.875em; font-weight:600 }
+.edit-label svg { width:19px }
+.group, .dock { display:grid; gap:8px; border-top:1px solid var(--line); padding:16px; background:var(--surface) }
+.dock { max-height:45%; overflow:auto }
+.danger { color:var(--error); font-size:.9em; padding:10px 16px }
+.menu { position:absolute; inset:0; padding:54px 8px 0; text-align:right }
+.menu button { background:var(--surface); margin-left:auto; box-shadow:0 3px 16px #14071333; border:1px solid var(--line) }
+.confirm { align-items:center; padding:20px }
+.dialog { display:grid; gap:12px; padding:22px; background:var(--surface); border-radius:26px; max-height:100%; overflow:auto }
+.feedback { background:var(--neutral); padding:12px 16px; font-size:.9em; max-height:35%; overflow:auto }
+.feedback button { margin-top:6px; color:var(--accent); font-weight:600 }
+ul { padding-left:1.4em; list-style:circle }
+li { padding:6px 0 }
+button:disabled { cursor:default }
+@container (width < 19em) {
+  header { flex-wrap: wrap; justify-content: space-between }
+  header strong { order:1; flex-basis:100%; padding:0 8px 4px; font-size:1em }
+  .actions button { padding-inline:10px }
+}
+</style>
+</head>
+<body>
+<nav><a href="scheduled-queue.html#B">Tackle · Запланированные посты</a> D08.12 · <a href="editor-schedule.html#B">Выбор времени</a></nav>
+<h1>Запланированный пост</h1>
+<p>Утверждён <a href="#B">вариант B</a>. Для переноса открываем <a href="editor-schedule.html#B">шторку D08.9.9 B</a>. При ошибке сохраняем выбранное время для повтора. Отмена требует подтверждения с защитой от двойного нажатия.</p><p>В приложении после успешного переноса или отмены возвращаемся в обновлённую очередь. Макет имитирует эти действия локально и показывает результат на месте.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+<label>Пример<select id="scenario">
+
+  <option value="normal">Две фотографии</option>
+  <option value="long">Длинный текст</option>
+  <option value="hidden">Предупреждение</option>
+  <option value="poll">Опрос</option>
+  <option value="gone">Поста нет в очереди</option>
+  <option value="loading">Загрузка</option>
+  <option value="error">Ошибка загрузки</option>
+  <option value="saveError">Ошибка сохранения</option>
+</select></label>
+<button type="button" id="reset">Начать заново</button>
+</form>
+<main>
+  <article id="A"><h2><span>A</span>Действия под постом</h2><p>Время указано сверху. После текста и вложений доступны оба действия.</p></article>
+  <article id="B"><h2><span>B</span>Изменение в строке</h2><p>Время и «Изменить» над постом. Отмена публикации в меню ⋯.</p></article>
+  <article id="C"><h2><span>C</span>Закреплённое время</h2><p>При прокрутке время и кнопка остаются внизу. Отмена публикации в меню ⋯.</p></article>
+</main>
+<footer>В примере сейчас 19 декабря 2026 года, 14:00 (UTC+3). В сценарии ошибки сохранения первая попытка завершится ошибкой. Для повтора выберите то же действие.</footer>
+<script>
+const paths = {
+  back: 'M20 12H4m8-8-8 8 8 8',
+
+  edit:'M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4',
+  more:'M5 12h.1M12 12h.1M19 12h.1',
+  date:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+}
+function icon(name) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`
+}
+const posts = [
+  {day:19, time:'16:30', text:'У озера нашли тихую дорогу', photos:2},
+  {day:19, time:'19:00', text:'Когда встретимся в парке?', poll:['В субботу утром', 'В воскресенье после обеда']},
+  {day:20, time:'09:00', warning:'Спойлеры к финалу сезона', text:'Так вот кому принадлежал дом у реки!', photos:1},
+]
+// Represent local calendar dates at UTC midnight to keep the fixture independent of the host.
+const today = Date.UTC(2026, 11, 19)
+const day = 86400000
+const dateText = (date, options = {day:'numeric', month:'long', year:'numeric'}) =>
+  new Date(date).toLocaleDateString('ru-RU', {timeZone:'UTC', ...options})
+const clock = instant => new Date(instant).toISOString().slice(11, 16)
+const floorDay = instant => Math.floor(instant / day) * day
+const split = instant => ({date: floorDay(instant), time: clock(instant)})
+const describe = date => (date === today ? 'Сегодня, ' : date === today + day ? 'Завтра, ' : '') + dateText(date)
+
+const now = today + 14 * 3600000
+const scenario = document.querySelector('#scenario')
+const width = document.querySelector('#width')
+const scale = document.querySelector('#scale')
+function setup(panel) {
+  const id = panel.id
+  panel.insertAdjacentHTML('beforeend', `
+    <section class="viewport scene" aria-label="Вариант ${id}">
+      <div class="page">
+        <header>
+          <button class="back" aria-label="Назад к очереди">${icon('back')}</button>
+          <strong>Запланированный пост</strong>
+          <button class="more" aria-label="Другие действия" aria-expanded="false">${icon('more')}</button>
+        </header>
+        <div class="details"></div>
+        <div class="feedback" role="status" hidden></div>
+        <div class="dock" hidden></div>
+      </div>
+      <div class="menu" hidden><button class="danger delete">Отменить публикацию</button></div>
+      <div class="overlay confirm" hidden>
+        <section class="dialog" role="dialog" aria-labelledby="question${id}">
+          <h3 id="question${id}">Отменить публикацию?</h3>
+          <p>Пост будет удалён из очереди и не будет опубликован.</p>
+          <button class="keep action">Оставить пост</button>
+          <button class="danger remove">Удалить пост</button>
+        </section>
+      </div>
+      <div class="overlay picker">
+        <section class="sheet" role="dialog" aria-labelledby="title${id}">
+          <div class="top">
+            <h3 id="title${id}">Время публикации</h3>
+            <button class="close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button>
+          </div>
+          <div class="options">
+            <p class="zone">Местное время · UTC+3</p>
+            <button class="row date" aria-expanded="false"><span>${icon('date')}Дата</span><b></b></button>
+            <div class="calendar">
+              <div class="month">
+                <span aria-live="polite"></span>
+                <button class="prev" aria-label="Предыдущий месяц">‹</button>
+                <button class="next" aria-label="Следующий месяц">›</button>
+              </div>
+              <div class="days"></div>
+            </div>
+            <label class="row timeRow"><span>${icon('clock')}Время</span>
+              <input type="time" class="time" required aria-describedby="hint${id}">
+            </label>
+            <div class="presets">
+              <button class="hour">Через час</button>
+              <button class="tomorrow">Завтра в 09:00</button>
+            </div>
+            <p class="hint" role="status" id="hint${id}"></p>
+          </div>
+          <div class="actions">
+            <button class="cancel">Отмена</button>
+            <button class="apply">Перенести</button>
+          </div>
+        </section>
+      </div>
+    </section>`)
+  const find = selector => panel.querySelector(selector)
+  let saved, draft, view, month
+  function setMonth(date, offset = 0) {
+    const d = new Date(date)
+    month = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + offset, 1)
+  }
+  function calendar() {
+    const d = new Date(month)
+    const label = dateText(month, {month:'long', year:'numeric'})
+    find('.month span').textContent = label[0].toUpperCase() + label.slice(1)
+    find('.prev').disabled = month <= Date.UTC(2026,11,1)
+    const first = (d.getUTCDay() + 6) % 7
+    const days = find('.days')
+    days.innerHTML = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x => `<span>${x}</span>`).join('')
+    for (let date = month; new Date(date).getUTCMonth() === d.getUTCMonth(); date += day) {
+      const button = document.createElement('button')
+      if (date === month) button.style.gridColumnStart = first + 1
+      button.textContent = new Date(date).getUTCDate()
+      button.disabled = date < today
+      button.setAttribute('aria-label', dateText(date))
+      button.setAttribute('aria-pressed', date === draft.date)
+      if (date === today) button.setAttribute('aria-current', 'date')
+      button.onclick = () => {
+        draft.date = date
+        show('main', '.date')
+      }
+      days.append(button)
+    }
+  }
+  function refresh() {
+    const minimum = now + 5 * 60000
+    const invalid = !draft.time || draft.date < floorDay(minimum) ||
+      (draft.date === floorDay(minimum) && draft.time < clock(minimum))
+    const hint = find('.hint')
+    hint.classList.toggle('invalid', invalid)
+    hint.textContent = !draft.time ? 'Укажите часы и минуты.' :
+      invalid ? 'До публикации нужно хотя бы 5 минут. Ближайшее время — ' +
+        (floorDay(minimum) === today ? 'сегодня' : 'завтра') + ' в ' + clock(minimum) + '.' :
+      'До публикации должно оставаться хотя бы 5 минут.'
+    find('.time').setAttribute('aria-invalid', invalid)
+    find('.apply').disabled = invalid || (draft.date === saved.date && draft.time === saved.time)
+    find('.date b').textContent = describe(draft.date)
+
+  }
+  function show(next, focus) {
+    view = next
+    find('.date').setAttribute('aria-expanded', view === 'expanded')
+    find('.calendar').hidden = view !== 'expanded'
+    find('.time').value = draft.time
+    if (view === 'expanded') calendar()
+    refresh()
+    find('.options').scrollTop = 0
+    find(focus).focus({preventScroll:true})
+  }
+  find('.date').onclick = () => {
+    setMonth(draft.date)
+    show(view === 'main' ? 'expanded' : 'main', '.date')
+  }
+  find('.prev').onclick = () => {
+    setMonth(month, -1)
+    calendar()
+    if (find('.prev').disabled) find('.next').focus()
+  }
+  find('.next').onclick = () => { setMonth(month, 1); calendar() }
+  find('.time').oninput = event => { draft.time = event.target.value; refresh() }
+  function preset(instant) {
+    draft = split(instant)
+    show('main', '.apply')
+  }
+  find('.hour').onclick = () => preset(now + 3600000)
+  find('.tomorrow').onclick = () => preset(today + day + 9 * 3600000)
+
+  const details = find('.details')
+  const more = find('.more')
+  const feedback = find('.feedback')
+  const dock = find('.dock')
+  const page = find('.page')
+  let timer, mode, fail, saving, opened, retryDraft, origin
+  function layer(name, focus) {
+    for (const key of ['menu','confirm','picker']) find('.' + key).hidden = name !== key
+    more.setAttribute('aria-expanded', name === 'menu')
+    page.inert = !!name || saving
+    focus?.focus({preventScroll:true})
+  }
+  function close() { layer(null, origin) }
+  for (const overlay of panel.querySelectorAll('.overlay,.menu')) {
+    overlay.onclick = event => { if (event.target === overlay) close() }
+  }
+  panel.onkeydown = event => {
+    if (event.key === 'Escape' && page.inert && !saving) close()
+  }
+  find('.keep').onclick = find('.cancel').onclick = find('.close').onclick = close
+  more.onclick = () => {
+    origin = more
+    layer('menu', find('.menu .delete'))
+  }
+  function confirmDelete() {
+    opened = performance.now()
+    layer('confirm', find('.keep'))
+  }
+  find('.menu .delete').onclick = confirmDelete
+  find('.remove').onclick = () => {
+    if (performance.now() - opened >= 350) save(true)
+  }
+  find('.apply').onclick = () => save(false)
+  function message(text) {
+    feedback.hidden = !text
+    feedback.textContent = text
+  }
+  function save(remove) {
+    if (saving) return
+    saving = true
+    layer(null)
+    message(remove ? 'Удаляем пост…' : 'Переносим публикацию…')
+    timer = setTimeout(() => {
+      saving = false
+      page.inert = false
+      if (fail) {
+        fail = false
+        if (!remove) retryDraft = {...draft}
+        message('Не удалось сохранить изменения.')
+        const retry = document.createElement('button')
+        retry.textContent = 'Повторить'
+        retry.onclick = remove ? confirmDelete : edit
+        feedback.append(retry)
+        retry.focus({preventScroll:true})
+      } else if (remove) {
+        render('removed')
+      } else {
+        saved = {...draft}
+        retryDraft = null
+        updateStamp()
+        message('Время публикации изменено.')
+        find('.edit').focus({preventScroll:true})
+      }
+    }, 750)
+  }
+  function edit() {
+    origin = find('.edit')
+    draft = {...(retryDraft || saved)}
+    setMonth(draft.date)
+    layer('picker')
+    show('main', '.close')
+  }
+  function updateStamp() {
+    const date = saved.date === today ? 'Сегодня' : saved.date === today + day ? 'Завтра' : dateText(saved.date)
+    find('.stamp').innerHTML = `<span>${date}, ${saved.time}</span><small>${saved.date <= today + day ? dateText(saved.date,{day:'numeric',month:'long'}) + ' · ' : ''}UTC+3</small>`
+  }
+  function selectedPost(sample) { return posts[sample === 'poll' ? 1 : sample === 'hidden' ? 2 : 0] }
+  function postContent() {
+    const post = selectedPost(mode)
+    const long = mode === 'long' ? `
+      <br><br>Дальше по тропе, за старой мельницей, показался деревянный мост. В прошлый раз он был под водой, а сегодня на перилах ровным слоем лежал снег.
+      <br><br>За мостом свернули налево, в сосновый лес. На снегу виднелись следы лисы. По ним вышли к маленькому ручью и там остановились пить чай.
+      <br><br>Уже на обратном пути солнце выглянуло из-за туч и на пару минут осветило верхушки сосен. Хорошо, что фотоаппарат был под рукой.
+      <br><br>Если пойдёте этим путём, от станции до моста примерно сорок минут пешком.` : ''
+    const attachments = post.poll ? '<ul>' + post.poll.map(x => '<li>' + x + '</li>').join('') + '</ul>' :
+      '<div class="pictures">' + Array.from({length:post.photos}, (_, i) =>
+        `<span class="photo" role="img" aria-label="Фото ${i+1}"></span>`).join('') + '</div>'
+    return `<div class="post">
+      ${post.warning ? post.warning + '<button class="toggle" aria-expanded="false">Показать пост</button>' : ''}
+      <div class="body" ${post.warning ? 'hidden' : ''}>${post.text}${long}${attachments}</div>
+    </div>`
+  }
+  function render(next) {
+    mode = next
+    clearTimeout(timer)
+    saving = false
+    layer(null)
+    message('')
+    more.hidden = dock.hidden = true
+    dock.innerHTML = ''
+    details.scrollTop = 0
+    const notices = {
+      gone: 'Поста больше нет в очереди. Возможно, его уже опубликовали или удалили.',
+      removed: 'Публикация отменена.',
+      error: 'Не удалось загрузить пост.',
+      loading: 'Загружаем пост…'
+    }
+    if (notices[mode]) {
+      details.innerHTML = `<div class="notice" role="status">${icon('clock')}${notices[mode]}
+        ${mode === 'error' ? '<button class="action retry">Повторить</button>' : ''}</div>`
+      if (mode === 'error') find('.retry').onclick = () => {
+        render('loading')
+        timer = setTimeout(() => render('normal'), 700)
+      }
+      return
+    }
+    more.hidden = id === 'A'
+    const stamp = '<span class="stamp"></span>'
+    const action = '<button class="edit action">Изменить время</button>'
+    if (id === 'A') {
+      details.innerHTML = `<div class="summary">${icon('clock')}${stamp}</div>${postContent()}
+        <div class="group">${action}<button class="danger delete">Отменить публикацию</button></div>`
+      find('.group .delete').onclick = event => {
+        origin = event.currentTarget
+        confirmDelete()
+      }
+    } else if (id === 'B') {
+      details.innerHTML = `<button class="summary edit">${stamp}
+        <span class="edit-label">${icon('edit')}Изменить</span></button>${postContent()}`
+    } else {
+      details.innerHTML = postContent()
+      dock.hidden = false
+      dock.innerHTML = stamp + action
+    }
+    updateStamp()
+    find('.edit').onclick = edit
+    if (mode === 'hidden') find('.toggle').onclick = event => {
+      const content = find('.body')
+      content.hidden = !content.hidden
+      event.target.setAttribute('aria-expanded', !content.hidden)
+      event.target.textContent = content.hidden ? 'Показать пост' : 'Скрыть пост'
+    }
+  }
+  find('.back').onclick = () => location.href = 'scheduled-queue.html#B'
+  function reset() {
+    retryDraft = null
+    fail = scenario.value === 'saveError'
+    const post = selectedPost(scenario.value)
+    saved = {date:Date.UTC(2026, 11, post.day), time:post.time}
+    render(scenario.value)
+  }
+  scenario.addEventListener('change', reset)
+  document.querySelector('#reset').addEventListener('click', reset)
+  reset()
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', width.value + 'px')
+  document.documentElement.style.setProperty('--scale', scale.value)
+}
+width.onchange = scale.onchange = resize
+resize()
+document.querySelectorAll('article').forEach(setup)
+</script>
+</body>
+</html>

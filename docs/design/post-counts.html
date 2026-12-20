@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Счётчики действий · D06.10 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.summary:empty { display: none }
+.summary { display: flex; flex-wrap: wrap; gap: 2px 12px; padding-top: 8px }
+.summary span { max-width: 100% }
+.actions { display: flex; justify-content: space-between; column-gap: clamp(0px, 25% - 60px, 8px) }
+.count { white-space: nowrap }
+[data-mode=A] .count:empty, [data-mode=C] .count, [data-mode=zero] .count { display: none }
+[data-mode=B] .actions { column-gap: clamp(0px, 25% - 60px, 4px) }
+[data-mode=B] .action { flex-direction: column; justify-content: flex-start; gap: 2px; padding-block: 6px }
+[data-mode=B] .action:nth-child(-n+3) { flex: 1 1 auto }
+[data-mode=B] .count {
+  min-height: 1lh; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+.action {
+  display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+button { cursor: pointer; border-radius: 8px }
+button:hover { background: var(--neutral) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+[aria-pressed=true] { color: var(--accent) }
+.star[aria-pressed=true] svg { fill: currentColor }
+[aria-pressed=false] .check { display: none }
+output { display: block; color: var(--muted); font-variant-numeric: tabular-nums }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D06.10 · Утверждено A + B</nav>
+<h1>Счётчики действий поста</h1>
+<p>Нажмите на стрелки продвижения или звезду. Все три примера обновятся вместе. Остальные значки показаны для сравнения.</p>
+<p>В A числа стоят справа. Если места мало, весь ряд переходит к B с числами под значками. Нули скрыты. Вариант C оставлен для сравнения.</p>
+<p>Экранный диктор и подробный просмотр поста получают точные значения.</p>
+<form>
+  <label>Счётчики<select id="state">
+    <option value="popular">Популярный пост</option>
+    <option value="normal">Небольшие числа</option>
+    <option value="zero">Все по нулям</option>
+    <option value="large">Миллионы</option>
+    <option value="edge">0, 999 и 9 999</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+</svg>
+<main></main>
+<footer>Основа — <a href="post-layout.html#C">компоновка поста C</a>. Измеряем высоту действий вместе со сводкой, если она есть.
+В образце 1 dp равен 1 CSS px. Счётчики набраны Inter 13/18 sp. К — тысячи, М — миллионы.</footer>
+<script>
+const presets = {
+  popular: [128, 1240, 12600],
+  normal: [3, 7, 24],
+  zero: [0, 0, 0],
+  large: [1234567, 12345678, 123456789],
+  edge: [0, 999, 9999]
+}
+const labels = ['Ответы', 'Продвижение', 'Избранное']
+const forms = [
+  ['ответ', 'ответа', 'ответов'],
+  ['продвижение', 'продвижения', 'продвижений'],
+  ['добавление в избранное', 'добавления в избранное', 'добавлений в избранное']
+]
+const plurals = new Intl.PluralRules('ru')
+const decimal = new Intl.NumberFormat('ru', {maximumFractionDigits: 1})
+function compact(value) {
+  if (!value) return ''
+  if (value < 1000) return String(value)
+  if (value < 999950) return decimal.format(value / 1000) + 'К'
+  return decimal.format(value / 1000000) + 'М'
+}
+
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/>
+    ${kind === 'boost' ? '<path class="check" d="M8.5 12L10.8 14.3L15.3 9.8"/>' : ''}</svg>`
+}
+
+const main = document.querySelector('main')
+const state = document.querySelector('#state')
+const titles = { A: 'Справа от значков', B: 'Под значками', C: 'Сводка над действиями' }
+main.innerHTML = Object.entries(titles).map(([id, title]) => `
+  <article id="${id}">
+    <h2><span>${id}</span>${title}</h2>
+    <output></output>
+    <section class="viewport scene post">
+      <header>
+        <span class="avatar" aria-hidden="true">М</span>
+        <div>Мира Левина<small>@mira@social.example <time>· 5 мин</time></small></div>
+      </header>
+      <div class="text">Кто завтра на велопрогулку?</div>
+      <div class="block">
+        <small class="summary" aria-hidden="true"></small>
+        <div class="actions">
+          <span class="action reply" role="img">${icon('reply')}<span class="count"></span></span>
+          <button type="button" class="action boost" aria-pressed="false">${icon('boost')}<span class="count"></span></button>
+          <button type="button" class="action star" aria-pressed="false">${icon('star')}<span class="count"></span></button>
+          <span class="action share" role="img" aria-label="Поделиться">${icon('share')}<span class="count"></span></span>
+          <span class="action menu" role="img" aria-label="Меню поста">${icon('actions')}<span class="count"></span></span>
+        </div>
+      </div>
+    </section>
+  </article>`).join('')
+
+const pressed = [false, false, false]
+function render() {
+  const values = presets[state.value].map((n, i) => n + Number(pressed[i]))
+  const summary = values.map((n, i) => {
+    const form = {one: 0, few: 1, many: 2}[plurals.select(n)]
+    return n ? `<span>${n.toLocaleString('ru')} ${forms[i][form]}</span>` : ''
+  }).join('')
+
+  for (const article of main.children) {
+    const block = article.querySelector('.block')
+    const row = block.querySelector('.actions')
+    const caption = block.querySelector('.summary')
+    values.forEach((n, i) => {
+      const item = row.children[i]
+      item.setAttribute('aria-label', labels[i] + ' · ' + n)
+      if (i) item.setAttribute('aria-pressed', pressed[i])
+      const count = item.querySelector('.count')
+      const text = compact(n)
+      count.textContent = text
+      if (/[КМ]$/.test(text)) count.replaceChildren(text.slice(0, -1), document.createElement('wbr'), text.slice(-1))
+    })
+
+    let mode = summary ? article.id : 'zero'
+    block.dataset.mode = mode
+    if (mode === 'A' && row.lastElementChild.getBoundingClientRect().right > row.getBoundingClientRect().right) {
+      mode = 'B'
+      block.dataset.mode = mode
+    }
+    if (mode === 'C') row.querySelectorAll('.count').forEach(count => count.textContent = '')
+    caption.innerHTML = mode === 'C' ? summary : ''
+    const height = Math.round(block.getBoundingClientRect().height)
+    const name = mode === 'zero' ? 'Только значки' : mode === article.id ? mode : article.id + ' → ' + mode
+    article.querySelector('output').textContent = `${name} · ${height} dp`
+  }
+}
+
+main.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  const index = button.classList.contains('boost') ? 1 : 2
+  pressed[index] = !pressed[index]
+  render()
+})
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+  render()
+}
+state.addEventListener('change', () => pressed.fill(false))
+document.querySelector('form').addEventListener('change', resize)
+resize()
+document.fonts.ready.then(render)
+const observer = new ResizeObserver(render)
+main.querySelectorAll('.scene').forEach(scene => observer.observe(scene))
+</script>
+</body>
+</html>

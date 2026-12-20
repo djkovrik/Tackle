@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Списки · D08.24 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+.tools { margin-left: auto; display: flex; flex-wrap: wrap; color: var(--accent) }
+.results { overflow: auto; scrollbar-width: thin; flex: 1 }
+.item { display: flex; align-items: center; padding-right: 4px }
+.row { padding: 9px 16px; flex: 1; min-width: 0; text-align: left; align-items: start; flex-direction: column; gap: 2px }
+.row strong { font-weight: 600 }
+.row small { color: var(--muted); font-size: .8125em }
+.actions { display: flex; flex-wrap: wrap; padding-inline: 8px; border-bottom: 1px solid var(--line) }
+.actions button, .manage, .retry, .return, .notice .create {
+  padding: 8px; font-size: .875em; font-weight: 600; color: var(--accent)
+}
+.more { color: var(--on-neutral) }
+.more[aria-expanded=true], .manage[aria-pressed=true] { background: var(--tint); color: var(--accent) }
+.scene { position: relative }
+.menu {
+  position: absolute; right: 8px; width: min(100% - 16px, 13em); padding: 8px 0;
+  background: var(--surface); border-radius: 12px; box-shadow: 0 4px 18px #0003, 0 0 0 1px var(--line)
+}
+.menu button { width: 100%; gap: 12px; padding: 8px 16px; justify-content: start; border-radius: 0 }
+.scrim { position: absolute; inset: 0; background: #100C164D }
+.menu.sheet { bottom: 0; right: 0; width: 100%; border-radius: 20px 20px 0 0 }
+.sheet::before { content: ""; display: block; margin: 4px auto 12px; width: 32px; height: 4px; background: var(--muted); border-radius: 4px }
+.notice { display: grid; padding: 96px 16px 16px; gap: 12px; justify-items: center; text-align: center }
+.notice p { font-size: .875em }
+.notice .create { background: var(--accent); color: var(--on-accent); padding-inline: 18px }
+.notice .create:focus-visible { outline-color: var(--on-accent) }
+.destination { position: absolute; inset: 0; overflow: auto; background: var(--surface) }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.24 · Списки</nav>
+<h1>Списки</h1>
+<p>Нажмите название, чтобы открыть ленту. Попробуйте перейти к участникам и изменить список. Стрелка назад или Esc вернёт вас к спискам.</p><form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Платформа<select id="platform"><option value="mobile">Телефон</option><option value="desktop">Desktop</option></select></label>
+  <label>Сценарий<select id="state">
+    <option value="ready">Обычный список</option><option value="empty">Пусто</option>
+    <option value="error">Ошибка загрузки</option><option value="unsupported">Нет поддержки</option>
+    <option value="long">Длинные названия</option>
+  </select></label>
+</form>
+<main></main>
+<footer>Названия вымышлены. Переходы условные. Повтор загрузки работает локально.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const back = `<button class="back" aria-label="Назад">${icon('M20 12H4m8-8-8 8 8 8')}</button>`
+const plus = `<button class="create" aria-label="Новый список">${icon('M12 4v16M4 12h16')}</button>`
+const mobile = () => get('platform').value==='mobile'
+const sheetIcon = icon('M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21')
+const dots = icon('M5 12h.1M12 12h.1M19 12h.1').replace('<path ', '<path stroke-width="3" ')
+const people = icon('M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20q0-5 7-5t7 5M16 4a4 4 0 0 1 0 8M18 15q4 1 4 5')
+const edit = icon('M4.36,20.77Q3,21 3.23,19.64L3.77,16.36Q4,15 6.94,12.06L14.06,4.94Q17,2 18.13,3.13L20.87,5.87Q22,7 19.06,9.94L11.94,17.06Q9,20 7.64,20.23ZM13 6L18 11')
+const lists = [
+  {title:'Велопрогулки'}, {title:'Фотография', exclusive:true}, {title:'Архитектура и транспорт'},
+  {title:'Книги'}, {title:'Городские новости', exclusive:true}, {title:'Дизайн'}, {title:'Кино'},
+  {title:'Наука и технологии'}, {title:'Путешествия'}, {title:'Местные группы', exclusive:true},
+  {title:'Иллюстрация'}, {title:'Театр'}, {title:'Астрономия'}, {title:'Настольные игры'}
+]
+const variants = [
+  ['A','Действия под названием','Участники и изменение списка доступны сразу.'],
+  ['B','Меню строки','На телефоне откроется нижняя шторка, на Desktop — меню рядом с кнопкой.'],
+  ['C','Утверждён C','«Управлять» покажет действия под каждым списком. «Готово» скроет их.']
+]
+const panels = variants.map(([id,title,caption]) => {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${caption}</p>
+    <div class="viewport"><div class="scene">
+      <header class="bar">${back}<h3>Списки</h3><div class="tools"></div></header>
+      <div class="results"></div>
+      <div class="scrim" hidden></div>
+      <div class="menu" hidden></div>
+      <div class="destination" hidden></div>
+    </div></div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const scene = find('.scene'), results = find('.results'), bar = find('.bar')
+  const menu = find('.menu'), destination = find('.destination')
+  let anchor, origin, managing
+  function actions(name) {
+    return `<button class="members" aria-label="Участники · ${name}">${id==='B'?people:''}Участники</button>
+      <button class="edit" aria-label="Изменить · ${name}">${id==='B'?edit:''}Изменить</button>`
+  }
+  function row({title,exclusive}) {
+    return `<section>
+      <div class="item">
+        <button class="row" aria-label="Открыть ленту · ${title}">
+          <strong>${title}</strong>${exclusive===true?'<small>Посты скрыты из главной ленты</small>':''}
+        </button>
+        ${id==='B'?`<button class="more" aria-label="Действия · ${title}" aria-expanded="false">${mobile()?sheetIcon:dots}</button>`:''}
+      </div>
+      ${id==='B'?'':`<div class="actions" ${id==='C'?'hidden':''}>${actions(title)}</div>`}
+    </section>`
+  }
+  function render(state) {
+    closeMenu(false)
+    if (origin) returnToLists()
+    managing = false
+    const ready = state==='ready' || state==='long'
+    find('.tools').innerHTML = ready ?
+      (id==='C'?'<button class="manage" aria-pressed="false">Управлять</button>':'') + plus : ''
+    const items = state==='long' ? [
+      {title:'Городские прогулки по набережным и переулкам Санкт-Петербурга', exclusive:true},
+      {title:'ОбщественныйТранспортСевероЗапада'}, ...lists
+    ] : lists
+    const notices = {
+      empty:'<p>Создайте список, чтобы читать публикации выбранных подписок в отдельной ленте.</p><button class="create">Новый список</button>',
+      error:'<p>Не удалось загрузить списки.</p><button class="retry">Повторить</button>',
+      unsupported:'<p>Этот сервер не поддерживает списки.</p>'
+    }
+    results.innerHTML = ready ? items.map(row).join('') : `<div class="notice">${notices[state]}</div>`
+    results.scrollTop = 0
+  }
+  function toggleManage() {
+    const top = results.getBoundingClientRect().top
+    const first = [...results.children].find(item => item.getBoundingClientRect().bottom > top)
+    const offset = first.getBoundingClientRect().top - top
+    managing = !managing
+    const button = find('.manage')
+    button.textContent = managing?'Готово':'Управлять'
+    button.setAttribute('aria-pressed',managing)
+    for (const group of results.querySelectorAll('.actions')) group.hidden = !managing
+    results.scrollTop += first.getBoundingClientRect().top - results.getBoundingClientRect().top - offset
+    button.focus({preventScroll:true})
+  }
+  function closeMenu(restore=true) {
+    if (!anchor) return
+    results.inert = bar.inert = false
+    find('.scrim').hidden = true
+    menu.hidden = true
+    anchor.setAttribute('aria-expanded',false)
+    if (restore) anchor.focus({preventScroll:true})
+    anchor = null
+  }
+  function openMenu(button,name) {
+    anchor = button
+    button.setAttribute('aria-expanded',true)
+    menu.innerHTML = actions(name)
+    menu.hidden = false
+    menu.classList.toggle('sheet',mobile())
+    if (mobile()) {
+      menu.style.top = ''
+      find('.scrim').hidden = false
+      results.inert = bar.inert = true
+    } else {
+      const y = button.getBoundingClientRect().top - scene.getBoundingClientRect().top
+      const below = y + button.offsetHeight
+      menu.style.top = (below + menu.offsetHeight + 8 <= scene.clientHeight ? below : y - menu.offsetHeight) + 'px'
+    }
+    menu.firstElementChild.focus({preventScroll:true})
+  }
+  function navigate(button,title,name) {
+    origin = anchor || button
+    closeMenu(false)
+    results.inert = bar.inert = true
+    destination.innerHTML = `<header class="bar">${back}<h3>${title}</h3></header>
+      <div class="notice">${name?`<strong>${name}</strong>`:''}
+      <button class="return">Вернуться к спискам</button></div>`
+    destination.hidden = false
+    destination.querySelector('.back').focus()
+  }
+  function returnToLists() {
+    destination.hidden = true
+    results.inert = bar.inert = false
+    origin.focus({preventScroll:true})
+    origin = null
+  }
+  scene.addEventListener('click',event => {
+    const button = event.target.closest('button')
+    if (!button) return
+    if (origin) return returnToLists()
+    if (button.matches('.retry')) {
+      render('ready')
+      return find('.row').focus()
+    }
+    if (button.matches('.manage') || (managing && button.matches('.back'))) return toggleManage()
+    const name = (anchor || button).closest('section')?.querySelector('strong').textContent
+    if (button.matches('.more')) return anchor ? closeMenu() : openMenu(button,name)
+    const title = button.matches('.members')?'Участники':button.matches('.edit')?'Изменить список':
+      button.matches('.row')?'Лента списка':button.matches('.create')?'Новый список':'Главная'
+    navigate(button,title,name)
+  })
+  function dismiss(event) {
+    if (anchor && !menu.contains(event.target) && !anchor.contains(event.target)) closeMenu(event.target===find('.scrim'))
+  }
+  document.addEventListener('pointerdown',dismiss)
+  document.addEventListener('focusin',dismiss)
+  results.addEventListener('scroll',() => closeMenu())
+  scene.addEventListener('keydown',event => {
+    if (event.key==='Escape') {
+      if (anchor) closeMenu()
+      else if (origin) returnToLists()
+      else if (managing) toggleManage()
+      else find('.back').click()
+    }
+    if (anchor && ['ArrowDown','ArrowUp'].includes(event.key)) {
+      event.preventDefault()
+      const [first,last] = menu.children
+      ;(event.target===first ? last : first).focus()
+    }
+  })
+  return render
+})
+function update() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  panels.forEach(render => render(get('state').value))
+}
+document.querySelector('form').addEventListener('change',update)
+update()
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Размер кнопок · D05.1 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --on-accent: white; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --target: #006C8C; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --on-accent: #40142E; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA; --target: #73D8F5;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main, .pair { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 44px; font: 500 14px Inter, sans-serif;
+}
+.check { display: flex; align-items: center; min-height: 44px; gap: 8px; color: var(--target); cursor: pointer }
+input { width: 18px; height: 18px; margin: 0; accent-color: var(--target) }
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article p { font-size: 13px }
+.viewport { overflow-x: auto; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: var(--width); background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+section { padding: 20px 16px; overflow-wrap: anywhere }
+section + section { border-top: 1px solid var(--line) }
+h3 { margin: 0 0 12px; font-size: calc(19px * var(--scale)); line-height: 1.27; font-weight: 600 }
+.pair { justify-content: end; gap: 4px 8px; margin-top: 16px }
+.error { color: var(--error); margin-bottom: 8px }
+button {
+  display: grid; align-items: center; min-height: 48px; min-width: 48px; max-width: 100%;
+  border: 0; padding: 0; background: none; cursor: pointer; color: var(--accent);
+  font: 600 calc(var(--size) * var(--scale))/calc(var(--leading) * var(--scale)) Inter, sans-serif;
+}
+.face {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 8px; min-height: var(--height); padding: 8px var(--pad);
+}
+.send .face, .login .face { background: var(--accent); color: var(--on-accent) }
+.cancel .face { background: var(--neutral); color: var(--on-neutral) }
+.login { width: 100% }
+svg { flex: none }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+:root:has(#zones:checked) button { outline: 1px dashed var(--target); outline-offset: -1px }
+button:focus-visible .face { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent) }
+button:enabled:hover .face { box-shadow: inset 0 0 0 100px #8882 }
+button:enabled:active .face { box-shadow: inset 0 0 0 100px #8885 }
+button:disabled { cursor: default }
+button:disabled[aria-busy=false] .face { opacity: .46 }
+button[aria-busy=true] .face > * { opacity: 0 }
+button[aria-busy=true] .face::after {
+  content: ""; position: absolute; width: 16px; height: 16px; border: 2px solid currentColor;
+  border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { button[aria-busy=true] .face::after { animation: none } }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D05.1 · Утверждены A + B</nav>
+<h1>Размер кнопок</h1>
+<p>Compact — для списков и панелей. Regular — для форм, диалогов и основных действий экрана. Во всех вариантах Inter 600, радиус 8 dp и зона нажатия от 48 × 48 dp.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Состояние<select id="state"><option value="ready">Доступно</option><option value="loading">Загрузка</option><option value="disabled">Недоступно</option></select></label>
+  <label class="check"><input id="zones" type="checkbox">Показать зоны нажатия</label>
+</form>
+<main></main>
+<template>
+  <article>
+    <h2></h2>
+    <p class="spec"></p>
+    <div class="viewport">
+      <div class="scene">
+        <section>
+          <h3>Ответ</h3>
+          Спасибо за маршрут! В субботу попробуем пройти его целиком.
+          <div class="pair">
+            <button class="cancel"><span class="face"><span>Отмена</span></span></button>
+            <button class="send"><span class="face">
+              <!-- icons/editor_send.svg -->
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 6Q2 2.5 5.5 4L20 10.5Q23.5 12 20 13.5L5.5 20Q2 21.5 3.5 18L5.5 13Q6 12 5.5 11ZM6 12H13"/>
+              </svg>
+              <span>Отправить</span>
+            </span></button>
+          </div>
+        </section>
+        <section>
+          <h3>Вход в Tackle</h3>
+          <button class="login"><span class="face"><span>Войти в существующий аккаунт</span></span></button>
+        </section>
+        <section>
+          <div class="error">Не удалось подключиться к серверу.</div>
+          <button class="retry"><span class="face"><span>Повторить</span></span></button>
+        </section>
+      </div>
+    </div>
+    <p class="measure"></p>
+  </article>
+</template>
+<footer>Нажмите кнопку, чтобы увидеть ожидание во всех трёх вариантах. «Отмена» прерывает отправку. Пример работает локально. Один CSS px соответствует одному dp, при 100% — одному sp.</footer>
+<script>
+const get = id => document.getElementById(id);
+const state = get('state');
+const pending = new Map();
+const measure = new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    const height = el => Math.round(el.getBoundingClientRect().height);
+    target.closest('article').querySelector('.measure').textContent =
+      '«Отправить» · высота ' + height(target.querySelector('.face')) + ' dp · зона ' + height(target) + ' dp';
+  }
+});
+for (const [key, title, height, size, leading, pad] of [
+  ['A', 'Compact ✓', 36, 14, 18, 12],
+  ['B', 'Regular ✓', 40, 15, 20, 16],
+  ['C', 'Вне набора', 44, 16, 22, 16]
+]) {
+  const card = document.querySelector('template').content.firstElementChild.cloneNode(true);
+  card.id = key;
+  card.style.cssText = `--height:${height}px; --size:${size}px; --leading:${leading}px; --pad:${pad}px`;
+  card.querySelector('h2').innerHTML = `<span>${key}</span>${title}`;
+  card.querySelector('.spec').textContent = `От ${height} dp · ${size}/${leading} sp · по ${pad} dp с боков`;
+  document.querySelector('main').append(card);
+  measure.observe(card.querySelector('.send'));
+}
+function render() {
+  document.documentElement.style.setProperty('--width', get('width').value + 'px');
+  document.documentElement.style.setProperty('--scale', get('scale').value);
+  for (const button of document.querySelectorAll('button')) {
+    const busy = button.className !== 'cancel' && (state.value === 'loading' || pending.has(button.className));
+    button.disabled = busy || state.value === 'disabled';
+    button.setAttribute('aria-busy', String(busy));
+  }
+}
+state.onchange = () => {
+  pending.forEach(timer => clearTimeout(timer));
+  pending.clear();
+};
+document.querySelector('form').addEventListener('change', render);
+document.querySelector('main').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  const action = button.className;
+  if (action === 'cancel') {
+    clearTimeout(pending.get('send'));
+    pending.delete('send');
+    state.value = 'ready';
+  } else {
+    pending.set(action, setTimeout(() => {
+      pending.delete(action);
+      render();
+    }, 1600));
+  }
+  render();
+});
+render();
+</script>
+</body>
+</html>

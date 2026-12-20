@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Цитаты · D08.3 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small { display: block; font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+article > p { min-height: 3em }
+.scene {
+  --tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  height: 688px; display: flex; flex-direction: column;
+}
+.bar { display: flex; align-items: center; padding: 4px 16px 4px 4px; gap: 4px; border-bottom: 1px solid var(--line) }
+.bar h3 { margin: 0; font-size: 1.25em; font-weight: 600 }
+.back { width: 48px; height: 48px; display: grid; place-items: center; flex: none }
+.back svg { width: 24px; height: 24px }
+.thread { flex: 1; overflow-y: auto; position: relative; scrollbar-width: thin; overflow-anchor: none }
+.scene :focus-visible { outline-offset: -2px }
+.spinner { width: 40px; height: 40px; border: 4px solid var(--accent); border-right-color: transparent; border-radius: 50% }
+@media (prefers-reduced-motion: no-preference) { .spinner { animation: turn .9s linear infinite } }
+@keyframes turn { to { transform: rotate(360deg) } }
+.scene { position: relative }
+.screen { display: flex; flex-direction: column; height: 100% }
+button { font: 600 .875em/1.4 Inter,sans-serif; cursor: pointer; min-height: 48px; padding: 0; border: 0; background: transparent; color: var(--accent) }
+button:hover { background-color: var(--tint) }
+.bar { flex-wrap: wrap }
+.back { color: var(--ink) }
+.manage { margin-left: auto }
+.policy { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; text-align: left; padding: 8px 16px; border-bottom: 1px solid var(--line) }
+.policy span { color: var(--ink); font-weight: 500 }
+.policy b { flex: none; max-width: 52%; font-weight: 600 }
+.post { position: relative; border-bottom: 1px solid var(--line) }
+.open { display: block; padding: 12px 16px; text-align: left; color: inherit; font: inherit; width: 100% }
+.open:has(+ .revoke) { padding-bottom: 0 }
+.author { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-bottom: 8px; line-height: 1.3125 }
+.more { position: absolute; top: 8px; right: 4px; width: 48px; color: var(--muted); display: grid; place-items: center }
+.open:has(+ .more) .author { padding-right: 40px }
+.summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden }
+.notice { color: var(--muted) }
+.danger { color: var(--error) }
+.post .revoke { display: block; margin-left: auto; padding: 0 16px }
+.message { display: grid; place-items: center; gap: 12px; padding: 24px; text-align: center }
+.message:only-child { min-height: 100%; align-content: center }
+.shade { position: absolute; inset: 0; background: #16101966; display: flex; align-items: end }
+.panel { background: var(--surface); border-radius: 24px 24px 0 0; padding: 16px; width: 100%; max-height: 100%; overflow: auto }
+.panel h4 { margin: 0 0 12px; font-size: 1.125em; font-weight: 600 }
+.panel button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left }
+.panel svg { flex: none }
+.confirm { align-items: center; padding: 16px }
+.confirm .panel { border-radius: 20px; padding: 20px }
+.confirm .buttons { display: flex; justify-content: end; flex-wrap: wrap; gap: 0 20px; margin-top: 12px }
+.confirm button { width: auto }
+.panel .cancel { justify-content: center }
+.panel .danger { border-top: 1px solid var(--line) }
+.confirm .danger { border: 0 }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.3 · Утверждён B</nav>
+<h1>Как отозвать цитату</h1>
+<p>В варианте B нажмите кнопку справа от имени Миры, выберите «Отозвать цитату» в шторке действий и подтвердите отзыв. Владелец исходного поста может отозвать цитату, даже если ему недоступна строка «Кто может цитировать?». Читатель не видит ни этой строки, ни кнопки действий.</p>
+<form>
+  <label>Роль<select id="role">
+    <option value="owner">Автор</option>
+    <option value="limited">Автор без смены правил</option>
+    <option value="reader">Читатель</option>
+  </select></label>
+  <label>Состояние<select id="state">
+    <option value="list">Цитаты</option>
+    <option value="filters">Фильтр и спойлер</option>
+    <option value="loading">Загрузка</option>
+    <option value="empty">Нет цитат</option>
+    <option value="error">Ошибка</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5L4.7 11Q3.6 12 4.7 13L11 19"/></symbol>
+</svg>
+<main></main>
+<footer>Макет работает без сети. Изменения независимы для каждого варианта. Смена роли или состояния сбрасывает их.
+Переходы назад и к публикации показаны условно. Для меню использованы <a href="menus.html#C">шторка C</a> и
+<a href="sheet-icons.html#B">значок B</a>.</footer>
+<script>
+const layouts = [
+  ['A', 'Под постом', 'Команда «Отозвать цитату» видна под каждой публикацией.'],
+  ['B', 'В меню', 'Кнопка справа от имени открывает шторку действий с публикацией.'],
+  ['C', 'Режим управления', 'Нажмите «Управлять», чтобы увидеть команды отзыва. Каждую цитату подтверждаем отдельно.']
+]
+const posts = [
+  ['Мира Левина', '@mira@social.example', 'В субботу идём этим маршрутом. Кто с нами? Встречаемся у старой водонапорной башни в десять.'],
+  ['Илья', '@ilya@town.example', 'У моста теперь есть велопрокат. Проверил вчера, работают до восьми вечера.'],
+  ['Полина', '@polina@photo.example', 'Скрыто вашими фильтрами', 'filter'],
+  ['Алекс', '@alex@town.example', 'Спойлер к финалу «Ночной прогулки»', 'spoiler'],
+  ['Городские прогулки', '@walks@neighbourhood.social.example', 'На обратном пути загляните во двор библиотеки. Там по выходным открывают маленькую мастерскую печати. Можно выбрать старую карту города и напечатать открытку с любимой улицей. В прошлый раз мы провели там почти два часа.'],
+  ['Лена', '@lena@photo.example', 'Открыть публикацию', 'media'],
+  ['Рома', '@roma@social.example', 'Взял с собой термос. На смотровой сегодня ветрено.']
+]
+const policies = ['Все', 'Подписчики', 'Только я']
+const get = id => document.getElementById(id)
+const icon = id => `<svg aria-hidden="true"><use href="#icon-${id}"/></svg>`
+const openIcon = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>'
+const revokeIcon = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>'
+
+function setup([variant, title, description]) {
+  const own = get('role').value !== 'reader'
+  const canChange = get('role').value === 'owner'
+  let state = get('state').value
+  let ids = state === 'filters' ? [2,3,5,4] : state === 'list' ? [0,1,2,3,4] : []
+  let more = state === 'list'
+  let managing = false
+  let policy = 0
+  const article = document.createElement('article')
+  article.id = variant
+  article.innerHTML = `<h2><span>${variant}</span>${title}</h2>
+    <div class="viewport"><div class="scene">
+      <div class="screen"><div class="bar"></div><div class="thread"></div></div>
+    </div></div><p>${description}</p>`
+  document.querySelector('main').append(article)
+  const scene = article.querySelector('.scene')
+  const screen = scene.querySelector('.screen')
+  const list = scene.querySelector('.thread')
+  let trigger
+  let selected
+
+  function row(id) {
+    const [name, handle, text, type] = posts[id]
+    const action = !own ? '' : variant === 'B'
+      ? `<button class="more" data-action="menu" aria-label="Действия с публикацией ${handle}">${icon('actions')}</button>`
+      : variant === 'A' || managing
+      ? `<button class="danger revoke" data-action="revoke" aria-label="Отозвать цитату у ${handle}">Отозвать цитату</button>` : ''
+    return `<div class="post" data-id="${id}">
+      <button class="open" data-action="open">
+        <span class="author"><span class="avatar" aria-hidden="true">${name[0]}</span>
+          <span>${name}<small>${handle}</small></span></span>
+        <span class="summary ${type ? 'notice' : ''}">${text}</span>
+      </button>${action}</div>`
+  }
+
+  function render() {
+    if (!ids.length) managing = false
+    scene.querySelector('.bar').innerHTML = `
+      <button class="back" data-action="back" aria-label="Назад">${icon('back')}</button><h3>Цитаты</h3>
+      ${variant === 'C' && own && ids.length ? `<button class="manage" data-action="manage">${managing ? 'Готово' : 'Управлять'}</button>` : ''}`
+    const picker = canChange ? `<button class="policy" data-action="policy"><span>Кто может цитировать?</span>
+      <b>${policies[policy]} ▾</b></button>` : ''
+    const end = state === 'loading' ? '<div class="spinner"></div>Загрузка цитат…'
+      : state === 'error' ? 'Не удалось загрузить цитаты<button data-action="retry">Повторить</button>'
+      : more ? '<button data-action="load">Загрузить ещё</button>'
+      : ids.length ? '' : 'Пока нет цитат'
+    list.innerHTML = picker + ids.map(row).join('') + (end ? `<div class="message" role="status">${end}</div>` : '')
+  }
+
+  function close() {
+    scene.querySelector('.shade')?.remove()
+    screen.inert = false
+    trigger?.focus({preventScroll:true})
+  }
+
+  function show(title, body, confirm = false) {
+    scene.querySelector('.shade')?.remove()
+    screen.inert = true
+    const shade = document.createElement('div')
+    shade.className = confirm ? 'shade confirm' : 'shade'
+    shade.innerHTML = `<section class="panel" role="dialog" aria-labelledby="heading-${variant}">
+      <h4 id="heading-${variant}">${title}</h4>${body}</section>`
+    scene.append(shade)
+    shade.querySelector('button').focus({preventScroll:true})
+  }
+  scene.onkeydown = e => {
+    if (e.key === 'Escape' && screen.inert) close()
+    else if (e.key === 'Escape' && managing) scene.querySelector('.manage').click()
+  }
+  scene.onclick = event => {
+    if (event.target.classList.contains('shade')) return close()
+    const button = event.target.closest('button')
+    if (!button) return
+    if (!screen.inert) {
+      trigger = button
+      selected = button.closest('.post')?.dataset.id
+    }
+    const post = posts[selected]
+    const cancel = '<button class="cancel" data-action="cancel">Отмена</button>'
+    const done = '<button class="cancel" data-action="cancel">Вернуться к цитатам</button>'
+    switch (button.dataset.action) {
+      case 'back':
+        if (managing) return scene.querySelector('.manage').click()
+        return show('Назад', 'Здесь откроется предыдущий экран.' + done)
+      case 'open':
+        return show(post[1], post[2] + done)
+      case 'menu':
+        return show(post[1], `<button data-action="open">${openIcon}Открыть публикацию</button>
+          <button data-action="revoke" class="danger revoke">${revokeIcon}Отозвать цитату</button>${cancel}`)
+      case 'revoke':
+        return show('Отозвать цитату?', `В публикации ${post[1]} больше не будет видно ваш пост. Текст автора останется.
+          <div class="buttons">${cancel}<button class="danger" data-action="confirm">Отозвать цитату</button></div>`, true)
+      case 'cancel': return close()
+      case 'policy':
+        return show('Кто может цитировать?', policies.map((label,i) =>
+          `<button data-action="choose" data-index="${i}" aria-pressed="${i === policy}">${i === policy ? '◉' : '○'} ${label}</button>`).join('') + cancel)
+    }
+    let focus
+    switch (button.dataset.action) {
+      case 'choose':
+        policy = Number(button.dataset.index)
+        focus = '.policy'
+        break
+      case 'manage':
+        managing = !managing
+        focus = '.manage'
+        break
+      case 'confirm': {
+        const index = ids.indexOf(Number(selected))
+        ids.splice(index, 1)
+        focus = `[data-id="${ids[index] ?? ids[index-1]}"] .open`
+        break
+      }
+      case 'retry':
+        state = 'list'
+        ids = [0,1,2,3,4]
+        more = true
+        focus = '.open'
+        break
+      case 'load':
+        ids.push(5,6)
+        more = false
+        focus = '[data-id="5"] .open'
+        break
+    }
+    close()
+    render()
+    const target = scene.querySelector(focus) || scene.querySelector('.back')
+    target.focus()
+  }
+  render()
+}
+
+function reset() {
+  document.querySelector('main').replaceChildren()
+  layouts.forEach(setup)
+}
+get('role').onchange = get('state').onchange = reset
+get('width').onchange = () => document.documentElement.style.setProperty('--width', get('width').value + 'px')
+get('scale').onchange = () => document.documentElement.style.setProperty('--scale', get('scale').value)
+get('width').onchange()
+get('scale').onchange()
+reset()
+</script>
+</body>
+</html>

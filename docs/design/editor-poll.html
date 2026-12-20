@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Опрос · D08.9.5 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+#toggle { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+.row { display: flex; align-items: center }
+.keyboard { height: 224px; background: var(--neutral); padding: 10px 6px; display: grid; gap: 6px }
+.row { gap: 4px; font: 500 16px Inter, sans-serif }
+.row span, .row button { flex: 1; display: grid; place-items: center; background: var(--surface); border-radius: 6px; min-width: 0; height: 100%; min-height: 0; padding: 0 }
+.row .space { flex: 4; font-size: 12px; color: var(--muted) }
+.row .enter { background: var(--accent); color: var(--on-accent) }
+footer { margin-top: 12px }
+
+header, .settings, .author, .toolbar { display: flex; align-items: center; gap: 8px }
+header { padding: 4px 12px 4px 4px; min-height: 64px; flex-wrap: wrap }
+
+.author { flex: 1; min-width: 0 }
+
+.identity { min-width: 0; font-size: .9375em; font-weight: 600 }
+.identity span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.domain { font-size: .8667em; font-weight: 400; color: var(--muted) }
+.send { margin-left: auto; font-size: .875em; font-weight: 600; padding: 0 14px; color: var(--on-accent); background: var(--accent) }
+.send:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.send:disabled { background: var(--neutral); color: var(--muted) }
+:disabled { cursor: default }
+.settings { margin: 0 16px; flex-wrap: wrap }
+
+.picker { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 0 10px; position: relative;
+  color: var(--on-neutral); font-size: .875em; font-weight: 500; cursor: pointer }
+.picker::before { content: ''; position: absolute; inset: 5px 0; border-radius: 12px; background: var(--neutral) }
+.picker > * { position: relative }
+.picker svg { flex: none }
+.picker select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit }
+.picker:focus-within { outline: 2px solid var(--accent); border-radius: 12px }
+.picker:has(:disabled), .toolbar button:disabled { opacity: .55; cursor: default }
+
+.scene textarea { flex: 1; min-height: 0; padding: 14px 16px; resize: none; font: inherit; color: var(--ink);
+  caret-color: var(--accent); background: transparent; border: 0; outline: none; scrollbar-width: thin }
+textarea::placeholder { color: var(--muted) }
+textarea:focus-visible { box-shadow: inset 2px 0 var(--accent) }
+.toolbar { gap: 0; border-top: 1px solid var(--line); padding: 3px 8px; color: var(--on-neutral); flex-wrap: wrap }
+.counter { font-weight: 500; font-size: .875em; margin: 0 8px 0 auto; color: var(--muted); font-variant-numeric: tabular-nums }
+.counter.over { color: var(--error) }
+footer { min-height: 3em }
+article { container-type: inline-size }
+@container (width < 350px) {
+  header { gap: 4px; padding-right: 8px }
+  .send { padding-inline: 10px }
+  .avatar { width: 32px; height: 32px }
+  .toolbar { padding-inline: 4px }
+}
+.large header .author { flex-basis: calc(100% - 64px) }
+.large header .send { margin-block: 2px }
+.scene { position: relative }
+.content { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+.content > * { flex: none }
+.writing { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; scrollbar-width: thin }
+.writing > * { flex: none }
+.edit { width: 100%; background: var(--neutral); padding: 10px 12px; text-align: left }
+.edit > span { flex: 1; min-width: 0 }
+.edit > svg { color: var(--accent); width: 20px }
+.overlay { position: absolute; inset: 0; display: flex; align-items: end; background: rgb(12 5 14 / 38%) }
+.sheet { width: 100%; padding: 12px 16px; overflow: auto; max-height: 96%; border-radius: 20px 20px 0 0; background: var(--surface) }
+.sheet::before { content: ""; display: block; width: 32px; height: 4px; margin: 0 auto 16px; border-radius: 2px; background: var(--muted) }
+h3 { font-size: 1.125em; margin: 0; font-weight: 600 }
+.scene .post { flex: none; field-sizing: content; min-height: calc(1lh + 24px); padding-block: 12px }
+.poll, .full .writing { padding: 0 16px 12px }
+.answer, .more, .summary, .config label { display: flex; align-items: center; gap: 10px; min-height: 48px }
+.answer { border-bottom: 1px solid var(--line); color: var(--muted); padding-left: 4px }
+.answer:focus-within { color: var(--accent); box-shadow: inset 0 -2px var(--accent) }
+.answer span, .limit { font-size: .8125em; font-variant-numeric: tabular-nums; min-width: 1em }
+.choice { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: none; border: none; padding: 8px 0; min-height: 48px }
+.choice::placeholder { color: var(--muted) }
+.choice:focus { outline: none }
+.remove { margin-right: -8px }
+.remove svg { width: 20px }
+.limit { margin-left: auto; color: var(--muted) }
+.add, .done { font-size: .875em; font-weight: 600; color: var(--accent); gap: 6px }
+.add { padding: 0; text-align: left }
+.add svg { width: 20px }
+.add:disabled { color: var(--muted) }
+.config, .summary, .edit { font-size: .875em }
+.config, .summary { border-top: 1px solid var(--line) }
+.config label { justify-content: space-between; cursor: pointer; padding-block: 4px }
+.config input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); margin: 0 4px }
+.duration { width: 60%; min-width: 0; margin: 0; font: inherit; color: var(--accent); border: none; padding: 0; text-align: right }
+.summary { width: 100%; text-align: left; justify-content: space-between; color: var(--accent); border-radius: 0; padding: 4px 0 }
+.chart[aria-pressed=true] { background: var(--tint); color: var(--accent) }
+.issue { font-size: .875em; color: var(--error); margin: 4px 0 }
+.sheet .done, .full .done { margin-left: auto }
+.full header { padding-left: 16px }
+.context { margin-bottom: 8px }
+.edit { display: flex; align-items: center; gap: 8px }
+.edit small { display: block; font-size: .9375em; color: var(--muted); margin-top: 4px }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.9.5 · Редактор</nav>
+<h1>Опрос · утверждён B</h1>
+<p>В варианте <a href="#B">B</a> вводим ответы в посте. Счётчик показывает число вариантов и лимит сервера. Нажмите на сводку срока, режима выбора и видимости итогов, чтобы открыть шторку настроек. Ответы и настройки общие для трёх окон и сохраняются в текущем редакторе при отключении опроса.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Сервер<select id="state">
+    <option value="4">4 варианта · 50 знаков</option>
+    <option value="8">8 вариантов · 100 знаков</option>
+    <option value="none">Нет доступных сроков</option>
+  </select></label>
+<button type="button" id="toggle">Скрыть клавиатуру</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+
+<symbol id="icon-editor_attachment" viewBox="0 0 24 24"><path d="M19 12L11.5 19.5A5 5 0 0 1 4.5 12.5L13.5 3.5A4 4 0 0 1 19.2 9.2L10 18.4A2.1 2.1 0 0 1 7 15.4L15 7.4"/></symbol>
+<symbol id="icon-editor_alert" viewBox="0 0 24 24"><path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/></symbol>
+<symbol id="icon-editor_chart" viewBox="0 0 24 24"><path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/></symbol>
+<symbol id="icon-editor_emoji" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M8.5 9V10M15.5 9V10M8 14Q12 19 16 14"/></symbol>
+<symbol id="icon-editor_back" viewBox="0 0 24 24"><path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/></symbol>
+<symbol id="icon-editor_scheduled" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12 6L12 10.26Q12 12 13.16 12.87L16 15"/></symbol>
+<symbol id="icon-visibility_public" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0ZM3 12H21M15.7 12C15.7 24 8.3 24 8.3 12S15.7 0 15.7 12Z"/></symbol>
+<symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="icon-clear" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1ZM14 5l5 5"/></symbol>
+<symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+</svg>
+<main></main>
+<p role="status"></p>
+<footer>Смена сервера загружает исходный пример. Сроки от 5 минут до 7 дней в первом примере и от 1 часа до 30 дней во втором. При отсутствии подходящего срока отправка с опросом недоступна. Опрос нельзя совместить с вложениями или цитатой. Клавиатура и остальные инструменты показаны для сравнения. Публикации не отправляются.</footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function keyboard(letters) {
+  return '<div class="row" aria-hidden="true">' + [...letters].map(letter => '<span>' + letter + '</span>').join('') + '</div>'
+}
+
+const $ = selector => document.querySelector(selector)
+const examples = [
+  ['A', 'Всё в посте', 'Под ответами видны срок и оба переключателя. Прокрутите пост, чтобы изменить их.'],
+  ['B', 'Настройки в шторке', 'Нажмите на строку под ответами, чтобы изменить срок и правила голосования.'],
+  ['C', 'Отдельный экран', 'Нажмите «Готово», чтобы вернуться к посту. Сводка открывает редактор повторно.']
+]
+const tools = [
+  ['attachment', 'Добавить файл'], ['emoji', 'Эмодзи'], ['chart', 'Опрос'],
+  ['alert', 'Предупреждение о содержимом'], ['scheduled', 'Запланировать публикацию']
+]
+const author = `<div class="author"><div class="avatar" aria-hidden="true">МС</div>
+  <div class="identity"><span class="name"></span><span class="domain"></span></div></div>`
+const publish = '<button class="send">Опубликовать</button>'
+const language = `<label class="picker"><span class="value"></span>${icon('down')}
+  <select class="language" aria-label="Язык поста"><option>RU</option><option>EN</option><option>DE</option></select></label>`
+const panels = []
+const durations = ['5 минут','10 минут','30 минут','1 час','3 часа','6 часов','12 часов','1 день','2 дня','3 дня','7 дней','14 дней','30 дней']
+let post, choices, max, lengthLimit, times, duration, multiple, hideTotals, enabled, full, sheet
+for (const [id, title, description] of examples) {
+  const panel = document.createElement('article')
+  panel.id = id
+  const config = `<div class="config">
+    <label>Срок<select class="duration"></select></label>
+    <label>Несколько ответов<input type="checkbox" class="multiple"></label>
+    <label>Скрыть итоги до конца опроса<input type="checkbox" class="hideTotals"></label>
+  </div>`
+  const fields = `<div class="answers"></div>
+    <div class="more"><button class="add">${icon('plus')}Добавить вариант</button><span class="limit"></span></div>`
+  const issue = '<p class="issue" role="status" hidden>Нет доступных сроков. Чтобы опубликовать пост, выключите опрос.</p>'
+  const done = '<button class="done">Готово</button>'
+  panel.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <section class="viewport scene" aria-label="Новый пост · ${title}">
+        <div class="content">
+        <header>
+          <button class="dismiss" aria-label="Назад">${icon('editor_back')}</button>
+          ${author}${publish}
+        </header>
+        <div class="settings">
+          <button class="picker visibility">${icon('visibility_public')}<span>Публичный</span>${icon('down')}</button>
+          ${language}
+        </div>
+        <div class="writing">
+          <textarea class="post" rows="1" aria-label="Текст поста" placeholder="Что нового?" spellcheck="false"></textarea>
+          <div class="poll">
+            ${issue}
+            ${id === 'C' ? `<button class="edit"><span><strong></strong><small></small></span>${icon('edit')}</button>` :
+              fields + (id === 'A' ? config : `<button class="summary" aria-haspopup="dialog"><span></span>${icon('down')}</button>`)}
+          </div>
+        </div>
+      <div class="toolbar">
+        ${tools.map(([name, label]) => `<button class="${name}" aria-label="${label}" title="${label}">${icon('editor_' + name)}</button>`).join('')}
+        <output class="counter" aria-label="Осталось символов"></output>
+      </div>
+        </div>
+      ${id === 'C' ? `<div class="full content">
+        <header><h3>Опрос</h3>${done}</header>
+        <div class="writing"><p class="context"></p>${issue}${fields}${config}</div>
+      </div>` : ''}
+      ${id === 'B' ? `<div class="overlay" hidden>
+        <section class="sheet" role="dialog" aria-label="Настройки опроса">
+          <h3>Настройки опроса</h3>${config}${done}
+        </section>
+      </div>` : ''}
+      <div class="keyboard">
+        ${keyboard('йцукенгшщзхъ')}${keyboard('фывапролджэ')}${keyboard('⇧ячсмитьбю⌫')}
+        <div class="row">
+          <button class="down" aria-label="Скрыть клавиатуру">${icon('down')}</button>
+          <span>123</span><span class="space">Русский</span>
+          <span class="enter">↵</span>
+        </div>
+      </div>
+    </section>`
+  $('main').append(panel)
+  panels.push(panel)
+  const find = selector => panel.querySelector(selector)
+  find('.name').textContent = '@mira'
+  find('.domain').textContent = 'social.example'
+  find('.post').oninput = event => { post = event.target.value; update() }
+  find('.language').onchange = event => {
+    for (const other of panels) other.querySelector('.language').value = event.target.value
+    update()
+  }
+  find('.down').onclick = () => showKeyboard(false)
+  find('.chart').onclick = () => {
+    enabled = !enabled
+    full = enabled
+    sheet = false
+    update()
+  }
+  find('.duration').onchange = event => { duration = event.target.value; update() }
+  find('.multiple').onchange = event => { multiple = event.target.checked; update() }
+  find('.hideTotals').onchange = event => { hideTotals = event.target.checked; update() }
+  find('.add').onclick = () => {
+    if (choices.length >= max) return
+    choices.push('')
+    update()
+    find('.answer:last-child .choice').focus()
+  }
+  if (id === 'B') {
+    find('.summary').onclick = () => { sheet = true; update(); find('.multiple').focus() }
+    find('.done').onclick = closeSheet
+    find('.overlay').onclick = event => { if (event.target === find('.overlay')) closeSheet() }
+  }
+  if (id === 'C') {
+    find('.done').onclick = () => { full = false; update(); find('.edit').focus() }
+    find('.edit').onclick = () => { full = true; update(); find('.choice').focus() }
+  }
+  for (const button of panel.querySelectorAll('.dismiss, .visibility, .toolbar button:not(.chart), .send')) {
+    button.onclick = () => $('body > p[role=status]').textContent = 'Это пример редактора опроса. Остальные действия показаны для сравнения.'
+  }
+}
+
+function closeSheet() {
+  sheet = false
+  update()
+  $('#B .summary').focus()
+}
+
+function showKeyboard(visible) {
+  document.querySelectorAll('.keyboard').forEach(keyboard => keyboard.hidden = !visible)
+  $('#toggle').textContent = visible ? 'Скрыть клавиатуру' : 'Показать клавиатуру'
+}
+
+function syncChoices(list) {
+  if (list.children.length !== choices.length) {
+    list.replaceChildren()
+    choices.forEach((text, i) => {
+      const row = document.createElement('div')
+      row.className = 'answer'
+      row.innerHTML = `<span>${i + 1}</span>
+        <input class="choice" aria-label="Вариант ${i + 1}" placeholder="Вариант ${i + 1}">
+        <button class="remove" aria-label="Удалить вариант ${i + 1}">${icon('clear')}</button>`
+      row.querySelector('input').oninput = event => {
+        choices[i] = event.target.value.slice(0, lengthLimit)
+        update()
+      }
+      row.querySelector('button').onclick = () => {
+        if (choices.length <= 2) return
+        choices.splice(i, 1)
+        update()
+        list.children[Math.min(i, choices.length - 1)].querySelector('input').focus()
+      }
+      list.append(row)
+    })
+  }
+  choices.forEach((value, i) => {
+    const field = list.children[i].querySelector('input')
+    field.maxLength = lengthLimit
+    if (field.value !== value) field.value = value
+    list.children[i].querySelector('button').hidden = choices.length <= 2
+  })
+}
+
+function update() {
+  const summary = [duration || 'Нет срока', multiple ? 'Несколько ответов' : 'Один ответ',
+    hideTotals ? 'Итоги скрыты' : 'Итоги видны'].join(' · ')
+  const left = 500 - post.length
+  for (const panel of panels) {
+    const find = selector => panel.querySelector(selector)
+    find('.settings .value').textContent = find('.language').value
+    if (find('.post').value !== post) find('.post').value = post
+    find('.counter').textContent = left
+    find('.counter').classList.toggle('over', left < 0)
+    find('.send').disabled = !post.trim() || left < 0 || (enabled && !duration)
+    find('.poll').hidden = !enabled
+    find('.chart').setAttribute('aria-pressed', enabled)
+    find('.attachment').disabled = enabled
+    panel.querySelectorAll('.issue').forEach(item => item.hidden = !!duration)
+    syncChoices(find('.answers'))
+    find('.limit').textContent = choices.length + ' / ' + max
+    find('.add').disabled = choices.length >= max
+    find('.multiple').checked = multiple
+    find('.hideTotals').checked = hideTotals
+    find('.duration').disabled = !duration
+    if (duration) find('.duration').value = duration
+    if (panel.id === 'B') {
+      find('.summary span').textContent = summary
+      find('.content').inert = sheet
+      find('.overlay').hidden = !sheet
+    }
+    if (panel.id === 'C') {
+      find('.content').hidden = full
+      find('.full').hidden = !full
+      find('.context').textContent = post || 'Вопрос можно написать в тексте поста'
+      find('.edit strong').textContent = 'Опрос · ' + choices.length + (choices.length < 5 ? ' варианта' : ' вариантов')
+      find('.edit small').textContent = summary
+    }
+  }
+}
+
+function updateExample() {
+  const state = $('#state').value
+  post = 'Когда встретимся в парке?'
+  choices = ['В пятницу вечером', 'В субботу утром', 'В воскресенье днём']
+  max = state === '8' ? 8 : 4
+  lengthLimit = max === 8 ? 100 : 50
+  times = state === 'none' ? [] : max === 8 ? durations.slice(3) : durations.slice(0, 11)
+  duration = times[0]
+  enabled = full = true
+  multiple = hideTotals = sheet = false
+  document.querySelectorAll('.duration').forEach(select => {
+    select.replaceChildren(...(times.length ? times : ['Недоступен']).map(label => new Option(label)))
+  })
+  update()
+  document.querySelectorAll('.writing').forEach(area => area.scrollTop = 0)
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', $('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', $('#scale').value)
+  document.body.classList.toggle('large', $('#scale').value === '1.6')
+}
+$('#toggle').onclick = () => showKeyboard($('.keyboard').hidden)
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return
+  if (sheet) closeSheet()
+  else if (full && event.target.closest('#C')) $('#C .done').click()
+  else showKeyboard(false)
+})
+$('#width').onchange = $('#scale').onchange = resize
+$('#state').onchange = updateExample
+resize()
+updateExample()
+</script></body></html>

@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Детали вложения · D08.9.7 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+#toggle { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+.row { display: flex; align-items: center }
+.keyboard { height: 224px; background: var(--neutral); padding: 10px 6px; display: grid; gap: 6px }
+.row { gap: 4px; font: 500 16px Inter, sans-serif }
+.row span, .row button { flex: 1; display: grid; place-items: center; background: var(--surface); border-radius: 6px; min-width: 0; height: 100%; min-height: 0; padding: 0 }
+.row .space { flex: 4; font-size: 12px; color: var(--muted) }
+.row .enter { background: var(--accent); color: var(--on-accent) }
+footer { margin-top: 12px }
+button { font-weight: 600; color: var(--accent) }
+button:disabled { color: var(--muted); opacity: .58; cursor: default; background: transparent }
+header, .line, .tabs { display: flex; align-items: center; gap: 8px }
+header { padding: 4px 8px 4px 4px; min-height: 60px; border-bottom: 1px solid var(--line); flex-wrap: wrap }
+.save { margin-left: auto }
+.back { color: var(--ink) }
+header strong { font-size: 1.1em; font-weight: 600; margin-right: auto }
+.scene button { font-size: .875em }
+.scene > section { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 16px }
+.line { justify-content: space-between; flex-wrap: wrap }
+.scene p, textarea, .notice { font: 400 .875em/1.45 Inter,sans-serif }
+.scene p { margin: 6px 0 12px }
+.scene label, .line strong { font-weight: 600 }
+textarea {
+  display: block; width: 100%; resize: none; padding: 12px; border-radius: 10px;
+  background: transparent; color: inherit; border: 1px solid var(--muted); caret-color: var(--accent);
+}
+textarea::placeholder { color: var(--muted) }
+.field + .editor, .preview + .field { margin-top: 16px }
+.photo { position: relative; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% no-repeat; border-radius: 12px }
+.target { width: 100%; touch-action: none; cursor: crosshair; user-select: none }
+.target:hover, .target:disabled { background: url("photo-samples.png") 1% 1% / 204% 204% no-repeat }
+.target:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+.dot {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%,-50%);
+  width: 28px; height: 28px; border: 3px solid white; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 2px #0008, inset 0 0 0 2px #0008;
+}
+.dot::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: white; box-shadow: 0 0 2px black }
+.preview { width: min(100%,248px); margin-inline: auto }
+.scene:has(.keyboard:not([hidden])) .preview { width: min(100%, 164px) }
+.focus-mode.overlay { position: absolute; bottom: 8px; right: 8px; padding: 0 14px; background: #16101BDB; color: white; gap: 6px; border-radius: 24px }
+.tabs { background: var(--neutral); border-radius: 14px; padding: 4px; margin-bottom: 16px; gap: 0 }
+.tabs button { flex: 1; min-width: 0; padding-inline: 2px; color: var(--muted) }
+.tabs [aria-pressed=true] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px #0001 }
+.thumb { width: 96px; flex: none }
+.summary { display: flex; gap: 12px; align-items: center; margin-bottom: 12px }
+.summary p { margin-bottom: 0 }
+.notice { color: var(--accent); padding: 10px 16px; background: var(--neutral) }
+.error { color: var(--error) }
+.center { text-align: center; padding: 25% 8px }
+.center button { margin: auto; padding: 0 18px; background: var(--accent); color: var(--on-accent) }
+progress { accent-color: var(--accent); max-width: 100% }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.9.7 · Редактор</nav>
+<h1>Детали вложения</h1>
+<p>Утверждён <a href="#B">вариант B</a>. При открытии клавиатуры крупное превью над полем ALT уменьшается. Для аудио доступно только описание. При ошибке сохранения правки остаются в редакторе. Все три варианта используют общий черновик.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+<label>Пример<select id="state">
+<option value="photo">Фото</option>
+<option value="video">Видео</option>
+<option value="audio">Аудио</option>
+<option value="no-preview">Без превью</option>
+<option value="loading">Загрузка</option>
+<option value="load-error">Ошибка загрузки</option>
+<option value="save-error">Ошибка сохранения</option>
+</select></label>
+<button type="button" id="reset">Сбросить пример</button>
+<button type="button" id="toggle">Показать клавиатуру</button>
+</form>
+<main></main>
+<footer>Чтобы переместить фокус, нажмите на снимок в режиме настройки, перетащите точку или используйте стрелки. Клавиатура показана для сравнения. В примере с ошибкой сохранения внесите правку и сохраните дважды. Все изменения локальные.</footer>
+<script>
+function keyboard(letters) {
+  return '<div class="row" aria-hidden="true">' + [...letters].map(letter => '<span>' + letter + '</span>').join('') + '</div>'
+}
+const $ = selector => document.querySelector(selector)
+const each = (selector, action) => document.querySelectorAll(selector).forEach(action)
+const variants = [
+  ['A', 'Всё на экране', 'Сначала описание. Точку фокуса можно сдвинуть прямо под полем.'],
+  ['B', 'Сначала снимок', 'Кнопка «Фокус» поверх изображения открывает весь кадр в максимально крупном масштабе для выбора точки.'],
+  ['C', 'Две вкладки', 'Миниатюра рядом с подсказкой. Для настройки фокуса есть отдельная вкладка.']
+]
+for (const [id, title, hint] of variants) {
+  $('main').insertAdjacentHTML('beforeend', `<article id="${id}">
+    <h2><span>${id}</span>${title}</h2><p>${hint}</p>
+    <div class="viewport"><div class="scene">
+      <header><button class="back" aria-label="Назад"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+      <strong>Вложение</strong><button class="save">Сохранить</button></header>
+      <div role="status" class="notice" hidden></div>
+      <section></section>
+      <div class="keyboard" hidden>
+        ${keyboard('йцукенгшщзхъ')}${keyboard('фывапролджэ')}${keyboard('⇧ячсмитьбю⌫')}
+        <div class="row"><button class="down" aria-label="Скрыть клавиатуру">⌄</button>
+        <span>123</span><span class="space">Русский</span><span class="enter">↵</span></div>
+      </div>
+    </div></div>
+  </article>`)
+}
+const example = $('#state')
+let saved, draft, phase, timer, failOnce, reloadOnOpen
+const editing = new Set()
+const hasPreview = () => !['audio','no-preview'].includes(example.value)
+const dirty = () => draft.alt !== saved.alt || draft.x !== saved.x || draft.y !== saved.y
+const centered = () => draft.x === 50 && draft.y === 50
+
+function field(id) {
+  const thumb = id === 'C' && hasPreview()
+  const tip = example.value === 'audio' ? 'Опишите звуки или передайте содержание речи.' :
+    ['video','no-preview'].includes(example.value) ? 'Опишите, что происходит в видео.' : 'Расскажите, что на снимке, тем, кто его не видит.'
+  return `<div class="field">
+    <div class="summary">${thumb ? '<div class="photo thumb"></div>' : ''}
+      <div><label for="alt${id}">Описание (ALT)</label><p id="tip${id}">${tip}</p></div>
+    </div>
+    <textarea id="alt${id}" aria-describedby="tip${id}" rows="${thumb ? 10 : 4}" placeholder="Добавьте описание"></textarea>
+  </div>`
+}
+const preview = `<div class="photo preview">
+  <button class="focus-mode overlay"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>Фокус</button>
+</div>`
+function editor(id) {
+  return `<div class="editor">
+    <div class="line"><strong>Фокус</strong><button class="reset-focus">Сбросить</button></div>
+    <p>Отметьте, что важно оставить в кадре при обрезке.</p>
+    <button class="photo target"><span class="dot"></span></button>
+    ${id === 'B' ? '<button class="describe">К описанию</button>' : ''}
+  </div>`
+}
+function render() {
+  for (const [id] of variants) {
+    const section = $('#'+id+' section')
+    const focus = editing.has(id)
+    const tabs = `<div class="tabs">
+      <button class="describe" aria-pressed="${!focus}">Описание</button>
+      <button class="focus-mode" aria-pressed="${focus}">Фокус</button></div>`
+    if (phase === 'loading') section.innerHTML = '<div class="center" role="status">Загрузка вложения…<br><progress></progress></div>'
+    else if (phase === 'load-error') section.innerHTML = '<div class="center"><p role="alert">Не удалось загрузить вложение</p><button class="retry">Повторить</button></div>'
+    else if (phase === 'closed') section.innerHTML = '<div class="center"><p>Вы вернулись в редактор</p><button class="open">Открыть вложение</button></div>'
+    else if (!hasPreview()) section.innerHTML = field(id)
+    else if (id === 'A') section.innerHTML = field(id) + editor(id)
+    else if (id === 'B') section.innerHTML = focus ? editor(id) : preview + field(id)
+    else section.innerHTML = tabs + (focus ? editor(id) : field(id))
+    section.scrollTop = 0
+  }
+  sync()
+}
+function sync() {
+  const locked = phase !== 'ready'
+  each('.scene button, textarea', el => el.disabled = phase === 'saving')
+  each('.save', el => el.disabled = locked || !dirty())
+  each('.back', el => el.disabled = phase === 'saving' || phase === 'closed')
+  each('textarea', el => { if (el.value !== draft.alt) el.value = draft.alt })
+  each('.reset-focus', el => el.disabled = locked || centered())
+  each('.target', el => {
+    el.style.setProperty('--x', draft.x+'%')
+    el.style.setProperty('--y', draft.y+'%')
+    el.setAttribute('aria-label', `Фокус на дороге у озера. От левого края ${draft.x}%, от верхнего ${draft.y}%. Перемещайте стрелками.`)
+  })
+}
+function message(text = '', error = false) {
+  each('.notice', el => {
+    el.hidden = !text
+    el.textContent = text
+    el.classList.toggle('error', error)
+  })
+}
+function keyboardVisible(show) {
+  each('.keyboard', el => el.hidden = !show)
+  $('#toggle').textContent = show ? 'Скрыть клавиатуру' : 'Показать клавиатуру'
+}
+function start(load = example.value) {
+  clearTimeout(timer)
+  editing.clear()
+  keyboardVisible(false)
+  saved = { alt:'', x:50, y:50 }
+  draft = {...saved}
+  failOnce = example.value === 'save-error'
+  phase = ['loading','load-error'].includes(load) ? load : 'ready'
+  if (phase === 'loading') timer = setTimeout(() => {
+    phase = 'ready'
+    render()
+  }, 1600)
+  message()
+  render()
+}
+function save() {
+  phase = 'saving'
+  message('Сохранение…')
+  sync()
+  timer = setTimeout(() => {
+    phase = 'ready'
+    if (failOnce) {
+      failOnce = false
+      message('Не удалось сохранить. Правки остались в форме. Нажмите «Сохранить» ещё раз.', true)
+    } else {
+      saved = {...draft}
+      message('Изменения сохранены')
+    }
+    sync()
+  }, 750)
+}
+$('main').onclick = event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  const id = button.closest('article').id
+  const classes = button.classList
+  if (classes.contains('retry')) return start('loading')
+  if (classes.contains('save')) return save()
+  if (classes.contains('down')) return keyboardVisible(false)
+  if (classes.contains('reset-focus')) return move(50,50)
+  if (classes.contains('focus-mode') || classes.contains('describe') || (classes.contains('back') && editing.has(id))) {
+    const focus = classes.contains('focus-mode')
+    if (focus) editing.add(id)
+    else editing.delete(id)
+    keyboardVisible(false)
+    render()
+    $('#'+id+(focus ? ' .target' : ' textarea')).focus({preventScroll:true})
+  } else if (classes.contains('back') || classes.contains('open')) {
+    if (classes.contains('open')) return startReopened()
+    reloadOnOpen = phase === 'loading' || phase === 'load-error'
+    clearTimeout(timer)
+    draft = {...saved}
+    editing.clear()
+    keyboardVisible(false)
+    message()
+    phase = 'closed'
+    render()
+  }
+}
+function startReopened() {
+  if (reloadOnOpen) return start('loading')
+  phase = 'ready'
+  render()
+}
+$('main').oninput = e => {
+  draft.alt = e.target.value
+  message()
+  sync()
+}
+function move(x,y) {
+  if (phase !== 'ready') return
+  const bound = n => Math.round(Math.min(100,Math.max(0,n)))
+  draft.x = bound(x)
+  draft.y = bound(y)
+  message()
+  sync()
+}
+function point(e) {
+  const box = e.target.getBoundingClientRect()
+  move((e.clientX-box.left)*100/box.width, (e.clientY-box.top)*100/box.height)
+}
+$('main').onpointerdown = e => {
+  if (!e.target.matches('.target:enabled') || e.button !== 0) return
+  e.target.setPointerCapture(e.pointerId)
+  point(e)
+}
+$('main').onpointermove = e => {
+  if (e.target.matches('.target') && e.target.hasPointerCapture(e.pointerId)) point(e)
+}
+$('main').onkeydown = e => {
+  if (!e.target.matches('.target')) return
+  const step = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+  if (!step) return
+  e.preventDefault()
+  move(draft.x+step[0],draft.y+step[1])
+}
+$('#toggle').onclick = () => keyboardVisible($('.keyboard').hidden)
+$('#reset').onclick = example.onchange = () => start()
+$('#width').onchange = e => document.documentElement.style.setProperty('--width', e.target.value+'px')
+$('#scale').onchange = e => document.documentElement.style.setProperty('--scale', e.target.value)
+start()
+</script></body></html>

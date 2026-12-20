@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Эмодзи · D08.9.8 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+#toggle { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+.row { display: flex; align-items: center }
+.keyboard { height: 224px; background: var(--neutral); padding: 10px 6px; display: grid; gap: 6px }
+.row { gap: 4px; font: 500 16px Inter, sans-serif }
+.row span, .row button { flex: 1; display: grid; place-items: center; background: var(--surface); border-radius: 6px; min-width: 0; height: 100%; min-height: 0; padding: 0 }
+.row .space { flex: 4; font-size: 12px; color: var(--muted) }
+.row .enter { background: var(--accent); color: var(--on-accent) }
+footer { margin-top: 12px }
+
+header, .settings, .author, .toolbar { display: flex; align-items: center; gap: 8px }
+header { padding: 4px 12px 4px 4px; min-height: 64px; flex-wrap: wrap }
+
+.author { flex: 1; min-width: 0 }
+
+.identity { min-width: 0; font-size: .9375em; font-weight: 600 }
+.identity span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.domain { font-size: .8667em; font-weight: 400; color: var(--muted) }
+.send { margin-left: auto; font-size: .875em; font-weight: 600; padding: 0 14px; color: var(--on-accent); background: var(--accent) }
+.send:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.send:disabled { background: var(--neutral); color: var(--muted) }
+:disabled { cursor: default }
+.settings { margin: 0 16px; flex-wrap: wrap }
+
+.picker { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 0 10px; position: relative;
+  color: var(--on-neutral); font-size: .875em; font-weight: 500; cursor: pointer }
+.picker::before { content: ''; position: absolute; inset: 5px 0; border-radius: 12px; background: var(--neutral) }
+.picker > * { position: relative }
+.picker svg { flex: none }
+.picker select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit }
+.picker:focus-within { outline: 2px solid var(--accent); border-radius: 12px }
+.picker:has(:disabled), .toolbar button:disabled { opacity: .55; cursor: default }
+
+.scene textarea { flex: 1; min-height: 0; padding: 14px 16px; resize: none; font: inherit; color: var(--ink);
+  caret-color: var(--accent); background: transparent; border: 0; outline: none; scrollbar-width: thin }
+textarea::placeholder { color: var(--muted) }
+textarea:focus-visible { box-shadow: inset 2px 0 var(--accent) }
+.toolbar { gap: 0; border-top: 1px solid var(--line); padding: 3px 8px; color: var(--on-neutral); flex-wrap: wrap }
+.counter { font-weight: 500; font-size: .875em; margin: 0 8px 0 auto; color: var(--muted); font-variant-numeric: tabular-nums }
+.counter.over { color: var(--error) }
+footer { min-height: 3em }
+article { container-type: inline-size }
+@container (width < 350px) {
+  header { gap: 4px; padding-right: 8px }
+  .send { padding-inline: 10px }
+  .avatar { width: 32px; height: 32px }
+  .toolbar { padding-inline: 4px }
+}
+.large header .author { flex-basis: calc(100% - 64px) }
+.large header .send { margin-block: 2px }
+.scene { position: relative }
+.content { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+.overlay { position: absolute; inset: 0; display: flex; align-items: end; background: rgb(12 5 14 / 38%) }
+.sheet { width: 100%; padding: 12px 16px; overflow: auto; max-height: 96%; border-radius: 20px 20px 0 0; background: var(--surface) }
+.sheet::before { content: ""; display: block; width: 32px; height: 4px; margin: 0 auto 16px; border-radius: 2px; background: var(--muted) }
+h3 { font-size: 1.125em; margin: 0; font-weight: 600 }
+.sheet { padding: 12px 0 0; height: 55%; display: flex; flex-direction: column }
+.sheet::before { flex: none; margin-bottom: 4px }
+#C .sheet { height: 70% }
+.bar, .tabs { display: flex; align-items: center; gap: 4px; padding: 0 8px; flex: none }
+.bar h3 { margin-right: auto; padding-left: 8px }
+.bar button { color: var(--accent) }
+.dock { height: 224px; border-top: 1px solid var(--line); display: flex; flex-direction: column }
+.tabs { flex: 1; overflow-x: auto; min-width: 0; scrollbar-width: thin; padding: 0 }
+.tabs button { flex: none; white-space: nowrap; border-radius: 0; padding: 0 10px; font-size: .875em }
+.tabs button[aria-pressed=true] { color: var(--accent); box-shadow: inset 0 -3px var(--accent); font-weight: 600 }
+.emoji[aria-pressed=true] { color: var(--accent); background: var(--tint) }
+.results { overflow: auto; scrollbar-width: thin; flex: 1; padding-bottom: 12px }
+.results p { padding: 16px }
+h4 { position: sticky; top: 0; margin: 0; padding: 8px 16px; font-weight: 500; color: var(--on-neutral); background: var(--surface) }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, 48px); justify-content: start; padding: 0 8px 8px }
+#A .grid { grid-template-columns: repeat(auto-fit, 44px); padding-inline: 0 }
+#A .item { min-width: 44px; min-height: 44px }
+.glyph { display: grid; place-items: center; font-size: 26px; width: 32px; height: 32px; line-height: 1 }
+.glyph img { width: 100%; height: 100%; object-fit: contain }
+.item:active { background: var(--tint) }
+#C .item { width: 100%; justify-content: start; gap: 16px; padding: 8px 16px; text-align: left }
+#C h4 { font-size: .875em; color: var(--accent) }
+.search { flex: 1; min-width: 0; border: none; background: var(--neutral); font: inherit; padding: 0 16px; height: 48px; border-radius: 24px; color: inherit }
+.search::placeholder { color: var(--muted) }
+#C .search { margin: 4px 16px 8px; flex: none }
+.notice { padding: 6px 16px; color: var(--error); background: var(--neutral); font-size: .875em }
+.notice:empty { display: none }
+.scene .status { color: var(--muted); font-size: .875em; margin-right: 4px }
+.scene .toolbar button:disabled { opacity: 1 }
+article > p { min-height: 4.5em }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.9.8 · Редактор</nav>
+<h1>Эмодзи сервера</h1>
+<p>Для внедрения утверждён <a href="#B">вариант B</a>. Панель заменяет клавиатуру и запоминает выбранную категорию при переключении на клавиатуру и обратно. Лупа открывает локальный поиск по кодам во всём наборе.</p>
+<p>Нажмите несколько эмодзи подряд. Все три окна показывают один пост с общим курсором. Чтобы переставить курсор, вернитесь к клавиатуре и нажмите на текст. Откройте набор снова кнопкой со смайликом.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Пример<select id="state">
+    <option value="normal">Обычный набор</option>
+    <option value="long">Длинная категория</option>
+    <option value="empty">Пустой набор</option>
+    <option value="limit">У лимита</option>
+  </select></label>
+  <button type="button" id="toggle">К клавиатуре</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+
+<symbol id="icon-editor_attachment" viewBox="0 0 24 24"><path d="M19 12L11.5 19.5A5 5 0 0 1 4.5 12.5L13.5 3.5A4 4 0 0 1 19.2 9.2L10 18.4A2.1 2.1 0 0 1 7 15.4L15 7.4"/></symbol>
+<symbol id="icon-editor_alert" viewBox="0 0 24 24"><path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/></symbol>
+<symbol id="icon-editor_chart" viewBox="0 0 24 24"><path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/></symbol>
+<symbol id="icon-editor_emoji" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M8.5 9V10M15.5 9V10M8 14Q12 19 16 14"/></symbol>
+<symbol id="icon-editor_back" viewBox="0 0 24 24"><path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/></symbol>
+<symbol id="icon-editor_scheduled" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12 6L12 10.26Q12 12 13.16 12.87L16 15"/></symbol>
+<symbol id="icon-visibility_public" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0ZM3 12H21M15.7 12C15.7 24 8.3 24 8.3 12S15.7 0 15.7 12Z"/></symbol>
+<symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="icon-clear" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1ZM14 5l5 5"/></symbol>
+<symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></symbol>
+<symbol id="icon-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M9 15h6"/></symbol>
+</svg>
+<main></main>
+<footer>Два изображения из проекта и знаки Unicode имитируют серверный набор. В пост попадает только код вида :mountain:. В макете панель остаётся открытой после вставки. Если код не помещается целиком, текст и позиция курсора сохраняются. Сейчас приложение обрезает результат по лимиту. В макете лимит равен 500 знакам без серверных поправок. Клавиатура условная, для ввода используйте свою. Смена примера сбрасывает пост.</footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function keyboard(letters) {
+  return '<div class="row" aria-hidden="true">' + [...letters].map(letter => '<span>' + letter + '</span>').join('') + '</div>'
+}
+
+const $ = selector => document.querySelector(selector)
+const examples = [
+  ['A', 'Сетка в шторке', 'Как и в приложении, заголовки закреплены при прокрутке. Нажмите вне шторки для возврата к посту.'],
+  ['B', 'Вместо клавиатуры', 'Листайте категории вбок или нажмите лупу для поиска по всему набору. Текст поста остаётся доступным.'],
+  ['C', 'Список с кодами', 'Высокая шторка показывает код рядом с каждым эмодзи. Попробуйте ввести «cat» или «:cat:».']
+]
+const tools = [
+  ['attachment', 'Добавить файл'], ['emoji', 'Эмодзи'], ['chart', 'Опрос'],
+  ['alert', 'Предупреждение о содержимом'], ['scheduled', 'Запланировать публикацию']
+]
+const author = `<div class="author"><div class="avatar" aria-hidden="true">МС</div>
+  <div class="identity"><span class="name"></span><span class="domain"></span></div></div>`
+const publish = '<button class="send">Опубликовать</button>'
+const groups = [
+  ['Реакции', 'tackle tackle_alt cat cat_love cat_laugh smile happy star party wow love hello cool fire sparkles heart thumbs_up clap eyes wink laugh hug thanks think',
+    ['emoji_sample.webp','emoji_sample2.webp', ...'🐱😻😹😊😁🌟🥳😮😍👋😎🔥✨💜👍👏👀😉😂🤗🙏🤔']],
+  ['Природа', 'mountain sun moon pine flower snow cloud rainbow rain lake leaves camping hiking mushroom grass rock', [...'🗻🌞🌙🌲🌸⛄🌥🌈🌧🌊🍂🏕🥾🍄🌿🪨']],
+  ['Животные', 'fox dog rabbit panda tiger frog koala bear lion squirrel whale penguin hedgehog fish owl duck', [...'🦊🐶🐰🐼🐯🐸🐨🐻🦁🐿🐳🐧🦔🐟🦉🦆']],
+  ['Еда', 'apple pizza tea honey cookie lemon coffee pear peach avocado cherry burger', [...'🍎🍕🍵🍯🍪🍋☕🍐🍑🥑🍒🍔']],
+  ['Без категории', 'rocket music balloon camera bell flag gift books', [...'🚀🎵🎈📷🔔🚩🎁📚']]
+]
+const panels = []
+const limit = 500
+let post, cursor
+function sync() {
+  for (const {field, find} of panels) {
+    if (field.value !== post) field.value = post
+    if (field !== document.activeElement) field.setSelectionRange(cursor, cursor)
+    const left = limit - post.length
+    find('.counter').textContent = left
+    find('.counter').classList.toggle('over', left < 5)
+    find('.notice').textContent = ''
+    if (find('.status')) find('.status').textContent = left
+    if (cursor === post.length) field.scrollTop = field.scrollHeight
+  }
+}
+function insert(code, find) {
+  const missing = post.length + code.length - limit
+  if (missing > 0) {
+    find('.notice').textContent = 'Код ' + code + ' не помещается. Сократите пост на ' + missing + ' зн.'
+    return
+  }
+  post = post.slice(0, cursor) + code + post.slice(cursor)
+  cursor += code.length
+  sync()
+}
+function label(index) {
+  return index === 0 && $('#state').value === 'long'
+    ? 'Реакции участников нашего сообщества любителей походов и горных маршрутов'
+    : groups[index][0]
+}
+for (const [id, title, description] of examples) {
+  const panel = document.createElement('article')
+  panel.id = id
+  const dock = id === 'B'
+  const search = '<input class="search" type="search" aria-label="Поиск по коду" placeholder="Поиск по коду" autocomplete="off">'
+  const back = '<button class="return" aria-label="К клавиатуре" title="К клавиатуре">' + icon('keyboard') + '</button>'
+  const picker = `
+    ${dock ? '' : '<div class="overlay">'}
+    <div class="${dock ? 'dock' : 'sheet'}" role="${dock ? 'region' : 'dialog'}" aria-label="Эмодзи сервера">
+      <div class="bar">
+        ${dock ? `<button class="lookup" aria-label="Открыть поиск">${icon('search')}</button>
+          <div class="tabs"></div>${search}` : '<h3>Эмодзи сервера</h3><span class="status" aria-label="Осталось символов"></span>'}
+        ${back}
+      </div>
+      ${id === 'C' ? search : ''}
+      <div class="notice" role="status"></div>
+      <div class="results"></div>
+    </div>
+    ${dock ? '' : '</div>'}`
+  panel.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <section class="viewport scene" aria-label="Новый пост · ${title}">
+      <div class="content">
+        <header><button disabled aria-label="Назад">${icon('editor_back')}</button>${author}${publish}</header>
+        <div class="settings">
+          <button class="picker" disabled>${icon('visibility_public')}<span>Публичный</span>${icon('down')}</button>
+          <button class="picker" disabled><span>RU</span>${icon('down')}</button>
+        </div>
+        <textarea class="post" maxlength="500" aria-label="Текст поста" placeholder="Что нового?" spellcheck="false"></textarea>
+        <div class="toolbar">
+          ${tools.map(([name, text]) => `<button class="${name}" aria-label="${text}" ${name === 'emoji' ? '' : 'disabled'}>${icon('editor_' + name)}</button>`).join('')}
+          <output class="counter" aria-label="Осталось символов"></output>
+        </div>
+      </div>
+      ${picker}
+      <div class="keyboard" aria-hidden="true">
+        ${keyboard('йцукенгшщзхъ')}${keyboard('фывапролджэ')}${keyboard('⇧ячсмитьбю⌫')}
+        <div class="row"><span>123</span><span>,</span><span class="space">Русский</span><span>.</span><span class="enter">↵</span></div>
+      </div>
+    </section>`
+  $('main').append(panel)
+  const find = selector => panel.querySelector(selector)
+  find('.name').textContent = '@mira'
+  find('.domain').textContent = 'social.example'
+  find('.send').disabled = true
+  const field = find('.post')
+  const input = find('.search')
+  const results = find('.results')
+  const tabs = find('.tabs')
+  const container = find(dock ? '.dock' : '.overlay')
+  let category = 0
+  function render() {
+    const filtering = input && !input.hidden
+    const query = filtering ? input.value.trim().toLowerCase().replaceAll(':','') : ''
+    const empty = $('#state').value === 'empty'
+    results.replaceChildren()
+    results.scrollTop = 0
+    if (tabs) {
+      tabs.hidden = filtering
+      for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.index == category)
+    }
+    if (!empty) groups.forEach(([, names, glyphs], index) => {
+      if (dock && !filtering && category !== index) return
+      const section = document.createElement('section')
+      const list = document.createElement('div')
+      if (id !== 'C') list.className = 'grid'
+      names.split(' ').forEach((name, i) => {
+        if (!name.includes(query)) return
+        const code = ':' + name + ':'
+        const graphic = glyphs[i].endsWith('.webp') ? `<img alt="" src="../../shared/compose/src/commonMain/composeResources/drawable/${glyphs[i]}">` : glyphs[i]
+        const button = document.createElement('button')
+        button.className = 'item'
+        button.title = code
+        button.setAttribute('aria-label', code)
+        button.innerHTML = `<span class="glyph" aria-hidden="true">${graphic}</span>${id === 'C' ? code : ''}`
+        button.onclick = () => insert(code, find)
+        list.append(button)
+      })
+      if (!list.childElementCount) return
+      if (!dock || filtering) section.innerHTML = '<h4>' + label(index) + '</h4>'
+      section.append(list)
+      results.append(section)
+    })
+    if (!results.childElementCount) results.innerHTML = empty
+      ? '<p>На сервере нет доступных эмодзи.</p>'
+      : '<p role="status">Ничего не найдено. Попробуйте другой код.</p>'
+  }
+  function showSearch(visible) {
+    input.hidden = !visible
+    find('.lookup').innerHTML = icon(visible ? 'editor_back' : 'search')
+    find('.lookup').setAttribute('aria-label', visible ? 'Закрыть поиск' : 'Открыть поиск')
+    render()
+    if (visible) input.focus({preventScroll:true})
+  }
+  function show(open) {
+    container.hidden = !open
+    find('.keyboard').hidden = open
+    find('.content').inert = open && !dock
+    find('.emoji').setAttribute('aria-pressed', open)
+    find('.notice').textContent = ''
+    if (!open && dock) showSearch(false)
+    $('#toggle').textContent = $('.keyboard:not([hidden])') ? 'Открыть эмодзи' : 'К клавиатуре'
+  }
+  function reset() {
+    category = 0
+    if (input) input.value = ''
+    if (tabs) {
+      tabs.replaceChildren()
+      groups.forEach((group, index) => {
+        if ($('#state').value === 'empty') return
+        const tab = document.createElement('button')
+        tab.textContent = label(index)
+        tab.dataset.index = index
+        tab.onclick = () => {
+          category = index
+          tabs.scrollLeft = tab.offsetLeft - tabs.firstElementChild.offsetLeft
+          render()
+        }
+        tabs.append(tab)
+      })
+      tabs.scrollLeft = 0
+      showSearch(false)
+    } else render()
+    show(true)
+  }
+  if (input) input.oninput = render
+  if (dock) {
+    find('.lookup').onclick = () => showSearch(input.hidden)
+    tabs.onwheel = event => {
+      if (event.deltaY && tabs.scrollWidth > tabs.clientWidth) {
+        event.preventDefault()
+        tabs.scrollLeft += event.deltaY
+      }
+    }
+  }
+  function toKeyboard() {
+    show(false)
+    field.focus({preventScroll:true})
+  }
+  find('.return').onclick = toKeyboard
+  if (!dock) container.onclick = event => { if (event.target === container) toKeyboard() }
+  find('.emoji').onclick = () => {
+    if (!container.hidden) return toKeyboard()
+    show(true)
+    if (!dock) find('.return').focus({preventScroll:true})
+  }
+  panel.onkeydown = event => {
+    if (event.key !== 'Escape' || container.hidden) return
+    event.preventDefault()
+    if (dock && !input.hidden) showSearch(false)
+    else toKeyboard()
+  }
+  field.oninput = () => {
+    post = field.value
+    cursor = field.selectionEnd
+    sync()
+  }
+  field.onselectionchange = field.onclick = field.onkeyup = () => {
+    if (document.activeElement !== field || cursor === field.selectionEnd) return
+    cursor = field.selectionEnd
+    sync()
+  }
+  panels.push({field, find, show, reset})
+}
+function updateExample() {
+  post = 'На выходных идём в горы! '
+  if ($('#state').value === 'limit') {
+    post = "Встречаемся в субботу в восемь утра у вокзала. От станции до начала тропы доедем на автобусе. Сначала пройдём через сосновый лес, потом поднимемся к перевалу. Если не будет тумана, увидим оба озера. На обед остановимся у ручья, а обратно пойдём по короткой тропе вдоль реки. К вечеру вернёмся в город. Берите с собой воду, перекус и дождевик. На вершине ветрено, пригодится тёплая куртка. Напишите, кто с нами, чтобы мы успели купить билеты на всю группу. Ждём вас всех!\n\n" + post
+  }
+  cursor = post.length
+  panels.forEach(panel => panel.reset())
+  sync()
+}
+$('#toggle').onclick = () => {
+  const open = Boolean($('.keyboard:not([hidden])'))
+  panels.forEach(panel => panel.show(open))
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', $('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', $('#scale').value)
+  document.body.classList.toggle('large', $('#scale').value === '1.6')
+}
+$('#width').onchange = $('#scale').onchange = resize
+$('#state').onchange = updateExample
+resize()
+updateExample()
+</script></body></html>

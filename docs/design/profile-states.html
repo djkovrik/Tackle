@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Загрузка профиля · D08.39 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header[hidden] { display: none }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+.identity { margin-top: 8px }
+.follow { max-width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats > div { display:flex; align-items:center; justify-content:center; min-height:48px; flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+.stats.vertical { flex-direction: column }
+.stats.vertical > div { flex-direction: row-reverse; justify-content: space-between; padding-inline: 8px }
+.scene { height: 580px; display: flex; flex-direction: column }
+header { flex: none; border-bottom: 1px solid var(--line) }
+.content { overflow: auto; flex: 1; display: flex; flex-direction: column }
+.content > * { flex: none }
+.message { display: flex; flex-direction: column; align-items: center; text-align: center; margin: auto 0; padding: 24px 16px; gap: 8px }
+.message strong { font-weight: 600; line-height: 1.3; font-size: 1.125em; text-wrap: balance }
+.message .address { margin: 0 }
+.message .follow { margin-top: 8px }
+.symbol { width: 96px; height: 96px; margin-bottom: 8px }
+
+.compact { margin: 0; align-items: start; text-align: start }
+.target { display: flex; align-items: center; gap: 12px; margin-bottom: 8px }
+.target svg { width: 36px; height: 36px; flex: none; padding: 7px; background: var(--neutral); color: var(--muted); border-radius: 50% }
+.partial { display: flex; align-items: center; gap: 0 8px; flex-wrap: wrap; min-height: 48px; padding: 4px 0; font-size: .875em; border-block: 1px solid var(--line) }
+.partial span { flex: 1 1 11em; color: var(--error) }
+.partial button { color: var(--accent); font-weight: 600; margin-left: auto }
+.confirmed { background: var(--tint); color: var(--accent); padding: 8px 16px; border-radius: 20px; text-align: center; font-size: .875em; font-weight: 600 }
+.spinner { margin: auto; width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--tint); border-top-color: var(--accent); animation: spin .9s linear infinite }
+.progress { height: 3px; background: var(--tint); overflow: hidden }
+.progress::after { display: block; content: ""; height: 100%; width: 40%; background: var(--accent); animation: slide 1s ease-in-out infinite alternate }
+@keyframes spin { to { transform: rotate(360deg) } }
+@keyframes slide { to { transform: translateX(150%) } }
+@media (prefers-reduced-motion: reduce) { .spinner, .progress::after { animation: none } }
+.placeholder, .skeleton i { display: block; background: var(--neutral) }
+.cover.placeholder::before { content: none }
+.skeleton i { height: 14px; width: 54%; border-radius: 8px; margin-top: 12px }
+.skeleton i + i { width: 65%; margin-top: 8px }
+.skeleton .row i { width: 36%; height: 40px; margin: 0; border-radius: 20px }
+.skeleton .bio { margin-top: 20px }
+.skeleton .bio i:first-child { width: 98% }
+.skeleton .stats { justify-content: space-around }
+.skeleton .stats i { width: 24%; height: 36px }
+footer { margin-top: 16px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.39 · Публичный профиль</nav>
+<h1>Загрузка профиля</h1>
+<p><strong>Утверждён гибрид B + C.</strong> При первой загрузке и полном сбое используем B. При частичном сбое показываем компактное сообщение у нужного блока по принципу C. Нажмите «Повторить» в любом варианте, чтобы увидеть загрузку и результат.</p>
+<form>
+  <label>Состояние<select id="state"><option value="error">Ошибка профиля</option><option value="loading">Первая загрузка</option><option value="partial">Ошибка статуса подписки</option><option value="ready">Профиль загружен</option></select></label>
+  <label>Адрес до загрузки<select id="address"><option value="known">Обычный</option><option value="unknown">Неизвестен</option><option value="long">Длинный</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main>
+  <article id="A"><h2><span>A</span>По центру</h2><p>Индикатор загрузки по центру. При ошибке остаются текст и кнопка.</p></article>
+  <article id="B"><h2><span>B</span>С искрой</h2><p>Скелетон повторяет форму шапки. При ошибке появляется рисунок.</p></article>
+  <article id="C"><h2><span>C</span>Под заголовком</h2><p>Тонкая полоса загрузки. При ошибке сначала виден адрес, если он известен.</p></article>
+</main>
+<footer>Если не загрузился только статус подписки, во всех трёх вариантах повторяем этот запрос и сохраняем профиль. Данные вымышлены. «Назад» имитирует возврат, действия в загруженной шапке не моделируются.
+  <br><a href="feed-states.html#B">D05.7 · Состояния ленты</a> · <a href="profile-header.html#B">D08.30 · Шапка профиля</a>
+</footer>
+<script>
+const get = id => document.getElementById(id)
+const retry = '<button class="follow" data-action="retry"><span>Повторить</span></button>'
+const person = '<circle cx="12" cy="7.5" r="4"/><path d="M4 20c0-4 3.5-6 8-6s8 2 8 6c0 1-1 1-2 1H6c-1 0-2 0-2-1Z"/>'
+const illustration = `<svg class="symbol" aria-hidden="true" viewBox="0 0 96 96">
+  <circle cx="48" cy="48" r="42" stroke="none" fill="var(--tint)"/>
+  <g transform="translate(17 20) scale(2.4)" stroke-width="1.35">${person}</g>
+  <path fill="var(--accent)" stroke="var(--accent)" d="M70 8Q71 21 83 22Q71 23 70 36Q69 23 57 22Q69 21 70 8Z"/>
+</svg>`
+const skeleton = `<div role="status" aria-label="Загрузка профиля">
+  <div class="cover placeholder"></div>
+  <div class="profile skeleton" aria-hidden="true">
+    <div class="row"><div class="avatar placeholder"></div><i></i></div>
+    <i></i><i></i><div class="bio"><i></i><i></i></div><div class="stats"><i></i><i></i><i></i></div>
+  </div></div>`
+const loading = {
+  A: '<div class="spinner" role="status" aria-label="Загрузка профиля"></div>',
+  B: skeleton,
+  C: '<div class="progress" role="status" aria-label="Загрузка профиля"></div>'
+}
+function failure(id, address) {
+  const handle = address ? `<div class="address">${address}</div>` : ''
+  const title = '<strong>Не удалось загрузить профиль</strong>'
+  if (id === 'C') {
+    const target = handle ? `<div class="target"><svg viewBox="0 0 24 24" aria-hidden="true">${person}</svg>${handle}</div>` : ''
+    return `<div class="message compact">${target}${title}${retry}</div>`
+  }
+  return `<div class="message">${id === 'B' ? illustration : ''}${title}${handle}${retry}</div>`
+}
+function profile(address, partial) {
+  return `<div class="cover"></div><div class="profile">
+    <div class="row"><div class="avatar bike"></div>${partial ? '' : '<div class="confirmed">Вы подписаны</div>'}</div>
+    <div class="identity"><div class="name">Анна Ветрова</div><div class="address">${address}</div></div>
+    <p class="bio">Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.</p>
+    <div class="stats"><div><b>1,3 К</b>Посты</div><div><b>947</b>Подписчики</div><div><b>215</b>Подписки</div></div>
+    ${partial ? '<div class="partial"><span>Не удалось загрузить статус подписки</span><button data-action="social">Повторить</button></div>' : ''}
+  </div>`
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', get('width').value + 'px')
+  document.documentElement.style.setProperty('--scale', get('scale').value)
+  document.querySelectorAll('.stats:not(.skeleton .stats)').forEach(stats => {
+    stats.classList.toggle('vertical', stats.clientWidth < 300 * Number(get('scale').value))
+  })
+}
+function init(article) {
+  const id = article.id
+  article.insertAdjacentHTML('beforeend', `<div class="viewport scene">
+    <header><button aria-label="Назад" data-action="back"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12H3M11 4l-8 8 8 8"/></svg></button>Профиль</header>
+    <div class="content" aria-live="polite" tabindex="-1"></div></div>`)
+  const header = article.querySelector('header')
+  const content = article.querySelector('.content')
+  let timer
+  function render(state) {
+    clearTimeout(timer)
+    const address = get('address').value
+    const handle = address === 'long' ? '@anna_vetrova_cycling@urban-cycling-community.example.org' : '@anna@velo.social'
+    header.hidden = state === 'back'
+    content.scrollTop = 0
+    if (state === 'back') content.innerHTML = '<div class="message">Предыдущий экран<button class="follow" data-action="open"><span>Открыть профиль</span></button></div>'
+    else if (state === 'error') content.innerHTML = failure(id, address === 'unknown' ? '' : handle)
+    else if (state === 'loading') content.innerHTML = loading[id]
+    else content.innerHTML = profile(handle, state === 'partial')
+    resize()
+  }
+  const reset = () => render(get('state').value)
+  get('state').addEventListener('change', reset)
+  get('address').addEventListener('change', reset)
+  article.addEventListener('click', event => {
+    const action = event.target.closest('button')?.dataset.action
+    if (!action) return
+    if (action === 'back') {
+      render('back')
+      content.querySelector('button').focus()
+    } else if (action === 'open') {
+      reset()
+      header.querySelector('button').focus()
+    } else {
+      if (action === 'social') {
+        const block = content.querySelector('.partial')
+        block.textContent = 'Загружаем статус подписки…'
+        timer = setTimeout(() => {
+          block.remove()
+          content.querySelector('.row').insertAdjacentHTML('beforeend', '<div class="confirmed">Вы подписаны</div>')
+        }, 1800)
+      } else {
+        render('loading')
+        timer = setTimeout(() => render('ready'), 1800)
+      }
+      content.focus({preventScroll:true})
+    }
+  })
+  reset()
+}
+document.querySelectorAll('article').forEach(init)
+document.querySelector('form').addEventListener('change', resize)
+window.addEventListener('resize', resize)
+</script>
+</body>
+</html>

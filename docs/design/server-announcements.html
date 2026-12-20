@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>О сервере · Объявления · D08.70 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.scene { position:relative }
+
+
+
+.bar,.tabs {display:flex;align-items:center;gap:6px;padding:6px 8px}
+h3,h4,h5 {margin:0;font-weight:600;letter-spacing:-.02em}
+h3 {flex:1;font-size:1.125em}
+h4 {font-size:1.375em}
+h5 {font-size:1em;margin:22px 0 8px}
+.tabs {align-items:stretch;flex-wrap:wrap;padding-block:0;border-bottom:1px solid var(--line)}
+.scene button {font-size:.875em;font-weight:600;color:var(--accent);gap:8px;padding:8px;max-width:100%}
+.scene .tabs button {flex:1 0 auto;color:var(--muted);border-radius:0;border-bottom:3px solid transparent}
+.scene .tabs [aria-pressed=true] {border-color:var(--accent);color:var(--accent)}
+.content {overflow:auto;overflow-anchor:none;flex:1;scrollbar-width:thin;padding:16px 20px 28px}
+.content p {margin-top:12px;color:inherit}
+small {display:block;color:var(--muted);font-size:.875em;margin-top:4px}
+.domain {color:var(--accent)}
+.error {color:var(--error)}
+.notice {position:absolute;bottom:12px;left:12px;right:12px;background:var(--ink);color:var(--surface);border-radius:12px;padding:12px;font-size:.875em;pointer-events:none}
+.notice:empty {display:none}
+progress {width:100%;accent-color:var(--accent);height:6px;position:absolute;top:0;left:0}
+[data-view=announcements] {padding-block:0 20px}
+section {padding:16px 0}
+section + section {border-top:1px solid var(--line)}
+#A section {border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
+.status {color:var(--muted);font-weight:600;font-size:.875em}
+.unread {color:var(--accent)}
+:is(#B,#C) .unread::before {content:'';display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:8px}
+section .message {white-space:pre-line;margin:8px 0}
+.reactions {display:flex;gap:4px;flex-wrap:wrap}
+.scene .reaction {padding:0;color:var(--on-neutral)}
+.chip {display:flex;align-items:center;gap:4px;padding:5px 10px;border-radius:20px;background:var(--neutral);min-width:44px;justify-content:center}
+#A .chip {border-radius:8px;border:1px solid var(--line);background:transparent}
+.scene .reaction[aria-pressed=true] .chip {color:var(--accent);background:var(--tint);border-color:var(--accent)}
+.scene button:disabled {cursor:default;background:transparent;color:var(--muted)}
+.scene .read {margin-left:auto}
+#A .read {background:var(--tint);margin-top:6px}
+#C section {padding-block:12px}
+.scene .summary {display:block;text-align:left;padding:0;color:inherit;font-size:1em;font-weight:400;width:100%}
+.summary .message {display:block}
+.summary[aria-expanded=false] .message {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.disclosure {display:flex;align-items:center;justify-content:space-between;font-size:.875em;color:var(--accent);font-weight:600}
+[aria-expanded=true] svg {transform:rotate(180deg)}
+.retry {margin-top:8px;font-size:.94em}
+#B .read {margin-left:0;padding-left:0}
+section[data-row] {position:relative}
+section[data-row] progress {top:auto;bottom:0}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.70 · О сервере</nav>
+<h1>О сервере · Объявления</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Найдите непрочитанное объявление, оставьте реакцию и отметьте сообщение прочитанным. Прокрутка и раскрытие сохраняют статус.</p><form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+<label>Сценарий<select id="scenario">
+<option value="normal">Обычный</option>
+<option value="long">Длинный текст</option>
+<option value="empty">Нет объявлений</option>
+<option value="error">Ошибка загрузки</option>
+<option value="write">Ошибка записи</option>
+<option value="disabled">Реакции выключены</option>
+</select></label>
+<button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Варианты независимы. В сценарии ошибки записи ответ на первое действие теряется. Повтор сверяет результат с сервером. Обновление и выход имитируются. <a href="server-overview.html">Полный обзор сервера</a>.
+<p>Ориентиры из <a href="https://www.lazyweb.com/">Lazyweb</a> — реакции у сообщения в Reddit (2024-07-15-00-55-16-.png) и отметка непрочитанного в Glow (2024-09-07-22-30-59-.png).</p></footer>
+<script>
+const get = id => document.getElementById(id)
+const variants = [
+  ['A','Карточки','У каждого объявления своя рамка. Кнопка прочтения выделена цветом.'],
+  ['B','Список','Точка отмечает непрочитанное. Реакции и текстовая кнопка доступны прямо в списке.'],
+  ['C','Краткая лента','Видны первые две строки. Раскройте объявление, чтобы отреагировать или отметить его прочитанным.']
+]
+const paths = {
+  back:'M20 12H4m7-7-7 7 7 7', refresh:'M20 10a8 8 0 1 0 0 5M20 4v6h-6', down:'m6 9 6 6 6-6'
+}
+const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`
+const emoji = ['👍','❤️','🎉']
+function mount([id,title,caption]) {
+  const scenario = get('scenario').value
+  const allowed = scenario !== 'disabled'
+  let failedLoad = scenario === 'error'
+  let loseResponse = scenario === 'write'
+  const rows = scenario === 'empty' ? [] : [
+    {text:'Сегодня ночью обновим сервер. С 02:00 до 02:30 по Москве лента может быть недоступна.', read:false, counts:[12,4,0], mine:[false,true,false]},
+    {text:'В пятницу делимся снимками маяков. Добавьте к записи тег #Маяки и описание фотографии.', read:true, counts:[8,15,3], mine:[false,false,false]},
+    {text:'Открыли регистрацию по приглашениям. Ссылку для друзей можно создать в настройках профиля.', read:false, counts:[0,0,0], mine:[false,false,false]}
+  ]
+  if (scenario === 'long') rows[0].text += '\n\nПеред началом работ сохраните черновики на устройстве. Если запись долго отправляется, проверьте профиль, прежде чем публиковать её ещё раз.\n\nСначала обновим хранилище фотографий, затем перезапустим поиск. Старые снимки могут появиться в ленте с задержкой. Загружать их заново не нужно.\n\nКогда работы завершатся, мы сообщим об этом здесь. Спасибо за терпение!'
+  const server = structuredClone(rows)
+  let pending = null
+  let busy = false
+  document.querySelector('main').insertAdjacentHTML('beforeend',`
+    <article id="${id}"><h2><span>${id}</span>${title}</h2><p>${caption}</p>
+    <div class="viewport"><div class="scene">
+      <header class="bar"><button data-do="back" aria-label="Назад">${icon('back')}</button>
+      <h3>О сервере</h3><button data-do="refresh" aria-label="Обновить">${icon('refresh')}</button></header>
+      <progress hidden aria-label="Обновление"></progress>
+      <div class="tabs"><button data-tab="overview" aria-pressed="false">Обзор</button>
+      <button data-tab="announcements" aria-pressed="true">Объявления</button></div>
+      <div class="content" data-view="overview" tabindex="0" hidden>
+        <h4>Маяк</h4><small class="domain">mayak.example</small>
+        <p>Сообщество о море, путешествиях и жизни на побережье.</p>
+        <h5>Правила сервера</h5><p>Уважайте собеседников. Берегите чужую приватность.</p>
+      </div>
+      <div class="content" data-view="announcements" tabindex="0"></div>
+      <div class="notice" role="status"></div>
+    </div></div></article>`)
+  const root = get(id)
+  const list = root.querySelector('[data-view=announcements]')
+  const open = new Set()
+  function reaction(row,k) {
+    const label = emoji[k] + (row.counts[k] ? ' '+row.counts[k] : '')
+    if (!allowed && !row.counts[k]) return ''
+    const action = allowed ? (row.mine[k] ? 'Убрать реакцию' : 'Добавить реакцию') : (row.mine[k] ? 'Ваша реакция' : 'Реакция')
+    return `<button class="reaction" data-do="reaction" data-index="${k}" aria-pressed="${row.mine[k]}"
+      aria-label="${action} ${label}" ${allowed && !pending ? '' : 'disabled'}><span class="chip">${row.mine[k]?'✓ ':''}${label}</span></button>`
+  }
+  function item(row,i) {
+    const expanded = open.has(i)
+    const message = `<span class="message">${row.text}</span>`
+    return `<section data-row="${i}">
+      <div aria-live="polite" class="status ${row.read?'':'unread'}" tabindex="-1">${row.read?'Прочитано':'Не прочитано'}</div>
+      ${id==='C' ? `<button class="summary" data-do="expand" aria-expanded="${expanded}">${message}
+        <span class="disclosure">${expanded?'Свернуть':'Раскрыть'}${icon('down')}</span></button>` : `<p class="message">${row.text}</p>`}
+      <div ${id==='C' && !expanded?'hidden':''}>
+        <div class="reactions">${emoji.map((_,k)=>reaction(row,k)).join('')}</div>
+        ${!allowed?'<small>Реакции выключены</small>':''}
+        ${row.read?'':`<button class="read" data-do="read" ${pending?'disabled':''}>Отметить прочитанным</button>`}
+      </div>
+      ${pending?.i===i ? `<div class="retry error" role="alert">Не удалось подтвердить действие «${pending.label}».<button data-do="retry">Повторить</button></div>`:''}
+    </section>`
+  }
+  function draw() {
+    list.innerHTML = failedLoad ? '<div class="error retry" role="alert">Не удалось загрузить объявления.<button data-do="reload">Повторить</button></div>'
+      : rows.length ? rows.map(item).join('') : '<p>Объявлений пока нет.</p>'
+  }
+  draw()
+  let timer
+  function notify(text) {
+    const notice = root.querySelector('.notice')
+    clearTimeout(timer)
+    notice.textContent = text
+    timer = setTimeout(()=>notice.textContent='',1600)
+  }
+  function request(done,i=null) {
+    busy = true
+    const progress = root.querySelector('progress')
+    const parent = progress.parentNode
+    if(i!==null) list.querySelector('[data-row="'+i+'"]').append(progress)
+    progress.hidden = false
+    const locked = [...root.querySelectorAll('[data-do=refresh], [data-do=read], [data-do=reaction], [data-do=retry], [data-do=reload]')].filter(b=>!b.disabled)
+    locked.forEach(b=>b.disabled=true)
+    list.setAttribute('aria-busy','true')
+    setTimeout(()=>{
+      busy = false
+      progress.hidden = true
+      if(i!==null) parent.append(progress)
+      locked.forEach(b=>b.disabled=false)
+      list.removeAttribute('aria-busy')
+      done()
+    },450)
+  }
+  function write(change) {
+    const {i,k,add} = change
+    request(()=>{
+      const remote = server[i]
+      if (k===null) remote.read = true
+      else if (remote.mine[k]!==add) {
+        remote.mine[k] = add
+        remote.counts[k] += add ? 1 : -1
+      }
+      pending = loseResponse ? change : null
+      loseResponse = false
+      if (!pending) {
+        rows[i] = structuredClone(remote)
+        if (k===null) notify('Отмечено прочитанным')
+      }
+      draw()
+      const target = pending ? '.retry button' : k===null ? '.status' : `[data-index="${k}"]`
+      if (!list.hidden) list.querySelector(`[data-row="${i}"] ${target}`)?.focus()
+    },i)
+  }
+  root.onclick = event=>{
+    const button = event.target.closest('button')
+    if (!button) return
+    const {do:action,tab,index} = button.dataset
+    if (tab) {
+      root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab))
+      root.querySelectorAll('[data-view]').forEach(view=>view.hidden=view.dataset.view!==tab)
+      return
+    }
+    if (action==='back') return notify('Возврат на предыдущий экран')
+    if (busy) return
+    if (action==='refresh'||action==='reload') {
+      const refreshList = !list.hidden
+      return request(()=>{
+        if (refreshList) {
+          failedLoad = false
+          pending = null
+          server.forEach((row,i)=>rows[i]=structuredClone(row))
+          draw()
+          if (action==='reload' && !list.hidden) list.focus()
+        }
+        notify('Обновлено')
+      })
+    }
+    const i = Number(button.closest('section').dataset.row)
+    if (action==='expand') {
+      if (open.has(i)) open.delete(i)
+      else open.add(i)
+      draw()
+      list.querySelector(`[data-row="${i}"] .summary`).focus({preventScroll:true})
+    } else if (action==='retry') write(pending)
+    else if (!pending && action==='read') write({i,k:null,label:button.textContent})
+    else if (!pending && allowed && action==='reaction') write({i,k:Number(index),add:!rows[i].mine[index],label:button.getAttribute('aria-label')})
+  }
+}
+function render() {
+  document.querySelector('main').replaceChildren()
+  variants.forEach(mount)
+}
+function size() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+}
+get('width').onchange = get('scale').onchange = size
+get('scenario').onchange = render
+document.querySelector('form').onreset = ()=>setTimeout(()=>{size(); render()},0)
+size()
+render()
+</script>
+</body>
+</html>

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Участники списка · D08.26 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+
+.bar > div { flex: 1 1 7em; min-width: 0 }
+.bar h3 { max-width: none }
+.bar small, .address { color: var(--muted); font-size: .8125em; line-height: calc(18 / 13); display: block }
+.results { overflow: auto; scrollbar-width: thin; flex: 1 }
+.hint { font-size: .875em; padding: 12px 16px }
+.member { display: flex; align-items: center; gap: 10px; padding: 0 6px 0 16px; min-height: 56px }
+.avatar { display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--neutral); color: var(--accent); width: 36px; height: 36px; font: 600 15px Inter, sans-serif }
+.identity { flex: 1; min-width: 0; padding: 9px 0 }
+.name { display: block; font-size: .9375em; line-height: calc(20 / 15); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.scene button:not(.back) { padding: 8px; font-size: .875em; font-weight: 600; color: var(--accent) }
+.manage { margin-left: auto }
+.scene button:disabled { opacity: .45; cursor: default; background: transparent }
+.status { display: grid; justify-items: center; text-align: center; padding: 8px 16px; font-size: .875em }
+.results:not(:has(.member)) .status { padding-top: 96px }
+.status button { font-size: 1em !important }
+dialog { width: min(320px, 100% - 32px); margin: auto; padding: 20px; background: var(--surface); color: var(--ink); border: none; border-radius: 20px; max-height: 90%; overflow: auto }
+dialog::backdrop { background: #100C1666 }
+dialog h4 { font-size: 1.125em; margin: 0 0 12px }
+dialog p { font-size: .875em }
+dialog strong { color: var(--ink) }
+.actions { margin-top: 16px; display: flex; justify-content: end; flex-wrap: wrap; gap: 8px }
+.scene .actions .confirm, .scene .actions .retry, .error { color: var(--error) }
+progress { width: 100%; accent-color: var(--accent) }
+footer { margin-top: 12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.26 · Списки</nav>
+<h1>Участники списка</h1>
+<p>Попробуйте убрать одного участника и загрузить следующую страницу. В каждом варианте состав меняется независимо.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+  <label>Сценарий<select id="state">
+    <option value="ready">Участники</option>
+    <option value="long">Длинные имена и адреса</option>
+    <option value="empty">Пусто</option>
+    <option value="loading">Загрузка</option>
+    <option value="error">Ошибка загрузки</option>
+    <option value="moreError">Ошибка дозагрузки</option>
+    <option value="changeError">Ошибка при первом исключении</option>
+  </select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Вариант B утверждён со всеми рекомендациями. Под заголовком показываем название списка, над строками <a href="reaction-accounts.html#B">D08.5</a> — подсказку о добавлении через профиль. При исключении показываем полный адрес и поясняем, что подписка сохранится. При сбое оставляем строку на месте и предлагаем повторить действие. Аккаунты вымышлены. Все действия выполняются в макете. Стрелка назад ведёт к <a href="lists-catalog.html#C">каталогу списков</a>.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const back = `<button class="back" aria-label="Назад">${icon('M20 12H4m8-8-8 8 8 8')}</button>`
+
+const minus = icon('M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12h8')
+const firstPage = [
+  ['Анна Ветрова','@anna@velo.example'],
+  ['Михаил Орлов','@misha@social.example'],
+  ['Крутим педали','@ride@velo.example'],
+  ['Соня','@sonya@city.example'],
+  ['Олег Серов','@oleg@social.example'],
+  ['Вера Никитина','@vera@velo.example'],
+  ['Денис Ким','@den@city.example'],
+  ['Лена','@lena@social.example']
+]
+const nextPage = [
+  ['Павел Лисов','@lis@city.example'],
+  ['Дарья','@dasha@velo.example'],
+  ['Ирина Лукина','@irina@social.example']
+]
+const variants = [
+  ['A','Текст в строке','«Убрать» видно сразу. Для длинного адреса остаётся меньше места.'],
+  ['B','Утверждён B','Минус в круге открывает подтверждение. Имя и адрес занимают больше места.'],
+  ['C','Режим изменения','«Изменить» покажет минусы. «Готово» скроет их. Изменения вступают в силу сразу.']
+]
+const panels = variants.map(([id,title,caption]) => {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${caption}</p>
+    <div class="viewport"><div class="scene">
+      <header class="bar">${back}<div><h3>Участники</h3><small>Велопрогулки</small></div>
+        <button class="manage" hidden>Изменить</button>
+      </header>
+      <div class="results" tabindex="0" role="region" aria-label="Участники списка">
+        <p class="hint">Чтобы добавить участника, откройте «Списки» в профиле того, на кого вы подписаны.</p>
+        <div class="members" role="list"></div>
+        <div class="status" role="status"></div>
+      </div>
+      <dialog aria-labelledby="title-${id}" aria-describedby="text-${id}">
+        <h4 id="title-${id}">Убрать из списка «Велопрогулки»?</h4>
+        <p id="text-${id}">Подписка на <strong></strong> сохранится.</p>
+        <p class="error" role="alert"></p>
+        <div class="actions"><button class="cancel" autofocus>Отмена</button><button class="confirm">Убрать</button></div>
+      </dialog>
+    </div></div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const results = find('.results'), members = find('.members'), status = find('.status')
+  const manage = find('.manage'), dialog = find('dialog'), confirm = find('.confirm')
+  let editing, hasMore, failed, timer, target, failChange
+  function append(page) {
+    for (const [name,address] of page) {
+      members.insertAdjacentHTML('beforeend', `<div class="member" role="listitem">
+        <span class="avatar" aria-hidden="true">${name[0]}</span>
+        <div class="identity"><strong class="name" title="${name}">${name}</strong><span class="address">${address}</span></div>
+        <button class="remove" aria-label="Убрать ${address} из списка" title="Убрать из списка">${id==='A'?'Убрать':minus}</button>
+      </div>`)
+    }
+  }
+  function controls(loading=false) {
+    manage.hidden = id!=='C' || !members.childElementCount
+    manage.textContent = editing?'Готово':'Изменить'
+    for (const button of members.querySelectorAll('.remove')) {
+      button.hidden = id==='C' && !editing
+      button.disabled = loading || failed
+    }
+    if (loading) status.innerHTML = '<progress aria-label="Загрузка"></progress>Загружаем участников…'
+    else if (failed) status.innerHTML = `<p>Не удалось загрузить ${members.childElementCount?'следующую страницу':'участников'}.</p><button class="retry">Повторить</button>`
+    else if (hasMore) status.innerHTML = '<button class="load">Загрузить ещё</button>'
+    else status.innerHTML = members.childElementCount?'':'<p>В списке пока нет участников.</p>'
+  }
+  function render(state) {
+    clearTimeout(timer)
+    dialog.close()
+    confirm.disabled = find('.cancel').disabled = false
+    editing = false
+    failed = state==='error' || state==='moreError'
+    failChange = state==='changeError'
+    hasMore = state!=='empty'
+    members.replaceChildren()
+    if (!['empty','error','loading'].includes(state)) {
+      if (state==='long') append([
+        ['Александра Константинопольская','@alexandra@cycling.community.example'],
+        ['Воскресные поездки по набережным','@sunday_bicycle_tours@northwestern-district.example']
+      ])
+      append(firstPage)
+    }
+    controls(state==='loading')
+    results.scrollTop = 0
+  }
+  manage.onclick = () => {
+    const top = results.getBoundingClientRect().top
+    const anchor = [...members.children].find(row => row.getBoundingClientRect().bottom > top)
+    const offset = anchor?.getBoundingClientRect().top - top
+    editing = !editing
+    controls()
+    if (anchor) results.scrollTop += anchor.getBoundingClientRect().top - results.getBoundingClientRect().top - offset
+  }
+  find('.back').onclick = () => {
+    if (editing) manage.click()
+    else location.href = 'lists-catalog.html#C'
+  }
+  status.onclick = event => {
+    if (!event.target.closest('button')) return
+    const next = !failed || members.childElementCount > 0
+    controls(true)
+    results.focus({preventScroll:true})
+    timer = setTimeout(() => {
+      failed = false
+      hasMore = !next
+      const previous = members.lastElementChild
+      append(next?nextPage:firstPage)
+      controls()
+      const firstNew = previous?.nextElementSibling || members.firstElementChild
+      firstNew.scrollIntoView({block:'nearest'})
+    },600)
+  }
+  members.onclick = event => {
+    const button = event.target.closest('.remove')
+    if (!button || button.disabled) return
+    target = button.closest('.member')
+    find('dialog strong').textContent = target.querySelector('.address').textContent
+    find('.error').textContent = ''
+    confirm.textContent = 'Убрать'
+    dialog.showModal()
+  }
+  find('.cancel').onclick = () => dialog.close()
+  dialog.oncancel = event => { if (confirm.disabled) event.preventDefault() }
+  confirm.onclick = () => {
+    if (confirm.disabled) return
+    confirm.disabled = find('.cancel').disabled = true
+    confirm.textContent = 'Убираем…'
+    find('.error').textContent = ''
+    timer = setTimeout(() => {
+      confirm.disabled = find('.cancel').disabled = false
+      if (failChange) {
+        failChange = false
+        find('.error').textContent = 'Не удалось убрать участника. Попробуйте ещё раз.'
+        confirm.textContent = 'Повторить'
+        confirm.focus()
+        return
+      }
+      dialog.close()
+      const adjacent = target.nextElementSibling || target.previousElementSibling
+      target.remove()
+      if (!adjacent) editing = false
+      controls()
+      ;(adjacent?.querySelector('.remove') || find('.load') || find('.back')).focus()
+    },600)
+  }
+  article.addEventListener('keydown',event => {
+    if (event.key==='Escape' && !dialog.open && editing) manage.click()
+  })
+  return render
+})
+function update(event) {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  if (!event || event.target===get('state')) panels.forEach(render => render(get('state').value))
+}
+document.querySelector('form').addEventListener('change',update)
+document.querySelector('form').addEventListener('reset',() => setTimeout(update,0))
+update()
+</script>
+</body>
+</html>

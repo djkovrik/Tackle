@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Правила фильтра · D08.48 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+
+.bar { position:relative; flex-wrap:nowrap }
+h3 { flex:1; min-width:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.results { flex:1; overflow:auto; scrollbar-width:thin }
+.summary { display:grid; gap:5px; padding:16px; border-bottom:1px solid var(--line) }
+small,.empty,.summary { font-size:.875em; color:var(--muted) }
+strong,.add,.save,[aria-pressed=true] { color:var(--accent); font-weight:600 }
+.tabs,.row,.actions,.heading { display:flex; align-items:center; border-bottom:1px solid var(--line) }
+.heading,.add,.row,.empty { padding-inline:16px }
+.heading,.add,.tabs button { font-size:.875em; font-weight:600; border-radius:0; width:100%; min-height:48px }
+.heading,.add { justify-content:start; gap:8px }
+.heading svg { margin-left:auto }
+[aria-expanded=true] svg { transform:rotate(180deg) }
+.heading { background:var(--neutral) }
+.tabs button { flex:1; color:var(--muted) }
+.tabs [aria-pressed=true] { box-shadow:inset 0 -3px var(--accent); color:var(--accent) }
+.add { border-bottom:1px solid var(--line) }
+.row { padding-right:4px; gap:8px }
+.row > :first-child { display:grid; flex:1; text-align:left; justify-content:start; min-width:0; padding:12px 0; gap:2px }
+.remove { color:var(--muted) }
+.remove svg,.add svg { width:20px; height:20px }
+.empty { padding-block:20px }
+.pop { position:absolute; top:90%; right:6px; background:var(--surface); padding:6px; border-radius:12px; box-shadow:0 4px 20px #0003; max-width:96% }
+.pop button { padding:8px 14px; width:100%; justify-content:start; text-align:left; font-size:.875em }
+.danger { color:var(--error) }
+dialog { background:var(--surface); color:inherit; border:1px solid var(--line); border-radius:20px; width:min(calc(var(--width) - 24px),92vw); padding:20px }
+dialog::backdrop { background:#18121c66 }
+h4 { margin:0 0 16px; font-size:1.125em }
+input { accent-color:var(--accent) }
+input[type=text] { display:block; width:100%; height:52px; border:1px solid var(--muted); border-radius:8px; padding:8px; background:transparent; color:inherit; font:inherit; margin:4px 0 10px }
+.actions { border:0; margin-top:16px; justify-content:end; gap:12px; flex-wrap:wrap; font-size:.875em }
+button:disabled { opacity:.5; cursor:default }
+footer { margin-top:12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.48 · Профиль</nav>
+<h1>Правила фильтра</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Нажмите на слово, чтобы изменить его. В меню ⋯ можно изменить или удалить весь фильтр.</p>
+<form id="controls">
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Сценарий<select id="state"><option value="ready">Обычный</option><option value="long">Длинные правила</option><option value="empty">Пусто</option></select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Данные вымышлены. Редакторы показаны схематично. Каждый вариант хранит изменения до смены сценария или сброса. Стрелка возвращает к <a href="content-filters.html#B">списку фильтров</a>.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const escapeText = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const variants = {
+  A:['Две секции','Слова и посты идут друг за другом. До постов нужно прокрутить список слов.'],
+  B:['Вкладки','Виден один список. Число правил на соседней вкладке видно сразу.'],
+  C:['Раскрывающиеся секции','Сверните слова, чтобы перейти к постам. Можно открыть оба списка сразу.']
+}
+function mount(article) {
+  const id = article.id
+  const scenario = get('state').value
+  let title = scenario === 'long' ? 'Спойлеры к последнему сезону сериала и обсуждения финальной серии' : 'Спойлеры'
+  const words = [
+    {text:'спойлер', whole:true}, {text:'финал сезона'}, {text:'развязка', whole:true}
+  ]
+  if (scenario === 'long') words.unshift(
+    {text:'#обсуждениефинальногосезоналюбимогосериала',whole:true},
+    {text:'что случилось с главным героем в последней серии'},
+    ...['сцена после титров','финальная битва','последняя серия','концовка','финал'].map(text => ({text}))
+  )
+  const posts = ['115532913754889341','115532914020361758'].map(text => ({text}))
+  if (scenario === 'empty') words.length = posts.length = 0
+  const groups = {words,posts}
+  const opened = {words:true,posts:false}
+  let active = 'words'
+  article.innerHTML = `<h2><span>${id}</span>${variants[id][0]}</h2><p>${variants[id][1]}</p>
+    <div class="viewport"><section class="scene">
+      <header class="bar">
+        <button class="back" aria-label="Назад">${icon('M20 12H4m8-8-8 8 8 8')}</button><h3></h3>
+        <button class="more" aria-label="Действия с фильтром" aria-expanded="false">${icon('M5 12h.1M12 12h.1M19 12h.1').replace('<path','<path stroke-width="3"')}</button>
+        <div class="pop" hidden><button class="rename">Изменить фильтр</button><button class="danger delete">Удалить фильтр</button></div>
+      </header>
+      <div class="results">
+        <div class="summary"><strong>Предупреждать</strong>Домашняя лента и списки, Публичные ленты, Профили, Ветки, Уведомления<span>До 25 дек 2026, 20:00</span></div>
+        <div class="rules"></div>
+      </div>
+      <dialog aria-labelledby="prompt-${id}"><form method="dialog"></form></dialog>
+    </section></div>`
+  const find = selector => article.querySelector(selector)
+  const dialog = find('dialog')
+  const form = find('form')
+  const label = key => (key === 'words' ? 'Слова' : 'Посты') + ' (' + groups[key].length + ')'
+  function section(key) {
+    const word = key === 'words'
+    const head = id === 'A' ? `<div class="heading">${label(key)}</div>` :
+      id === 'C' ? `<button class="heading" data-key="${key}" aria-expanded="${opened[key]}">${label(key)}${icon('M6 9l6 6 6-6')}</button>` : ''
+    if (id === 'C' && !opened[key]) return head
+    const rows = groups[key].map((item,index) => {
+      const text = escapeText(item.text)
+      return `<div class="row" data-index="${index}">
+        ${word ? `<button class="edit">${text}${item.whole ? '<small>Только слова целиком</small>' : ''}</button>` : `<span>${text}</span>`}
+        <button class="remove" aria-label="Удалить «${text}» из фильтра">${icon('M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7')}</button>
+      </div>`
+    }).join('')
+    return `${head}<div data-key="${key}">
+      <button class="add">${icon('M5 12h14M12 5v14')}Добавить ${word ? 'слово' : 'пост'}</button>
+      ${rows || `<p class="empty">${word ? 'Слов' : 'Постов'} пока нет</p>`}</div>`
+  }
+  function render() {
+    find('h3').textContent = title
+    if (find('.more').hidden) return
+    find('.rules').innerHTML = id === 'B'
+      ? '<div class="tabs">' + Object.keys(groups).map(key =>
+        `<button data-key="${key}" aria-pressed="${active===key}">${label(key)}</button>`).join('') + '</div>' + section(active)
+      : section('words') + section('posts')
+  }
+  function promptUser(heading, fields, submit, focus, save) {
+    form.oninput = null
+    form.innerHTML = `<h4 id="prompt-${id}">${escapeText(heading)}</h4>${fields}
+      <div class="actions"><button type="button" class="cancel">Отмена</button>
+      <button class="${fields ? 'save' : 'danger'}">${submit}</button></div>`
+    find('.cancel').onclick = () => dialog.close()
+    form.onsubmit = event => {
+      event.preventDefault()
+      dialog.close()
+      save()
+      render()
+      find(focus)?.focus({preventScroll:true})
+    }
+    dialog.showModal()
+  }
+  function editor(key,index) {
+    const item = groups[key]?.[index]
+    const word = key === 'words'
+    const initial = key ? item?.text || '' : title
+    const heading = !key ? 'Изменить фильтр' : item ? 'Изменить слово' : word ? 'Добавить слово' : 'Добавить пост'
+    const fields = `<label>${!key ? 'Название' : word ? 'Ключевое слово' : 'ID поста'}
+      <input type="text" required ${key === 'posts' ? 'inputmode="numeric"' : ''}></label>
+      ${word ? '<label><input type="checkbox"> Только слова целиком</label>' : ''}
+      <p role="status"></p>`
+    promptUser(heading, fields, 'Сохранить', key ? `[data-key="${key}"] .add` : '.more', () => {
+      const text = input.value.trim()
+      if (!key) title = text
+      else groups[key][index ?? groups[key].length] = {text,whole:check?.checked}
+    })
+    const input = find('input')
+    const check = find('input[type=checkbox]')
+    input.value = initial
+    if (check) check.checked = item?.whole ?? true
+    form.oninput = () => {
+      const value = input.value.trim()
+      const invalid = key === 'posts' && value && (!/^[1-9][0-9]{0,18}$/.test(value) || BigInt(value) > 9223372036854775807n)
+      const duplicate = groups[key]?.some(rule => rule !== item && rule.text.toLowerCase() === value.toLowerCase())
+      find('[role=status]').textContent = invalid ? 'Введите числовой ID поста.' : duplicate ? 'Такое правило уже есть.' : ''
+      find('.save').disabled = !value || invalid || duplicate || (!key && value === initial)
+    }
+    form.oninput()
+    input.focus()
+  }
+  function menu(show) {
+    find('.pop').hidden = !show
+    find('.more').setAttribute('aria-expanded',show)
+    if (show) find('.rename').focus()
+  }
+  article.onkeydown = event => {
+    if (event.key === 'Escape' && !find('.pop').hidden) {
+      menu(false)
+      find('.more').focus()
+    }
+  }
+  article.onfocusout = event => {
+    if (event.relatedTarget && !find('.bar').contains(event.relatedTarget)) menu(false)
+  }
+  article.onclick = event => {
+    const button = event.target.closest('button')
+    if (button?.matches('.more')) return menu(find('.pop').hidden)
+    menu(false)
+    if (!button || dialog.contains(button)) return
+    const key = button.closest('[data-key]')?.dataset.key
+    const row = button.closest('.row')
+    const index = row ? Number(row.dataset.index) : undefined
+    if (button.matches('.back')) location.assign('content-filters.html#B')
+    if (button.matches('.heading,.tabs button')) {
+      if (id === 'C') opened[key] = !opened[key]
+      else active = key
+      render()
+      find(`button[data-key="${key}"]`).focus({preventScroll:true})
+    }
+    if (button.matches('.add,.edit,.rename')) editor(key,index)
+    if (button.matches('.remove')) {
+      const text = groups[key][index].text
+      const question = key === 'posts' ? `Убрать пост ${text} из фильтра?` : `Удалить «${text}» из фильтра?`
+      promptUser(question, '', key === 'posts' ? 'Убрать' : 'Удалить', `[data-key="${key}"] .add`, () => groups[key].splice(index,1))
+    }
+    if (button.matches('.delete')) {
+      promptUser(`Удалить фильтр «${title}» и все его правила?`, '', 'Удалить', '.back', () => {
+        find('.results').innerHTML = '<p class="empty" role="status">Фильтр удалён</p>'
+        find('.more').hidden = true
+        title = 'Фильтры контента'
+      })
+    }
+  }
+  render()
+}
+function resetScenes() {
+  document.querySelectorAll('article').forEach(mount)
+}
+function resize() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+}
+document.querySelector('main').innerHTML = Object.keys(variants).map(id => `<article id="${id}"></article>`).join('')
+get('state').onchange = resetScenes
+get('controls').onchange = resize
+get('controls').onreset = () => requestAnimationFrame(() => {resize();resetScenes()})
+resize()
+resetScenes()
+</script>
+</body>
+</html>

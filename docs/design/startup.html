@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Проверка аккаунта · D08.68 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+#reset { padding: 8px 16px; border: 1px solid var(--line); font-weight: 500 }
+#reset:hover { background: var(--neutral) }
+footer { margin-top: 12px }
+.scene { height: 720px; overflow: auto; scrollbar-width: thin }
+.content { min-height: 100%; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; text-align: center }
+#B .content { align-items: start; text-align: left }
+.brand { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+  color: var(--accent); font-size: 1.75em; font-weight: 650; letter-spacing: -.04em }
+#A .brand { flex-direction: column; gap: 4px; margin-top: auto }
+#C .brand { display: none }
+.symbol { display: none; margin: auto 0 20px; padding: 14px; border-radius: 50%; background: var(--neutral) }
+#C :is([data-state=error], [data-state=retrying], [data-state=waiting]) .symbol { display: block }
+#C :is([data-state=success], [data-state=login]) h3 { margin-top: auto }
+:root:has(#theme [value=dark]:checked) .symbol img { filter: invert(1) }
+img { display: block }
+h3 { font-size: 1.5em; line-height: 1.25; letter-spacing: -.03em; font-weight: 600; margin: 0 0 8px }
+.scene p { font-size: .9375em }
+.actions { margin-top: 24px; margin-bottom: auto }
+.retry {
+  position: relative; max-width: 100%; margin: auto; padding: 12px 20px; gap: 8px;
+  font-size: .875em; font-weight: 600; color: var(--on-accent); background: var(--accent)
+}
+#B .retry { margin-left: 0 }
+.retry:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.retry:enabled img { filter: invert(1) }
+:root:has(#theme [value=dark]:checked) .retry img { filter: invert(1) }
+:root:has(#theme [value=dark]:checked) .retry:enabled img { filter: none }
+.retry:disabled { background: var(--neutral); color: var(--muted); cursor: default }
+.retry span { display: grid }
+.retry span::before, .retry b { grid-area: 1 / 1; font-weight: inherit }
+.retry span::before { content: "Проверяем…"; visibility: hidden }
+.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+@media (prefers-reduced-motion: no-preference) {
+  .retry:disabled img, [data-state=waiting] .symbol img { animation: spin 1.2s linear infinite }
+  @keyframes spin { to { transform: rotate(360deg) } }
+}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a><a href="sign-in.html#B">D08.65 · Вход в Mastodon</a></nav>
+<h1>Проверка аккаунта при запуске</h1>
+<p>D08.68 · <strong>Утверждён вариант B со всеми рекомендациями.</strong> Выберите результат проверки и нажмите «Повторить» в любом варианте. Сценарий «Повтор» позволяет рассмотреть кнопку во время проверки.</p>
+<form onsubmit="return false">
+  <label>Сценарий<select id="scenario">
+    <option value="waiting">Ожидание</option>
+    <option value="error" selected>Ошибка подключения</option>
+    <option value="retrying">Повтор</option>
+  </select></label>
+  <label>Результат повтора<select id="result">
+    <option value="error">Снова ошибка</option>
+    <option value="success">Успех</option>
+    <option value="login">Требуется вход</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <button id="reset" type="button">Начать заново</button>
+</form>
+<main></main>
+<footer>
+  <p>Локальная имитация. После ошибки подключения аккаунт сохраняется. Успех и переход ко входу обозначены сообщениями.</p>
+  <p>Иллюстрация и одна кнопка повтора в A и B опираются на пример DoorDash из <a href="https://www.lazyweb.com/">Lazyweb</a> (doordash_82988f5b7fa4d12977bd.png).</p>
+</footer>
+<template>
+  <article>
+    <h2><span></span></h2>
+    <p></p>
+    <div class="viewport">
+      <div class="scene">
+        <div class="content">
+          <div class="brand"><img src="illustrations/a2.png" width="96" height="96" alt="">Tackle</div>
+          <div class="symbol"><img src="icons/auth_retry.svg" width="36" height="36" alt=""></div>
+          <h3 tabindex="-1"></h3>
+          <p class="hint">Проверьте подключение или попробуйте позже.</p>
+          <div class="actions">
+            <button type="button" class="retry"><img src="icons/auth_retry.svg" width="20" height="20" alt=""><span><b>Повторить</b></span></button>
+          </div>
+          <div class="status" role="status"></div>
+        </div>
+      </div>
+    </div>
+  </article>
+</template>
+<script>
+const get = id => document.getElementById(id)
+const variants = [
+  ['A', 'По центру', '«Искра» над названием Tackle. Сообщение и кнопка на одной оси.'],
+  ['B', 'Как при входе', 'Сохраняем шапку формы входа. Сообщение и кнопка у левого края.'],
+  ['C', 'Без шапки', 'Небольшой значок повтора над сообщением в центре экрана.']
+]
+const titles = {
+  waiting: 'Проверяем аккаунт…',
+  error: 'Не удалось подключиться',
+  retrying: 'Не удалось подключиться',
+  success: 'Открываем главную ленту…',
+  login: 'Переходим ко входу в Mastodon…'
+}
+function createVariant([id, title, description]) {
+  const article = document.querySelector('template').content.firstElementChild.cloneNode(true)
+  article.id = id
+  article.querySelector('h2 span').textContent = id
+  article.querySelector('h2').append(title)
+  article.querySelector('p').textContent = description
+  document.querySelector('main').append(article)
+
+  const scene = article.querySelector('.scene')
+  const heading = scene.querySelector('h3')
+  const retry = scene.querySelector('.retry')
+  function render(state) {
+    scene.dataset.state = state
+    heading.textContent = titles[state]
+    const showRetry = state === 'error' || state === 'retrying'
+    scene.querySelector('.hint').hidden = !showRetry
+    scene.querySelector('.actions').hidden = !showRetry
+    retry.disabled = state === 'retrying'
+    retry.querySelector('b').textContent = retry.disabled ? 'Проверяем…' : 'Повторить'
+    scene.querySelector('.status').textContent = retry.disabled ? titles.waiting : titles[state]
+  }
+  retry.onclick = () => {
+    const result = get('result').value
+    render('retrying')
+    setTimeout(() => {
+      if (!scene.isConnected) return
+      render(result)
+      if (document.activeElement === document.body) {
+        if (result === 'error') retry.focus()
+        else heading.focus()
+      }
+    }, 1500)
+  }
+  render(get('scenario').value)
+}
+
+function resetScenes() {
+  document.querySelector('main').replaceChildren()
+  variants.forEach(createVariant)
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', get('width').value + 'px')
+  document.documentElement.style.setProperty('--scale', get('scale').value)
+}
+get('scenario').onchange = get('reset').onclick = resetScenes
+get('width').onchange = get('scale').onchange = resize
+resize()
+resetScenes()
+</script>
+</body>
+</html>

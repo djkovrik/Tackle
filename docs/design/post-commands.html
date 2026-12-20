@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Действия с постом · D08.71 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+button svg { width:20px; height:20px; flex:none }
+.scene { position:relative; height:680px; isolation:isolate }
+.post { padding:16px; border-bottom:1px solid var(--line) }
+.post p { color:inherit; margin-top:8px }
+.row { display:flex; align-items:center; gap:12px }
+.row small { color:var(--muted) }
+.avatar { width:40px; height:40px; flex:none; display:grid; place-items:center; background:var(--tint); color:var(--accent); border-radius:50% }
+.actions { display:flex; align-items:center; justify-content:space-between; padding-top:8px; color:var(--muted) }
+.actions button { color:var(--accent) }
+.shade { position:absolute; inset:0; display:flex; align-items:end; background:#11081655 }
+.panel { background:var(--surface); width:100%; max-height:95%; overflow:auto; overscroll-behavior:contain; padding:8px 0; border-radius:20px 20px 0 0; box-shadow:0 4px 20px #14081b22 }
+.mobile .menu::before { display:block; content:""; margin:2px auto 10px; background:var(--line); border-radius:2px; width:32px; height:4px }
+.menu button { width:100%; text-align:left; justify-content:start; padding:8px 16px; gap:16px; border-radius:0; font-size:.9375em }
+.menu button span { min-width:0 }
+.menu button svg:last-child { margin-left:auto }
+hr { height:1px; background:var(--line); border:0; margin:4px 16px }
+.desktop { align-items:start; justify-content:end; padding:0 16px 12px; background:transparent }
+.desktop .menu { max-width:280px; border-radius:8px; border:1px solid var(--line); max-height:100% }
+.desktop .menu button { min-height:48px; font-size:.875em }
+.danger { color:var(--error) }
+.confirm { align-items:center; padding:16px; justify-content:center }
+.confirm .panel { padding:20px; max-width:360px; border-radius:20px }
+.confirm h3 { margin:0 0 8px }
+.confirm .row { margin-top:16px; justify-content:end; flex-wrap:wrap }
+.confirm button { color:var(--accent); padding:8px 12px; border-radius:8px }
+.confirm .danger { color:var(--surface); background:var(--error) }
+output { display:block; min-height:3em; color:var(--muted) }
+footer { margin-top:20px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.71 · Пост</nav>
+<h1>Действия с постом</h1>
+<p>Утверждён <a href="#B">B «По группам»</a> со всеми рекомендациями. Удаление требует отдельного подтверждения.</p>
+<p>Найдите тех, кто продвинул пост. Переключитесь на свой пост, выберите «Удалить» и отмените удаление.</p>
+<form>
+<label>Пост<select id="owner"><option value="other">Чужой</option><option value="own">Свой</option></select></label>
+<label>Платформа<select id="platform"><option value="mobile">Android и iOS</option><option value="desktop">Desktop</option></select></label>
+<label>Цитирование<select id="quotes"><option value="automatic">Доступно</option><option value="manual">По запросу</option><option value="denied">Только список</option><option value="none">Нет поддержки</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+<button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>В каждом варианте свой пост на русском, чужой на английском с доступным переводом. Переходы и изменения имитируются локально. Escape возвращает на шаг назад. «Сбросить» восстанавливает удалённый пример. <a href="post-commands.png">Эскизы</a> · <a href="https://www.lazyweb.com/">Lazyweb</a> — Andante, Linear и Signal.</footer>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0">
+<symbol id="status_reply" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/>
+</symbol>
+<symbol id="status_reblog" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/>
+</symbol>
+<symbol id="status_favorite" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/>
+</symbol>
+<symbol id="status_share" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/>
+</symbol>
+<symbol id="status_more" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 4.8V5.2M12 11.8V12.2M12 18.8V19.2"/>
+</symbol>
+<symbol id="editor_language" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2 6H14M8 3V6M12 6Q11 14 3 17M5 9Q6.5 12.5 10 14M11 21L15 11Q16 8.5 17 11L21 21M12.5 17.5H19.5"/>
+</symbol>
+<symbol id="editor_edit" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.36,20.77Q3,21 3.23,19.64L3.77,16.36Q4,15 6.94,12.06L14.06,4.94Q17,2 18.13,3.13L20.87,5.87Q22,7 19.06,9.94L11.94,17.06Q9,20 7.64,20.23ZM13 6L18 11"/>
+</symbol>
+<symbol id="status_pinned" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 16V21M9 3H15C18 3 18 5.3 16.2 6.5Q15.5 7 15.5 8V9C15.5 11.5 19 11.7 19 14.5Q19 16 16 16H8Q5 16 5 14.5C5 11.7 8.5 11.5 8.5 9V8Q8.5 7 7.8 6.5C6 5.3 6 3 9 3Z"/>
+</symbol>
+<symbol id="status_bookmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 18V8Q5 3 10 3H14Q19 3 19 8V18C19 24 15 17 12 17S5 24 5 18Z"/>
+</symbol>
+<symbol id="status_bookmarked" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 18V8Q5 3 10 3H14Q19 3 19 8V18C19 24 15 17 12 17S5 24 5 18Z"/>
+</symbol>
+<symbol id="tab_notifications" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/>
+</symbol>
+<symbol id="status_muted" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 21L21 3M4.7 16.1C5.3 14.8 5 13 5 10A7 7 0 0 1 16.8 4.9M19 9C19 14 21 14 21 16S18 18.3 12 18.3Q9.8 18.3 8.3 18.2M10 21Q12 23 14 21"/>
+</symbol>
+<symbol id="editor_delete" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 6H21M8.5 6Q8.5 2.5 12 2.5T15.5 6M5 6L6 17Q6.4 21 10 21H14Q17.6 21 18 17L19 6M10 10V16M14 10V16"/>
+</symbol>
+<symbol id="editor_alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/>
+</symbol>
+<symbol id="editor_chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/>
+</symbol>
+<symbol id="editor_back" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/>
+</symbol>
+<symbol id="material_keyboard_arrow_right" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M9 6L13.2 10.2Q15 12 13.2 13.8L9 18"/>
+</symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+<symbol id="quote" viewBox="0 0 24 24"><path d="M4 6h6v6q0 5-5 6m-1-12v6h6M14 6h6v6q0 5-5 6m-1-12v6h6"/></symbol>
+</svg>
+<script>
+const get = id => document.getElementById(id)
+const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#${name}"/></svg>`
+const variants = [
+  ['A','Один список','Сначала перевод, цитирование и списки реакций. Действия идут подряд.'],
+  ['B','По группам','Частые действия вверху. Списки реакций и управление уведомлениями отделены линиями.'],
+  ['C','Активность','Списки цитат, добавлений в избранное и продвижений открываются на втором уровне.']
+]
+function mount([id,title,caption]) {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${caption}</p><div class="viewport"><div class="scene"></div></div><output></output>`
+  document.querySelector('main').append(article)
+  const scene = article.querySelector('.scene')
+  const output = article.querySelector('output')
+  const own = get('owner').value === 'own'
+  const desktop = get('platform').value === 'desktop'
+  const permission = get('quotes').value
+  const quote = ['automatic','manual'].includes(permission) ? ['quote'] : []
+  const stats = permission === 'none' ? ['stars','boosts'] : ['quotes','stars','boosts']
+  const primary = own ? ['edit','pin','bookmark'] : ['translate',...quote,'bookmark']
+  const middle = [...(own ? quote : []),...(id === 'C' ? ['activity'] : stats)]
+  const last = ['mute',own ? 'delete' : 'report']
+  const groups = id === 'A'
+    ? [[...(own ? [] : ['translate']),...quote,...stats,...(own ? ['edit','pin'] : []),'bookmark',...last]]
+    : [primary,middle,last]
+  const state = {translate:false,bookmark:false,mute:false,pin:false}
+  const russian = 'Сегодня на набережной открылась выставка уличной фотографии.'
+  scene.innerHTML = `<div class="post"><div class="row"><div class="avatar">${own?'М':'Л'}</div><div><strong>${own?'Мария':'Лука'}</strong><br><small>${own?'@maria':'@luca'} · 12 мин</small></div></div>
+    <p></p><div class="actions">${['status_reply','status_reblog','status_favorite','status_share'].map(icon).join('')}
+    <button aria-label="Действия с постом" aria-expanded="false">${icon(desktop?'status_more':'open')}</button></div></div>`
+  const post = scene.querySelector('.post')
+  const trigger = post.querySelector('button')
+  const update = () => post.querySelector('p').textContent = own || state.translate ? russian : 'A street photography exhibition opened on the waterfront today.'
+  update()
+  let page = ''
+  function close() {
+    scene.querySelector('.shade')?.remove()
+    post.inert = false
+    trigger.setAttribute('aria-expanded','false')
+    trigger.focus({preventScroll:true})
+    page = ''
+  }
+  function back() {
+    if (page === 'confirm') show('menu','delete')
+    else if (page === 'activity') show('menu','activity')
+    else close()
+  }
+  function show(next,focusKey) {
+    page = next
+    output.textContent = ''
+    const commands = {
+      translate:[state.translate?'Показать оригинал':'Перевести','editor_language'],
+      quote:[permission==='manual'?'Запросить цитирование':'Цитировать','quote'],
+      quotes:['Цитаты','quote'], stars:['Кто добавил в избранное','status_favorite'], boosts:['Кто продвинул','status_reblog'],
+      edit:['Редактировать','editor_edit'], pin:[state.pin?'Открепить':'Закрепить','status_pinned'],
+      bookmark:[state.bookmark?'Убрать закладку':'В закладки',state.bookmark?'status_bookmarked':'status_bookmark'],
+      mute:[state.mute?'Снова уведомлять':'Не уведомлять',state.mute?'tab_notifications':'status_muted'],
+      delete:['Удалить','editor_delete'], report:['Пожаловаться','editor_alert'],
+      activity:['Активность','editor_chart'], back:['Назад','editor_back']
+    }
+    function item(key) {
+      const [label,image] = commands[key]
+      return `<button data-key="${key}" class="${['delete','report'].includes(key)?'danger':''}">${desktop?'':icon(image)}<span>${label}</span>${key==='activity'?icon('material_keyboard_arrow_right'):''}</button>`
+    }
+    scene.querySelector('.shade')?.remove()
+    post.inert = true
+    trigger.setAttribute('aria-expanded','true')
+    const shade = document.createElement('div')
+    const confirm = page === 'confirm'
+    shade.className = 'shade ' + (confirm?'confirm':get('platform').value)
+    const rows = page === 'activity' ? [['back'],stats] : groups
+    shade.innerHTML = confirm
+      ? `<div class="panel" role="alertdialog" aria-labelledby="title-${id}" aria-describedby="info-${id}">
+        <h3 id="title-${id}">Удалить публикацию?</h3><p id="info-${id}">Пост исчезнет из вашего профиля. Отменить удаление нельзя.</p>
+        <div class="row"><button data-key="back">Отмена</button><button class="danger" data-key="remove">Удалить</button></div></div>`
+      : `<div class="panel menu" role="dialog" aria-label="${page==='activity'?'Активность':'Действия с постом'}">${rows.map(group=>group.map(item).join('')).join('<hr>')}</div>`
+    scene.append(shade)
+    if (desktop && !confirm) shade.style.paddingTop = (trigger.offsetTop + trigger.offsetHeight) + 'px'
+    const buttons = [...shade.querySelectorAll('button')]
+    if (focusKey) {
+      const target = buttons.find(button=>button.dataset.key===focusKey)
+      target.focus({preventScroll:true})
+      const panel = shade.firstElementChild
+      panel.scrollTop = target.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom + 8
+    }
+    shade.onclick = event => {
+      if (event.target === shade) return back()
+      const key = event.target.closest('button')?.dataset.key
+      if (!key) return
+      if (key === 'back') return back()
+      if (key === 'delete') return show('confirm','back')
+      if (key === 'activity') return show('activity',stats[0])
+      if (key === 'remove') {
+        close()
+        post.hidden = true
+        output.textContent = 'Пост удалён'
+        output.tabIndex = -1
+        output.focus({preventScroll:true})
+        return
+      }
+      if (key in state) state[key] = !state[key]
+      update()
+      close()
+      output.textContent = 'Выбрано «' + commands[key][0] + '»'
+    }
+    shade.onkeydown = event => {
+      const index = buttons.indexOf(document.activeElement)
+      if (event.key === 'Escape') { event.preventDefault(); back(); return }
+      const step = {ArrowDown:1,ArrowUp:-1,Tab:event.shiftKey?-1:1}[event.key]
+      if (!step) return
+      if (event.key==='Tab' && !confirm && (index + step < 0 || index + step >= buttons.length)) return
+      event.preventDefault()
+      buttons[(index+step+buttons.length)%buttons.length].focus()
+    }
+  }
+  trigger.onclick = () => show('menu',groups[0][0])
+  show('menu')
+}
+function render() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  document.querySelector('main').replaceChildren()
+  variants.forEach(mount)
+}
+document.querySelector('form').onchange = render
+document.querySelector('form').onreset = () => requestAnimationFrame(render)
+render()
+</script>
+</body>
+</html>

@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Разделы профиля · D08.37 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header strong { flex: 1; font-weight: inherit }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+.identity { margin-top: 8px }
+.follow { max-width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats button { display:flex; align-items:center; justify-content:center; min-height:48px; flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+.stats.vertical { flex-direction: column }
+.stats.vertical button { flex-direction: row-reverse; justify-content: space-between; padding-inline: 8px }
+.row { min-height: 48px }
+.row > :nth-child(2) { margin-left: auto }
+.quiet { color: var(--muted); font-size: .875em }
+.back { display: grid; place-items: center; width: 48px }
+.back svg { width: 24px; height: 24px }
+
+footer { margin-top: 12px }
+.entry { display:flex; align-items:center; min-height:48px; border-radius:12px; width:100%; justify-content:start; text-align:left; gap:10px; padding:8px 12px; font-size:.9375em }
+.entry { background:var(--neutral); color:var(--on-neutral); margin-bottom:14px }
+
+.entry svg { width:20px; height:20px }
+.entry svg:last-child { margin-left:auto }
+.follow svg { width:20px; height:20px }
+.follow.following span { border:0; padding-right:10px; display:flex; align-items:center; gap:4px; background:var(--neutral); color:var(--on-neutral) }
+.familiar { margin:0 -16px 12px; border-top:1px solid var(--line) }
+
+
+.face { display:grid; place-items:center; width:36px; height:36px; flex:none; background:var(--tint); color:var(--accent); border-radius:50%; font:600 16px Inter,sans-serif }
+.face.t1 { color:#1D5157; background:#CBE6E4 }
+.face.t2 { color:#574584; background:#E1DAFA }
+.face.t3 { color:#785136; background:#F5E1C5 }
+
+
+.faces { display:flex; flex:none; isolation:isolate }
+.faces .face { width:32px; height:32px; font-size:14px; box-shadow:0 0 0 2px var(--surface) }
+.faces .face + .face { margin-left:-9px }
+.summary { display:flex; align-items:center; padding:8px 16px; min-height:56px; gap:10px; font-size:.9375em; font-weight:600 }
+.summary .copy { min-width:0; flex:1 }
+.summary small { display:block; font-size:.87em; color:var(--muted); font-weight:400 }
+.summary svg,.entry svg { color:var(--muted); flex:none; width:20px; height:20px }
+
+
+[hidden] { display:none !important }
+.tags { display:flex; align-items:center; flex-wrap:wrap; column-gap:6px; margin-bottom:8px; color:var(--accent); font-size:.875em; font-weight:600 }
+.tags .chip { max-width:100%; padding:0; text-align:left }
+.tags span { min-width:0; padding:6px 4px }
+.tags { flex-wrap:nowrap }
+.tags .chip:not(.all) { flex:none; max-width:none; white-space:nowrap }
+.tags span { border-radius:12px; padding:6px 10px; background:var(--tint); min-width:48px; text-align:center }
+.more span { color:var(--on-neutral); background:var(--neutral) }
+.tags .all { width:100%; justify-content:start; gap:8px; color:var(--ink); white-space:normal }
+.all b { margin-left:auto; font-weight:500; color:var(--muted) }
+.all svg { width:20px; color:var(--muted) }
+.post { padding: 8px 16px }
+.post + .post { border-top: 1px solid var(--line) }
+.post header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.actions { display: flex; justify-content: space-between; column-gap: clamp(0px, 25% - 60px, 8px) }
+.count { white-space: nowrap }
+[data-mode=B].actions { column-gap: clamp(0px, 25% - 60px, 4px) }
+[data-mode=B] .action { flex-direction: column; justify-content: flex-start; gap: 2px; padding-block: 6px }
+[data-mode=B] .action:nth-child(-n+3) { flex: 1 1 auto }
+[data-mode=B] .count {
+  min-height: 1lh; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+.action {
+  display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+
+.chip { display:flex; align-items:center; justify-content:center; min-height:48px }
+.scene { height:864px; scrollbar-gutter:stable; overflow-y:auto; scrollbar-width:thin; position:relative }
+.post header { padding:0; font-size:1em }
+.post .avatar { width:40px; height:40px }
+.photo { aspect-ratio:1.8; margin-top:8px; border-radius:12px; overflow:hidden; display:grid; align-content:center }
+.photo::before { content:""; aspect-ratio:1; background:url("photo-samples.png") 1% 1% / 204% 204% }
+.links button, .person { width:100%; justify-content:start; text-align:left; color:var(--accent); min-height:56px; padding:8px 16px; gap:12px }
+.person { display:flex; align-items:center; color:inherit }
+.links svg { margin-left:auto; color:var(--muted) }
+.links, .tabs, .person { border-top:1px solid var(--line) }
+.tabs, .detail > header { position:sticky; top:0; background:var(--surface); border-bottom:1px solid var(--line); z-index:1 }
+.overview > header { position:sticky; top:0; min-height:56px; z-index:2; background:var(--surface) }
+.tabs { top:56px; display:flex; overflow-x:auto; font-size:.875em; font-weight:600; color:var(--muted); scrollbar-width:thin }
+.tabs > * { flex:1 0 auto; padding:0 10px; white-space:nowrap; border-radius:0 }
+.tabs [aria-pressed=true], .picker { color:var(--accent); box-shadow:inset 0 -3px var(--accent) }
+.picker { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; min-height:48px }
+.picker select { position:absolute; inset:0; height:100%; width:100%; opacity:0; margin:0; cursor:pointer; font:inherit }
+.picker:focus-within { outline:2px solid var(--accent); outline-offset:-2px }
+.tabs.compact .picker { flex:0 1 auto; white-space:normal; padding:8px 16px; box-shadow:none; font-size:1.14em }
+.picker svg { flex:none }
+.message { text-align:center; padding:32px 16px; color:var(--muted) }
+.retry { margin:8px auto 0; padding:0 16px; color:var(--accent); font-weight:600 }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.37 · Публичный профиль</nav>
+<h1>Разделы профиля</h1>
+<p><strong>Утверждён адаптивный вариант B → C со всеми рекомендациями.</strong> Найдите закреплённый пост Анны, затем откройте её посты вместе с ответами. Нажмите на счётчик «Посты», чтобы вернуться к постам без ответов.</p>
+<form>
+  <label>Лента<select id="sample"><option value="normal">Есть посты</option><option value="empty">Пусто</option><option value="error">Ошибка</option></select></label>
+  <label>Личная заметка<select id="note"><option value="empty">Нет</option><option value="saved">Есть</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>В каждом профиле можно прокручивать ленту и открывать списки подписок и подписчиков. Данные вымышлены. Теги, знакомые, заметка и действия под постом показаны для контекста.</footer>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></symbol>
+</svg>
+<script>
+const variants = [
+  ['A','Отдельные экраны','Выберите одну из четырёх строк. Стрелка вернёт к списку разделов.'],
+  ['B','Вкладки или меню','Нажмите «Посты», чтобы включить ответы. На узком экране появится меню C.'],
+  ['C','Меню разделов','Нажмите на заголовок ленты, чтобы выбрать один из четырёх разделов.']
+]
+const byId = id => document.getElementById(id)
+const main = document.querySelector('main')
+const icon = path => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+const lock = icon('M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM8 10V7a4 4 0 1 1 8 0v3m-4 4v3')
+function control() {
+  return '<div class="follow following"><span>Вы подписаны'+icon('m6 9 6 6 6-6')+'</span></div>'
+}
+const chevron = icon('m9 6 6 6-6 6')
+const tags = ['Вело','Фото','Маршруты','Плёнка','Выходные','Город']
+function familiar() {
+  return '<section class="familiar"><div class="summary"><span class="faces" aria-hidden="true">'+
+    '<span class="face t0">М</span><span class="face t1">А</span><span class="face t2">А</span></span>'+
+    '<span class="copy"><small>Из ваших подписок</small>Мира, Алекс и ещё 3</span>'+chevron+'</div></section>'
+}
+
+function tagSection() {
+  return '<section class="tags" aria-label="Теги в профиле">'+
+    tags.map(tag => '<div class="chip" data-tag><span>#'+tag+'</span></div>').join('')+
+    '<div class="chip more"><span></span></div><div class="chip all">Теги в профиле<b>'+tags.length+'</b>'+chevron+'</div></section>'
+}
+function symbol(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function action(kind, name, count = '') {
+  return `<span class="action" role="img" aria-label="${name}${count ? ' · ' + count : ''}">
+    ${symbol(kind)}<span class="count">${count}</span></span>`
+}
+
+function postRow(post) {
+  return `<section class="post">
+    <header>
+      <span class="avatar bike" aria-hidden="true"></span>
+      <div>${post.name}<small>${post.handle} <time>· ${post.ago}</time></small></div>
+    </header>
+    <div class="text">${post.text}</div>
+    <div class="actions">
+      ${action('reply', 'Ответы', post.reply)}
+      ${action('boost', 'Продвижение', post.boost)}
+      ${action('star', 'Избранное', post.star)}
+      ${action('share', 'Поделиться')}
+      ${action('actions', 'Меню поста')}
+    </div>
+  </section>`
+}
+const labels = {
+  posts:'Посты', replies:'Посты и ответы', media:'Медиа', pinned:'Закреплённые',
+  following:'Подписки', followers:'Подписчики'
+}
+const feeds = ['posts','replies','media','pinned']
+function render() {
+  document.documentElement.style.setProperty('--width',byId('width').value+'px')
+  document.documentElement.style.setProperty('--scale',byId('scale').value)
+  main.innerHTML = variants.map(([id,title,description]) => `
+    <article id="${id}">
+      <h2><span>${id}</span>${title}</h2><p>${description}</p>
+      <div class="viewport scene">
+        <div class="overview">
+        <header>
+          <span class="back" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg></span>
+          <strong>Профиль</strong>
+          ${'<span class="back" aria-hidden="true">'+icon('M5 12h.1M12 12h.1M19 12h.1')+'</span>'}
+        </header>
+        <div class="cover"></div>
+        <div class="profile">
+          <div class="row"><span class="avatar bike" aria-hidden="true"></span>${control()}</div>
+          <div class="identity">
+            <div class="name">Анна Ветрова</div>
+            <div class="address">@anna@velo.example</div>
+          </div>
+          <p class="bio">Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.</p>
+          ${tagSection()}
+          <div class="stats">
+            <button data-section="posts"><b>1,3 К</b><span>Посты</span></button>
+            <button data-section="following"><b>218</b><span>Подписки</span></button>
+            <button data-section="followers"><b class="followers">947</b><span>Подписчики</span></button>
+          </div>
+          ${familiar()}
+          ${byId('note').value==='empty' ? '' : '<div class="entry">'+lock+'Личная заметка'+chevron+'</div>'}
+        </div>
+        ${id==='A' ? '<div class="links">'+feeds.map(key =>
+          '<button data-section="'+key+'">'+labels[key]+(key==='posts'?' · 1,3 К':'')+chevron+'</button>'
+        ).join('')+'</div>' : '<nav class="tabs" aria-label="Разделы профиля"></nav><div class="feed" aria-live="polite"></div>'}
+        </div>
+        <div class="detail" hidden></div>
+      </div>
+    </article>`).join('')
+  main.querySelectorAll('article').forEach(connect)
+  measure()
+}
+function fitTags(row) {
+  const buttons = [...row.querySelectorAll('[data-tag]')]
+  const more = row.querySelector('.more')
+  const all = row.querySelector('.all')
+  all.hidden = more.hidden = true
+  buttons.forEach(button => button.hidden = false)
+  const fits = button => button.getBoundingClientRect().right <= row.getBoundingClientRect().right
+  if (fits(buttons.at(-1))) return
+  more.hidden = false
+  for (let i = buttons.length - 1; i > 0; i--) {
+    buttons[i].hidden = true
+    const count = buttons.length - i
+    more.firstElementChild.textContent = '+'+count
+    more.setAttribute('aria-label','Теги в профиле, ещё '+count)
+    if (fits(more)) return
+  }
+  buttons[0].hidden = more.hidden = true
+  all.hidden = false
+}
+
+function measure() {
+  main.querySelectorAll('.overview:not([hidden]) .tags').forEach(fitTags)
+  for (const stats of main.querySelectorAll('.overview:not([hidden]) .stats')) {
+    stats.classList.remove('vertical')
+    const wrapped = [...stats.querySelectorAll('span,b')].some(el => el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1)
+    stats.classList.toggle('vertical',wrapped)
+  }
+
+  for (const tabs of main.querySelectorAll('.overview:not([hidden]) .tabs')) {
+    const bar = tabs.closest('.overview').querySelector('header').offsetHeight
+    tabs.style.top = bar+'px'
+    tabs.nextElementSibling.style.minHeight = (tabs.closest('.scene').clientHeight - tabs.offsetHeight - bar)+'px'
+  }
+  for (const row of main.querySelectorAll('.actions')) {
+    row.dataset.mode = 'A'
+    if (row.scrollWidth > row.clientWidth) row.dataset.mode = 'B'
+  }
+}
+function timeline(section, mode) {
+  const empty = {
+    posts:'Пока нет постов без ответов', replies:'Пока нет постов и ответов',
+    media:'Пока нет постов с медиа', pinned:'Нет закреплённых постов'
+  }
+  if (mode==='empty') return '<div role="status" class="message">'+empty[section]+'</div>'
+  if (mode==='error') return '<div role="alert" class="message">Не удалось загрузить раздел «'+labels[section]+'».<button class="retry">Повторить</button></div>'
+  const entries = [
+    ['15 мин','@mira Да, мы стартуем от старого моста в девять. Присоединяйся!', 'reply'],
+    ['1 ч','На выходных едем вокруг озера. Кто знает, на северном берегу уже открыли велодорожку?'],
+    ['3 ч','Утро у воды. Выехала до рассвета, успела застать туман.', 'media'],
+    ['5 ч','Попробовала новый путь домой через парк. На пару километров длиннее, зато почти без машин!'],
+    ['вчера','Доехала до маяка. Обратно ветер дул в спину, и это лучший подарок после подъёма.'],
+    ['2 дн.','Собрала в одном месте все маршруты выходного дня. Начните с малого круга вдоль озера.', 'pinned'],
+    ['3 дн.','На плёнке осталось два кадра. Берегу их для поездки за город.']
+  ]
+  return entries.filter(([, , type]) => section==='replies' ||
+    (section==='posts' ? type!=='reply' : section===type)
+  ).map(([ago,body,type],i) => postRow({
+    name:'Анна Ветрова', handle:'@anna@velo.example', ago,
+    text:(type==='reply'?'<small>В ответ Мире</small>':type==='pinned'?'<small>Закреплено</small>':'')+
+      body+(type==='media'?'<div class="photo" role="img" aria-label="Берег озера"></div>':''),
+    reply:i+2, boost:1, star:12+i
+  })).join('')
+}
+function people(key) {
+  const names = key==='following' ? ['Мира','Алекс','Антон'] : ['Тимур','Мира','Саша']
+  return names.map((name,i) => '<div class="person"><span class="face t'+i+'">'+name[0]+'</span>'+name+'</div>').join('')
+}
+function picker(options, current) {
+  return '<label class="picker">'+labels[current]+icon('m6 9 6 6 6-6')+
+    '<select aria-label="Выбрать раздел">'+options.map(key =>
+      '<option value="'+key+'"'+(key===current?' selected':'')+'>'+labels[key]+'</option>'
+    ).join('')+'</select></label>'
+}
+function connect(panel) {
+  const scene = panel.querySelector('.scene')
+  const overview = scene.querySelector('.overview')
+  const detail = scene.querySelector('.detail')
+  const tabs = scene.querySelector('.tabs')
+  const feed = scene.querySelector('.feed')
+  const recovered = new Set()
+  const content = key => timeline(key,recovered.has(key)?'normal':byId('sample').value)
+  const positions = new Map()
+  const start = () => feed.offsetTop - tabs.offsetHeight - overview.querySelector('header').offsetHeight
+  let first = 'posts'
+  function selectFeed(key, jump=false) {
+    if (jump && feed.dataset.key) positions.set(feed.dataset.key, Math.max(0,scene.scrollTop-start()))
+    if (key==='posts' || key==='replies') first = key
+    const button = (value, label=labels[value]) => '<button data-section="'+value+'" aria-pressed="'+(value===key)+'">'+label+'</button>'
+    tabs.classList.remove('compact')
+    tabs.innerHTML = picker(feeds.slice(0,2),'replies')+button('media')+button('pinned')
+    const compact = panel.id==='C' || tabs.scrollWidth > tabs.clientWidth
+    tabs.classList.toggle('compact',compact)
+    tabs.innerHTML = compact ? picker(feeds,key) :
+      (key===first ? picker(feeds.slice(0,2),key) : button('posts',labels[first]))+button('media')+button('pinned')
+    feed.dataset.key = key
+    feed.innerHTML = content(key)
+    measure()
+    const selected = tabs.querySelector('select, [aria-pressed=true]')
+    if (jump) {
+      scene.scrollTop = 0
+      scene.scrollTop = start()+(positions.get(key)||0)
+      selected.focus({preventScroll:true})
+    }
+    const item = selected.closest('.picker') || selected
+    tabs.scrollLeft = item.offsetLeft - (tabs.clientWidth-item.offsetWidth)/2
+  }
+  if (tabs) {
+    selectFeed('posts')
+    panel.resizeTabs = () => {
+      if (overview.hidden) return
+      const previous = scene.scrollTop, offset = previous-start()
+      selectFeed(feed.dataset.key)
+      scene.scrollTop = offset >= 0 ? start()+offset : previous
+    }
+  }
+  function open(key, origin) {
+    const position = scene.scrollTop
+    overview.hidden = true
+    detail.hidden = false
+    detail.innerHTML = '<header><button class="return" aria-label="Назад">'+symbol('back')+
+      '</button><strong>'+labels[key]+'<small>Анна Ветрова</small></strong></header>'+
+      '<div class="feed" data-key="'+key+'">'+(feeds.includes(key)?content(key):people(key))+'</div>'
+    scene.scrollTop = 0
+    measure()
+    const back = detail.querySelector('.return')
+    back.focus({preventScroll:true})
+    back.onclick = () => {
+      detail.hidden = true
+      detail.replaceChildren()
+      overview.hidden = false
+      panel.resizeTabs?.()
+      measure()
+      scene.scrollTop = position
+      origin.focus({preventScroll:true})
+    }
+  }
+  scene.onchange = event => selectFeed(event.target.value,true)
+  scene.onclick = event => {
+    const target = event.target.closest('button')
+    if (!target) return
+    const key = target.dataset.section
+    if (key) {
+      if (tabs && feeds.includes(key)) selectFeed(target.closest('.tabs') && key==='posts' ? first : key,true)
+      else open(key,target)
+    }
+    if (target.matches('.retry')) {
+      const stream = target.closest('.feed')
+      recovered.add(stream.dataset.key)
+      stream.innerHTML = content(stream.dataset.key)
+      measure()
+      stream.tabIndex = -1
+      stream.focus({preventScroll:true})
+    }
+  }
+  scene.onkeydown = event => {
+    if (event.key==='Escape') detail.querySelector('.return')?.click()
+  }
+}
+document.querySelector('form').onchange = event => {
+  if (['width','scale'].includes(event.target.id)) {
+    document.documentElement.style.setProperty('--width',byId('width').value+'px')
+    document.documentElement.style.setProperty('--scale',byId('scale').value)
+    resizePanels()
+  } else if (event.target.id!=='theme') render()
+}
+function resizePanels() {
+  for (const panel of main.children) panel.resizeTabs?.()
+  measure()
+}
+window.addEventListener('resize',resizePanels)
+render()
+document.fonts.ready.then(resizePanels)
+</script>
+</body>
+</html>

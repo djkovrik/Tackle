@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Добавление аккаунта · D08.23 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+h3 { flex: 1 1 min-content; max-width: none; overflow-wrap: normal }
+.bar { column-gap: 0 }
+.bar button { flex: none }
+.bar .manage { margin-left: auto }
+.results { overflow-y: auto; scrollbar-width: thin; flex: 1 }
+.action { font-size: .875em; font-weight: 600; color: var(--accent); gap: 8px; padding: 8px 12px }
+.danger { color: var(--error) }
+.actions, .member { display: flex; align-items: center; padding-right: 4px }
+.actions { flex-wrap: wrap; padding-inline: 4px }
+.actions .delete { margin-left: auto }
+.member { position: relative }
+.member + .member::before { content: ""; position: absolute; inset: 0 0 auto 64px; height: 1px; background: var(--line) }
+.account { flex: 1; min-width: 0; min-height: 56px; padding: 8px 16px; display: flex; gap: 12px; align-items: center; text-align: left; justify-content: start }
+.member .account { padding-right: 8px }
+.avatar { display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--neutral); color: var(--accent); width: 36px; height: 36px; font: 600 15px Inter, sans-serif }
+.identity { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere }
+.name { font-size: .9375em; line-height: calc(20 / 15); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.address, .status, .hint, h4 { color: var(--muted); font-size: .8125em; line-height: calc(18 / 13) }
+.status { font-weight: 600; margin-top: 3px }
+.hint, .description, h4 { padding: 6px 16px; margin: 0 }
+.description { color: var(--ink); padding-bottom: 14px }
+h4 { padding-top: 12px; font-weight: 600 }
+.members { border-top: 1px solid var(--line) }
+.scene { position: relative }
+.overlay { position: absolute; inset: 0; background: #150b1c66; display: grid; align-items: end }
+.panel { background: var(--surface); border-radius: 20px 20px 0 0; padding: 16px; overflow: auto; max-height: 100%; min-width: 0 }
+:root:has(#height [value=compact]:checked) .scene { height: 388px }
+.overlay { grid-template: minmax(0,1fr) / minmax(0,1fr); background: #150b1c80 }
+.panel { padding: 4px 0 16px; scrollbar-width: thin }
+.picker { padding: 0 16px 12px }
+.picker header, .search { display: flex; align-items: center; gap: 4px }
+.picker header { justify-content: space-between; margin-right: -12px; padding-block: 4px }
+#C .picker header { margin-left: -12px; margin-right: 0; justify-content: start }
+#C .picker header strong { font-size: 1.25em }
+#B .panel::before { content: ""; display: block; width: 32px; height: 4px; background: var(--line); margin: 8px auto 2px; border-radius: 4px }
+.search { border-radius: 12px; background: var(--neutral); margin-bottom: 8px }
+.search:focus-within { box-shadow: 0 0 0 2px var(--accent) }
+.search input { flex: 1; min-width: 0; font: inherit; background: transparent; color: inherit; padding: 0 0 0 12px; border: none; outline: none }
+.search button { color: var(--accent) }
+.result .account { padding-inline: 0 }
+.picker p, .notice { font-size: .875em; margin: 4px 0 10px }
+.notice { background: var(--tint); padding: 12px; margin-inline: 16px; border-radius: 12px; color: var(--ink) }
+.primary { width: 100%; padding: 4px 0 }
+.primary span { width: 100%; padding: 10px; min-height: 40px; border-radius: 12px; color: var(--on-accent); background: var(--accent); font-weight: 600; font-size: .875em }
+button:disabled { cursor: default; opacity: .55 }
+button:disabled:hover { background: transparent }
+.actions span.action, .bar span.action { display: flex; align-items: center; min-height: 48px }
+.member > svg, .bar > svg { margin: 12px; flex: none; width: 24px; height: 24px }
+</style>
+</head>
+<body>
+<nav><a href="collection-detail.html#C">← Управление коллекцией</a> D08.23 · Tackle</nav>
+<h1>Добавление аккаунта</h1>
+<p>После «Управлять» → «Добавить аккаунт». Для сравнения уже показан результат. Измените адрес и нажмите лупу или Enter.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Высота<select id="height"><option value="full">Обычная</option><option value="compact">С клавиатурой</option></select></label>
+  <label>Сценарий<select id="state">
+    <option value="manual">Нужно согласие</option>
+    <option value="auto">Сразу добавить</option>
+    <option value="denied">Добавление запрещено</option>
+    <option value="duplicate">Уже в коллекции</option>
+    <option value="full">Заняты все места</option>
+    <option value="long">Длинный адрес</option>
+    <option value="lookup">Ошибка поиска</option>
+    <option value="save">Ошибка отправки</option>
+    <option value="paused">Ввод приостановлен</option>
+  </select></label>
+</form>
+<main></main>
+<footer>Локальный пример без сети. Поиск знает адрес Миры и адреса из списка. Смена сценария сбрасывает примеры.
+Короткий экран имитирует открытую клавиатуру. Действия вне добавления показаны для контекста.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const plus = icon('M12 4v16M4 12h16')
+const people = [
+  ['Саша Орлова','@sasha@town.social'],
+  ['Никита Мельник','@nik@velo.city'],
+  ['Городской маршрут','@route@town.social'],
+  ['Яна Зорина','@yana@velo.city'],
+  ['Мастерская «Спица»','@spoke@bikes.social'],
+  ['Олег Самойлов','@oleg@velo.city'],
+  ['Велосреда','@wednesday@town.social'],
+  ['Даша Михеева','@dasha@velo.city'],
+  ['Лена Карева','@lena@town.social']
+]
+const variants = [
+  ['A','В списке','Поле раскрывается над участниками на месте кнопки «Добавить аккаунт».'],
+  ['B','Утверждён B','На Android и iOS — нижняя шторка, на Desktop — компактный диалог. После успешного поиска скрываем клавиатуру.'],
+  ['C','Отдельный экран','Над полем видно, в какую коллекцию попадёт аккаунт.']
+]
+const arrow = icon('M20 12H4m8-8-8 8 8 8')
+const cross = icon('M6 6l12 12M18 6L6 18')
+const search = icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6')
+const account = ([name,address,status]) => `<div class="account">
+  <span class="avatar" aria-hidden="true">${name[0]}</span>
+  <span class="identity"><span class="name">${name}</span><span class="address">${address}</span>
+    ${status ? `<span class="status">${status}</span>` : ''}
+  </span></div>`
+
+function example([id,title,caption]) {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${caption}</p>
+    <div class="viewport"><div class="scene"></div></div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const scene = find('.scene')
+  let mode, mira, members, address, candidate, problem, paused, busy, timer, opened, notice
+
+  function reset() {
+    clearTimeout(timer)
+    mode = get('state').value
+    mira = ['Мира Соколова',mode === 'long' ? '@mira.sokolova@photographers.community.social' : '@mira@photo.social']
+    members = people.slice(1,5)
+    if (mode === 'full') {
+      members = people.slice(1)
+      while (members.length < 24) {
+        const n = members.length + 1
+        members.push(['Велоклуб № ' + n,'@club' + n + '@velo.city'])
+      }
+      members.unshift(['Ольга Веснина','@olga@velo.city','Ожидает согласия'])
+    }
+    if (mode === 'duplicate') members.unshift(mira)
+    opened = true
+    address = mira[1]
+    paused = mode === 'paused'
+    problem = ['lookup','save'].includes(mode) ? mode : ''
+    candidate = paused || problem === 'lookup' ? null : mira
+    busy = notice = ''
+    render()
+  }
+
+  function management(inline) {
+    return `<header class="bar">${arrow}<h3>Велогород</h3><span class="action manage">Готово</span></header>
+      <div class="results">
+        <h4>Владелец</h4>${account(people[0])}
+        <p class="description">Кто делает город удобнее для велосипедистов</p>
+        ${inline ? picker() : `<div class="actions"><button class="action add">${plus}Добавить аккаунт</button></div>`}
+        <div class="actions"><span class="action">Изменить</span><span class="action danger delete">Удалить</span></div>
+        ${notice ? `<p class="notice" role="status">${notice}</p>` : ''}
+        <section class="members"><h4>Участники · ${members.length} из 25</h4>
+          ${members.map(person => `<div class="member">${account(person)}<svg class="danger" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></div>`).join('')}
+        </section>
+      </div>`
+  }
+
+  function picker() {
+    const close = `<button class="close" aria-label="${id === 'C' ? 'Назад' : 'Закрыть'}">${id === 'C' ? arrow : cross}</button>`
+    return `<section class="picker">
+      <header>${id === 'C' ? close : ''}<strong>Добавить аккаунт</strong>${id !== 'C' ? close : ''}</header>
+      ${id === 'C' ? '<p>Коллекция «Велогород»</p>' : ''}
+      <div class="search">
+        <input aria-label="Адрес аккаунта" placeholder="@имя@сервер" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+        <button class="lookup" aria-label="Найти аккаунт">${search}</button>
+      </div>
+      <div class="result" aria-live="polite"></div>
+    </section>`
+  }
+
+  function render() {
+    if (opened && id === 'C') scene.innerHTML = `<div class="results">${picker()}</div>`
+    else if (opened && id === 'B') scene.innerHTML = `<div class="results" inert>${management(false)}</div>
+      <div class="overlay"><div class="panel" role="dialog" aria-label="Добавить аккаунт">${picker()}</div></div>`
+    else scene.innerHTML = management(opened)
+    if (!opened) return
+    const input = find('input')
+    input.value = address
+    input.oninput = () => {
+      address = input.value
+      candidate = null
+      problem = ''
+      update()
+    }
+    update()
+  }
+
+  function refusal() {
+    if (members.some(person => person[1] === candidate[1])) return 'Этот аккаунт уже в коллекции.'
+    if (mode === 'denied') return 'Владелец аккаунта запретил добавлять его в коллекции.'
+    if (members.length >= 25) return 'Заняты все 25 мест. Запросы, которые ждут согласия, тоже занимают место.'
+    return ''
+  }
+
+  const primary = (name,label) => `<button class="primary ${name}"><span>${label}</span></button>`
+  const valid = () => !!address.trim().replace(/^@/,'').trim()
+
+  function update() {
+    find('input').disabled = !!busy || paused
+    find('.lookup').disabled = !!busy || paused || !valid()
+    find('.close').disabled = !!busy
+    let html = candidate ? account(candidate) : ''
+    if (busy) html += `<p>${busy}</p>`
+    else if (paused) html += '<p>Коллекции временно недоступны. Адрес сохранён.</p>' + primary('check','Проверить доступность')
+    else if (problem === 'lookup') html += '<p class="danger">Не удалось найти аккаунт. Проверьте адрес или повторите поиск.</p>' + primary('retry','Повторить поиск')
+    else if (!candidate) html += '<p>Введите точный адрес в формате @имя@сервер.</p>'
+    else if (refusal()) html += `<p>${refusal()}</p>`
+    else {
+      if (mode !== 'auto') html += '<p>Мира появится в коллекции, только если одобрит запрос.</p>'
+      if (problem === 'save') html += '<p class="danger">Не удалось отправить запрос.</p>'
+      html += primary('submit',problem === 'save' ? 'Повторить отправку' : mode === 'auto' ? 'Добавить' : 'Отправить запрос')
+    }
+    find('.result').innerHTML = html
+  }
+
+  function wait(message,complete) {
+    busy = message
+    update()
+    timer = setTimeout(() => {
+      busy = ''
+      complete()
+    },650)
+  }
+
+  function lookup() {
+    if (busy || paused || !valid()) return
+    candidate = null
+    wait('Ищем аккаунт…',() => {
+      const handle = '@' + address.trim().replace(/^@/,'').toLowerCase()
+      candidate = [mira,...members].find(person => person[1] === handle)
+      problem = candidate ? '' : 'lookup'
+      update()
+      ;(find('.primary') || find('input')).focus({preventScroll:true})
+      find('.result').scrollIntoView({block:'nearest'})
+    })
+  }
+
+  function close() {
+    opened = false
+    candidate = null
+    address = problem = ''
+    render()
+    find('.add').focus({preventScroll:true})
+    if (notice) find('.member').scrollIntoView({block:'nearest'})
+  }
+
+  scene.onclick = event => {
+    if (busy) return
+    const button = event.target.closest('button')
+    if (event.target.matches('.overlay')) return close()
+    if (!button) return
+    if (button.matches('.close')) return close()
+    if (button.matches('.add')) {
+      notice = ''
+      opened = true
+      render()
+      find(paused ? '.check' : 'input').focus()
+    }
+    if (button.matches('.lookup,.retry')) lookup()
+    if (button.matches('.check')) wait('Проверяем доступность…',() => {
+      paused = false
+      update()
+      find('input').focus()
+    })
+    if (button.matches('.submit') && candidate && !paused && !refusal()) {
+      const automatic = mode === 'auto'
+      wait(automatic ? 'Добавляем аккаунт…' : 'Отправляем запрос…',() => {
+        members.unshift([...candidate,automatic ? 'В коллекции' : 'Ожидает согласия'])
+        notice = automatic ? 'Аккаунт добавлен' : 'Запрос отправлен'
+        close()
+      })
+    }
+  }
+  scene.onkeydown = event => {
+    if (event.isComposing || busy || !opened) return
+    if (event.key === 'Escape') close()
+    if (event.key === 'Enter' && event.target.matches('input')) lookup()
+  }
+  return reset
+}
+
+const examples = variants.map(example)
+function resize() {
+  document.documentElement.style.setProperty('--width',get('width').value + 'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+}
+get('width').onchange = get('scale').onchange = resize
+get('state').onchange = () => examples.forEach(reset => reset())
+resize()
+get('state').onchange()
+</script>
+</body>
+</html>

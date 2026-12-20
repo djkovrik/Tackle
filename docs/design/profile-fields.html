@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Поля профиля · D08.42 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:enabled:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+button:disabled { opacity: .48; cursor: default }
+.scene { display: flex; flex-direction: column; height: 640px; container-type: inline-size }
+header { display: flex; flex-wrap: wrap; align-items: center; padding: 4px 10px 4px 4px; border-bottom: 1px solid var(--line) }
+header strong { font-size: 1.2em; font-weight: 600 }
+.save { margin-left: auto; font-size: .875em; color: var(--accent); font-weight: 600 }
+.content { overflow: auto; padding: 0 16px 20px; scrollbar-width: thin }
+
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; padding-top: 16px }
+h3 { font-size: 1em; font-weight: 600; margin: 0 }
+.count, .limit, .empty, .notice { font-size: .875em; color: var(--muted) }
+.pair { display: flex; gap: 4px; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 0 }
+.pair:has(input) { padding: 12px 0 }
+.inputs { flex: 1; display: grid; gap: 8px; min-width: 0 }
+@container (min-width: 22em) { #C .inputs { grid-template-columns: 2fr 3fr } }
+.inputs label { min-width: 0; font-size: .875em; color: var(--on-neutral) }
+input { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 10px; font: 400 1.143em/1.4 Inter, sans-serif; background: var(--neutral); border: none; border-radius: 10px; color: var(--ink) }
+.remove { color: var(--muted) }
+.remove:enabled:hover { color: var(--error) }
+.edit { flex: 1; gap: 8px; padding: 4px 0; text-align: left; justify-content: space-between }
+.edit, .edit > span { min-width: 0; overflow-wrap: anywhere }
+.edit small { display: block; font-size: .875em; color: var(--muted) }
+.collapse { justify-self: end; color: var(--accent); font-size: .875em; font-weight: 600 }
+.edit svg, .remove svg { width: 20px; height: 20px }
+.add, .undo { font-size: .875em; font-weight: 600; color: var(--accent) }
+.add { border: 1px solid var(--line); width: 100%; margin-top: 16px; gap: 8px }
+.limit, .empty { margin-top: 12px }
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; background: var(--neutral); padding: 6px 16px }
+.undo { font-size: 1em }
+.reopen { margin: auto; color: var(--accent) }
+[hidden] { display: none }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.42 · Мой профиль</nav>
+<h1>Поля профиля</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> При открытии редактора все заполненные поля свёрнуты. В сравнении для примера раскрыта первая пара. Редактор прокручен до полей под описанием профиля. Попробуйте изменить город или добавить поле. У каждого варианта свой черновик.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Сценарий<select id="scenario">
+    <option value="default">Три поля</option>
+    <option value="long">Длинная ссылка</option>
+    <option value="empty">Нет полей</option>
+    <option value="limit">Достигнут лимит</option>
+    <option value="over">Больше лимита</option>
+  </select></label>
+</form>
+<main>
+  <article id="A"><h2><span>A</span>Друг под другом</h2><p>У каждой пары две широкие строки для ввода. Все поля открыты сразу.</p></article>
+  <article id="B"><h2><span>B</span>По одному</h2><p>Нажмите на строку, чтобы изменить её. Остальные поля остаются свёрнутыми.</p></article>
+  <article id="C"><h2><span>C</span>В один ряд</h2><p>Если места мало, значение переносится под название.</p></article>
+</main>
+<footer>Сохранение действует только в макете. Смена сценария сбрасывает все три черновика.
+  <br><a href="profile-editor.html#B">D08.40 · Редактор профиля</a>
+</footer>
+<template>
+  <div class="viewport scene">
+    <header>
+      <button class="close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
+      <strong>Профиль</strong><button class="save" disabled>Сохранить</button>
+    </header>
+    <div class="content">
+      <div class="title"><h3>Поля профиля</h3><span class="count"></span></div>
+      <p class="empty">Добавьте ссылку на сайт, город или другую информацию о себе.</p>
+      <div class="pairs"></div>
+      <button class="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Добавить поле</button>
+      <p class="limit"></p>
+    </div>
+    <div class="notice" hidden><span role="status"></span><button class="undo">Отменить</button></div>
+    <button class="reopen" hidden>Изменить профиль</button>
+  </div>
+</template>
+<template id="row">
+  <div class="pair">
+    <button class="remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
+  </div>
+</template>
+<template id="inputs">
+  <div class="inputs">
+    <label>Название<input name="label"></label>
+    <label>Значение<input name="value"></label>
+  </div>
+</template>
+<template id="summary">
+  <button class="edit"><span><small></small><span></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg></button>
+</template>
+<script>
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').onchange = resize
+resize()
+
+for (const article of document.querySelectorAll('article')) {
+  article.append(document.querySelector('template').content.cloneNode(true))
+  const find = selector => article.querySelector(selector)
+  const save = find('.save')
+  const scenario = document.querySelector('#scenario')
+  const limit = 4
+  let saved, fields, expanded, removed
+
+  function reset() {
+    const examples = [['Сайт', 'velo.social'], ['Город', 'Казань'], ['Велосипед', 'Gravel'],
+      ['Клуб', 'ВелоКазань'], ['Маршрут', 'Вдоль Казанки']]
+    if (scenario.value === 'long') examples[0][1] = 'https://velo.social/routes/kazan/weekend/forest-trail?distance=75&surface=gravel'
+    saved = examples.slice(0, {empty: 0, limit: 4, over: 5}[scenario.value] ?? 3)
+    restore()
+    setOpen(true)
+  }
+  function restore() {
+    fields = structuredClone(saved)
+    expanded = fields[0]
+    removed = null
+    render()
+    find('.content').scrollTop = 0
+  }
+  function update(message = '') {
+    save.disabled = JSON.stringify(fields) === JSON.stringify(saved)
+    find('.notice').hidden = !removed && !message
+    find('.notice span').textContent = removed ? 'Поле убрано' : message
+    find('.undo').hidden = !removed
+  }
+  function render() {
+    const count = fields.length
+    find('.count').textContent = count + ' из ' + limit
+    find('.empty').hidden = count > 0
+    find('.add').hidden = count >= limit
+    find('.limit').hidden = count < limit
+    find('.limit').textContent = count > limit
+      ? 'Теперь сервер разрешает до 4 полей. Прежние поля можно изменить или убрать.'
+      : 'Чтобы добавить новое поле, уберите одно из четырёх.'
+    find('.pairs').replaceChildren(...fields.map(row))
+    update()
+  }
+  function focusField(field) {
+    expanded = field
+    render()
+    const pair = find('.pairs').children[fields.indexOf(field)]
+    pair.querySelector('input').focus({ preventScroll: true })
+    pair.scrollIntoView({ block: 'nearest' })
+  }
+  function row(field, index) {
+    const pair = document.querySelector('#row').content.firstElementChild.cloneNode(true)
+    const remove = pair.querySelector('.remove')
+    function labelRemove() {
+      remove.setAttribute('aria-label', 'Убрать поле «' + (field[0] || index + 1) + '»')
+    }
+    labelRemove()
+    remove.onclick = () => {
+      removed = { field, index }
+      fields.splice(index, 1)
+      if (expanded === field) expanded = null
+      render()
+      find('.undo').focus({ preventScroll: true })
+    }
+    if (article.id === 'B' && field !== expanded) {
+      pair.prepend(document.querySelector('#summary').content.cloneNode(true))
+      pair.querySelector('small').textContent = field[0] || 'Без названия'
+      pair.querySelector('small + span').textContent = field[1] || 'Без значения'
+      pair.querySelector('.edit').onclick = () => focusField(field)
+    } else {
+      pair.prepend(document.querySelector('#inputs').content.cloneNode(true))
+      if (article.id === 'B') {
+        const collapse = document.createElement('button')
+        collapse.className = 'collapse'
+        collapse.textContent = 'Свернуть'
+        collapse.onclick = () => {
+          expanded = null
+          render()
+          find('.pairs').children[index].querySelector('.edit').focus()
+        }
+        pair.querySelector('.inputs').append(collapse)
+      }
+      pair.querySelectorAll('input').forEach((input, i) => {
+        input.value = field[i]
+        input.oninput = () => {
+          field[i] = input.value
+          labelRemove()
+          update()
+        }
+      })
+    }
+    return pair
+  }
+  find('.add').onclick = () => {
+    if (fields.length >= limit) return
+    const field = ['', '']
+    fields.push(field)
+    if (fields.length >= Math.max(limit, saved.length)) removed = null
+    focusField(field)
+  }
+  find('.undo').onclick = () => {
+    const {field, index} = removed
+    fields.splice(index, 0, field)
+    removed = null
+    focusField(field)
+  }
+  save.onclick = () => {
+    saved = structuredClone(fields)
+    removed = null
+    update('Профиль сохранён.')
+  }
+  function setOpen(open) {
+    find('header').hidden = find('.content').hidden = !open
+    find('.reopen').hidden = open
+  }
+  find('.close').onclick = () => {
+    if (!save.disabled && !confirm('Закрыть редактор и отменить несохранённые правки?')) return
+    restore()
+    setOpen(false)
+    find('.reopen').focus()
+  }
+  find('.reopen').onclick = () => {
+    setOpen(true)
+    find('.close').focus()
+  }
+  scenario.addEventListener('change', reset)
+  reset()
+}
+</script>
+</body>
+</html>

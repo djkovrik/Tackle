@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Подсказки · D08.9.10 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+#toggle { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+.row { display: flex; align-items: center }
+.keyboard { height: 224px; background: var(--neutral); padding: 10px 6px; display: grid; gap: 6px }
+.row { gap: 4px; font: 500 16px Inter, sans-serif }
+.row span, .row button { flex: 1; display: grid; place-items: center; background: var(--surface); border-radius: 6px; min-width: 0; height: 100%; min-height: 0; padding: 0 }
+.row .space { flex: 4; font-size: 12px; color: var(--muted) }
+.row .enter { background: var(--accent); color: var(--on-accent) }
+footer { margin-top: 12px }
+
+header, .settings, .author, .toolbar { display: flex; align-items: center; gap: 8px }
+header { padding: 4px 12px 4px 4px; min-height: 64px; flex-wrap: wrap }
+
+.author { flex: 1; min-width: 0 }
+
+.identity { min-width: 0; font-size: .9375em; font-weight: 600 }
+.identity span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.domain { font-size: .8667em; font-weight: 400; color: var(--muted) }
+.send { margin-left: auto; font-size: .875em; font-weight: 600; padding: 0 14px; color: var(--on-accent); background: var(--accent) }
+.send:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.send:disabled { background: var(--neutral); color: var(--muted) }
+:disabled { cursor: default }
+.settings { margin: 0 16px; flex-wrap: wrap }
+
+.picker { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 0 10px; position: relative;
+  color: var(--on-neutral); font-size: .875em; font-weight: 500; cursor: pointer }
+.picker::before { content: ''; position: absolute; inset: 5px 0; border-radius: 12px; background: var(--neutral) }
+.picker > * { position: relative }
+.picker svg { flex: none }
+.picker select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit }
+.picker:focus-within { outline: 2px solid var(--accent); border-radius: 12px }
+.picker:has(:disabled), .toolbar button:disabled { opacity: .55; cursor: default }
+
+.scene textarea { flex: 1; min-height: 0; padding: 14px 16px; resize: none; font: inherit; color: var(--ink);
+  caret-color: var(--accent); background: transparent; border: 0; outline: none; scrollbar-width: thin }
+textarea::placeholder { color: var(--muted) }
+textarea:focus-visible { box-shadow: inset 2px 0 var(--accent) }
+.toolbar { gap: 0; border-top: 1px solid var(--line); padding: 3px 8px; color: var(--on-neutral); flex-wrap: wrap }
+.counter { font-weight: 500; font-size: .875em; margin: 0 8px 0 auto; color: var(--muted); font-variant-numeric: tabular-nums }
+.counter.over { color: var(--error) }
+footer { min-height: 3em }
+article { container-type: inline-size }
+@container (width < 350px) {
+  header { gap: 4px; padding-right: 8px }
+  .send { padding-inline: 10px }
+  .avatar { width: 32px; height: 32px }
+  .toolbar { padding-inline: 4px }
+}
+.large header .author { flex-basis: calc(100% - 64px) }
+.large header .send { margin-block: 2px }
+.scene { position: relative }
+.content { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+.notice { padding: 6px 16px; color: var(--error); background: var(--neutral); font-size: .875em }
+.notice:empty { display: none }
+article > p { min-height: 4.5em }
+.scene .toolbar button:disabled { opacity: 1 }
+.scene .send { background: var(--accent); color: var(--on-accent) }
+.scene .picker { cursor: default }
+.compose { flex: 1; min-height: 116px; display: flex; flex-direction: column }
+.content { overflow: auto }
+.hints { overflow: auto; scrollbar-width: thin; max-height: min(55%, 180px); flex: none }
+.hint { text-align: left; justify-content: start; width: 100%; gap: 10px; font-size: .875em; padding: 6px 16px }
+.hint[aria-selected=true] { background: var(--tint); color: var(--accent) }
+.hint b { font-weight: 600 }
+.hint small { display: block; font-size: .93em; color: var(--muted) }
+.face { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 20px }
+.account { background: var(--face); color: white; font-weight: 600; font-size: 15px }
+#A .hints { display: flex; gap: 6px; padding: 4px 12px; margin-bottom: 4px }
+#A .hint { align-self: start; flex: none; width: auto; max-width: 100%; background: var(--neutral); padding: 6px 12px 6px 8px; gap: 6px; border-radius: 24px }
+#A .hint:is(:hover,[aria-selected=true]) { box-shadow: inset 0 0 0 2px var(--accent) }
+#A .face, #C .face { width: 26px; height: 26px }
+#A .hint small { font-size: .87em }
+#B .hints { border-top: 1px solid var(--line); max-height: min(58%, 181px) }
+#B .hint { min-height: 60px; border-radius: 0 }
+#C .post { field-sizing: content; flex: 0 1 auto; padding-bottom: 6px }
+#C .hints { margin: 2px 12px 8px; width: fit-content; max-width: calc(100% - 24px); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 4px 14px #2311261a; max-height: min(52%,146px) }
+#C .hint { padding-inline: 12px; border-radius: 0 }
+#C small { display: inline; font-size: inherit }
+.large .settings { margin-inline: 8px; gap: 0 }
+.large .picker { padding-inline: 4px; gap: 2px }
+.large .toolbar { padding-inline: 4px }
+.large .counter { margin-right: 0 }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.9.10 · Редактор</nav>
+<h1 id="approved">Подсказки при вводе</h1>
+<p><strong>Утверждено для Android и iOS.</strong> Для упоминаний выбран список <a href="#B">B</a> до трёх видимых строк с аватарами и полными адресами. Для хештегов и эмодзи выбрана лента <a href="#A">A</a>.</p>
+<p><strong>Для Desktop утверждён <a href="#C">C</a>.</strong> Меню открывается у курсора. В макете его положение показано приблизительно, под текстом.</p>
+<p>Введите @mi, #го или :mo в любом посте. Текст и курсор общие для трёх вариантов. Выберите аккаунт по домену.</p>
+<p>В поле поста ↑ и ↓ перемещают выбор, Enter вставляет подсказку, Escape закрывает список. Стрелки ← и → двигают курсор.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Пример<select id="state">
+    <option value="normal">@mi · аккаунты</option>
+    <option value="long">Длинный адрес</option>
+    <option value="tag">#го · хештеги</option>
+    <option value="emoji">:mo · эмодзи</option>
+    <option value="limit">У лимита</option>
+  </select></label>
+  <button type="button" id="toggle">Скрыть клавиатуру</button>
+  <button type="button" id="reset">Сбросить пример</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+
+<symbol id="icon-editor_attachment" viewBox="0 0 24 24"><path d="M19 12L11.5 19.5A5 5 0 0 1 4.5 12.5L13.5 3.5A4 4 0 0 1 19.2 9.2L10 18.4A2.1 2.1 0 0 1 7 15.4L15 7.4"/></symbol>
+<symbol id="icon-editor_alert" viewBox="0 0 24 24"><path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/></symbol>
+<symbol id="icon-editor_chart" viewBox="0 0 24 24"><path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/></symbol>
+<symbol id="icon-editor_emoji" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M8.5 9V10M15.5 9V10M8 14Q12 19 16 14"/></symbol>
+<symbol id="icon-editor_back" viewBox="0 0 24 24"><path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/></symbol>
+<symbol id="icon-editor_scheduled" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12 6L12 10.26Q12 12 13.16 12.87L16 15"/></symbol>
+<symbol id="icon-visibility_public" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0ZM3 12H21M15.7 12C15.7 24 8.3 24 8.3 12S15.7 0 15.7 12Z"/></symbol>
+<symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="icon-clear" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1ZM14 5l5 5"/></symbol>
+<symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></symbol>
+<symbol id="icon-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M9 15h6"/></symbol>
+</svg>
+<main></main>
+<footer>Данные условные. После знака @, # или : нужно ввести хотя бы два символа. Если совпадений нет, список скрыт. При выборе заменяем слово целиком, сохраняя знаки препинания и пробелы вокруг него. Пробел автоматически не добавляем. Если вставка превысит лимит (в макете 500 знаков), сохраняем текст и положение курсора, как в <a href="editor-emojis.html#B">макете эмодзи</a>. Сейчас приложение обрезает пост. Для ввода используйте свою клавиатуру. Смена примера сбрасывает пост.</footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function keyboard(letters) {
+  return '<div class="row" aria-hidden="true">' + [...letters].map(letter => '<span>' + letter + '</span>').join('') + '</div>'
+}
+
+const $ = selector => document.querySelector(selector)
+const examples = [
+  ['A','Лента','Листайте плашки вбок над панелью инструментов. Так подсказки расположены сейчас.'],
+  ['B','Список','Сравните до трёх адресов по вертикали. Прокрутите список, чтобы увидеть остальные.'],
+  ['C','У строки ввода','Меню открывается под текстом. В длинном посте можно прокручивать поле и меню по отдельности.']
+]
+const tools = [
+  ['attachment', 'Добавить файл'], ['emoji', 'Эмодзи'], ['chart', 'Опрос'],
+  ['alert', 'Предупреждение о содержимом'], ['scheduled', 'Запланировать публикацию']
+]
+const author = `<div class="author"><div class="avatar" aria-hidden="true">МС</div>
+  <div class="identity"><span class="name"></span><span class="domain"></span></div></div>`
+const publish = '<button class="send" disabled>Опубликовать</button>'
+const panels = []
+const accounts = ['@mira@social.example','@mira@photo.example','@mike@hike.example','@mila@social.example','@mira@photographers.community.mountains.example','@mira@photographers.alpine.example']
+const tags = ['#горы','#горныйпоход','#город','#горизонт','#горныелыжи']
+const emoji = {':mountain:':'🏔️',':moon:':'🌙',':morning:':'🌄',':monkey:':'🐒',':mountain_bike:':'🚵'}
+const colors = ['#82506F','#246870','#7A523D','#5B538A','#346073','#9A305B']
+const limit = 500
+let post, start, end, matches, active, from, to
+for (const [id, title, description] of examples) {
+  const panel = document.createElement('article')
+  panel.id = id
+  panel.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <section class="viewport scene" aria-label="Новый пост · ${title}">
+      <div class="content">
+        <header><button disabled aria-label="Назад">${icon('editor_back')}</button>${author}${publish}</header>
+        <div class="settings">
+          <button class="picker" disabled>${icon('visibility_public')}<span>Публичный</span>${icon('down')}</button>
+          <button class="picker" disabled><span>RU</span>${icon('down')}</button>
+        </div>
+        <div class="compose">
+        <textarea class="post" maxlength="500" aria-label="Текст поста" placeholder="Что нового?" spellcheck="false"></textarea>
+        <div class="hints" role="listbox" aria-label="Подсказки"></div></div>
+        <div class="notice" role="status"></div>
+        <div class="toolbar">
+          ${tools.map(([name, text]) => `<button class="${name}" aria-label="${text}" disabled>${icon('editor_' + name)}</button>`).join('')}
+          <output class="counter" aria-label="Осталось символов"></output>
+        </div>
+      </div>
+
+      <div class="keyboard" aria-hidden="true">
+        ${keyboard('йцукенгшщзхъ')}${keyboard('фывапролджэ')}${keyboard('⇧ячсмитьбю⌫')}
+        <div class="row"><span>123</span><span>,</span><span class="space">Русский</span><span>.</span><span class="enter">↵</span></div>
+      </div>
+    </section>`
+  $('main').append(panel)
+  const find = selector => panel.querySelector(selector)
+  find('.name').textContent = '@masha'
+  find('.domain').textContent = 'social.example'
+  find('.send').disabled = true
+  const field = find('.post')
+  const hints = find('.hints')
+  hints.id = id + '-hints'
+  field.setAttribute('aria-controls', hints.id)
+  field.setAttribute('aria-autocomplete','list')
+  panels.push({find, field, hints})
+  function read() {
+    if (document.activeElement !== field) return
+    if (field.value === post && start === field.selectionStart && end === field.selectionEnd) return
+    post = field.value
+    start = field.selectionStart
+    end = field.selectionEnd
+    render()
+  }
+  field.oninput = field.onselectionchange = field.onclick = field.onkeyup = read
+  field.onkeydown = event => {
+    if (event.isComposing || !matches.length) return
+    const key = event.key
+    if (!['ArrowDown','ArrowUp','Enter','Escape'].includes(key)) return
+    event.preventDefault()
+    if (key === 'Escape') render(true)
+    else if (key === 'Enter') insert(matches[active], field)
+    else {
+      active = (active + (key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length
+      highlight()
+    }
+  }
+}
+function search() {
+  if (start !== end) return []
+  const tokens = /@[\w.-]+(?:@[\w.-]*)?|#[\p{L}\p{N}_]+|:[\w+-]+:?/gu
+  for (const token of post.matchAll(tokens)) {
+    const word = token[0].replace(/[.-]+$/, '')
+    from = token.index
+    to = from + word.length
+    if (start < from + 3 || start > to) continue
+    const query = post.slice(from, start).toLowerCase()
+    const items = query[0] === '@' ? accounts : query[0] === '#' ? tags : Object.keys(emoji)
+    return items.filter(value => value.startsWith(query) && value !== word)
+  }
+  return []
+}
+function render(closed = false) {
+  active = 0
+  matches = closed ? [] : search()
+  for (const {find,field,hints} of panels) {
+    if (field.value !== post) field.value = post
+    if (field.selectionStart !== start || field.selectionEnd !== end) field.setSelectionRange(start,end)
+    find('.counter').textContent = limit - post.length
+    find('.notice').textContent = ''
+    hints.replaceChildren()
+    hints.hidden = !matches.length
+    for (const [index,value] of matches.entries()) {
+      const option = document.createElement('button')
+      option.className = 'hint'
+      option.id = hints.id + '-' + index
+      option.dataset.value = value
+      option.tabIndex = -1
+      option.setAttribute('role','option')
+      option.setAttribute('aria-label',value)
+      if (value.startsWith('@')) {
+        const [, user, domain] = value.split('@')
+        option.innerHTML = '<span class="face account" aria-hidden="true">M</span><span><b>@' + user + '</b><small>@' + domain + '</small></span>'
+        option.style.setProperty('--face', colors[accounts.indexOf(value)])
+      } else {
+        option.innerHTML = '<span class="face" aria-hidden="true">' + (emoji[value] || '#') + '</span>' + value
+      }
+      option.onmousedown = event => event.preventDefault()
+      option.onclick = () => insert(value,field)
+      hints.append(option)
+    }
+    hints.scrollLeft = hints.scrollTop = 0
+    if (end === post.length) field.scrollTop = field.scrollHeight
+  }
+  highlight()
+}
+function highlight() {
+  for (const {field,hints} of panels) {
+    field.removeAttribute('aria-activedescendant')
+    for (const [index,option] of Array.from(hints.children).entries()) {
+      option.setAttribute('aria-selected', index === active)
+      if (index !== active) continue
+      field.setAttribute('aria-activedescendant',option.id)
+      const box = hints.getBoundingClientRect()
+      const row = option.getBoundingClientRect()
+      hints.scrollTop += Math.min(0,row.top - box.top) || Math.max(0,row.bottom - box.bottom)
+      hints.scrollLeft += Math.min(0,row.left - box.left) || Math.max(0,row.right - box.right)
+    }
+  }
+}
+function insert(value,field) {
+  field.focus({preventScroll:true})
+  const result = post.slice(0,from) + value + post.slice(to)
+  if (result.length > limit) {
+    for (const panel of panels) panel.find('.notice').textContent = 'Не помещается. Сократите пост на ' + (result.length - limit) + ' зн.'
+    return
+  }
+  post = result
+  start = end = from + value.length
+  render(true)
+}
+function reset() {
+  const normal = 'Идём в горы с @mi'
+  const intro = 'Сначала пройдём через лес, потом поднимемся к озеру. Возьмите воду и тёплые вещи. '
+  post = {
+    normal,
+    long: 'Идём в горы с @mira@photographers.c завтра утром.',
+    tag: 'Выходные на природе #го',
+    emoji: 'Уже видна вершина :mo',
+    limit: intro.repeat(5) + 'Встречаемся утром у старого моста. До отправления поезда ещё час.\n' + normal
+  }[$('#state').value]
+  start = end = $('#state').value === 'long' ? post.indexOf('photographers') + 6 : post.length
+  render()
+}
+$('#toggle').onclick = () => {
+  const hide = !$('.keyboard').hidden
+  for (const panel of panels) panel.find('.keyboard').hidden = hide
+  $('#toggle').textContent = hide ? 'Показать клавиатуру' : 'Скрыть клавиатуру'
+}
+$('#reset').onclick = $('#state').onchange = reset
+function resize() {
+  document.documentElement.style.setProperty('--width', $('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', $('#scale').value)
+  document.body.classList.toggle('large', $('#scale').value === '1.6')
+  for (const {field} of panels) if (end === post.length) field.scrollTop = field.scrollHeight
+}
+$('#width').onchange = $('#scale').onchange = resize
+reset()
+resize()
+</script></body></html>

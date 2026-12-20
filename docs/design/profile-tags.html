@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Теги в профиле · D08.36 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header strong { flex: 1; font-weight: inherit }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+.identity { margin-top: 8px }
+.follow { max-width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats div { display:flex; align-items:center; justify-content:center; min-height:48px; flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+.stats.vertical { flex-direction: column }
+.stats.vertical div { flex-direction: row-reverse; justify-content: space-between; padding-inline: 8px }
+.placeholder { border-top: 1px solid var(--line); padding: 22px 16px; display: grid; gap: 18px }
+.placeholder i { width: 63%; height: 10px; border-radius: 5px; background: var(--neutral) }
+.placeholder i:last-child { width: 39% }
+dialog { background: var(--surface); color: var(--ink); border: 0; border-radius: 20px; padding: 20px; width: min(var(--width),92vw); font-size: calc(16px * var(--scale)); overflow-wrap: anywhere }
+dialog::backdrop { background: #100c1670 }
+dialog button { justify-content: start; width: 100%; text-align: left }
+h3 { margin: 0 0 12px }
+
+.row { min-height: 48px }
+.row > :nth-child(2) { margin-left: auto }
+.quiet { color: var(--muted); font-size: .875em }
+.back { display: grid; place-items: center; width: 48px }
+.back svg { width: 24px; height: 24px }
+
+footer { margin-top: 12px }
+dialog.sheet { margin-bottom: 0; border-radius: 20px 20px 0 0; padding-top: 12px }
+.sheet::before { display: block; content: ""; width: 32px; height: 4px; background: var(--line); border-radius: 4px; margin: 0 auto 20px }
+.entry { display:flex; align-items:center; min-height:48px; border-radius:12px; width:100%; justify-content:start; text-align:left; gap:10px; padding:8px 12px; font-size:.9375em }
+.entry { background:var(--neutral); color:var(--on-neutral); margin-bottom:14px }
+
+.entry svg { width:20px; height:20px }
+.entry svg:last-child { margin-left:auto }
+.follow svg { width:20px; height:20px }
+.follow.following span { border:0; padding-right:10px; display:flex; align-items:center; gap:4px; background:var(--neutral); color:var(--on-neutral) }
+.familiar { margin:0 -16px 12px; border-top:1px solid var(--line) }
+
+
+.face { display:grid; place-items:center; width:36px; height:36px; flex:none; background:var(--tint); color:var(--accent); border-radius:50%; font:600 16px Inter,sans-serif }
+.face.t1 { color:#1D5157; background:#CBE6E4 }
+.face.t2 { color:#574584; background:#E1DAFA }
+.face.t3 { color:#785136; background:#F5E1C5 }
+
+
+.faces { display:flex; flex:none; isolation:isolate }
+.faces .face { width:32px; height:32px; font-size:14px; box-shadow:0 0 0 2px var(--surface) }
+.faces .face + .face { margin-left:-9px }
+.summary { display:flex; align-items:center; padding:8px 16px; min-height:56px; gap:10px; font-size:.9375em; font-weight:600 }
+.summary .copy { min-width:0; flex:1 }
+.summary small { display:block; font-size:.87em; color:var(--muted); font-weight:400 }
+.summary svg,.entry svg { color:var(--muted); flex:none; width:20px; height:20px }
+
+
+dialog { max-height:88dvh; padding:0 0 12px }
+dialog header { font-size:1em; padding-left:16px }
+dialog h3 { flex:1; margin:0; font-size:1.125em }
+dialog p { margin:0 16px 12px; font-size:.875em }
+dialog header button { width:48px; justify-content:center }
+dialog :focus-visible { outline-offset:-2px }
+
+[hidden] { display:none !important }
+.tags { display:flex; align-items:center; flex-wrap:wrap; column-gap:6px; margin-bottom:8px; color:var(--accent); font-size:.875em; font-weight:600 }
+.tags button { max-width:100%; padding:0; text-align:left }
+.tags span { min-width:0; padding:6px 4px }
+#B .tags { flex-wrap:nowrap }
+#B .tags button:not(.all) { flex:none; max-width:none; white-space:nowrap }
+#B .tags span { border-radius:12px; padding:6px 10px; background:var(--tint); min-width:48px; text-align:center }
+#B .more span { color:var(--on-neutral); background:var(--neutral) }
+.tags .all { width:100%; justify-content:start; gap:8px; color:var(--ink); white-space:normal }
+.all b { margin-left:auto; font-weight:500; color:var(--muted) }
+.all svg { width:20px; color:var(--muted) }
+#rows span { min-width:0 }
+#rows button { padding:10px 16px; color:var(--accent); font-weight:600 }
+#posts header { padding-left:4px }
+#posts .profile { padding:12px 16px; border-top:1px solid var(--line) }
+#posts .name { font-size:1em }
+#posts p { margin:10px 0 0; color:inherit; font-size:1em }
+#posts b { color:var(--accent); font-weight:600 }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.36 · Публичный профиль</nav>
+<h1>Теги в профиле</h1>
+<p><strong>Утверждён адаптивный вариант B → C со всеми рекомендациями.</strong> Выберите тег, чтобы открыть посты Анны. Сравните варианты с длинными тегами и крупным текстом.</p>
+<form>
+  <label>Теги<select id="sample"><option value="normal">Шесть тегов</option><option value="one">Один тег</option><option value="many">Много тегов</option><option value="long">Длинные теги</option><option value="empty">Нет тегов</option></select></label>
+  <label>Профиль<select id="state"><option value="following">Чужой</option><option value="self">Свой</option></select></label>
+  <label>Показ тегов<select id="featured"><option value="true">Разрешён</option><option value="false">Отключён</option></select></label>
+  <label>Знакомые<select id="familiar"><option value="yes">Есть</option><option value="no">Нет</option></select></label>
+  <label>Личная заметка<select id="note"><option value="empty">Нет</option><option value="saved">Есть</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>Посты и профили вымышлены. Остальные действия в <a href="profile-header.html#B">шапке</a>, <a href="profile-familiar.html#B">знакомые подписчики</a> и <a href="profile-note.html#B">заметка</a> показаны для контекста.</footer>
+<dialog id="list" class="sheet" aria-labelledby="title" aria-describedby="hint">
+  <header><h3 id="title">Теги в профиле</h3><button class="close" autofocus aria-label="Закрыть">×</button></header>
+  <p id="hint">Выберите тег, чтобы открыть посты Анны Ветровой.</p>
+  <div id="rows"></div>
+</dialog>
+<dialog id="posts" aria-labelledby="topic">
+  <header><button class="return" autofocus aria-label="Назад"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg></button><h3 id="topic"></h3></header>
+  <div id="feed"></div>
+</dialog>
+<script>
+const variants = [
+  ['A','Все теги','Любой тег открывается сразу. Длинный список занимает несколько строк.'],
+  ['B','Метки в один ряд','Первые теги видны сразу. Нажмите «+N», чтобы открыть весь список.'],
+  ['C','Строка с количеством','Виден размер списка. Чтобы выбрать тег, сначала откройте список.']
+]
+const byId = id => document.getElementById(id)
+const main = document.querySelector('main')
+const state = () => byId('state').value
+const selfProfile = () => state() === 'self'
+const icon = path => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+const lock = icon('M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM8 10V7a4 4 0 1 1 8 0v3m-4 4v3')
+function control() {
+  if (selfProfile()) return '<span class="quiet">Ваш профиль</span>'
+  return '<div class="follow following"><span>Вы подписаны'+icon('m6 9 6 6 6-6')+'</span></div>'
+}
+const chevron = icon('m9 6 6 6-6 6')
+const list = byId('list')
+const posts = byId('posts')
+const normal = ['Вело','Фото','Маршруты','Плёнка','Выходные','Город']
+const samples = {
+  normal, one: ['Вело'], empty: [],
+  many: [...normal,'Озёра','Пейзаж','Кофе','Архитектура','Путешествия','Лес','Мосты','Закат'],
+  long: ['ВелопутешествияПоМаленькимГородам','ФотографияНаПлёнку','МаршрутыВыходногоДня']
+}
+let tags
+function familiar() {
+  if (selfProfile() || byId('familiar').value==='no') return ''
+  return '<section class="familiar"><div class="summary"><span class="faces" aria-hidden="true">'+
+    '<span class="face t0">М</span><span class="face t1">А</span><span class="face t2">А</span></span>'+
+    '<span class="copy"><small>Из ваших подписок</small>Мира, Алекс и ещё 3</span>'+chevron+'</div></section>'
+}
+function tagButtons() {
+  return tags.map(tag => '<button data-tag="'+tag+'" aria-label="Посты Анны Ветровой с тегом #'+tag+'" aria-haspopup="dialog"><span>#'+tag+'</span></button>').join('')
+}
+function tagSection(id) {
+  if (!tags.length) return ''
+  const all = '<button class="all" aria-haspopup="dialog">Теги в профиле<b>'+tags.length+'</b>'+chevron+'</button>'
+  const more = '<button class="more" aria-haspopup="dialog"><span></span></button>'
+  return '<section class="tags" aria-label="Теги в профиле">'+
+    (id==='A' ? tagButtons() : id==='B' ? tagButtons()+more+all : all)+'</section>'
+}
+function render() {
+  byId('featured').disabled = byId('note').disabled = byId('familiar').disabled = selfProfile()
+  byId('sample').disabled = selfProfile() || byId('featured').value==='false'
+  tags = byId('sample').disabled ? [] : samples[byId('sample').value]
+  document.documentElement.style.setProperty('--width',byId('width').value+'px')
+  document.documentElement.style.setProperty('--scale',byId('scale').value)
+  main.innerHTML = variants.map(([id,title,description]) => `
+    <article id="${id}">
+      <h2><span>${id}</span>${title}</h2><p>${description}</p>
+      <div class="viewport scene">
+        <header>
+          <span class="back" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg></span>
+          <strong>Профиль</strong>
+          ${selfProfile() ? '' : '<span class="back" aria-hidden="true">'+icon('M5 12h.1M12 12h.1M19 12h.1')+'</span>'}
+        </header>
+        <div class="cover"></div>
+        <div class="profile">
+          <div class="row"><span class="avatar bike" aria-hidden="true"></span>${control()}</div>
+          <div class="identity">
+            <div class="name">Анна Ветрова</div>
+            <div class="address">@anna@velo.example</div>
+          </div>
+          <p class="bio">Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.</p>
+          ${tagSection(id)}
+          <div class="stats">
+            <div><b>1,3 К</b><span>Посты</span></div>
+            <div><b>218</b><span>Подписки</span></div>
+            <div><b class="followers">947</b><span>Подписчики</span></div>
+          </div>
+          ${familiar()}
+          ${selfProfile() || byId('note').value==='empty' ? '' : '<div class="entry">'+lock+'Личная заметка'+chevron+'</div>'}
+        </div>
+        <div aria-hidden="true" class="placeholder"><i></i><i></i></div>
+      </div>
+    </article>`).join('')
+  measure()
+}
+function fitTags(row) {
+  const buttons = [...row.querySelectorAll('[data-tag]')]
+  const more = row.querySelector('.more')
+  const all = row.querySelector('.all')
+  all.hidden = more.hidden = true
+  buttons.forEach(button => button.hidden = false)
+  const fits = button => button.getBoundingClientRect().right <= row.getBoundingClientRect().right
+  if (fits(buttons.at(-1))) return
+  more.hidden = false
+  for (let i = buttons.length - 1; i > 0; i--) {
+    buttons[i].hidden = true
+    const count = buttons.length - i
+    more.firstElementChild.textContent = '+'+count
+    more.setAttribute('aria-label','Теги в профиле, ещё '+count)
+    if (fits(more)) return
+  }
+  buttons[0].hidden = more.hidden = true
+  all.hidden = false
+}
+function measure() {
+  const row = main.querySelector('#B .tags')
+  if (row) {
+    const active = document.activeElement
+    fitTags(row)
+    if (row.contains(active)) {
+      const target = active.hidden ? row.querySelector('.all:not([hidden]), .more:not([hidden])') : active
+      const next = target || row.querySelector('button:not([hidden])')
+      next.focus({preventScroll:true})
+    }
+  }
+  for (const stats of main.querySelectorAll('.stats')) {
+    stats.classList.remove('vertical')
+    const wrapped = [...stats.querySelectorAll('span,b')].some(el => el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1)
+    stats.classList.toggle('vertical',wrapped)
+  }
+}
+function interact(event) {
+  const button = event.target.closest('button')
+  if (!button) return
+  button.focus({preventScroll:true})
+  if (button.dataset.tag) {
+    const tag = '#'+button.dataset.tag
+    byId('topic').textContent = 'Посты Анны · '+tag
+    byId('feed').innerHTML = [
+      'На выходных проехала через старый мост к озеру. Успела снять закат на плёнку.',
+      'Собрала фотографии с воскресной велопрогулки. От кофейни до леса всего семь километров!'
+    ].map(text => '<div class="profile"><div class="name">Анна Ветрова</div>'+
+      '<div class="address">@anna@velo.example</div><p>'+text+' <b>'+tag+'</b></p></div>').join('')
+    posts.showModal()
+    posts.scrollTop = 0
+  } else {
+    byId('rows').innerHTML = tagButtons()
+    list.showModal()
+    list.scrollTop = 0
+  }
+}
+main.onclick = byId('rows').onclick = interact
+posts.querySelector('.return').onclick = () => posts.close()
+list.querySelector('.close').onclick = () => list.close()
+document.querySelector('form').onchange = render
+window.addEventListener('resize',measure)
+render()
+document.fonts.ready.then(measure)
+</script>
+</body>
+</html>

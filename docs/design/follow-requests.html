@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Заявки на подписку · D08.61 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.scene { position:relative }
+
+
+.bar, .tabs, .person, .actions, .info {display:flex;align-items:center;gap:6px}
+.bar {padding:6px 8px}
+h3 {margin:0;flex:1;font-size:1.12em;font-weight:600;letter-spacing:-.03em}
+.tabs {align-items:stretch;padding-inline:8px;border-bottom:1px solid var(--line)}
+.scene button:not(.person) {font-size:.875em;font-weight:600;color:var(--accent);padding:6px 10px}
+.scene .tabs button {flex:1 1 auto;color:var(--muted);border-radius:0;border-bottom:3px solid transparent}
+.scene .tabs [aria-pressed=true] {border-color:var(--accent);color:var(--accent)}
+.content {overflow:auto;flex:1;scrollbar-width:thin}
+section {padding:8px 14px;border-bottom:1px solid var(--line);container-type:inline-size}
+.person {min-width:0;flex:1;text-align:left;justify-content:flex-start;padding:0;gap:8px}
+.avatar {flex:none;width:40px;height:40px;display:grid;place-items:center;background:#f6d9e7;color:#472238;border-radius:50%;font-size:16px}
+section:nth-child(2n) .avatar {background:#c8e9e1;color:#254139}
+section:nth-child(3n) .avatar {background:#dedaf6;color:#3a3163}
+.identity {min-width:0}
+b,small {display:block}
+small,.status,.empty {font-size:.875em;color:var(--muted)}
+section :is(b,small) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions {flex-wrap:wrap}
+.actions button {max-width:100%}
+.scene [data-do=reject]:enabled {color:var(--error)}
+.scene [data-do=accept]:enabled {background:var(--accent);color:var(--on-accent)}
+.scene [data-do=review]:enabled {background:var(--tint)}
+.scene [data-do=confirm]:enabled {background:var(--error);color:var(--on-accent)}
+.scene button:disabled {cursor:default;color:var(--muted);background:var(--neutral)}
+.status {padding:4px 0 4px 48px}
+.status button {text-align:left}
+.status [data-do=check] {padding-inline:0!important}
+.failure {color:var(--error)}
+.empty {padding:32px 18px;text-align:center}
+.empty button {margin:12px auto}
+#A section .actions {flex-wrap:nowrap;gap:2px}
+#A section .actions button {border-radius:50%}
+#B section .actions button {padding-inline:14px}
+#B section .actions button[data-do=accept]:enabled {position:relative;isolation:isolate;background:transparent}
+#B section .actions button[data-do=accept]:enabled:before {content:"";position:absolute;inset:5px 0;background:var(--accent);border-radius:10px;z-index:-1}
+@container (min-width:20em) {
+  #B section .actions {margin-left:48px}
+}
+@container (max-width:17em) {
+  #C .info {flex-direction:column;align-items:stretch}
+  #B section .actions button {flex:1 0 100%}
+}
+dialog {position:absolute;inset:0;margin:auto;width:calc(100% - 24px);max-height:95%;border:0;border-radius:16px;padding:20px;color:inherit;background:var(--surface);z-index:2}
+dialog.sheet {margin:auto 0 0;width:100%;border-radius:20px 20px 0 0}
+dialog.sheet::before {content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 16px}
+dialog p {margin:12px 0}
+dialog .actions {justify-content:flex-end;margin-top:16px}
+.scene:has(dialog[open])::before {content:"";position:absolute;inset:0;background:#140e1c80;z-index:1}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.61 · Уведомления</nav>
+<h1>Заявки на подписку</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Нажмите на имя, чтобы посмотреть профиль. Во вкладке «Из уведомлений» сравните активную заявку с принятой, неактивной и непроверенной. Отклонение нужно подтвердить.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+<label>Сценарий<select id="scenario">
+<option value="normal">Обычные заявки</option><option value="long">Длинные имена</option>
+
+<option value="failed">Ошибка при первом решении</option>
+<option value="expired">Заявка отозвана при ответе</option>
+<option value="error">Ошибка загрузки</option>
+<option value="empty">Пустой список</option>
+</select></label>
+<button type="reset">Сбросить</button></form>
+<main></main>
+<footer>Варианты работают независимо. Переходы и ответы сервера имитируются.
+<p>Вариант B повторяет расположение кнопок из <a href="notification-requests.html">D08.59</a>. Пример явных действий рядом с профилем — Instagram в <a href="https://www.lazyweb.com/">Lazyweb</a> (AD61C710-F649-43FA-8A59-4B264D849C76_1_105_c.jpeg).</p></footer>
+<script>
+const get = id => document.getElementById(id)
+const variants = [
+  ['A','Компактные строки','Крестик отклоняет заявку, галочка принимает. При длинном адресе остаётся меньше места для имени.'],
+  ['B','Кнопки под именем','Оба действия подписаны. Имя и адрес занимают всю ширину строки рядом с аватаром.'],
+  ['C','Решение в шторке','Нажмите «Рассмотреть», чтобы прочитать полный адрес и выбрать действие.']
+]
+const people = [
+  ['Аня','anya'],['Миша','misha'],['Вера','vera'],['Артур','artur'],['Лена','lena'],['Павел','pavel'],
+  ['Лиза','liza'],['Саша','sasha']
+]
+const icon = path => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+function setup([id,title,caption]) {
+  const scenario=get('scenario').value
+  const article=document.createElement('article')
+  article.id=id
+  article.innerHTML=`<h2><span>${id}</span>${title}</h2><p>${caption}</p>
+    <div class="viewport"><div class="scene">
+      <header class="bar">
+        <button data-do="back" aria-label="Назад">${icon('M20 12H4m7-7-7 7 7 7')}</button>
+        <h3>Заявки на подписку</h3>
+        <button data-do="refresh" aria-label="Обновить">${icon('M20 10a8 8 0 1 0 0 5M20 4v6h-6')}</button>
+      </header>
+      <div class="tabs"><button data-do="incoming">Входящие</button><button data-do="notifications">Из уведомлений</button></div>
+      <div class="content" aria-live="polite"></div>
+      <dialog aria-labelledby="title-${id}" aria-modal="true"></dialog>
+    </div></div>`
+  document.querySelector('main').append(article)
+  const find=s=>article.querySelector(s)
+  const content=find('.content'), dialog=find('dialog')
+  const outcomes=new Map([[6,'Заявка принята'],[7,'Заявка больше не активна']])
+  let notifications=false, loadingError=scenario==='error', first=true, failure=null, busy=null, trigger
+  const name=i=>people[i][0]+(scenario==='long'?' Северная · Путешествия по побережью Балтийского моря':'')
+  const address=i=>'@'+people[i][1]+(scenario==='long'?'@verylongcommunityname.example':'@sea.example')
+  const person=i=>`<button class="person" data-do="profile" title="Профиль · ${address(i)}">
+    <span class="avatar" aria-hidden="true">${name(i)[0]}</span>
+    <span class="identity"><b>${name(i)}</b><small>${address(i)}</small></span></button>`
+  function actions(i,compact=false){
+    return `<div class="actions">
+      <button data-do="reject" title="Отклонить" aria-label="Отклонить заявку ${address(i)}">${compact?icon('M6 6l12 12M6 18 18 6'):'Отклонить'}</button>
+      <button data-do="accept" title="Принять" aria-label="Принять заявку ${address(i)}">${compact?icon('M4 12l5 5L20 6'):'Принять'}</button></div>`
+  }
+  function row(i){
+    let state=outcomes.get(i)
+    if(i===busy) state='Отправляем решение…'
+    if(!state && notifications && i===1) state='Статус заявки неизвестен<button data-do="check">Проверить входящие заявки</button>'
+    const controls=state?'':id==='C'?'<button data-do="review">Рассмотреть</button>':actions(i,id==='A')
+    return `<section data-id="${i}">
+      <div class="info">${person(i)}${id==='B'?'':controls}</div>
+      ${state?`<div class="status">${state}</div>`:id==='B'?controls:''}
+      ${failure===i?'<p class="status failure">Не удалось отправить решение. Повторите действие.</p>':''}</section>`
+  }
+  function render(){
+    find('[data-do=incoming]').setAttribute('aria-pressed',!notifications)
+    find('[data-do=notifications]').setAttribute('aria-pressed',notifications)
+    const message=loadingError?'Не удалось загрузить заявки на подписку.<button data-do="retry">Повторить</button>':
+      scenario==='empty'?(notifications?'Нет уведомлений о заявках на подписку':'Нет входящих заявок на подписку'):''
+    content.innerHTML=message?`<div class="empty">${message}</div>`:(notifications?[0,6,7,1]:[0,1,2,3,4,5]).map(row).join('')
+    article.querySelectorAll('button:not(.person,[data-do=back],dialog button)').forEach(button=>button.disabled=busy!==null)
+  }
+  function close(){
+    dialog.close()
+    dialog.replaceChildren()
+    article.querySelectorAll('.scene > :not(dialog)').forEach(node=>node.inert=false)
+    trigger?.focus()
+  }
+  function show(action,i,button){
+    if(!dialog.open) trigger=button
+    const review=action==='review', reject=action==='reject', profile=action==='profile'
+    dialog.dataset.id=i
+    dialog.className=review?'sheet':''
+    dialog.innerHTML=`<h3 id="title-${id}">${review?'Заявка на подписку':reject?'Отклонить заявку?':profile?'Профиль':'Уведомления'}</h3>
+      ${review?person(i):reject?`<p>Отклонить заявку на подписку от ${address(i)}?</p>`:
+        profile?`<p><b>${name(i)}</b>${address(i)}</p><p>Фотографирую море и рассказываю о прогулках по побережью.</p>`:'<p>Вы вернулись к списку уведомлений.</p>'}
+      ${review?actions(i):''}
+      <div class="actions"><button data-do="cancel">${review||reject?'Отмена':profile?'Назад':'Заявки на подписку'}</button>
+      ${reject?'<button data-do="confirm">Отклонить</button>':''}</div>`
+    article.querySelectorAll('.scene > :not(dialog)').forEach(node=>node.inert=true)
+    if(!dialog.open) dialog.show()
+    dialog.querySelector('[data-do=cancel]').focus({preventScroll:true})
+  }
+  dialog.onkeydown=e=>{
+    if(e.key==='Escape') close()
+    if(e.key!=='Tab') return
+    const buttons=[...dialog.querySelectorAll('button')]
+    const edge=e.shiftKey?buttons[0]:buttons.at(-1)
+    if(document.activeElement===edge){
+      e.preventDefault()
+      buttons[e.shiftKey?buttons.length-1:0].focus()
+    }
+  }
+  article.onclick=e=>{
+    const button=e.target.closest('button')
+    if(!button) return
+    const action=button.dataset.do, i=Number(button.closest('[data-id]')?.dataset.id)
+    if(action==='cancel') return close()
+    if(['profile','review','reject','back'].includes(action)) return show(action,i,button)
+    if(busy!==null) return
+    failure=null
+    if(action==='accept'||action==='confirm'){
+      if(dialog.open) close()
+      busy=i
+      render()
+      setTimeout(()=>{
+        if(first && scenario==='failed') failure=i
+        else outcomes.set(i,first && scenario==='expired'?'Заявка больше не активна':action==='accept'?'Заявка принята':'Заявка отклонена')
+        first=false
+        busy=null
+        render()
+        if(article.isConnected&&!dialog.open&&document.activeElement===document.body) find(`section[data-id="${i}"] .person`).focus({preventScroll:true})
+      },850)
+      return
+    }
+    if(action==='notifications') notifications=true
+    if(action==='incoming'||action==='check') notifications=false
+    if(action==='retry'||action==='refresh') loadingError=false
+    content.scrollTop=0
+    render()
+    if(action==='check'||action==='retry') find('[aria-pressed=true]').focus()
+  }
+  render()
+}
+function update() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+}
+function reset() {
+  update()
+  document.querySelector('main').replaceChildren()
+  variants.forEach(setup)
+}
+document.querySelector('form').onchange=e=>e.target.id==='scenario'?reset():update()
+document.querySelector('form').onreset=()=>setTimeout(reset)
+reset()
+</script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Что такое сервер? · D08.66 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+footer { margin-top: 12px }
+.scene .scroll { flex: 1; overflow: auto; scrollbar-width: thin; scroll-padding: 16px }
+.content { min-height: 100%; padding: 32px 20px; display: flex; flex-direction: column }
+.brand { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+  color: var(--accent); font-size: 1.75em; font-weight: 650; letter-spacing: -.04em }
+h3 { font-size: 1.5em; line-height: 1.25; letter-spacing: -.03em; font-weight: 600; margin: 0 0 8px }
+.panel p { font-size: .9375em; margin-bottom: 12px }
+.field { display: block; position: relative; margin-top: 26px; text-align: left }
+.field span { position: absolute; left: 12px; top: -.7em; padding: 0 4px; background: var(--surface);
+  font-size: .8125em; color: var(--muted) }
+input { width: 100%; font: inherit; padding: 14px 15px; border-radius: 12px; color: inherit;
+  background: transparent; border: 1px solid var(--muted); min-height: 56px }
+.scene input:focus { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0 }
+.field:focus-within span { color: var(--accent) }
+.links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 4px }
+.panel button { color: var(--accent); padding: 8px 4px; font-size: .875em; font-weight: 600; width: 100% }
+.links button { width: auto; max-width: 100% }
+.result { margin-top: 12px; font-size: .9375em; color: var(--muted) }
+.result strong { display: block; color: var(--ink); margin-bottom: 4px; font-size: 1.0667em; font-weight: 600 }
+.notice { color: var(--on-neutral); margin-top: 12px }
+.panel .login, .panel .back { margin: 24px 0 4px; color: var(--on-accent); background: var(--accent); padding: 12px }
+.panel .login:disabled { background: var(--neutral); color: var(--muted); cursor: default }
+.panel .login:focus-visible, .back:focus-visible { outline-offset: 3px }
+.scene { position: relative }
+.about p { margin: 0 0 12px; color: var(--ink); font-size: .9375em }
+.example { border-radius: 12px; padding: 12px; background: var(--neutral); margin-bottom: 12px }
+.example small { color: var(--muted); display: block; font-size: .8125em }
+.address { display: block; font-weight: 500; margin: 4px 0 8px }
+mark { background: var(--tint); color: var(--accent); font-weight: 700; border-radius: 4px }
+.example p { margin: 0 }
+.join { display: block; min-height: 48px; padding: 12px 0; font-size: .875em; text-decoration: none }
+.join span { color: var(--muted); font-weight: 400 }
+.join:hover { text-decoration: underline }
+#A .help { gap: 6px }
+#A .about { border-left: 2px solid var(--accent); padding-left: 12px }
+.layer { position: absolute; inset: 0; display: flex; align-items: end; background: #100a165c }
+.layer .about { width: 100%; padding: 0 20px 20px; background: var(--surface); overflow: auto; scrollbar-width: thin }
+#B .about { border-radius: 26px 26px 0 0; max-height: 94% }
+#B .about:before { content: ""; display: block; width: 32px; height: 4px; border-radius: 2px; margin: 12px auto 0; background: var(--muted) }
+header { display: flex; align-items: center; margin: 0 -12px 8px 0; gap: 4px; justify-content: space-between }
+header h3 { margin: 0; font-size: 1.25em }
+#C .about { height: 100% }
+#C header { flex-direction: row-reverse; margin: 12px 0 16px -12px; justify-content: flex-end }
+details { border-bottom: 1px solid var(--line) }
+summary { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 0; font-weight: 600; cursor: pointer }
+summary::-webkit-details-marker { display: none }
+summary:after, #A .help:after { content: ""; width: 8px; height: 8px; border: solid var(--accent);
+  flex: none; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 4px 4px }
+details[open] summary:after, #A .help[aria-expanded=true]:after { transform: rotate(225deg); margin-block: 4px 0 }
+#C .join { margin-top: 12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a><a href="sign-in.html#B">D08.65 · Вход и выбор сервера</a></nav>
+<h1>Что такое сервер?</h1>
+<p>D08.66 · <strong>Утверждён вариант B со всеми рекомендациями.</strong> Закройте справку, введите вымышленный адрес или приглашение и снова откройте справку. Текст останется в поле.</p>
+<form onsubmit="return false">
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<template>
+  <article>
+    <h2><span></span></h2>
+    <p></p>
+    <div class="viewport">
+      <div class="scene">
+        <div class="scroll">
+          <div class="content">
+            <div class="brand"><img src="illustrations/a2.png" width="96" height="96" alt="">Tackle</div>
+            <div class="panel">
+              <section class="entry">
+                <h3>Вход в Mastodon</h3>
+                <p class="instruction">Укажите сервер своего аккаунта или вставьте ссылку-приглашение</p>
+                <div class="editor">
+                  <label class="field"><span>Сервер</span><input placeholder="example.social" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"></label>
+                  <div class="links">
+                    <button class="recommend">mastodon.social</button>
+                    <button class="help">Что такое сервер?</button>
+                  </div>
+                </div>
+
+                <div class="result" role="status"></div>
+                <button class="login" disabled>Войти</button>
+              </section>
+            </div>
+          </div>
+        </div>
+        <div class="layer">
+          <section class="about" aria-label="Что такое сервер?">
+            <header>
+              <h3>Что такое сервер?</h3>
+              <button class="close" aria-label="Закрыть справку">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
+              </button>
+            </header>
+            <p>Mastodon — социальная сеть из независимых серверов. Ваш аккаунт хранится на одном из них.</p>
+            <div class="example">
+              <small>Пример адреса аккаунта</small>
+              <span class="address">@anna@<wbr><mark>social.example</mark></span>
+              <p>В этом примере в поле «Сервер» введите <strong>social.example</strong></p>
+            </div>
+            <p class="rules">У каждого сервера свои правила. Вы можете общаться с людьми на других серверах.</p>
+            <a class="join" href="https://joinmastodon.org/"><span>Нет аккаунта?</span> Открыть joinmastodon.org&nbsp;↗</a>
+          </section>
+        </div>
+      </div>
+    </div>
+  </article>
+</template>
+<footer>
+  <p>Макет не проверяет сервер и не выполняет вход. Переход на joinmastodon.org показан без запуска браузера.</p>
+  <p>Выбор сервера рядом со входом опирается на пример Bluesky в <a href="https://www.lazyweb.com/">Lazyweb</a> (2025-04-27-01-19-20-.png).</p>
+</footer>
+<script>
+function variant(id, title, description) {
+  const card = document.querySelector('template').content.firstElementChild.cloneNode(true)
+  const find = selector => card.querySelector(selector)
+  card.id = id
+  find('h2 span').textContent = id
+  find('h2').append(title)
+  find('p').textContent = description
+  document.querySelector('main').append(card)
+
+  const help = find('.help')
+  const about = find('.about')
+  const layer = find('.layer')
+  const close = find('.close')
+  const input = find('input')
+  const result = find('.result')
+  const inline = id === 'A'
+  const target = inline ? about : layer
+  about.id = 'help-' + id
+  help.setAttribute('aria-controls', about.id)
+  if (inline) {
+    find('.editor').after(about)
+    layer.remove()
+    find('header').remove()
+  } else {
+    about.setAttribute('role', id === 'B' ? 'dialog' : 'region')
+    close.onclick = () => display(false)
+    layer.onclick = event => {
+      if (event.target === layer) display(false)
+    }
+  }
+  if (id === 'C') {
+    close.setAttribute('aria-label', 'Назад ко входу')
+    close.querySelector('path').setAttribute('d', 'M20 12H4M11 5L4 12L11 19')
+    function question(text, answer, open = false) {
+      const details = document.createElement('details')
+      const summary = document.createElement('summary')
+      summary.textContent = text
+      details.open = open
+      details.append(summary, answer)
+      find('.join').before(details)
+    }
+    question('Как узнать свой сервер?', find('.example'), true)
+    question('Можно общаться с другими серверами?', find('.rules'))
+    const invitation = document.createElement('p')
+    invitation.textContent = 'Вставьте ссылку-приглашение целиком в поле «Сервер» на экране входа.'
+    question('Куда вставить приглашение?', invitation)
+  }
+
+  function display(open, initial = false) {
+    target.hidden = !open
+    help.setAttribute('aria-expanded', String(open))
+    find('.scroll').inert = open && !inline
+    if (open) {
+      result.textContent = ''
+      about.scrollTop = 0
+    }
+    if (!initial) {
+      const control = open && !inline ? close : help
+      control.focus({ preventScroll: true })
+      control.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  help.onclick = () => display(target.hidden)
+  card.onkeydown = event => {
+    if (event.key === 'Escape' && !target.hidden) display(false)
+  }
+  find('.join').onclick = event => {
+    event.preventDefault()
+    display(false)
+    result.textContent = 'Имитация перехода на joinmastodon.org'
+    result.scrollIntoView({ block: 'nearest' })
+  }
+  input.oninput = () => {
+    result.textContent = ''
+    find('.recommend').hidden = input.value.trim().toLowerCase() === 'mastodon.social'
+  }
+  find('.recommend').onclick = () => {
+    input.value = 'mastodon.social'
+    input.oninput()
+    result.textContent = ''
+    input.focus()
+  }
+  display(true, true)
+}
+variant('A', 'Под полем', 'Справка раскрывается на месте. Можно сразу исправить адрес.')
+variant('B', 'Нижняя шторка', 'Пример и пояснение видны вместе. Закройте крестиком или нажмите на фон.')
+variant('C', 'Отдельный экран', 'Вопросы раскрываются независимо. Стрелка возвращает ко входу.')
+
+const width = document.getElementById('width')
+const scale = document.getElementById('scale')
+function resize() {
+  document.documentElement.style.setProperty('--width', width.value + 'px')
+  document.documentElement.style.setProperty('--scale', scale.value)
+}
+width.onchange = scale.onchange = resize
+resize()
+</script>
+</body>
+</html>

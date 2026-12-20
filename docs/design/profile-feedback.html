@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сохранение профиля · D08.44 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:enabled:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+button:disabled { opacity: .48; cursor: default }
+.scene { display: flex; flex-direction: column; height: 640px; container-type: inline-size }
+header { display: flex; flex-wrap: wrap; align-items: center; padding: 4px 10px 4px 4px; border-bottom: 1px solid var(--line) }
+header strong { font-size: 1.2em; font-weight: 600 }
+.save { margin-left: auto; font-size: .875em; color: var(--accent); font-weight: 600 }
+.content { overflow: auto; padding: 0 16px 20px; scrollbar-width: thin }
+.photos button { gap: 12px; padding: 0; color: var(--accent); font-weight: 550 }
+.picture { flex: none; display: grid; place-items: center; align-content: center; overflow: hidden; background: var(--neutral); border-radius: 10px }
+.picture::before, .picture svg { grid-area: 1 / 1 }
+.picture::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.avatar .picture { width: 80px; height: 80px; border-radius: 50% }
+.avatar .picture::before { background-position: 99% 1% }
+.picture svg { color: white; background: #15121cbc; width: 36px; height: 36px; padding: 7px; border-radius: 50%; z-index: 1 }
+.photos { margin: 0 -16px; display: flex; flex-direction: column }
+.cover, .cover .picture { width: 100%; height: 110px; border-radius: 0 }
+.avatar { position: relative; margin: -36px 0 0 16px; border-radius: 50%; width: 80px; background: var(--surface); box-shadow: 0 0 0 3px var(--surface) }
+.hint { font-size: .8125em; margin-top: 10px }
+.fields { display: grid; gap: 16px; margin-top: 18px }
+.fields label { min-width: 0; font-size: .875em; color: var(--on-neutral) }
+input, textarea { display: block; width: 100%; min-width: 0; margin-top: 4px; padding: 12px; min-height: 48px; font: 400 1.143em/1.4 Inter, sans-serif; background: var(--neutral); border: none; border-radius: 10px; color: var(--ink); resize: vertical }
+.reopen { margin: auto; color: var(--accent) }
+[hidden] { display: none !important }
+:root { --error-bg: #FFE8E5 }
+:root:has(#theme [value=dark]:checked) { --error-bg: #482324 }
+.scene { position: relative }
+.content { flex: 1 }
+.meta { border-block: 1px solid var(--line); padding: 10px 0; font-size: .875em }
+.notice, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px }
+.notice { background: var(--error-bg); font-size: .875em; padding: 4px 8px 4px 14px }
+.notice span { flex: 1 1 11em; padding: 6px 0 }
+.notice svg { color: var(--error); flex: none }
+.notice button, .actions button, #reset { color: var(--accent); font-weight: 600 }
+.notice button, .actions { margin-left: auto }
+#A .notice { order: 1; margin: 12px; border-radius: 12px; box-shadow: 0 2px 10px #100C1626 }
+.status { padding: 12px 16px; background: var(--neutral); font-size: .875em }
+.status.busy::before { content: ""; display: inline-block; width: .85em; height: .85em; margin-right: 10px;
+  border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .status.busy::before { animation: none } }
+.scrim { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: #120E1866; z-index: 2 }
+.panel { background: var(--surface); width: min(100%, 320px); padding: 20px; border-radius: 20px; max-height: 100%; overflow: auto }
+h3 { margin: 0 0 10px; font-size: 1.2em; font-weight: 600 }
+.actions { justify-content: end; margin-top: 16px; font-size: .875em }
+.actions .discard { color: var(--error) }
+footer { margin-top: 12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.44 · Мой профиль</nav>
+<h1>Не удалось сохранить профиль</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> В каждом варианте свой черновик. Измените имя, повторите запрос или закройте редактор.</p>
+<form>
+  <label>Сценарий<select id="scenario"><option value="write">Ошибка сохранения</option><option value="refresh">Сохранено, профиль не загрузился</option><option value="draft">Черновик</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <button type="button" id="reset">Начать заново</button>
+</form>
+<main>
+  <article id="A"><h2><span>A</span>Внизу</h2><p>Короткое уведомление остаётся у нижнего края формы.</p></article>
+  <article id="B"><h2><span>B</span>Под шапкой</h2><p>Полоса с ошибкой видна при прокрутке. Можно сразу продолжить правки.</p></article>
+  <article id="C"><h2><span>C</span>Диалог</h2><p>Сначала выбираем действие. «Вернуться» открывает тот же черновик.</p></article>
+</main>
+<footer>Данные вымышлены. Запросы имитируются. Доступны правки имени и описания. Смена сценария сбрасывает все три формы.
+<br><a href="profile-editor.html#B">D08.40 · Редактор профиля</a> · <a href="feedback.html#C">D05.6 · Ошибки</a></footer>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="camera" viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/></symbol></svg>
+<template>
+  <div class="viewport scene">
+    <header>
+      <button class="close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
+      <strong>Профиль</strong><button class="save">Сохранить</button>
+    </header>
+    <div class="notice" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6m0 3v.3"/></svg>
+      <span role="alert"></span><button class="retry">Повторить</button>
+    </div>
+    <div class="status" role="status" hidden></div>
+    <div class="content">
+      <div class="photos">
+        <button class="cover" disabled aria-label="Изменить обложку"><span class="picture"><svg aria-hidden="true"><use href="#camera"/></svg></span></button>
+        <button class="avatar" disabled aria-label="Изменить аватар"><span class="picture"><svg aria-hidden="true"><use href="#camera"/></svg></span></button>
+      </div>
+      <p class="hint">Перед изменением снимков сохраните правки.</p>
+      <div class="fields">
+        <label>Отображаемое имя<input name="displayName"></label>
+        <label>О себе<textarea rows="3" name="bio"></textarea></label>
+        <div>Поля профиля</div>
+        <div class="meta">Сайт<p>velo.social</p></div>
+      </div>
+    </div>
+    <button class="reopen" hidden>Изменить профиль</button>
+    <div class="scrim" hidden>
+      <section class="panel" role="dialog">
+        <h3></h3><p></p>
+        <div class="actions"><button class="back">Вернуться</button><button class="confirm"></button></div>
+      </section>
+    </div>
+  </div>
+</template>
+<script>
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').onchange = resize
+resize()
+
+for (const article of document.querySelectorAll('article')) {
+  article.append(document.querySelector('template').content.cloneNode(true))
+  const find = selector => article.querySelector(selector)
+  const save = find('.save')
+  const name = find('input')
+  const bio = find('textarea')
+  const status = find('.status')
+  const scrim = find('.scrim')
+  const confirm = find('.confirm')
+  const scenario = document.querySelector('#scenario')
+  const snapshot = () => ({ name: name.value, bio: bio.value })
+  const dirty = () => name.value !== saved.name || bio.value !== saved.bio
+  let saved, state, timer, discarding, open
+
+  function reset() {
+    clearTimeout(timer)
+    state = scenario.value
+    open = true
+    discarding = false
+    name.value = 'Анна Ветрова'
+    bio.value = 'Езжу на велосипеде и фотографирую города. Делюсь маршрутами выходного дня.'
+    saved = snapshot()
+    if (state !== 'refresh') saved.name = 'Анна'
+    find('.content').scrollTop = 0
+    render()
+  }
+
+  function render() {
+    const busy = state === 'saving' || state === 'loading'
+    const refresh = state === 'refresh'
+    const error = state === 'write' || refresh
+    const modal = discarding || (error && article.id === 'C')
+    const message = refresh ? 'Изменения сохранены. Не удалось загрузить профиль.' : 'Не удалось сохранить изменения'
+    const action = refresh ? 'Загрузить снова' : 'Повторить'
+    find('.scene').dataset.state = state
+    find('header').hidden = find('.content').hidden = !open
+    find('.reopen').hidden = open
+    find('.close').disabled = busy
+    save.hidden = busy || error
+    save.disabled = !dirty()
+    name.readOnly = bio.readOnly = busy || refresh
+    find('.hint').hidden = !dirty()
+    find('.notice').hidden = !open || !error || article.id === 'C'
+    find('.notice span').textContent = message
+    find('.retry').textContent = action
+    status.hidden = !open || !(busy || state === 'saved' || state === 'loaded')
+    status.classList.toggle('busy', busy)
+    status.textContent = {
+      saving: 'Сохраняем изменения…', loading: 'Загружаем профиль…',
+      saved: 'Изменения сохранены', loaded: 'Профиль обновлён'
+    }[state] || ''
+    scrim.hidden = !modal
+    for (const el of article.querySelectorAll('header,.content,.notice')) el.inert = modal
+    const title = discarding ? 'Отменить правки?' : refresh ? 'Не удалось загрузить профиль' : message
+    find('.panel').setAttribute('aria-label', title)
+    find('h3').textContent = title
+    find('.panel p').textContent = discarding ? 'Несохранённые изменения будут потеряны.'
+      : refresh ? 'Изменения сохранены. Загрузить профиль ещё раз?' : 'Все правки остались в редакторе.'
+    confirm.textContent = discarding ? 'Отменить правки' : action
+    confirm.classList.toggle('discard', discarding)
+  }
+
+  function submit() {
+    const readOnly = state === 'refresh'
+    if (!readOnly && !['write', 'draft'].includes(state)) return
+    state = readOnly ? 'loading' : 'saving'
+    render()
+    timer = setTimeout(() => {
+      if (!readOnly) saved = snapshot()
+      state = readOnly ? 'loaded' : 'saved'
+      render()
+    }, 1100)
+  }
+
+  function closeEditor() {
+    name.value = saved.name
+    bio.value = saved.bio
+    state = 'draft'
+    discarding = open = false
+    find('.content').scrollTop = 0
+    render()
+    find('.reopen').focus()
+  }
+  find('.fields').oninput = () => {
+    state = 'draft'
+    render()
+  }
+  find('.close').onclick = () => {
+    if (!dirty()) return closeEditor()
+    discarding = true
+    render()
+    find('.back').focus()
+  }
+  find('.back').onclick = () => {
+    if (!discarding && state === 'refresh') return closeEditor()
+    if (!discarding) state = 'draft'
+    discarding = false
+    render()
+    name.focus({ preventScroll: true })
+  }
+  scrim.onkeydown = event => {
+    if (event.key === 'Escape') find('.back').click()
+  }
+  find('.reopen').onclick = () => {
+    open = true
+    render()
+    find('.close').focus()
+  }
+  save.onclick = find('.retry').onclick = submit
+  confirm.onclick = () => discarding ? closeEditor() : submit()
+  scenario.addEventListener('change', reset)
+  document.querySelector('#reset').addEventListener('click', reset)
+  reset()
+}
+</script>
+</body>
+</html>

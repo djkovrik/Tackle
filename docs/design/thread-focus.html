@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Обсуждение · D08.2 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+.post + .post { border-top: 1px solid var(--line) }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.context {
+  display: grid; gap: 4px; padding-bottom: 8px; color: var(--muted);
+  font-size: .8125em; line-height: calc(18 / 13); font-weight: 500;
+}
+.label { display: flex; gap: 6px; align-items: flex-start }
+.label svg { width: 16px; height: 16px; flex: none; margin-top: calc((1lh - 16px) / 2) }
+.actions { display: flex; justify-content: space-between; column-gap: clamp(0px, 25% - 60px, 8px) }
+.count { white-space: nowrap }
+[data-mode=B].actions { column-gap: clamp(0px, 25% - 60px, 4px) }
+[data-mode=B] .action { flex-direction: column; justify-content: flex-start; gap: 2px; padding-block: 6px }
+[data-mode=B] .action:nth-child(-n+3) { flex: 1 1 auto }
+[data-mode=B] .count {
+  min-height: 1lh; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+.action {
+  display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+article > p { min-height: 3em }
+.scene {
+  --tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  height: 688px; display: flex; flex-direction: column;
+}
+.bar { display: flex; align-items: center; padding: 4px 16px 4px 4px; gap: 4px; border-bottom: 1px solid var(--line) }
+.bar h3 { margin: 0; font-size: 1.25em; font-weight: 600 }
+.back { width: 48px; height: 48px; display: grid; place-items: center; flex: none }
+.back svg { width: 24px; height: 24px }
+.thread { flex: 1; overflow-y: auto; position: relative; scrollbar-width: thin; overflow-anchor: none }
+.scene :focus-visible { outline-offset: -2px }
+.marker, .answers { margin: 0; color: var(--accent); font-size: .875em; line-height: calc(20 / 14); font-weight: 600 }
+.marker { margin: 4px 0 8px }
+#A .focus { background: var(--tint) }
+#B .marker { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+#B .focus .text { font-size: 1.125em; line-height: calc(25 / 18) }
+.answers { border-top: 1px solid var(--line); padding: 12px 16px 4px; color: var(--ink) }
+#C .marker { width: fit-content; border-radius: 8px; padding: 3px 8px; font-size: .8125em; background: var(--tint) }
+.meta { margin-top: 8px; text-wrap: balance }
+.message { min-height: 100%; display: grid; place-items: center; align-content: center; gap: 16px; padding: 24px; text-align: center }
+.retry { border: none; padding: 4px 0; min-height: 48px; background: transparent; cursor: pointer; font: inherit }
+.retry span { display: grid; place-items: center; min-height: 40px; padding: 6px 20px; border-radius: 12px; background: var(--accent); color: var(--surface); font-size: .875em; font-weight: 600 }
+.spinner { width: 40px; height: 40px; border: 4px solid var(--accent); border-right-color: transparent; border-radius: 50% }
+@media (prefers-reduced-motion: no-preference) { .spinner { animation: turn .9s linear infinite } }
+@keyframes turn { to { transform: rotate(360deg) } }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.2 · Утверждён B</nav>
+<h1>Выбранный пост в обсуждении</h1>
+<p>В длинной ветке обсуждение открывается на выбранном посте Миры. Прокрутите вверх, чтобы прочитать предыдущие посты.</p>
+<form>
+  <label>Состояние<select id="state">
+    <option value="short">Короткая ветка</option>
+    <option value="long">Длинная ветка</option>
+    <option value="no-replies">Без ответов</option>
+    <option value="loading">Загрузка</option>
+    <option value="error">Ошибка</option>
+    <option value="unavailable">Пост недоступен</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5L4.7 11Q3.6 12 4.7 13L11 19"/></symbol>
+</svg>
+<main></main>
+<footer>Данные условные. Во всех трёх вариантах «Выбранный пост» доступен диктору как заголовок.
+Основа — <a href="post-layout.html#C">компоновка C</a>, <a href="reply-context.html#R3">ответ R3</a> и
+<a href="post-counts.html#A">счётчики A + B</a>. Работают настройки, прокрутка и повтор загрузки. Значки навигации и действий показаны для сравнения.</footer>
+<script>
+const layouts = [
+  ['A', 'Подложка', 'Цвет выделяет весь пост. Над автором стоит подпись «Выбранный пост».'],
+  ['B', 'Крупный текст', 'Текст выбранного поста — 18/25 sp, остальных — 16/22 sp. Метаданные выбранного поста размещаем под текстом. Заголовок «Ответы» показываем только при наличии ответов.'],
+  ['C', 'Метка', 'Цвет выделяет только подпись над автором. Размер текста везде одинаковый.']
+]
+const alex = {name: 'Алекс', handle: '@alex@town.example'}
+const mira = {name: 'Мира Левина', handle: '@mira@social.example'}
+const ilya = {name: 'Илья', handle: '@ilya@town.example'}
+const before = [
+  [ilya, '40 мин', 'Кто едет завтра на пикник?'],
+  [alex, '35 мин', 'Я поеду из центра.'],
+  [mira, '29 мин', 'Тогда удобнее через парк.']
+]
+const question = [alex, '18 мин', 'Дорожку у реки уже открыли?']
+const selected = [mira, '12 мин', 'Да, сегодня проехала там на велосипеде. Новый мост открыт и для пешеходов.']
+const answer = [ilya, '10 мин', 'Спасибо за хорошие новости!']
+const after = [
+  [alex, '8 мин', 'А где съезд с набережной?'],
+  [mira, '6 мин', 'Сразу за причалом, там есть указатель.'],
+  [ilya, '4 мин', 'Предлагаю встретиться у причала в десять.'],
+  [alex, '2 мин', 'Договорились!']
+]
+const threads = {
+  short: [question, selected, answer],
+  long: [...before, question, selected, answer, ...after],
+  'no-replies': [question, selected]
+}
+
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+
+function action(kind, name, count = '') {
+  return `<span class="action" role="img" aria-label="${name}${count ? ' · ' + count : ''}">
+    ${icon(kind)}<span class="count">${count}</span></span>`
+}
+
+function postRow(posts, index, layout) {
+  const [author, ago, text] = posts[index]
+  const focus = posts[index] === selected
+  const hasReply = index < posts.length - 1
+  const previous = posts[index - 1]?.[0]
+  return `<section class="post${focus ? ' focus' : ''}">
+    ${focus ? '<h4 class="marker">Выбранный пост</h4>' : ''}
+    <header>
+      <span class="avatar" aria-hidden="true">${author.name[0]}</span>
+      <div>${author.name}<small>${author.handle} <time>· ${ago}</time></small></div>
+    </header>
+    ${previous ? `<div class="context"><div class="label reply">${icon('reply')}<span>Ответ для ${previous.handle}</span></div></div>` : ''}
+    <div class="text">${text}</div>
+    ${focus ? '<small class="meta">19 дек. 2026, 15:20 · Отредактирован · Tackle</small>' : ''}
+    <div class="actions">
+      ${action('reply', 'Ответы', hasReply ? 1 : '')}
+      ${action('boost', 'Продвижение', focus ? 2 : '')}
+      ${action('star', 'Избранное', focus ? 14 : 3)}
+      ${action('share', 'Поделиться')}
+      ${action('actions', 'Меню поста')}
+    </div>
+  </section>${focus && hasReply && layout === 'B' ? '<h4 class="answers">Ответы</h4>' : ''}`
+}
+
+const state = document.querySelector('#state')
+const main = document.querySelector('main')
+main.innerHTML = layouts.map(([id, title, hint]) => `
+  <article id="${id}">
+    <h2><span>${id}</span>${title}</h2>
+    <p>${hint}</p>
+    <div class="viewport scene">
+      <div class="bar"><span class="back" role="img" aria-label="Назад">${icon('back')}</span><h3>Обсуждение</h3></div>
+      <div class="thread" role="region" aria-label="Обсуждение · ${title}" tabindex="0"></div>
+    </div>
+  </article>`).join('')
+
+const messages = {
+  loading: '<div class="spinner" role="progressbar" aria-label="Загрузка обсуждения"></div>',
+  error: 'Не удалось загрузить обсуждение.<button class="retry" type="button"><span>Повторить</span></button>',
+  unavailable: 'Пост удалён или недоступен.'
+}
+
+function measure() {
+  for (const article of main.children) {
+    const scene = article.querySelector('.scene')
+    for (const row of scene.querySelectorAll('.actions')) {
+      row.dataset.mode = 'A'
+      if (row.lastElementChild.getBoundingClientRect().right > row.getBoundingClientRect().right) {
+        row.dataset.mode = 'B'
+      }
+    }
+    const thread = scene.querySelector('.thread')
+    thread.scrollTop = state.value === 'long' ? thread.querySelector('.focus').offsetTop : 0
+  }
+}
+
+function size() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+
+let retryTimer
+function render() {
+  clearTimeout(retryTimer)
+  size()
+  const posts = threads[state.value]
+  for (const article of main.children) {
+    article.querySelector('.thread').innerHTML = posts
+      ? posts.map((_, i) => postRow(posts, i, article.id)).join('')
+      : `<div class="message" role="status">${messages[state.value]}</div>`
+  }
+  measure()
+}
+
+main.addEventListener('click', event => {
+  const retry = event.target.closest('.retry')
+  if (!retry) return
+  retry.closest('.thread').focus({preventScroll: true})
+  state.value = 'loading'
+  render()
+  retryTimer = setTimeout(() => {
+    state.value = 'short'
+    render()
+  }, 800)
+})
+
+document.querySelector('form').addEventListener('change', event => {
+  if (event.target === state) render()
+  else if (event.target.id !== 'theme') {
+    size()
+    measure()
+  }
+})
+render()
+document.fonts.ready.then(measure)
+const observer = new ResizeObserver(measure)
+main.querySelectorAll('.scene').forEach(scene => observer.observe(scene))
+</script>
+</body>
+</html>

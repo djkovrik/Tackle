@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Очередь публикаций · D08.11 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { display: flex; flex-direction: column; height: 720px; background: #efdee6; container-type: inline-size }
+:root:has(#theme [value=dark]:checked) .scene { background: #51444c }
+header { display: flex; align-items: center; gap: 4px; padding: 6px 8px; color: var(--on-neutral) }
+header strong { flex: 1; font-size: 1.125em; font-weight: 500 }
+header button:disabled { opacity: .38; cursor: default }
+.list, .details { flex: 1; overflow: auto; background: var(--surface); border-radius: 8px 8px 0 0; scrollbar-width: thin }
+.list { display: flex; flex-direction: column }
+.list > * { flex: none }
+.zone { font-size: .8125em; margin: 14px 16px 0 }
+h3 { font-size: 1em; margin: 20px 16px 4px; font-weight: 650 }
+h3 span { font-size: .875em; font-weight: 400; color: var(--muted) }
+.row { text-align: left; padding: 16px; gap: 14px; align-items: flex-start; border-radius: 0; border-bottom: 1px solid var(--line) }
+.copy { flex: 1; min-width: 0 }
+time { color: var(--accent); font-weight: 600; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums }
+#A time { font-size: .9em; margin-bottom: 8px }
+#A .row { align-items: center; padding: 20px 12px 20px 20px; color: var(--on-neutral) }
+.summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--ink) }
+#A .summary { display: block }
+#B time { width: 3.1em }
+#C .row { margin: 8px 12px 0; border-radius: 14px; background: var(--neutral); border: none; align-items: center }
+#C .row:hover { background: var(--line) }
+#C time { margin-bottom: 6px }
+.photo { flex: none; width: 64px; aspect-ratio: 1; border-radius: 8px; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--on-neutral); font-size: .8125em; margin-top: 8px }
+.meta span { display: flex; align-items: center; gap: 5px }
+.meta svg, time svg { width: 18px; height: 18px; flex: none }
+.notice { padding: 24px; display: grid; justify-items: center; gap: 12px; text-align: center }
+.notice:only-child { margin: auto }
+.notice svg { color: var(--accent); width: 40px; height: 40px }
+.notice p { font-size: .9em }
+.action { background: var(--accent); color: var(--on-accent); font-size: .9em; padding: 8px 20px; border-radius: 32px; font-weight: 600 }
+.action:hover { background: var(--ink); color: var(--surface) }
+.details { padding: 20px }
+.details p { margin: 16px 0; color: var(--ink) }
+.details .photo { width: 44% }
+.pictures { display: flex; gap: 8px; margin: 16px 0 }
+.photo + .photo { background-position: 99% 1% }
+@container (width < 19em) {
+  #B .row { flex-direction: column; gap: 6px }
+  #B .copy { flex: auto; width: 100% }
+  #C .photo { width: 44px }
+  header { flex-wrap: wrap; justify-content: space-between }
+  header strong { order: 1; flex-basis: 100%; padding: 0 8px 4px; font-size: 1em }
+}
+@container (width < 14em) {
+  #C .row { flex-direction: column; align-items: start }
+  #C .copy { width: 100% }
+}
+</style>
+</head>
+<body>
+<nav><a href="editor-schedule.html#B">Tackle · Планирование публикации</a> D08.11 · <a href="#B">Утверждён B</a></nav>
+<h1>Запланированные посты</h1>
+<p>Для внедрения выбрали B. В приложении пока сохраняется порядок загрузки. Откройте пост, чтобы прочитать его целиком. Стрелка вернёт вас к той же позиции в списке.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+<label>Пример<select id="scenario">
+  <option value="normal">Обычная очередь</option>
+  <option value="long">Много постов и длинный текст</option>
+  <option value="empty">Пустая очередь</option>
+  <option value="loading">Загрузка</option>
+  <option value="error">Ошибка загрузки</option>
+  <option value="pageError">Ошибка следующей страницы</option>
+</select></label>
+</form>
+<main>
+  <article id="A"><h2><span>A</span>По порядку загрузки</h2><p>У каждого поста своя дата. Текст показан целиком, как в приложении.</p></article>
+  <article id="B"><h2><span>B</span>Расписание</h2><p>Время слева, при крупном шрифте — над текстом. До трёх строк текста и короткие подписи для вложений, опросов и ограниченной аудитории.</p></article>
+  <article id="C"><h2><span>C</span>Карточки по дням</h2><p>Время над текстом. Справа виден первый снимок, если его можно показать.</p></article>
+</main>
+<footer>В B и C группируем только загруженные посты по местным датам, часовой пояс указываем один раз. Под предупреждением скрываем текст и миниатюры. После загрузки следующей страницы порядок может измениться. Пример на 19 декабря 2026 года. Данные вымышлены.</footer>
+<script>
+const paths = {
+  back: 'M20 12H4m8-8-8 8 8 8',
+  next: 'm9 6 6 6-6 6',
+  refresh: 'M20 11a8 8 0 1 0-1 5M20 4v7h-7',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+  photo: 'M3 3h18v18H3zM3 17l6-6 5 5 3-3 4 4M16 8h.1',
+  poll: 'M5 4v16h15M9 15h4M9 10h10M9 5h7',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+  hidden: 'M3 3l18 18M9 6q7-3 13 6l-3 4M5 8l-3 4q6 9 14 6'
+}
+function icon(name) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`
+}
+const posts = [
+  {day:19, time:'16:30', text:'У озера нашли тихую дорогу', photos:2},
+  {day:19, time:'19:00', text:'Когда встретимся в парке?', poll:['В субботу утром', 'В воскресенье после обеда']},
+  {day:20, time:'09:00', warning:'Спойлеры к финалу сезона', text:'Так вот кому принадлежал дом у реки!', photos:1},
+  {day:20, time:'12:15', text:'Собираемся у старого моста. Я принесу чай и запасные варежки.', private:true},
+  {day:21, time:'10:00', text:'', photos:1, sensitive:true},
+  {day:21, time:'17:45', text:'С первым снегом!', photos:1}
+]
+const extra = Array.from({length:8}, (_, i) => ({
+  day:19+i, time:'17:10', private:true, photos:1,
+  text:`День ${i+1}. Продолжаю дневник зимних прогулок. Сегодня пошли по следам лисы на снегу и вышли к ручью. На обратном пути успели встретить закат и снять последние лучи солнца на верхушках сосен.`
+}))
+function metadata(post) {
+  const tags = []
+  if (post.warning) tags.push(['hidden','Предупреждение'])
+  if (post.photos) tags.push(['photo', post.photos + ' фото'])
+  if (post.poll) tags.push(['poll','Опрос'])
+  if (post.private) tags.push(['lock','Скрытый'])
+  if (post.sensitive) tags.push(['hidden','Медиа скрыты'])
+  return tags.length ? `<span class="meta">${tags.map(([key,label]) =>
+    `<span>${icon(key)}${label}</span>`).join('')}</span>` : ''
+}
+function photos(post) {
+  if (!post.photos || post.warning || post.sensitive) return ''
+  return '<span class="photo" aria-hidden="true"></span>'
+}
+function row(variant, post, index) {
+  const flat = variant === 'A'
+  const time = `<time>${flat ? icon('clock') + post.day + '.12.2026 ' : ''}${post.time}</time>`
+  return `<button class="row" data-index="${index}">
+    ${variant === 'B' ? time : ''}
+    <span class="copy">
+      ${variant === 'B' ? '' : time}
+      <span class="summary">${post.warning || post.text || 'Пост с вложениями'}</span>
+      ${flat ? '' : metadata(post)}
+    </span>
+    ${flat ? icon('next') : variant === 'C' ? photos(post) : ''}
+  </button>`
+}
+function heading(day) {
+  const label = ['Сегодня','Завтра','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'][day-19]
+  return `<h3>${label} <span>· ${day} декабря</span></h3>`
+}
+const scenario = document.querySelector('#scenario')
+const width = document.querySelector('#width')
+const scale = document.querySelector('#scale')
+function setup(article) {
+  const variant = article.id
+  article.insertAdjacentHTML('beforeend', `<div class="viewport"><section class="scene">
+    <header><button class="back" aria-label="Назад">${icon('back')}</button>
+      <strong>Запланированные</strong>
+      <button class="refresh" aria-label="Обновить">${icon('refresh')}</button>
+    </header>
+    <div class="list" tabindex="0" aria-label="Очередь"></div>
+    <div class="details" hidden tabindex="-1"></div>
+  </section></div>`)
+  const find = selector => article.querySelector(selector)
+  const list = find('.list'), details = find('.details'), refresh = find('.refresh')
+  let items, timer, selected, state
+  function render(mode) {
+    clearTimeout(timer)
+    state = mode
+    details.hidden = true
+    refresh.hidden = list.hidden = false
+    refresh.disabled = ['loading','appending'].includes(mode)
+    find('strong').textContent = 'Запланированные'
+    items = mode === 'long' ? [...extra,...posts] :
+      ['pageError','appending'].includes(mode) ? posts.slice(0,2) :
+      mode === 'normal' ? [...posts] : []
+    let content = ''
+    if (variant !== 'A' && items.length) {
+      items.sort((a,b) => a.day-b.day || a.time.localeCompare(b.time))
+      content = '<p class="zone">Местное время · UTC+3</p>'
+    }
+    items.forEach((post,i) => {
+      if (variant !== 'A' && post.day !== items[i-1]?.day) content += heading(post.day)
+      content += row(variant, post, i)
+    })
+    const error = mode === 'pageError' ? 'Не удалось загрузить следующие посты' : 'Не удалось загрузить запланированные посты'
+    if (!['normal','long'].includes(mode)) {
+      const message = mode === 'empty'
+        ? icon('clock') + '<strong>Нет запланированных постов</strong><p>Выберите дату и время публикации в редакторе, и пост появится здесь.</p>'
+        : refresh.disabled ? '<progress aria-label="Загрузка"></progress>'
+        : error + '<button class="retry action">Повторить</button>'
+      content += `<div class="notice" role="status">${message}</div>`
+    }
+    list.innerHTML = content
+    list.scrollTop = 0
+  }
+  function openPost(button) {
+    selected = button
+    const post = items[button.dataset.index]
+    refresh.hidden = list.hidden = true
+    find('strong').textContent = 'Просмотр поста'
+    details.hidden = false
+    details.innerHTML = `<time>${post.day} декабря 2026 · ${post.time}</time>
+      <p class="zone">Местное время · UTC+3</p>
+      <p>${post.warning || post.text || 'Пост с вложениями'}</p>
+      ${metadata(post)}
+      ${post.warning ? '<button class="show action">Показать текст</button>' : ''}
+      ${post.poll && !post.warning ? '<ul>' + post.poll.map(answer => `<li>${answer}</li>`).join('') + '</ul>' : ''}
+      ${photos(post) ? `<div class="pictures">${photos(post).repeat(post.photos)}</div>` : ''}`
+    find('.show')?.addEventListener('click', event => {
+      event.currentTarget.outerHTML = `<p>${post.text}</p>`
+    })
+    details.scrollTop = 0
+    details.focus()
+  }
+  function back() {
+    if (details.hidden) {
+      scenario.focus()
+      return
+    }
+    details.hidden = true
+    refresh.hidden = list.hidden = false
+    find('strong').textContent = 'Запланированные'
+    selected.focus({preventScroll:true})
+  }
+  function load(append) {
+    const result = ['long','empty'].includes(state) ? state : 'normal'
+    render(append ? 'appending' : 'loading')
+    list.focus({preventScroll:true})
+    timer = setTimeout(() => {
+      render(result)
+      if (append) find('[data-index="2"]').focus({preventScroll:true})
+    }, 750)
+  }
+  find('.back').onclick = back
+  refresh.onclick = () => load(false)
+  article.onkeydown = event => {
+    if (event.key === 'Escape' && !details.hidden) back()
+  }
+  list.onclick = event => {
+    const button = event.target.closest('.row')
+    if (button) openPost(button)
+    if (event.target.closest('.retry')) load(state === 'pageError')
+  }
+  scenario.addEventListener('change', () => render(scenario.value))
+  render(scenario.value)
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', width.value + 'px')
+  document.documentElement.style.setProperty('--scale', scale.value)
+}
+width.onchange = scale.onchange = resize
+resize()
+document.querySelectorAll('article').forEach(setup)
+</script>
+</body>
+</html>

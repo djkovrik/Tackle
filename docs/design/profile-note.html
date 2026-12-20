@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Личная заметка · D08.33 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header strong { flex: 1; font-weight: inherit }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+.identity { margin-top: 8px }
+.follow { max-width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats div { display:flex; align-items:center; justify-content:center; min-height:48px; flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+.stats.vertical { flex-direction: column }
+.stats.vertical div { flex-direction: row-reverse; justify-content: space-between; padding-inline: 8px }
+.placeholder { border-top: 1px solid var(--line); padding: 22px 16px; display: grid; gap: 18px }
+.placeholder i { width: 63%; height: 10px; border-radius: 5px; background: var(--neutral) }
+.placeholder i:last-child { width: 39% }
+dialog { background: var(--surface); color: var(--ink); border: 0; border-radius: 20px; padding: 20px; width: min(var(--width),92vw); font-size: calc(16px * var(--scale)); overflow-wrap: anywhere }
+dialog::backdrop { background: #100c1670 }
+dialog button { justify-content: start; width: 100%; text-align: left }
+h3 { margin: 0 0 12px }
+
+.row { min-height: 48px }
+.row > :nth-child(2) { margin-left: auto }
+.quiet { color: var(--muted); font-size: .875em }
+.back { display: grid; place-items: center; width: 48px }
+.back svg { width: 24px; height: 24px }
+button:disabled { opacity: .6; cursor: wait }
+.error { font-size: .875em; color: var(--error); margin-top: 8px }
+footer { margin-top: 12px }
+dialog.sheet { margin-bottom: 0; border-radius: 20px 20px 0 0; padding-top: 12px }
+.sheet::before { display: block; content: ""; width: 32px; height: 4px; background: var(--line); border-radius: 4px; margin: 0 auto 20px }
+dialog .address { margin-bottom: 12px }
+.confirm, .remove { color: var(--error); font-weight: 600 }
+.confirm { justify-content: center }
+[hidden] { display:none !important }
+.viewport { position:relative }
+.pop { position:absolute; right:8px; top:52px; z-index:1; width:min(248px,96%); padding:6px;
+  background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 4px 18px #16091926 }
+.pop button, .entry { width:100%; justify-content:start; text-align:left; gap:10px; padding:8px 12px; font-size:.9375em }
+.entry { background:var(--neutral); color:var(--on-neutral); margin-bottom:14px }
+.entry:hover { box-shadow:inset 0 0 0 1px var(--muted) }
+.entry svg { width:20px; height:20px }
+.entry svg:last-child { margin-left:auto }
+.entry strong { font-size:.875em; font-weight:600; color:var(--accent) }
+#A .entry { background:var(--tint); align-items:baseline; padding-block:10px }
+#A .entry svg { align-self:start; color:var(--accent) }
+.preview { margin-top:4px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap }
+.follow svg { width:20px; height:20px }
+.follow.following span { border:0; padding-right:10px; display:flex; align-items:center; gap:4px; background:var(--neutral); color:var(--on-neutral) }
+textarea { font:inherit; display:block; width:100%; resize:vertical; padding:12px; margin-top:16px; background:transparent; color:inherit; border:1px solid var(--muted); border-radius:12px }
+dialog p { font-size:.875em }
+.actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; justify-content:end }
+.actions button { width:auto; justify-content:center; padding:6px 12px; font-size:.875em; font-weight:600; text-align:center }
+#save { background:var(--accent); color:var(--on-accent); border-radius:24px }
+#save:disabled { opacity:.5; cursor:default }
+#save.danger { background:var(--error) }
+#cancel, #stay { color:var(--accent) }
+#notice { color:var(--accent) }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.33 · Публичный профиль</nav>
+<h1>Личная заметка</h1>
+<p><strong>Утверждён вариант B «Строка с замком» со всеми рекомендациями.</strong> Нажмите на строку под счётчиками в <a href="profile-header.html#B">профиле</a> или выберите заметку в меню ⋯. Первую заметку всегда добавляем через меню. Подписка для этого не нужна.</p>
+<form>
+  <label>Пример<select id="sample"><option value="saved">Есть заметка</option><option value="empty">Без заметки</option><option value="long">Длинная заметка</option></select></label>
+  <label>Профиль<select id="state"><option value="following">Вы подписаны</option><option value="open">Без подписки</option><option value="self">Свой профиль</option></select></label>
+  <label>Следующий ответ<select id="response"><option value="ok">Успех</option><option value="error">Ошибка</option></select></label>
+  <label>Имя и адрес<select id="data"><option value="normal">Обычные</option><option value="long">Длинные</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<p id="notice" role="status"></p>
+<footer>Три варианта меняются вместе. Все данные вымышлены. Макет имитирует один сбой при выборе «Ошибка». Действия вне заметки показаны схематично. Изменения хранятся только до перезагрузки страницы.</footer>
+<dialog id="editor" class="sheet" aria-labelledby="title" aria-describedby="address hint">
+  <h3 id="title">Личная заметка</h3>
+  <div id="address" class="address"></div>
+  <p id="hint">Заметка хранится на сервере вашего аккаунта. В публичном профиле она не отображается.</p>
+  <textarea id="draft" aria-label="Текст заметки" rows="5" placeholder="Например, где вы познакомились" autofocus></textarea>
+  <div id="failure" role="alert" class="error"></div>
+  <div class="actions"><button id="cancel">Отмена</button><button id="save">Сохранить</button></div>
+  <button id="delete" class="remove">Удалить заметку</button>
+</dialog>
+<dialog id="check" aria-labelledby="question" aria-describedby="warning">
+  <h3 id="question"></h3><p id="warning"></p>
+  <div class="actions"><button id="stay" autofocus>Вернуться</button><button id="confirm" class="confirm"></button></div>
+</dialog>
+<script>
+const variants = [
+  ['A','Две строки','Начало заметки видно сразу, в том числе на снимках экрана.'],
+  ['B','Строка с замком','Видно, что заметка есть. Текст открывается по нажатию.'],
+  ['C','Только меню','В профиле нет подсказки о заметке. Для чтения нужен ещё один шаг.']
+]
+const byId = id => document.getElementById(id)
+const main = document.querySelector('main')
+const state = () => byId('state').value
+const selfProfile = () => state() === 'self'
+const long = () => byId('data').value === 'long'
+const address = () => long() ? '@anna.vetrova@velotravel.community.example' : '@anna@velo.example'
+const notes = {
+  saved:'Познакомились в велопоходе. Спросить про маршрут вокруг озера.',
+  empty:'',
+  long:'Познакомились в велопоходе прошлой весной. Анна собирает карту тихих дорог и стоянок у воды.\nУточнить, можно ли в июне проехать по старому мосту и где лучше остановиться на ночь.'
+}
+const saved = () => notes[byId('sample').value]
+const icon = path => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+const lock = icon('M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM8 10V7a4 4 0 1 1 8 0v3m-4 4v3')
+function control() {
+  if (selfProfile()) return '<span class="quiet">Ваш профиль</span>'
+  return state()==='following'
+    ? '<div class="follow following"><span>Вы подписаны'+icon('m6 9 6 6 6-6')+'</span></div>'
+    : '<div class="follow"><span>Подписаться</span></div>'
+}
+function entry(id) {
+  if (selfProfile() || !saved() || id==='C') return ''
+  const label = id==='A'
+    ? '<span><strong>Личная заметка</strong><span class="preview"></span></span>'+icon('m4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1ZM14 6l4 4')
+    : lock+'Личная заметка'+icon('m9 6 6 6-6 6')
+  return '<button class="entry" aria-haspopup="dialog">'+label+'</button>'
+}
+function render(showMenu=false) {
+  byId('sample').disabled = byId('response').disabled = selfProfile()
+  byId('notice').textContent=''
+  document.documentElement.style.setProperty('--width',byId('width').value+'px')
+  document.documentElement.style.setProperty('--scale',byId('scale').value)
+  main.innerHTML = variants.map(([id,title,description]) => `
+    <article id="${id}">
+      <h2><span>${id}</span>${title}</h2><p>${description}</p>
+      <div class="viewport scene">
+        <header>
+          <span class="back" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg></span>
+          <strong>Профиль</strong>
+          <button class="menu" aria-label="Действия профиля" aria-controls="pop-${id}" aria-expanded="${showMenu && id==='C'}" ${selfProfile() ? 'hidden' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.5" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+        </header>
+        ${selfProfile() ? '' : `<div id="pop-${id}" class="pop" ${showMenu && id==='C' ? '' : 'hidden'}>
+          <button class="open" aria-haspopup="dialog">${lock}Личная заметка</button>
+        </div>`}
+        <div class="cover"></div>
+        <div class="profile">
+          <div class="row"><span class="avatar bike" aria-hidden="true"></span>${control(id)}</div>
+          <div class="identity">
+            <div class="name">${long() ? 'Анна Ветрова • Велопутешествия и фотография' : 'Анна Ветрова'}</div>
+            <div class="address">${address()}</div>
+          </div>
+          <p class="bio">Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.</p>
+          <div class="stats">
+            <div><b>1,3 К</b><span>Посты</span></div>
+            <div><b>218</b><span>Подписки</span></div>
+            <div><b class="followers">${state() === 'following' ? 947 : 946}</b><span>Подписчики</span></div>
+          </div>
+          ${entry(id)}
+        </div>
+        <div aria-hidden="true" class="placeholder"><i></i><i></i></div>
+      </div>
+    </article>`).join('')
+  const preview = main.querySelector('.preview')
+  if (preview) preview.textContent = saved()
+  measure()
+}
+function measure() {
+  for (const stats of main.querySelectorAll('.stats')) {
+    stats.classList.remove('vertical')
+    const wrapped = [...stats.querySelectorAll('span,b')].some(el => el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1)
+    stats.classList.toggle('vertical',wrapped)
+  }
+}
+const editor = byId('editor')
+const check = byId('check')
+const draft = byId('draft')
+const save = byId('save')
+let origin, busy=false, deleting=false, failed=false
+
+function closeMenus() {
+  for (const pop of main.querySelectorAll('.pop:not([hidden])')) {
+    pop.hidden=true
+    pop.closest('article').querySelector('.menu').setAttribute('aria-expanded','false')
+  }
+}
+document.addEventListener('click', e => {
+  const menu=e.target.closest('.menu')
+  const openMenu=menu?.getAttribute('aria-expanded')==='false'
+  closeMenus()
+  if (openMenu) {
+    menu.setAttribute('aria-expanded','true')
+    const pop=byId(menu.getAttribute('aria-controls'))
+    pop.hidden=false
+    pop.querySelector('button').focus()
+  }
+  const entry=e.target.closest('.open,.entry')
+  if (entry) {
+    origin='#'+entry.closest('article').id
+    deleting=false
+    const target=entry.matches('.entry') ? entry : document.querySelector(origin+' .menu')
+    target.focus()
+    byId('address').textContent=address()
+    byId('notice').textContent=''
+    draft.value=saved()
+    failed=false
+    update()
+    editor.showModal()
+  }
+})
+document.addEventListener('keydown', e => {
+  if (editor.open || e.key!=='Escape') return
+  const menu=main.querySelector('[aria-expanded=true]')
+  closeMenus()
+  menu?.focus()
+})
+function update() {
+  const empty=!draft.value.trim()
+  save.disabled=busy || draft.value===saved() || (empty && !saved())
+  save.classList.toggle('danger', empty && !!saved())
+  save.textContent=busy ? 'Сохраняем…' : empty && saved() ? 'Удалить' : failed ? 'Повторить' : 'Сохранить'
+  byId('delete').hidden=!saved() || empty
+  byId('delete').textContent=failed && deleting ? 'Повторить удаление' : 'Удалить заметку'
+  byId('delete').disabled=byId('cancel').disabled=draft.readOnly=busy
+  byId('failure').textContent=failed ? 'Не удалось сохранить изменения. Проверьте соединение и повторите попытку.' : ''
+  if (failed && deleting) {
+    byId('failure').textContent='Не удалось удалить заметку. Попробуйте ещё раз.'
+    if (!empty) save.textContent='Сохранить'
+  }
+}
+function ask(remove) {
+  check.dataset.action=remove ? 'delete' : 'leave'
+  byId('question').textContent=remove ? 'Удалить личную заметку?' : 'Выйти без сохранения?'
+  byId('warning').textContent=remove ? 'Заметка об аккаунте '+address()+' и все правки будут удалены.' : 'Вы потеряете последние изменения.'
+  byId('confirm').textContent=remove ? 'Удалить' : 'Выйти'
+  check.showModal()
+}
+function cancel() {
+  if (busy) return
+  if (draft.value!==saved()) ask(false)
+  else editor.close()
+}
+function submit(value) {
+  if (busy || value===saved()) return
+  busy=true
+  deleting=value===''
+  failed=false
+  update()
+  setTimeout(() => {
+    busy=false
+    failed=byId('response').value==='error'
+    byId('response').value='ok'
+    update()
+    if (failed) {
+      draft.focus()
+      return
+    }
+
+    editor.close()
+    const focusClass=document.activeElement.matches('.entry') && value ? '.entry' : '.menu'
+    notes[byId('sample').value]=value
+    render()
+    document.querySelector(origin+' '+focusClass).focus()
+    byId('notice').textContent=value ? 'Заметка сохранена' : 'Заметка удалена'
+  },600)
+}
+draft.oninput=update
+save.onclick=() => draft.value.trim() ? submit(draft.value) : ask(true)
+byId('delete').onclick=() => ask(true)
+byId('cancel').onclick=cancel
+editor.oncancel=e => { e.preventDefault(); cancel() }
+byId('stay').onclick=() => check.close()
+byId('confirm').onclick=() => {
+  check.close()
+  if (check.dataset.action==='leave') return editor.close()
+  submit('')
+}
+document.querySelector('form').onchange=e => {
+  document.documentElement.style.setProperty('--width',byId('width').value+'px')
+  document.documentElement.style.setProperty('--scale',byId('scale').value)
+  if (['state','sample','data'].includes(e.target.id)) render(true)
+  else measure()
+}
+window.addEventListener('resize',measure)
+document.fonts.ready.then(measure)
+render(true)
+</script>
+</body>
+</html>

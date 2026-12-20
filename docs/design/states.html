@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tackle · Действия поста</title>
+<style>
+@font-face{font-family:Inter;src:url(fonts/Inter.ttf);font-weight:100 900}
+:root{--bg:#FCFBFC;--ink:#241D26;--accent:#943569;--grey:#68616D;--line:#EDEBEF;--tint:#FBE5F1}
+:root.dark{--bg:#19161D;--ink:#F4EDF4;--accent:#F39BCB;--grey:#BAB3C0;--line:#353139;--tint:#4D243E}
+body{margin:auto;padding:16px;max-width:800px;background:var(--bg);color:var(--ink);font:400 16px/1.4 Inter,sans-serif}
+nav,section,.row,button,.reply{display:flex;align-items:center;justify-content:space-between;gap:4px}
+a,button[aria-pressed=true]{color:var(--accent)}
+button,.reply{background:transparent;position:relative;font:400 13px Inter;color:var(--grey);border:0;min-width:48px;min-height:48px;justify-content:center;padding:0}
+button{cursor:pointer}nav button{font-size:14px;color:var(--ink);padding:0 12px;background:var(--line);border-radius:8px}
+section{border-top:1px solid var(--line);padding:20px 0;flex-wrap:wrap}
+h1{font-size:clamp(24px,5vw,32px)}h2{font-size:18px;margin:0}
+p{color:var(--grey);margin:6px 0 18px;font-size:14px}
+.row{flex:1;min-width:min(100%,290px);max-width:360px}
+svg{width:20px;height:20px}
+.one [aria-pressed=true]:after{content:'';position:absolute;bottom:5px;background:currentColor;width:14px;height:3px;border-radius:2px}
+.two [aria-pressed=true] svg{fill:currentColor}
+.two [aria-pressed=true].reblog svg{fill:none}
+.two [aria-pressed=false] .tick{display:none}
+.three [aria-pressed=true]:before{content:'';position:absolute;inset:6px 0;background:var(--tint);border-radius:8px;z-index:-1}
+</style>
+<nav><a href="atlas.html">← Атлас A2</a><button id="theme">Тёмная тема</button></nav>
+<h1>Действия поста · выбрана заливка</h1>
+<p><a href="boost.html">Галочка внутри стрелок</a> · <a href="selection.html">Подложка нижней навигации</a></p><p>Нажмите на стрелки, звезду или закладку. Состояние изменится во всех трёх строках. Ответ показан для сравнения.</p>
+<section class="one"><div><h2>1 · Черта</h2><p>Исходный вариант</p></div><div class="row"><span class="reply"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/>
+</svg>
+3</span><button aria-label="Продвинуть" aria-pressed="true" class="reblog" data-count="6"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2,9L4.84,5.88Q6,4.6 7.16,5.88L10,9M6,5.2379999999999995L6.00,14.05Q6,19 8.16,19.00L12,19M22,15L19.16,18.12Q18,19.4 16.84,18.12L14,15M18,18.761999999999997L18.00,9.95Q18,5 15.84,5.00L12,5"/>
+</svg>
+<span>7</span></button><button aria-label="В избранное" aria-pressed="true" class="favorite" data-count="12"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/>
+</svg>
+<span>13</span></button><button aria-label="В закладки" aria-pressed="true" class="bookmark" data-count="0"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 18V8Q5 3 10 3H14Q19 3 19 8V18C19 24 15 17 12 17S5 24 5 18Z"/>
+</svg>
+<span></span></button></div></section><section class="two"><div><h2>2 · Заливка · согласовано</h2><p>У продвижения появляется галочка</p></div><div class="row"><span class="reply"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/>
+</svg>
+3</span><button aria-label="Продвинуть" aria-pressed="true" class="reblog" data-count="6"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/>
+  <path class="tick" d="M8.5 12L10.8 14.3L15.3 9.8"/></svg>
+<span>7</span></button><button aria-label="В избранное" aria-pressed="true" class="favorite" data-count="12"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/>
+</svg>
+<span>13</span></button><button aria-label="В закладки" aria-pressed="true" class="bookmark" data-count="0"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 18V8Q5 3 10 3H14Q19 3 19 8V18C19 24 15 17 12 17S5 24 5 18Z"/>
+</svg>
+<span></span></button></div></section><section class="three"><div><h2>3 · Подложка</h2><p>Мягкий фон под активным действием</p></div><div class="row"><span class="reply"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/>
+</svg>
+3</span><button aria-label="Продвинуть" aria-pressed="true" class="reblog" data-count="6"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2,9L4.84,5.88Q6,4.6 7.16,5.88L10,9M6,5.2379999999999995L6.00,14.05Q6,19 8.16,19.00L12,19M22,15L19.16,18.12Q18,19.4 16.84,18.12L14,15M18,18.761999999999997L18.00,9.95Q18,5 15.84,5.00L12,5"/>
+</svg>
+<span>7</span></button><button aria-label="В избранное" aria-pressed="true" class="favorite" data-count="12"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/>
+</svg>
+<span>13</span></button><button aria-label="В закладки" aria-pressed="true" class="bookmark" data-count="0"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 18V8Q5 3 10 3H14Q19 3 19 8V18C19 24 15 17 12 17S5 24 5 18Z"/>
+</svg>
+<span></span></button></div></section><p>Значки 20 dp · зона нажатия от 48 × 48 dp. Состав строки условный. Для вкладки выбрана подложка.</p>
+<script>
+document.querySelector('#theme').onclick=e=>e.target.textContent=document.documentElement.classList.toggle('dark')?'Светлая тема':'Тёмная тема'
+document.querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{
+ const active=b.getAttribute('aria-pressed')!=='true'
+ document.querySelectorAll('button.'+b.className).forEach(el=>{
+  el.setAttribute('aria-pressed',active)
+  if(+el.dataset.count)el.querySelector('span').textContent=Number(el.dataset.count)+Number(active)
+ })
+})
+</script>
+</html>

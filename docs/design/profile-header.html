@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шапка публичного профиля · D08.30 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.avatar { width: 56px; height: 56px; background: var(--tint); font-weight: 600; font-size: 22px }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header strong { flex: 1; font-weight: inherit }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.identity { flex: 1; min-width: min(100%, 8em) }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+#C .row { flex-wrap: nowrap }
+#C .identity { min-width: 0 }
+#C .avatar { width: 72px; height: 72px }
+#B .avatar { width: 72px; height: 72px; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+#B .identity { margin-top: 8px }
+.follow { margin-top: 6px; width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+#B .follow { width: auto; margin: 0; max-width: 100% }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.follow.following span { color: var(--accent); background: var(--tint) }
+.follow:hover { background: transparent; filter: brightness(.9) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats button { flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+.stats.vertical { flex-direction: column }
+.stats.vertical button { flex-direction: row-reverse; justify-content: space-between; padding-inline: 8px }
+.placeholder { border-top: 1px solid var(--line); padding: 22px 16px; display: grid; gap: 18px }
+.placeholder i { width: 63%; height: 10px; border-radius: 5px; background: var(--neutral) }
+.placeholder i:last-child { width: 39% }
+dialog { background: var(--surface); color: var(--ink); border: 0; border-radius: 20px; padding: 20px; width: min(var(--width),92vw); font-size: calc(16px * var(--scale)); overflow-wrap: anywhere }
+dialog::backdrop { background: #100c1670 }
+dialog button { justify-content: start; width: 100%; text-align: left }
+dialog .close { justify-content: center; color: var(--accent); margin-top: 8px }
+h3 { margin: 0 0 12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.30 · Публичный профиль</nav>
+<h1>Шапка публичного профиля</h1>
+<p><strong>Утверждён вариант B «С обложкой».</strong> Обложка высотой 96 dp, аватар диаметром 72 dp на её нижнем краю. Без обложки, при серверной заглушке или ошибке загрузки убираем место под снимок. Кнопка подписки справа от аватара, имя и полный адрес ниже. В своём профиле подписку скрываем. Второстепенные действия переносим в меню ⋯. Если доступных команд нет, скрываем меню. При нехватке места располагаем счётчики вертикально. Под счётчиками условно показано начало остальных разделов.</p>
+<form>
+  <label>Профиль<select id="owner"><option value="other">Чужой</option><option value="self">Свой</option></select></label>
+  <label>Изображения<select id="images"><option value="all">Оба снимка</option><option value="avatar">Без обложки</option><option value="none">Без изображений</option></select></label>
+  <label>Имя и адрес<select id="data"><option value="normal">Обычные</option><option value="long">Длинные</option></select></label>
+  <label>Счётчики<select id="counts"><option value="normal">Обычные</option><option value="large">Миллионы</option><option value="zero">Нули</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>Нажмите на счётчик, кнопку подписки или троеточие. Все действия и переходы имитируются локально. В своём профиле доступно меню коллекций. Редактирование остаётся на <a href="profile-tab.html#B">вкладке «Профиль»</a>.</footer>
+<dialog aria-labelledby="title">
+  <h3 id="title"></h3>
+  <div id="details"></div>
+  <button class="close">Закрыть</button>
+</dialog>
+<script>
+const variants = [
+  ['A','Компактная строка','Аватар 56 dp слева. Имя и адрес рядом, кнопка под всей строкой.'],
+  ['B','С обложкой','Аватар 72 dp на краю обложки. Если снимка нет, шапка начинается с аватара.'],
+  ['C','Имя слева','Сначала имя и адрес. Крупный аватар справа, кнопка на всю ширину.']
+]
+const option = id => document.getElementById(id).value
+const main = document.querySelector('main')
+const dialog = document.querySelector('dialog')
+const labels = ['Посты','Подписки','Подписчики']
+const exact = n => n.toLocaleString('ru-RU')
+function compact(n) {
+  if (n < 1000) return exact(n)
+  const millions = n >= 1000000
+  return (n / (millions ? 1000000 : 1000)).toLocaleString('ru-RU',{maximumFractionDigits:1}) + (millions ? ' М' : ' К')
+}
+let following = false
+function totals() {
+  const values = { normal:[1284,218,946],large:[1637842,17489,8203594],zero:[0,0,0] }[option('counts')]
+  if (following && option('owner') === 'other') values[2]++
+  return values
+}
+function render() {
+  document.documentElement.style.setProperty('--width',option('width')+'px')
+  document.documentElement.style.setProperty('--scale',option('scale'))
+  const other = option('owner') === 'other'
+  const long = option('data') === 'long'
+  const avatar = option('images') === 'none' ? '<span class="avatar" aria-hidden="true">А</span>' : '<span class="avatar bike" aria-hidden="true"></span>'
+  const identity = `<div class="identity"><div class="name">${long ? 'Анна Ветрова • Велопутешествия и фотография' : 'Анна Ветрова'}</div>
+    <div class="address">${long ? '@anna.vetrova@velotravel.community.example' : '@anna@velo.social'}</div></div>`
+  const action = other ? `<button class="follow ${following ? 'following' : ''}"><span>${following ? 'Отписаться' : 'Подписаться'}</span></button>` : ''
+  const counts = totals().map((n,i) => `<button data-index="${i}" title="${exact(n)}" aria-label="${labels[i]}, ${exact(n)}"><b>${compact(n)}</b><span>${labels[i]}</span></button>`).join('')
+  main.innerHTML = variants.map(([id,title,description]) => `
+    <article id="${id}">
+      <h2><span>${id}</span>${title}</h2><p>${description}</p>
+      <div class="viewport scene">
+        <header>
+          <button class="back" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m8-8-8 8 8 8"/></svg></button>
+          <strong>Профиль</strong>
+          <button class="menu" aria-label="Действия профиля" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.5" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+        </header>
+        ${id === 'B' && option('images') === 'all' ? '<div class="cover"></div>' : ''}
+        <div class="profile">
+          <div class="row">${id === 'B' ? avatar + action : id === 'A' ? avatar + identity : identity + avatar}</div>
+          ${id === 'B' ? identity : action}
+          <p class="bio">Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.</p>
+          <div class="stats">${counts}</div>
+        </div>
+        <div aria-hidden="true" class="placeholder"><i></i><i></i></div>
+      </div>
+      <p class="measure"></p>
+    </article>`).join('')
+  measure()
+}
+function measure() {
+  for (const stats of main.querySelectorAll('.stats')) {
+    stats.classList.remove('vertical')
+    const wrapped = [...stats.querySelectorAll('span,b')].some(el => el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1)
+    stats.classList.toggle('vertical',wrapped)
+    stats.closest('article').querySelector('.measure').textContent = 'До разделов · ' + Math.round(stats.closest('.scene').offsetHeight - stats.closest('.scene').querySelector('.placeholder').offsetHeight) + ' dp'
+  }
+}
+function show(title, content) {
+  document.getElementById('title').textContent = title
+  document.getElementById('details').innerHTML = content
+  if (!dialog.open) dialog.showModal()
+  else dialog.querySelector('.close').focus()
+}
+main.addEventListener('click',event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  if (button.matches('.follow')) {
+    const id = button.closest('article').id
+    if (following) {
+      show('Отписаться от Анны Ветровой?', '<button class="confirm">Отписаться</button>')
+      dialog.querySelector('.confirm').onclick = e => {
+        e.stopPropagation()
+        dialog.close()
+        following = false
+        render()
+        document.querySelector('#'+id+' .follow').focus({preventScroll:true})
+      }
+      return
+    }
+    following = true
+    render()
+    document.querySelector('#'+id+' .follow').focus({preventScroll:true})
+  } else if (button.matches('.menu')) {
+    const actions = option('owner') === 'self' ? ['Коллекции'] : ['Коллекции','Списки','Безопасность']
+    show('Действия профиля',actions.map(action => `<button>${action}</button>`).join(''))
+  } else if (button.matches('.back')) {
+    show('Назад',option('owner') === 'self' ? 'Возврат на вкладку «Профиль».' : 'Возврат в ленту.')
+  } else {
+    const i = button.dataset.index
+    show(labels[i]+' · '+exact(totals()[i]),'Переход в раздел «'+labels[i]+'».')
+  }
+})
+dialog.querySelector('.close').onclick = () => dialog.close()
+document.getElementById('details').onclick = event => {
+  if (event.target.matches('button')) show(event.target.textContent,'Переход из меню профиля.')
+}
+document.querySelector('form').onchange = render
+window.addEventListener('resize',measure)
+render()
+document.fonts.ready.then(measure)
+</script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Результаты поиска · D08.14 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.tabs { display: flex; position: relative; padding: 6px 0; border-top: 1px solid var(--line) }
+.tabs button { position: relative; flex: 1 }
+.tabs [aria-current] { color: var(--accent) }
+[hidden] { display: none !important }
+
+.scene { display: flex; flex-direction: column; height: 656px }
+.scene > * { flex: none }
+
+.search, .field, .filters, .result { display: flex; align-items: center }
+.search { padding: 8px 16px }
+.search:has(.back:not([hidden])) { padding-left: 4px }
+.field { flex: 1; min-width: 0; border-radius: 14px; color: var(--on-neutral); background: var(--neutral); padding-left: 14px; gap: 10px; min-height: 48px }
+.field svg { flex: none }
+input { background: transparent; color: var(--ink); font: inherit; min-width: 0; flex: 1; border: none; caret-color: var(--accent) }
+input::placeholder { color: var(--muted) }
+input:focus { outline: none }
+.field:focus-within { outline: 2px solid var(--accent) }
+.filters { overflow-x: auto; padding-inline: 8px; scrollbar-width: none; border-bottom: 1px solid var(--line) }
+.filters button { flex: none; padding: 0 8px; font-size: .8125em; font-weight: 500; color: var(--muted) }
+.filters [aria-pressed=true] { color: var(--accent); font-weight: 600; border-radius: 0; box-shadow: inset 0 -2px }
+.scene .results { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin }
+.result { padding: 10px 16px; min-height: 64px; font-weight: 600; gap: 12px; border-bottom: 1px solid var(--line) }
+small { display: block; color: var(--muted); font-size: .8125em; font-weight: 400 }
+
+.tabs button { cursor: default }
+.tabs button:hover { background: transparent }
+.tabs [aria-current] svg { background: var(--tint); padding: 6px 10px; width: 44px; height: 36px }
+.tabs [aria-current] svg { border-radius: 12px }
+input { min-height: 48px }
+.search { padding-right: 4px }
+.submit, .more, .retry, .all, .tag, .cw { color: var(--accent) }
+.submit:disabled { color: var(--muted); opacity: .55 }
+.filters button { flex: 1 0 auto; white-space: nowrap }
+.filters { scrollbar-width: thin }
+.group, .toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 16px; margin: 0; font-size: 1em; font-weight: 600 }
+.group:has(.all) { padding-right: 8px }
+.all { padding-inline: 8px; font-size: .875em }
+.toggle { border-radius: 0; border-bottom: 1px solid var(--line) }
+.toggle[aria-expanded=false] svg { transform: rotate(-90deg) }
+.result > div { min-width: 0 }
+.result small { margin-top: 2px }
+.tag, .collection { min-height: 48px; font-weight: 500 }
+.post { display: block; font-weight: 400 }
+.post small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 0 4px }
+.post span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.message { text-align: center; padding: 32px 16px 12px }
+.more, .retry { margin: auto; font-size: .875em; font-weight: 600; padding: 8px 16px }
+.hint { background: var(--neutral); color: var(--on-neutral); margin: 12px 16px; padding: 12px; border-radius: 12px; font-size: .875em }
+.failure { color: var(--error); text-align: center; padding: 12px 16px 0; font-size: .875em }
+footer { margin-top: 12px }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.14 · Обзор</nav>
+<h1>Результаты поиска</h1>
+<p>Утверждён <a href="#B">вариант B</a> со всеми рекомендациями. На вкладке «Все» показываем до двух совпадений в каждой группе «Люди», «Теги» и «Посты». Пустые группы скрываем. Ссылку «Все ›» показываем только при наличии других результатов. Коллекции показываем целиком только на вкладке «Все». При ошибке дозагрузки сохраняем выдачу. Для постов используем компактные превью без панели действий.</p><p>Введите запрос и нажмите Enter или лупу. Запрос и вкладка меняются одновременно во всех трёх примерах.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+  <label>Список<select id="state">
+    <option value="ready">Обычный</option><option value="long">Длинные имена</option>
+    <option value="loading">Загрузка</option><option value="empty">Нет результатов</option>
+    <option value="error">Ошибка поиска</option><option value="more">Ошибка дозагрузки</option>
+    <option value="limited">Без полнотекстового поиска</option>
+  </select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-editor_close" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></symbol>
+  <symbol id="icon-tab_home" viewBox="0 0 24 24"><path d="M3 12C3 9.4 3.7 8.3 5.7 6.8L8.7 4.55C11 2.8 13 2.8 15.3 4.55L18.3 6.8C20.3 8.3 21 9.4 21 12V16.3Q21 21 16.7 21Q15 21 15 19.3V16.5a3 3 0 0 0-6 0V19.3Q9 21 7.3 21Q3 21 3 16.3Z"/></symbol>
+  <symbol id="icon-tab_explore" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21"/></symbol>
+  <symbol id="icon-tab_publications" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.35,8.52Q17,7 15.48,7.65L11.52,9.35Q10,10 9.35,11.52L7.65,15.48Q7,17 8.52,16.35L12.48,14.65Q14,14 14.65,12.48Z"/></symbol>
+  <symbol id="icon-tab_notifications" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/></symbol>
+  <symbol id="icon-tab_profile" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 19C4 12 20 12 20 19Q20 21 17 21H7Q4 21 4 19Z"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.7 5M20 4v6h-6"/></symbol>
+</svg>
+
+<main></main>
+<footer>Данные вымышлены и одинаковы для любого запроса. «Назад» имитирует выход из поиска. Карточки и нижняя навигация не открывают другие экраны.</footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+const tabs = [
+  ['tab_home', 'Главная'], ['tab_explore', 'Обзор'], ['tab_publications', 'Публикации'],
+  ['tab_notifications', 'Уведомления'], ['tab_profile', 'Профиль']
+]
+
+const variants = [
+  ['A', 'Полные разделы', 'Все найденные строки подряд. Ещё результаты можно загрузить под каждым списком.'],
+  ['B', 'Краткий обзор', 'До двух примеров и переход во вкладку. Коллекции видны целиком.'],
+  ['C', 'Раскрываемые группы', 'Сначала видны люди. Нажмите на заголовок, чтобы раскрыть или свернуть группу.']
+]
+const labels = ['Все', 'Люди', 'Посты', 'Теги', 'Коллекции']
+const state = document.querySelector('#state')
+const panels = []
+const openGroups = new Set([1])
+const expanded = new Set()
+let query = 'горы', submitted = true, current = 0, exited = false
+
+for (const [id, title, description] of variants) {
+  const panel = document.createElement('article')
+  panel.id = id
+  panel.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport scene">
+      <div class="search">
+        <button class="back" aria-label="Назад">${icon('back')}</button>
+        <div class="field">
+          <input aria-label="Поиск · ${id}" placeholder="Поиск" enterkeyhint="search">
+          <button class="clear" aria-label="Очистить запрос">${icon('editor_close')}</button>
+        </div>
+        <button class="submit" aria-label="Найти">${icon('tab_explore')}</button>
+      </div>
+      <div class="filters">${labels.slice(0,4).map((name,i) => `<button data-type="${i}">${name}</button>`).join('')}</div>
+      <div class="results" tabindex="0" aria-live="polite"></div>
+      <nav class="tabs" aria-label="Вкладки ${id}">
+        ${tabs.map(([key, name], index) => `<button disabled aria-label="${name}" ${index === 1 ? 'aria-current="page"' : ''}>${icon(key)}</button>`).join('')}
+      </nav>
+
+    </div>`
+  document.querySelector('main').append(panel)
+  panels.push(panel)
+  const input = panel.querySelector('input')
+  input.oninput = () => edit(input.value)
+  input.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) submit()
+    if (event.key === 'Escape') back()
+  }
+  input.onfocus = () => { if (exited) edit('') }
+  panel.querySelector('.back').onclick = back
+  panel.querySelector('.clear').onclick = () => { edit(''); input.focus() }
+  panel.querySelector('.submit').onclick = submit
+  panel.onclick = event => {
+    const button = event.target.closest('button')
+    if (!button) return
+    const { type, group, more } = button.dataset
+    if (type && Number(type) !== current) {
+      current = Number(type)
+      expanded.clear()
+      if (state.value === 'more') state.value = 'ready'
+      render()
+      if (button.matches('.all')) panel.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+    }
+    if (group) {
+      const index = Number(group)
+      if (openGroups.has(index)) openGroups.delete(index)
+      else openGroups.add(index)
+      button.setAttribute('aria-expanded', openGroups.has(index))
+      button.nextElementSibling.hidden = !openGroups.has(index)
+    }
+    if (more || button.matches('.retry')) {
+      const failed = state.value === 'more'
+      if (failed || more) expanded.add(Number(more || current || 1))
+      if (!more) state.value = 'ready'
+      render(false)
+      panel.querySelector('.results').focus({preventScroll:true})
+    }
+  }
+}
+
+function edit(value) {
+  query = value
+  exited = submitted = false
+  expanded.clear()
+  state.value = 'ready'
+  render()
+}
+function back() {
+  current = 0
+  edit('')
+  exited = true
+  document.activeElement.blur()
+  render()
+}
+function submit() {
+  if (!query.trim()) return
+  document.activeElement.blur()
+  submitted = true
+  expanded.clear()
+  state.value = 'ready'
+  render()
+}
+
+function rows(type) {
+  const long = state.value === 'long'
+  const author = long ? '@mountainphotographers@community.northwest.example' : '@mira@photo.example'
+  if (type === 1) return [
+    [long ? 'Мира Соколова · Фотограф и проводник по горам Кавказа' : 'Мира Соколова',author],
+    ['Горы рядом','@trails@hike.example'], ['Лев Орлов','@lev@social.example'],
+    ['Клуб альпинистов','@club@peak.example'], ['Анна Громова','@anna@photo.example']
+  ].map(([name,handle]) => `<div class="result"><span class="avatar" aria-hidden="true">${name[0]}</span><div>${name}<small>${handle}</small></div></div>`)
+  if (type === 2) return [
+    [author,'До рассвета горы были в тумане. А потом на минуту открылся весь хребет.'],
+    ['@lev@social.example','Несчастный случай на тропе',true],
+    ['@anna@photo.example','Снова собираюсь в горы. Какой объектив взять в поход?'],
+    ['@trails@hike.example','В субботу идём в горы от озера. Встречаемся у моста.'],
+    ['@club@peak.example','Первые горы в этом сезоне!']
+  ].map(([name,summary,cw]) => `<div class="result post"><small>${name}</small>${cw ? '<small class="cw">Предупреждение о содержании</small>' : ''}<span>${summary}</span></div>`)
+  if (type === 3) return ['горы','горыкавказа','горыалтая','горывснегу','горыиморе']
+    .map(tag => `<div class="result tag">#${tag}</div>`)
+  return ['Фотографы Кавказа','Гиды Алтая','Клубы горного туризма']
+    .map(title => `<div class="result collection">${title}</div>`)
+}
+
+const retry = '<button class="retry">Повторить</button>'
+function section(id,type) {
+  const compact = !current && id === 'B' && type !== 4
+  const count = compact ? 2 : expanded.has(type) || type === 4 ? Infinity : 3
+  const items = rows(type)
+  let list = items.slice(0,count).join('')
+  if (!compact && items.length > count) {
+    list += state.value === 'more'
+      ? `<div class="failure">Не удалось загрузить ещё</div>${retry}`
+      : `<button class="more" data-more="${type}">Показать ещё</button>`
+  }
+  if (current) return list
+  if (id === 'C') {
+    const open = openGroups.has(type)
+    return `<button class="toggle" data-group="${type}" aria-expanded="${open}" aria-controls="group-${type}">${labels[type]}${icon('down')}</button>
+      <div id="group-${type}" ${open ? '' : 'hidden'}>${list}</div>`
+  }
+  const all = compact && items.length > count ? `<button class="all" data-type="${type}" aria-label="Все · ${labels[type]}">Все ›</button>` : ''
+  return `<h3 class="group">${labels[type]}${all}</h3>${list}`
+}
+
+function content(id) {
+  if (exited) return '<p class="message">Поиск закрыт. Нажмите на поле, чтобы начать заново.</p>'
+  if (!submitted) return '<p class="message">Введите имя, тему, #тег или ссылку и нажмите лупу.</p>'
+  if (state.value === 'loading') return '<p class="message">Ищем…</p>'
+  if (state.value === 'error') return `<div class="message">Не удалось выполнить поиск${retry}</div>`
+  const limited = state.value === 'limited'
+  const hint = limited && (!current || current === 2)
+    ? '<p class="hint">Сервер может ограничивать поиск по тексту публикаций. Попробуйте вставить прямую ссылку на пост.</p>' : ''
+  if (state.value === 'empty' || (limited && current === 2)) return '<p class="message">Ничего не найдено</p>' + hint
+  const groups = current ? [current] : limited ? [1,3] : id === 'B' ? [1,3,2,4] : [1,2,3,4]
+  return hint + groups.map(type => section(id,type)).join('')
+}
+function render(reset = true) {
+  for (const panel of panels) {
+    const get = selector => panel.querySelector(selector)
+    if (get('input').value !== query) get('input').value = query
+    get('.back').hidden = get('.filters').hidden = exited
+    get('.clear').hidden = !query
+    get('.submit').disabled = !query.trim()
+    for (const item of panel.querySelectorAll('.filters button')) {
+      item.setAttribute('aria-pressed', Number(item.dataset.type) === current)
+    }
+    const list = get('.results')
+    list.innerHTML = content(panel.id)
+    if (reset) list.scrollTop = 0
+  }
+  alignTabs()
+}
+state.onchange = () => {
+  query = 'горы'
+  submitted = true
+  exited = false
+  current = state.value === 'more' ? 1 : 0
+  expanded.clear()
+  openGroups.clear()
+  openGroups.add(1)
+  render()
+}
+function alignTabs() {
+  for (const button of document.querySelectorAll('.filters [aria-pressed=true]')) {
+    const row = button.parentElement
+    const offset = button.getBoundingClientRect().left - row.getBoundingClientRect().left
+    row.scrollLeft += Math.min(0, offset) + Math.max(0, offset + button.offsetWidth - row.clientWidth)
+  }
+}
+
+function resize() {
+  document.documentElement.style.setProperty('--width', document.querySelector('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', document.querySelector('#scale').value)
+  alignTabs()
+}
+document.querySelector('#width').onchange = document.querySelector('#scale').onchange = resize
+window.addEventListener('resize', alignTabs)
+document.fonts.ready.then(alignTabs)
+resize()
+render(true)
+</script>
+</body>
+</html>

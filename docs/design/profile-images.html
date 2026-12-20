@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Снимки профиля · D08.41 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:enabled:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+button:disabled { opacity: .48; cursor: default }
+.scene { display: flex; flex-direction: column; height: 640px; container-type: inline-size }
+header { display: flex; flex-wrap: wrap; align-items: center; padding: 4px 10px 4px 4px; border-bottom: 1px solid var(--line) }
+header strong { font-size: 1.2em; font-weight: 600 }
+.save { margin-left: auto; font-size: .875em; color: var(--accent); font-weight: 600 }
+.content { overflow: auto; padding: 0 16px 20px; scrollbar-width: thin }
+.photos button { gap: 12px; padding: 0; color: var(--accent); font-weight: 550 }
+.picture { flex: none; display: grid; place-items: center; align-content: center; overflow: hidden; background: var(--neutral); border-radius: 10px }
+.picture::before, .picture svg { grid-area: 1 / 1 }
+.picture::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.avatar .picture { width: 64px; height: 64px; border-radius: 50% }
+.avatar .picture::before { background-position: 99% 1% }
+.picture.changed::before { background-position-y: 99% }
+.cover .picture { width: 96px; height: 56px }
+.picture svg { color: white; background: #15121cbc; width: 36px; height: 36px; padding: 7px; border-radius: 50%; z-index: 1 }
+.content .photos { margin: 0 -16px; display: flex; flex-direction: column }
+.content .cover, .content .cover .picture { width: 100%; height: 110px; border-radius: 0 }
+.content .avatar { position: relative; margin: -36px 0 0 16px; border-radius: 50%; width: 80px; background: var(--surface); box-shadow: 0 0 0 3px var(--surface) }
+.content .avatar .picture { width: 80px; height: 80px }
+.hint { font-size: .8125em; margin-top: 10px }
+.fields { display: grid; gap: 16px; margin-top: 18px }
+.fields label { min-width: 0; font-size: .875em; color: var(--on-neutral) }
+input, textarea { display: block; width: 100%; min-width: 0; margin-top: 4px; padding: 12px; min-height: 48px; font: 400 1.143em/1.4 Inter, sans-serif; background: var(--neutral); border: none; border-radius: 10px; color: var(--ink); resize: vertical }
+.scene { position: relative; height: 560px }
+.picture.empty::before { background: none }
+.layer { position: absolute; inset: 0; display: grid; align-items: end; background: #11091366 }
+[hidden] { display: none }
+.panel { border-radius: 24px 24px 0 0; background: var(--surface); padding: 20px 16px; max-height: 100%; overflow: auto }
+.dialog { align-items: center; padding: 20px }
+.dialog .panel { border-radius: 24px; padding: 22px }
+h3 { font-size: 1.25em; font-weight: 600; margin: 0 0 12px }
+.panel p, figcaption { font-size: .875em; color: var(--muted) }
+.preview { display: flex; gap: 12px; margin-bottom: 14px }
+figure { flex: 1; margin: 0; min-width: 0; text-align: center }
+figcaption { margin-top: 6px }
+figure .picture { margin: auto }
+figure.avatar .picture { width: min(112px, 100%); height: auto; aspect-ratio: 1 }
+figure.cover .picture { width: 100%; height: auto; aspect-ratio: 3 }
+.actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 18px }
+.panel button { padding: 8px 14px; font-weight: 600; color: var(--accent) }
+.menu button { width: 100%; justify-content: start; text-align: left; padding-inline: 4px }
+.panel .remove { color: var(--error) }
+.panel .confirm { background: var(--accent); color: var(--on-accent) }
+.panel .danger { background: var(--error) }
+.panel .confirm:hover { filter: brightness(.9) }
+</style>
+</head>
+<body>
+<nav><a href="profile-editor.html#B">← Редактор профиля</a> D08.41 · Мой профиль</nav>
+<h1>Снимки профиля</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Снимок уже выбран. Подтвердите замену или отмените её, затем нажмите на камеру, чтобы выбрать другой снимок или удалить текущий.</p>
+<form>
+  <label>Снимок<select id="image"><option value="avatar">Аватар</option><option value="cover">Обложка</option></select></label>
+  <label>Сервер<select id="server"><option value="yes">Можно удалять</option><option value="no">Без удаления</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main>
+  <article id="A"><h2><span>A</span>Диалог</h2><p>Перед заменой виден только вопрос.</p></article>
+  <article id="B"><h2><span>B</span>Новый снимок</h2><p>В шторке видна форма снимка в профиле.</p></article>
+  <article id="C"><h2><span>C</span>Было и станет</h2><p>Два снимка рядом для сравнения.</p></article>
+</main>
+<footer>Выбор файла и сохранение имитируются отдельно в каждом примере. Смена снимка в списке сбрасывает примеры.</footer>
+<template>
+  <div class="viewport scene">
+    <header><strong>Профиль</strong><button class="save" disabled>Сохранить</button></header>
+    <div class="content">
+      <div class="photos">
+        <button class="cover" aria-label="Изменить обложку"></button>
+        <button class="avatar" aria-label="Изменить аватар"></button>
+      </div>
+      <p class="hint" role="status">Снимки сохраняются сразу.</p>
+      <div class="fields">
+        <label>Отображаемое имя<input readonly value="Анна Ветрова"></label>
+        <label>О себе<textarea readonly rows="3">Езжу на велосипеде и фотографирую города. Делюсь маршрутами выходного дня.</textarea></label>
+      </div>
+    </div>
+    <div class="layer"><section class="panel" role="dialog"></section></div>
+  </div>
+</template>
+<script>
+const image = document.querySelector('#image')
+const server = document.querySelector('#server')
+const camera = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>'
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').onchange = resize
+resize()
+
+for (const article of document.querySelectorAll('article')) {
+  article.append(document.querySelector('template').content.cloneNode(true))
+  const find = selector => article.querySelector(selector)
+  const layer = find('.layer')
+  const panel = find('.panel')
+  const hint = find('.hint')
+  const initial = hint.textContent
+  const photos = { avatar: '', cover: '' }
+  let target
+  const picture = (state, icon = '') => `<span class="picture ${state}">${icon}</span>`
+  const cancel = '<button class="cancel">Отмена</button>'
+
+  function render() {
+    for (const key of Object.keys(photos)) {
+      const button = find('.' + key)
+      button.innerHTML = picture(photos[key], camera)
+      button.onclick = () => {
+        target = key
+        menu()
+      }
+    }
+  }
+
+  function close() {
+    layer.hidden = true
+    find('header').inert = find('.content').inert = false
+    find('.' + target).focus({ preventScroll: true })
+  }
+
+  function show(title, body, dialog, focus = true) {
+    layer.hidden = false
+    layer.classList.toggle('dialog', dialog)
+    find('header').inert = find('.content').inert = true
+    panel.setAttribute('aria-label', title)
+    panel.innerHTML = `<h3>${title}</h3>${body}`
+    find('.cancel').onclick = close
+    if (focus) panel.querySelector('button').focus({ preventScroll: true })
+  }
+
+  function menu(focus = true) {
+    const allowed = server.value === 'yes' && photos[target] !== 'empty'
+    show(target === 'avatar' ? 'Аватар' : 'Обложка', `
+      <div class="menu">
+        <button class="choose">Выбрать изображение</button>
+        ${allowed ? '<button class="remove">Удалить</button>' : ''}
+        ${cancel}
+      </div>`, false, focus)
+    find('.choose').onclick = () => confirmPhoto(false)
+    if (allowed) find('.remove').onclick = () => confirmPhoto(true)
+  }
+
+  function confirmPhoto(remove, focus = true) {
+    const current = photos[target]
+    const next = remove ? 'empty' : current === '' ? 'changed' : ''
+    const action = remove ? 'Удалить' : current === 'empty' ? 'Добавить' : 'Заменить'
+    const title = action + (target === 'avatar' ? ' аватар?' : ' обложку?')
+    const dialog = remove || article.id === 'A'
+    const figure = (state, label) => `<figure class="${target}">${picture(state)}<figcaption>${label}</figcaption></figure>`
+    const preview = article.id === 'B' ? figure(next, '') : figure(current, 'Было') + figure(next, 'Станет')
+    show(title, `
+      ${dialog ? '' : '<div class="preview">' + preview + '</div>'}
+      <p>${remove ? 'Снимок сразу исчезнет из профиля.' : 'Снимок сразу появится в профиле.'}</p>
+      <div class="actions">${cancel}<button class="confirm ${remove ? 'danger' : ''}">${action}</button></div>`, dialog, focus)
+    find('.confirm').onclick = () => {
+      photos[target] = next
+      render()
+      hint.textContent = remove ? 'Снимок удалён.' : 'Снимок сохранён.'
+      close()
+    }
+  }
+
+  function reset() {
+    target = image.value
+    photos.avatar = photos.cover = ''
+    hint.textContent = initial
+    render()
+    confirmPhoto(false, false)
+  }
+
+  layer.onclick = event => { if (event.target === layer) close() }
+  layer.onkeydown = event => { if (event.key === 'Escape') close() }
+  image.addEventListener('change', reset)
+  server.addEventListener('change', () => {
+    if (!layer.hidden && (find('.menu') || find('.danger'))) menu(false)
+  })
+  reset()
+}
+</script>
+</body>
+</html>

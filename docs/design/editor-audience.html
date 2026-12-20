@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аудитория и цитаты · D08.9.2 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+#toggle { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+footer { margin-top: 12px }
+
+header, .settings, .author, .toolbar { display: flex; align-items: center; gap: 8px }
+header { padding: 4px 12px 4px 4px; min-height: 64px; flex-wrap: wrap }
+
+.author { flex: 1; min-width: 0 }
+
+.identity { min-width: 0; font-size: .9375em; font-weight: 600 }
+.identity span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.domain { font-size: .8667em; font-weight: 400; color: var(--muted) }
+.send { margin-left: auto; font-size: .875em; font-weight: 600; padding: 0 14px; color: var(--on-accent); background: var(--accent) }
+.send:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.send:disabled { background: var(--neutral); color: var(--muted) }
+:disabled { cursor: default }
+.settings { margin: 0 16px; flex-wrap: wrap }
+
+.picker { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 0 10px; position: relative;
+  color: var(--on-neutral); font-size: .875em; font-weight: 500; cursor: pointer }
+.picker::before { content: ''; position: absolute; inset: 5px 0; border-radius: 12px; background: var(--neutral) }
+.picker > * { position: relative }
+.picker svg { flex: none }
+.policy { margin: 0 16px 6px; padding: 0; flex-wrap: wrap; gap: 2px 6px; color: var(--muted); font-size: .8125em }
+.policy::before { display: none }
+.policy b { color: var(--accent); font-weight: 500; display: inline-flex; align-items: center }
+.toolbar { gap: 0; border-top: 1px solid var(--line); padding: 3px 8px; color: var(--on-neutral); flex-wrap: wrap }
+.counter { font-weight: 500; font-size: .875em; margin: 0 8px 0 auto; color: var(--muted); font-variant-numeric: tabular-nums }
+form .check { display: flex; align-items: center; min-height: 48px; gap: 4px }
+input { accent-color: var(--accent); width: 18px; height: 18px }
+footer { min-height: 3em }
+article { container-type: inline-size }
+@container (width < 350px) {
+  header { gap: 4px; padding-right: 8px }
+  .send { padding-inline: 10px }
+  .avatar { width: 32px; height: 32px }
+  .toolbar { padding-inline: 4px }
+}
+.large header .author { flex-basis: calc(100% - 64px) }
+.large header .send { margin-block: 2px }
+
+.scene { position: relative }
+.editor { height: 100%; display: flex; flex-direction: column; overflow: auto }
+.draft { flex: 1; padding: 14px 16px }
+.static { display: grid; place-items: center; width: 48px; height: 48px }
+.static svg, .choice svg { width: 24px; height: 24px; flex: none }
+.send { display: grid; place-items: center; min-height: 40px; border-radius: 12px }
+.language { cursor: default }
+.summary { color: var(--muted); margin: 0 16px; font-size: .8125em }
+.overlay { position: absolute; inset: 0; display: flex; align-items: end; background: rgb(12 5 14 / 38%) }
+.sheet { display: flex; flex-direction: column; width: 100%; max-height: 93%; background: var(--surface);
+  border-radius: 20px 20px 0 0; padding-bottom: 12px }
+.sheet::before { content: ""; flex: none; width: 32px; height: 4px; margin: 12px auto 4px; border-radius: 2px; background: var(--muted) }
+.top { display: flex; flex: none; align-items: center; padding: 0 4px 4px 16px }
+.top:has(.back:not([hidden])) { padding-left: 4px }
+h3, h4 { margin: 0; font-weight: 600 }
+h3 { font-size: 1.125em; flex: 1 }
+h4 { border-top: 1px solid var(--line); padding: 14px 0 6px; margin: 6px 16px 0; font-size: 1em }
+.options { overflow: auto; scrollbar-width: thin; overscroll-behavior: contain }
+.choice, .sheet .policy { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 9px 16px; cursor: pointer }
+.choice:hover { background: var(--neutral) }
+.choice > span, .sheet .policy span { flex: 1; min-width: 0; font-weight: 500 }
+.choice small, .sheet .policy b { display: block; font-size: .8125em; font-weight: 400; margin-top: 2px; color: var(--muted) }
+.choice:has(:checked) svg, .sheet .policy b { color: var(--accent) }
+.choice input { appearance: none; margin: 0; flex: none; cursor: pointer; width: 20px; height: 20px;
+  border: 2px solid var(--muted); border-radius: 50% }
+.choice input:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 5px, transparent 5.5px) }
+.choice:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px }
+.sheet .policy { width: 100%; text-align: left; font-size: 1em; color: inherit; margin: 6px 0 0;
+  border-top: 1px solid var(--line); border-radius: 0; padding-top: 14px }
+.sheet .policy svg { transform: rotate(-90deg) }
+</style></head><body>
+<nav><a href="editor-shell.html#B">Tackle · Редактор</a> D08.9.2 · Новый пост</nav>
+<h1>Аудитория и цитаты</h1>
+<p>Утверждён вариант B. Из шторки аудитории открывается вложенный список правил цитирования. В редакторе кратко показываем только явно заданное правило. Выберите «Тихий», измените правило цитирования и сравните, что видно в редакторе после закрытия шторок.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label class="check"><input type="checkbox" id="quotes" checked>Сервер поддерживает цитаты</label>
+<button type="button" id="toggle">Закрыть все шторки</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+
+<symbol id="icon-editor_attachment" viewBox="0 0 24 24"><path d="M19 12L11.5 19.5A5 5 0 0 1 4.5 12.5L13.5 3.5A4 4 0 0 1 19.2 9.2L10 18.4A2.1 2.1 0 0 1 7 15.4L15 7.4"/></symbol>
+<symbol id="icon-editor_alert" viewBox="0 0 24 24"><path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/></symbol>
+<symbol id="icon-editor_chart" viewBox="0 0 24 24"><path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/></symbol>
+<symbol id="icon-editor_emoji" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M8.5 9V10M15.5 9V10M8 14Q12 19 16 14"/></symbol>
+<symbol id="icon-editor_back" viewBox="0 0 24 24"><path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/></symbol>
+<symbol id="icon-editor_scheduled" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12 6L12 10.26Q12 12 13.16 12.87L16 15"/></symbol>
+<symbol id="icon-visibility_public" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0ZM3 12H21M15.7 12C15.7 24 8.3 24 8.3 12S15.7 0 15.7 12Z"/></symbol>
+<symbol id="icon-visibility_direct" viewBox="0 0 24 24"><path d="M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0ZM15.5 8.5V13C15.5 17.2 21 16.4 21 12a9 9 0 1 0-4.5 7.79"/></symbol>
+<symbol id="icon-visibility_private" viewBox="0 0 24 24"><path d="M4.5 15Q4.5 10 9.5 10H14.5Q19.5 10 19.5 15V16Q19.5 21 14.5 21H9.5Q4.5 21 4.5 16ZM12 14.5V16.5M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10"/></symbol>
+<symbol id="icon-visibility_unlisted" viewBox="0 0 24 24"><path d="M4.5 15Q4.5 10 9.5 10H14.5Q19.5 10 19.5 15V16Q19.5 21 14.5 21H9.5Q4.5 21 4.5 16ZM12 14.5V16.5M7.5 10V7.5a4.5 4.5 0 0 1 9 0"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<main></main>
+
+<footer>Пример нового поста. Меняются только аудитория и правила цитирования. Выбор сразу действует во всех трёх окнах. Чтобы вернуться в редактор, нажмите крестик или затемнённую область. Фотопрогулка вымышленная, пост не отправляется.</footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+const $ = selector => document.querySelector(selector)
+const tools = [
+  ['attachment', 'Добавить файл'], ['emoji', 'Эмодзи'], ['chart', 'Опрос'],
+  ['alert', 'Предупреждение о содержимом'], ['scheduled', 'Запланировать публикацию']
+]
+const sample = '@alex В субботу идём на фотопрогулку вдоль реки. Встречаемся в девять у старого моста. Кто с нами?'
+const examples = [
+  ['A', 'Две настройки', 'Правило цитирования выбирают под текстом поста в отдельной шторке.'],
+  ['B', 'Вложенный выбор', 'Утверждено. Из шторки аудитории можно перейти к правилу цитирования и вернуться.'],
+  ['C', 'Один список', 'Оба выбора в одной шторке. Если места мало, прокрутите список.']
+]
+const audiences = {
+  public: ['Публичный', 'Виден всем, в том числе в публичных лентах.'],
+  unlisted: ['Тихий', 'Виден всем, но не попадает в публичные ленты.'],
+  private: ['Скрытый', 'Виден только подписчикам и тем, кого вы упомянули.'],
+  direct: ['Личный', 'Виден только тем, кого вы упомянули.']
+}
+const policies = { default: 'Как в профиле', public: 'Все', followers: 'Подписчики', nobody: 'Только я' }
+let visibility = 'public'
+let policy = 'followers'
+const panels = []
+function choices(id, group, items) {
+  return Object.entries(items).map(([key, item]) => {
+    const audience = group === 'audiences'
+    return `<label class="choice">
+      ${audience ? icon('visibility_' + key) : ''}
+      <span>${audience ? item[0] + '<small>' + item[1] + '</small>' : item}</span>
+      <input type="radio" name="${group}-${id}" value="${key}">
+    </label>`
+  }).join('')
+}
+for (const [id, title, description] of examples) {
+  const panel = document.createElement('article')
+  panel.id = id
+  panel.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <section class="viewport scene" aria-label="Новый пост · ${title}">
+      <div class="editor">
+        <header>
+          <span class="static">${icon('editor_back')}</span>
+          <div class="author"><div class="avatar" aria-hidden="true">МС</div>
+            <div class="identity"><span>@mira</span><span class="domain">social.example</span></div>
+          </div>
+          <span class="send">Опубликовать</span>
+        </header>
+        <div class="settings">
+          <button class="picker visibility" aria-haspopup="dialog"></button>
+          <span class="picker language"><span>RU</span>${icon('down')}</span>
+        </div>
+        ${id === 'A' ? '' : '<div class="summary"></div>'}
+        <div class="draft" dir="auto">${sample}</div>
+        ${id === 'A' ? '<button class="picker policy" aria-haspopup="dialog"><span>Кто может цитировать?</span><b><span class="value"></span>' + icon('down') + '</b></button>' : ''}
+        <div class="toolbar">
+          ${tools.map(([name, label]) => `<span class="static" title="${label}">${icon('editor_' + name)}</span>`).join('')}
+          <span class="counter">${500 - [...sample].length}</span>
+        </div>
+      </div>
+      <div class="overlay">
+        <section class="sheet" role="dialog" aria-labelledby="title${id}">
+          <div class="top">
+            <button class="back" aria-label="Назад к аудитории">${icon('editor_back')}</button>
+            <h3 id="title${id}"></h3>
+            <button class="close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button>
+          </div>
+          <div class="options">
+            <div class="audiences" role="radiogroup" aria-label="Аудитория">${choices(id, 'audiences', audiences)}</div>
+            ${id === 'B' ? '<button class="policy"><span>Кто может цитировать<b class="value"></b></span>' + icon('down') + '</button>' : ''}
+            <div class="policies" role="radiogroup" aria-label="Кто может цитировать">
+              ${id === 'C' ? '<h4>Кто может цитировать?</h4>' : ''}
+              ${choices(id, 'policies', policies)}
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>`
+  $('main').append(panel)
+  panels.push(panel)
+  const find = selector => panel.querySelector(selector)
+  panel.dataset.view = 'audience'
+  find('.visibility').onclick = () => show(panel, 'audience')
+  find('.policy')?.addEventListener('click', () => show(panel, 'policy'))
+  find('.close').onclick = () => show(panel, 'editor')
+  find('.back').onclick = () => show(panel, 'audience')
+  find('.overlay').onclick = event => {
+    if (event.target === event.currentTarget) show(panel, 'editor')
+  }
+  panel.onkeydown = event => {
+    if (event.key === 'Escape' && !find('.overlay').hidden) {
+      show(panel, find('.back').hidden ? 'editor' : 'audience')
+    }
+  }
+  panel.onchange = event => {
+    if (event.target.closest('.audiences')) visibility = event.target.value
+    else policy = event.target.value
+    update()
+  }
+}
+
+function show(panel, view) {
+  const previous = panel.dataset.view
+  panel.dataset.view = view
+  update()
+  const returning = previous === 'policy' && (view === 'editor' ? panel.id === 'A' : panel.id === 'B')
+  const target = returning ? '.policy' : view === 'editor' ? '.visibility' : view === 'policy' ? '.policies :checked' : '.audiences :checked'
+  panel.querySelector('.options').scrollTop = 0
+  panel.querySelector(target).focus()
+}
+
+function update() {
+  const supported = $('#quotes').checked && ['public', 'unlisted'].includes(visibility)
+  for (const panel of panels) {
+    const find = selector => panel.querySelector(selector)
+    const id = panel.id
+    if (!supported && panel.dataset.view === 'policy') panel.dataset.view = id === 'A' ? 'editor' : 'audience'
+    const view = panel.dataset.view
+    find('.overlay').hidden = view === 'editor'
+    find('.editor').inert = view !== 'editor'
+    find('.visibility').innerHTML = icon('visibility_' + visibility) + '<span>' + audiences[visibility][0] + '</span>' + icon('down')
+    find('.visibility').setAttribute('aria-label', 'Аудитория · ' + audiences[visibility][0])
+    find('.back').hidden = id !== 'B' || view !== 'policy'
+    find('h3').textContent = view === 'policy' ? 'Кто может цитировать?' : 'Аудитория'
+    find('.audiences').hidden = view === 'policy'
+    find('.policies').hidden = !supported || (id !== 'C' && view !== 'policy')
+    find('.audiences [value=' + visibility + ']').checked = true
+    find('.policies [value=' + policy + ']').checked = true
+    if (id !== 'C') {
+      find('.policy').hidden = !supported || (id === 'B' && view === 'policy')
+      find('.value').textContent = policies[policy]
+    }
+    if (id !== 'A') {
+      find('.summary').hidden = !supported || policy === 'default'
+      find('.summary').textContent = 'Цитирование · ' + policies[policy].toLowerCase()
+    }
+  }
+  $('#toggle').textContent = panels.some(panel => panel.dataset.view !== 'editor') ? 'Закрыть все шторки' : 'Открыть все шторки'
+}
+
+function resize() {
+  document.documentElement.style.setProperty('--width', $('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', $('#scale').value)
+  document.body.classList.toggle('large', $('#scale').value === '1.6')
+}
+$('#toggle').onclick = () => {
+  const view = panels.some(panel => panel.dataset.view !== 'editor') ? 'editor' : 'audience'
+  for (const panel of panels) {
+    panel.dataset.view = view
+    panel.querySelector('.options').scrollTop = 0
+  }
+  update()
+}
+$('#width').onchange = $('#scale').onchange = resize
+$('#quotes').onchange = update
+resize()
+update()
+</script></body></html>

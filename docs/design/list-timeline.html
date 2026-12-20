@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Лента списка · D08.28 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+.post + .post { border-top: 1px solid var(--line) }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.actions { display: flex; justify-content: space-between; column-gap: clamp(0px, 25% - 60px, 8px) }
+.count { white-space: nowrap }
+[data-mode=B].actions { column-gap: clamp(0px, 25% - 60px, 4px) }
+[data-mode=B] .action { flex-direction: column; justify-content: flex-start; gap: 2px; padding-block: 6px }
+[data-mode=B] .action:nth-child(-n+3) { flex: 1 1 auto }
+[data-mode=B] .count {
+  min-height: 1lh; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+.action {
+  display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+
+[hidden] { display: none !important }
+.scene { position: relative; height: 656px }
+.shell { display: flex; flex-direction: column; height: 100% }
+.stream { flex: 1; overflow: auto; scrollbar-width: thin }
+.top { border-bottom: 1px solid var(--line) }
+.skeleton { padding: 12px 16px 36px }
+.skeleton i { display: block; height: 12px; border-radius: 8px; background: var(--neutral); margin: 10px 0 }
+.skeleton header div { width: 48% }
+.skeleton i:last-child { width: 64% }
+.bar { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; gap:8px; padding:4px 16px 4px 4px }
+h3 { font-size:1.25em; font-weight:600; margin:0; line-height:1.25 }
+.hero { padding:12px 16px 16px; font-size:1.65em }
+.stream { display:flex; flex-direction:column; overflow-anchor:none }
+.stream > * { flex:none }
+.placeholder { margin:auto; padding:24px 16px; text-align:center }
+.symbol { display:grid; place-items:center; margin:0 auto 16px; width:72px; height:72px; border-radius:50%; color:var(--accent); background:var(--tint) }
+.symbol svg { width:40px; height:40px }
+.failure .symbol { color:var(--error); background:color-mix(in srgb,var(--error) 10%,var(--surface)) }
+.retry { margin:8px auto 0; font-size:.875em; font-weight:600; color:var(--on-accent) }
+.retry span { background:var(--accent); padding:8px 12px; border-radius:8px }
+.more { display:flex; flex-wrap:wrap; gap:4px; padding:8px 16px; align-items:center; border-top:1px solid var(--line) }
+.more p { flex:1 1 10em; font-size:.875em }
+.more .retry { margin:0 0 0 auto; color:var(--on-neutral); padding:0 }
+.more .retry span { background:var(--neutral) }
+progress { display:block; height:6px; width:100%; accent-color:var(--accent) }
+.exit { height:100%; overflow:auto; padding:16px }
+.entry { display:flex; gap:8px; align-items:center; margin-top:16px; border-block:1px solid var(--line) }
+.return { text-align:left; padding:8px 0; justify-content:space-between; flex:1 }
+.profile { display:flex; align-items:end; padding:0; background:#160E1B70 }
+.profile section { width:100%; background:var(--surface); padding:16px; border-radius:24px 24px 0 0 }
+.profile .return { flex:none; justify-content:center }
+.profile .entry span { flex:1 }
+footer { margin-top:12px }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.28 · Списки</nav>
+<h1>Лента списка</h1>
+<p><strong>Утверждён адаптивный вариант B → A.</strong> В B показываем подпись «Список», если название занимает одну строку и обе строки вместе помещаются в 48 dp по высоте. Иначе переходим к A и переносим полное название на нужное число строк. Диктору всегда сообщаем тип ленты.</p>
+<p>При возврате восстанавливаем прокрутку и фокус в каталоге или в выборе списков профиля. В пустой ленте пишем «В этом списке пока нет публикаций».</p>
+<p>Сравните высоту панелей и прокрутите ленты. Чтобы проверить возврат, выберите точку входа и нажмите стрелку назад.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+  <label>Вход<select id="source"><option value="catalog">Каталог списков</option><option value="profile">Выбор списков в профиле</option></select></label>
+  <label>Название<select id="name"><option value="short">Короткое</option><option value="long">Длинное</option></select></label>
+  <label>Состояние<select id="state">
+    <option value="ready">Посты</option><option value="loading">Первая загрузка</option>
+    <option value="empty">Пусто</option><option value="error">Ошибка загрузки</option>
+    <option value="refresh">Обновление</option><option value="loadingMore">Догрузка</option>
+    <option value="more">Ошибка догрузки</option>
+  </select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></symbol>
+  <symbol id="icon-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6m0 3v.3"/></symbol>
+  <symbol id="icon-posts" viewBox="0 0 24 24">
+    <rect x="2" y="7" width="15" height="15" rx="4"/><circle cx="6.8" cy="11.9" r="1.65"/>
+    <path d="M6 16h7M6 19h4M6 7q0-4 4-4h3M17 18q4 0 4-4v-4M19 1q.3 3.7 3.8 4Q19.3 5.3 19 9q-.3-3.7-3.8-4Q18.7 4.7 19 1Z"/>
+  </symbol>
+  <symbol id="icon-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+<main></main>
+<footer>Данные локальные. В <a href="lists-catalog.html#C">каталоге</a> и <a href="list-membership.html#B">профиле</a> показана только строка входа. Действия постов приведены для сравнения плотности. Состояния загрузки остаются на экране до смены сценария.</footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function action(kind, name, count = '') {
+  return `<span class="action" role="img" aria-label="${name}${count ? ' · ' + count : ''}">
+    ${icon(kind)}<span class="count">${count}</span></span>`
+}
+
+function postRow(post) {
+  return `<section class="post">
+    <header>
+      <span class="avatar" aria-hidden="true">${post.name[0]}</span>
+      <div>${post.name}<small>${post.handle} <time>· ${post.ago}</time></small></div>
+    </header>
+    <div class="text">${post.text}</div>
+    <div class="actions">
+      ${action('reply', 'Ответы', post.reply)}
+      ${action('boost', 'Продвижение', post.boost)}
+      ${action('star', 'Избранное', post.star)}
+      ${action('share', 'Поделиться')}
+      ${action('actions', 'Меню поста')}
+    </div>
+  </section>`
+}
+
+const main = document.querySelector('main')
+const state = document.querySelector('#state')
+const source = document.querySelector('#source')
+const titleSize = document.querySelector('#name')
+const variants = [
+  ['A','Только название','Название остаётся в верхней панели.'],
+  ['B','С подписью','Над названием остаётся подпись «Список».'],
+  ['C','Крупное название','При прокрутке название переходит в верхнюю панель.']
+]
+const posts = [
+  ['Алекс','@alex@cycling.social','5 мин','В субботу едем вдоль реки до маяка. Старт в десять у старого моста. Кто с нами?',4,12,38],
+  ['Мира Соколова','@mira@photo.example','23 мин','Кто уже ездил по новой дорожке у парка? Там открыли проезд до набережной?',16,2,9],
+  ['Велоклуб','@club@bike.example','1 ч','В воскресенье учимся менять камеру и настраивать тормоза. Инструменты будут на месте.',8,24,102],
+  ['Лев Орлов','@lev@social.example','2 ч','Нашёл на лесной тропе синий велофонарь. Напишите, если потеряли.',2,1,18],
+  ['Анна Громова','@anna@photo.example','3 ч','Первые сто километров в этом сезоне! На обратном пути застал дождь.',3,6,27],
+  ['Алекс','@alex@cycling.social','4 ч','По пути на работу встретил лису. Утром в парке удивительно тихо.',5,1,16]
+].map(([name,handle,ago,text,reply,boost,star]) => postRow({name,handle,ago,text,reply,boost,star}))
+const retry = '<button class="retry"><span>Повторить</span></button>'
+function content(mode) {
+  if (mode === 'loading') return `<div role="progressbar" aria-label="Загрузка ленты">${`
+    <div class="post skeleton" aria-hidden="true"><header><span class="avatar"></span>
+    <div><i></i><i></i></div></header><i></i><i></i></div>`.repeat(4)}</div>`
+  if (mode === 'empty' || mode === 'error') {
+    const failed = mode === 'error'
+    return `<div class="placeholder ${failed ? 'failure' : ''}">
+      <div class="symbol">${icon(failed ? 'error' : 'posts')}</div>
+      <h3>${failed ? 'Не удалось загрузить публикации' : 'В этом списке пока нет публикаций.'}</h3>
+      ${failed ? retry : ''}</div>`
+  }
+  if (mode === 'more' || mode === 'loadingMore') {
+    return posts.slice(0,4).join('') + (mode === 'more'
+      ? `<div class="more"><p>Не удалось загрузить следующие посты</p>${retry}</div>`
+      : '<progress aria-label="Догрузка"></progress>')
+  }
+  return (mode === 'refresh' ? '<progress aria-label="Обновление"></progress>' : '') + posts.join('')
+}
+function measure() {
+  for (const row of main.querySelectorAll('.actions')) {
+    row.dataset.mode = 'A'
+    if (row.lastElementChild.getBoundingClientRect().right > row.getBoundingClientRect().right) row.dataset.mode = 'B'
+  }
+  for (const stream of main.querySelectorAll('.stream')) stream.onscroll()
+}
+function reset() {
+  const title = titleSize.value === 'long' ? 'Велопрогулки выходного дня по городу и области' : 'Велопрогулки'
+  const profile = source.value === 'profile'
+  const end = ['more','loadingMore'].includes(state.value)
+  main.replaceChildren()
+  for (const [id,label,description] of variants) {
+    const panel = document.createElement('article')
+    panel.id = id
+    panel.innerHTML = `<h2><span>${id}</span>${label}</h2><p>${description}</p>
+      <div class="viewport scene">
+        <div class="shell">
+          <div class="top bar">
+            <button class="back" aria-label="Назад">${icon('back')}</button>
+            <div>${id === 'B' ? '<small>Список</small>' : ''}<h3 class="title">${title}</h3></div>
+          </div>
+          <div class="stream" tabindex="0" role="region" aria-label="Публикации · ${id}">
+            ${id === 'C' ? `<h3 class="hero">${title}</h3>` : ''}
+            ${content(state.value)}
+          </div>
+        </div>
+        <div class="exit ${profile ? 'profile' : ''}" hidden><section>
+          <h3>Списки</h3>${profile ? '<small>@alex@cycling.social</small>' : ''}
+          <div class="entry">${profile ? `<input type="checkbox" aria-label="В списке" checked disabled><span>${title}</span>` : ''}
+          <button class="return" aria-label="Открыть ленту «${title}»">${profile ? '' : title}${icon('next')}</button></div>
+        </section></div>
+      </div>`
+    main.append(panel)
+    const stream = panel.querySelector('.stream')
+    const hero = panel.querySelector('.hero')
+    const heading = panel.querySelector('.title')
+    stream.onscroll = () => {
+      if (!hero || !stream.clientHeight) return
+      const collapsed = stream.scrollTop >= hero.offsetHeight - 1
+      heading.textContent = collapsed ? title : 'Список'
+      hero.setAttribute('aria-hidden', String(collapsed))
+    }
+    function navigate(exit) {
+      panel.querySelector('.shell').hidden = exit
+      panel.querySelector('.exit').hidden = !exit
+      measure()
+      panel.querySelector(exit ? '.return' : '.back').focus({preventScroll:true})
+    }
+    panel.querySelector('.back').onclick = () => navigate(true)
+    panel.querySelector('.return').onclick = () => navigate(false)
+    const button = panel.querySelector('.retry')
+    if (button) button.onclick = () => {
+      stream.querySelector('.more,.placeholder').outerHTML = posts.slice(end ? 4 : 0).join('')
+      measure()
+      stream.focus({preventScroll:true})
+    }
+  }
+  measure()
+  if (end) for (const stream of main.querySelectorAll('.stream')) {
+    stream.scrollTop = stream.scrollHeight
+    stream.onscroll()
+    stream.scrollTop = stream.scrollHeight
+  }
+}
+source.onchange = titleSize.onchange = reset
+function resize() {
+  document.documentElement.style.setProperty('--width', document.querySelector('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', document.querySelector('#scale').value)
+  measure()
+}
+state.onchange = reset
+document.querySelector('#width').onchange = document.querySelector('#scale').onchange = resize
+window.addEventListener('resize', measure)
+document.fonts.ready.then(measure)
+reset()
+resize()
+</script>
+</body>
+</html>

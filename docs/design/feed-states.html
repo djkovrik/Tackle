@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Состояния ленты · D05.7 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+button {
+  min-height: 48px; min-width: 48px; border: none; padding: 0 12px; border-radius: 8px;
+  background: var(--neutral); color: var(--on-neutral); font: 600 14px Inter, sans-serif; cursor: pointer;
+}
+#reset { background: transparent; color: var(--accent) }
+button:enabled:hover { box-shadow: inset 0 0 0 100px #8882 }
+button:disabled { cursor: default }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.scene { position: relative; overflow-wrap: anywhere }
+.post { padding: 8px 16px 0; border-bottom: 1px solid var(--line) }
+header, .actions { display: flex; align-items: center; gap: 8px }
+header { font-size: .9375em; font-weight: 600; margin-bottom: 8px }
+small { display: block; font-size: .8125em; font-weight: 400; color: var(--muted) }
+.avatar {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: none;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+.actions { color: var(--muted); justify-content: space-between; margin: 0 -8px }
+svg { width: 20px; height: 20px; flex: none; pointer-events: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+
+:root {
+  --on-accent: white; --tint: #FBE5F1;
+}
+:root:has(#theme [value=dark]:checked) {
+  --on-accent: #40142E; --tint: #4D243E;
+}
+.actions { min-height: 48px; margin: 0 6px }
+.tabs { display: flex; align-items: center; justify-content: space-around; height: 60px; color: var(--muted) }
+.tabs svg { width: 44px; height: 36px; padding: 6px 10px }
+.tabs svg:first-child { color: var(--accent); background: var(--tint); border-radius: 12px }
+
+.scene { display: flex; flex-direction: column; min-height: 548px }
+.tabs { border-top: 1px solid var(--line) }
+.tabs.search svg:first-child { color: var(--muted); background: none }
+.tabs.search svg:nth-child(2) { color: var(--accent); background: var(--tint); border-radius: 12px }
+.feed { flex: 1; display: flex; flex-direction: column }
+.placeholder { display: grid; justify-items: center; text-align: center; gap: 8px; margin: auto; padding: 32px 16px }
+.placeholder p { max-width: 30ch; text-wrap: pretty }
+h3 { margin: 0; font-size: 1.125em; line-height: 1.33; font-weight: 600; text-wrap: balance }
+.symbol { display: grid; place-items: center; color: var(--accent) }
+.failure .symbol, .more svg { color: var(--error) }
+#A .symbol { display: none }
+#B .symbol { width: 72px; height: 72px; background: var(--tint); border-radius: 50%; margin-bottom: 8px }
+#B .failure .symbol { background: color-mix(in srgb, var(--error) 10%, var(--surface)) }
+#B .symbol svg { width: 40px; height: 40px }
+#C .placeholder { margin: 16px 0 0; grid-template-columns: auto 1fr; text-align: left; justify-items: start }
+#C .symbol { margin-top: .125em }
+#C .placeholder p, #C .placeholder button { grid-column: 1 / -1 }
+.scene button { max-width: 100%; padding: 6px 0; background: transparent; color: var(--accent); font-size: .875em; line-height: 1.29 }
+.face { display: grid; align-items: center; min-height: 36px; padding: 8px 12px; border-radius: 8px }
+#B .face { background: var(--accent); color: var(--on-accent) }
+#C .face { background: var(--neutral); color: var(--on-neutral) }
+.more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 16px }
+.more p { display: flex; align-items: center; gap: 8px; flex: 1 1 10em; font-size: .875em }
+.more button { margin-left: auto }
+.spinner { margin: auto; width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--tint); border-top-color: var(--accent); animation: spin .9s linear infinite }
+@keyframes spin { to { transform: rotate(1turn) } }
+.progress { height: 3px; background: var(--tint); overflow: hidden }
+.progress::after { content: ""; display: block; width: 36%; height: 100%; background: var(--accent); animation: travel 1.5s ease-in-out infinite alternate }
+@keyframes travel { to { transform: translateX(178%) } }
+@media (prefers-reduced-motion: reduce) { .spinner, .progress::after { animation: none } }
+.skeleton { padding: 12px 16px 36px }
+.skeleton i { display: block; height: 12px; border-radius: 8px; background: var(--neutral); margin: 10px 0 }
+.skeleton header div { width: 48% }
+.skeleton i:last-child { width: 64% }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D05.7 · Согласованы B и C</nav>
+<h1>Состояния ленты</h1>
+<p>Для самостоятельных пустых экранов выбран B с тематическим значком в стиле <a href="dialog.html">A2 «Искра»</a>. При первой загрузке ленты показываем скелетоны B. Для пустых секций и ошибок догрузки выбран C.</p>
+<p>Выберите состояние для всех трёх лент. Нажмите «Найти людей» или «Повторить», чтобы увидеть результат только в выбранном варианте.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Состояние<select id="state">
+    <option value="empty">Пустая лента</option>
+    <option value="loading">Первая загрузка</option>
+    <option value="error">Ошибка первой загрузки</option>
+    <option value="more">Ошибка догрузки</option>
+  </select></label>
+  <button type="button" id="reset">Сбросить действия</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+  <symbol id="icon-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6m0 3v.3"/></symbol>
+  <symbol id="icon-posts" viewBox="0 0 24 24">
+    <rect x="2" y="7" width="15" height="15" rx="4"/><circle cx="6.8" cy="11.9" r="1.65"/>
+    <path d="M6 16h7M6 19h4M6 7q0-4 4-4h3M17 18q4 0 4-4v-4M19 1q.3 3.7 3.8 4Q19.3 5.3 19 9q-.3-3.7-3.8-4Q18.7 4.7 19 1Z"/>
+  </symbol>
+</svg>
+<main></main>
+<template id="column">
+  <article>
+    <h2><span></span></h2>
+    <div class="viewport">
+      <div class="scene">
+        <div class="feed" aria-live="polite"></div>
+        <div class="tabs" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M3 12C3 9.4 3.7 8.3 5.7 6.8L8.7 4.55C11 2.8 13 2.8 15.3 4.55L18.3 6.8C20.3 8.3 21 9.4 21 12V16.3Q21 21 16.7 21Q15 21 15 19.3V16.5a3 3 0 0 0-6 0V19.3Q9 21 7.3 21Q3 21 3 16.3Z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.35,8.52Q17,7 15.48,7.65L11.52,9.35Q10,10 9.35,11.52L7.65,15.48Q7,17 8.52,16.35L12.48,14.65Q14,14 14.65,12.48Z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 19C4 12 20 12 20 19Q20 21 17 21H7Q4 21 4 19Z"/></svg>
+        </div>
+      </div>
+    </div>
+  </article>
+</template>
+<template id="posts">
+  <div class="post">
+    <header><span class="avatar" aria-hidden="true">М</span><div>Марина <small>@marina · 5 мин</small></div></header>
+    Сегодня открыли велодорожку вдоль реки. Кто завтра со мной?
+    <div class="actions">
+      <svg aria-hidden="true"><use href="#icon-reply"/></svg> <svg aria-hidden="true"><use href="#icon-boost"/></svg> <svg aria-hidden="true"><use href="#icon-star"/></svg> <svg aria-hidden="true"><use href="#icon-share"/></svg> <svg><use href="#icon-actions"/></svg>
+    </div>
+  </div>
+  <div class="post">
+    <header><span class="avatar">А</span><div>Артём <small>@artem · 12 мин</small></div></header>
+    На выходных в парке пройдёт обмен книгами. Захвачу пару сборников рассказов.
+    <div class="actions"><svg aria-hidden="true"><use href="#icon-reply"/></svg> <svg aria-hidden="true"><use href="#icon-boost"/></svg> <svg aria-hidden="true"><use href="#icon-star"/></svg> <svg aria-hidden="true"><use href="#icon-share"/></svg> <svg><use href="#icon-actions"/></svg></div>
+  </div>
+  <div class="post">
+    <header><span class="avatar">Л</span><div>Лена <small>@lena · 24 мин</small></div></header>
+    Нашла на чердаке плёночную камеру. Где сейчас проявляют плёнку?
+    <div class="actions"><svg aria-hidden="true"><use href="#icon-reply"/></svg> <svg aria-hidden="true"><use href="#icon-boost"/></svg> <svg aria-hidden="true"><use href="#icon-star"/></svg> <svg aria-hidden="true"><use href="#icon-share"/></svg> <svg><use href="#icon-actions"/></svg></div>
+  </div>
+</template>
+<template id="skeleton">
+  <div class="post skeleton" aria-hidden="true">
+    <header><span class="avatar"></span><div><i></i><i></i></div></header>
+    <i></i><i></i>
+  </div>
+</template>
+<footer>Поиск и повторная загрузка имитируются локально. «Сбросить действия» вернёт все три ленты к выбранному состоянию. Кнопки Compact · 36 dp · зона нажатия от 48 dp.</footer>
+<script>
+const get = id => document.getElementById(id);
+const variants = [
+  ['A', 'Текст по центру', 'Круговой индикатор', 'Текстовая кнопка'],
+  ['B', 'Значок в круге', 'Контуры постов', 'Залитая кнопка'],
+  ['C', 'Слева вверху', 'Полоса прогресса', 'Вторичная кнопка']
+];
+const action = label => `<button type="button"><span class="face">${label}</span></button>`;
+const icon = name => `<svg aria-hidden="true"><use href="#icon-${name}"/></svg>`;
+
+function show(article, state) {
+  const feed = article.querySelector('.feed');
+  feed.dataset.state = state;
+  article.querySelector('.tabs').classList.toggle('search', state === 'search');
+  if (state === 'loading') {
+    const indicators = {
+      A: '<div class="spinner"></div>',
+      B: get('skeleton').innerHTML.repeat(3),
+      C: '<div class="progress"></div>'
+    };
+    feed.innerHTML = indicators[article.id];
+    feed.firstElementChild.setAttribute('role', 'progressbar');
+    feed.firstElementChild.setAttribute('aria-label', 'Загрузка ленты');
+    feed.firstElementChild.removeAttribute('aria-hidden');
+  } else if (state === 'more' || state === 'loaded') {
+    feed.replaceChildren(get('posts').content.cloneNode(true));
+    if (state === 'more') {
+      feed.lastElementChild.remove();
+      feed.insertAdjacentHTML('beforeend', `<div class="more">
+        <p>${icon('error')}Не удалось загрузить следующие посты</p>${action('Повторить')}
+      </div>`);
+    }
+  } else if (state === 'search') {
+    feed.innerHTML = `<div class="placeholder"><h3>Поиск людей</h3>
+      <p>Открыта вкладка поиска.</p>${action('Назад в ленту')}</div>`;
+  } else {
+    const failed = state === 'error';
+    feed.innerHTML = `<div class="placeholder ${failed ? 'failure' : ''}">
+      <div class="symbol">${icon(failed ? 'error' : 'posts')}</div>
+      <h3>${failed ? 'Не удалось загрузить ленту' : 'В ленте пока нет постов'}</h3>
+      <p>${failed ? 'Проверьте подключение к сети и попробуйте ещё раз.' : 'Здесь появятся публикации тех, на кого вы подписаны.'}</p>
+      ${action(failed ? 'Повторить' : 'Найти людей')}
+    </div>`;
+  }
+}
+
+for (const [id] of variants) {
+  const article = get('column').content.firstElementChild.cloneNode(true);
+  article.id = id;
+  const feed = article.querySelector('.feed');
+  feed.onclick = event => {
+    if (!event.target.closest('button')) return;
+    const next = { empty: 'search', search: 'empty', error: 'loaded', more: 'loaded' };
+    show(article, next[feed.dataset.state]);
+    const target = feed.querySelector('button') || feed.lastElementChild;
+    if (target.tagName !== 'BUTTON') target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  };
+  document.querySelector('main').append(article);
+}
+
+function reset() {
+  const state = get('state').value;
+  for (const [id, title, loading, more] of variants) {
+    const article = get(id);
+    const label = state === 'loading' ? loading : state === 'more' ? more : title;
+    article.querySelector('h2').innerHTML = `<span>${id}</span>${label}`;
+    show(article, state);
+  }
+}
+function update() {
+  document.documentElement.style.setProperty('--width', get('width').value + 'px');
+  document.documentElement.style.setProperty('--scale', get('scale').value);
+}
+document.querySelector('form').onchange = update;
+get('state').onchange = reset;
+get('reset').onclick = reset;
+update();
+reset();
+</script>
+</body>
+</html>

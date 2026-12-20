@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>История правок · D08.4 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small { display: block; font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+article > p { min-height: 3em }
+.scene {
+  --tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  height: 688px; display: flex; flex-direction: column;
+}
+.scene { position: relative }
+.scene :focus-visible { outline-offset: -2px }
+button {
+  background: none; color: var(--accent); font: 600 .875em/1.4 Inter, sans-serif;
+  min-height: 48px; min-width: 48px; padding: 0 8px; border: 0; border-radius: 12px; cursor: pointer;
+}
+button:hover { background: var(--tint) }
+.post { padding: 16px; border-bottom: 1px solid var(--line) }
+.author { display: flex; align-items: center; gap: 10px; margin-bottom: 12px }
+.open { display: block; margin: 8px 0 0 -8px }
+.scrim { position: absolute; inset: 0; background: #100B1866; cursor: pointer }
+.sheet {
+  position: absolute; inset: auto 0 0; max-height: 90%; display: flex; flex-direction: column;
+  border-radius: 24px 24px 0 0; background: var(--surface); overflow: hidden;
+}
+.sheet::before { content: ""; flex: none; width: 32px; height: 4px; margin: 12px auto 4px; border-radius: 2px; background: var(--muted) }
+header { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; padding: 0 12px 8px 20px }
+h3 { font-size: 1.25em; letter-spacing: -.025em; font-weight: 600; margin: 0 }
+.close { margin-left: auto }
+.versions { overflow-y: auto; scrollbar-width: thin; padding: 0 20px 24px }
+.revision { padding: 16px 0 }
+.revision:first-child { padding-top: 4px }
+.revision:last-child { padding-bottom: 0 }
+.revision + .revision { border-top: 1px solid var(--line) }
+h4 { margin: 0; font-size: .875em; line-height: 1.43; color: var(--muted); font-weight: 500 }
+.tag { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px }
+.revision:first-child .tag { color: var(--accent) }
+time { font-variant-numeric: tabular-nums }
+.body { margin-top: 8px }
+#B .revision { position: relative; padding: 0 0 24px 24px; border: none }
+#B .revision:first-child { margin-top: 4px }
+#B .revision:last-child { padding-bottom: 0 }
+#B .revision:not(:last-child)::before {
+  content: ""; position: absolute; left: 5px; top: .625em; height: 100%; width: 1px; background: var(--line);
+}
+#B .revision::after {
+  content: ""; position: absolute; top: calc(.625em - 5.5px); left: 0;
+  width: 7px; height: 7px; border: 2px solid var(--muted); background: var(--surface); border-radius: 50%;
+}
+#B .revision:first-child::after { border-color: var(--accent); background: var(--accent) }
+#C .revision + .revision { padding: 4px 0 }
+.toggle {
+  display: flex; align-items: center; justify-content: space-between; text-align: left;
+  font: inherit; color: inherit; width: 100%; padding: 6px 0;
+}
+.toggle svg { flex: none; color: var(--accent) }
+.toggle[aria-expanded=true] svg { transform: rotate(180deg) }
+#C .revision + .revision .body { margin: 0 0 12px }
+.warning {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 12px;
+  border-radius: 12px; margin: 8px 0; font-size: .9375em; background: #FFF1D6; color: #7E5009;
+}
+:root:has(#theme [value=dark]:checked) .warning { background: #40301A; color: #FFD38C }
+.reveal { color: inherit; margin-left: auto; font-size: .9333em; text-decoration: underline; text-underline-offset: 3px }
+figure, ul { margin: 12px 0 0 }
+ul { padding-left: 22px }
+figure svg { width: 100%; height: 160px; border-radius: 12px; stroke: none }
+figcaption { color: var(--muted); font-size: .8125em }
+.message { text-align: center; padding: 24px 0 }
+.error { color: var(--error) }
+.retry { display: block; margin: 16px auto 0; background: var(--accent); color: #fff; padding: 0 20px }
+:root:has(#theme [value=dark]:checked) .retry { color: #40142E }
+.spinner { margin: 0 auto 12px; width: 32px; height: 32px; border: 3px solid var(--accent); border-right-color: transparent; border-radius: 50% }
+@media (prefers-reduced-motion: no-preference) { .spinner { animation: turn .9s linear infinite } }
+@keyframes turn { to { transform: rotate(360deg) } }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.4 · Утверждён B</nav>
+<h1>История правок</h1>
+<p>Утверждён <a href="#B">B · Хронология</a>. Все версии открыты от текущей к исходной. Предупреждения раскрываются по отдельности.</p>
+<form>
+  <label>Состояние<select id="state">
+    <option value="list">Три версии</option>
+    <option value="long">Длинная история</option>
+    <option value="warnings">Предупреждения</option>
+    <option value="media">Вложения и опрос</option>
+    <option value="single">Одна версия</option>
+    <option value="loading">Загрузка</option>
+    <option value="empty">Нет версий</option>
+    <option value="error">Ошибка</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>Закройте шторку и нажмите «Правки», чтобы открыть её снова. В каждом варианте предупреждения раскрываются отдельно для каждой версии. Опрос и вложения доступны только для чтения.</footer>
+<script>
+const state = document.querySelector('#state')
+const variants = [
+  ['A', 'Список', 'Все версии видны сразу. Тонкие разделители отделяют одну правку от другой.'],
+  ['B', 'Хронология', 'Линия слева толщиной 1 dp связывает даты. Цветная точка диаметром 11 dp отмечает текущую версию.'],
+  ['C', 'По датам', 'Нажмите на дату, чтобы прочитать старую версию. Можно открыть несколько сразу.']
+]
+const edits = [
+  ['10:42', 'Новый мост открыли для пешеходов и велосипедистов. Вход со стороны парка.'],
+  ['10:18', 'Новый мост открыли для пешеходов и велосипедистов.'],
+  ['09:05', 'Новый мост открыли для пешеходов.']
+]
+const earlier = [
+  ['08:54', 'С моста уже сняли ограждения.'],
+  ['08:47', 'На мосту заканчивают уборку. Обещают открыть к девяти.'],
+  ['08:36', 'Мост откроют в девять утра. У входа со стороны парка уже собираются люди.'],
+  ['08:21', 'Мост откроют в девять утра.'],
+  ['08:10', 'Мост откроют сегодня утром.']
+]
+const extras = `<ul><li>Пойду пешком</li><li>Поеду на велосипеде</li></ul>
+<figure>
+  <svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Схема маршрута">
+    <rect width="320" height="160" fill="#e9e5dc"/>
+    <path fill="#b8d6ac" d="M0 0H140L88 160H0Z"/>
+    <path stroke="#fff" stroke-width="10" d="M-5 118L130 77M30 175L122 -5M232 0L277 170M198 116L330 75M196 48L320 10"/>
+    <path stroke="#8fc2d9" stroke-width="56" d="M190 -40Q115 65 183 210"/>
+    <path stroke="#943569" stroke-width="6" d="M43 105L244 42"/>
+    <g fill="#943569" stroke="#fff" stroke-width="3"><circle cx="43" cy="105" r="8"/><circle cx="244" cy="42" r="8"/></g>
+  </svg>
+  <figcaption>Маршрут через мост от парка до набережной.</figcaption>
+</figure>`
+function revision(id, mode, [time, text], index, list) {
+  const current = index === 0
+  const label = current ? 'Текущая версия' : index === list.length - 1 ? 'Исходная версия' : ''
+  const date = `${label ? '<span class="tag">' + label + '</span>' : ''}<time datetime="2026-12-19T${time}">19 дек. 2026 · ${time}</time>`
+  const folded = id === 'C' && !current
+  const warning = mode === 'warnings' ? ['Подробности маршрута', 'Чувствительный контент', 'Схема прохода'][index] : ''
+  const media = mode === 'media' || warning
+  const key = id + index
+  return `<section class="revision">
+    <h4>${folded ? `<button class="toggle" aria-expanded="false" aria-controls="panel${key}">
+      <span>${date}</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg>
+    </button>` : date}</h4>
+    <div id="panel${key}" ${folded ? 'hidden' : ''}>
+      ${warning ? `<div class="warning">${warning}
+        <button class="reveal" aria-expanded="false" aria-controls="body${key}">Показать</button>
+      </div>` : ''}
+      <div class="body" id="body${key}" ${warning ? 'hidden' : ''}>${text}${media ? ' Как доберётесь?' + extras : ''}</div>
+    </div>
+  </section>`
+}
+
+function contents(id, mode) {
+  if (mode === 'loading') return '<div class="message"><div class="spinner"></div>Загрузка…</div>'
+  if (mode === 'empty') return '<div class="message">Нет доступных версий.</div>'
+  if (mode === 'error') return '<div class="message error">Не удалось загрузить историю правок.<button class="retry">Повторить</button></div>'
+  const list = mode === 'single' ? edits.slice(0, 1) : mode === 'long' ? edits.concat(earlier) : edits
+  return list.map((...args) => revision(id, mode, ...args)).join('')
+}
+
+function render() {
+  const main = document.querySelector('main')
+  main.replaceChildren()
+  for (const [id, title, hint] of variants) {
+    const article = document.createElement('article')
+    article.id = id
+    article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${hint}</p>
+      <div class="viewport scene">
+        <div class="post">
+          <div class="author"><b class="avatar" aria-hidden="true">АК</b><div><b>Анна Крылова</b><small>@anna@social.example</small></div></div>
+          ${state.value === 'warnings' ? 'Подробности маршрута' : edits[0][1]}
+          <button class="open">Правки</button>
+        </div>
+      </div>`
+    const scene = article.querySelector('.scene')
+    const post = scene.querySelector('.post')
+    function openSheet(focus) {
+      post.inert = true
+      scene.insertAdjacentHTML('beforeend', `<div class="scrim"></div>
+        <section class="sheet" role="dialog" aria-labelledby="title${id}">
+          <header><h3 id="title${id}">История правок</h3><button class="close">Закрыть</button></header>
+          <div class="versions" tabindex="0" aria-live="polite">${contents(id, state.value)}</div>
+        </section>`)
+      if (focus) scene.querySelector('.close').focus()
+    }
+    function dismiss() {
+      scene.querySelector('.sheet').remove()
+      scene.querySelector('.scrim').remove()
+      post.inert = false
+      post.querySelector('.open').focus()
+    }
+    scene.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && post.inert) dismiss()
+    })
+    scene.addEventListener('click', event => {
+      const target = event.target.closest('button, .scrim')
+      if (!target) return
+      if (target.matches('.open')) return openSheet(true)
+      if (target.matches('.close, .scrim')) return dismiss()
+      if (target.matches('.retry')) {
+        const versions = scene.querySelector('.versions')
+        versions.innerHTML = contents(id, 'loading')
+        versions.focus()
+        setTimeout(() => {
+          if (versions.isConnected) versions.innerHTML = contents(id, 'list')
+        }, 750)
+        return
+      }
+      const panel = document.getElementById(target.getAttribute('aria-controls'))
+      panel.hidden = !panel.hidden
+      target.setAttribute('aria-expanded', String(!panel.hidden))
+      if (target.matches('.reveal')) target.textContent = panel.hidden ? 'Показать' : 'Скрыть'
+      if (target.matches('.toggle') && panel.hidden) panel.querySelector('.reveal[aria-expanded=true]')?.click()
+    })
+    main.append(article)
+    openSheet(false)
+  }
+}
+
+function size() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').addEventListener('change', size)
+state.addEventListener('change', render)
+size()
+render()
+</script>
+</body>
+</html>

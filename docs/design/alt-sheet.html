@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Описания фото · D08.8 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small { display: block; font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+article > p { min-height: 3em }
+.scene {
+  --tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  height: 688px; display: flex; flex-direction: column;
+}
+.scene { position: relative }
+.scene :focus-visible { outline-offset: -2px }
+button {
+  background: none; color: var(--accent); font: 600 .875em/1.4 Inter, sans-serif;
+  min-height: 48px; min-width: 48px; padding: 0 8px; border: 0; border-radius: 12px; cursor: pointer;
+}
+button:hover { background: var(--tint) }
+.post { padding: 16px; border-bottom: 1px solid var(--line) }
+.author { display: flex; align-items: center; gap: 10px; margin-bottom: 12px }
+.scrim { position: absolute; inset: 0; background: #100B1866; cursor: pointer }
+.sheet {
+  position: absolute; inset: auto 0 0; max-height: 90%; display: flex; flex-direction: column;
+  border-radius: 24px 24px 0 0; background: var(--surface); overflow: hidden;
+}
+.sheet::before { content: ""; flex: none; width: 32px; height: 4px; margin: 12px auto 4px; border-radius: 2px; background: var(--muted) }
+header { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; padding: 0 12px 8px 20px }
+h3 { font-size: 1.25em; letter-spacing: -.025em; font-weight: 600; margin: 0 }
+.close { margin-left: auto }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+
+.action {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+.media { position: relative }
+.frame { position: relative; background: var(--neutral) }
+.gallery {
+  margin-top: 8px;
+  display: grid; gap: 4px; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr;
+  aspect-ratio: 16/10; border-radius: 12px; overflow: hidden;
+}
+.photo { position: absolute; inset: 0; width: 100%; height: 100%; container-type: size; overflow: hidden; display: grid; place-content: center; pointer-events: none }
+/* Cover the frame with one square quadrant. Inset the crop by 1% to avoid sampling adjacent pixels. */
+.photo::before {
+  content: ""; width: 100cqmax; height: 100cqmax;
+  background: url("photo-samples.png") var(--x) var(--y) / 204% 204% no-repeat;
+}
+
+[data-photo="0"], [data-photo="4"] { --x: 1%; --y: 1% }
+[data-photo="1"], [data-photo="5"] { --x: 99%; --y: 1% }
+[data-photo="2"], [data-photo="6"] { --x: 1%; --y: 99% }
+[data-photo="3"], [data-photo="7"] { --x: 99%; --y: 99% }
+.extra::before { background-image: url("photo-extra.png") }
+.alt, .counter { position: absolute; color: white; font-weight: 600; line-height: 1.2 }
+.alt {
+  left: 0; bottom: 0; width: 48px; height: 48px; display: grid; align-items: end; justify-items: start;
+  padding: 4px; font-size: min(.75em, 14px);
+}
+.alt:hover { background: transparent }
+.alt span { padding: 4px 6px; border-radius: 8px; background: #101016cc }
+.counter {
+  inset: 0; display: grid; place-items: center; background: #08060c8c;
+  font-size: min(1.5em, 28px); font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.alt:focus-visible { outline: 3px solid white; outline-offset: -5px; box-shadow: inset 0 0 0 6px #15121a }
+
+.post { padding: 8px 16px; overflow-y: auto; max-height: 100% }
+.author { gap: 8px; margin-bottom: 8px; line-height: 1.3125 }
+.actions { font-size: .8125em }
+.alt { border-radius: 8px; padding: 4px }
+.concealed { aspect-ratio: 16/10; display: grid; place-items: center; text-align: center; background: var(--neutral); border-radius: 12px; padding: 12px; margin-top: 8px }
+.viewer { height: 100%; background: #101016; display: grid; place-items: center; position: relative }
+.viewer .photo { position: relative; aspect-ratio: 1; height: auto }
+.video { background: #101016 url("video-sample.png") center/contain no-repeat }
+.descriptions { overflow-y: auto; scrollbar-width: thin; padding: 0 20px 24px }
+.entry { display: flex; gap: 12px; padding: 16px 0 }
+.entry:first-child { padding-top: 4px }
+.entry:last-child { padding-bottom: 0 }
+.entry + .entry { border-top: 1px solid var(--line) }
+.text { white-space: pre-line }
+h4 { font-size: .875em; line-height: 1.43; margin: 0 0 4px; font-weight: 600; color: var(--accent) }
+.thumb { position: relative; flex: none; width: 40px; height: 40px; border-radius: 8px; overflow: hidden }
+.number {
+  flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--tint);
+  width: 2em; height: 2em; margin: 0; font-variant-numeric: tabular-nums;
+}
+@media (max-width: 351px) { body { padding-inline: 0 } nav, form, body > p, h1, footer, article > :not(.viewport) { padding-inline: 8px } }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.8 · Утверждён C</nav>
+<h1>Описания фото</h1>
+<p>Общая кнопка <a href="photo-alt.html#B">ALT в мозаике</a> открывает описания в порядке публикации. Фото без текста пропускаем, исходные номера сохраняем в тонированных кружках. У одиночного вложения номера нет. В шторке C миниатюр нет, скрытые фото остаются скрытыми.</p>
+<p>Закройте шторку кнопкой, нажатием на затемнение или клавишей Esc. Фокус вернётся на кнопку ALT.</p>
+<form>
+  <label>Источник<select id="source">
+    <option value="post">Мозаика</option><option value="hidden">Скрытые фото</option>
+    <option value="photo">Просмотр фото 5</option><option value="video">Просмотр видео</option>
+  </select></label>
+  <label>Описания<select id="coverage">
+    <option value="some">Фото 1, 3, 5</option><option value="long">Длинные тексты</option>
+    <option value="extra">Только фото 5</option><option value="all">Все пять</option><option value="none">Нет описаний</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+</svg>
+<main></main>
+<footer>Когда фото скрыты, B переходит к A без загрузки миниатюр. Если описаний нет, кнопка ALT скрыта. В <a href="image-viewer.html#B">просмотрщике фото</a> и <a href="video-viewer.html#A">просмотрщике видео</a> доступно только описание открытого вложения. Фон статичен.</footer>
+<script>
+const layouts = [
+  ['A', 'С заголовками', 'Номер фото стоит над описанием. Текст занимает всю ширину.'],
+  ['B', 'С миниатюрами', 'Слева от заголовка и текста виден кадр размером 40 × 40 dp.'],
+  ['C', 'С номерами', 'Цифра в круге отмечает начало описания. Диктор читает «Фото» и номер.']
+]
+const descriptions = [
+  'Узкая дорожка вдоль озера уходит за поворот. Вдоль берега растут кипарисы, вдали видны горы.',
+  'Оранжевый туристический велосипед с сумками у каменной ограды на берегу озера.',
+  'Вид сверху на белую деревянную лодку с двумя вёслами в прозрачной бирюзовой воде.',
+  'Красный маяк на каменистом мысу. Солнце садится за горы и отражается в озере.',
+  'Жёлтый каяк у берега озера.',
+]
+function photo(index) {
+  return `<span class="photo${index >= 4 ? " extra" : ""}" data-photo="${index}" aria-hidden="true"></span>`
+}
+
+function action(kind, label, number = '') {
+  return `<span class="action" role="img" aria-label="${label} ${number}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>${number}</span>`
+}
+
+const main = document.querySelector('main')
+const source = document.querySelector('#source')
+const coverage = document.querySelector('#coverage')
+const details = [
+  'Слева дорожку обрамляют деревья, справа открывается вид на озеро. У самого поворота берег почти сливается с водой. На другом берегу склоны гор один за другим уходят в дымку.',
+  '',
+  'Сквозь воду просвечивает дно. У самой лодки оно кажется светлее, а ближе к краю кадра вода становится тёмно-синей. На фоне мелкой ряби хорошо видны доски на дне лодки.',
+  '',
+  'У берега мелко, сквозь воду видны камни. На поверхности озера дрожит отражение каяка. Его яркий корпус выделяется на фоне сине-зелёной воды.'
+]
+function contents(id) {
+  if (coverage.value === 'none') return ''
+  const long = coverage.value === 'long'
+  if (source.value === 'video') {
+    return 'Паром на озере в лучах заходящего солнца.' +
+      (long ? ' Паром медленно пересекает озеро. На воде за кормой тянется светлая полоса. Закат окрашивает небо и воду в тёплые тона. На дальнем берегу видны тёмные силуэты гор. Камера остаётся на берегу и следит за паромом до конца записи.' : '')
+  }
+  const text = i => descriptions[i] + (long ? '\n\n' + details[i] : '')
+  if (source.value === 'photo') return `<div class="text">${text(4)}</div>`
+  const indices = { some: [0, 2, 4], long: [0, 2, 4], extra: [4], all: [0, 1, 2, 3, 4] }
+  return indices[coverage.value].map(i => {
+    const label = 'Фото ' + (i + 1)
+    const thumb = id === 'B' && source.value !== 'hidden' ? `<div class="thumb">${photo(i)}</div>` : ''
+    const number = id === 'C' ? `<h4 class="number" aria-label="${label}">${i + 1}</h4>` : ''
+    const heading = id === 'C' ? '' : `<h4>${label}</h4>`
+    return `<section class="entry">${thumb}${number}<div>${heading}<div class="text">${text(i)}</div></div></section>`
+  }).join('')
+}
+
+function background(alt) {
+  if (source.value === 'video') return `<div class="viewer video">${alt}</div>`
+  if (source.value === 'photo') return `<div class="viewer">${photo(4)}${alt}</div>`
+  const gallery = source.value === 'hidden'
+    ? '<div class="concealed">Содержимое скрыто</div>'
+    : `<div class="gallery" aria-hidden="true">${[0, 1, 2, 3].map(i =>
+        `<div class="frame">${photo(i)}${i === 3 ? '<span class="counter">+1</span>' : ''}</div>`
+      ).join('')}</div>`
+  return `<div class="post">
+        <div class="author">
+          <span class="avatar" aria-hidden="true">М</span>
+          <div><b>Мира Левина</b><small>@mira@social.example <time>· 5 мин</time></small></div>
+        </div>
+        На выходных объехали озеро.
+        <div class="media">${gallery}${alt}</div>
+        <div class="actions">
+          ${action('reply', 'Ответы', 3)}${action('boost', 'Продвижение', 7)}${action('star', 'Избранное', 24)}
+          ${action('share', 'Поделиться')}${action('actions', 'Меню поста')}
+        </div>
+      </div>`
+}
+
+function render() {
+  const title = { photo: 'Описание фото', video: 'Описание видео' }[source.value] || 'Описания фото'
+  main.replaceChildren()
+  for (const [id, name, hint] of layouts) {
+    const body = contents(id)
+    const alt = body ? `<button class="alt" aria-label="ALT · ${title}" aria-haspopup="dialog"><span>ALT</span></button>` : ''
+    const article = document.createElement('article')
+    article.id = id
+    article.innerHTML = `<h2><span>${id}</span>${name}</h2><p>${hint}</p>
+      <div class="viewport scene">${background(alt)}</div>`
+    main.append(article)
+    if (!body) continue
+    const scene = article.querySelector('.scene')
+    const backdrop = scene.firstElementChild
+    const trigger = scene.querySelector('.alt')
+    function openSheet(focus) {
+      backdrop.inert = true
+      scene.insertAdjacentHTML('beforeend', `<div class="scrim"></div>
+        <section class="sheet" role="dialog" aria-labelledby="title${id}">
+          <header><h3 id="title${id}">${title}</h3><button class="close">Закрыть</button></header>
+          <div class="descriptions" tabindex="0">${body}</div>
+        </section>`)
+      scene.querySelector('.close').onclick = scene.querySelector('.scrim').onclick = dismiss
+      if (focus) scene.querySelector('.close').focus()
+    }
+    function dismiss() {
+      scene.querySelector('.sheet').remove()
+      scene.querySelector('.scrim').remove()
+      backdrop.inert = false
+      trigger.focus()
+    }
+    trigger.onclick = () => openSheet(true)
+    scene.onkeydown = event => {
+      if (event.key === 'Escape' && backdrop.inert) dismiss()
+    }
+    openSheet(false)
+  }
+}
+
+source.onchange = coverage.onchange = render
+render()
+
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').addEventListener('change', resize)
+resize()
+
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Диалог · Иллюстрация для входа · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root { --paper: #F4F3F5; --accent: #943569; --line: #DEDCE1; --size: 96px }
+:root:has(#small:checked) { --size: 80px }
+:root:has(#large:checked) { --size: 128px }
+body {
+  max-width: 1160px; margin: auto; padding: 16px clamp(12px, 2vw, 24px) 32px;
+  background: var(--paper); color: #241D26; font: 400 16px/1.45 Inter, sans-serif;
+}
+nav, .controls, footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px }
+nav, footer, header p { font-size: 14px }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1, h2 { font-weight: 600; line-height: 1.2 }
+h1 { margin: 24px 0 8px; font-size: clamp(28px, 5vw, 40px); letter-spacing: -.04em }
+h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+p, footer, nav { color: #68616D; margin: 0 }
+.controls { margin: 12px 0; padding: 8px 0; background: var(--paper) }
+.group { display: flex; border-radius: 12px; background: #FCFBFC }
+label { position: relative }
+input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+label span { display: grid; place-items: center; min-height: 48px; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 600 }
+input:checked + span { color: white; background: var(--accent) }
+input:focus-visible + span, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; z-index: 1 }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px }
+article { display: grid; grid-template-rows: 1fr auto auto; scroll-margin-top: 72px }
+header { padding: 0 4px 12px }
+.art {
+  display: grid; justify-items: center; align-items: center; grid-template-rows: auto 144px;
+  padding: 12px 0 4px; text-decoration: none; font-size: 12px; font-weight: 500;
+}
+.light { background: #FCFBFC; color: #68616D; border-radius: 20px 20px 0 0; box-shadow: 0 0 0 1px var(--line) }
+.dark { background: #19161D; color: #BAB3C0; border-radius: 0 0 20px 20px }
+.art:hover span { text-decoration: underline }
+img { width: var(--size); height: var(--size); object-fit: contain }
+footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line) }
+@media (max-width: 900px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 24px }
+  .controls { position: sticky; top: 0; z-index: 2 }
+}
+@media (max-width: 560px) {
+  .controls { justify-content: center }
+  .grid { grid-template-columns: 1fr }
+  article { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto }
+  header { grid-column: 1 / -1 }
+  .light { border-radius: 20px 0 0 20px }
+  .dark { border-radius: 0 20px 20px 0 }
+  img { max-width: 100% }
+}
+</style>
+</head>
+<body>
+<nav><a href="illustrations.html#a">← Все направления</a><span>Tackle · D04.3</span></nav>
+<main>
+  <h1>«Диалог» для экрана входа</h1>
+  <p>Выбрана A2 «Искра». Рабочий размер — 96 dp. Нажмите на рисунок, чтобы открыть PNG.</p>
+  <div class="controls">
+    <div class="group" role="group" aria-label="Размер рисунка">
+      <label><input type="radio" name="size" id="small" value="80"><span>80 dp</span></label>
+      <label><input type="radio" name="size" id="medium" value="96" checked><span>96 dp</span></label>
+      <label><input type="radio" name="size" id="large" value="128"><span>128 dp</span></label>
+    </div>
+  </div>
+  <div class="grid">
+    <article id="a">
+      <header><h2><span>A</span>Диалог</h2><p>Исходный эскиз</p></header>
+      <a class="art light" href="illustrations/a.png" title="Открыть PNG · Диалог">
+        <span>Светлая</span>
+        <img src="illustrations/a.png" alt="Два речевых облачка">
+      </a>
+      <a class="art dark" href="illustrations/a.png" title="Открыть PNG · Диалог">
+        <span>Тёмная</span>
+        <img src="illustrations/a.png" alt="Два речевых облачка">
+      </a>
+    </article>
+    <article id="a1">
+      <header><h2><span>A1</span>Реплики</h2><p>Три точки без звезды</p></header>
+      <a class="art light" href="illustrations/a1.png" title="Открыть PNG · Реплики">
+        <span>Светлая</span>
+        <img src="illustrations/a1.png" alt="Две перекрывающиеся реплики и три точки">
+      </a>
+      <a class="art dark" href="illustrations/a1.png" title="Открыть PNG · Реплики">
+        <span>Тёмная</span>
+        <img src="illustrations/a1.png" alt="Две перекрывающиеся реплики и три точки">
+      </a>
+    </article>
+    <article id="a2">
+      <header><h2><span>A2</span>Искра ✓</h2><p>Выбрано для входа</p></header>
+      <a class="art light" href="illustrations/a2.png" title="Открыть PNG · Искра">
+        <span>Светлая</span>
+        <img src="illustrations/a2.png" alt="Два облачка с яркой искрой">
+      </a>
+      <a class="art dark" href="illustrations/a2.png" title="Открыть PNG · Искра">
+        <span>Тёмная</span>
+        <img src="illustrations/a2.png" alt="Два облачка с яркой искрой">
+      </a>
+    </article>
+    <article id="a3">
+      <header><h2><span>A3</span>Связь</h2><p>Переплетённые контуры</p></header>
+      <a class="art light" href="illustrations/a3.png" title="Открыть PNG · Связь">
+        <span>Светлая</span>
+        <img src="illustrations/a3.png" alt="Две сцепленные реплики">
+      </a>
+      <a class="art dark" href="illustrations/a3.png" title="Открыть PNG · Связь">
+        <span>Тёмная</span>
+        <img src="illustrations/a3.png" alt="Две сцепленные реплики">
+      </a>
+    </article>
+  </div>
+</main>
+<footer>
+  <span>Сейчас в приложении под рисунок отведено 128 × 128 dp.</span>
+  <a href="README.md">Спецификация Tackle</a>
+</footer>
+</body>
+</html>

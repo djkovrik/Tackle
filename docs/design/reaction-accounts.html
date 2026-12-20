@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Списки аккаунтов · D08.5 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+article > p { min-height: 3em }
+.scene {
+  --tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  height: 688px; display: flex; flex-direction: column;
+}
+.bar { display: flex; align-items: center; padding: 4px 16px 4px 4px; gap: 4px; border-bottom: 1px solid var(--line) }
+.bar h3 { margin: 0; font-size: 1.25em; font-weight: 600 }
+.back { width: 48px; height: 48px; display: grid; place-items: center; flex: none }
+.back svg { width: 24px; height: 24px }
+.list { flex: 1; overflow-y: auto; position: relative; scrollbar-width: thin; overflow-anchor: none }
+.scene :focus-visible { outline-offset: -2px }
+.message { min-height: 100%; display: grid; place-items: center; align-content: center; gap: 16px; padding: 24px; text-align: center }
+.retry { border: none; padding: 4px 0; min-height: 48px; background: transparent; cursor: pointer; font: inherit }
+.retry span { display: grid; place-items: center; min-height: 40px; padding: 6px 20px; border-radius: 12px; background: var(--accent); color: var(--surface); font-size: .875em; font-weight: 600 }
+.spinner { width: 40px; height: 40px; border: 4px solid var(--accent); border-right-color: transparent; border-radius: 50% }
+@media (prefers-reduced-motion: no-preference) { .spinner { animation: turn .9s linear infinite } }
+@keyframes turn { to { transform: rotate(360deg) } }
+button { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0 }
+button:hover { background: var(--tint) }
+.bar { flex: none }
+.list { padding-block: 4px }
+.account {
+  position: relative; display: flex; align-items: center; gap: 12px; text-align: left;
+  width: 100%; min-height: 64px; padding: 8px 16px; --size: 40px;
+}
+.avatar {
+  display: grid; place-items: center; flex: none; border-radius: 50%;
+  background: var(--neutral); color: var(--accent); width: var(--size); height: var(--size);
+  font-size: calc(var(--size) * .42); font-weight: 600;
+}
+.identity { display: flex; flex-direction: column; min-width: 0 }
+.name { font-weight: 600; line-height: 1.3125; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.address { color: var(--muted); font-size: .8125em; line-height: calc(18 / 13) }
+#B .account { --size: 36px; min-height: 56px }
+#B .account + .account::before {
+  content: ""; position: absolute; inset: 0 0 auto 64px; height: 1px; background: var(--line);
+}
+#B .name, #C .name { font-size: .9375em; line-height: calc(20 / 15) }
+#C .account { --size: 32px; min-height: 48px; padding-block: 6px }
+#C .identity { flex-flow: row wrap; align-items: baseline; column-gap: 8px; flex: 1 }
+#C .identity > span { flex: none; max-width: 100% }
+.more { display: block; margin: 0 auto; color: var(--accent); font-size: .875em; font-weight: 600; min-height: 48px; padding-inline: 16px }
+.tail { min-height: auto; padding: 16px; gap: 8px }
+.error { color: var(--error) }
+.profile { padding: 20px; overflow: auto; --size: 72px }
+.profile h4 { margin: 16px 0 4px; font-size: 1.375em; font-weight: 600 }
+.profile p { user-select: all }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.5 · Утверждён B</nav>
+<h1>Списки аккаунтов</h1>
+<p>Утверждён <a href="#B">B · Компактная строка</a>. Адрес под именем помогает различить двух пользователей с именем «Алекс». Откройте профиль нажатием на строку и вернитесь к тому же месту в списке.</p>
+<form>
+  <label>Экран<select id="scenario">
+    <option value="favourites">В избранном у</option>
+    <option value="boosts">Кто сделал репост</option>
+    <option value="followers">Подписчики</option>
+    <option value="following">Подписки</option>
+  </select></label>
+  <label>Состояние<select id="state">
+    <option value="list">Список</option>
+    <option value="more-error">Ошибка догрузки</option>
+    <option value="empty">Пусто</option>
+    <option value="loading">Загрузка</option>
+    <option value="error">Ошибка</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5L4.7 11Q3.6 12 4.7 13L11 19"/></symbol>
+</svg>
+<main></main>
+<footer>Данные условные. У локального аккаунта в списке виден только @jo. Если имя не задано, показываем логин.
+Длинный адрес переносится перед доменом. Стрелка в профиле возвращает к списку, стрелка в списке показана для контекста.</footer>
+<script>
+const layouts = [
+  ['A', 'Свободная', 'От 64 dp, аватар 40 dp. Имя 16/21 sp, адрес 13/18 sp под ним.'],
+  ['B', 'Компактная', 'От 56 dp, аватар 36 dp. Имя 15/20 sp, адрес 13/18 sp. Линия от края текста.'],
+  ['C', 'Адаптивная', 'От 48 dp, аватар 32 dp. Имя 15/20 sp и адрес 13/18 sp рядом, если оба помещаются.']
+]
+const people = [
+  ['Мира Левина', 'mira@social.example'],
+  ['Алекс', 'alex@town.example'],
+  ['Алекс', 'alex@photo.example'],
+  ['Джо', 'jo'],
+  ['Екатерина Воронцова-Смирнова', 'katya@books.example'],
+  ['Лаборатория городской среды', 'urban_research_lab@architecture.community.example'],
+  ['', 'northwind@art.example'],
+  ['Кирилл', 'kir@town.example'],
+  ['Ника Ли', 'nika@social.example'],
+  ['Роман Савин', 'roma@photo.example'],
+  ['Алёна', 'lena@books.example'],
+  ['Лев', 'lev@art.example'],
+  ['Яна Соловьёва', 'yana@town.example'],
+  ['Антон', 'anton@social.example'],
+  ['Софья', 'sonya@books.example'],
+  ['Максим Орлов', 'max@town.example'],
+  ['Марина', 'marina@photo.example'],
+  ['Денис', 'denis@art.example'],
+  ['Вера', 'vera@books.example']
+].map(([displayName, address]) => ({
+  name: displayName || address.split('@')[0],
+  address: '@' + address,
+  full: '@' + (address.includes('@') ? address : address + '@social.example')
+}))
+const scenario = document.querySelector('#scenario')
+const state = document.querySelector('#state')
+const arrow = '<svg aria-hidden="true"><use href="#icon-back"/></svg>'
+const retry = '<button class="retry"><span>Повторить</span></button>'
+const failure = '<div class="error" role="alert">Не удалось загрузить аккаунты</div>' + retry
+const firstPage = 14
+
+function avatar(person) {
+  return `<span class="avatar" aria-hidden="true">${person.name[0].toUpperCase()}</span>`
+}
+
+function row(person, index) {
+  const address = '@' + person.address.slice(1).replace('@', '<wbr>@')
+  return `<button class="account" data-index="${index}">
+    ${avatar(person)}
+    <span class="identity"><span class="name">${person.name}</span>
+    <span class="address">${address}</span></span></button>`
+}
+
+function render(article) {
+  const title = scenario.selectedOptions[0].text
+  const scene = article.querySelector('.scene')
+  scene.innerHTML = `<div class="bar"><span class="back">${arrow}</span><h3>${title}</h3></div>
+    <div class="list" aria-label="${title}" role="region"></div>`
+  const list = scene.querySelector('.list')
+  const messages = {
+    empty: 'Нет доступных аккаунтов',
+    loading: '<div role="status" aria-label="Загрузка" class="spinner"></div>',
+    error: failure
+  }
+  if (messages[state.value]) {
+    list.innerHTML = `<div class="message">${messages[state.value]}</div>`
+    if (state.value === 'error') list.querySelector('.retry').onclick = () => {
+      showPage(false)
+      list.querySelector('.account').focus({preventScroll: true})
+    }
+  } else {
+    showPage(state.value === 'more-error')
+  }
+
+  function showPage(failed) {
+    list.innerHTML = people.slice(0, firstPage).map(row).join('') +
+      (failed ? `<div class="message tail">${failure}</div>` : '<button class="more">Показать ещё</button>')
+    if (failed) list.scrollTop = list.scrollHeight
+    list.querySelector('.more, .retry').onclick = () => {
+      list.lastElementChild.remove()
+      list.insertAdjacentHTML('beforeend', people.slice(firstPage).map((p, i) => row(p, firstPage + i)).join(''))
+      const firstNew = list.querySelector(`[data-index="${firstPage}"]`)
+      list.scrollTop = firstNew.offsetTop
+      firstNew.focus({preventScroll: true})
+    }
+  }
+
+  list.onclick = event => {
+    const account = event.target.closest('.account')
+    if (!account) return
+    const person = people[account.dataset.index]
+    const position = list.scrollTop
+    const children = [...scene.children]
+    scene.innerHTML = `<div class="bar"><button class="back" aria-label="Назад">${arrow}</button><h3>Профиль</h3></div>
+      <div class="profile">${avatar(person)}<h4>${person.name}</h4><p>${person.full}</p></div>`
+    const back = scene.querySelector('.back')
+    back.focus({preventScroll: true})
+    back.onclick = () => {
+      scene.replaceChildren(...children)
+      list.scrollTop = position
+      account.focus({preventScroll: true})
+    }
+  }
+}
+
+for (const [id, title, description] of layouts) {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport"><div class="scene"></div></div>`
+  document.querySelector('main').append(article)
+}
+
+function update() {
+  document.documentElement.style.setProperty('--width', document.querySelector('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', document.querySelector('#scale').value)
+  document.querySelectorAll('article').forEach(render)
+}
+document.querySelector('form').onchange = update
+update()
+document.fonts.ready.then(() => {
+  if (state.value === 'more-error') {
+    document.querySelectorAll('.list:has(.tail)').forEach(list => { list.scrollTop = list.scrollHeight })
+  }
+})
+</script>
+</body>
+</html>
