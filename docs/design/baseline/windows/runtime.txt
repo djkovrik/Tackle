@@ -1,0 +1,50 @@
+[GIF]
+Graphics Device initialization failed for :  d3d, sw
+Error initializing QuantumRenderer: no suitable pipeline found
+at com.sun.javafx.tk.Toolkit.getToolkit(Toolkit.java:268)
+at javafx.embed.swing.JFXPanel.lambda$initFx$1(JFXPanel.java:225)
+Exception in thread "AWT-EventQueue-0" java.lang.RuntimeException: No toolkit found
+at com.sun.javafx.tk.Toolkit.getToolkit(Toolkit.java:280)
+BUILD SUCCESSFUL in 18m 30s
+
+[MP4]
+D1-FX javafx-web-19-mac-aarch64.jar
+D1-FX javafx-controls-19-mac-aarch64.jar
+D1-FX javafx-controls-19.jar
+D1-FX javafx-swing-19-mac-aarch64.jar
+D1-FX javafx-media-19-mac-aarch64.jar
+D1-FX javafx-media-19.jar
+D1-FX javafx-graphics-19-mac-aarch64.jar
+D1-FX javafx-graphics-19.jar
+D1-FX javafx-base-19-mac-aarch64.jar
+D1-FX javafx-base-19.jar
+Graphics Device initialization failed for :  d3d, sw
+Error initializing QuantumRenderer: no suitable pipeline found
+at com.sun.javafx.tk.Toolkit.getToolkit(Toolkit.java:268)
+at javafx.embed.swing.JFXPanel.lambda$initFx$1(JFXPanel.java:225)
+Exception in thread "AWT-EventQueue-0" java.lang.RuntimeException: No toolkit found
+at com.sun.javafx.tk.Toolkit.getToolkit(Toolkit.java:280)
+BUILD SUCCESSFUL in 4m 45s
+
+[MP3]
+Graphics Device initialization failed for :  d3d, sw
+Error initializing QuantumRenderer: no suitable pipeline found
+at com.sun.javafx.tk.Toolkit.getToolkit(Toolkit.java:268)
+at DesktopAudioPlayerKt.DesktopAudioPlayer_QpxcqIg$lambda$14$lambda$13(DesktopAudioPlayer.kt:62)
+Exception in thread "AWT-EventQueue-0" java.lang.RuntimeException: No toolkit found
+at com.sun.javafx.tk.Toolkit.getToolkit(Toolkit.java:280)
+BUILD SUCCESSFUL in 1m 55s
+
+[MP4 repeat]
+Graphics Device initialization failed for :  d3d, sw
+Error initializing QuantumRenderer: no suitable pipeline found
+at javafx.embed.swing.JFXPanel.lambda$initFx$1(JFXPanel.java:225)
+Exception in thread "AWT-EventQueue-0" java.lang.RuntimeException: No toolkit found
+BUILD SUCCESSFUL in 2m 58s
+
+[MP3 scroll repeat]
+Graphics Device initialization failed for :  d3d, sw
+Error initializing QuantumRenderer: no suitable pipeline found
+at DesktopAudioPlayerKt.DesktopAudioPlayer_QpxcqIg$lambda$14$lambda$13(DesktopAudioPlayer.kt:62)
+Exception in thread "AWT-EventQueue-0" java.lang.RuntimeException: No toolkit found
+BUILD SUCCESSFUL in 1m 10s
