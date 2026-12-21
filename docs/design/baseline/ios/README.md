@@ -4,6 +4,8 @@
 
 <a id="build"></a>
 
+После DESIGN.1 управление изменилось. См. [историю и повторную проверку плеера](playback.md). Ниже сохранены результаты до исправления.
+
 ## Сборка исходной ревизии
 
 На `927064861f252db18e305ce7be3af79420c3c89e` ожидали получить Tackle.app для симулятора. Из корня репозитория запустили сборку Debug с JDK 21.0.10. Фаза Compile Kotlin Framework вызывает `./gradlew :composeApp:embedAndSignAppleFrameworkForXcode` (Gradle 8.11.1).
@@ -21,7 +23,7 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug 
 warning: KLIB resolver: Skipping '…/filekit-core-iosx64/0.10.0/…/filekit-core-iosX64Main.klib'. Incompatible ABI version. The current default is '1.201.0', found '2.2.0'. The library was produced by '2.2.0' compiler.
 ```
 
-Архив FileKit присутствует. Kotlin/Native 2.1.0 не читает его ABI. В манифестах `kotlinx-io-core` и `kotlinx-io-bytestring` 0.8.0 для iosX64 также указан ABI 2.2.0. В `44a8527` уже были закреплены Kotlin 2.1.0 и FileKit 0.10.0. Коммит `8158f88` добавил в каталог версий JavaFX для Desktop и сохранил на [iOS](../../../../shared/compose/src/iosMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AttachmentPlayer.kt) mediaplayer-kmp 2.0.9. Ошибка в модуле вложений редактора не проверяет работу плеера.
+Архив FileKit присутствует. Kotlin/Native 2.1.0 не читает его ABI. В манифестах `kotlinx-io-core` и `kotlinx-io-bytestring` 0.8.0 для iosX64 также указан ABI 2.2.0. В `44a8527` уже были закреплены Kotlin 2.1.0 и FileKit 0.10.0. Коммит `8158f88` добавил в каталог версий JavaFX для Desktop и сохранил на [iOS](https://github.com/djkovrik/Tackle/blob/0d2b3a5/shared/compose/src/iosMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AttachmentPlayer.kt) mediaplayer-kmp 2.0.9. Ошибка в модуле вложений редактора не проверяет работу плеера.
 
 ## Восстановление сборки
 
@@ -100,7 +102,7 @@ Caused by: kotlin.text.PatternSyntaxException: No such character class
 
 Нет кнопок, времени, шкалы и регулятора звука. В дереве доступности есть действия поста, команды плеера отсутствуют. Касание центра открыло [обсуждение с той же рамкой](audioThread.png). Повторное касание там не показало управление. После обоих касаний на проверенных интервалах системного выхода сигнала не было. Кнопку запуска найти не удалось, поэтому воспроизведение, пауза, продолжение и поведение играющей дорожки за экраном недоступны для проверки. После ручной прокрутки за пределы экрана, обновления ленты и [возврата к посту](audioReturn.png) рамка осталась пустой.
 
-В [iOS-реализации](../../../../shared/compose/src/iosMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AttachmentPlayer.kt) для аудио переданы `showControls=false` и `autoPlay=false`. В [исходниках 2.0.9](https://repo.maven.apache.org/maven2/io/github/khubaibkhan4/mediaplayer-kmp-iosx64/2.0.9/mediaplayer-kmp-iosx64-2.0.9-sources.jar) в `iosMain/YouTubePlayer.ios.kt`, строки 124–170, первый флаг скрывает панель AVPlayerViewController, второй вызывает pause при обновлении UIKitView. Собственных кнопок нет. Те же флаги и высота были в `44a8527`. Признаков их изменения в `8158f88` нет. Прогон до разделения плееров на iOS не проводился.
+В [iOS-реализации](https://github.com/djkovrik/Tackle/blob/0d2b3a5/shared/compose/src/iosMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AttachmentPlayer.kt) для аудио переданы `showControls=false` и `autoPlay=false`. В [исходниках 2.0.9](https://repo.maven.apache.org/maven2/io/github/khubaibkhan4/mediaplayer-kmp-iosx64/2.0.9/mediaplayer-kmp-iosx64-2.0.9-sources.jar) в `iosMain/YouTubePlayer.ios.kt`, строки 124–170, первый флаг скрывает панель AVPlayerViewController, второй вызывает pause при обновлении UIKitView. Собственных кнопок нет. Те же флаги и высота были в `44a8527`. Признаков их изменения в `8158f88` нет. Прогон до разделения плееров на iOS не проводился.
 
 **Дефект для M01a и M02.11.** Проверить реальный запуск, паузу, продолжение, время, перемотку, уход за экран и освобождение плеера через доступное управление. В DESIGN.1 поведение не меняли.
 
