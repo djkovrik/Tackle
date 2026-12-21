@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 3 из 82.** M01.1–M01.3 ожидают проверки на целевых устройствах и визуальной приёмки. Следующий шаг — M01.4.
+**Реализовано 4 из 82.** M01.1–M01.4 ожидают проверки на целевых устройствах и визуальной приёмки. Следующий шаг — M01.5.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -20,8 +20,8 @@
 |---|---|---|---|---|---|---|
 | [M01.1](migration-core.md#m01) | Палитра «Шелковица» | DESIGN.1, DESIGN.2 | Реализовано, ожидает тестирования | [9a2d1da](https://github.com/djkovrik/Tackle/commit/9a2d1dabca6a5eca2e62774c9374a47b693a80bb) · [Палитра](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTheme.kt) и [подключение](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/theme/TackleTheme.kt) | Сверены 11 значений каждой темы с D01.1 и D01.2. Минимум по девяти парам в каждой теме — 5,99 и 7,63. После ревью исправлен цвет текста цитаты. [Проверки](#m01-1). | [Светлая](candidates/M01.1/CatalogMulberry-light.png) · [Тёмная](candidates/M01.1/CatalogMulberry-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3). Новая сцена. |
 | [M01.2](migration-core.md#m01) | Inter, геометрия и шаблон | M01.1 | Реализовано, ожидает тестирования | [1d11701](https://github.com/djkovrik/Tackle/commit/1d1170178b4a3e73ca83275cda9064739af31caf) · [Типографика](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTypography.kt) · [Геометрия](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryGeometry.kt) · [Шаблон](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/layout/TackleScreenLayout.kt) | [Происхождение шрифтов и проверки](#m01-2) | [План](testing-handoff.md#дополнения-по-итерациям-design3) |
-| [M01.3](migration-core.md#m01) | Иконки и графика | M01.2 | Реализовано, ожидает тестирования | [Атлас и экспорт](atlas-resources.md) | [Проверки](#m01-3) · 51 WebP воспроизведены из исходников. | [Светлая](candidates/M01.3/CatalogMulberryIcons-light.png) · [Тёмная](candidates/M01.3/CatalogMulberryIcons-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3) · новая сцена без исходной пары |
-| [M01.4](migration-core.md#m01) | Кнопки, поля и выбор | M01.3 | Не начата | — | — | — |
+| [M01.3](migration-core.md#m01) | Иконки и графика | M01.2 | Реализовано, ожидает тестирования | [2cd5a8e](https://github.com/djkovrik/Tackle/commit/2cd5a8e6e5362c39c59018f7652a0f43df6a0057) · [Атлас и экспорт](atlas-resources.md) | [Проверки](#m01-3) · 51 WebP воспроизведены из исходников. | [Светлая](candidates/M01.3/CatalogMulberryIcons-light.png) · [Тёмная](candidates/M01.3/CatalogMulberryIcons-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3) · новая сцена без исходной пары |
+| [M01.4](migration-core.md#m01) | Кнопки, поля и выбор | M01.3 | Реализовано, ожидает тестирования | [Компоненты](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/) | [Проверки](#m01-4) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
 | [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Не начата | — | — | — |
 | [M01.6](migration-core.md#m01) | Состояния загрузки и каталог | M01.5 | Не начата | — | — | — |
 | [M01a.1](migration-core.md#m01a) | Воспроизведение без штатной панели | M01.6 | Не начата | — | — | — |
@@ -141,3 +141,21 @@
 - После независимого ревью проверены стрелки с циклическим переходом, Home и End, синхронный перенос фокуса и выбора. При ширине 240 dp помещаются пять вкладок, при 200 dp последняя доступна через прокрутку с целью от 48 × 48 dp. При смене выбора во время движения индикатор доходит до последней выбранной вкладки. При отключении анимации в образце он на месте за один кадр.
 - Отдельно прошли шесть проверок AuthSignIn, HomeTimeline и CatalogButtons. Сверены SHA-256 всех 438 прежних PNG. Штатный запуск `:composeApp:run` в Xvfb показал прежний экран входа 800 × 600. После ошибки GL Skiko выбрал резервный рендерер.
 - Для Windows и устройств остаются физическая клавиатура, диктор и системная настройка движения. В M02 подключить навигацию и проверить счётчики и маршруты, в M08.1 проверить «Искру» в шапке входа. Текущие экраны используют прежние значки.
+
+<a id="m01-4"></a>
+
+## M01.4 · Кнопки, поля и выбор
+
+- [D05.1](README.md#d05-1), [D05.2](README.md#d05-2), [D05.3](README.md#d05-3). [Образцы](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryControlPreviews.kt) показывают Compact и Regular, поля с контуром, поиск и описание с заливкой, флажки, радиокнопки и переключатели. Прежние экраны продолжают использовать свои виджеты.
+- После независимого ревью рамка фокуса толщиной 2 dp отделена от акцентной заливки полосой поверхности 2 dp внутри цели. В [тестах Desktop](../../shared/compose/src/desktopTest/kotlin/com/sedsoftware/tackle/compose/MulberryControlsTest.kt) размер кнопки с переносом сохраняется при фокусе и загрузке. Повторный Enter и касание во время загрузки блокируются. Нажатие на подпись вызывает обработчик один раз. Повторный выбор активной радиокнопки и нажатие на отключённую строку не вызывают обработчик. В поиске Tab переводит фокус на очистку, Enter очищает запрос и возвращает фокус полю.
+- Linux, JDK 21. Прошли `detekt`, `:composeApp:assembleDebug`, `:composeApp:compileKotlinDesktop`, 13 тестов Mulberry в `:shared:compose:desktopTest` и четыре в `:shared:compose:testDebugUnitTest`. При исправлении адреса исчезают сообщение и семантическая ошибка. Ввод двух строк в «О себе» сохраняет перевод строки. Прошли восемь проверок прежних CatalogButtons, CatalogFields, CatalogProgress и CatalogPickers. SHA-256 всех 438 исходных PNG сохранены. Штатный запуск `:composeApp:run` показал исходный экран входа 800 × 600 в Xvfb. Skiko перешёл на резервный рендерер после ошибки GL.
+- Paparazzi записал и повторно проверил пять пар при ширине 320 dp. В обеих темах при 160% длинные подписи кнопок и переключателя переносятся целиком, пояснение ошибки видно под полем. В паре фокуса верхняя кнопка выделена контрастным контуром, у нижней та же высота без выделения. Приёмка открыта.
+- Отдельно проверить Windows, системные клавиатуры Android и iOS, диктор, курсор, изменение масштаба в работающей форме и реальные ответы сервера. Сценарии ввода относятся к тестовым компонентам, перенос на экраны идёт в следующих этапах.
+
+| Сцена | Светлая | Тёмная |
+| --- | --- | --- |
+| Compact и Regular | [Светлая](candidates/M01.4/CatalogMulberryButtons-light.png) | [Тёмная](candidates/M01.4/CatalogMulberryButtons-dark.png) |
+| Поля A и C | [Светлая](candidates/M01.4/CatalogMulberryFields-light.png) | [Тёмная](candidates/M01.4/CatalogMulberryFields-dark.png) |
+| Выбор B | [Светлая](candidates/M01.4/CatalogMulberryChoices-light.png) | [Тёмная](candidates/M01.4/CatalogMulberryChoices-dark.png) |
+| Форма · 160% | [Светлая](candidates/M01.4/CatalogMulberryControls160-light.png) | [Тёмная](candidates/M01.4/CatalogMulberryControls160-dark.png) |
+| Фокус · 160% | [Светлая](candidates/M01.4/CatalogMulberryFocus-light.png) | [Тёмная](candidates/M01.4/CatalogMulberryFocus-dark.png) |

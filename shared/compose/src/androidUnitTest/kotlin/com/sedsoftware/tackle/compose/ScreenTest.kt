@@ -61,6 +61,7 @@ class ScreenTest(
             // Remove each name when promoting its approved light and dark pair.
             val candidates = setOf(
                 "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
+                "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",
             )
             check(names.containsAll(candidates)) { "Missing candidate previews: ${candidates - names.toSet()}" }
             val candidatesOnly = System.getProperty("app.cash.paparazzi.tackleCandidates").toBoolean()
