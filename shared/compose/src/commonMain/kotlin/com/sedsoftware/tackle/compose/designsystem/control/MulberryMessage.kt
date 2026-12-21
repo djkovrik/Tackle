@@ -105,7 +105,7 @@ private fun MessageBody(message: String, kind: MessageKind, tone: Color, modifie
 
 // Circular error glyph from feedback.html, distinct from the warning triangle.
 @Suppress("MagicNumber") // Preserve the SVG path coordinates in the original viewBox.
-private fun DrawScope.drawErrorIcon(tone: Color) {
+internal fun DrawScope.drawErrorIcon(tone: Color) {
     val unit = size.width / 24f
     drawCircle(tone, 9.5f * unit, style = Stroke(1.5f * unit))
     drawLine(tone, Offset(12f, 7f) * unit, Offset(12f, 13f) * unit, 1.5f * unit, StrokeCap.Round)

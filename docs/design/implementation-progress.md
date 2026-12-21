@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 5 из 82.** M01.1–M01.5 ожидают проверки на целевых устройствах и визуальной приёмки. Следующий шаг — M01.6.
+**Реализовано 6 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. Следующий шаг — M01a.1.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -22,8 +22,8 @@
 | [M01.2](migration-core.md#m01) | Inter, геометрия и шаблон | M01.1 | Реализовано, ожидает тестирования | [1d11701](https://github.com/djkovrik/Tackle/commit/1d1170178b4a3e73ca83275cda9064739af31caf) · [Типографика](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTypography.kt) · [Геометрия](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryGeometry.kt) · [Шаблон](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/layout/TackleScreenLayout.kt) | [Происхождение шрифтов и проверки](#m01-2) | [План](testing-handoff.md#дополнения-по-итерациям-design3) |
 | [M01.3](migration-core.md#m01) | Иконки и графика | M01.2 | Реализовано, ожидает тестирования | [2cd5a8e](https://github.com/djkovrik/Tackle/commit/2cd5a8e6e5362c39c59018f7652a0f43df6a0057) · [Атлас и экспорт](atlas-resources.md) | [Проверки](#m01-3) · 51 WebP воспроизведены из исходников. | [Светлая](candidates/M01.3/CatalogMulberryIcons-light.png) · [Тёмная](candidates/M01.3/CatalogMulberryIcons-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3) · новая сцена без исходной пары |
 | [M01.4](migration-core.md#m01) | Кнопки, поля и выбор | M01.3 | Реализовано, ожидает тестирования | [22a9f7c](https://github.com/djkovrik/Tackle/commit/22a9f7cb4508121935aa612fa7321a61e48b8ab2) · [Компоненты](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/) | [Проверки](#m01-4) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
-| [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Реализовано, ожидает тестирования | [Меню](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMenu.kt) · [Сообщения](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMessage.kt) | [Проверки](#m01-5) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · три новые пары |
-| [M01.6](migration-core.md#m01) | Состояния загрузки и каталог | M01.5 | Не начата | — | — | — |
+| [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Реализовано, ожидает тестирования | [0c8afcb](https://github.com/djkovrik/Tackle/commit/0c8afcbbb11f480612d1b0f803a46c856d66b983) · [Меню](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMenu.kt) · [Сообщения](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMessage.kt) | [Проверки](#m01-5) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · три новые пары |
+| [M01.6](migration-core.md#m01) | Состояния загрузки и каталог | M01.5 | Реализовано, ожидает тестирования | [Состояния](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/state/) · [Каталог](mulberry-catalog.md) | [Проверки](#m01-6) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
 | [M01a.1](migration-core.md#m01a) | Воспроизведение без штатной панели | M01.6 | Не начата | — | — | — |
 | [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Не начата | — | — | — |
 | [M01b.1](migration-core.md#m01b) | Запуск видео | M01a.2, M01a.1 | Не начата | — | — | — |
@@ -177,3 +177,14 @@
 | Меню A | [Светлая](candidates/M01.5/CatalogMulberryDropdown-light.png) | [Тёмная](candidates/M01.5/CatalogMulberryDropdown-dark.png) |
 | Шторка C · 160% | [Светлая](candidates/M01.5/CatalogMulberrySheet160-light.png) | [Тёмная](candidates/M01.5/CatalogMulberrySheet160-dark.png) |
 | Сообщения B и C | [Светлая](candidates/M01.5/CatalogMulberryMessages-light.png) | [Тёмная](candidates/M01.5/CatalogMulberryMessages-dark.png) |
+
+<a id="m01-6"></a>
+
+## M01.6 · Состояния ленты и каталог
+
+- [D05.7](README.md#d05-7). [Каталог M01](mulberry-catalog.md) связывает образцы с исходниками и парами снимков. В [product-designer](../../.agents/skills/product-designer/SKILL.md#подключение-m01) добавлен пример подключения к существующей теме.
+- По итогам независимого ревью MulberryLoading и оба компонента повтора требуют непустых подписей. Область liveRegion перенесена с заголовка на причину ошибки. [Четыре теста Desktop](../../shared/compose/src/desktopTest/kotlin/com/sedsoftware/tackle/compose/MulberryStateTest.kt) проверяют в том числе смену длинной английской причины при неизменном заголовке, единственную область объявления, прокрутку до кнопки 48 dp при 320 × 240 dp и 160%, Enter и один вызов обработчика. Это проверка семантики Compose. Озвучивание проверяется отдельно.
+- На Linux прошли detekt, :composeApp:assembleDebug, :composeApp:compileKotlinDesktop, 22 теста Mulberry на Desktop и 4 модульных теста Mulberry Android. В пяти новых парах проверены переносы русских подписей, положение кнопки и видимость поста над ошибкой. Снимки остаются кандидатами.
+- В M02.3 проверить исключение повторных запросов, сетевые ошибки, поиск людей из ленты подписок, позицию чтения при обновлении и повторе страницы, отсутствие повторного уведомления. Прежние экраны не переведены на новые состояния. Проверка на Windows, системное ограничение анимации и дикторы на устройствах остаются открытыми.
+- Paparazzi повторно сверил 36 текущих кандидатов с файлами каталога и 12 исходных снимков (CatalogProgress, ExploreLoading, ListTimelineEmpty, InboxPageError, AlertsError, HomeTimeline в обеих темах). SHA-256 всех 438 исходных PNG совпали. Перед утверждением кандидатов перенести принятые пары в основной набор и убрать соответствующие имена из списка candidates.
+- Через :composeApp:run на Linux/Xvfb открылся прежний экран входа 800 × 600. Skiko переключился на резервный рендер после ошибки GL. Приложение завершилось штатно. Учётная запись не использовалась.

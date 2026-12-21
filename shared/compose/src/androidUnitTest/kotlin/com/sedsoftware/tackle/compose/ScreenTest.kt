@@ -63,6 +63,8 @@ class ScreenTest(
                 "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
                 "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",
                 "CatalogMulberryDropdown", "CatalogMulberrySheet160", "CatalogMulberryMessages",
+                "CatalogMulberryLoading", "CatalogMulberryEmpty", "CatalogMulberryFailure160",
+                "CatalogMulberrySections", "CatalogMulberryPage160",
             )
             check(names.containsAll(candidates)) { "Missing candidate previews: ${candidates - names.toSet()}" }
             val candidatesOnly = System.getProperty("app.cash.paparazzi.tackleCandidates").toBoolean()

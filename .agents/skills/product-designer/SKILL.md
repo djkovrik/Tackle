@@ -10,8 +10,23 @@ description: Research, implement and review Tackle screens, flows, Material 3 la
 Start with the [decision index](../../../docs/design/decisions.md), then read the matching sections of the [specification](../../../docs/design/README.md) and the current [roadmap entry](../../../docs/mvp-roadmap.md). Check [migration scope and acceptance](../../../docs/design/migration.md) before changing shared code. D01–D08.72 describe the approved target. D09 B is approved. Check [host baseline coverage](../../../docs/design/host-baseline.md) before M01.1 and use the roadmap to distinguish approved designs from migrated screens.
 
 - For a new surface, identify the nearest screen pattern, D01–D04 roles, D05 controls and states, and D07 navigation. For posts also use D06 and D08.71. Follow the explicit hybrid or platform rule in the text even if one sketch differs. For example, a list of accounts uses D08.5, list states D05.7 and the approved navigation for its parent.
-- Prefer the migrated component in `com.sedsoftware.tackle.compose.designsystem` once available. Extract reusable presentation there, with values, slots and callbacks. Keep feature models, navigation and business operations in their owners. Check the [widget baseline](../../../docs/design/catalog.html) and [asset baseline](../../../docs/design/foundations.html) for existing coverage. Use the [target icon atlas](../../../docs/design/atlas.html) for the redesign.
+- Use the [shared design system](../../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/) and [M01 catalogue](../../../docs/design/mulberry-catalog.md) for migrated surfaces. Extract reusable presentation there, with values, slots and callbacks. Keep feature models, navigation and business operations in their owners. Check the [widget baseline](../../../docs/design/catalog.html) and [asset baseline](../../../docs/design/foundations.html) for existing coverage. Use the [target icon atlas](../../../docs/design/atlas.html) for the redesign.
 - Include decision IDs, shared components, reachable states, platform differences and screenshot pairs in the handoff. Flag missing patterns for a design decision before adding another local style.
+
+### Подключение M01
+
+Внутри существующей TackleTheme подключайте MulberryTheme только для переносимой части. См. [сцены D05.7](../../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryStatePreviews.kt) и [макет B + C](../../../docs/design/feed-states.html). Передавайте локализованные строки и обработчик чтения от владельца списка.
+
+```kotlin
+@Composable
+internal fun PageRetry(message: String, retryLabel: String, onRetryPage: () -> Unit) {
+    MulberryTheme {
+        MulberryPageFailure(message, MessageAction(retryLabel, onRetryPage))
+    }
+}
+```
+
+Размещайте этот блок после последнего поста. При повторе заменяйте только блок на MulberryLoading с StatePlacement.Embedded. Первая ошибка при отсутствии данных использует MulberryFailure с StatePlacement.Screen в области содержимого. Не повторяйте ошибку в snackbar.
 
 **Required Tackle rule.** Read the [project guide](../../../AGENTS.md), the closest screen, its component contract, and the shared widgets and theme before choosing an implementation. Apply Tackle's established design and state ownership to each UI change. Use research to inform the requested screen within those conventions.
 
