@@ -406,13 +406,13 @@ A — Open Sans из приложения. B — [Inter](https://github.com/goog
 
 Проверены локальные архивы исходников [mediaplayer-kmp 2.0.9](https://repo.maven.apache.org/maven2/io/github/khubaibkhan4/mediaplayer-kmp/2.0.9/) из Gradle. Версия закреплена в [каталоге](../../gradle/libs.versions.toml), зависимость подключена в [shared:compose](../../shared/compose/build.gradle.kts). У части файлов в кэше суффикс 1.0.1, их соответствие версии 2.0.9 задано в метаданных Gradle. Выводы по исходникам требуют подтверждения на хостах.
 
-В `commonMain/YouTubePlayer.kt:15–27` функция `MediaPlayer` принимает модификатор, URL, заголовки, цвета, `autoPlay` и `showControls`. У неё нет слота для кнопок, внешнего контроллера и обратной связи о позиции, готовности и ошибках. В Tackle оба флага выключены. Высота 56 dp остаётся целью для однострочного B. Уменьшение контейнера со 132 dp не перестроит содержимое.
+В `commonMain/YouTubePlayer.kt:15–27` функция `MediaPlayer` принимает модификатор, URL, заголовки, цвета, `autoPlay` и `showControls`. У неё нет слота для кнопок, внешнего контроллера и обратной связи о позиции, готовности и ошибках. Оба флага выключены на [Android](../../shared/compose/src/androidMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AttachmentPlayer.kt) и [iOS](../../shared/compose/src/iosMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AttachmentPlayer.kt). Высота 56 dp остаётся целью для однострочного B. Уменьшение контейнера со 132 dp не перестроит содержимое.
 
 | Платформа | Что делает текущая версия |
 |---|---|
 | Android | `androidMain/YouTubePlayer.android.kt:504–562,591–616` выбирает тип по URL. Для распознанного аудио не передаёт модификатор и showControls, выводит ползунок, время и кнопки в разных рядах с отступами 16 dp. Иначе попадает в видеоветку. |
-| Desktop | `jvmMain/DesktopAudioPlayer.kt:87–173` добавляет отступы 16 dp. После загрузки при showControls=false показывает только время. |
-| iOS | `iosMain/YouTubePlayer.ios.kt:126–159` скрывает управление AVPlayerViewController при showControls=false. Цвета Compose не формируют собственную панель. |
+| Desktop | С `8158f88` [AttachmentPlayer](../../shared/compose/src/desktopMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AttachmentPlayer.kt) запускает аудио через JavaFX 21.0.13 по нажатию. После загрузки показывает кнопку воспроизведения или паузы, позицию и длительность. См. [повторную проверку Windows](baseline/windows/README.md#recheck). |
+| iOS | `iosMain/YouTubePlayer.ios.kt:124–170` скрывает управление AVPlayerViewController при showControls=false. При autoPlay=false обновление UIKitView ставит плеер на паузу. На [iPhone 17 Simulator](baseline/ios/README.md#audio) была видна пустая рамка. После DESIGN.1 [iOS перешла на AVKit](baseline/ios/playback.md). |
 
 Предложение для реализации — общий Compose-компонент B в пакете дизайн-системы. Он получает состояние и отправляет команды владельцу воспроизведения. До выбора движка проверить управление без встроенного интерфейса на всех платформах. Видеоплеер в этой работе не менять. Включение showControls само по себе не обеспечит одинаковую компоновку.
 
@@ -592,13 +592,13 @@ A — Open Sans из приложения. B — [Inter](https://github.com/goog
 
 #### Возможности видеоплеера
 
-Статическая проверка архивов исходников [mediaplayer-kmp 2.0.9](https://repo.maven.apache.org/maven2/io/github/khubaibkhan4/mediaplayer-kmp/2.0.9/) из кэша Gradle. Tackle вызывает VideoPlayer с autoPlay=true и showControls=false. В commonMain/YouTubePlayer.kt:12 публичная функция принимает modifier, url и эти два флага. Нет внешнего контроллера воспроизведения, доступа к позиции, длительности и ошибкам. Для собственной панели нужен адаптер к платформенному проигрывателю или другая реализация. Включение штатных кнопок не гарантирует выбранную компоновку.
+Статическая проверка архивов исходников [mediaplayer-kmp 2.0.9](https://repo.maven.apache.org/maven2/io/github/khubaibkhan4/mediaplayer-kmp/2.0.9/) из кэша Gradle. На Android и в исходной ревизии iOS `0d2b3a5` Tackle вызывает `VideoPlayer` с `autoPlay=true` и `showControls=false`. В commonMain/YouTubePlayer.kt:12 публичная функция принимает modifier, url и эти два флага. Нет внешнего контроллера воспроизведения, доступа к позиции, длительности и ошибкам. Для собственной панели нужен адаптер к платформенному проигрывателю или другая реализация. Включение штатных кнопок не гарантирует выбранную компоновку.
 
 | Платформа | Что проверить на хосте по исходникам |
 |---|---|
 | Android | androidMain/YouTubePlayer.android.kt:95–165,207–213. У ExoPlayer useController включён. При showControls=false панель скрывается при создании, проверить повторное появление по нажатию. |
-| iOS | iosMain/YouTubePlayer.ios.kt:40–120. Флаг управляет штатной панелью AVPlayerViewController и разрешением PiP. Проверить сохранение паузы при обновлении UIKitView. |
-| Desktop | jvmMain/YouTubePlayer.jvm.kt:23–55 и DesktopWebView.kt:36–160. Проверить URL с параметрами и без расширения, исчезновение индикатора, вписывание кадра, ошибки WebView и управление через JavaScript. |
+| iOS | iosMain/YouTubePlayer.ios.kt:40–120. Флаг управляет штатной панелью AVPlayerViewController и разрешением PiP. После DESIGN.1 [iOS перешла на AVKit](baseline/ios/playback.md). Проверить сохранение паузы при рекомпозиции. |
+| Desktop | [DesktopPlayback](../../shared/compose/src/desktopMain/kotlin/com/sedsoftware/tackle/compose/ui/media/DesktopPlayback.kt) запускает видео при открытии через JavaFX, повторяет GIFV по кругу и переключает воспроизведение и паузу по клику. После [повторной проверки Windows](baseline/windows/README.md#recheck) в M01b проверить URL с параметрами и без расширения, завершение загрузки, вписывание кадра, ошибки и освобождение плеера при закрытии. |
 
 <a id="d08-7-1"></a>
 

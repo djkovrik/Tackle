@@ -17,6 +17,7 @@ import platform.Foundation.NSURL
 import platform.Foundation.currentLocale
 import platform.Foundation.languageCode
 import platform.UIKit.UIApplication
+import platform.UIKit.popoverPresentationController
 import platform.UIKit.UIActivityViewController
 import kotlin.coroutines.resume
 
@@ -37,7 +38,7 @@ fun PlatformToolsFactory(): TacklePlatformTools =
         override suspend fun openUrlAndAwaitResult(url: String) {
             val nsUrl = requireNotNull(NSURL.URLWithString(url))
             val opened = suspendCancellableCoroutine<Boolean> { continuation ->
-                UIApplication.sharedApplication.openURL(nsUrl, options = emptyMap()) { success ->
+                UIApplication.sharedApplication.openURL(nsUrl, options = emptyMap<Any?, Any>()) { success ->
                     continuation.resume(success)
                 }
             }

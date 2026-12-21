@@ -2,6 +2,8 @@ package com.sedsoftware.tackle.editor.extension
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isTrue
 import com.sedsoftware.tackle.editor.Instances
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.model.EditorInputHintRequest
@@ -10,6 +12,21 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
 class StringExtTest {
+
+    @Test
+    fun hasRecipientAcceptsLocalAccountsAndUnicodeDomains() {
+        assertThat("@alice".hasRecipient()).isTrue()
+        assertThat("Привет, (@bob_2@пример.рф)!".hasRecipient()).isTrue()
+        assertThat("@alice@東京.テスト".hasRecipient()).isTrue()
+    }
+
+    @Test
+    fun hasRecipientRejectsEmailsProfileLinksAndPartialNames() {
+        assertThat("почта@example.org".hasRecipient()).isFalse()
+        assertThat("https://example.org/@alice".hasRecipient()).isFalse()
+        assertThat("ǅ@alice ー@alice 字@alice Ⅳ@alice ²@alice".hasRecipient()).isFalse()
+        assertThat("@aliceя".hasRecipient()).isFalse()
+    }
 
     @Test
     fun `insertEmoji should update state text after emoji insert at the end when far from the limit`() = runTest {
