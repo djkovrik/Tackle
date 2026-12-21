@@ -81,6 +81,7 @@ import com.sedsoftware.tackle.editor.poll.EditorPollComponent
 import com.sedsoftware.tackle.editor.poll.model.PollChoiceOption
 import com.sedsoftware.tackle.editor.poll.model.PollDuration
 import com.sedsoftware.tackle.editor.warning.EditorWarningComponent
+import com.sedsoftware.tackle.utils.TackleRegex
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.compose.PickerResultLauncher
@@ -98,10 +99,6 @@ import tackle.shared.compose.generated.resources.editor_quote_manual
 import tackle.shared.compose.generated.resources.editor_quote_target
 import tackle.shared.compose.generated.resources.editor_reply_to
 import tackle.shared.compose.generated.resources.inbox_recipients
-
-private val editorTags = Regex(
-    """#[\p{L}\p{N}_]+|(?<![\p{L}\p{N}_@])@[\p{L}\p{N}_]+(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*)?"""
-)
 
 @Composable
 internal fun EditorContent(
@@ -135,7 +132,7 @@ internal fun EditorContent(
     val annotatedText: AnnotatedString = buildAnnotatedString {
         var lastIndex = 0
 
-        editorTags.findAll(editorModel.statusText).forEach { result ->
+        TackleRegex.editorTags.findAll(editorModel.statusText).forEach { result ->
             append(editorModel.statusText.substring(lastIndex, result.range.first))
             pushStringAnnotation(tag = "USER_TAG", annotation = result.value)
 

@@ -4,6 +4,7 @@ import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.model.EditorInputHintRequest
 import com.sedsoftware.tackle.editor.store.EditorStore
+import com.sedsoftware.tackle.utils.TackleRegex.NUMBERS
 
 internal fun String.insertEmoji(emoji: CustomEmoji, state: EditorStore.State): String {
     val code = ":${emoji.shortcode}:"
@@ -44,7 +45,7 @@ private val accountName = Regex(ACCOUNT_NAME)
 
 // Exclude email addresses and profile links. The server resolves the typed mentions.
 private val recipient = Regex(
-    """(?:^|[^=/@\p{L}\p{N}_])@$ACCOUNT_NAME(?:@[\p{L}\d_]+(?:[.-]+[\p{L}\d_]+)*)?(?![@\p{L}\p{N}_]|[.-]+[@\p{L}\p{N}_])"""
+    """(?<![=/@\p{L}${NUMBERS}_])@$ACCOUNT_NAME(?:@[\p{L}\d_]+(?:[.-]+[\p{L}\d_]+)*)?(?![@\p{L}${NUMBERS}_]|[.-]+[@\p{L}${NUMBERS}_])"""
 )
 
 internal fun String.hasRecipient(): Boolean = recipient.containsMatchIn(this)
