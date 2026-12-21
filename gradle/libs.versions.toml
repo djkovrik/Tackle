@@ -6,7 +6,7 @@ android-compileSdk = "35"
 android-targetSdk = "35"
 
 # Core
-kotlin = "2.1.0"
+kotlin = "2.2.21"
 compose = "1.8.2"
 compose-plugin = "1.8.2"
 agp = "8.9.2"
@@ -48,7 +48,7 @@ paparazzi = "2.0.0-alpha02"
 previewScanner = "0.9.1"
 assertk = "0.28.1"
 kover = "0.8.1"
-mokkery = "2.6.1"
+mokkery = "2.10.2"
 
 [libraries]
 test-preview-scanner = { module = "io.github.sergio-sastre.ComposablePreviewScanner:common", version.ref = "previewScanner" }

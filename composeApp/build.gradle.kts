@@ -19,10 +19,8 @@ val relayOrigin = providers.gradleProperty("tackle.pushRelay").orNull.orEmpty().
 
 kotlin {
     androidTarget {
-        compilations.all {
-            kotlinOptions {
-                jvmTarget = "11"
-            }
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
     }
 

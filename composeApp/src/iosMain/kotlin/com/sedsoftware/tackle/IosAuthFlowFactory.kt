@@ -25,6 +25,8 @@ import kotlin.coroutines.resume
 
 // OIDC 0.12.1 drops the redirect's error parameter and only forwards a localized NSError message.
 internal object IosAuthFlowFactory : CodeAuthFlowFactory {
+    private val presentationContext = PresentationContext()
+
     override fun createAuthFlow(client: OpenIdConnectClient): CodeAuthFlow = object : CodeAuthFlow(client) {
         override suspend fun getAuthorizationCode(request: AuthCodeRequest): AuthCodeResponse = withContext(Dispatchers.Main) {
             val redirect = Url(requireNotNull(request.config.redirectUri))
@@ -39,7 +41,7 @@ internal object IosAuthFlowFactory : CodeAuthFlowFactory {
                         }
                     }
                 )
-                session.presentationContextProvider = PresentationContext
+                session.presentationContextProvider = presentationContext
                 continuation.invokeOnCancellation { dispatch_async(dispatch_get_main_queue()) { session.cancel() } }
                 if (!session.start() && continuation.isActive) {
                     continuation.resume(Result.failure(AuthenticationFailure("Cannot start browser session")))
@@ -65,7 +67,7 @@ internal object IosAuthFlowFactory : CodeAuthFlowFactory {
     private const val CANCELED_LOGIN = 1L // ASWebAuthenticationSessionError.Code.canceledLogin
 }
 
-private object PresentationContext : NSObject(), ASWebAuthenticationPresentationContextProvidingProtocol {
+private class PresentationContext : NSObject(), ASWebAuthenticationPresentationContextProvidingProtocol {
     override fun presentationAnchorForWebAuthenticationSession(session: ASWebAuthenticationSession): ASPresentationAnchor =
         UIApplication.sharedApplication.keyWindow ?: ASPresentationAnchor()
 }
