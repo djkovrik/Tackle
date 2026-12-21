@@ -32,3 +32,17 @@
 
 | ID | Экран и платформа | Риск и сценарий | Ожидаемый результат | Эталон или ссылка |
 |---|---|---|---|---|
+| M01.1 | [CatalogMulberry](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryPreview.kt), Android, Desktop и iOS | Сменить системную тему в обе стороны. Сверить базовый текст и хэштег, две кнопки, цитату, предупреждение и ошибку с повтором. Запустить приложение через штатный вход и проверить читаемость системных значков, включая навигацию Android 24–25 и 26+. | Роли соответствуют [D01.1](README.md#d01-1) и [D01.2](README.md#d01-2). Текст цитаты основной, линия акцентная, у предупреждения и ошибки есть значок и подпись. Старые экраны сохраняют свою палитру. На iOS проверить реальную строку состояния в SwiftUI при смене системной темы. Стиль задаёт контроллер хоста, вызов UIApplication сам по себе результат не подтверждает. Действия образца статичны. Два аккаунта не нужны. | Новая сцена без старой пары. Сравнить `CatalogMulberry-light` и `CatalogMulberry-dark` со спецификацией. У прежних сцен `CatalogButtons` и `CatalogFields` проверить отсутствие регрессий относительно 5f1033b. |
+
+### M01.1 · Повторный рендер
+
+[Кандидат в светлой теме](candidates/M01.1/CatalogMulberry-light.png) · [В тёмной теме](candidates/M01.1/CatalogMulberry-dark.png) · [Промпт для Windows](windows-verification.md)
+
+В отдельном рабочем дереве на проверяемой ревизии из корня репозитория выполнить команды ниже. На Windows использовать `.\gradlew.bat`. Свойство включает только новую сцену. Обычная проверка по-прежнему охватывает 219 исходных сцен в двух темах.
+
+```sh
+./gradlew :shared:compose:recordPaparazziDebug "-Papp.cash.paparazzi.tackleCandidates=true" --tests "*CatalogMulberry*"
+./gradlew :shared:compose:verifyPaparazziDebug "-Papp.cash.paparazzi.tackleCandidates=true" --tests "*CatalogMulberry*"
+```
+
+Сохранить два файла `*CatalogMulberry-*.png` из `shared/compose/src/test/snapshots/images` отдельно как кандидаты. Сверить отсутствие изменений старых пар через `git status`. После приёмки вернуть сцену в основной набор и сохранить утверждённую пару через Git LFS.

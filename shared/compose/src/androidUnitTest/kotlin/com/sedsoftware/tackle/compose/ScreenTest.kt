@@ -58,7 +58,9 @@ class ScreenTest(
             if (System.getProperty("paparazzi.test.verify").toBoolean()) {
                 checkGoldens(cases.map { (name, theme) -> "$name-$theme" })
             }
-            return cases
+            // Keep the accepted suite intact while DESIGN.3 renders new scenes separately.
+            val candidatesOnly = System.getProperty("app.cash.paparazzi.tackleCandidates").toBoolean()
+            return cases.filter { (name) -> (name == "CatalogMulberry") == candidatesOnly }
         }
 
         private fun checkGoldens(cases: List<String>) {

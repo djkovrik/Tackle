@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 0 из 82.** В работе M01.1. Следующий шаг — интегрировать палитру, проверить контраст и обе темы, получить независимое ревью. Затем M01.2.
+**Реализовано 1 из 82.** M01.1 ожидает проверки системных панелей и визуальной приёмки. Следующий шаг — M01.2, подключение Inter, типографики и геометрии в новом пакете.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -18,7 +18,7 @@
 
 | ID | Задача | После | Статус | Изменения и коммит | Проверки, ревью и ограничения | Сравнение и передача |
 |---|---|---|---|---|---|---|
-| [M01.1](migration-core.md#m01) | Палитра «Шелковица» | DESIGN.1, DESIGN.2 | В работе | — | — | — |
+| [M01.1](migration-core.md#m01) | Палитра «Шелковица» | DESIGN.1, DESIGN.2 | Реализовано, ожидает тестирования | [Палитра](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTheme.kt) и [подключение](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/theme/TackleTheme.kt) | Сверены 11 значений каждой темы с D01.1 и D01.2. Минимум по девяти парам в каждой теме — 5,99 и 7,63. После ревью исправлен цвет текста цитаты. [Проверки](#m01-1). | [Светлая](candidates/M01.1/CatalogMulberry-light.png) · [Тёмная](candidates/M01.1/CatalogMulberry-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3). Новая сцена. |
 | [M01.2](migration-core.md#m01) | Inter, геометрия и шаблон | M01.1 | Не начата | — | — | — |
 | [M01.3](migration-core.md#m01) | Иконки и графика | M01.2 | Не начата | — | — | — |
 | [M01.4](migration-core.md#m01) | Кнопки, поля и выбор | M01.3 | Не начата | — | — | — |
@@ -100,3 +100,12 @@
 | [M09.1](migration.md#m09) | Сверка маршрутов | M08.5 | Не начата | — | — | — |
 | [M09.2](migration.md#m09) | Очистка и лицензии | M09.1 | Не начата | — | — | — |
 | [M09.3](migration.md#m09) | Проверки и передача | M09.2 | Не начата | — | — | — |
+
+<a id="m01-1"></a>
+
+## M01.1 · Палитра и системное оформление
+
+- [D01.1](README.md#d01-1) и [D01.2](README.md#d01-2). Прежний вход в тему сохраняет оформление экранов. Внутри него `MulberryTheme` подключает новые роли для перенесённого содержимого. На Android 24–25 у светлых значков навигации чёрная подложка. На iOS сохранено системное поведение.
+- На Linux прошли `detekt`, `:composeApp:assembleDebug`, `:composeApp:compileKotlinDesktop`, `:shared:compose:compileDebugKotlinAndroid` и [оба теста палитры](../../shared/compose/src/commonTest/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryThemeTest.kt) в `:shared:compose:desktopTest` и `:shared:compose:testDebugUnitTest`. После независимого ревью проверено, что Material подбирает основной цвет для текста на нейтральной цитате. Запуск `:composeApp:run` в Xvfb открыл экран входа 800 × 600. Skiko переключился на резервный рендерер после ошибки GL.
+- [Сцена CatalogMulberry](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryPreview.kt) записана и проверена через Paparazzi на Linux в обеих темах. Видны акцент, нейтральные поверхности, линия цитаты, предупреждение и ошибка с подписями и значками. Старой пары нет. Также прошли четыре сравнения прежних сцен CatalogButtons и CatalogFields. Контрольные суммы 438 исходных PNG не изменились.
+- Отложены [проверка Windows](windows-verification.md), смена темы на Android и iOS, системные панели на устройствах и утверждение кандидатов. Двусторонние действия аккаунтов не затронуты.
