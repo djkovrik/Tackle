@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 6 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. M01a.1 открыта, нужна проверка нативных плееров.
+**Реализовано 7 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. В M01a.1 завершена проверка исходных плееров. M01a.2 открыта.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -24,8 +24,8 @@
 | [M01.4](migration-core.md#m01) | Кнопки, поля и выбор | M01.3 | Реализовано, ожидает тестирования | [22a9f7c](https://github.com/djkovrik/Tackle/commit/22a9f7cb4508121935aa612fa7321a61e48b8ab2) · [Компоненты](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/) | [Проверки](#m01-4) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
 | [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Реализовано, ожидает тестирования | [0c8afcb](https://github.com/djkovrik/Tackle/commit/0c8afcbbb11f480612d1b0f803a46c856d66b983) · [Меню](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMenu.kt) · [Сообщения](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMessage.kt) | [Проверки](#m01-5) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · три новые пары |
 | [M01.6](migration-core.md#m01) | Состояния загрузки и каталог | M01.5 | Реализовано, ожидает тестирования | [584b5cb](https://github.com/djkovrik/Tackle/commit/584b5cb9d38cba7f87c876f007021addbba9cca6) · [Состояния](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/state/) · [Каталог](mulberry-catalog.md) | [Проверки](#m01-6) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
-| [M01a.1](migration-core.md#m01a) | Воспроизведение без штатной панели | M01.6 | Открыта | [Стенд](../../tools/m01a1/) | [Протокол](m01a1-results.md) | [Проверить по хостам](m01a1-probe.md) |
-| [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Не начата | — | — | — |
+| [M01a.1](migration-core.md#m01a) | Воспроизведение без штатной панели | M01.6 | Проверка завершена | [14edcfb](https://github.com/djkovrik/Tackle/commit/14edcfb051c6d711c8cbbc437cf1813d6cc7202f) · [Стенд](../../tools/m01a1/) | [Протокол](m01a1-results.md) · [Сверка D09](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.1/AUDIT.md) | [Ограничения и передача](testing-handoff.md) |
+| [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Открыта | [Изолированный опыт](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.2/README.md) | Выход звука и выбор адаптера не подтверждены на всех хостах | [Техническая проверка Windows](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.2/windows/LOCAL.md) |
 | [M01b.1](migration-core.md#m01b) | Запуск видео | M01a.2, M01a.1 | Не начата | — | — | — |
 | [M01b.2](migration-core.md#m01b) | Управление видео | M01b.1 | Не начата | — | — | — |
 | [M02.1](migration-core.md#m02) | Адаптивная навигация | M01b.2 | Не начата | — | — | — |
