@@ -1,32 +1,27 @@
 package com.sedsoftware.tackle.compose
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.widget.TackleIconButton
 import org.jetbrains.compose.resources.DrawableResource
@@ -53,9 +48,12 @@ internal fun TackleScreenTemplate(
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
-    val hasColoredHeader: Boolean = remember { colors.headerContainerColor != colors.bodyContainerColor }
-
-    Scaffold(
+    TackleScreenLayout(
+        modifier = modifier,
+        cornerRadius = cornerRadius,
+        headerColor = colors.headerContainerColor,
+        bodyColor = colors.bodyContainerColor,
+        contentColor = colors.bodyContentColor,
         topBar = {
             TopAppBar(
                 title = {
@@ -102,18 +100,8 @@ internal fun TackleScreenTemplate(
             )
         },
         floatingActionButton = floatingActionButton,
-        containerColor = if (hasColoredHeader) colors.headerContainerColor else colors.bodyContainerColor,
-        contentColor = colors.bodyContentColor,
-        modifier = modifier,
-    ) { paddingValues: PaddingValues ->
-        Surface(
-            shape = if (hasColoredHeader) RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius) else RectangleShape,
-            color = colors.bodyContainerColor,
-            modifier = Modifier.padding(paddingValues = paddingValues)
-        ) {
-            content()
-        }
-    }
+        content = content,
+    )
 }
 
 @Stable

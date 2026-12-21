@@ -19,7 +19,7 @@ internal val LocalMulberryScheme = staticCompositionLocalOf<ColorScheme> {
 @Composable
 internal fun MulberryTheme(content: @Composable () -> Unit) {
     val scheme = LocalMulberryScheme.current
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme, typography = mulberryTypography(), shapes = TackleShapes.material) {
         CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
     }
 }

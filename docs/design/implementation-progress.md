@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 1 из 82.** M01.1 ожидает проверки системных панелей и визуальной приёмки. Следующий шаг — M01.2, подключение Inter, типографики и геометрии в новом пакете.
+**Реализовано 2 из 82.** M01.1 и M01.2 ожидают проверки на целевых устройствах и визуальной приёмки. Следующий шаг — M01.3.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -18,8 +18,8 @@
 
 | ID | Задача | После | Статус | Изменения и коммит | Проверки, ревью и ограничения | Сравнение и передача |
 |---|---|---|---|---|---|---|
-| [M01.1](migration-core.md#m01) | Палитра «Шелковица» | DESIGN.1, DESIGN.2 | Реализовано, ожидает тестирования | [Палитра](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTheme.kt) и [подключение](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/theme/TackleTheme.kt) | Сверены 11 значений каждой темы с D01.1 и D01.2. Минимум по девяти парам в каждой теме — 5,99 и 7,63. После ревью исправлен цвет текста цитаты. [Проверки](#m01-1). | [Светлая](candidates/M01.1/CatalogMulberry-light.png) · [Тёмная](candidates/M01.1/CatalogMulberry-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3). Новая сцена. |
-| [M01.2](migration-core.md#m01) | Inter, геометрия и шаблон | M01.1 | Не начата | — | — | — |
+| [M01.1](migration-core.md#m01) | Палитра «Шелковица» | DESIGN.1, DESIGN.2 | Реализовано, ожидает тестирования | [9a2d1da](https://github.com/djkovrik/Tackle/commit/9a2d1dabca6a5eca2e62774c9374a47b693a80bb) · [Палитра](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTheme.kt) и [подключение](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/theme/TackleTheme.kt) | Сверены 11 значений каждой темы с D01.1 и D01.2. Минимум по девяти парам в каждой теме — 5,99 и 7,63. После ревью исправлен цвет текста цитаты. [Проверки](#m01-1). | [Светлая](candidates/M01.1/CatalogMulberry-light.png) · [Тёмная](candidates/M01.1/CatalogMulberry-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3). Новая сцена. |
+| [M01.2](migration-core.md#m01) | Inter, геометрия и шаблон | M01.1 | Реализовано, ожидает тестирования | [Типографика](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTypography.kt) · [Геометрия](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryGeometry.kt) · [Шаблон](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/layout/TackleScreenLayout.kt) | [Происхождение шрифтов и проверки](#m01-2) | [План](testing-handoff.md#дополнения-по-итерациям-design3) |
 | [M01.3](migration-core.md#m01) | Иконки и графика | M01.2 | Не начата | — | — | — |
 | [M01.4](migration-core.md#m01) | Кнопки, поля и выбор | M01.3 | Не начата | — | — | — |
 | [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Не начата | — | — | — |
@@ -109,3 +109,24 @@
 - На Linux прошли `detekt`, `:composeApp:assembleDebug`, `:composeApp:compileKotlinDesktop`, `:shared:compose:compileDebugKotlinAndroid` и [оба теста палитры](../../shared/compose/src/commonTest/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryThemeTest.kt) в `:shared:compose:desktopTest` и `:shared:compose:testDebugUnitTest`. После независимого ревью проверено, что Material подбирает основной цвет для текста на нейтральной цитате. Запуск `:composeApp:run` в Xvfb открыл экран входа 800 × 600. Skiko переключился на резервный рендерер после ошибки GL.
 - [Сцена CatalogMulberry](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryPreview.kt) записана и проверена через Paparazzi на Linux в обеих темах. Видны акцент, нейтральные поверхности, линия цитаты, предупреждение и ошибка с подписями и значками. Старой пары нет. Также прошли четыре сравнения прежних сцен CatalogButtons и CatalogFields. Контрольные суммы 438 исходных PNG не изменились.
 - Отложены [проверка Windows](windows-verification.md), смена темы на Android и iOS, системные панели на устройствах и утверждение кандидатов. Двусторонние действия аккаунтов не затронуты.
+
+<a id="m01-2"></a>
+
+## M01.2 · Inter, геометрия и общая компоновка
+
+- [D02.1](README.md#d02-1), [D02.2](README.md#d02-2), [D03.1](README.md#d03-1), [D03.2](README.md#d03-2). Inter 400 и 600 подключены внутри `MulberryTheme`. Старые экраны сохраняют Open Sans. [TackleScreenTemplate](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/TackleScreenTemplate.kt) передаёт компоновку общему шаблону, сохраняя прежнюю панель и обработчики.
+- Источник — [Inter.ttf](fonts/Inter.ttf), версия 4.001, SHA-256 `29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031`. Для каждой насыщенности открыть исходник через `TTFont(path, recalcTimestamp=False)` из fontTools 4.61.1, вызвать `instantiateVariableFont(font, {"opsz": 14, "wght": weight}, updateFontNames=True)` и сохранить полученный статический шрифт. Оба файла воспроизведены побайтно. Проверены русские буквы, включая Ё и ё.
+- [Regular](../../shared/compose/src/commonMain/composeResources/font/inter_regular.ttf) · SHA-256 `0b59f6b6fc9e8a9ad8032802d1797c4237d9288a3e7b7661517070627b577060`. [SemiBold](../../shared/compose/src/commonMain/composeResources/font/inter_semibold.ttf) · SHA-256 `b5996a92e34bb74df9080bf429c33cbed0d3b911926659fcf8b8871ac15ca8a4`. [Лицензия в ресурсах](../../shared/compose/src/commonMain/composeResources/files/Inter-OFL.txt) совпадает с [OFL 1.1](fonts/Inter-OFL.txt). После строки авторских прав в этой копии нет объявления Reserved Font Name. Уведомление об авторских правах в метаданных шрифтов сохранено.
+- Linux, JDK 21. Прошли `detekt`, `:composeApp:assembleDebug`, `:composeApp:compileKotlinDesktop`, пять тестов Mulberry в `:shared:compose:desktopTest` и четыре в `:shared:compose:testDebugUnitTest`. В APK проверено побайтовое совпадение обоих TTF и лицензии. При запуске через `:composeApp:run` в Xvfb открылся прежний экран входа 800 × 600. Skiko использовал резервный рендерер после ошибки GL.
+- Paparazzi записал и повторно проверил восемь кандидатов. Отдельно прошли восемь проверок прежних HomeTimeline, Preferences, AttachmentDetails и CatalogButtons. SHA-256 всех 438 исходных снимков сохранены. [Команды и сценарии](testing-handoff.md#дополнения-по-итерациям-design3).
+- В обеих темах при 130% и 160% время переходит на следующую строку, текст поста занимает три строки вместо двух. Видны Ё, ё, латиница, 🌤, 雨, действия и последняя кнопка. Высота от верхнего края аватара до начала панели в PNG составляет около 235, 321 и 363 пикселей соответственно. Одновременно меняются ширина и масштаб. На сцене палитры заголовок стал компактнее, нижняя граница блока ошибки поднялась на 28 пикселей.
+- После независимого ревью добавлен [тест Desktop](../../shared/compose/src/desktopTest/kotlin/com/sedsoftware/tackle/compose/MulberrySampleTest.kt). В компоновке имени и текста проверены семейство из ресурсов Inter и веса 600 и 400. В окне 320 × 300 dp при 160% «Открыть» изначально вне видимой области. После прокрутки каждое из трёх действий видно, имеет семантику нажатия и размеры от 48 × 48 dp.
+- Кандидаты ожидают визуальной приёмки. Проверка Windows, системной подстановки на устройствах Android и iOS, прокрутки на устройствах и управления с клавиатуры остаётся открытой. Образец статический.
+
+| Сцена | Светлая | Тёмная |
+| --- | --- | --- |
+| Палитра до Inter | [Светлая](candidates/M01.1/CatalogMulberry-light.png) | [Тёмная](candidates/M01.1/CatalogMulberry-dark.png) |
+| Палитра с Inter | [Светлая](candidates/M01.2/CatalogMulberry-light.png) | [Тёмная](candidates/M01.2/CatalogMulberry-dark.png) |
+| 360 dp · 100% | [Светлая](candidates/M01.2/CatalogMulberryType-light.png) | [Тёмная](candidates/M01.2/CatalogMulberryType-dark.png) |
+| 320 dp · 130% | [Светлая](candidates/M01.2/CatalogMulberryType130-light.png) | [Тёмная](candidates/M01.2/CatalogMulberryType130-dark.png) |
+| 320 dp · 160% | [Светлая](candidates/M01.2/CatalogMulberryType160-light.png) | [Тёмная](candidates/M01.2/CatalogMulberryType160-dark.png) |

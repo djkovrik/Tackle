@@ -33,16 +33,17 @@
 | ID | Экран и платформа | Риск и сценарий | Ожидаемый результат | Эталон или ссылка |
 |---|---|---|---|---|
 | M01.1 | [CatalogMulberry](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryPreview.kt), Android, Desktop и iOS | Сменить системную тему в обе стороны. Сверить базовый текст и хэштег, две кнопки, цитату, предупреждение и ошибку с повтором. Запустить приложение через штатный вход и проверить читаемость системных значков, включая навигацию Android 24–25 и 26+. | Роли соответствуют [D01.1](README.md#d01-1) и [D01.2](README.md#d01-2). Текст цитаты основной, линия акцентная, у предупреждения и ошибки есть значок и подпись. Старые экраны сохраняют свою палитру. На iOS проверить реальную строку состояния в SwiftUI при смене системной темы. Стиль задаёт контроллер хоста, вызов UIApplication сам по себе результат не подтверждает. Действия образца статичны. Два аккаунта не нужны. | Новая сцена без старой пары. Сравнить `CatalogMulberry-light` и `CatalogMulberry-dark` со спецификацией. У прежних сцен `CatalogButtons` и `CatalogFields` проверить отсутствие регрессий относительно 5f1033b. |
+| M01.2 | [Образцы поста](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryTypographyPreviews.kt) и прежние экраны с шаблоном. Android, Desktop, iOS. | В обеих темах проверить 360 dp при 100%, 320 dp при 130% и 160%. Сверить Ё и ё, латиницу, эмодзи, знак 雨, переносы адреса и цитаты. Прокрутить до последней кнопки. На Главной, в настройках и деталях вложения проверить заголовок и возврат. | Нет наложений и обрезки. Строки масштабируются, зоны нажатия минимум 48 × 48 dp. Форма цитаты обрезает линию, верхние углы панели скруглены. На прежних экранах остаётся Open Sans. Отдельно проверить подстановку на Android 24–25 и iOS. Два аккаунта не нужны. | CatalogMulberry до и после подключения Inter, три новые пары CatalogMulberryType, Type130, Type160. Сравнить прежние HomeTimeline, Preferences, AttachmentDetails с 5f1033b. |
 
-### M01.1 · Повторный рендер
+### M01.1 и M01.2 · Повторный рендер
 
-[Кандидат в светлой теме](candidates/M01.1/CatalogMulberry-light.png) · [В тёмной теме](candidates/M01.1/CatalogMulberry-dark.png) · [Промпт для Windows](windows-verification.md)
+[M01.1 в светлой теме](candidates/M01.1/CatalogMulberry-light.png) · [В тёмной теме](candidates/M01.1/CatalogMulberry-dark.png) · [Все пары M01.2](implementation-progress.md#m01-2) · [Промпт для Windows](windows-verification.md)
 
-В отдельном рабочем дереве на проверяемой ревизии из корня репозитория выполнить команды ниже. На Windows использовать `.\gradlew.bat`. Свойство включает только новую сцену. Обычная проверка по-прежнему охватывает 219 исходных сцен в двух темах.
+В отдельном рабочем дереве на проверяемой ревизии из корня репозитория выполнить команды ниже. На Windows использовать `.\gradlew.bat`. Свойство включает только четыре сцены из явного списка candidates в [ScreenTest](../../shared/compose/src/androidUnitTest/kotlin/com/sedsoftware/tackle/compose/ScreenTest.kt). Обычная проверка по-прежнему охватывает 219 исходных сцен в двух темах.
 
 ```sh
 ./gradlew :shared:compose:recordPaparazziDebug "-Papp.cash.paparazzi.tackleCandidates=true" --tests "*CatalogMulberry*"
 ./gradlew :shared:compose:verifyPaparazziDebug "-Papp.cash.paparazzi.tackleCandidates=true" --tests "*CatalogMulberry*"
 ```
 
-Сохранить два файла `*CatalogMulberry-*.png` из `shared/compose/src/test/snapshots/images` отдельно как кандидаты. Сверить отсутствие изменений старых пар через `git status`. После приёмки вернуть сцену в основной набор и сохранить утверждённую пару через Git LFS.
+Сохранить файлы `*CatalogMulberry*.png` из `shared/compose/src/test/snapshots/images` отдельно как кандидаты. Сверить отсутствие изменений старых пар через `git status`. После приёмки каждой пары сохранить оба утверждённых файла через Git LFS, убрать имя сцены из candidates и проверить пару обычной командой verifyPaparazziDebug без свойства.
