@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 4 из 82.** M01.1–M01.4 ожидают проверки на целевых устройствах и визуальной приёмки. Следующий шаг — M01.5.
+**Реализовано 5 из 82.** M01.1–M01.5 ожидают проверки на целевых устройствах и визуальной приёмки. Следующий шаг — M01.6.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -21,8 +21,8 @@
 | [M01.1](migration-core.md#m01) | Палитра «Шелковица» | DESIGN.1, DESIGN.2 | Реализовано, ожидает тестирования | [9a2d1da](https://github.com/djkovrik/Tackle/commit/9a2d1dabca6a5eca2e62774c9374a47b693a80bb) · [Палитра](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTheme.kt) и [подключение](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/theme/TackleTheme.kt) | Сверены 11 значений каждой темы с D01.1 и D01.2. Минимум по девяти парам в каждой теме — 5,99 и 7,63. После ревью исправлен цвет текста цитаты. [Проверки](#m01-1). | [Светлая](candidates/M01.1/CatalogMulberry-light.png) · [Тёмная](candidates/M01.1/CatalogMulberry-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3). Новая сцена. |
 | [M01.2](migration-core.md#m01) | Inter, геометрия и шаблон | M01.1 | Реализовано, ожидает тестирования | [1d11701](https://github.com/djkovrik/Tackle/commit/1d1170178b4a3e73ca83275cda9064739af31caf) · [Типографика](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTypography.kt) · [Геометрия](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryGeometry.kt) · [Шаблон](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/layout/TackleScreenLayout.kt) | [Происхождение шрифтов и проверки](#m01-2) | [План](testing-handoff.md#дополнения-по-итерациям-design3) |
 | [M01.3](migration-core.md#m01) | Иконки и графика | M01.2 | Реализовано, ожидает тестирования | [2cd5a8e](https://github.com/djkovrik/Tackle/commit/2cd5a8e6e5362c39c59018f7652a0f43df6a0057) · [Атлас и экспорт](atlas-resources.md) | [Проверки](#m01-3) · 51 WebP воспроизведены из исходников. | [Светлая](candidates/M01.3/CatalogMulberryIcons-light.png) · [Тёмная](candidates/M01.3/CatalogMulberryIcons-dark.png) · [План](testing-handoff.md#дополнения-по-итерациям-design3) · новая сцена без исходной пары |
-| [M01.4](migration-core.md#m01) | Кнопки, поля и выбор | M01.3 | Реализовано, ожидает тестирования | [Компоненты](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/) | [Проверки](#m01-4) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
-| [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Не начата | — | — | — |
+| [M01.4](migration-core.md#m01) | Кнопки, поля и выбор | M01.3 | Реализовано, ожидает тестирования | [22a9f7c](https://github.com/djkovrik/Tackle/commit/22a9f7cb4508121935aa612fa7321a61e48b8ab2) · [Компоненты](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/) | [Проверки](#m01-4) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
+| [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Реализовано, ожидает тестирования | [Меню](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMenu.kt) · [Сообщения](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMessage.kt) | [Проверки](#m01-5) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · три новые пары |
 | [M01.6](migration-core.md#m01) | Состояния загрузки и каталог | M01.5 | Не начата | — | — | — |
 | [M01a.1](migration-core.md#m01a) | Воспроизведение без штатной панели | M01.6 | Не начата | — | — | — |
 | [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Не начата | — | — | — |
@@ -159,3 +159,21 @@
 | Выбор B | [Светлая](candidates/M01.4/CatalogMulberryChoices-light.png) | [Тёмная](candidates/M01.4/CatalogMulberryChoices-dark.png) |
 | Форма · 160% | [Светлая](candidates/M01.4/CatalogMulberryControls160-light.png) | [Тёмная](candidates/M01.4/CatalogMulberryControls160-dark.png) |
 | Фокус · 160% | [Светлая](candidates/M01.4/CatalogMulberryFocus-light.png) | [Тёмная](candidates/M01.4/CatalogMulberryFocus-dark.png) |
+
+<a id="m01-5"></a>
+
+## M01.5 · Меню, шторки и сообщения
+
+- [D05.4](README.md#d05-4), [D05.5](README.md#d05-5), [D05.6](README.md#d05-6). Desktop выбирает выпадающее меню, Android и iOS — шторку. Команды задаёт владелец. Для повтора нужен явный обработчик. [Статичные образцы](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryMenuPreviews.kt) показывают содержимое без отдельного окна и переходов.
+- В приложении RootContent пока использует TackleSnackbar, StatusContentWrapper открывает прежнее меню. В M02.3 подключить сообщения над навигацией и повтор конкретного чтения, сохранить позицию ленты. В M02.12 подключить команды автора и читателя, подтверждения и перевод фокуса при удалении записи. Не повторять отправку публикации при неизвестном результате.
+- После независимого ревью шторка резервирует сверху больший из двух отступов — 56 dp и безопасную область окна. Ограничения задаёт окно Material 3. Состояние кнопки локализовано для русского и английского, именованная панель сохраняет самостоятельную семантику команд.
+- [Тесты Desktop](../../shared/compose/src/desktopTest/kotlin/com/sedsoftware/tackle/compose/MulberryMenuTest.kt) проверяют открытие, стрелки по кругу, Home, End, Enter, Escape и возврат фокуса ввода к кнопке. Отдельно заданы режим шторки и окно Skiko 320 × 640 при 160%. Уведомление допускает действие только с непустой подписью и обработчиком. В тесте код экрана убирает действие после вызова. За защиту от повторов во время асинхронной операции отвечает владелец.
+- Linux, JDK 21. Прошли `detekt`, `:composeApp:assembleDebug`, `:composeApp:compileKotlinDesktop`, 18 тестов Mulberry в `:shared:compose:desktopTest` и четыре в `:shared:compose:testDebugUnitTest`. При 32 командах измерен отступ над ручкой не менее 56 dp, проверены прокрутка к последней команде и закрытие при отзыве команд. Прошли восемь проверок прежних ReaderMenu, AuthorMenu, SnackbarOffline и SnackbarScheduleError. Сверены SHA-256 всех 438 исходных PNG. Штатный запуск `:composeApp:run` в Xvfb открыл прежний экран входа 800 × 600. После ошибки GL Skiko выбрал резервный рендерер.
+- Снимки Paparazzi проверены повторно. В обеих темах длинная команда переносится, удаление выделено, сообщение об отсутствии сети показано как ошибка без действия, сохранённые посты — как предупреждение. Повтор есть у ошибки обновления.
+- Для проверки на устройствах остаются системный возврат, закрытие касанием вне шторки и жестом, безопасная область и большой шрифт, фокус TalkBack и VoiceOver, озвучивание сообщений. На Windows проверить нативное окно у края экрана, мышь и клавиатуру. Визуальная приёмка открыта.
+
+| Сцена | Светлая | Тёмная |
+| --- | --- | --- |
+| Меню A | [Светлая](candidates/M01.5/CatalogMulberryDropdown-light.png) | [Тёмная](candidates/M01.5/CatalogMulberryDropdown-dark.png) |
+| Шторка C · 160% | [Светлая](candidates/M01.5/CatalogMulberrySheet160-light.png) | [Тёмная](candidates/M01.5/CatalogMulberrySheet160-dark.png) |
+| Сообщения B и C | [Светлая](candidates/M01.5/CatalogMulberryMessages-light.png) | [Тёмная](candidates/M01.5/CatalogMulberryMessages-dark.png) |
