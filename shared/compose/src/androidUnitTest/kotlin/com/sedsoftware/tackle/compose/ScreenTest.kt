@@ -59,7 +59,9 @@ class ScreenTest(
                 checkGoldens(cases.map { (name, theme) -> "$name-$theme" })
             }
             // Remove each name when promoting its approved light and dark pair.
-            val candidates = setOf("CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160")
+            val candidates = setOf(
+                "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
+            )
             check(names.containsAll(candidates)) { "Missing candidate previews: ${candidates - names.toSet()}" }
             val candidatesOnly = System.getProperty("app.cash.paparazzi.tackleCandidates").toBoolean()
             return cases.filter { (name) -> (name.toString() in candidates) == candidatesOnly }

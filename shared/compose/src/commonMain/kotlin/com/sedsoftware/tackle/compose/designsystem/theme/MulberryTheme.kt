@@ -24,6 +24,7 @@ internal fun MulberryTheme(content: @Composable () -> Unit) {
     }
 }
 
+internal val ColorScheme.tabIndicator: Color get() = if (background == dark.background) Color(0xFF4D243E) else Color(0xFFFBE5F1)
 internal val ColorScheme.quoteSurface: Color get() = surfaceContainer
 internal val ColorScheme.quoteDivider: Color get() = primary
 internal val ColorScheme.warningContainer: Color get() = tertiaryContainer
