@@ -81,9 +81,6 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.lib.mediaPlayer)
         }
-        iosMain.dependencies {
-            implementation(libs.lib.mediaPlayer)
-        }
         val desktopTest by getting
         desktopTest.dependencies {
             implementation(project(":shared:network"))

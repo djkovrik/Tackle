@@ -1,32 +1,80 @@
 package com.sedsoftware.tackle.compose.ui.media
 
-import MediaPlayer
-import VideoPlayer
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitViewController
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.currentItem
+import platform.AVFoundation.pause
+import platform.AVFoundation.play
+import platform.AVFoundation.replaceCurrentItemWithPlayerItem
+import platform.AVFoundation.seekToTime
+import platform.AVKit.AVPlayerViewController
+import platform.CoreMedia.kCMTimeZero
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
+import platform.Foundation.NSURL
 
-internal actual val requiresVideoInsets: Boolean = false
+internal actual val requiresVideoInsets: Boolean = true
 
 @Composable
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
 internal actual fun AttachmentPlayer(attachment: MediaAttachment, modifier: Modifier) {
-    if (attachment.type == MediaAttachmentType.AUDIO) {
-        MediaPlayer(
-            modifier = modifier,
-            url = attachment.url,
-            startTime = MaterialTheme.colorScheme.onSurface,
-            endTime = MaterialTheme.colorScheme.onSurface,
-            volumeIconColor = MaterialTheme.colorScheme.primary,
-            playIconColor = MaterialTheme.colorScheme.primary,
-            sliderTrackColor = MaterialTheme.colorScheme.primary,
-            sliderIndicatorColor = MaterialTheme.colorScheme.primary,
-            showControls = false,
-            autoPlay = false,
-            headers = emptyMap(),
-        )
-    } else {
-        VideoPlayer(modifier = modifier, url = attachment.url, showControls = false, autoPlay = true)
+    key(attachment.id, attachment.url, attachment.type) {
+        val url = remember { NSURL.URLWithString(attachment.url) }
+        if (url != null) {
+            if (attachment.type == MediaAttachmentType.AUDIO) {
+                AudioPlayer(url, modifier)
+            } else {
+                VideoPlayer(url, attachment.type == MediaAttachmentType.GIFV, modifier)
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
+private fun VideoPlayer(url: NSURL, loop: Boolean, modifier: Modifier = Modifier) {
+    val player = remember { AVPlayer.playerWithURL(url) }
+
+    UIKitViewController(
+        modifier = modifier,
+        factory = {
+            AVPlayerViewController().apply {
+                this.player = player
+                showsPlaybackControls = !loop
+                allowsPictureInPicturePlayback = false
+            }
+        },
+        onRelease = { it.player = null },
+        properties = UIKitInteropProperties(isNativeAccessibilityEnabled = true),
+    )
+
+    DisposableEffect(player) {
+        val center = NSNotificationCenter.defaultCenter
+        val observer = if (loop) {
+            center.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, player.currentItem, NSOperationQueue.mainQueue) {
+                player.seekToTime(kCMTimeZero.readValue())
+                player.play()
+            }
+        } else {
+            null
+        }
+        player.play()
+        onDispose {
+            observer?.let { center.removeObserver(it) }
+            player.pause()
+            player.replaceCurrentItemWithPlayerItem(null)
+        }
     }
 }
