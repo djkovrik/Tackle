@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.github.panpf.sketch.rememberAsyncImagePainter
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.ui.status.content.StatusAttachment
@@ -67,6 +68,18 @@ internal fun StatusContent(
     val model: StatusComponent.Model by component.model.subscribeAsState()
 
     if (model.hidden) return
+    MulberryTheme {
+        StatusPost(component, model, modifier, inlinedContent)
+    }
+}
+
+@Composable
+private fun StatusPost(
+    component: StatusComponent,
+    model: StatusComponent.Model,
+    modifier: Modifier = Modifier,
+    inlinedContent: @Composable (String) -> Unit,
+) {
     if (model.postWarnings.isEmpty()) {
         StatusBody(component, model, modifier, inlinedContent)
     } else {
@@ -136,10 +149,10 @@ private fun StatusBody(
         if (model.status.content.isNotEmpty() || !model.translation?.content.isNullOrEmpty()) {
             StatusText(
                 model = model,
-                onHashTagClick = component::onHashTagClick,
+                onPlainTextClick = if (model.extendedInfo) null else ({ component.onStatusClick() }),
+                onHashTagClick = { component.onHashTagClick(it.removePrefix("#")) },
                 onMentionClick = component::onMentionClick,
                 onUrlClick = component::onUrlClick,
-                onPlainTextClick = { if (!model.extendedInfo) component.onStatusClick() },
                 inlinedContent = inlinedContent,
             )
         }

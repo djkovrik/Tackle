@@ -215,6 +215,10 @@
     <string name="status_info_edited">Отредактирован</string>
     <string name="status_translating">Перевод</string>
     <string name="status_translated">Переведено с помощью</string>
+    <string name="status_context_boost">Продвижение · %1$s</string>
+    <string name="status_context_pinned">Закреплено</string>
+    <string name="status_context_reply">Ответ для @%1$s</string>
+    <string name="status_context_thread">Ответ в ветке</string>
     <string name="status_boosted">продвинул(а)</string>
     <string name="status_poll_active_till">Опрос активен до:</string>
     <string name="status_poll_completed">Опрос завершен</string>

@@ -23,7 +23,7 @@ class ScreenTest(
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
-            locale = if (scene == "PublicationsRemoteEmpty160") "ru" else "en",
+            locale = if (scene == "PublicationsRemoteEmpty160" || scene == "StatusNarrow160") "ru" else "en",
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
         ),
         maxPercentDifference = 0.0,
@@ -56,6 +56,13 @@ class ScreenTest(
             // Migrated scenes retain their pre-redesign files until approval. Prefix the
             // candidate case so even record mode cannot overwrite those historical pairs.
             val migrated = setOf(
+                // M02.3 also changed the embedded pagination indicator in this catalog.
+                "CatalogProgress",
+                // D06.1 / D06.11. Existing scenes that render the shared post body.
+                "StatusBoostedAuthor", "HashtagTimeline", "ProfilePosts", "ListTimeline", "DiscoveryTagTimeline", "DiscoveryTagRetry",
+                "ThreadPosts", "FilteredStatuses", "ReadingCollapsed", "ReadingExpanded",
+                "StatusPoll", "StatusPollRefreshing", "StatusPollResults",
+                "StatusUnknownFiles", "StatusVideoWithoutPreview", "StatusImageWithoutPreview", "StatusImageGallery",
                 "SnackbarOffline", "SnackbarScheduleError",
                 "BookmarksRetry", "FavouritesEmpty", "ListTimelineEmpty", "ProfileMedia", "ProfilePinned", "ProfileReplies",
                 "Bookmarks", "Favourites", "ProfileTaggedPosts",
@@ -73,6 +80,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "StatusContexts", "StatusNarrow160",
                 "WindowCloseProfile", "WindowCloseSaving",
                 "HomeIconRail", "HomeLabelledRail", "HomeRailLargeText",
                 "HomeFirstLoad", "HomeEmptyFeed", "HomeFirstFailure", "HomeRefreshFailure", "HomePageFailure", "HomePageLoading",

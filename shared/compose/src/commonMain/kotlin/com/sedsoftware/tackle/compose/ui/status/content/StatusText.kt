@@ -1,19 +1,34 @@
 package com.sedsoftware.tackle.compose.ui.status.content
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.sedsoftware.tackle.compose.custom.LoadingDotsText
-import com.sedsoftware.tackle.compose.widget.TackleStatusRichText
 import com.sedsoftware.tackle.main.StatusComponent
-import com.sedsoftware.tackle.utils.extension.isValidUrl
+import com.sedsoftware.tackle.utils.TackleRegex
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.status_translated
@@ -23,67 +38,59 @@ import tackle.shared.compose.generated.resources.status_translating
 internal fun StatusText(
     model: StatusComponent.Model,
     modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.bodyMedium,
-    textColor: Color = MaterialTheme.colorScheme.onBackground,
-    highlightColor: Color = MaterialTheme.colorScheme.secondary,
+    onPlainTextClick: (() -> Unit)? = null,
     onHashTagClick: (String) -> Unit = {},
     onMentionClick: (String) -> Unit = {},
     onUrlClick: (String) -> Unit = {},
-    onPlainTextClick: () -> Unit = {},
     inlinedContent: @Composable (String) -> Unit = {},
 ) {
-    if (model.translation != null && model.translationDisplayed) {
-        Column(modifier = modifier) {
-            TackleStatusRichText(
-                content = model.translation?.let {
-                    if (model.status.quote == null) it.content else it.contentWithoutInlineQuote
-                }.orEmpty(),
-                onPlainTextClick = onPlainTextClick,
-                emojis = model.status.emojis,
-                style = style,
-                textColor = textColor,
-                highlightColor = highlightColor,
-                onClick = { link: String ->
-                    when {
-                        link.startsWith("#") -> onHashTagClick.invoke(link)
-                        link.startsWith("@") -> onMentionClick.invoke(link)
-                        link.isValidUrl() -> onUrlClick.invoke(link)
-                    }
-                },
-                inlinedContent = inlinedContent,
-            )
-
+    val translation = model.translation.takeIf { model.translationDisplayed }
+    val status = model.status
+    val body = when {
+        translation == null -> status.contentAsPlainText
+        status.quote != null -> translation.contentWithoutInlineQuote
+        else -> translation.content
+    }
+    val inline = remember(status.emojis, inlinedContent) {
+        status.emojis.associate { emoji ->
+            ":${emoji.shortcode}:" to InlineTextContent(
+                Placeholder(1.em, 1.em, PlaceholderVerticalAlign.Center),
+            ) { inlinedContent(emoji.staticUrl) }
+        }
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    val text = remember(body, inline, accent, onHashTagClick, onMentionClick, onUrlClick) {
+        postText(body, inline.keys, accent) { link ->
+            when {
+                link.startsWith("#") -> onHashTagClick(link)
+                link.startsWith("@") -> onMentionClick(link)
+                else -> onUrlClick(link)
+            }
+        }
+    }
+    Column(modifier.fillMaxWidth()) {
+        // Native text links own focus and taps. The post handles taps outside their ranges.
+        BasicText(
+            text = text,
+            modifier = Modifier.fillMaxWidth().then(
+                if (onPlainTextClick == null) Modifier else Modifier.pointerInput(onPlainTextClick) {
+                    detectTapGestures { onPlainTextClick() }
+                }
+            ),
+            style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            inlineContent = inline,
+        )
+        if (translation != null) {
             Text(
-                text = "${stringResource(resource = Res.string.status_translated)} ${model.translation?.provider.orEmpty()}",
+                text = "${stringResource(Res.string.status_translated)} ${translation.provider}",
                 color = MaterialTheme.colorScheme.secondary,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp),
             )
-        }
-    } else {
-        Column {
-            TackleStatusRichText(
-                content = model.status.contentAsPlainText,
-                onPlainTextClick = onPlainTextClick,
-                emojis = model.status.emojis,
-                style = style,
-                textColor = textColor,
-                highlightColor = highlightColor,
-                onClick = { link: String ->
-                    when {
-                        link.startsWith("#") -> onHashTagClick.invoke(link)
-                        link.startsWith("@") -> onMentionClick.invoke(link)
-                        link.isValidUrl() -> onUrlClick.invoke(link)
-                    }
-                },
-                inlinedContent = inlinedContent,
-            )
-
-            AnimatedVisibility(
-                visible = model.translationInProgress
-            ) {
+        } else {
+            AnimatedVisibility(visible = model.translationInProgress) {
                 LoadingDotsText(
-                    text = stringResource(resource = Res.string.status_translating),
+                    text = stringResource(Res.string.status_translating),
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
@@ -91,4 +98,28 @@ internal fun StatusText(
             }
         }
     }
+}
+
+private fun postText(body: String, emojis: Set<String>, accent: Color, onClick: (String) -> Unit) = buildAnnotatedString {
+    val styles = TextLinkStyles(
+        style = SpanStyle(color = accent, fontWeight = FontWeight.SemiBold),
+        focusedStyle = SpanStyle(textDecoration = TextDecoration.Underline),
+    )
+    val links = TackleRegex.url.findAll(body)
+    val tags = TackleRegex.editorTags.findAll(body)
+    val icons = TackleRegex.emoji.findAll(body).filter { it.value in emojis }
+    var offset = 0
+    for (match in (links + tags + icons).sortedBy { it.range.first }) {
+        // A remote mention can contain a host, and a URL can contain a tag.
+        if (match.range.first < offset) continue
+        append(body.substring(offset, match.range.first))
+        val value = match.value
+        if (value in emojis) {
+            appendInlineContent(value, value)
+        } else {
+            withLink(LinkAnnotation.Clickable(value, styles) { onClick(value) }) { append(value) }
+        }
+        offset = match.range.last + 1
+    }
+    append(body.substring(offset))
 }
