@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.custom.LoadingDotsText
 import com.sedsoftware.tackle.compose.custom.RotatingProgress
 import com.sedsoftware.tackle.compose.custom.shimmerEffectBrush
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.editor.child.attachment.EditorAttachmentsContent
 import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.AttachmentPreviewImageStub
@@ -49,6 +50,7 @@ import com.sedsoftware.tackle.compose.widget.TackleCheckbox
 import com.sedsoftware.tackle.compose.widget.TackleFileProgress
 import com.sedsoftware.tackle.compose.widget.TackleIconButton
 import com.sedsoftware.tackle.compose.widget.TackleImageProgress
+import com.sedsoftware.tackle.compose.widget.StatusCount
 import com.sedsoftware.tackle.compose.widget.TackleStatusButton
 import com.sedsoftware.tackle.compose.widget.TackleStatusRichText
 import com.sedsoftware.tackle.compose.widget.TackleTextField
@@ -73,9 +75,6 @@ import tackle.shared.compose.generated.resources.editor_status_visibility_public
 import tackle.shared.compose.generated.resources.editor_status_visibility_unlisted
 import tackle.shared.compose.generated.resources.editor_status_visibility_unlisted_desc
 import tackle.shared.compose.generated.resources.status_content_description_back
-import tackle.shared.compose.generated.resources.status_favorite
-import tackle.shared.compose.generated.resources.status_reblog
-import tackle.shared.compose.generated.resources.status_reply
 import tackle.shared.compose.generated.resources.visibility_direct
 import tackle.shared.compose.generated.resources.visibility_private
 import tackle.shared.compose.generated.resources.visibility_public
@@ -107,9 +106,11 @@ private fun PreviewCatalogButtons() = CatalogColumn {
             TackleToolbarButton(Res.drawable.editor_send, Res.string.editor_content_description_send, isActive = true, isEnabled = enabled)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TackleStatusButton(Res.drawable.status_reply, counter = 3, enabled = enabled)
-            TackleStatusButton(Res.drawable.status_reblog, counter = 12, toggled = true, enabled = enabled)
-            TackleStatusButton(Res.drawable.status_favorite, showCounter = false, enabled = enabled)
+            TackleStatusButton(AtlasIcon.STATUS_REPLY, "Reply", {}, count = StatusCount("3", "3"), enabled = enabled)
+            TackleStatusButton(
+                AtlasIcon.STATUS_REBLOG_ACTIVE, "Undo boost", {}, count = StatusCount("12", "12"), checked = true, enabled = enabled,
+            )
+            TackleStatusButton(AtlasIcon.STATUS_FAVORITE, "Add to favourites", {}, checked = false, enabled = enabled)
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

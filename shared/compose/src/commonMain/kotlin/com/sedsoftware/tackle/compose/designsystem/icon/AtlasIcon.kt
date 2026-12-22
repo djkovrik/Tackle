@@ -52,6 +52,7 @@ import tackle.shared.compose.generated.resources.a2_visibility_direct
 import tackle.shared.compose.generated.resources.a2_visibility_private
 import tackle.shared.compose.generated.resources.a2_visibility_public
 import tackle.shared.compose.generated.resources.a2_visibility_unlisted
+import tackle.shared.compose.generated.resources.post_quote
 
 // D04.1 / D04.2. Identical SVGs share one resource. See docs/design/atlas-resources.md.
 internal enum class AtlasIcon(val resource: DrawableResource) {
@@ -105,4 +106,6 @@ internal enum class AtlasIcon(val resource: DrawableResource) {
     VISIBILITY_PRIVATE(Res.drawable.a2_visibility_private),
     VISIBILITY_PUBLIC(Res.drawable.a2_visibility_public),
     VISIBILITY_UNLISTED(Res.drawable.a2_visibility_unlisted),
+    // D08.71, post-commands.html#quote.
+    STATUS_QUOTE(Res.drawable.post_quote),
 }

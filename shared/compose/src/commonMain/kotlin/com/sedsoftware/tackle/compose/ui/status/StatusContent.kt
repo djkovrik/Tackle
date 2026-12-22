@@ -154,6 +154,7 @@ private fun StatusBody(
         onHistoryClick = component::onHistoryClick,
         onFavouriteClick = { component.onStatusAction(StatusAction.FAVOURITE) },
         onReblogClick = { component.onStatusAction(StatusAction.REBLOG) },
+        onDeleteDecision = component::onDeleteDecision,
         onMenuRequest = { component.onMenuRequest(it) },
         onMenuActionClick = { component.onMenuActionClick(it) },
         onReplyClick = { component.onStatusAction(StatusAction.REPLY) },

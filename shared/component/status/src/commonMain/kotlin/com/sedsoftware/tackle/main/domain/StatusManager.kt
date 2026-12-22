@@ -25,18 +25,17 @@ internal fun Status.mentionedAccountId(mention: String): String? {
 internal class StatusManager(
     private val api: StatusComponentGateways.Api,
     private val tools: StatusComponentGateways.Tools,
+    private val currentAccount: () -> Boolean = { true },
 ) {
-    fun replyTarget(status: Status, ownId: String): ReplyTarget {
-        val parent = status.reblog ?: status
-        val recipients = buildList {
-            if (parent.account.id != ownId) add(parent.account.acct)
-            parent.mentions.filterNot { it.id == ownId }.forEach { add(it.acct) }
-        }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
-        return ReplyTarget(parent.id, parent.account.acct, recipients, parent.visibility)
+    suspend fun delete(statusId: String, deleteMedia: Boolean): Result<Unit> = runCatching {
+        check(currentAccount() && session.isCurrent())
+        api.delete(statusId, deleteMedia)
     }
 
-    suspend fun delete(statusId: String, deleteMedia: Boolean): Result<Unit> = runCatching {
-        api.delete(statusId, deleteMedia)
+    suspend fun reconcile(id: String, owner: String): Result<Unit> = runCatching {
+        check(currentAccount() && session.isCurrent())
+        val fresh = api.readForDeletion(id)
+        check(fresh.id == id && fresh.account.id == owner && fresh.reblog == null)
     }
 
     suspend fun translate(status: Status, cached: Translation? = null): Result<Translation> = runCatching {
@@ -55,6 +54,7 @@ internal class StatusManager(
         }
     }
 
+    val session = (api as? StatusSessionOwner)?.statusSession ?: StatusSession()
     val polls = (api as? PollSessionOwner)?.pollSession ?: PollSession()
 
     private fun Poll.withDeadlineOf(previous: Poll): Poll =
@@ -194,7 +194,7 @@ internal class StatusManager(
 
             if (isOwn) {
                 add(StatusContextAction.EDIT)
-                add(StatusContextAction.DELETE)
+                if (status.id.isNotBlank()) add(StatusContextAction.DELETE)
 
                 if (status.pinned) {
                     add(StatusContextAction.UNPIN)
@@ -220,4 +220,13 @@ internal class StatusManager(
             }
         }
     }
+}
+
+internal fun Status.replyTarget(ownId: String): ReplyTarget {
+    val parent = reblog ?: this
+    val recipients = buildList {
+        if (parent.account.id != ownId) add(parent.account.acct)
+        parent.mentions.filterNot { it.id == ownId }.forEach { add(it.acct) }
+    }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+    return ReplyTarget(parent.id, parent.account.acct, recipients, parent.visibility)
 }

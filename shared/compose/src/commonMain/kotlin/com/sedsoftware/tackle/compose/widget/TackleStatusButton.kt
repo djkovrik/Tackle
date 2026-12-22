@@ -1,155 +1,88 @@
 package com.sedsoftware.tackle.compose.widget
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.sedsoftware.tackle.compose.extension.alsoIf
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
+import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.clickableOnce
-import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
-import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.status_favorite
-import tackle.shared.compose.generated.resources.status_reblog
-import tackle.shared.compose.generated.resources.status_reply
+
+private const val DISABLED_OPACITY = 0.5f
+
+@Composable
+internal fun statusCountStyle(): TextStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
 
 @Composable
 internal fun TackleStatusButton(
-    iconRes: DrawableResource,
+    icon: AtlasIcon,
+    label: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    counter: Int = 0,
-    showCounter: Boolean = true,
+    count: StatusCount? = null,
+    stacked: Boolean = false,
+    checked: Boolean? = null,
     enabled: Boolean = true,
-    toggled: Boolean = false,
-    normalColor: Color = MaterialTheme.colorScheme.onSurface,
-    selectedColor: Color = MaterialTheme.colorScheme.primary,
-    backgroundColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    onClick: () -> Unit = {},
 ) {
-    val animatedColor: Color by animateColorAsState(
-        if (toggled) selectedColor else normalColor,
-        label = "Color"
-    )
-
-    val animatedAlphaBackground: Float by animateFloatAsState(
-        if (toggled) {
-            0.3f
-        } else {
-            0f
-        },
-        label = "Alpha background"
-    )
-
-    val animatedAlphaEnabled: Float by animateFloatAsState(
-        if (enabled) {
-            1.0f
-        } else {
-            0.5f
-        },
-        label = "Alpha enabled"
-    )
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = modifier
-            .height(height = BUTTON_SIZE.dp)
-            .clip(shape = MaterialTheme.shapes.extraLarge)
-            .semantics {
-                role = Role.Button
-                if (!enabled) disabled()
+    val color = if (checked == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val action = if (enabled) Modifier.clickableOnce(onClick) else Modifier.clickable(enabled = false) {}
+    val target = modifier.semantics {
+        role = if (checked == null) Role.Button else Role.Checkbox
+        contentDescription = label
+        if (checked != null) toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+        count?.exact?.let { stateDescription = it }
+    }.then(action).tackleActionSize().alpha(if (enabled) 1f else DISABLED_OPACITY)
+    val counter: @Composable () -> Unit = {
+        if (count != null && count.visible.isNotEmpty()) {
+            // The parent already announces the exact count, including in detail view.
+            Box(Modifier.clearAndSetSemantics {}) {
+                Text(
+                    count.visible, color = color,
+                    modifier = if (stacked) Modifier.fillMaxWidth() else Modifier.width(count.width),
+                    style = statusCountStyle(), textAlign = TextAlign.Center,
+                )
             }
-            .alsoIf(condition = enabled, other = Modifier.clickableOnce(onClick = onClick))
-            .alpha(alpha = animatedAlphaEnabled)
-            .background(
-                color = backgroundColor.copy(
-                    alpha = animatedAlphaBackground
-                ),
-                shape = MaterialTheme.shapes.extraLarge,
-            )
-            .padding(horizontal = 8.dp)
-    ) {
-        Icon(
-            painter = painterResource(resource = iconRes),
-            contentDescription = null,
-            tint = animatedColor,
-            modifier = Modifier.size(size = ICON_SIZE.dp)
-        )
-
-        if (showCounter) {
-            Text(
-                text = if (counter > 0) "$counter" else "",
-                color = animatedColor,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 32.dp)
-                    .padding(start = 8.dp)
-            )
         }
     }
-}
-
-private const val BUTTON_SIZE = 40
-private const val ICON_SIZE = 24
-
-@Preview
-@Composable
-private fun TackleStatusButtonPreviewLight() {
-    TackleScreenPreview {
-        TackleStatusButtonPreviewContent()
-    }
-}
-
-@Preview
-@Composable
-private fun TackleStatusButtonPreviewDark() {
-    TackleScreenPreview(darkTheme = true) {
-        TackleStatusButtonPreviewContent()
-    }
-}
-
-@Composable
-private fun TackleStatusButtonPreviewContent() {
-    Row {
-        TackleStatusButton(
-            iconRes = Res.drawable.status_reply,
-            counter = 123,
-        )
-        Spacer(modifier = Modifier.width(width = 4.dp))
-        TackleStatusButton(
-            iconRes = Res.drawable.status_reblog,
-            counter = 2,
-            toggled = true,
-        )
-        Spacer(modifier = Modifier.width(width = 4.dp))
-        TackleStatusButton(
-            iconRes = Res.drawable.status_favorite,
-            counter = 45,
-        )
+    Box(target, contentAlignment = if (stacked) Alignment.TopCenter else Alignment.Center) {
+        if (stacked) {
+            Column(Modifier.padding(top = 14.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                AtlasGlyph(icon, Modifier.size(20.dp), color)
+                counter()
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(horizontal = TackleSpacing.step),
+                horizontalArrangement = Arrangement.spacedBy(TackleSpacing.step),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AtlasGlyph(icon, Modifier.size(20.dp), color)
+                counter()
+            }
+        }
     }
 }

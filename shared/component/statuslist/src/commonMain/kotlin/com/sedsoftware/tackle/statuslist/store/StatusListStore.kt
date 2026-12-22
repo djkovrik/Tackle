@@ -18,7 +18,7 @@ interface StatusListStore : Store<Intent, State, Label> {
         data class PositionChanged(val statusId: String) : Intent
         data object OnPullToRefreshCalled : Intent
         data object OnLoadMoreRequested : Intent
-        data class StatusDeleted(val statusId: String) : Intent
+        data class StatusDeleted(val statusId: String, val rowId: String? = null) : Intent
         data class StatusUpdated(val status: Status) : Intent
         data class StatusCreated(val status: Status) : Intent
     }
@@ -42,6 +42,7 @@ interface StatusListStore : Store<Intent, State, Label> {
         val restoreFailed: Boolean = false,
         val newestId: String? = null,
         val failedPosition: String? = null,
+        val lastDeletedId: String? = null,
     ) {
         val hasMoreItems: Boolean get() = nextMaxId != null
         val isLoading: Boolean get() = initialProgressVisible || loadMoreProgressVisible

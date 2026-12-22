@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.ui.status.DeleteFailure
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.model.StatusMention
@@ -61,6 +63,33 @@ private fun PreviewStatusNarrow160() = ScreenPreview {
         val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
         CompositionLocalProvider(LocalDensity provides density) {
             StatusContent(StatusComponentPreview(post, rebloggedBy = "Велоклуб на набережной"))
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewPostCounts() = ScreenPreview {
+    Column {
+        val post = layoutPost("The morning train now takes bikes.").copy(
+            repliesCount = 128, reblogsCount = 1240, favouritesCount = 12600,
+            bookmarked = true, reblogged = true, favourited = true,
+        )
+        StatusContent(StatusComponentPreview(post))
+        HorizontalDivider()
+        StatusContent(StatusComponentPreview(post.copy(repliesCount = 999949, reblogsCount = 999950, favouritesCount = 0)))
+        HorizontalDivider()
+        StatusContent(StatusComponentPreview(post, extendedInfo = true))
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewPostDeleteFailure() = ScreenPreview {
+    MulberryTheme {
+        Column {
+            StatusContent(StatusComponentPreview(layoutPost("The morning train now takes bikes."), isOwn = true))
+            DeleteFailure()
         }
     }
 }

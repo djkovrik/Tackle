@@ -145,7 +145,8 @@ class StatusListComponentDefault(
     }
 
     override fun removeStatus(statusId: String) {
-        store.accept(StatusListStore.Intent.StatusDeleted(statusId))
+        val deleted = store.state.items.firstOrNull { (it.reblog ?: it).id == statusId }
+        store.accept(StatusListStore.Intent.StatusDeleted(statusId, deleted?.id))
     }
 
     override fun showCreatedStatus(status: Status) {
@@ -155,6 +156,7 @@ class StatusListComponentDefault(
     private fun stateToModel(from: StatusListStore.State): Model =
         Model(
             timeline = from.timeline,
+            lastDeletedId = from.lastDeletedId,
             initialProgressVisible = from.initialProgressVisible,
             loadMoreProgressVisible = from.loadMoreProgressVisible,
             emptyPlaceholderVisible = from.emptyPlaceholderVisible && !from.isLoading &&
@@ -177,7 +179,9 @@ class StatusListComponentDefault(
             api = api,
             tools = tools,
             dispatchers = dispatchers,
-            output = ::onStatusComponentOutput,
+            output = { onStatusComponentOutput(it, status.id) },
+            settings = settings,
+            isCurrentSource = { status in store.state.items },
             status = status,
             extendedInfo = false,
             ownId = ownId,
@@ -185,8 +189,10 @@ class StatusListComponentDefault(
         )
     }
 
-    internal fun onStatusComponentOutput(statusOutput: ComponentOutput) {
-        if (statusOutput is ComponentOutput.SingleStatus.Deleted) removeStatus(statusOutput.statusId)
+    internal fun onStatusComponentOutput(statusOutput: ComponentOutput, rowId: String? = null) {
+        if (statusOutput is ComponentOutput.SingleStatus.Deleted) {
+            store.accept(StatusListStore.Intent.StatusDeleted(statusOutput.statusId, rowId))
+        }
         output(statusOutput)
     }
 }

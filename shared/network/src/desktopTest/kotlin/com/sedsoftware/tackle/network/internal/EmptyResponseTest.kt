@@ -1,5 +1,9 @@
 package com.sedsoftware.tackle.network.internal
 
+import com.sedsoftware.tackle.domain.api.PostRequest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.domain.TackleException
@@ -41,6 +45,44 @@ class EmptyResponseTest {
                 "DELETE /api/v1/statuses/44?delete_media=true Bearer token",
             )
         )
+    }
+
+    @Test
+    fun deleteCannotUseAReplacementSessionEvenForTheSameId() = runTest {
+        val received = ConcurrentLinkedQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            received.add("${exchange.requestMethod} ${exchange.requestURI} ${exchange.requestHeaders.getFirst("Authorization")}")
+            exchange.sendResponseHeaders(HTTP_NO_CONTENT, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val host = "http://127.0.0.1:${server.address.port}"
+            var generation = 1
+            val api = TackleAuthorizedApi({ "$host/replacement" }, { "replacement" })
+            val binding = PostRequest("42", host, "original") { generation == 1 }
+            val entered = CompletableDeferred<Unit>()
+            val proceed = CompletableDeferred<Unit>()
+            val pending = launch(binding) {
+                check(binding.current())
+                entered.complete(Unit)
+                proceed.await()
+                assertFailsWith<IllegalStateException> { api.deleteStatus("42", true) }
+            }
+            entered.await()
+            generation++
+            proceed.complete(Unit)
+            pending.join()
+            assertThat(received.isEmpty()).isEqualTo(true)
+            withContext(PostRequest("42", host, "original") { true }) {
+                assertFailsWith<IllegalStateException> { api.deleteStatus("43", true) }
+                api.deleteStatus("42", true)
+            }
+            assertThat(received.toList()).isEqualTo(listOf("DELETE /api/v1/statuses/42?delete_media=true Bearer original"))
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test

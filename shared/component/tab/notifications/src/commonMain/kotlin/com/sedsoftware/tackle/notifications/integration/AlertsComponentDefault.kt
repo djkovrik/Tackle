@@ -106,6 +106,8 @@ class AlertsComponentDefault(
                 status = status,
                 extendedInfo = false,
                 ownId = settings.ownUserId,
+                settings = settings,
+                isCurrentSource = { alert in store.state.items },
                 filterContext = FilterContext.NOTIFICATIONS,
             )
         }

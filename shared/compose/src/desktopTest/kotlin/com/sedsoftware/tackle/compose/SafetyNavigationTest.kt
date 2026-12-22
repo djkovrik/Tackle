@@ -124,7 +124,7 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithContentDescription("Post actions").assertDoesNotExist()
         onNodeWithText("Show").performClick()
         onNodeWithContentDescription("Post actions").performClick()
-        onNodeWithText("Report post").performClick()
+        onNodeWithText("Report post").performScrollTo().performClick()
         onNodeWithText("Original post #42").performScrollTo().assertIsSelected()
     }
 
@@ -489,7 +489,7 @@ abstract class NavigationTestSession {
         }
     }
 
-    private fun testSettings(instance: Instance, own: Account): TackleSettings = fake<TackleSettings>(
+    protected open fun testSettings(instance: Instance, own: Account): TackleSettings = fake<TackleSettings>(
             "getDomainNormalized" to "https://example.org", "getDomainShort" to instance.domain,
             "getToken" to credentials.token, "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
             "getUseServerPreferences" to true, "getPreferences" to savedPreferences,
@@ -512,7 +512,8 @@ abstract class NavigationTestSession {
     protected fun createHomeRoot(
         lifecycle: LifecycleRegistry,
         keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
-    ): RootComponentDefault = createRoot(lifecycle, false, null, IntRange.EMPTY, null, HOME_API_VERSION, keeper)
+        version: Int = HOME_API_VERSION,
+    ): RootComponentDefault = createRoot(lifecycle, false, null, IntRange.EMPTY, null, version, keeper)
 
     private fun createRoot(
         lifecycle: LifecycleRegistry,

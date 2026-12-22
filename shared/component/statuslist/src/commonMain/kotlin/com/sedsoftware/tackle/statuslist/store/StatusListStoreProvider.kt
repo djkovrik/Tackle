@@ -135,7 +135,7 @@ internal class StatusListStoreProvider(
                 }
 
                 onIntent<Intent.StatusDeleted> {
-                    dispatch(Msg.StatusDeleted(it.statusId))
+                    dispatch(Msg.StatusDeleted(it.statusId, it.rowId))
                 }
 
                 onIntent<Intent.StatusCreated> {
@@ -190,6 +190,7 @@ internal class StatusListStoreProvider(
                         val remaining = items.withoutDeletedStatuses(setOf(msg.statusId))
                         copy(
                             items = remaining,
+                            lastDeletedId = msg.rowId ?: lastDeletedId,
                             deletedDuringLoad = if (isLoading) deletedDuringLoad + msg.statusId else emptySet(),
                             restoreId = restoreId?.takeIf { id -> remaining.any { it.id == id } },
                             emptyPlaceholderVisible = remaining.isEmpty() && (items.isNotEmpty() || emptyPlaceholderVisible),
@@ -299,7 +300,7 @@ internal class StatusListStoreProvider(
         ) : Msg
         data class TimelinePageLoadingFailed(val request: Request) : Msg
         data class StatusUpdated(val status: Status) : Msg
-        data class StatusDeleted(val statusId: String) : Msg
+        data class StatusDeleted(val statusId: String, val rowId: String?) : Msg
         data class NewStatusCreated(val status: Status) : Msg
     }
 

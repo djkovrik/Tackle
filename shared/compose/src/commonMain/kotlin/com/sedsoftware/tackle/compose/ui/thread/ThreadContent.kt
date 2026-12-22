@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -27,6 +28,7 @@ import com.arkivanov.decompose.extensions.compose.lazyitems.ChildItemsLifecycleC
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenDefaults
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.ui.status.PostDeletionFocus
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.thread.ThreadComponent
@@ -43,6 +45,7 @@ import tackle.shared.compose.generated.resources.thread_unavailable
 @Composable
 internal fun ThreadContent(component: ThreadComponent, modifier: Modifier = Modifier) {
     val model by component.model.subscribeAsState()
+    val focus = remember(component) { PostDeletionFocus(model.lastDeletedId) }
     TackleScreenTemplate(
         titleResource = Res.string.thread_title,
         navigationIcon = Res.drawable.editor_back,
@@ -62,7 +65,14 @@ internal fun ThreadContent(component: ThreadComponent, modifier: Modifier = Modi
             ) {
                 when {
                     model.loading -> CircularProgressIndicator()
-                    model.unavailable -> Text(stringResource(Res.string.thread_unavailable), textAlign = TextAlign.Center)
+                    model.unavailable -> {
+                        focus.Track(emptyList(), model.lastDeletedId)
+                        Text(
+                            stringResource(Res.string.thread_unavailable),
+                            modifier = focus.modifier(focusable = true).semantics { heading() },
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     else -> {
                         Text(stringResource(Res.string.thread_error), textAlign = TextAlign.Center)
                         TackleButton(text = stringResource(Res.string.common_retry), onClick = component::onRetry)
@@ -70,16 +80,17 @@ internal fun ThreadContent(component: ThreadComponent, modifier: Modifier = Modi
                 }
             }
         } else {
-            ThreadPosts(component, model)
+            ThreadPosts(component, model, focus)
         }
     }
 }
 
 @Composable
-private fun ThreadPosts(component: ThreadComponent, model: ThreadComponent.Model) {
+private fun ThreadPosts(component: ThreadComponent, model: ThreadComponent.Model, focus: PostDeletionFocus) {
     val children by component.items.subscribeAsState()
     if (children.items.isEmpty()) return
     val state = rememberLazyListState(initialFirstVisibleItemIndex = model.focusIndex.coerceAtLeast(0))
+    focus.Track(children.items, model.lastDeletedId, state)
     LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
         itemsIndexed(children.items, key = { _, post -> post.id }) { index, post ->
             if (post.id == model.statusId) {
@@ -90,10 +101,10 @@ private fun ThreadPosts(component: ThreadComponent, model: ThreadComponent.Model
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(start = 16.dp, top = 12.dp).semantics { heading() },
                     )
-                    StatusContent(component.items[post])
+                    StatusContent(component.items[post], focus.modifier(post.id, focusable = true))
                 }
             } else {
-                StatusContent(component.items[post])
+                StatusContent(component.items[post], focus.modifier(post.id))
             }
             if (index < children.items.lastIndex) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))

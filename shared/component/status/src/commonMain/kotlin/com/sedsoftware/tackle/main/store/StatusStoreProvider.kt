@@ -1,5 +1,11 @@
 package com.sedsoftware.tackle.main.store
 
+import com.sedsoftware.tackle.main.domain.REJECTED
+import com.sedsoftware.tackle.main.domain.Deletion
+import com.sedsoftware.tackle.main.domain.DeletionRequest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.CoroutineExecutorScope
@@ -11,6 +17,7 @@ import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.main.StatusComponent.DeleteConfirmation
 import com.sedsoftware.tackle.main.domain.StatusManager
 import com.sedsoftware.tackle.main.domain.hasSameChoices
 import com.sedsoftware.tackle.main.model.StatusContextAction
@@ -24,7 +31,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
-private val REJECTED = setOf(400, 401, 403, 404, 422, 429)
+
+private fun Int.afterToggle(active: Boolean): Int =
+    (toLong() + if (active) 1 else -1).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
 internal class StatusStoreProvider(
     private val storeFactory: StoreFactory,
@@ -48,12 +57,14 @@ internal class StatusStoreProvider(
             ),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {
+                if (isOwn) dispatch(Action.ObserveDeletion)
                 dispatch(Action.RefreshContextMenu)
                 if ((status.reblog ?: status).poll != null) dispatch(Action.ObservePoll)
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 val pending = mutableSetOf<Intent>()
                 var confirmedChange = false
+                var menuRevision = 0L
                 var deleted = false
                 var confirmedPoll = (status.reblog ?: status).poll
 
@@ -63,6 +74,15 @@ internal class StatusStoreProvider(
                     if (!deleted && pending.isEmpty() && confirmedChange) {
                         confirmedChange = false
                         publish(Label.SavedStatusChanged(targetStatus.copy(poll = confirmedPoll)))
+                    }
+                }
+
+                onAction<Action.ObserveDeletion> {
+                    val id = targetStatus.id
+                    launch {
+                        manager.session.deletions.map { it[id] }.distinctUntilChanged().collect { change ->
+                            if (change != null) dispatch(Msg.DeletionChanged(change))
+                        }
                     }
                 }
 
@@ -81,6 +101,7 @@ internal class StatusStoreProvider(
                 }
 
                 onAction<Action.RefreshContextMenu> {
+                    val revision = ++menuRevision
                     launch {
                         val snapshot = state()
                         val post = targetStatus
@@ -90,7 +111,9 @@ internal class StatusStoreProvider(
                                 manager.buildContextActions(post, isOwn, snapshot.translationDisplayed, snapshot.menuVisible)
                             },
                             onSuccess = {
-                                if (state().translationDisplayed == snapshot.translationDisplayed && targetStatus == post) {
+                                if (revision == menuRevision && targetStatus == post &&
+                                    state().translationDisplayed == snapshot.translationDisplayed
+                                ) {
                                     dispatch(Msg.MenuRefreshed(it))
                                 }
                             },
@@ -99,22 +122,32 @@ internal class StatusStoreProvider(
                     }
                 }
 
-                onIntent<Intent.OnDeleteClicked> { intent ->
-                    if (!pending.add(intent)) return@onIntent
-                    launch {
-                        val statusId = targetStatus.id
-                        dispatch(Msg.MenuVisibilityChanged(false))
+                onIntent<Intent.OnDeleteClicked> {
+                    val snapshot = state()
+                    val unavailable = deleted || snapshot.deleting || snapshot.deleteConfirmation != null
+                    if (unavailable || !isOwn || !manager.session.isCurrent()) return@onIntent
+                    if (StatusContextAction.DELETE !in snapshot.menuActions || targetStatus.id.isBlank()) return@onIntent
+                    dispatch(Msg.DeleteRequested(DeleteConfirmation(targetStatus.id)))
+                }
 
-                        unwrap(
-                            result = withContext(ioContext) { manager.delete(statusId = statusId, deleteMedia = true) },
-                            onSuccess = {
-                                deleted = true
-                                publish(Label.StatusDeleted(statusId))
-                            },
-                            onError = { publish(Label.ErrorCaught(it)) },
-                        )
-                        settle(intent)
+                onIntent<Intent.DeleteDecision> { intent ->
+                    if (state().deleteConfirmation !== intent.confirmation) return@onIntent
+                    val statusId = intent.confirmation.originalId
+                    val authorized = intent.confirmed && statusId == targetStatus.id && isOwn
+                    if (!authorized) {
+                        dispatch(Msg.DeleteCancelled)
+                        return@onIntent
                     }
+                    val operation = DeletionRequest(statusId, status.id, targetStatus.account.id, manager)
+                    val submitted = manager.session.submit(operation, mainContext, ioContext) { error ->
+                        if (error == null) {
+                            deleted = true
+                            if (isActive) publish(Label.StatusDeleted(statusId)) else manager.session.removed(statusId)
+                        } else if (isActive && (error as? TackleException)?.action == TackleException.Action.LOGOUT) {
+                            publish(Label.ErrorCaught(error))
+                        }
+                    }
+                    if (!submitted) dispatch(Msg.DeleteCancelled)
                 }
 
                 onIntent<Intent.OnTranslateClicked> {
@@ -185,7 +218,7 @@ internal class StatusStoreProvider(
                         val oldValue = targetStatus.reblogged
                         val newValue = !oldValue
                         val oldCounter = targetStatus.reblogsCount
-                        val newCounter = if (newValue) oldCounter + 1 else oldCounter - 1
+                        val newCounter = oldCounter.afterToggle(newValue)
 
                         dispatch(Msg.StatusReblogged(newValue, newCounter))
 
@@ -360,6 +393,13 @@ internal class StatusStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
+                    is Msg.DeleteRequested -> copy(menuVisible = false, deleteConfirmation = msg.confirmation, deleteFailed = false)
+                    Msg.DeleteCancelled -> copy(deleteConfirmation = null)
+                    is Msg.DeletionChanged -> copy(
+                        deleteConfirmation = null,
+                        deleting = msg.change.busy,
+                        deleteFailed = !msg.change.busy && msg.change.row == status.id,
+                    )
                     is Msg.MenuRefreshed -> copy(
                         menuActions = msg.actions,
                     )
@@ -482,6 +522,7 @@ internal class StatusStoreProvider(
     }
 
     private sealed interface Action {
+        data object ObserveDeletion : Action
         data object ObservePoll : Action
         data object RefreshContextMenu : Action
         data class UpdatePoll(val vote: Boolean) : Action
@@ -492,8 +533,7 @@ internal class StatusStoreProvider(
 
             fun optimisticChange(post: Status): Msg = when (this) {
                 FAVOURITE -> {
-                    val count = post.favouritesCount + if (post.favourited) -1 else 1
-                    Msg.StatusFavourited(!post.favourited, count.coerceAtLeast(0))
+                    Msg.StatusFavourited(!post.favourited, post.favouritesCount.afterToggle(!post.favourited))
                 }
                 BOOKMARK -> Msg.StatusBookmarked(!post.bookmarked)
             }
@@ -506,6 +546,9 @@ internal class StatusStoreProvider(
     }
 
     private sealed interface Msg {
+        data class DeleteRequested(val confirmation: DeleteConfirmation) : Msg
+        data object DeleteCancelled : Msg
+        data class DeletionChanged(val change: Deletion) : Msg
         data class MenuRefreshed(val actions: List<StatusContextAction>) : Msg
         data class MenuVisibilityChanged(val visible: Boolean) : Msg
         data object TranslationRequested : Msg

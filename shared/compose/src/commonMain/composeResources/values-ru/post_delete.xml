@@ -1,0 +1,5 @@
+<resources>
+    <string name="post_delete_title">Удалить публикацию?</string>
+    <string name="post_delete_warning">Пост исчезнет из вашего профиля. Отменить удаление нельзя.</string>
+    <string name="post_delete_failure">Не удалось удалить публикацию.</string>
+</resources>

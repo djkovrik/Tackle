@@ -4,6 +4,7 @@ import com.arkivanov.mvikotlin.core.store.Store
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.main.StatusComponent.DeleteConfirmation
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.main.store.StatusStore.Intent
 import com.sedsoftware.tackle.main.store.StatusStore.Label
@@ -13,6 +14,7 @@ internal interface StatusStore : Store<Intent, State, Label> {
 
     sealed interface Intent {
         data object OnDeleteClicked : Intent
+        data class DeleteDecision(val confirmation: DeleteConfirmation, val confirmed: Boolean) : Intent
         data object OnTranslateClicked : Intent
         data object OnShowOriginalClicked : Intent
         data object OnFavouriteClicked : Intent
@@ -36,6 +38,9 @@ internal interface StatusStore : Store<Intent, State, Label> {
         val extendedInfo: Boolean,
         val isOwn: Boolean,
         val menuVisible: Boolean = false,
+        val deleteConfirmation: DeleteConfirmation? = null,
+        val deleting: Boolean = false,
+        val deleteFailed: Boolean = false,
         val menuActions: List<StatusContextAction> = emptyList(),
         val translation: Translation? = null,
         val translationInProgress: Boolean = false,

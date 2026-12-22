@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.model.StatusAction
 import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.main.model.menuGroups
 
 interface StatusLinks {
     fun onAuthorClick()
@@ -38,10 +39,15 @@ interface StatusComponent : StatusLinks, StatusMediaActions {
     fun onHistoryClick()
     fun onStatusAction(action: StatusAction)
     fun onMenuActionClick(action: StatusContextAction)
+    fun onDeleteDecision(confirmation: DeleteConfirmation, confirmed: Boolean) = Unit
     fun onMenuRequest(visible: Boolean)
     fun onPollSelect(index: Int, multiselect: Boolean)
     fun onVoteClick()
     fun onRefreshPollClick()
+
+    // Each dialog owns a distinct, single-use decision, including retries for the same post.
+    class DeleteConfirmation internal constructor(internal val originalId: String)
+
     data class Model(
         val status: Status,
         val rebloggedBy: String,
@@ -60,7 +66,15 @@ interface StatusComponent : StatusLinks, StatusMediaActions {
         val pollFailed: Boolean = false,
         val filters: List<FilterResult> = status.filtered,
         val expandedFilters: Set<FilterAction> = emptySet(),
+        val deleteConfirmation: DeleteConfirmation? = null,
+        val deleting: Boolean = false,
+        val deleteFailed: Boolean = false,
     ) {
+        val menuGroups: List<List<StatusContextAction>> get() {
+            val available = if (deleting) menuActions - StatusContextAction.DELETE else menuActions
+            return available.menuGroups(isOwn)
+        }
+
         fun hideMedia(preferences: UserPreferences): Boolean = mediaHiddenOverride ?: when (preferences.expandMedia) {
             "show_all" -> false
             "hide_all" -> true

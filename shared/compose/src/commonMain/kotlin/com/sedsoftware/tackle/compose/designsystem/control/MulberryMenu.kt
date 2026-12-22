@@ -103,37 +103,49 @@ internal fun MulberryMenu(
                     command.onClick()
                 }
             }
-            when (presentation) {
-                MenuPresentation.Dropdown -> DropdownMenu(
-                    expanded = true,
-                    onDismissRequest = dismiss,
-                    modifier = Modifier.width(MenuWidth).heightIn(max = 341.dp),
-                    shape = TackleShapes.media,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ) {
-                    MenuRows(label, groups, presentation, dismiss, choose)
-                }
-                MenuPresentation.Sheet -> ModalBottomSheet(
-                    onDismissRequest = dismiss,
-                    // Apply before Material calculates its anchors, using the modal window constraints.
-                    modifier = Modifier.windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top).union(WindowInsets(top = 56.dp))
-                    ),
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                    shape = TackleShapes.sheet,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    dragHandle = { MenuHandle() },
-                ) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-                        MenuRows(label, groups, presentation, dismiss, choose)
-                    }
-                }
-            }
+            MenuPopup(label, groups, presentation, dismiss, choose)
         } else if (restore) {
             // Request focus only after removing the modal window, never on initial composition.
             LaunchedEffect(Unit) {
                 trigger.requestFocus()
                 restore = false
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MenuPopup(
+    label: String,
+    groups: List<List<MenuCommand>>,
+    presentation: MenuPresentation,
+    dismiss: () -> Unit,
+    choose: (MenuCommand) -> Unit,
+    divideGroups: Boolean = false,
+) {
+    when (presentation) {
+        MenuPresentation.Dropdown -> DropdownMenu(
+            expanded = true,
+            onDismissRequest = dismiss,
+            modifier = Modifier.width(MenuWidth).heightIn(max = 341.dp),
+            shape = TackleShapes.media,
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            MenuRows(label, groups, presentation, dismiss, choose, divideGroups = divideGroups)
+        }
+        MenuPresentation.Sheet -> ModalBottomSheet(
+            onDismissRequest = dismiss,
+            // Apply before Material calculates its anchors, using the modal window constraints.
+            modifier = Modifier.windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top).union(WindowInsets(top = 56.dp))
+            ),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = TackleShapes.sheet,
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = { MenuHandle() },
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                MenuRows(label, groups, presentation, dismiss, choose, divideGroups = divideGroups)
             }
         }
     }
@@ -188,6 +200,7 @@ internal fun MenuRows(
     modifier: Modifier = Modifier,
     focusFirst: Boolean = true,
     toolbar: Boolean = false,
+    divideGroups: Boolean = false,
     trailing: @Composable (MenuCommand) -> Unit = {},
 ) {
     val inset = if (toolbar) TackleSpacing.quoteInset else TackleSpacing.screenEdge
@@ -200,7 +213,7 @@ internal fun MenuRows(
     }) {
         var start = 0
         groups.filter { it.isNotEmpty() }.forEach { group ->
-            val divider = toolbar || presentation == MenuPresentation.Sheet || group.size == 1
+            val divider = divideGroups || toolbar || presentation == MenuPresentation.Sheet || group.size == 1
             if (start > 0 && divider) {
                 HorizontalDivider(Modifier.padding(horizontal = inset, vertical = if (toolbar) 6.dp else TackleSpacing.step))
             }
@@ -237,7 +250,7 @@ private fun handleMenuKey(event: KeyEvent, focus: List<FocusRequester>, index: I
         Key.DirectionDown -> focus[(index + 1) % focus.size].requestFocus()
         Key.MoveHome -> focus.first().requestFocus()
         Key.MoveEnd -> focus.last().requestFocus()
-        Key.Escape -> dismiss()
+        Key.Escape, Key.Back -> dismiss()
         else -> return false
     }
     return true

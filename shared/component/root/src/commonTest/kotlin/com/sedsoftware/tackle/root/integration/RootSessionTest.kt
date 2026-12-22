@@ -100,7 +100,7 @@ class AccountPollsTest {
     @Test
     fun pollsAreSharedOnlyWithinOneAuthenticatedSession() {
         val settings = SessionSettings()
-        val sessions = AccountPolls(settings)
+        val sessions = AccountPosts(settings)
         val first = sessions()
         assertThat(sessions() === first).isEqualTo(true)
         settings.ownId = "another"
@@ -111,7 +111,10 @@ class AccountPollsTest {
         val fourth = sessions()
         val endSession = sessions.onLogout { assertThat(it === settings).isEqualTo(true) }
         endSession(settings)
-        assertThat(setOf(first, second, third, fourth, sessions()).size).isEqualTo(5)
+        val replacement = sessions()
+        assertThat(setOf(first, second, third, fourth, replacement).size).isEqualTo(5)
+        assertThat(fourth.isCurrent()).isEqualTo(false)
+        assertThat(replacement.isCurrent()).isEqualTo(true)
     }
 }
 
@@ -292,7 +295,10 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
         profile.component.onSectionClick(ProfileSection.POSTS)
         val timeline = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
-        timeline.items[post].onMenuActionClick(StatusContextAction.DELETE)
+        timeline.items[post].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
         assertThat(timeline.items.value.items.isEmpty()).isEqualTo(true)
         assertThat(timeline.model.value.emptyPlaceholderVisible).isEqualTo(true)
         verify(exactly(1)) { main.removeStatus(post.id) }

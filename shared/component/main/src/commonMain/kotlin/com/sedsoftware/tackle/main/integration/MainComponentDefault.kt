@@ -13,7 +13,7 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
-import com.sedsoftware.tackle.main.domain.PollSession
+import com.sedsoftware.tackle.main.domain.StatusSession
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
@@ -62,7 +62,7 @@ class MainComponentDefault internal constructor(
         settings: TackleSettings,
         platformTools: TacklePlatformTools,
         dispatchers: TackleDispatchers,
-        pollSession: PollSession = PollSession(),
+        statusSession: StatusSession = StatusSession(),
         mainOutput: (ComponentOutput) -> Unit,
     ) : this(
         componentContext = componentContext,
@@ -71,7 +71,7 @@ class MainComponentDefault internal constructor(
             HomeTabComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi, database, pollSession),
+                api = StatusComponentApi(authorizedApi, database, statusSession),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -96,7 +96,7 @@ class MainComponentDefault internal constructor(
             PublicationsTabComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi, database, pollSession),
+                api = StatusComponentApi(authorizedApi, database, statusSession),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -107,7 +107,7 @@ class MainComponentDefault internal constructor(
             NotificationsTabComponentDefault(
                 api = NotificationsComponentApi(authorizedApi),
                 alertsApi = authorizedApi,
-                statusApi = StatusComponentApi(authorizedApi, database, pollSession),
+                statusApi = StatusComponentApi(authorizedApi, database, statusSession),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 session = { "${settings.domainNormalized}|${settings.ownId}|${settings.token}" },

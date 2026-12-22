@@ -48,6 +48,7 @@ import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
 import com.sedsoftware.tackle.compose.designsystem.theme.LocalMulberryScheme
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
+import com.sedsoftware.tackle.compose.ui.status.PostDeletionFocus
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.content.StatusLoadMoreIndicator
@@ -105,6 +106,8 @@ internal fun StatusListContent(
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
+    val focus = remember(component) { PostDeletionFocus(model.lastDeletedId) }
+    focus.Track(childItems.items, model.lastDeletedId, lazyListState)
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
     val refreshing = model.initialProgressVisible && childItems.items.isNotEmpty()
     val failureId = model.readFailureId
@@ -174,6 +177,7 @@ internal fun StatusListContent(
                 val row: @Composable () -> Unit = {
                     StatusContent(
                         component = component.items[status],
+                        modifier = focus.modifier(status.id),
                     )
 
                     if (index < childItems.items.lastIndex) {
@@ -195,7 +199,7 @@ internal fun StatusListContent(
         }
 
         if (childItems.items.isEmpty()) {
-            FeedPlaceholder(model, component, onFindPeople, Modifier.padding(contentPadding))
+            FeedPlaceholder(model, component, onFindPeople, focus, Modifier.padding(contentPadding))
         } else if (showRefreshMessage) {
             MulberryTheme {
                 MulberryMessage(
@@ -246,6 +250,7 @@ private fun FeedPlaceholder(
     model: StatusListComponent.Model,
     component: StatusListComponent,
     onFindPeople: (() -> Unit)?,
+    focus: PostDeletionFocus,
     modifier: Modifier = Modifier,
 ) = MulberryTheme {
     val failureId = model.readFailureId
@@ -264,6 +269,7 @@ private fun FeedPlaceholder(
             stringResource(model.timeline.emptyMessage()),
             StatePlacement.Screen,
             modifier,
+            headingModifier = focus.modifier(focusable = true),
             action = if (model.timeline == Timeline.Home && onFindPeople != null) {
                 MessageAction(stringResource(Res.string.feed_find_people), onFindPeople)
             } else null,

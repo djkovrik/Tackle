@@ -28,6 +28,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -110,7 +111,7 @@ class StatusLayoutTest : NavigationTestSession() {
         assertOrder("Boosted by Sam", "Original", "Reply to @lee@example.org", "$body @rider@remote.example")
         onNodeWithText("Pinned", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithContentDescription("Post actions").requestFocus().assertIsFocused().performKeyInput { pressKey(Key.Enter) }
-        onNodeWithText("Report post").performClick()
+        onNodeWithText("Report post").performScrollTo().performClick()
         onNodeWithText("Original post #37").performScrollTo().assertIsSelected()
     }
 
@@ -276,16 +277,85 @@ class StatusLayoutTest : NavigationTestSession() {
     }
 
     @Test
+    fun countChangesKeepTargetsAndFocusWhileAllThreeLabelsMoveTogether() = render {
+        val source = post.copy(repliesCount = 0, reblogsCount = 0, favouritesCount = 0)
+        val row = RecordingRow(StatusComponentPreview(source))
+        val width = mutableStateOf(360.dp)
+        val scale = mutableFloatStateOf(1f)
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalDensity provides Density(1f, scale.floatValue)) {
+                TackleTheme { StatusContent(row, Modifier.width(width.value)) }
+            }
+        }
+        val labels = listOf("Reply", "Boost", "Add to favourites", "Share", "Post actions")
+        fun bounds() = labels.map { onNodeWithContentDescription(it).getUnclippedBoundsInRoot() }
+        val initial = bounds()
+        assertTrue(initial.all { it.bottom - it.top == 48.dp })
+        assertTrue(initial.takeLast(2).all { it.right - it.left == 48.dp })
+        onNodeWithText("0", useUnmergedTree = true).assertDoesNotExist()
+        labels.take(3).forEach { label ->
+            onNodeWithContentDescription(label).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        }
+        val boost = onNodeWithContentDescription("Boost").requestFocus()
+        val popular = source.copy(repliesCount = 128, reblogsCount = 1240, favouritesCount = 12600)
+        runOnIdle { row.model.value = row.model.value.copy(status = popular) }
+        assertEquals(initial, bounds())
+        val texts = listOf("128", "1.2K", "12.6K")
+        texts.forEachIndexed { index, text ->
+            val label = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(label.top < initial[index].top + 24.dp)
+        }
+        for ((size, factor) in listOf(320.dp to 1f, 360.dp to 1.6f)) {
+            runOnIdle {
+                width.value = size
+                scale.floatValue = factor
+            }
+            val stacked = bounds()
+            texts.forEachIndexed { index, text ->
+                val label = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+                assertTrue(label.top >= stacked[index].top + 34.dp)
+            }
+        }
+        for (value in listOf(999, 1000, 999949, 999950, 999999, 1000000)) {
+            runOnIdle { row.model.value = row.model.value.copy(status = popular.copy(reblogsCount = value)) }
+            boost.assertIsFocused().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value.toString()))
+            assertEquals(initial.map { it.left to it.right }, bounds().map { it.left to it.right })
+        }
+        onRoot().performKeyInput { pressKey(Key.Enter) }
+        runOnIdle { assertEquals(listOf("REBLOG"), row.events) }
+    }
+
+    @Test
+    fun detailExposesExactNumbersEvenAtLargeScale() = render {
+        val counts = listOf(Int.MAX_VALUE, 999950, 1234567)
+        val row = StatusComponentPreview(
+            post.copy(repliesCount = counts[0], reblogsCount = counts[1], favouritesCount = counts[2]),
+            extendedInfo = true,
+        )
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalDensity provides Density(1f, 1.6f)) {
+                TackleTheme { StatusContent(row, Modifier.width(320.dp)) }
+            }
+        }
+        counts.forEach { value ->
+            val results = mutableListOf<TextLayoutResult>()
+            onNodeWithText(value.toString(), useUnmergedTree = true).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> action(results) }
+            assertFalse(results.single().hasVisualOverflow)
+        }
+    }
+
+    @Test
     fun englishActionsFit() = render {
-        checkActions("3d", listOf("Reply", "Boost", "Add to favourites", "Share", "Post actions"))
+        checkActions("3d", listOf("2147.5M", "1.2M", "100K"), listOf("Reply", "Boost", "Add to favourites", "Share", "Post actions"))
     }
 
     @Test
     fun russianActionsFit() = render(Locale.forLanguageTag("ru")) {
-        checkActions("3дн", listOf("Ответить", "Сделать репост", "Добавить в избранное", "Поделиться", "Действия с публикацией"))
+        checkActions("3дн", listOf("2147,5М", "1,2М", "100К"), listOf("Ответить", "Сделать репост", "Добавить в избранное", "Поделиться", "Действия с публикацией"))
     }
 
-    private fun ComposeUiTest.checkActions(time: String, labels: List<String>) {
+    private fun ComposeUiTest.checkActions(time: String, compact: List<String>, labels: List<String>) {
         val counts = listOf(Int.MAX_VALUE, 1234567, 99999)
         val address = "a-very-long-local-username@long-community-name.example.org"
         val status = post.copy(
@@ -319,9 +389,11 @@ class StatusLayoutTest : NavigationTestSession() {
                         .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
                     counts.getOrNull(index)?.let {
                         node.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, it.toString()))
-                        onNodeWithText(it.toString()).assertIsDisplayed().assertHasClickAction()
+                        val visible = compact[index]
+                        val wrapped = visible.dropLast(1) + "\n" + visible.last()
+                        node.assert(!hasText(visible)).assert(!hasText(wrapped))
                         val results = mutableListOf<TextLayoutResult>()
-                        onNodeWithText(it.toString(), useUnmergedTree = true)
+                        onNode(hasText(visible) or hasText(wrapped), useUnmergedTree = true).assertIsDisplayed()
                             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> action(results) }
                         assertFalse(results.single().hasVisualOverflow, "$size / $factor / $it")
                     }

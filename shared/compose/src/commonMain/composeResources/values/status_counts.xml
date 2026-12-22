@@ -1,0 +1,5 @@
+<resources>
+    <string name="status_count_decimal">.</string>
+    <string name="status_count_thousand">K</string>
+    <string name="status_count_million">M</string>
+</resources>

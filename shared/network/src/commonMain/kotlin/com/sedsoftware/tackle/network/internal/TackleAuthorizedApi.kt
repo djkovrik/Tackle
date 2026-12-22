@@ -443,7 +443,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -500,7 +500,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun deleteStatus(id: String, deleteMedia: Boolean) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },

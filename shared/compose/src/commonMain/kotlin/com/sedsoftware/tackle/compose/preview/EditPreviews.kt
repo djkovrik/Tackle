@@ -12,7 +12,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.ui.editor.EditContent
-import com.sedsoftware.tackle.compose.ui.status.StatusMenuItem
+import com.sedsoftware.tackle.compose.designsystem.control.MenuHandle
+import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
+import com.sedsoftware.tackle.compose.designsystem.control.MenuRows
+import com.sedsoftware.tackle.compose.designsystem.control.MenuWidth
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.ui.status.DeletePrompt
+import com.sedsoftware.tackle.compose.ui.status.postCommands
+import com.sedsoftware.tackle.main.model.menuGroups
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.editor.EditComponent.Model
 import com.sedsoftware.tackle.editor.integration.EditComponentPreview
@@ -106,13 +114,39 @@ private val reactions = listOf(StatusContextAction.FAVOURITED_BY, StatusContextA
 
 private val readerActions = listOf(StatusContextAction.BOOKMARK, StatusContextAction.MUTE)
 
-// Popups have their own window. Render the same menu items inside a Material surface.
+@Preview
+@Composable
+private fun PreviewPostDelete() = ScreenPreview {
+    MulberryTheme {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            DeletePrompt({}, {})
+        }
+    }
+}
+
+// Render the settled menu in the snapshot window.
 @Composable
 private fun MenuPreview(actions: List<StatusContextAction>) = ScreenPreview {
-    Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopEnd) {
-        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
-            Column(modifier = Modifier.width(200.dp).padding(vertical = 8.dp)) {
-                actions.forEach { action -> StatusMenuItem(action) {} }
+    val own = StatusContextAction.EDIT in actions
+    val sheet = StatusContextAction.REPORT in actions || own
+    val presentation = if (sheet) MenuPresentation.Sheet else MenuPresentation.Dropdown
+    MulberryTheme {
+        Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = if (sheet) Alignment.BottomCenter else Alignment.TopEnd) {
+            Surface(
+                shape = if (sheet) TackleShapes.sheet else TackleShapes.media,
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 3.dp,
+            ) {
+                Column(
+                    Modifier.width(if (sheet) 320.dp else MenuWidth).padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (sheet) MenuHandle()
+                    MenuRows(
+                        "Post actions", postCommands(actions.menuGroups(own)) {}, presentation, {}, {},
+                        focusFirst = false, divideGroups = true,
+                    )
+                }
             }
         }
     }

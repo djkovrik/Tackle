@@ -1,6 +1,9 @@
 package com.sedsoftware.tackle.compose
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -165,7 +168,9 @@ class InboxNavigationTest : NavigationTestSession() {
         openHomeSection("Inbox")
         onNodeWithText("@alex@remote.example").performClick()
         // The reply button shows the selected post's reply count.
-        onNodeWithText(post.repliesCount.toString()).performScrollTo().performClick()
+        onNodeWithContentDescription("Reply")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, post.repliesCount.toString()))
+            .performScrollTo().performClick()
         onNodeWithText("Direct").performClick()
         onNodeWithText("Visible to mentioned users only").assertIsDisplayed()
         onNodeWithText("Public").assertDoesNotExist()

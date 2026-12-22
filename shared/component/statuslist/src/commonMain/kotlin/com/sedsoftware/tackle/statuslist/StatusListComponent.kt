@@ -40,5 +40,6 @@ interface StatusListComponent {
         val restoreId: String? = null,
         val hasMarker: Boolean = false,
         val positionFailed: Boolean = false,
+        val lastDeletedId: String? = null,
     )
 }

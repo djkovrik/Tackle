@@ -46,11 +46,11 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 
-class StatusComponentTest : ComponentTest<StatusComponent>() {
+abstract class StatusComponentFixture : ComponentTest<StatusComponent>() {
 
-    private val testStatus: Status = Responses.status.copy(language = "ru")
+    protected val testStatus: Status = Responses.status.copy(language = "ru")
 
-    private val api: StatusComponentGateways.Api = mock {
+    protected val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any(), any()) } returns Responses.translation
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
@@ -67,13 +67,13 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         everySuspend { unmute(any()) } returns testStatus.copy(muted = false)
     }
 
-    private val tools: StatusComponentGateways.Tools = mock {
+    protected val tools: StatusComponentGateways.Tools = mock {
         every { getCurrentLocale() } returns AppLocale("English", "en")
         every { openUrl(any()) } returns Unit
         every { shareUrl(any(), any()) } returns Unit
     }
 
-    private val activeModel: StatusComponent.Model
+    protected val activeModel: StatusComponent.Model
         get() = component.model.value
 
     @BeforeTest
@@ -86,6 +86,73 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         tearDown()
     }
 
+    override fun createComponent(): StatusComponent = createRow(testStatus)
+
+    protected fun createRow(
+        status: Status,
+        context: FilterContext = FilterContext.HOME,
+        settings: StatusComponentGateways.Settings? = null,
+        current: () -> Boolean = { true },
+    ): StatusComponent =
+        StatusComponentDefault(
+            componentContext = DefaultComponentContext(lifecycle),
+            storeFactory = DefaultStoreFactory(),
+            api = api,
+            tools = tools,
+            dispatchers = testDispatchers,
+            output = { componentOutput.add(it) },
+            status = status,
+            extendedInfo = false,
+            ownId = testStatus.account.id,
+            filterContext = context,
+            settings = settings,
+            isCurrentSource = current,
+        )
+}
+
+class StatusDeletionTest : StatusComponentFixture() {
+    @Test
+    fun deletionBindsToOriginalAndConsumesEachDecisionOnce() = runTest {
+        val row = createRow(testStatus.copy(id = "boost", reblog = testStatus))
+        row.onMenuActionClick(StatusContextAction.DELETE)
+        val cancelled = requireNotNull(row.model.value.deleteConfirmation)
+        row.onDeleteDecision(cancelled, confirmed = false)
+        row.onMenuActionClick(StatusContextAction.DELETE)
+        val current = requireNotNull(row.model.value.deleteConfirmation)
+        row.onDeleteDecision(cancelled, confirmed = true)
+        component.onDeleteDecision(current, confirmed = true)
+        verifySuspend(exactly(0)) { api.delete(any(), any()) }
+        row.onDeleteDecision(current, confirmed = true)
+        row.onDeleteDecision(current, confirmed = true)
+        verifySuspend(exactly(1)) { api.delete(testStatus.id, true) }
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.Deleted(testStatus.id))
+    }
+
+    @Test
+    fun deletionRechecksAccountDomainAndSourceAtConfirmation() = runTest {
+        val settings = object : StatusComponentGateways.InstanceSettings {
+            override var domain = "one.example"
+            override var ownUserId = testStatus.account.id
+        }
+        var current = true
+        val row = createRow(testStatus, settings = settings, current = { current })
+        fun tryDelete(change: () -> Unit) {
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            val confirmation = requireNotNull(row.model.value.deleteConfirmation)
+            change()
+            row.onDeleteDecision(confirmation, confirmed = true)
+            assertThat(row.model.value.deleteConfirmation == null).isTrue()
+        }
+        tryDelete { settings.ownUserId = "another-user" }
+        settings.ownUserId = testStatus.account.id
+        tryDelete { settings.domain = "two.example" }
+        settings.domain = "one.example"
+        tryDelete { current = false }
+        verifySuspend(exactly(0)) { api.delete(any(), any()) }
+    }
+}
+
+class StatusComponentTest : StatusComponentFixture() {
     @Test
     fun reportMenuTargetsOriginalPostAndAuthorEvenOnMyBoost() {
         val author = testStatus.account.copy(id = "other", acct = "alex@example.org")
@@ -329,12 +396,6 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         component.onMenuActionClick(StatusContextAction.SHOW_ORIGINAL)
         // then
         assertThat(activeModel.translationDisplayed).isFalse()
-        // when
-        component.onMenuActionClick(StatusContextAction.DELETE)
-        // then
-        verifySuspend(exactly(1)) { api.delete(testStatus.id, true) }
-        val output = componentOutput.firstOrNull { it is ComponentOutput.SingleStatus.Deleted } as ComponentOutput.SingleStatus.Deleted
-        assertThat(output.statusId).isEqualTo(testStatus.id)
         // when
         component.onMenuRequest(true)
         component.onMenuActionClick(StatusContextAction.PIN)
@@ -715,20 +776,4 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         assertThat(target.recipients).isEqualTo(listOf("alex@example.org", "jo"))
         assertThat(target.visibility).isEqualTo(StatusVisibility.PRIVATE)
     }
-
-    override fun createComponent(): StatusComponent = createRow(testStatus)
-
-    private fun createRow(status: Status, context: FilterContext = FilterContext.HOME): StatusComponent =
-        StatusComponentDefault(
-            componentContext = DefaultComponentContext(lifecycle),
-            storeFactory = DefaultStoreFactory(),
-            api = api,
-            tools = tools,
-            dispatchers = testDispatchers,
-            output = { componentOutput.add(it) },
-            status = status,
-            extendedInfo = false,
-            ownId = testStatus.account.id,
-            filterContext = context,
-        )
 }

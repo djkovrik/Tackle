@@ -25,7 +25,7 @@ class ScreenTest(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
-                "StatusMediaRu160" -> "ru"
+                "StatusMediaRu160", "PostDelete" -> "ru"
                 else -> "en"
             },
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
@@ -60,6 +60,8 @@ class ScreenTest(
             // Migrated scenes retain their pre-redesign files until approval. Prefix the
             // candidate case so even record mode cannot overwrite those historical pairs.
             val migrated = setOf(
+                // M02.12. Keep the five historical action/menu pairs intact.
+                "CatalogButtons", "AuthorMenu", "ReaderMenu", "TranslationMenu", "ReportPostMenu",
                 // D08.8. Keep the original single-description sheet alongside the list variants.
                 "AlternateTextSheet",
                 // M02.3 also changed the embedded pagination indicator in this catalog.
@@ -88,6 +90,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "PostDelete", "PostDeleteFailure", "PostCounts",
                 "StatusAudio", "StatusMediaRu160", "StatusMediaEn160",
                 "StatusPhotosTwo", "StatusPhotosThree", "StatusPhotosFour", "StatusPhotosFive", "StatusPhotosSeven",
                 "StatusPortraitTop", "StatusPortraitCenter", "StatusPortraitBottom",

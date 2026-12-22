@@ -389,6 +389,11 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         store.accept(StatusListStore.Intent.StatusDeleted(itemToDelete.id))
         // then
         assertThat(store.state.items).doesNotContain(itemToDelete)
+        assertThat(store.state.lastDeletedId == null).isTrue()
+        val selected = store.state.items.first()
+        store.accept(StatusListStore.Intent.StatusDeleted(selected.id, selected.id))
+        store.accept(StatusListStore.Intent.StatusDeleted(selected.id))
+        assertThat(store.state.lastDeletedId).isEqualTo(selected.id)
     }
 
     @Test

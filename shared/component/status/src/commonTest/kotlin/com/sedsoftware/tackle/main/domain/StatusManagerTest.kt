@@ -2,13 +2,16 @@ package com.sedsoftware.tackle.main.domain
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.QuoteApproval
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.Responses
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.main.model.menuGroups
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -44,6 +47,39 @@ class StatusManagerTest {
     }
 
     private val manager: StatusManager = StatusManager(api, tools)
+
+    @Test
+    fun commandGroupsRespectPermissionsOrderAndInverseActions() = runTest {
+        everySuspend { api.supportsQuotes() } returns true
+        val post = Responses.status.copy(
+            language = "en", pinned = true, bookmarked = true, muted = true,
+            quoteApproval = QuoteApproval(currentUser = "manual"),
+        )
+        val own = manager.buildContextActions(post, isOwn = true, translated = false).getOrThrow()
+        assertThat(own.menuGroups(isOwn = true)).isEqualTo(
+            listOf(
+                listOf(StatusContextAction.EDIT, StatusContextAction.UNPIN, StatusContextAction.UNBOOKMARK),
+                listOf(
+                    StatusContextAction.REQUEST_QUOTE, StatusContextAction.QUOTES,
+                    StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY,
+                ),
+                listOf(StatusContextAction.UNMUTE, StatusContextAction.DELETE),
+            )
+        )
+        val reader = manager.buildContextActions(
+            post.copy(quoteApproval = QuoteApproval(currentUser = "automatic")), isOwn = false, translated = true,
+        ).getOrThrow()
+        assertThat(reader.menuGroups(isOwn = false)).isEqualTo(
+            listOf(
+                listOf(StatusContextAction.SHOW_ORIGINAL, StatusContextAction.QUOTE, StatusContextAction.UNBOOKMARK),
+                listOf(StatusContextAction.QUOTES, StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY),
+                listOf(StatusContextAction.UNMUTE, StatusContextAction.REPORT),
+            )
+        )
+        val single = listOf(StatusContextAction.REPORT)
+        assertThat(single.menuGroups(isOwn = false)).isEqualTo(listOf(single))
+        assertThat(emptyList<StatusContextAction>().menuGroups(isOwn = true).isEmpty()).isTrue()
+    }
 
     @Test
     fun `delete should call for api`() = runTest {

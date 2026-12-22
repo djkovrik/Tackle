@@ -17,6 +17,7 @@ interface StatusComponentGateways {
         suspend fun supportsQuotes(): Boolean
         suspend fun translationLanguages(): Map<String, List<String>>
         suspend fun getPoll(id: String): Poll
+        suspend fun readForDeletion(statusId: String): Status
         suspend fun delete(statusId: String, deleteMedia: Boolean)
         suspend fun translate(statusId: String, lang: String, mentions: Map<String, String>): Translation
         suspend fun vote(pollId: String, choices: List<Int>): Poll
@@ -48,6 +49,10 @@ interface StatusComponentGateways {
 
     interface Settings {
         val ownUserId: String
+    }
+
+    interface InstanceSettings : Settings {
+        val domain: String
     }
 
     interface Tools {

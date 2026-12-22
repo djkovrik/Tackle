@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.main.domain.replyTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.arkivanov.decompose.ComponentContext
@@ -46,12 +47,17 @@ class StatusComponentDefault(
     private val extendedInfo: Boolean,
     private val ownId: String,
     private val filterContext: FilterContext = FilterContext.HOME,
+    settings: StatusComponentGateways.Settings? = null,
+    private val isCurrentSource: () -> Boolean = { true },
 ) : StatusComponent, ComponentContext by componentContext {
 
     private var preferences: UserPreferences? = UserPreferences()
     private var descriptions: MutableStateFlow<Boolean>? = null
     private val inactive get() = lifecycle.state < Lifecycle.State.STARTED
-    private val manager = StatusManager(api, tools)
+    private val instance = settings as? StatusComponentGateways.InstanceSettings
+    private val domain = instance?.domain
+    private val currentAccount = { (settings == null || settings.ownUserId == ownId) && instance?.domain == domain }
+    private val manager = StatusManager(api, tools, currentAccount)
     private val store: StatusStore =
         instanceKeeper.getStore {
             StatusStoreProvider(
@@ -78,7 +84,10 @@ class StatusComponentDefault(
             }
         }
 
-        lifecycle.doOnStop { descriptions?.value = false }
+        lifecycle.doOnStop {
+            descriptions?.value = false
+            store.state.deleteConfirmation?.let { onDeleteDecision(it, confirmed = false) }
+        }
         lifecycle.doOnDestroy {
             descriptions?.value = false
             scope.cancel()
@@ -120,11 +129,12 @@ class StatusComponentDefault(
             StatusAction.FAVOURITE -> store.accept(StatusStore.Intent.OnFavouriteClicked)
             StatusAction.REBLOG -> store.accept(StatusStore.Intent.OnReblogClicked)
             StatusAction.SHARE -> store.accept(StatusStore.Intent.OnShareClicked)
-            StatusAction.REPLY -> output(ComponentOutput.SingleStatus.ReplyCalled(manager.replyTarget(status, ownId)))
+            StatusAction.REPLY -> output(ComponentOutput.SingleStatus.ReplyCalled(status.replyTarget(ownId)))
         }
     }
 
     override fun onMenuActionClick(action: StatusContextAction) {
+        if (lifecycle.state == Lifecycle.State.DESTROYED) return
         val available = action in model.value.menuActions
         onMenuRequest(false)
         when (action) {
@@ -147,7 +157,9 @@ class StatusComponentDefault(
                     output(ComponentOutput.SingleStatus.EditRequested(original))
                 }
             }
-            StatusContextAction.DELETE -> store.accept(StatusStore.Intent.OnDeleteClicked)
+            StatusContextAction.DELETE -> if (available && canDelete()) {
+                store.accept(StatusStore.Intent.OnDeleteClicked)
+            }
             StatusContextAction.PIN -> store.accept(StatusStore.Intent.OnPinClicked)
             StatusContextAction.UNPIN -> store.accept(StatusStore.Intent.OnPinClicked)
             StatusContextAction.BOOKMARK -> store.accept(StatusStore.Intent.OnBookmarkClicked)
@@ -155,6 +167,18 @@ class StatusComponentDefault(
             StatusContextAction.MUTE -> store.accept(StatusStore.Intent.OnMuteClicked)
             StatusContextAction.UNMUTE -> store.accept(StatusStore.Intent.OnMuteClicked)
         }
+    }
+
+    private fun canDelete(): Boolean {
+        val row = model.value
+        val original = status.reblog ?: status
+        return row.isOwn && row.postVisible && row.status.id == original.id && original.id.isNotBlank() &&
+            original.account.id == ownId && currentAccount() && isCurrentSource()
+    }
+
+    override fun onDeleteDecision(confirmation: StatusComponent.DeleteConfirmation, confirmed: Boolean) {
+        if (lifecycle.state == Lifecycle.State.DESTROYED || store.state.deleteConfirmation !== confirmation) return
+        store.accept(StatusStore.Intent.DeleteDecision(confirmation, confirmed && canDelete()))
     }
 
     private fun requestReport() {

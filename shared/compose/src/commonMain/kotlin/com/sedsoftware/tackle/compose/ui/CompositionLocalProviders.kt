@@ -4,13 +4,16 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.painter.Painter
+import com.sedsoftware.tackle.compose.designsystem.control.platformMenu
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Suppress("CompositionLocalAllowlist")
 object CompositionLocalProviders {
+    internal val LocalPostMenuPresentation = staticCompositionLocalOf { platformMenu }
     // Inspection substitutes a drawable. Tests observe entry into image composition without starting network I/O.
     internal val LocalImageRequestObserver = compositionLocalOf<((String) -> Unit)?> { null }
     internal val LocalImagePainter = compositionLocalOf<((String) -> Painter?)?> { null }

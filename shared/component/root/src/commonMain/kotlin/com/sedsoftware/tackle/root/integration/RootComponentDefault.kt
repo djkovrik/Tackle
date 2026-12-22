@@ -36,7 +36,7 @@ import com.sedsoftware.tackle.auth.integration.AuthComponentDefault
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.TackleExceptionHandler
-import com.sedsoftware.tackle.main.domain.PollSession
+import com.sedsoftware.tackle.main.domain.StatusSession
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
@@ -129,8 +129,9 @@ fun RootComponentDefault(
     onSessionReady: (TackleSettings) -> Unit = {},
     onSessionEnded: (TackleSettings) -> Unit = {},
 ): RootComponentDefault {
-    val polls = AccountPolls(settings)
-    val ended = polls.onLogout(onSessionEnded)
+    val posts = AccountPosts(settings)
+    componentContext.lifecycle.doOnDestroy { posts.invalidate() }
+    val ended = posts.onLogout(onSessionEnded)
     return RootComponentDefault(
         componentContext = componentContext,
         dispatchers = dispatchers,
@@ -148,7 +149,7 @@ fun RootComponentDefault(
                 authOutput = output,
             )
         },
-        mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers, polls),
+        mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers, posts),
         editorComponent = { childContext, reply, quote, direct, componentOutput ->
             EditorComponentDefault(
                 componentContext = childContext,
@@ -191,7 +192,7 @@ fun RootComponentDefault(
             ThreadComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi, database, polls()),
+                api = StatusComponentApi(authorizedApi, database, posts()),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -205,7 +206,7 @@ fun RootComponentDefault(
             StatusListComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = StatusComponentApi(authorizedApi, database, polls()),
+                api = StatusComponentApi(authorizedApi, database, posts()),
                 settings = StatusComponentSettings(settings),
                 tools = StatusComponentTools(platformTools),
                 dispatchers = dispatchers,
@@ -214,7 +215,7 @@ fun RootComponentDefault(
                 timeline = timeline,
             )
         }
-    )
+    ).also { posts.removed = it::onDeleted }
 }
 
 private fun statusDependencies(
@@ -232,23 +233,30 @@ private fun statusDependencies(
     EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
 }
 
-internal class AccountPolls(private val settings: TackleSettings) : () -> PollSession {
-    private var session = PollSession()
+internal class AccountPosts(private val settings: TackleSettings) : () -> StatusSession {
+    private var session = StatusSession()
     private var matches: () -> Boolean = { false }
 
-    fun onLogout(notify: (TackleSettings) -> Unit): (TackleSettings) -> Unit = {
-        session = PollSession()
+    var removed: (String) -> Unit = {}
+
+    fun invalidate() {
+        session.close()
         matches = { false }
+    }
+
+    fun onLogout(notify: (TackleSettings) -> Unit): (TackleSettings) -> Unit = {
+        invalidate()
         notify(it)
     }
 
-    override fun invoke(): PollSession {
+    override fun invoke(): StatusSession {
         if (!matches()) {
             val host = settings.domainNormalized
             val account = settings.ownId
             val token = settings.token
             matches = { settings.domainNormalized == host && settings.ownId == account && settings.token == token }
-            session = PollSession()
+            session.close()
+            session = StatusSession(matches, host, token) { removed(it) }
         }
         return session
     }
@@ -262,7 +270,7 @@ private fun mainFactory(
     settings: TackleSettings,
     platformTools: TacklePlatformTools,
     dispatchers: TackleDispatchers,
-    polls: () -> PollSession,
+    posts: () -> StatusSession,
 ): (ComponentContext, (ComponentOutput) -> Unit) -> Child.Main = { context, output ->
     Child.Main(
         MainComponentDefault(
@@ -274,7 +282,7 @@ private fun mainFactory(
             settings = settings,
             platformTools = platformTools,
             dispatchers = dispatchers,
-            pollSession = polls(),
+            statusSession = posts(),
             mainOutput = output,
         ),
         PreferencesComponentDefault(
@@ -806,7 +814,7 @@ class RootComponentDefault internal constructor(
         }
     }
 
-    private fun onDeleted(id: String) {
+    internal fun onDeleted(id: String) {
         descriptions.invalidate(id)
         stack.value.items.forEach {
             when (val child = it.instance) {

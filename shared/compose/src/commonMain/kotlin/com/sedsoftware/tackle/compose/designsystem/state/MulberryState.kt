@@ -51,9 +51,12 @@ internal fun MulberryEmpty(
     description: String,
     placement: StatePlacement,
     modifier: Modifier = Modifier,
+    headingModifier: Modifier = Modifier,
     action: MessageAction? = null,
     icon: AtlasIcon? = null,
-) = StateContent(title, description, placement, action, failure = false, icon = icon, modifier = modifier)
+) = StateContent(
+    title, description, placement, action, failure = false, icon = icon, modifier = modifier, headingModifier = headingModifier,
+)
 
 @Composable
 internal fun MulberryFailure(
@@ -76,6 +79,7 @@ private fun StateContent(
     failure: Boolean,
     icon: AtlasIcon?,
     modifier: Modifier = Modifier,
+    headingModifier: Modifier = Modifier,
 ) {
     val screen = placement == StatePlacement.Screen
     val colors = MaterialTheme.colorScheme
@@ -96,7 +100,7 @@ private fun StateContent(
             if (!screen) StateSymbol(failure, icon, Modifier.padding(top = 2.dp).size(20.dp))
             Text(
                 title,
-                modifier = Modifier.semantics { heading() },
+                modifier = headingModifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
                 textAlign = align,
             )

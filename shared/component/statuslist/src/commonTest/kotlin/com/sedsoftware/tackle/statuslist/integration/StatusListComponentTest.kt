@@ -345,8 +345,12 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         val selected = original[1]
         every { settings.ownUserId } returns selected.account.id
 
-        component.items[selected].onMenuActionClick(StatusContextAction.DELETE)
+        component.items[selected].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
 
+        assertThat(activeModel.lastDeletedId).isEqualTo(selected.id)
         verifySuspend(exactly(1)) { api.delete(selected.id, true) }
         assertThat(activeComponents.items.map { it.id }).isEqualTo(original.map { it.id } - selected.id)
     }
