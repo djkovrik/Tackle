@@ -1,0 +1,134 @@
+2026-12-22T07:24:02.037879+00:00 PROBE t=915.0666848750001 navigate Viewer
+2026-12-22T07:24:02.038221+00:00 PROBE t=916.2438678750001 shot original
+2026-12-22T07:24:02.038541+00:00 PROBE t=917.6759123333334 navigate Close
+2026-12-22T07:24:02.038639+00:00 PROBE t=920.3357054583333 navigate Viewer
+2026-12-22T07:24:02.038731+00:00 PROBE t=921.4702814166667 shot originalAgain
+2026-12-22T07:24:02.038810+00:00 PROBE t=922.92609325 navigate Close
+2026-12-22T07:24:02.038885+00:00 PROBE t=925.3493677083334 navigate Native
+2026-12-22T07:24:02.038978+00:00 PROBE t=926.4871572500001 shot firstClip
+2026-12-22T07:24:02.039058+00:00 PROBE t=927.9165405416667 navigate Close
+2026-12-22T07:24:02.039123+00:00 PROBE t=930.3775832916667 navigate Native
+2026-12-22T07:24:02.039190+00:00 PROBE t=931.5082153750001 shot secondClip
+2026-12-22T07:24:02.039278+00:00 PROBE t=932.9563043333334 navigate Close
+2026-12-22T07:24:02.039342+00:00 PROBE t=935.3736965 navigate 30s
+2026-12-22T07:24:02.039416+00:00 PROBE t=937.7922474166667 navigate Native
+2026-12-22T07:24:02.039493+00:00 PROBE t=939.928776875 shot before
+2026-12-22T07:24:02.039555+00:00 PROBE t=941.0508806250001 shot moving
+2026-12-22T07:24:02.039623+00:00 PROBE t=942.5887469166668 shot paused
+2026-12-22T07:24:02.039687+00:00 PROBE t=944.0430294583334 navigate Size 0
+2026-12-22T07:24:02.039754+00:00 PROBE t=945.1699201250001 shot square
+2026-12-22T07:24:02.039834+00:00 PROBE t=947.2983885833333 shot still
+2026-12-22T07:24:02.039900+00:00 PROBE t=948.6920947916667 navigate Size 1
+2026-12-22T07:24:02.039960+00:00 PROBE t=949.8231191666667 shot restored
+2026-12-22T07:24:02.040027+00:00 PROBE t=951.2290274583333 navigate Close
+M01b.1 Viewer s=1 t=31495 requested=clip.mp4
+M01b.1 Viewer s=2 t=36571 requested=clip.mp4
+M01b.1 s=3 t=41781 clip.mp4 surface=1158 x 651
+M01b.1 s=3 t=41809 clip.mp4 UIKit update=0 rate=1.0
+M01b.1 s=3 t=41817 clip.mp4 loading
+M01b.1 s=3 t=42073 clip.mp4 playing at=159 duration=4000
+M01b.1 s=3 t=42325 clip.mp4 playing at=411 duration=4000
+M01b.1 s=3 t=42576 clip.mp4 playing at=662 duration=4000
+M01b.1 s=3 t=42827 clip.mp4 playing at=913 duration=4000
+M01b.1 s=3 t=43080 clip.mp4 playing at=1166 duration=4000
+M01b.1 s=3 t=43330 clip.mp4 playing at=1416 duration=4000
+M01b.1 s=3 t=43583 clip.mp4 playing at=1669 duration=4000
+M01b.1 s=3 t=43835 clip.mp4 playing at=1921 duration=4000
+M01b.1 s=3 t=44087 clip.mp4 playing at=2173 duration=4000
+M01b.1 s=3 t=44334 clip.mp4 close
+M01b.1 s=3 t=44343 clip.mp4 released AVPlayer empty=true
+M01b.1 s=3 t=44350 clip.mp4 detached AVKit
+M01b.1 s=4 t=46789 clip.mp4 surface=1158 x 651
+M01b.1 s=4 t=46792 clip.mp4 UIKit update=0 rate=1.0
+M01b.1 s=4 t=46797 clip.mp4 loading
+M01b.1 s=4 t=47050 clip.mp4 playing at=123 duration=4000
+M01b.1 s=4 t=47302 clip.mp4 playing at=374 duration=4000
+M01b.1 s=4 t=47552 clip.mp4 playing at=625 duration=4000
+M01b.1 s=4 t=47803 clip.mp4 playing at=876 duration=4000
+M01b.1 s=4 t=48053 clip.mp4 playing at=1126 duration=4000
+M01b.1 s=4 t=48305 clip.mp4 playing at=1377 duration=4000
+M01b.1 s=4 t=48556 clip.mp4 playing at=1629 duration=4000
+M01b.1 s=4 t=48808 clip.mp4 playing at=1880 duration=4000
+M01b.1 s=4 t=49059 clip.mp4 playing at=2132 duration=4000
+M01b.1 s=4 t=49311 clip.mp4 playing at=2384 duration=4000
+M01b.1 s=4 t=49366 clip.mp4 close
+M01b.1 s=4 t=49372 clip.mp4 released AVPlayer empty=true
+M01b.1 s=4 t=49377 clip.mp4 detached AVKit
+M01b.1 s=5 t=54206 motion.mp4 surface=1158 x 651
+M01b.1 s=5 t=54209 motion.mp4 UIKit update=0 rate=1.0
+M01b.1 s=5 t=54215 motion.mp4 loading
+M01b.1 s=5 t=54467 motion.mp4 playing at=181 duration=30000
+M01b.1 s=5 t=54719 motion.mp4 playing at=433 duration=30000
+M01b.1 s=5 t=54971 motion.mp4 playing at=685 duration=30000
+M01b.1 s=5 t=55222 motion.mp4 playing at=936 duration=30000
+M01b.1 s=5 t=55474 motion.mp4 playing at=1188 duration=30000
+M01b.1 s=5 t=55727 motion.mp4 playing at=1440 duration=30000
+M01b.1 s=5 t=55978 motion.mp4 playing at=1692 duration=30000
+M01b.1 s=5 t=56230 motion.mp4 playing at=1944 duration=30000
+M01b.1 s=5 t=56482 motion.mp4 playing at=2195 duration=30000
+M01b.1 s=5 t=56733 motion.mp4 playing at=2447 duration=30000
+M01b.1 s=5 t=56985 motion.mp4 playing at=2699 duration=30000
+M01b.1 s=5 t=57238 motion.mp4 playing at=2951 duration=30000
+M01b.1 s=5 t=57488 motion.mp4 playing at=3202 duration=30000
+M01b.1 s=5 t=57740 motion.mp4 playing at=3454 duration=30000
+M01b.1 s=5 t=57847 motion.mp4 #1 Compose center before=3454
+M01b.1 s=5 t=57993 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=58245 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=58497 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=58749 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=59003 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=59446 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=59698 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=59949 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=60201 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=60449 motion.mp4 UIKit update=1 rate=0.0
+M01b.1 s=5 t=60450 motion.mp4 surface=942 x 942
+M01b.1 s=5 t=60455 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=60705 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=60956 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=61207 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=61460 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=61710 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=61963 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=62213 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=62464 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=62716 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=62967 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=63219 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=63470 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=63722 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=63974 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=64226 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=64479 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=64730 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=64982 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=65099 motion.mp4 UIKit update=2 rate=0.0
+M01b.1 s=5 t=65100 motion.mp4 surface=1158 x 651
+M01b.1 s=5 t=65234 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=65486 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=65737 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=65990 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=66241 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=66493 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=66745 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=66997 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=67249 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=67501 motion.mp4 paused at=3562 duration=30000
+M01b.1 s=5 t=67649 motion.mp4 close
+M01b.1 s=5 t=67659 motion.mp4 released AVPlayer empty=true
+M01b.1 s=5 t=67667 motion.mp4 detached AVKit
+tone.mp3 193140 aa2a3807084b432cb658d655b3fbfe0b184a58af0944f56e99029b829dbc9619
+clip.mp4 155273 cabaa7b13d0f031e1b9f6fae8f30e7f25f02dfa4905e5aa871f1d75598d54105
+silent.mp4 118128 f31bde805ffd737b9a73dce8667b4dd3a4edd0d4468c121b5cd63c4a519e79cf
+motion.mp4 965666 8e9a5d30a3e47653bb6980a8eb699dd2618cf915bf76e01e0fffa624afdbacf9
+remux.mp4 118128 f31bde805ffd737b9a73dce8667b4dd3a4edd0d4468c121b5cd63c4a519e79cf
+2026-12-22T07:23:20.914635+00:00 GET /clip.mp4 206 video/mp4 0 1 155273
+2026-12-22T07:23:20.952837+00:00 GET /clip.mp4 206 video/mp4 0 155272 155273
+2026-12-22T07:23:26.529405+00:00 GET /clip.mp4 206 video/mp4 0 1 155273
+2026-12-22T07:23:26.539652+00:00 GET /clip.mp4 206 video/mp4 0 155272 155273
+2026-12-22T07:23:31.678237+00:00 GET /clip.mp4 206 video/mp4 0 1 155273
+2026-12-22T07:23:31.684130+00:00 GET /clip.mp4 206 video/mp4 0 155272 155273
+2026-12-22T07:23:36.709303+00:00 GET /clip.mp4 206 video/mp4 0 1 155273
+2026-12-22T07:23:36.718229+00:00 GET /clip.mp4 206 video/mp4 0 155272 155273
+2026-12-22T07:23:44.128178+00:00 GET /motion.mp4 206 video/mp4 0 1 965666
+2026-12-22T07:23:44.132745+00:00 GET /motion.mp4 206 video/mp4 0 965665 965666

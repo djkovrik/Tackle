@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 8 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. В M01a.1 завершена проверка исходных плееров. Управление аудио M01a.2 реализовано. [Ограничение Desktop](testing-handoff.md#desktop-audio-release) перенесено в RELEASE.2 по согласованию с Сергеем.
+**Реализовано 9 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. В M01a.1 завершена проверка исходных плееров. Управление аудио M01a.2 реализовано. В M01b.1 проверены видеоповерхности и выбран способ обработки ввода. [Ограничение Desktop](testing-handoff.md#desktop-audio-release) перенесено в RELEASE.2 по согласованию с Сергеем.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -25,8 +25,8 @@
 | [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Реализовано, ожидает тестирования | [0c8afcb](https://github.com/djkovrik/Tackle/commit/0c8afcbbb11f480612d1b0f803a46c856d66b983) · [Меню](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMenu.kt) · [Сообщения](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMessage.kt) | [Проверки](#m01-5) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · три новые пары |
 | [M01.6](migration-core.md#m01) | Состояния загрузки и каталог | M01.5 | Реализовано, ожидает тестирования | [584b5cb](https://github.com/djkovrik/Tackle/commit/584b5cb9d38cba7f87c876f007021addbba9cca6) · [Состояния](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/state/) · [Каталог](mulberry-catalog.md) | [Проверки](#m01-6) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
 | [M01a.1](migration-core.md#m01a) | Воспроизведение без штатной панели | M01.6 | Проверка завершена | [14edcfb](https://github.com/djkovrik/Tackle/commit/14edcfb051c6d711c8cbbc437cf1813d6cc7202f) · [Стенд](../../tools/m01a1/) | [Протокол](m01a1-results.md) · [Сверка D09](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.1/AUDIT.md) | [Ограничения и передача](testing-handoff.md) |
-| [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Реализовано, ожидает тестирования | [Общая модель](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioPlayback.kt) · [Управление](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioControls.kt) | [Проверки и ревью](#m01a-2) | [Пары Linux](#m01a-2) · [Приёмка](testing-handoff.md#desktop-audio-release) |
-| [M01b.1](migration-core.md#m01b) | Запуск видео | M01a.2, M01a.1 | Не начата | — | — | — |
+| [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Реализовано, ожидает тестирования | [80ff745](https://github.com/djkovrik/Tackle/commit/80ff745f6dbae007f3b7594695b926dc2be2394f) · [Общая модель](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioPlayback.kt) · [Управление](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioControls.kt) | [Проверки и ревью](#m01a-2) | [Пары Linux](#m01a-2) · [Приёмка](testing-handoff.md#desktop-audio-release) |
+| [M01b.1](migration-core.md#m01b) | Запуск видео | M01a.2, M01a.1 | Проба завершена | [Стенд](../../tools/m01b1) · [Протокол](m01b1-probe.md) | [Ревью и измерения](m01b1-probe.md#протокол) | [Кадры](probes/M01b.1) · [Ограничения Windows](m01b1-probe.md#windows) |
 | [M01b.2](migration-core.md#m01b) | Управление видео | M01b.1 | Не начата | — | — | — |
 | [M02.1](migration-core.md#m02) | Адаптивная навигация | M01b.2 | Не начата | — | — | — |
 | [M02.1a](migration-core.md#m02) | Закрытие окна Desktop | M02.1 | Не начата | — | — | — |
@@ -249,3 +249,18 @@ AudioPlayback хранит единственную активную попыт�
 **Исключение D09.** По согласованию с Сергеем остаточные риски JavaFX при
 медленной передаче и неизвестной длительности проверяются [отдельно в RELEASE.2](testing-handoff.md#desktop-audio-release).
 Это позволяет продолжить M01b.1. Релизная приёмка и M02.11 остаются открытыми.
+
+<a id="m01b-1"></a>
+
+## M01b.1 · Запуск видео
+
+[Протокол и команды](m01b1-probe.md) · [сопоставление Viewer и Native](m01b1-probe.md#что-сравниваем) · [результат](m01b1-probe.md#вывод-для-m01b2). В ревью выявлена подмена заголовка без смены источника. Подтверждена в текущем Viewer на Linux и Android. Добавлены раздельные сеансы, проверка освобождения и закрытия во время отложенного ответа.
+
+| Хост | Текущий Viewer | Отдельная поверхность |
+|---|---|---|
+| Android | [Штатная панель](probes/M01b.1/android-control/stock.png) | [Compose поверх TextureView](probes/M01b.1/android/held.png) |
+| iOS | [Повтор MP4](probes/M01b.1/ios-control/originalAgain.png) | [Пауза после обновления](probes/M01b.1/ios-control/restored.png) |
+| Linux | [Старый кадр](probes/M01b.1/linux/mismatch.png) | [Сцена JavaFX](probes/M01b.1/linux/square.png) |
+| Windows Server | [Исходная проверка](m01a1-results.md) | [Пауза](probes/M01b.1/windows/held.png) · [Сбой возобновления](probes/M01b.1/windows/resume.png) |
+
+Новых эталонов нет. Техническая проверка ввода позволяет перейти к M01b.2. Отдельно проверить двойное касание и системный значок анализа кадров на iOS, воспроизведение AAC, кадр после перемотки и продолжение на Windows. Рабочие экраны и настройки хостов не менялись.

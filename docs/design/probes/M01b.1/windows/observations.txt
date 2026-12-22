@@ -1,0 +1,271 @@
+2026-12-22T06:49:07.502412+00:00 tap motion (90, 96)
+2026-12-22T06:49:08.092550+00:00 tap play (114, 24)
+2026-12-22T06:49:15.124544+00:00 tap pause (328, 376)
+2026-12-22T06:49:17.341337+00:00 tap half (48, 168)
+2026-12-22T06:49:18.532402+00:00 tap left (104, 376)
+2026-12-22T06:49:19.814495+00:00 tap right (551, 376)
+2026-12-22T06:49:21.098177+00:00 tap hide (104, 376)
+2026-12-22T06:49:22.289964+00:00 tap show (104, 376)
+2026-12-22T06:49:23.480450+00:00 tap resume (328, 376)
+2026-12-22T06:49:24.671537+00:00 tap square (153, 96)
+2026-12-22T06:49:25.858637+00:00 tap wide (153, 96)
+2026-12-22T06:49:27.065361+00:00 tap remux (30, 96)
+2026-12-22T06:49:29.283004+00:00 tap missing (30, 96)
+2026-12-22T06:49:32.471201+00:00 tap slow (30, 96)
+2026-12-22T06:49:33.010194+00:00 tap close (184, 24)
+2026-12-22T06:49:34.199301+00:00 tap clip (30, 96)
+2026-12-22T06:49:34.873058+00:00 tap aac (114, 24)
+2026-12-22T06:49:38.058965+00:00 tap loop (30, 96)
+2026-12-22T06:49:44.291747+00:00 tap clipPath (30, 96)
+2026-12-22T06:49:46.486737+00:00 tap silentPath (30, 96)
+2026-12-22T06:49:48.702529+00:00 tap clipQuery (30, 96)
+2026-12-22T06:49:50.893522+00:00 tap silentQuery (30, 96)
+2026-12-22T06:49:53.104725+00:00 tap done (184, 24)
+M01b.1 s=1 t=3561 motion.mp4 surface=656 x 369
+M01b.1 s=1 t=3571 motion.mp4 loading
+M01b.1 s=1 t=5420 motion.mp4 multiClick=500.0
+M01b.1 s=1 t=5572 motion.mp4 loading at=0 duration=null
+M01b.1 s=1 t=5572 motion.mp4 loading at=0 duration=null
+M01b.1 s=1 t=5572 motion.mp4 loading at=0 duration=null
+M01b.1 s=1 t=5710 motion.mp4 playing at=2 duration=30000
+M01b.1 s=1 t=5960 motion.mp4 playing at=254 duration=30000
+M01b.1 s=1 t=6211 motion.mp4 playing at=505 duration=30000
+M01b.1 s=1 t=6461 motion.mp4 playing at=755 duration=30000
+M01b.1 s=1 t=6712 motion.mp4 playing at=1006 duration=30000
+M01b.1 s=1 t=6964 motion.mp4 playing at=1259 duration=30000
+M01b.1 s=1 t=7215 motion.mp4 playing at=1509 duration=30000
+M01b.1 s=1 t=7466 motion.mp4 playing at=1760 duration=30000
+M01b.1 s=1 t=7716 motion.mp4 playing at=2011 duration=30000
+M01b.1 s=1 t=7969 motion.mp4 playing at=2263 duration=30000
+M01b.1 s=1 t=8220 motion.mp4 playing at=2515 duration=30000
+M01b.1 s=1 t=8472 motion.mp4 playing at=2766 duration=30000
+M01b.1 s=1 t=8722 motion.mp4 playing at=3016 duration=30000
+M01b.1 s=1 t=8974 motion.mp4 playing at=3268 duration=30000
+M01b.1 s=1 t=9224 motion.mp4 playing at=3519 duration=30000
+M01b.1 s=1 t=9476 motion.mp4 playing at=3770 duration=30000
+M01b.1 s=1 t=9728 motion.mp4 playing at=4022 duration=30000
+M01b.1 s=1 t=9979 motion.mp4 playing at=4273 duration=30000
+M01b.1 s=1 t=10231 motion.mp4 playing at=4525 duration=30000
+M01b.1 s=1 t=10482 motion.mp4 playing at=4776 duration=30000
+M01b.1 s=1 t=10563 motion.mp4 #1 JavaFX center before=4776
+M01b.1 s=1 t=10733 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=10983 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=11234 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=11485 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=11737 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=11988 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=12240 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=12491 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=12742 motion.mp4 paused at=4859 duration=30000
+M01b.1 s=1 t=12770 motion.mp4 #2 toolbar half before=4859
+M01b.1 s=1 t=12772 motion.mp4 seek request=15000
+M01b.1 s=1 t=12993 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=13244 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=13496 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=13747 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=13999 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=14054 motion.mp4 #3 JavaFX left before=15000
+M01b.1 s=1 t=14054 motion.mp4 seek request=5000
+M01b.1 s=1 t=14251 motion.mp4 paused at=5000 duration=30000
+M01b.1 s=1 t=14502 motion.mp4 paused at=5000 duration=30000
+M01b.1 s=1 t=14754 motion.mp4 paused at=5000 duration=30000
+M01b.1 s=1 t=15005 motion.mp4 paused at=5000 duration=30000
+M01b.1 s=1 t=15256 motion.mp4 paused at=5000 duration=30000
+M01b.1 s=1 t=15336 motion.mp4 #4 JavaFX right before=5000
+M01b.1 s=1 t=15336 motion.mp4 seek request=15000
+M01b.1 s=1 t=15507 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=15759 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=16011 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=16262 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=16513 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=16764 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=17016 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=17079 motion.mp4 #5 JavaFX controls before=15000
+M01b.1 s=1 t=17266 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=17517 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=17769 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18020 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18263 motion.mp4 #6 JavaFX controls before=15000
+M01b.1 s=1 t=18271 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18522 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18773 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18910 motion.mp4 #7 JavaFX center before=15000
+M01b.1 s=1 t=19024 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=19276 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=19527 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=19779 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=20031 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=20115 motion.mp4 surface=369 x 369
+M01b.1 s=1 t=20282 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=20533 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=20785 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=21035 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=21285 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=21316 motion.mp4 surface=656 x 369
+M01b.1 s=1 t=21536 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=21787 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=22039 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=22290 motion.mp4 stopped at=0 duration=30000
+M01b.1 s=1 t=22531 motion.mp4 close
+M01b.1 s=1 t=22531 motion.mp4 FX release queued
+M01b.1 s=2 t=22535 remux.mp4 surface=656 x 369
+M01b.1 s=1 t=22541 motion.mp4 released FX acquired=true scene=null
+M01b.1 s=2 t=22544 remux.mp4 loading
+M01b.1 s=2 t=22551 remux.mp4 multiClick=500.0
+M01b.1 s=2 t=22571 remux.mp4 loading at=0 duration=null
+M01b.1 s=2 t=22816 remux.mp4 playing at=215 duration=4000
+M01b.1 s=2 t=23066 remux.mp4 playing at=466 duration=4000
+M01b.1 s=2 t=23317 remux.mp4 playing at=717 duration=4000
+M01b.1 s=2 t=23568 remux.mp4 playing at=968 duration=4000
+M01b.1 s=2 t=23820 remux.mp4 playing at=1219 duration=4000
+M01b.1 s=2 t=24070 remux.mp4 playing at=1470 duration=4000
+M01b.1 s=2 t=24321 remux.mp4 playing at=1721 duration=4000
+M01b.1 s=2 t=24573 remux.mp4 playing at=1972 duration=4000
+M01b.1 s=2 t=24734 remux.mp4 close
+M01b.1 s=2 t=24734 remux.mp4 FX release queued
+M01b.1 s=3 t=24737 missing.mp4 surface=656 x 369
+M01b.1 s=3 t=24743 missing.mp4 loading
+M01b.1 s=2 t=24746 remux.mp4 released FX acquired=true scene=null
+M01b.1 s=3 t=24751 missing.mp4 multiClick=500.0
+M01b.1 s=3 t=24763 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=25014 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=25265 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=25516 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=25767 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=26018 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=26271 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=26522 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=26774 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=27025 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=27276 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=27527 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=27778 missing.mp4 loading at=0 duration=null
+M01b.1 s=3 t=27932 missing.mp4 close
+M01b.1 s=3 t=27932 missing.mp4 FX release queued
+M01b.1 s=3 t=27932 missing.mp4 released FX acquired=true scene=null
+M01b.1 s=4 t=27935 slow.mp4 surface=656 x 369
+M01b.1 s=4 t=27940 slow.mp4 loading
+M01b.1 s=4 t=27945 slow.mp4 multiClick=500.0
+M01b.1 s=4 t=27957 slow.mp4 loading at=0 duration=null
+M01b.1 s=4 t=28208 slow.mp4 loading at=0 duration=null
+M01b.1 s=4 t=28459 slow.mp4 close
+M01b.1 s=4 t=28459 slow.mp4 FX release queued
+M01b.1 s=4 t=28460 slow.mp4 released FX acquired=true scene=null
+M01b.1 s=5 t=30321 clip.mp4 surface=656 x 369
+M01b.1 s=5 t=30325 clip.mp4 loading
+M01b.1 s=5 t=30331 clip.mp4 multiClick=500.0
+M01b.1 s=5 t=30341 clip.mp4 loading at=0 duration=null
+M01b.1 s=5 t=30350 clip.mp4 error MediaException: MEDIA_UNSUPPORTED : [com.sun.media.jfxmediaimpl.platform.gstreamer.GSTMediaPlayer@256624a4] ERROR_MEDIA_AAC_FORMAT_UNSUPPORTED: ERROR_MEDIA_AAC_FORMAT_UNSUPPORTED
+M01b.1 s=5 t=30357 clip.mp4 close
+M01b.1 s=5 t=30357 clip.mp4 FX release queued
+M01b.1 s=5 t=30369 clip.mp4 released FX acquired=true scene=null
+M01b.1 s=6 t=33523 silent.mp4 surface=656 x 369
+M01b.1 s=6 t=33526 silent.mp4 loading
+M01b.1 s=6 t=33530 silent.mp4 multiClick=500.0
+M01b.1 s=6 t=33539 silent.mp4 loading at=0 duration=null
+M01b.1 s=6 t=33790 silent.mp4 playing at=221 duration=4000
+M01b.1 s=6 t=34041 silent.mp4 playing at=472 duration=4000
+M01b.1 s=6 t=34291 silent.mp4 playing at=722 duration=4000
+M01b.1 s=6 t=34543 silent.mp4 playing at=974 duration=4000
+M01b.1 s=6 t=34794 silent.mp4 playing at=1225 duration=4000
+M01b.1 s=6 t=35046 silent.mp4 playing at=1477 duration=4000
+M01b.1 s=6 t=35297 silent.mp4 playing at=1728 duration=4000
+M01b.1 s=6 t=35548 silent.mp4 playing at=1979 duration=4000
+M01b.1 s=6 t=35798 silent.mp4 playing at=2229 duration=4000
+M01b.1 s=6 t=36049 silent.mp4 playing at=2480 duration=4000
+M01b.1 s=6 t=36299 silent.mp4 playing at=2730 duration=4000
+M01b.1 s=6 t=36551 silent.mp4 playing at=2982 duration=4000
+M01b.1 s=6 t=36801 silent.mp4 playing at=3232 duration=4000
+M01b.1 s=6 t=37052 silent.mp4 playing at=3483 duration=4000
+M01b.1 s=6 t=37303 silent.mp4 playing at=3734 duration=4000
+M01b.1 s=6 t=37554 silent.mp4 playing at=0 duration=4000
+M01b.1 s=6 t=37806 silent.mp4 playing at=251 duration=4000
+M01b.1 s=6 t=38059 silent.mp4 playing at=504 duration=4000
+M01b.1 s=6 t=38310 silent.mp4 playing at=755 duration=4000
+M01b.1 s=6 t=38561 silent.mp4 playing at=1006 duration=4000
+M01b.1 s=6 t=38812 silent.mp4 playing at=1257 duration=4000
+M01b.1 s=6 t=39064 silent.mp4 playing at=1509 duration=4000
+M01b.1 s=6 t=39314 silent.mp4 playing at=1760 duration=4000
+M01b.1 s=6 t=39565 silent.mp4 playing at=2011 duration=4000
+M01b.1 s=6 t=39750 silent.mp4 close
+M01b.1 s=6 t=39750 silent.mp4 FX release queued
+M01b.1 s=7 t=39755 clip surface=656 x 369
+M01b.1 s=6 t=39763 silent.mp4 released FX acquired=true scene=null
+M01b.1 s=7 t=39763 clip loading
+M01b.1 s=7 t=39769 clip multiClick=500.0
+M01b.1 s=7 t=39788 clip loading at=0 duration=null
+M01b.1 s=7 t=39789 clip error MediaException: MEDIA_UNSUPPORTED : [com.sun.media.jfxmediaimpl.platform.gstreamer.GSTMediaPlayer@323379f6] ERROR_MEDIA_AAC_FORMAT_UNSUPPORTED: ERROR_MEDIA_AAC_FORMAT_UNSUPPORTED
+M01b.1 s=7 t=39790 clip close
+M01b.1 s=7 t=39790 clip FX release queued
+M01b.1 s=7 t=39806 clip released FX acquired=true scene=null
+M01b.1 s=8 t=41948 silent surface=656 x 369
+M01b.1 s=8 t=41951 silent loading
+M01b.1 s=8 t=41957 silent multiClick=500.0
+M01b.1 s=8 t=41972 silent loading at=0 duration=null
+M01b.1 s=8 t=42218 silent playing at=209 duration=4000
+M01b.1 s=8 t=42469 silent playing at=460 duration=4000
+M01b.1 s=8 t=42720 silent playing at=710 duration=4000
+M01b.1 s=8 t=42971 silent playing at=962 duration=4000
+M01b.1 s=8 t=43222 silent playing at=1213 duration=4000
+M01b.1 s=8 t=43473 silent playing at=1464 duration=4000
+M01b.1 s=8 t=43724 silent playing at=1715 duration=4000
+M01b.1 s=8 t=43976 silent playing at=1967 duration=4000
+M01b.1 s=8 t=44148 silent close
+M01b.1 s=8 t=44148 silent FX release queued
+M01b.1 s=9 t=44151 clip.mp4?v=1&case=q surface=656 x 369
+M01b.1 s=9 t=44156 clip.mp4?v=1&case=q loading
+M01b.1 s=8 t=44159 silent released FX acquired=true scene=null
+M01b.1 s=9 t=44162 clip.mp4?v=1&case=q multiClick=500.0
+M01b.1 s=9 t=44172 clip.mp4?v=1&case=q loading at=0 duration=null
+M01b.1 s=9 t=44181 clip.mp4?v=1&case=q error MediaException: MEDIA_UNSUPPORTED : [com.sun.media.jfxmediaimpl.platform.gstreamer.GSTMediaPlayer@569d4968] ERROR_MEDIA_AAC_FORMAT_UNSUPPORTED: ERROR_MEDIA_AAC_FORMAT_UNSUPPORTED
+M01b.1 s=9 t=44195 clip.mp4?v=1&case=q close
+M01b.1 s=9 t=44195 clip.mp4?v=1&case=q FX release queued
+M01b.1 s=9 t=44204 clip.mp4?v=1&case=q released FX acquired=true scene=null
+M01b.1 s=10 t=46352 silent.mp4?v=1&case=q surface=656 x 369
+M01b.1 s=10 t=46355 silent.mp4?v=1&case=q loading
+M01b.1 s=10 t=46362 silent.mp4?v=1&case=q multiClick=500.0
+M01b.1 s=10 t=46370 silent.mp4?v=1&case=q loading at=0 duration=null
+M01b.1 s=10 t=46621 silent.mp4?v=1&case=q playing at=223 duration=4000
+M01b.1 s=10 t=46872 silent.mp4?v=1&case=q playing at=474 duration=4000
+M01b.1 s=10 t=47123 silent.mp4?v=1&case=q playing at=725 duration=4000
+M01b.1 s=10 t=47374 silent.mp4?v=1&case=q playing at=976 duration=4000
+M01b.1 s=10 t=47624 silent.mp4?v=1&case=q playing at=1226 duration=4000
+M01b.1 s=10 t=47875 silent.mp4?v=1&case=q playing at=1477 duration=4000
+M01b.1 s=10 t=48126 silent.mp4?v=1&case=q playing at=1728 duration=4000
+M01b.1 s=10 t=48378 silent.mp4?v=1&case=q playing at=1979 duration=4000
+M01b.1 s=10 t=48568 silent.mp4?v=1&case=q close
+M01b.1 s=10 t=48568 silent.mp4?v=1&case=q FX release queued
+M01b.1 s=10 t=48581 silent.mp4?v=1&case=q released FX acquired=true scene=null
+tone.mp3 193140 7c1fa48cd64a30a6feb7a9927cf2827cce915543eabce22f4057f9089123cc81
+clip.mp4 155961 c3c6b91bce8fe63ad82327954c2f294c1e54b1940d8208890ac97747b6e3ab74
+silent.mp4 118816 b0d51df3d5e72e903a84319d5c4d2d80c20d39cc3af9a19b23b526bf552a352d
+motion.mp4 967133 71da30472f1a73187f01ca1f9efbe07dda491d7df0876f29f9cc0fa3f168c0e2
+remux.mp4 118816 b0d51df3d5e72e903a84319d5c4d2d80c20d39cc3af9a19b23b526bf552a352d
+2026-12-22T06:49:09.861277+00:00 HEAD /motion.mp4 200 video/mp4 0 967132 967133
+2026-12-22T06:49:09.911280+00:00 GET /motion.mp4 200 video/mp4 0 967132 967133
+2026-12-22T06:49:27.256091+00:00 HEAD /remux.mp4 200 video/mp4 0 118815 118816
+2026-12-22T06:49:27.260103+00:00 GET /remux.mp4 200 video/mp4 0 118815 118816
+2026-12-22T06:49:29.452503+00:00 HEAD /missing.mp4 404
+2026-12-22T06:49:29.455501+00:00 GET /missing.mp4 404
+2026-12-22T06:49:30.457847+00:00 HEAD /missing.mp4 404
+2026-12-22T06:49:30.458866+00:00 GET /missing.mp4 404
+2026-12-22T06:49:31.461200+00:00 HEAD /missing.mp4 404
+2026-12-22T06:49:31.462205+00:00 GET /missing.mp4 404
+2026-12-22T06:49:32.464168+00:00 HEAD /missing.mp4 404
+2026-12-22T06:49:32.466208+00:00 GET /missing.mp4 404
+2026-12-22T06:49:32.648863+00:00 HEAD /slow.mp4 wait 6s
+2026-12-22T06:49:33.469499+00:00 HEAD /missing.mp4 404
+2026-12-22T06:49:33.470486+00:00 GET /missing.mp4 404
+2026-12-22T06:49:35.031709+00:00 HEAD /clip.mp4 200 video/mp4 0 155960 155961
+2026-12-22T06:49:35.033711+00:00 GET /clip.mp4 200 video/mp4 0 155960 155961
+2026-12-22T06:49:38.230614+00:00 HEAD /silent.mp4 200 video/mp4 0 118815 118816
+2026-12-22T06:49:38.232619+00:00 GET /silent.mp4 200 video/mp4 0 118815 118816
+2026-12-22T06:49:38.649895+00:00 HEAD /slow.mp4 200 video/mp4 0 967132 967133
+2026-12-22T06:49:44.471233+00:00 HEAD /clip 200 video/mp4 0 155960 155961
+2026-12-22T06:49:44.474213+00:00 GET /clip 200 video/mp4 0 155960 155961
+2026-12-22T06:49:46.661381+00:00 HEAD /silent 200 video/mp4 0 118815 118816
+2026-12-22T06:49:46.665386+00:00 GET /silent 200 video/mp4 0 118815 118816
+2026-12-22T06:49:48.864464+00:00 HEAD /clip.mp4?v=1&case=q 200 video/mp4 0 155960 155961
+2026-12-22T06:49:48.867454+00:00 GET /clip.mp4?v=1&case=q 200 video/mp4 0 155960 155961
+2026-12-22T06:49:51.063617+00:00 HEAD /silent.mp4?v=1&case=q 200 video/mp4 0 118815 118816
+2026-12-22T06:49:51.064606+00:00 GET /silent.mp4?v=1&case=q 200 video/mp4 0 118815 118816

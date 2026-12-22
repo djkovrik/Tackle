@@ -1,0 +1,267 @@
+2026-12-22T06:47:44.279169+00:00 pid=2313
+2026-12-22T06:47:46.785814+00:00 tap motion (237, 412)
+2026-12-22T06:47:47.341195+00:00 tap play (301, 223)
+2026-12-22T06:47:55.519804+00:00 tap pause (540, 968)
+2026-12-22T06:47:58.206161+00:00 tap half (128, 601)
+2026-12-22T06:47:59.577056+00:00 tap left (172, 968)
+2026-12-22T06:48:00.942718+00:00 tap right (907, 968)
+2026-12-22T06:48:02.313452+00:00 tap hide (172, 968)
+2026-12-22T06:48:03.693576+00:00 tap show (172, 968)
+2026-12-22T06:48:05.093430+00:00 tap resume (540, 968)
+2026-12-22T06:48:06.635915+00:00 tap square (403, 412)
+2026-12-22T06:48:08.434544+00:00 tap wide (403, 412)
+2026-12-22T06:48:10.250690+00:00 tap remux (80, 412)
+2026-12-22T06:48:12.911480+00:00 tap missing (80, 412)
+2026-12-22T06:48:16.404293+00:00 tap slow (80, 412)
+2026-12-22T06:48:16.908404+00:00 tap close (486, 223)
+2026-12-22T06:48:18.666063+00:00 tap clip (80, 412)
+2026-12-22T06:48:19.317320+00:00 tap aac (301, 223)
+2026-12-22T06:48:23.168816+00:00 tap loop (80, 412)
+2026-12-22T06:48:30.532902+00:00 tap clipPath (80, 412)
+2026-12-22T06:48:33.240741+00:00 tap silentPath (80, 412)
+2026-12-22T06:48:35.974648+00:00 tap clipQuery (80, 412)
+2026-12-22T06:48:38.616976+00:00 tap silentQuery (80, 412)
+2026-12-22T06:48:41.399610+00:00 tap done (486, 223)
+M01b.1 s=1 t=4236 motion.mp4 surface=1080 x 608
+M01b.1 s=1 t=4253 motion.mp4 loading
+M01b.1 s=1 t=4523 motion.mp4 playing at=0 duration=30000
+M01b.1 s=1 t=4983 motion.mp4 playing at=340 duration=30000
+M01b.1 s=1 t=5336 motion.mp4 playing at=693 duration=30000
+M01b.1 s=1 t=5617 motion.mp4 playing at=973 duration=30000
+M01b.1 s=1 t=5872 motion.mp4 playing at=1226 duration=30000
+M01b.1 s=1 t=6124 motion.mp4 playing at=1480 duration=30000
+M01b.1 s=1 t=6375 motion.mp4 playing at=1731 duration=30000
+M01b.1 s=1 t=6626 motion.mp4 playing at=1982 duration=30000
+M01b.1 s=1 t=6877 motion.mp4 playing at=2233 duration=30000
+M01b.1 s=1 t=7128 motion.mp4 playing at=2484 duration=30000
+M01b.1 s=1 t=7379 motion.mp4 playing at=2735 duration=30000
+M01b.1 s=1 t=7634 motion.mp4 playing at=2990 duration=30000
+M01b.1 s=1 t=7888 motion.mp4 playing at=3244 duration=30000
+M01b.1 s=1 t=8141 motion.mp4 playing at=3498 duration=30000
+M01b.1 s=1 t=8392 motion.mp4 playing at=3749 duration=30000
+M01b.1 s=1 t=8648 motion.mp4 playing at=4003 duration=30000
+M01b.1 s=1 t=8899 motion.mp4 playing at=4255 duration=30000
+M01b.1 s=1 t=9149 motion.mp4 playing at=4506 duration=30000
+M01b.1 s=1 t=9401 motion.mp4 playing at=4757 duration=30000
+M01b.1 s=1 t=9652 motion.mp4 playing at=5008 duration=30000
+M01b.1 s=1 t=9904 motion.mp4 playing at=5261 duration=30000
+M01b.1 s=1 t=10155 motion.mp4 playing at=5512 duration=30000
+M01b.1 s=1 t=10410 motion.mp4 playing at=5767 duration=30000
+M01b.1 s=1 t=10661 motion.mp4 playing at=6018 duration=30000
+M01b.1 s=1 t=10912 motion.mp4 playing at=6268 duration=30000
+M01b.1 s=1 t=11163 motion.mp4 playing at=6520 duration=30000
+M01b.1 s=1 t=11419 motion.mp4 playing at=6771 duration=30000
+M01b.1 s=1 t=11682 motion.mp4 playing at=7033 duration=30000
+M01b.1 s=1 t=11934 motion.mp4 playing at=7289 duration=30000
+M01b.1 s=1 t=12033 motion.mp4 #1 Compose center before=7289
+M01b.1 s=1 t=12206 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=12462 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=12729 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=12981 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=13233 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=13484 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=13735 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=13985 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=14236 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=14488 motion.mp4 paused at=7394 duration=30000
+M01b.1 s=1 t=14651 motion.mp4 #2 toolbar half before=7394
+M01b.1 s=1 t=14651 motion.mp4 seek request=15000
+M01b.1 s=1 t=14800 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=15075 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=15331 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=15615 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=15867 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=16119 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=16320 motion.mp4 #3 Compose controls before=15000
+M01b.1 s=1 t=16370 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=16621 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=16872 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=17124 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=17375 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=17625 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=17688 motion.mp4 #4 Compose controls before=15000
+M01b.1 s=1 t=17876 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18127 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18378 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18629 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=18880 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=19060 motion.mp4 #5 Compose controls before=15000
+M01b.1 s=1 t=19131 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=19382 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=19633 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=19885 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=20136 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=20387 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=20474 motion.mp4 #6 Compose controls before=15000
+M01b.1 s=1 t=20638 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=20889 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=21139 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=21391 motion.mp4 paused at=15000 duration=30000
+M01b.1 s=1 t=21547 motion.mp4 #7 Compose center before=15000
+M01b.1 s=1 t=21646 motion.mp4 playing at=15138 duration=30000
+M01b.1 s=1 t=21907 motion.mp4 playing at=15400 duration=30000
+M01b.1 s=1 t=22173 motion.mp4 playing at=15666 duration=30000
+M01b.1 s=1 t=22427 motion.mp4 playing at=15920 duration=30000
+M01b.1 s=1 t=22679 motion.mp4 playing at=16172 duration=30000
+M01b.1 s=1 t=22929 motion.mp4 playing at=16422 duration=30000
+M01b.1 s=1 t=23186 motion.mp4 playing at=16679 duration=30000
+M01b.1 s=1 t=23217 motion.mp4 surface=890 x 890
+M01b.1 s=1 t=23445 motion.mp4 playing at=16938 duration=30000
+M01b.1 s=1 t=23696 motion.mp4 playing at=17189 duration=30000
+M01b.1 s=1 t=23946 motion.mp4 playing at=17439 duration=30000
+M01b.1 s=1 t=24202 motion.mp4 playing at=17695 duration=30000
+M01b.1 s=1 t=24455 motion.mp4 playing at=17948 duration=30000
+M01b.1 s=1 t=24711 motion.mp4 playing at=18204 duration=30000
+M01b.1 s=1 t=24962 motion.mp4 playing at=18455 duration=30000
+M01b.1 s=1 t=25100 motion.mp4 surface=1080 x 608
+M01b.1 s=1 t=25249 motion.mp4 playing at=18742 duration=30000
+M01b.1 s=1 t=25509 motion.mp4 playing at=19000 duration=30000
+M01b.1 s=1 t=25761 motion.mp4 playing at=19254 duration=30000
+M01b.1 s=1 t=26012 motion.mp4 playing at=19505 duration=30000
+M01b.1 s=1 t=26265 motion.mp4 playing at=19758 duration=30000
+M01b.1 s=1 t=26517 motion.mp4 playing at=20010 duration=30000
+M01b.1 s=1 t=26770 motion.mp4 playing at=20263 duration=30000
+M01b.1 s=1 t=26808 motion.mp4 close
+M01b.1 s=1 t=26811 motion.mp4 released Android detached
+M01b.1 s=2 t=26814 remux.mp4 surface=1080 x 608
+M01b.1 s=2 t=26822 remux.mp4 loading
+M01b.1 s=2 t=27102 remux.mp4 playing at=76 duration=4000
+M01b.1 s=2 t=27378 remux.mp4 playing at=352 duration=4000
+M01b.1 s=2 t=27629 remux.mp4 playing at=603 duration=4000
+M01b.1 s=2 t=27880 remux.mp4 playing at=854 duration=4000
+M01b.1 s=2 t=28131 remux.mp4 playing at=1105 duration=4000
+M01b.1 s=2 t=28383 remux.mp4 playing at=1357 duration=4000
+M01b.1 s=2 t=28634 remux.mp4 playing at=1608 duration=4000
+M01b.1 s=2 t=28886 remux.mp4 playing at=1860 duration=4000
+M01b.1 s=2 t=29138 remux.mp4 playing at=2112 duration=4000
+M01b.1 s=2 t=29403 remux.mp4 playing at=2377 duration=4000
+M01b.1 s=2 t=29521 remux.mp4 close
+M01b.1 s=2 t=29523 remux.mp4 released Android detached
+M01b.1 s=3 t=29526 missing.mp4 surface=1080 x 608
+M01b.1 s=3 t=29537 missing.mp4 loading
+M01b.1 s=3 t=32867 missing.mp4 close
+M01b.1 s=3 t=32869 missing.mp4 released Android detached
+M01b.1 s=4 t=32872 slow.mp4 surface=1080 x 608
+M01b.1 s=4 t=32879 slow.mp4 loading
+M01b.1 s=4 t=33780 slow.mp4 close
+M01b.1 s=4 t=33787 slow.mp4 released Android detached
+M01b.1 s=5 t=36035 clip.mp4 surface=1080 x 608
+M01b.1 s=5 t=36056 clip.mp4 loading
+M01b.1 s=5 t=36329 clip.mp4 playing at=0 duration=4023
+M01b.1 s=5 t=36601 clip.mp4 playing at=30 duration=4023
+M01b.1 s=5 t=36938 clip.mp4 playing at=318 duration=4023
+M01b.1 s=5 t=37195 clip.mp4 playing at=494 duration=4023
+M01b.1 s=5 t=37448 clip.mp4 playing at=747 duration=4023
+M01b.1 s=5 t=37705 clip.mp4 playing at=1003 duration=4023
+M01b.1 s=5 t=37956 clip.mp4 playing at=1255 duration=4023
+M01b.1 s=5 t=38207 clip.mp4 playing at=1505 duration=4023
+M01b.1 s=5 t=38460 clip.mp4 playing at=1758 duration=4023
+M01b.1 s=5 t=38712 clip.mp4 playing at=2011 duration=4023
+M01b.1 s=5 t=38962 clip.mp4 playing at=2261 duration=4023
+M01b.1 s=5 t=39241 clip.mp4 playing at=2539 duration=4023
+M01b.1 s=5 t=39492 clip.mp4 playing at=2791 duration=4023
+M01b.1 s=5 t=39744 clip.mp4 playing at=3043 duration=4023
+M01b.1 s=5 t=39911 clip.mp4 close
+M01b.1 s=5 t=39936 clip.mp4 released Android detached
+M01b.1 s=6 t=39940 silent.mp4 surface=1080 x 608
+M01b.1 s=6 t=39949 silent.mp4 loading
+M01b.1 s=6 t=40272 silent.mp4 playing at=91 duration=4000
+M01b.1 s=6 t=40604 silent.mp4 playing at=423 duration=4000
+M01b.1 s=6 t=40956 silent.mp4 playing at=775 duration=4000
+M01b.1 s=6 t=41207 silent.mp4 playing at=1026 duration=4000
+M01b.1 s=6 t=41458 silent.mp4 playing at=1277 duration=4000
+M01b.1 s=6 t=41709 silent.mp4 playing at=1528 duration=4000
+M01b.1 s=6 t=41961 silent.mp4 playing at=1780 duration=4000
+M01b.1 s=6 t=42214 silent.mp4 playing at=2031 duration=4000
+M01b.1 s=6 t=42467 silent.mp4 playing at=2286 duration=4000
+M01b.1 s=6 t=42719 silent.mp4 playing at=2538 duration=4000
+M01b.1 s=6 t=42973 silent.mp4 playing at=2792 duration=4000
+M01b.1 s=6 t=43227 silent.mp4 playing at=3046 duration=4000
+M01b.1 s=6 t=43478 silent.mp4 playing at=3297 duration=4000
+M01b.1 s=6 t=43729 silent.mp4 playing at=3548 duration=4000
+M01b.1 s=6 t=43980 silent.mp4 playing at=3799 duration=4000
+M01b.1 s=6 t=44246 silent.mp4 playing at=109 duration=4000
+M01b.1 s=6 t=44498 silent.mp4 playing at=360 duration=4000
+M01b.1 s=6 t=44750 silent.mp4 playing at=613 duration=4000
+M01b.1 s=6 t=45003 silent.mp4 playing at=865 duration=4000
+M01b.1 s=6 t=45254 silent.mp4 playing at=1117 duration=4000
+M01b.1 s=6 t=45506 silent.mp4 playing at=1369 duration=4000
+M01b.1 s=6 t=45758 silent.mp4 playing at=1620 duration=4000
+M01b.1 s=6 t=46009 silent.mp4 playing at=1871 duration=4000
+M01b.1 s=6 t=46259 silent.mp4 playing at=2122 duration=4000
+M01b.1 s=6 t=46515 silent.mp4 playing at=2378 duration=4000
+M01b.1 s=6 t=46769 silent.mp4 playing at=2632 duration=4000
+M01b.1 s=6 t=47022 silent.mp4 playing at=2885 duration=4000
+M01b.1 s=6 t=47141 silent.mp4 close
+M01b.1 s=6 t=47142 silent.mp4 released Android detached
+M01b.1 s=7 t=47145 clip surface=1080 x 608
+M01b.1 s=7 t=47151 clip loading
+M01b.1 s=7 t=47483 clip playing at=68 duration=4023
+M01b.1 s=7 t=47836 clip playing at=420 duration=4023
+M01b.1 s=7 t=48187 clip playing at=669 duration=4023
+M01b.1 s=7 t=48440 clip playing at=777 duration=4023
+M01b.1 s=7 t=48690 clip playing at=1017 duration=4023
+M01b.1 s=7 t=48941 clip playing at=1268 duration=4023
+M01b.1 s=7 t=49193 clip playing at=1520 duration=4023
+M01b.1 s=7 t=49446 clip playing at=1772 duration=4023
+M01b.1 s=7 t=49701 clip playing at=2028 duration=4023
+M01b.1 s=7 t=49874 clip close
+M01b.1 s=7 t=49902 clip released Android detached
+M01b.1 s=8 t=49907 silent surface=1080 x 608
+M01b.1 s=8 t=49917 silent loading
+M01b.1 s=8 t=50248 silent playing at=101 duration=4000
+M01b.1 s=8 t=50674 silent playing at=534 duration=4000
+M01b.1 s=8 t=51029 silent playing at=889 duration=4000
+M01b.1 s=8 t=51280 silent playing at=1141 duration=4000
+M01b.1 s=8 t=51534 silent playing at=1394 duration=4000
+M01b.1 s=8 t=51785 silent playing at=1645 duration=4000
+M01b.1 s=8 t=52040 silent playing at=1900 duration=4000
+M01b.1 s=8 t=52291 silent playing at=2151 duration=4000
+M01b.1 s=8 t=52543 silent playing at=2403 duration=4000
+M01b.1 s=8 t=52574 silent close
+M01b.1 s=8 t=52576 silent released Android detached
+M01b.1 s=9 t=52579 clip.mp4?v=1&case=q surface=1080 x 608
+M01b.1 s=9 t=52593 clip.mp4?v=1&case=q loading
+M01b.1 s=9 t=52850 clip.mp4?v=1&case=q playing at=0 duration=4023
+M01b.1 s=9 t=53136 clip.mp4?v=1&case=q playing at=68 duration=4023
+M01b.1 s=9 t=53388 clip.mp4?v=1&case=q playing at=320 duration=4023
+M01b.1 s=9 t=53668 clip.mp4?v=1&case=q playing at=483 duration=4023
+M01b.1 s=9 t=53918 clip.mp4?v=1&case=q playing at=685 duration=4023
+M01b.1 s=9 t=54170 clip.mp4?v=1&case=q playing at=937 duration=4023
+M01b.1 s=9 t=54425 clip.mp4?v=1&case=q playing at=1191 duration=4023
+M01b.1 s=9 t=54680 clip.mp4?v=1&case=q playing at=1446 duration=4023
+M01b.1 s=9 t=54949 clip.mp4?v=1&case=q playing at=1715 duration=4023
+M01b.1 s=9 t=55201 clip.mp4?v=1&case=q playing at=1968 duration=4023
+M01b.1 s=9 t=55274 clip.mp4?v=1&case=q close
+M01b.1 s=9 t=55289 clip.mp4?v=1&case=q released Android detached
+M01b.1 s=10 t=55292 silent.mp4?v=1&case=q surface=1080 x 608
+M01b.1 s=10 t=55300 silent.mp4?v=1&case=q loading
+M01b.1 s=10 t=55554 silent.mp4?v=1&case=q playing at=2 duration=4000
+M01b.1 s=10 t=55884 silent.mp4?v=1&case=q playing at=332 duration=4000
+M01b.1 s=10 t=56164 silent.mp4?v=1&case=q playing at=612 duration=4000
+M01b.1 s=10 t=56491 silent.mp4?v=1&case=q playing at=939 duration=4000
+M01b.1 s=10 t=56742 silent.mp4?v=1&case=q playing at=1190 duration=4000
+M01b.1 s=10 t=56992 silent.mp4?v=1&case=q playing at=1440 duration=4000
+M01b.1 s=10 t=57243 silent.mp4?v=1&case=q playing at=1691 duration=4000
+M01b.1 s=10 t=57494 silent.mp4?v=1&case=q playing at=1942 duration=4000
+M01b.1 s=10 t=57746 silent.mp4?v=1&case=q playing at=2194 duration=4000
+M01b.1 s=10 t=57992 silent.mp4?v=1&case=q close
+M01b.1 s=10 t=57994 silent.mp4?v=1&case=q released Android detached
+tone.mp3 193140 9e8a1dc077a49b586cd44dde1f6bc0df5d265986fccc504b7a51634fd6e1d243
+clip.mp4 155925 5bc7fa3e67528295dab0f95fe61858b11065e90e73fb608aac5f97033d35fe2e
+silent.mp4 118816 50a007c133d5435fd383ca457c0808eb5c0a20fc13cb1fddc149e113a8312198
+motion.mp4 967133 b1a73f1f625d70128eb5b57aa2e4999a6a31b1177d48907eab51896dc89d3c5c
+remux.mp4 118816 50a007c133d5435fd383ca457c0808eb5c0a20fc13cb1fddc149e113a8312198
+2026-12-22T06:47:47.999417+00:00 GET /motion.mp4 200 video/mp4 0 967132 967133
+2026-12-22T06:48:10.557265+00:00 GET /remux.mp4 200 video/mp4 0 118815 118816
+2026-12-22T06:48:13.246593+00:00 GET /missing.mp4 404
+2026-12-22T06:48:13.267173+00:00 GET /missing.mp4 404
+2026-12-22T06:48:16.287736+00:00 GET /missing.mp4 404
+2026-12-22T06:48:16.593368+00:00 GET /slow.mp4 wait 6s
+2026-12-22T06:48:19.797555+00:00 GET /clip.mp4 200 video/mp4 0 155924 155925
+2026-12-22T06:48:22.593555+00:00 GET /slow.mp4 200 video/mp4 0 967132 967133
+2026-12-22T06:48:23.664118+00:00 GET /silent.mp4 200 video/mp4 0 118815 118816
+2026-12-22T06:48:30.862433+00:00 GET /clip 200 video/mp4 0 155924 155925
+2026-12-22T06:48:33.645264+00:00 GET /silent 200 video/mp4 0 118815 118816
+2026-12-22T06:48:36.310128+00:00 GET /clip.mp4?v=1&case=q 200 video/mp4 0 155924 155925
+2026-12-22T06:48:39.028140+00:00 GET /silent.mp4?v=1&case=q 200 video/mp4 0 118815 118816
