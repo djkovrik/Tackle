@@ -10,6 +10,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Suppress("CompositionLocalAllowlist")
 object CompositionLocalProviders {
+    internal val LocalVideoBack = compositionLocalOf<() -> Unit> { {} }
     internal val LocalReadingPreferences = compositionLocalOf { UserPreferences() }
     val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
     val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }

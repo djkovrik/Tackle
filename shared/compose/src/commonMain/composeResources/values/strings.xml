@@ -370,6 +370,13 @@
     <string name="search_more_accounts">More accounts</string>
     <string name="search_more_posts">More posts</string>
     <string name="search_more_hashtags">More hashtags</string>
+    <string name="media_mute">Mute</string>
+    <string name="media_unmute">Unmute</string>
+    <string name="media_show_controls">Show controls</string>
+    <string name="media_hide_controls">Hide controls</string>
+    <string name="media_loading">Loading video</string>
+    <string name="media_backward">Back 10 seconds</string>
+    <string name="media_forward">Forward 10 seconds</string>
     <string name="media_play">Play</string>
     <string name="media_stop">Stop</string>
     <string name="media_seek">Seek</string>

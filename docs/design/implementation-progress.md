@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 9 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. В M01a.1 завершена проверка исходных плееров. Управление аудио M01a.2 реализовано. В M01b.1 проверены видеоповерхности и выбран способ обработки ввода. [Ограничение Desktop](testing-handoff.md#desktop-audio-release) перенесено в RELEASE.2 по согласованию с Сергеем.
+**Реализовано 10 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. В M01a.1 завершена проверка исходных плееров. Управление аудио M01a.2 реализовано. После пробы M01b.1 реализовано управление видео M01b.2. Приёмка на устройствах открыта. [Ограничение Desktop](testing-handoff.md#desktop-audio-release) перенесено в RELEASE.2 по согласованию с Сергеем.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -26,8 +26,8 @@
 | [M01.6](migration-core.md#m01) | Состояния загрузки и каталог | M01.5 | Реализовано, ожидает тестирования | [584b5cb](https://github.com/djkovrik/Tackle/commit/584b5cb9d38cba7f87c876f007021addbba9cca6) · [Состояния](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/state/) · [Каталог](mulberry-catalog.md) | [Проверки](#m01-6) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
 | [M01a.1](migration-core.md#m01a) | Воспроизведение без штатной панели | M01.6 | Проверка завершена | [14edcfb](https://github.com/djkovrik/Tackle/commit/14edcfb051c6d711c8cbbc437cf1813d6cc7202f) · [Стенд](../../tools/m01a1/) | [Протокол](m01a1-results.md) · [Сверка D09](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.1/AUDIT.md) | [Ограничения и передача](testing-handoff.md) |
 | [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Реализовано, ожидает тестирования | [80ff745](https://github.com/djkovrik/Tackle/commit/80ff745f6dbae007f3b7594695b926dc2be2394f) · [Общая модель](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioPlayback.kt) · [Управление](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioControls.kt) | [Проверки и ревью](#m01a-2) | [Пары Linux](#m01a-2) · [Приёмка](testing-handoff.md#desktop-audio-release) |
-| [M01b.1](migration-core.md#m01b) | Запуск видео | M01a.2, M01a.1 | Проба завершена | [Стенд](../../tools/m01b1) · [Протокол](m01b1-probe.md) | [Ревью и измерения](m01b1-probe.md#протокол) | [Кадры](probes/M01b.1) · [Ограничения Windows](m01b1-probe.md#windows) |
-| [M01b.2](migration-core.md#m01b) | Управление видео | M01b.1 | Не начата | — | — | — |
+| [M01b.1](migration-core.md#m01b) | Запуск видео | M01a.2, M01a.1 | Проба завершена | [e7fd126](https://github.com/djkovrik/Tackle/commit/e7fd1262db459f8adff7d52f1b227e23718b1caa) · [Стенд](../../tools/m01b1) · [Протокол](m01b1-probe.md) | [Ревью и измерения](m01b1-probe.md#протокол) | [Кадры](probes/M01b.1) · [Ограничения Windows](m01b1-probe.md#windows) |
+| [M01b.2](migration-core.md#m01b) | Управление видео | M01b.1 | Реализовано, ожидает тестирования | [Модель](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/VideoPlayback.kt) · [Панель](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/VideoControls.kt) | [Ревью и проверки](#m01b-2) · [Linux](probes/M01b.2/README.md) | [Пары](#m01b-2) · [Приёмка](testing-handoff.md#m01b-2) |
 | [M02.1](migration-core.md#m02) | Адаптивная навигация | M01b.2 | Не начата | — | — | — |
 | [M02.1a](migration-core.md#m02) | Закрытие окна Desktop | M02.1 | Не начата | — | — | — |
 | [M02.2](migration-core.md#m02) | Главная | M02.1a | Не начата | — | — | — |
@@ -264,3 +264,19 @@ AudioPlayback хранит единственную активную попыт�
 | Windows Server | [Исходная проверка](m01a1-results.md) | [Пауза](probes/M01b.1/windows/held.png) · [Сбой возобновления](probes/M01b.1/windows/resume.png) |
 
 Новых эталонов нет. Техническая проверка ввода позволяет перейти к M01b.2. Отдельно проверить двойное касание и системный значок анализа кадров на iOS, воспроизведение AAC, кадр после перемотки и продолжение на Windows. Рабочие экраны и настройки хостов не менялись.
+
+<a id="m01b-2"></a>
+
+## M01b.2 · Управление видео
+
+- Вход через VideoViewerContent. На Android убрана зависимость от mediaplayer-kmp. Используются MediaPlayer с TextureView и AVPlayer с AVKit на iOS. События на мобильных обрабатывает Compose. На Desktop управление находится в сцене JavaFX. Новый сеанс начинается с выключенным звуком. У GIFV учитывается конечная длительность цикла. Открытие ленты и ALT само по себе не создаёт плеер.
+- По ревью устранили расчёт повторных перемоток от устаревшего отсчёта, сбросили незавершённую пару касаний при другой команде и добавили проверку конца по позиции и команде. Пока часы не движутся или ползунок удерживается, таймер не скрывает панель. [На Linux](probes/M01b.2/README.md) исправили перекрытие кнопки звука ползунком и повторили воспроизведение с измерением тона.
+- На Linux прошли `:composeApp:desktopJar`, `:composeApp:assembleDebug`, `:composeApp:run`, `detekt`, `:shared:compose:desktopTest` в Xvfb (127 тестов, включая 11 модели, 10 панели и один тест ленты) и `:shared:compose:testDebugUnitTest --tests '*Video*Test' --tests '*AudioPlaybackTest' --tests '*Mulberry*Test'` (28 тестов). Проверены четыре прежних снимка StatusVideoWithoutPreview и AttachmentDetailsVideoWithoutPreview. Четыре новых кандидата совпали при повторном рендере. Все 438 исходных PNG сохранены побайтно. Проверки git diff --check и git lfs fsck прошли.
+- [Сборка iOS Simulator](https://github.com/djkovrik/Tackle/actions/runs/51002909020/job/157460070066) на [f20a55a](https://github.com/djkovrik/Tackle/commit/f20a55a14af84238b986e0e4982d3e327317dbc4) поставлена в очередь. На момент записи хост macOS не назначен. Сверены деревья iosMain, commonMain, commonTest и gradle. Компиляция и запуск новой версии на iOS не подтверждены. Проверить итог задания и отдельно выполнить [проверку на устройствах](testing-handoff.md#m01b-2).
+
+| Сцена | До | Кандидаты |
+|---|---|---|
+| Просмотр видео | [Светлая](../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render%5BVideoViewer-light%5D.png) · [Тёмная](../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render%5BVideoViewer-dark%5D.png) | [Светлая](candidates/M01b.2/VideoViewer-light.png) · [Тёмная](candidates/M01b.2/VideoViewer-dark.png) |
+| Загрузка без известного размера | [Светлая](../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render%5BVideoDownloadUnknownSize-light%5D.png) · [Тёмная](../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render%5BVideoDownloadUnknownSize-dark%5D.png) | [Светлая](candidates/M01b.2/VideoDownloadUnknownSize-light.png) · [Тёмная](candidates/M01b.2/VideoDownloadUnknownSize-dark.png) |
+
+Это статические состояния с тестовым кадром. Жесты, смена источника, выход и звук проверяются отдельно. Следующий ID — M02.1. M03.6 включает тёмную поверхность просмотра и лист ALT. Приёмка реальных устройств, включая Windows, остаётся открытой.

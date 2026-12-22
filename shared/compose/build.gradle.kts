@@ -78,10 +78,6 @@ kotlin {
             implementation(libs.lib.sketch.ktor3)
             implementation(libs.lib.sketch.gif)
         }
-        // The JVM publication of mediaplayer-kmp 2.0.9 pins mac-aarch64 even on Windows.
-        androidMain.dependencies {
-            implementation(libs.lib.mediaPlayer)
-        }
         val desktopTest by getting
         desktopTest.dependencies {
             implementation(project(":shared:network"))

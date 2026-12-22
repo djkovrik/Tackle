@@ -61,7 +61,7 @@ class DesktopAttachmentPlayerTest {
             throw UnsatisfiedLinkError("Missing media library")
         }
         val video = mutableStateOf<MediaAttachment?>(attachment(MediaAttachmentType.VIDEO, "https://example.org/video.mp4"))
-        setContent { TackleTheme { video.value?.let { DesktopAttachmentPlayer(it, runtime) } } }
+        setContent { WithAudioLifecycle { TackleTheme { video.value?.let { DesktopAttachmentPlayer(it, runtime) } } } }
 
         awaitFallback()
         runOnIdle { video.value = null }
@@ -79,7 +79,7 @@ class DesktopAttachmentPlayerTest {
             error("Unexpected runtime startup")
         }
         val video = attachment(MediaAttachmentType.VIDEO, "file://localhost/video.mp4")
-        setContent { TackleTheme { DesktopAttachmentPlayer(video, runtime) } }
+        setContent { WithAudioLifecycle { TackleTheme { DesktopAttachmentPlayer(video, runtime) } } }
         awaitFallback()
         assertEquals(0, starts.get())
     }

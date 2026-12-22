@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,26 +24,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.extension.displayRatio
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalVideoBack
 import com.sedsoftware.tackle.compose.widget.TackleAppBarButton
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
@@ -73,7 +71,7 @@ internal fun VideoViewerContent(
     val downloadInProgress = model.downloadInProgress[model.selectedIndex]
     val downloadCompleted = model.downloadCompleted[model.selectedIndex]
     val currentProgress = model.downloadProgress[model.selectedIndex]
-    val displayedAttachment: MediaAttachment by remember { mutableStateOf(model.attachments[model.selectedIndex]) }
+    val displayedAttachment: MediaAttachment = model.attachments[model.selectedIndex]
 
     val sharedTransitionScope: SharedTransitionScope =
         LocalSharedTransitionScope.current ?: error("No SharedElementScope found")
@@ -85,9 +83,9 @@ internal fun VideoViewerContent(
         LocalFileKitDialogSettings.current ?: error("No dialog settings found")
 
     val (name, extension) = displayedAttachment.downloadName()
-    var dialogVisible: Boolean by remember { mutableStateOf(false) }
+    var dialogVisible by remember(component, displayedAttachment.id, displayedAttachment.url) { mutableStateOf(false) }
 
-    LaunchedEffect(dialogVisible) {
+    LaunchedEffect(dialogVisible, component, displayedAttachment.id, displayedAttachment.url) {
         if (dialogVisible) {
             val file: PlatformFile? = FileKit.openFileSaver(
                 suggestedName = name,
@@ -136,11 +134,9 @@ internal fun VideoViewerContent(
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier,
     ) { paddingValues: PaddingValues ->
-        // Native Swing surfaces paint above Compose, including captions and download status.
-        val density = LocalDensity.current
-        var progressHeight by remember { mutableStateOf(0.dp) }
-        var captionHeight by remember(displayedAttachment.description) { mutableStateOf(0.dp) }
-        Box(
+        // Measure caption and download status first. A Swing surface paints above Compose,
+        // so its bounds must stay inside the remaining space even in a short window.
+        Column(
             modifier = Modifier
                 .padding(paddingValues = paddingValues)
                 .clip(shape = MaterialTheme.shapes.extraSmall)
@@ -149,10 +145,7 @@ internal fun VideoViewerContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .align(alignment = Alignment.TopCenter)
-                    .zIndex(1f)
                     .animateContentSize()
-                    .onSizeChanged { if (requiresVideoInsets) progressHeight = with(density) { it.height.toDp() } }
                     .background(color = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 AnimatedVisibility(visible = downloadInProgress || downloadCompleted) {
@@ -172,12 +165,9 @@ internal fun VideoViewerContent(
                 }
             }
 
+            val availableSpace = Modifier.weight(1f).fillMaxWidth()
             with(sharedTransitionScope) {
-                val playerModifier = Modifier
-                    .padding(top = progressHeight, bottom = captionHeight)
-                    .fillMaxWidth()
-                    .aspectRatio(ratio = displayedAttachment.displayRatio)
-                    .align(alignment = Alignment.Center)
+                val playerModifier = availableSpace
                     .sharedBounds(
                         rememberSharedContentState(key = displayedAttachment.id),
                         animatedVisibilityScope = animatedVisibilityScope,
@@ -188,17 +178,25 @@ internal fun VideoViewerContent(
                     )
                     .clip(shape = MaterialTheme.shapes.extraSmall)
                 if (LocalInspectionMode.current) {
-                    Image(
-                        painter = painterResource(Res.drawable.preview_sample),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = playerModifier,
-                    )
+                    Box(playerModifier.background(Color.Black)) {
+                        Image(
+                            painter = painterResource(Res.drawable.preview_sample),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        VideoControls(
+                            remember { VideoPlayback(displayedAttachment) },
+                            VideoState(ready = true, playing = true, hasAudio = true, positionMs = 12_000, durationMs = 42_000),
+                            videoLabels(),
+                        )
+                    }
                 } else {
-                    AttachmentPlayer(
-                        attachment = displayedAttachment,
-                        modifier = playerModifier,
-                    )
+                    key(component) {
+                        CompositionLocalProvider(LocalVideoBack provides component::onBack) {
+                            AttachmentPlayer(displayedAttachment, playerModifier)
+                        }
+                    }
                 }
             }
 
@@ -207,9 +205,7 @@ internal fun VideoViewerContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 64.dp, max = 160.dp)
-                        .onSizeChanged { if (requiresVideoInsets) captionHeight = with(density) { it.height.toDp() } }
                         .verticalScroll(state = rememberScrollState())
-                        .align(alignment = Alignment.BottomCenter)
                         .background(color = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Text(

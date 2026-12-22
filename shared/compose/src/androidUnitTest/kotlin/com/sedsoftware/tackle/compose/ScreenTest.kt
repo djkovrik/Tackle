@@ -52,14 +52,11 @@ class ScreenTest(
             check(previews.isNotEmpty()) { "No screenshot previews discovered" }
             val names = previews.map { it.methodName.removePrefix("Preview") }
             check(names.distinct().size == names.size) { "Screenshot scene names must be unique" }
-            val cases = names.zip(previews).flatMap { (name, preview) ->
-                listOf("light", "dark").map { theme -> arrayOf(name, theme, preview) }
-            }
-            if (System.getProperty("paparazzi.test.verify").toBoolean()) {
-                checkGoldens(cases.map { (name, theme) -> "$name-$theme" })
-            }
             // Remove each name when promoting its approved light and dark pair.
-            val candidates = setOf(
+            // Migrated scenes retain their pre-redesign files until approval. Prefix the
+            // candidate case so even record mode cannot overwrite those historical pairs.
+            val migrated = setOf("VideoViewer", "VideoDownloadUnknownSize")
+            val candidates = migrated + setOf(
                 "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
                 "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",
                 "CatalogMulberryDropdown", "CatalogMulberrySheet160", "CatalogMulberryMessages",
@@ -68,7 +65,18 @@ class ScreenTest(
             )
             check(names.containsAll(candidates)) { "Missing candidate previews: ${candidates - names.toSet()}" }
             val candidatesOnly = System.getProperty("app.cash.paparazzi.tackleCandidates").toBoolean()
-            return cases.filter { (name) -> (name.toString() in candidates) == candidatesOnly }
+            val cases = names.zip(previews).flatMap { (name, preview) ->
+                val scene = if (name in migrated) "Candidate$name" else name
+                listOf("light", "dark").map { theme -> arrayOf(scene, theme, preview) }
+            }
+            if (System.getProperty("paparazzi.test.verify").toBoolean()) {
+                val historical = migrated.flatMap { listOf("$it-light", "$it-dark") }
+                checkGoldens(cases.map { (scene, theme) -> "$scene-$theme" } + historical)
+            }
+            return cases.filter { (_, _, preview) ->
+                val name = (preview as ComposablePreview<*>).methodName.removePrefix("Preview")
+                (name in candidates) == candidatesOnly
+            }
         }
 
         private fun checkGoldens(cases: List<String>) {

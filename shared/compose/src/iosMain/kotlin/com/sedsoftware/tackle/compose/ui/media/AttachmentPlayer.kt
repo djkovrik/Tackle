@@ -1,82 +1,128 @@
+@file:Suppress("WildcardImport")
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package com.sedsoftware.tackle.compose.ui.media
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitViewController
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
-import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
-import platform.AVFoundation.AVPlayer
-import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
-import platform.AVFoundation.currentItem
-import platform.AVFoundation.pause
-import platform.AVFoundation.play
-import platform.AVFoundation.replaceCurrentItemWithPlayerItem
-import platform.AVFoundation.seekToTime
-import platform.AVKit.AVPlayerViewController
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import platform.AVFoundation.*
+import platform.AVKit.*
+import platform.CoreMedia.CMTimeGetSeconds
+import platform.CoreMedia.CMTimeMake
 import platform.CoreMedia.kCMTimeZero
-import platform.Foundation.NSNotificationCenter
-import platform.Foundation.NSOperationQueue
-import platform.Foundation.NSURL
+import platform.Foundation.*
 
 private val audioPlayback = AudioPlayback(::IosAudio)
-
-internal actual val requiresVideoInsets: Boolean = true
+private const val VIDEO_SAMPLE_MS = 250L
+private const val VIDEO_TIMESCALE = 1000
 
 @Composable
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
 internal actual fun AttachmentPlayer(attachment: MediaAttachment, modifier: Modifier) {
     if (attachment.type == MediaAttachmentType.AUDIO) {
         AudioControls(attachment, audioPlayback, modifier)
     } else {
-        key(attachment.id, attachment.url, attachment.type) {
-            val url = remember { NSURL.URLWithString(attachment.url) }
-            if (url != null) {
-                VideoPlayer(url, attachment.type == MediaAttachmentType.GIFV, modifier)
-            }
-        }
+        MobileVideo(attachment, modifier) { session -> VideoSurface(session) }
     }
 }
 
 @Composable
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
-private fun VideoPlayer(url: NSURL, loop: Boolean, modifier: Modifier = Modifier) {
-    val player = remember { AVPlayer.playerWithURL(url) }
+private fun VideoSurface(session: VideoPlayback) {
+    val source = remember(session) {
+        NSURL.URLWithString(session.item.url)?.takeIf { it.absoluteString == session.item.url }
+    }
+    if (source == null) {
+        LaunchedEffect(session) { session.fail() }
+        return
+    }
+    val video = remember(session) { IosVideo(AVPlayer.playerWithURL(source)) }
+    val item = remember(video) { video.player.currentItem }
+    if (item == null) {
+        LaunchedEffect(session) { session.fail() }
+        return
+    }
 
+    // AVKit renders the frame only. Recomposition and resizing must never issue Play.
     UIKitViewController(
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         factory = {
             AVPlayerViewController().apply {
-                this.player = player
-                showsPlaybackControls = !loop
+                showsPlaybackControls = false
                 allowsPictureInPicturePlayback = false
+                if (respondsToSelector(NSSelectorFromString("setAllowsVideoFrameAnalysis:"))) {
+                    allowsVideoFrameAnalysis = false
+                }
+                player = video.player
             }
         },
+        properties = UIKitInteropProperties(interactionMode = null),
         onRelease = { it.player = null },
-        properties = UIKitInteropProperties(isNativeAccessibilityEnabled = true),
     )
-
-    DisposableEffect(player) {
+    DisposableEffect(video) {
         val center = NSNotificationCenter.defaultCenter
-        val observer = if (loop) {
-            center.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, player.currentItem, NSOperationQueue.mainQueue) {
-                player.seekToTime(kCMTimeZero.readValue())
-                player.play()
-            }
-        } else {
-            null
+        val end = center.addObserverForName(
+            AVPlayerItemDidPlayToEndTimeNotification, item, NSOperationQueue.mainQueue,
+        ) {
+            if (!session.closed) session.ended(
+                CMTimeGetSeconds(video.player.currentTime()) * VIDEO_TIMESCALE,
+                CMTimeGetSeconds(item.duration) * VIDEO_TIMESCALE,
+            )
         }
-        player.play()
+        val failure = center.addObserverForName(
+            AVPlayerItemFailedToPlayToEndTimeNotification, item, NSOperationQueue.mainQueue,
+        ) { if (!session.closed) session.fail() }
         onDispose {
-            observer?.let { center.removeObserver(it) }
-            player.pause()
-            player.replaceCurrentItemWithPlayerItem(null)
+            center.removeObserver(end)
+            center.removeObserver(failure)
+            video.pause()
+            item.cancelPendingSeeks()
+            video.player.replaceCurrentItemWithPlayerItem(null)
         }
+    }
+    LaunchedEffect(video) {
+        while (isActive && !session.closed) {
+            when {
+                item.status == AVPlayerItemStatusFailed || video.player.status == AVPlayerStatusFailed -> {
+                    session.fail()
+                    break
+                }
+                item.status == AVPlayerItemStatusReadyToPlay -> {
+                    if (!session.state.ready) session.ready(video)
+                    session.report(
+                        CMTimeGetSeconds(video.player.currentTime()) * VIDEO_TIMESCALE,
+                        CMTimeGetSeconds(item.duration) * VIDEO_TIMESCALE,
+                        item.tracks.any { (it as? AVPlayerItemTrack)?.assetTrack?.mediaType == AVMediaTypeAudio },
+                        nativePaused = video.player.timeControlStatus == AVPlayerTimeControlStatusPaused,
+                        buffering = video.player.timeControlStatus == AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate,
+                    )
+                }
+            }
+            delay(VIDEO_SAMPLE_MS)
+        }
+    }
+}
+
+private class IosVideo(val player: AVPlayer) : VideoDriver {
+    init {
+        player.setMuted(true)
+    }
+
+    override fun play() = player.play()
+    override fun pause() = player.pause()
+    override fun mute(muted: Boolean) = player.setMuted(muted)
+
+    override fun seek(ms: Long) {
+        val zero = kCMTimeZero.readValue()
+        player.seekToTime(CMTimeMake(ms, VIDEO_TIMESCALE), zero, zero) {}
     }
 }
