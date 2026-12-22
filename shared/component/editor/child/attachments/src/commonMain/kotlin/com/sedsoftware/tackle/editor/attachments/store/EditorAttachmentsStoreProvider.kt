@@ -103,7 +103,7 @@ internal class EditorAttachmentsStoreProvider(
                 }
 
                 onIntent<Intent.OnFilesSelected> {
-                    if (submissionActive) return@onIntent
+                    if (submissionActive || !state().attachmentsAvailable) return@onIntent
                     val currentSelectionSize = state().selectedFiles.size
                     var limit = state().config.statuses.maxMediaAttachments
                     var newSelectionSize = it.files.size

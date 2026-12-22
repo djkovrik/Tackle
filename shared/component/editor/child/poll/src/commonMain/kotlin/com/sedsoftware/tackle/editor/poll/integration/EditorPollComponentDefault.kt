@@ -34,31 +34,31 @@ class EditorPollComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onDurationPickerRequest(show: Boolean) {
-        if (canEdit()) store.accept(EditorPollStore.Intent.OnDurationPickerRequested(show))
+        if (canEdit() && store.state.pollVisible) store.accept(EditorPollStore.Intent.OnDurationPickerRequested(show))
     }
 
     override fun onDurationSelect(duration: PollDuration) {
-        if (canEdit()) store.accept(EditorPollStore.Intent.OnDurationSelected(duration))
+        if (canEdit() && store.state.pollVisible) store.accept(EditorPollStore.Intent.OnDurationSelected(duration))
     }
 
     override fun onMultiselectEnable(enabled: Boolean) {
-        if (canEdit()) store.accept(EditorPollStore.Intent.OnMultiselectEnabled(enabled))
+        if (canEdit() && store.state.pollVisible) store.accept(EditorPollStore.Intent.OnMultiselectEnabled(enabled))
     }
 
     override fun onHideTotalsEnable(enabled: Boolean) {
-        if (canEdit()) store.accept(EditorPollStore.Intent.OnHideTotalsEnabled(enabled))
+        if (canEdit() && store.state.pollVisible) store.accept(EditorPollStore.Intent.OnHideTotalsEnabled(enabled))
     }
 
     override fun onTextInput(id: String, text: String) {
-        if (canEdit()) store.accept(EditorPollStore.Intent.OnTextInput(id, text))
+        if (canEdit() && store.state.pollVisible) store.accept(EditorPollStore.Intent.OnTextInput(id, text))
     }
 
     override fun onAddPollOptionClick() {
-        if (canEdit()) store.accept(EditorPollStore.Intent.OnPollOptionAdded)
+        if (canEdit() && store.state.pollVisible) store.accept(EditorPollStore.Intent.OnPollOptionAdded)
     }
 
     override fun onDeletePollOptionClick(id: String) {
-        if (canEdit()) store.accept(EditorPollStore.Intent.OnPollOptionDeleted(id))
+        if (canEdit() && store.state.pollVisible) store.accept(EditorPollStore.Intent.OnPollOptionDeleted(id))
     }
 
     override fun changeComponentAvailability(available: Boolean) {

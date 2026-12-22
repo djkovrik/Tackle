@@ -46,7 +46,7 @@ class EditorComponentPreview(
     pollOptions: List<PollChoiceOption> = emptyList(),
     multiselectEnabled: Boolean = false,
     duration: PollDuration = PollDuration.FIVE_MINUTES,
-    availableDurations: List<PollDuration> = emptyList(),
+    availableDurations: List<PollDuration> = listOf(duration),
     durationPickerVisible: Boolean = false,
     insertionAvailable: Boolean = false,
     deletionAvailable: Boolean = false,
@@ -66,12 +66,14 @@ class EditorComponentPreview(
     sendButtonAvailable: Boolean = statusText.isNotEmpty() || attachments.isNotEmpty(),
     direct: Boolean = false,
     statusCharactersLimit: Int = if (statusCharactersLeft >= 0) PREVIEW_CHARACTER_LIMIT else -1,
+    maxPollOptions: Int = 4,
+    hidePollTotals: Boolean = false,
 ) : EditorComponent {
 
     override val attachments: EditorAttachmentsComponent =
         EditorAttachmentsComponentPreview(
             attachments = attachments,
-            attachmentsButtonAvailable = attachmentsButtonAvailable && quoteTarget == null,
+            attachmentsButtonAvailable = attachmentsButtonAvailable && quoteTarget == null && !pollContentVisible,
             attachmentsContentVisible = attachmentsContentVisible,
         )
 
@@ -100,6 +102,8 @@ class EditorComponentPreview(
     override val poll: EditorPollComponent =
         EditorPollComponentPreview(
             options = pollOptions,
+            maxOptions = maxPollOptions,
+            hideTotalsEnabled = hidePollTotals,
             multiselectEnabled = multiselectEnabled,
             duration = duration,
             availableDurations = availableDurations,

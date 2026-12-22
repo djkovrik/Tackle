@@ -18,6 +18,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.editor.domain.EditorManager
+import com.sedsoftware.tackle.editor.poll.model.acceptsPoll
 import com.sedsoftware.tackle.editor.domain.remaining
 import com.sedsoftware.tackle.editor.extension.getNewPosition
 import com.sedsoftware.tackle.editor.extension.hasScheduledDate
@@ -384,7 +385,15 @@ internal class EditorStoreProvider(
         val validPolicy = bundle.quoteApprovalPolicy == null ||
             (quotesSupported && bundle.visibility <= StatusVisibility.UNLISTED && bundle.quoteApprovalPolicy in quotePolicies)
         if (sourceUnavailable) return false
-        return validAudience && validPolicy && allowsQuote(bundle)
+        return validAudience && validPolicy && allowsQuote(bundle) && allowsPoll(bundle)
+    }
+
+    private fun State.allowsPoll(bundle: NewStatusBundle): Boolean {
+        if (bundle.pollOptions.isEmpty()) {
+            return bundle.pollExpiresIn == -1L && !bundle.pollAllowMultiple && !bundle.pollHideTotals
+        }
+        return instanceInfoLoaded && bundle.mediaIds.isEmpty() &&
+            instanceInfo.config.polls.acceptsPoll(bundle.pollOptions, bundle.pollExpiresIn)
     }
 
     private fun State.allowsQuote(bundle: NewStatusBundle): Boolean {

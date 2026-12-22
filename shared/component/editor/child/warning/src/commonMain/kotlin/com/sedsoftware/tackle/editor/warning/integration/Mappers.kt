@@ -7,5 +7,6 @@ internal val stateToModel: (State) -> Model = {
     Model(
         text = it.text,
         warningContentVisible = it.warningVisible,
+        disableRequest = it.disableRequest,
     )
 }

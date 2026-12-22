@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.editor
 
+import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,6 +22,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import com.sedsoftware.tackle.compose.ui.editor.child.poll.PollSettingsDialog
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -146,6 +151,10 @@ internal fun EditorContent(
     val known = editorModel.statusCharactersLimit >= 0
     val limitError = if (known && left < 0) pluralStringResource(Res.plurals.editor_remove, -left, -left) else null
 
+    val list = rememberLazyListState()
+    val hasContext = editorModel.hasContext(visibility)
+    val warningButton = rememberDraftToolFocus(component, list, hasContext, warningModel, pollModel)
+
     Scaffold(
         modifier = modifier.imePadding(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -187,17 +196,18 @@ internal fun EditorContent(
 
             // Scrollable part
             LazyColumn(
+                state = list,
                 verticalArrangement = Arrangement.Top,
                 modifier = Modifier.weight(weight = 1f, fill = true),
             ) {
-                if (editorModel.hasContext(visibility)) {
+                if (hasContext) {
                     item(key = "editor:context") {
                         EditorContext(editorModel, visibility, contextError)
                     }
                 }
                 // Warning
                 item {
-                    AnimatedVisibility(visible = warningModel.warningContentVisible) {
+                    if (warningModel.warningContentVisible) {
                         EditorWarningContent(
                             enabled = !editorModel.sending,
                             text = warningModel.text,
@@ -250,22 +260,12 @@ internal fun EditorContent(
 
                 // Poll
                 item {
-                    AnimatedVisibility(visible = pollModel.pollContentVisible) {
+                    if (pollModel.pollContentVisible) {
                         EditorPollContent(
+                            component = component.poll,
                             enabled = !editorModel.sending,
                             model = pollModel,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            checkboxColor = MaterialTheme.colorScheme.secondary,
-                            onAddNewItem = component.poll::onAddPollOptionClick,
-                            onDeleteItem = component.poll::onDeletePollOptionClick,
-                            onMultiselectEnable = component.poll::onMultiselectEnable,
-                            onHideTotalsEnable = component.poll::onHideTotalsEnable,
-                            onDurationSelect = component.poll::onDurationSelect,
-                            onTextInput = component.poll::onTextInput,
-                            onDurationPickerCall = { component.poll.onDurationPickerRequest(true) },
-                            onDurationPickerClose = { component.poll.onDurationPickerRequest(false) },
                         )
                     }
                 }
@@ -328,12 +328,21 @@ internal fun EditorContent(
             ) {
                 // Toolbar
                 EditorToolbar(
+                    warningButton = warningButton,
                     items = buildToolbarState(editorModel, attachmentsModel, emojisModel, pollModel, warningModel),
                     onClick = { component.onToolbarAction(it, launcher) },
                 )
                 if (known) RemainingCharacters(editorModel, Modifier.align(Alignment.CenterVertically))
             }
         }
+    }
+
+    warningModel.disableRequest?.let { request ->
+        val decide: (Boolean) -> Unit = { component.warning.resolveDisable(request, it) }
+        EditorDraftDialog({ decide(false) }) { WarningDecision(decide) }
+    }
+    if (pollModel.pollContentVisible && pollModel.durationPickerVisible) {
+        androidx.compose.runtime.key(component) { PollSettingsDialog(component.poll, pollModel) }
     }
 
     // Locale dialog
@@ -691,6 +700,8 @@ private fun RemainingCharacters(editorModel: EditorComponent.Model, modifier: Mo
     )
 }
 
+private const val POLL_OFFSET = 4 // Warning, schedule, body, attachments
+
 private fun EditorComponent.onToolbarAction(type: EditorToolbarItem.Type, launcher: PickerResultLauncher) {
     when (type) {
         EditorToolbarItem.Type.ATTACH -> launcher.launch()
@@ -699,4 +710,30 @@ private fun EditorComponent.onToolbarAction(type: EditorToolbarItem.Type, launch
         EditorToolbarItem.Type.WARNING -> onWarningButtonClick()
         EditorToolbarItem.Type.SCHEDULE -> onScheduleDatePickerRequest(true)
     }
+}
+
+@Composable
+private fun rememberDraftToolFocus(
+    component: EditorComponent,
+    list: LazyListState,
+    hasContext: Boolean,
+    warningModel: EditorWarningComponent.Model,
+    pollModel: EditorPollComponent.Model,
+): FocusRequester {
+    val warningButton = remember(component) { FocusRequester() }
+    var returning by remember(component) { mutableStateOf(false) }
+    LaunchedEffect(warningModel.disableRequest) {
+        if (returning && warningModel.disableRequest == null) warningButton.requestFocus()
+        returning = warningModel.disableRequest != null
+    }
+    var previousPoll by remember(component) { mutableStateOf(pollModel.pollContentVisible) }
+    var previousWarning by remember(component) { mutableStateOf(warningModel.warningContentVisible) }
+    LaunchedEffect(pollModel.pollContentVisible, warningModel.warningContentVisible) {
+        val first = if (hasContext) 1 else 0
+        if (!previousWarning && warningModel.warningContentVisible) list.scrollToItem(first)
+        if (!previousPoll && pollModel.pollContentVisible) list.scrollToItem(first + POLL_OFFSET)
+        previousWarning = warningModel.warningContentVisible
+        previousPoll = pollModel.pollContentVisible
+    }
+    return warningButton
 }

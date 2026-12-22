@@ -461,6 +461,7 @@ class DiscoveryNavigationTest : NavigationTestSession() {
 abstract class NavigationTestSession {
     protected data class Credentials(val id: String, val token: String, val username: String)
     protected open val credentials = Credentials(id = "1", token = "test", username = "me")
+    protected open fun cachedInstances(instance: Instance): kotlinx.coroutines.flow.Flow<Instance> = flowOf(instance)
     protected open val savedPreferences = UserPreferences()
     protected open val mainDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined
     protected open fun authorizedApi(default: AuthorizedApi): AuthorizedApi = default
@@ -500,7 +501,7 @@ abstract class NavigationTestSession {
         )
 
     private fun testDatabase(instance: Instance): TackleDatabase = fake(
-        "getCachedInstanceInfo" to flowOf(instance), "cacheInstanceInfo" to Unit,
+        "getCachedInstanceInfo" to cachedInstances(instance), "cacheInstanceInfo" to Unit,
         "observeEmojis" to flowOf(emptyMap<String, List<Any>>()), "insertEmojis" to Unit,
     )
 

@@ -26,6 +26,7 @@ class ScreenTest(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
                 "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160",
+                "CandidateEditorWarningRu160", "CandidateEditorPollRu160", "CandidateEditorPollSettingsRu160",
                 "CandidateEditorAudienceRu160", "CandidateEditorDirectRu160",
                 "CandidateAlternateTextRu160", "CandidatePostEditorRu160",
                 "CandidateReactionsRu160", "CandidateImageGalleryRu160", "CandidateVideoRu160" -> "ru"
@@ -117,6 +118,9 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateEditorWarningEmpty", "CandidateEditorWarningRu160", "CandidateEditorWarningConfirmEn160",
+            "CandidateEditorPollRu160", "CandidateEditorPollLimit", "CandidateEditorPollNoDuration",
+            "CandidateEditorPollSettingsRu160", "CandidateEditorPollSettingsEn160",
             "CandidateEditorAudience", "CandidateEditorPolicy", "CandidateEditorAudienceRu160", "CandidateEditorPolicyEn160",
             "CandidateEditorDirectRu160", "CandidateEditorMissingRecipient", "CandidateEditorQuoteEn160", "CandidateEditorQuotePrivate", "CandidateEditorQuoteUnsupported",
             "CandidatePostEditorAddress", "CandidatePostEditorThreshold", "CandidatePostEditorExact", "CandidatePostEditorUnknown", "CandidatePostEditorRu160", "CandidatePostEditorEn160", "CandidateWindowCloseEditor",

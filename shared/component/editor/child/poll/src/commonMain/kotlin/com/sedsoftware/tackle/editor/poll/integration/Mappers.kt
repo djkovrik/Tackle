@@ -9,11 +9,14 @@ internal val stateToModel: (State) -> Model = {
         multiselectEnabled = it.multiselectEnabled,
         hideTotalsEnabled = it.hideTotalsEnabled,
         duration = it.duration,
+        durationEdited = it.durationEdited,
         availableDurations = it.availableDurations,
         durationPickerVisible = it.durationPickerVisible,
         insertionAvailable = it.insertionAvailable,
         deletionAvailable = it.deletionAvailable,
-        pollButtonAvailable = it.pollVisible || (it.pollAvailable && it.availableDurations.isNotEmpty()),
+        pollButtonAvailable = it.pollVisible || it.canOpen,
+        maxOptions = it.config.polls.maxOptions,
+        maxLength = it.config.polls.maxCharactersPerOption,
         pollContentVisible = it.pollVisible,
     )
 }

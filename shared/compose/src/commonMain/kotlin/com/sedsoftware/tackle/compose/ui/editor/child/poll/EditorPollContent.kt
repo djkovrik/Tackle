@@ -1,207 +1,155 @@
 package com.sedsoftware.tackle.compose.ui.editor.child.poll
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryTextField
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.getTitle
-import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
-import com.sedsoftware.tackle.compose.ui.editor.child.poll.content.CustomPollChoice
-import com.sedsoftware.tackle.compose.ui.editor.child.poll.content.CustomPollDurationDialog
-import com.sedsoftware.tackle.compose.widget.TackleIconButton
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent
-import com.sedsoftware.tackle.editor.poll.model.PollChoiceOption
-import com.sedsoftware.tackle.editor.poll.model.PollDuration
+import com.sedsoftware.tackle.editor.poll.EditorPollComponent.Model
+import com.sedsoftware.tackle.editor.poll.model.MIN_OPTIONS
+import com.sedsoftware.tackle.editor.poll.model.pollLength
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.editor_add
-import tackle.shared.compose.generated.resources.editor_poll_hide_totals
-import tackle.shared.compose.generated.resources.editor_poll_multiple
+import tackle.shared.compose.generated.resources.editor_content_description_poll
+import tackle.shared.compose.generated.resources.editor_poll_add
+import tackle.shared.compose.generated.resources.editor_poll_count_error
+import tackle.shared.compose.generated.resources.editor_poll_hidden
+import tackle.shared.compose.generated.resources.editor_poll_length
+import tackle.shared.compose.generated.resources.editor_poll_missing
+import tackle.shared.compose.generated.resources.editor_poll_multi
+import tackle.shared.compose.generated.resources.editor_poll_new_duration
+import tackle.shared.compose.generated.resources.editor_poll_option
+import tackle.shared.compose.generated.resources.editor_poll_remove
+import tackle.shared.compose.generated.resources.editor_poll_settings
+import tackle.shared.compose.generated.resources.editor_poll_single
+import tackle.shared.compose.generated.resources.editor_poll_unavailable
+import tackle.shared.compose.generated.resources.editor_poll_visible
 
 @Composable
 internal fun EditorPollContent(
-    model: EditorPollComponent.Model,
+    component: EditorPollComponent,
+    model: Model,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
-    checkboxColor: Color = MaterialTheme.colorScheme.primary,
-    onAddNewItem: () -> Unit = {},
-    onDeleteItem: (String) -> Unit = {},
-    onMultiselectEnable: (Boolean) -> Unit = {},
-    onHideTotalsEnable: (Boolean) -> Unit = {},
-    onDurationSelect: (PollDuration) -> Unit = {},
-    onTextInput: (String, String) -> Unit = { _, _ -> },
-    onDurationPickerCall: () -> Unit = {},
-    onDurationPickerClose: () -> Unit = {},
 ) {
-    Column(modifier = modifier) {
-        model.options.forEachIndexed { index, pollOption ->
-            CustomPollChoice(
-                enabled = enabled,
-                index = index,
-                option = pollOption,
-                modifier = Modifier,
-                deletionAvailable = model.deletionAvailable,
-                onTextInput = onTextInput,
-                onDelete = { onDeleteItem.invoke(pollOption.id) },
-            )
+    var nextFocus by remember(component) { mutableStateOf<Int?>(null) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(Res.string.editor_content_description_poll), style = MaterialTheme.typography.titleSmall)
+            Text("${model.options.size} / ${model.maxOptions}", Modifier.testTag("poll:count"), style = MaterialTheme.typography.labelLarge)
         }
-
-        Row(modifier = Modifier.padding(vertical = 8.dp)) {
-            // Add icon
-            TackleIconButton(
-                iconRes = Res.drawable.editor_add,
-                enabled = enabled && model.insertionAvailable,
-                containerColor = containerColor,
-                contentColor = contentColor,
-                borderWidth = 1.dp,
-                modifier = Modifier,
-                onClick = { if (model.insertionAvailable) onAddNewItem.invoke() },
-            )
-
-            Spacer(modifier = Modifier.width(width = 16.dp))
-
-            // Duration picker
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .height(height = 42.dp)
-                    .clip(shape = MaterialTheme.shapes.extraLarge)
-                    .background(
-                        color = containerColor,
-                        shape = MaterialTheme.shapes.extraLarge
+        model.options.forEachIndexed { i, option ->
+            key(option.id) {
+                val focus = remember { FocusRequester() }
+                val remove = stringResource(Res.string.editor_poll_remove, i + 1)
+                val overLimit = option.text.pollLength() > model.maxLength
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MulberryTextField(
+                        value = option.text, onValueChange = { component.onTextInput(option.id, it) },
+                        label = "${stringResource(Res.string.editor_poll_option)} ${i + 1}",
+                        modifier = Modifier.weight(1f).focusRequester(focus).testTag("poll:option:$i"),
+                        enabled = enabled,
+                        errorMessage = if (overLimit) stringResource(Res.string.editor_poll_length, model.maxLength) else null,
                     )
-                    .clickable(enabled = enabled, onClick = onDurationPickerCall),
-            ) {
-                Text(
-                    text = stringResource(resource = model.duration.getTitle()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+                    if (model.deletionAvailable) {
+                        IconButton(
+                            enabled = enabled,
+                            modifier = Modifier.tackleActionSize().testTag("poll:remove:$i").semantics { contentDescription = remove },
+                            onClick = {
+                                component.onDeletePollOptionClick(option.id)
+                                nextFocus = minOf(i, model.options.lastIndex - 1)
+                            },
+                        ) { AtlasGlyph(AtlasIcon.ATTACHMENT_CANCEL) }
+                    }
+                }
+                if (nextFocus == i) LaunchedEffect(option.id) {
+                    focus.requestFocus()
+                    nextFocus = null
+                }
             }
         }
-
-        // Multi choice option
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                enabled = enabled,
-                checked = model.multiselectEnabled,
-                onCheckedChange = onMultiselectEnable,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = checkboxColor,
-                    uncheckedColor = checkboxColor,
-                ),
-                modifier = Modifier
-            )
-
-            Text(
-                text = stringResource(resource = Res.string.editor_poll_multiple),
-                color = checkboxColor,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-        }
-
-        // Hide totals option
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                enabled = enabled,
-                checked = model.hideTotalsEnabled,
-                onCheckedChange = onHideTotalsEnable,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = checkboxColor,
-                    uncheckedColor = checkboxColor,
-                ),
-                modifier = Modifier
-            )
-
-            Text(
-                text = stringResource(resource = Res.string.editor_poll_hide_totals),
-                color = checkboxColor,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-        }
-    }
-
-    // Dialog
-    if (model.durationPickerVisible) {
-        CustomPollDurationDialog(
-            model = model,
-            modifier = Modifier,
-            onDismiss = onDurationPickerClose,
-            onConfirmation = onDurationSelect,
+        MulberryButton(
+            stringResource(Res.string.editor_poll_add), {
+                component.onAddPollOptionClick()
+                if (component.model.value.options.size > model.options.size) nextFocus = model.options.size
+            },
+            Modifier.testTag("poll:add"), enabled = enabled && model.insertionAvailable,
+            priority = ButtonPriority.Text, icon = AtlasIcon.EDITOR_ADD,
         )
+        PollIssue(model)
+        HorizontalDivider()
+        PollSummary(model, enabled) { component.onDurationPickerRequest(true) }
     }
 }
 
-@Preview
 @Composable
-private fun EditorPollContentPreviewTwoOptions() {
-    TackleScreenPreview {
-        EditorPollContent(
-            model = EditorPollComponent.Model(
-                options = listOf(
-                    PollChoiceOption(id = "1", text = "Some text here"),
-                    PollChoiceOption(id = "2", text = "Another text here"),
-                ),
-                multiselectEnabled = false,
-                hideTotalsEnabled = false,
-                duration = PollDuration.FIVE_MINUTES,
-                availableDurations = emptyList(),
-                durationPickerVisible = false,
-                insertionAvailable = true,
-                deletionAvailable = false,
-                pollButtonAvailable = false,
-                pollContentVisible = false,
-            )
-        )
+private fun PollIssue(model: Model) {
+    val issue = when {
+        model.maxOptions < MIN_OPTIONS || model.maxLength <= 0 || model.availableDurations.isEmpty() -> Res.string.editor_poll_unavailable
+        model.options.size > model.maxOptions -> Res.string.editor_poll_count_error
+        model.duration !in model.availableDurations -> Res.string.editor_poll_new_duration
+        model.options.any { it.text.isBlank() } -> Res.string.editor_poll_missing
+        else -> return
     }
+    Text(
+        stringResource(issue), Modifier.testTag("poll:issue").semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+    )
 }
 
-@Preview
 @Composable
-private fun EditorPollContentPreviewThreeOptions() {
-    TackleScreenPreview {
-        EditorPollContent(
-            model = EditorPollComponent.Model(
-                options = listOf(
-                    PollChoiceOption(id = "1", text = "Some text here"),
-                    PollChoiceOption(id = "2", text = "Another text here"),
-                    PollChoiceOption(id = "3", text = ""),
-                ),
-                multiselectEnabled = false,
-                hideTotalsEnabled = false,
-                duration = PollDuration.FIVE_MINUTES,
-                availableDurations = emptyList(),
-                durationPickerVisible = false,
-                insertionAvailable = true,
-                deletionAvailable = true,
-                pollButtonAvailable = false,
-                pollContentVisible = false,
-            )
+private fun PollSummary(model: Model, enabled: Boolean, open: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    var returning by remember { mutableStateOf(false) }
+    val multiple = stringResource(if (model.multiselectEnabled) Res.string.editor_poll_multi else Res.string.editor_poll_single)
+    val totals = stringResource(if (model.hideTotalsEnabled) Res.string.editor_poll_hidden else Res.string.editor_poll_visible)
+    val settings = stringResource(Res.string.editor_poll_settings)
+    Row(
+        Modifier.fillMaxWidth().testTag("poll:summary").focusRequester(focus)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = settings, onClick = open)
+            .tackleActionSize().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "${stringResource(model.duration.getTitle())} · $multiple · $totals",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
         )
+        AtlasGlyph(AtlasIcon.MATERIAL_KEYBOARD_ARROW_RIGHT)
+    }
+    LaunchedEffect(model.durationPickerVisible) {
+        if (returning && !model.durationPickerVisible) focus.requestFocus()
+        returning = model.durationPickerVisible
     }
 }

@@ -31,6 +31,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Clock.System
@@ -85,6 +86,32 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun storeRechecksLivePollLimitsBeforeChoosingEitherGateway() = runTest {
+        val cache = MutableStateFlow(Instances.instanceInfo)
+        everySuspend { database.getCachedInstanceInfo() } returns cache
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val config = Instances.instanceConfig
+        val four = NewStatusBundle.Builder().status("When?").pollOptions(listOf("A", "B", "C", "D")).pollExpiresIn(600).build()
+        cache.value = Instances.instanceInfo.copy(config = config.copy(polls = config.polls.copy(maxOptions = 3)))
+        val valid = four.copy(pollOptions = listOf("A", "B", "C"))
+        val bad = listOf(
+            four, valid.copy(pollOptions = listOf("A")), valid.copy(pollOptions = listOf("A", " ")),
+            valid.copy(pollOptions = listOf("A", "x".repeat(51))), valid.copy(pollExpiresIn = 0),
+            valid.copy(pollExpiresIn = 601), valid.copy(mediaIds = listOf("photo")), valid.copy(pollOptions = emptyList()),
+        )
+        for (bundle in bad) {
+            store.accept(EditorStore.Intent.SendStatus(bundle))
+            store.accept(EditorStore.Intent.SendStatus(bundle.copy(scheduledAtDate = 4_102_444_800_000L, scheduledAtHour = 12, scheduledAtMinute = 0)))
+            assertThat(store.state.sendingActive).isFalse()
+        }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        store.accept(EditorStore.Intent.SendStatus(valid))
+        verifySuspend(exactly(1)) { api.sendStatus(valid) }
     }
 
     @Test

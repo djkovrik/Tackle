@@ -47,6 +47,7 @@ import com.sedsoftware.tackle.editor.integration.header.EditorHeaderComponentToo
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent
 import com.sedsoftware.tackle.editor.poll.integration.EditorPollComponentDefault
+import com.sedsoftware.tackle.editor.poll.model.acceptsPoll
 import com.sedsoftware.tackle.editor.store.EditorStore
 import com.sedsoftware.tackle.editor.store.EditorStore.Label
 import com.sedsoftware.tackle.editor.store.EditorStoreProvider
@@ -206,13 +207,22 @@ class EditorComponentDefault(
         }
 
         val warningSubscription = warning.model.subscribe { model ->
-            val text = if (model.warningContentVisible) model.text else ""
-            if (text != store.state.spoilerText) {
-                store.accept(EditorStore.Intent.WarningChanged(text))
-                updateSendingAvailability()
-            }
+            val text = model.text.takeIf { model.warningContentVisible && it.isNotBlank() }.orEmpty()
+            if (text != store.state.spoilerText) store.accept(EditorStore.Intent.WarningChanged(text))
+            updateSendingAvailability()
         }
-        lifecycle.doOnDestroy { warningSubscription.cancel() }
+        var pollVisible: Boolean? = null
+        val pollSubscription = poll.model.subscribe {
+            if (pollVisible != it.pollContentVisible) {
+                pollVisible = it.pollContentVisible
+                attachments.changeComponentAvailability(!it.pollContentVisible)
+            }
+            updateSendingAvailability()
+        }
+        lifecycle.doOnDestroy {
+            warningSubscription.cancel()
+            pollSubscription.cancel()
+        }
         attachments.setSubmissionActive(store.state.sendingActive)
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
     }
@@ -259,7 +269,7 @@ class EditorComponentDefault(
 
     private fun pollChanged(): Boolean = with(pollModel) {
         pollContentVisible || options.any { it.text.isNotEmpty() } || options.size > 2 ||
-            multiselectEnabled || hideTotalsEnabled || (availableDurations.isNotEmpty() && duration != availableDurations.first())
+            multiselectEnabled || hideTotalsEnabled || durationEdited
     }
 
     private fun canEdit(): Boolean = !destroyed && settings.isCurrentSession() && !store.state.sendingActive
@@ -287,10 +297,7 @@ class EditorComponentDefault(
 
     override fun onPollButtonClick() {
         if (!canEdit() || quoteTarget != null || !pollModel.pollButtonAvailable) return
-        val isPollVisibleNow = poll.model.value.pollContentVisible
-        attachments.changeComponentAvailability(available = isPollVisibleNow)
-        poll.toggleComponentVisibility()
-        updateSendingAvailability()
+        if (pollModel.pollContentVisible || attachmentsModel.attachments.isEmpty()) poll.toggleComponentVisibility()
     }
 
     override fun onEmojisButtonClick() {
@@ -406,7 +413,7 @@ class EditorComponentDefault(
     }
 
     private fun applyIsSensitive(builder: NewStatusBundle.Builder): NewStatusBundle.Builder {
-        return if (warningModel.warningContentVisible && warningModel.text.isNotEmpty()) {
+        return if (warningModel.warningContentVisible && warningModel.text.isNotBlank()) {
             builder
                 .sensitive(true)
                 .spoilerText(warningModel.text)
@@ -455,8 +462,17 @@ class EditorComponentDefault(
     private fun recipientsReady(): Boolean =
         headerModel.statusVisibility != StatusVisibility.DIRECT || store.state.statusText.hasRecipient()
 
-    private fun pollReady(): Boolean =
-        !pollModel.pollContentVisible || pollModel.duration in pollModel.availableDurations
+    private fun pollReady(): Boolean = with(pollModel) {
+        if (!pollContentVisible) return@with true
+        val limits = store.state.instanceInfo.config.polls
+        val choices = options.map { it.text }
+        val effective = limits.copy(
+            maxOptions = minOf(maxOptions, limits.maxOptions),
+            maxCharactersPerOption = minOf(maxLength, limits.maxCharactersPerOption),
+        )
+        attachmentsModel.attachments.isEmpty() && !durationPickerVisible &&
+            duration in availableDurations && effective.acceptsPoll(choices, duration.seconds)
+    }
 
     private fun attachmentsReady(): Boolean =
         attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }
@@ -465,7 +481,7 @@ class EditorComponentDefault(
         val state = store.state
         val hasContent = state.statusText.isNotBlank() || attachmentsModel.attachments.isNotEmpty()
         return settings.isCurrentSession() && !state.sendingActive && state.withinLimit &&
-            hasContent && recipientsReady() && pollReady() && quoteReady() && attachmentsReady()
+            warningModel.disableRequest == null && hasContent && recipientsReady() && pollReady() && quoteReady() && attachmentsReady()
     }
 
     private fun updateSendingAvailability() {

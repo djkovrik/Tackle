@@ -22,23 +22,28 @@ internal class EditorWarningStoreProvider(
             executorFactory = coroutineExecutorFactory(mainContext) {
                 onIntent<Intent.OnTextInput> { dispatch(Msg.TextInput(it.text)) }
 
+                onIntent<Intent.ResolveDisable> { dispatch(Msg.Resolved(it.request, it.confirm)) }
+
                 onIntent<Intent.ToggleComponentVisibility> { dispatch(Msg.ComponentVisibilityToggled) }
             },
             reducer = { msg ->
                 when (msg) {
-                    is Msg.TextInput -> copy(
-                        text = msg.text,
-                    )
-
-                    is Msg.ComponentVisibilityToggled -> copy(
-                        warningVisible = !warningVisible,
-                    )
+                    is Msg.TextInput -> if (disableRequest == null) copy(text = msg.text) else this
+                    is Msg.Resolved -> if (disableRequest == msg.request) {
+                        copy(warningVisible = !msg.confirm, disableRequest = null)
+                    } else this
+                    Msg.ComponentVisibilityToggled -> when {
+                        disableRequest != null -> this
+                        warningVisible && text.isNotBlank() -> copy(revision = revision + 1, disableRequest = revision + 1)
+                        else -> copy(warningVisible = !warningVisible)
+                    }
                 }
             }
         ) {}
 
     private sealed interface Msg {
         data class TextInput(val text: String) : Msg
+        data class Resolved(val request: Long, val confirm: Boolean) : Msg
         data object ComponentVisibilityToggled : Msg
     }
 }

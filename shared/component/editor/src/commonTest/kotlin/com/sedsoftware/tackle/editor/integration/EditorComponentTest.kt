@@ -331,8 +331,8 @@ class EditorComponentTest : EditorTestSession() {
         // given
         val text = ""
         component.onTextInput(text, text.length to text.length)
+        component.onWarningButtonClick()
         component.warning.onTextInput("Warning")
-        component.warning.toggleComponentVisibility()
 
         val image = PlatformFileWrapper(
             name = "normal.jpg",
@@ -348,15 +348,18 @@ class EditorComponentTest : EditorTestSession() {
             image.copy(name = "test1.jpg"),
         )
 
+        component.onPollButtonClick()
         component.poll.onTextInput(pollActiveModel.options[0].id, "Text 1")
         component.poll.onTextInput(pollActiveModel.options[1].id, "Text 2")
-        component.poll.toggleComponentVisibility()
+        component.onPollButtonClick()
 
         component.attachments.onWrappedFilesSelect(files)
         // when
         component.onSendButtonClick()
         // then
-        assertThat(editorActiveModel.statusText).isEmpty()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching { it.mediaIds.isNotEmpty() && it.pollOptions.isEmpty() && it.sensitive && it.spoilerText == "Warning" })
+        }
     }
 
     @Test
@@ -377,8 +380,8 @@ class EditorComponentTest : EditorTestSession() {
         // given
         val text = "Status text"
         component.onTextInput(text, text.length to text.length)
+        component.onWarningButtonClick()
         component.warning.onTextInput("Warning")
-        component.warning.toggleComponentVisibility()
 
         val image = PlatformFileWrapper(
             name = "normal.jpg",

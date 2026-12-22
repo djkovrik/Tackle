@@ -52,6 +52,7 @@ class EditorLimitTest : EditorTestSession() {
         component.warning.onTextInput("Draft")
         component.onWarningButtonClick()
         assertThat(component.draftForClose {}).isEqualTo(Draft.Changed)
+        component.warning.resolveDisable(requireNotNull(component.warning.model.value.disableRequest), false)
         component.warning.onClearTextInput()
         assertThat(component.draftForClose {}).isEqualTo(Draft.Clean)
     }
@@ -136,6 +137,7 @@ class EditorLimitTest : EditorTestSession() {
         component.onSendButtonClick()
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
         component.onWarningButtonClick()
+        component.warning.resolveDisable(requireNotNull(component.warning.model.value.disableRequest), true)
         assertThat(component.model.value.statusCharactersLeft).isEqualTo(0)
         assertThat(component.header.model.value.sendButtonAvailable).isTrue()
         component.onWarningButtonClick()

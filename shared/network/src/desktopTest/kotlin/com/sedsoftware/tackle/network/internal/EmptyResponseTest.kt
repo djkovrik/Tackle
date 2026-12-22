@@ -28,6 +28,32 @@ import kotlin.test.assertFailsWith
 class EmptyResponseTest {
 
     @Test
+    fun immediateAndScheduledPollFieldsAreExplicitAndAbsentFromPlainPosts() = runTest {
+        val bodies = ConcurrentLinkedQueue<String>()
+        val tenMinutesInSeconds = 600L
+        val denied = Response(HTTP_FORBIDDEN)
+        val expected = Json.parseToJsonElement("""{"options":["A","Б"],"expires_in":600,"multiple":true,"hide_totals":true}""")
+        withApi(denied, denied, denied, denied, bodies = bodies) {
+            for (scheduled in listOf(false, true)) {
+                for (enabled in listOf(false, true)) {
+                    val draft = NewStatusBundle.Builder().status("When?").scheduledAtDate(0).scheduledAtHour(12).scheduledAtMinute(0)
+                    if (enabled) {
+                        draft.pollOptions(listOf("A", "Б")).pollExpiresIn(tenMinutesInSeconds).pollAllowMultiple(true).pollHideTotals(true)
+                            .spoilerText("Finale").sensitive(true)
+                    }
+                    assertFailsWith<TackleException.RemoteServerException> {
+                        if (scheduled) sendStatusScheduled(draft.build()) else sendStatus(draft.build())
+                    }
+                    val body = Json.parseToJsonElement(bodies.remove()).jsonObject
+                    assertThat(body["poll"]).isEqualTo(if (enabled) expected else null)
+                    assertThat(body["spoiler_text"]).isEqualTo(if (enabled) JsonPrimitive("Finale") else null)
+                    assertThat(body["sensitive"]).isEqualTo(JsonPrimitive(enabled))
+                }
+            }
+        }
+    }
+
+    @Test
     fun immediateAndScheduledQuoteKeepOriginalIdAudienceAndPolicy() = runTest {
         val bodies = ConcurrentLinkedQueue<String>()
         val requests = withApi(Response(HTTP_FORBIDDEN), Response(HTTP_FORBIDDEN), bodies = bodies) {

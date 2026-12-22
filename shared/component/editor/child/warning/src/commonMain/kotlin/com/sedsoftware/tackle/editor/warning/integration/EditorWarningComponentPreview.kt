@@ -20,5 +20,6 @@ class EditorWarningComponentPreview(
 
     override fun onTextInput(text: String) = Unit
     override fun onClearTextInput() = Unit
+    override fun resolveDisable(request: Long, confirm: Boolean) = Unit
     override fun toggleComponentVisibility() = Unit
 }

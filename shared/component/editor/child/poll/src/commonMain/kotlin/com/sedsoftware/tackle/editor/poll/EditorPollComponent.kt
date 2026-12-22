@@ -31,5 +31,8 @@ interface EditorPollComponent {
         val deletionAvailable: Boolean,
         val pollButtonAvailable: Boolean,
         val pollContentVisible: Boolean,
+        val maxOptions: Int = 0,
+        val maxLength: Int = 0,
+        val durationEdited: Boolean = false,
     )
 }

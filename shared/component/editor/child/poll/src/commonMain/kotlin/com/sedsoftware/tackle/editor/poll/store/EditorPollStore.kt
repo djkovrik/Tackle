@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.editor.poll.store
 
 import com.arkivanov.mvikotlin.core.store.Store
 import com.sedsoftware.tackle.domain.model.Instance
+import com.sedsoftware.tackle.editor.poll.model.MIN_OPTIONS
 import com.sedsoftware.tackle.editor.poll.model.PollDuration
 import com.sedsoftware.tackle.editor.poll.model.PollChoiceOption
 import com.sedsoftware.tackle.editor.poll.store.EditorPollStore.Intent
@@ -28,13 +29,16 @@ interface EditorPollStore : Store<Intent, State, Nothing> {
         val options: List<PollChoiceOption> = emptyList(),
         val pollAvailable: Boolean = true,
         val pollVisible: Boolean = false,
+        val durationEdited: Boolean = false,
         val multiselectEnabled: Boolean = false,
         val hideTotalsEnabled: Boolean = false,
         val duration: PollDuration = PollDuration.NOT_SELECTED,
         val availableDurations: List<PollDuration> = emptyList(),
         val durationPickerVisible: Boolean = false,
-        val insertionAvailable: Boolean = false,
-        val deletionAvailable: Boolean = false,
-        val maxTextOptionLength: Int = 0,
-    )
+    ) {
+        val insertionAvailable: Boolean get() = options.size < config.polls.maxOptions && config.polls.maxCharactersPerOption > 0
+        val deletionAvailable: Boolean get() = options.size > MIN_OPTIONS
+        val canOpen: Boolean get() = pollAvailable && availableDurations.isNotEmpty() &&
+            config.polls.maxOptions >= MIN_OPTIONS && config.polls.maxCharactersPerOption > 0
+    }
 }
