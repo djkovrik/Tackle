@@ -86,6 +86,8 @@
     <string name="home_sections">Меню главной ленты</string>
     <string name="home_menu_inbox">Входящие</string>
     <string name="home_menu_scheduled">Запланированные</string>
+    <string name="home_to_top">Наверх</string>
+    <string name="home_back_to_reading">К месту чтения</string>
     <string name="home_compose">Написать пост</string>
     <string name="main_tab_explore">Обзор</string>
     <string name="main_tab_publications">Публикации</string>

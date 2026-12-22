@@ -90,6 +90,19 @@ class MainComponentTest : ComponentTest<MainComponent>() {
     }
 
     @Test
+    fun returningToHomeDoesNotReselectTheRetainedTab() {
+        val home = component.childStack.active.instance as MainComponent.Child.HomeTab
+        component.onTabClick(MainScreenTab.HOME)
+        assertThat(home.reselections.value).isEqualTo(1L)
+        component.onTabClick(MainScreenTab.EXPLORE)
+        component.onTabClick(MainScreenTab.HOME)
+        assertThat(component.childStack.active.instance).isEqualTo(home)
+        assertThat(home.reselections.value).isEqualTo(1L)
+        component.onTabClick(MainScreenTab.HOME)
+        assertThat(home.reselections.value).isEqualTo(2L)
+    }
+
+    @Test
     fun emptyHomeOpensAccountSearchAndReturnsToTheSameTimeline() {
         val home = (component.childStack.active.instance as MainComponent.Child.HomeTab).component
         assertThat(home.homeTimeline.model.value.emptyPlaceholderVisible).isEqualTo(true)

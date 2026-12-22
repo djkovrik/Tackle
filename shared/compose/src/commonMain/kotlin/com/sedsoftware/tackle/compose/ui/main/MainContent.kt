@@ -48,7 +48,10 @@ private fun ChildrenContent(
         modifier = modifier,
     ) {
         when (val child = it.instance) {
-            is MainComponent.Child.HomeTab -> HomeTabContent(component = child.component)
+            is MainComponent.Child.HomeTab -> {
+                val requests by child.reselections.subscribeAsState()
+                HomeTabContent(component = child.component, reselections = requests)
+            }
             is MainComponent.Child.ExploreTab -> ExploreTabContent(component = child.component)
             is MainComponent.Child.PublicationsTab -> PublicationsTabContent(component = child.component)
             is MainComponent.Child.NotificationsTab -> NotificationsTabContent(component = child.component)

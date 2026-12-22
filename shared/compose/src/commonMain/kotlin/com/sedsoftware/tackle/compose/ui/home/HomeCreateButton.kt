@@ -42,7 +42,11 @@ private const val SLIDE_MS = 170
 private const val FADE_MS = 150
 
 // Observe only travel consumed by the list. Pull-to-refresh and edge overscroll do not count.
-internal class HomeScroll(private val list: LazyListState, density: Density) : NestedScrollConnection {
+internal class HomeScroll(
+    private val list: LazyListState,
+    density: Density,
+    private val onMovement: (upward: Boolean, input: Boolean) -> Unit = { _, _ -> },
+) : NestedScrollConnection {
     private val top = with(density) { 24.dp.toPx() }
     private val threshold = with(density) { 16.dp.toPx() }
     private var travel = 0f
@@ -79,7 +83,10 @@ internal class HomeScroll(private val list: LazyListState, density: Density) : N
             } else {
                 -consumed.y
             }
-            if (consumed.y * delta < 0f) update(delta, atTop)
+            if (consumed.y * delta < 0f) {
+                update(delta, atTop)
+                onMovement(delta < 0f, source == NestedScrollSource.UserInput)
+            }
         }
         return Offset.Zero
     }

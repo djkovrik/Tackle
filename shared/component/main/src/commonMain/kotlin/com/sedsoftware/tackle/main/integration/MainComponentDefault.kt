@@ -142,7 +142,10 @@ class MainComponentDefault internal constructor(
 
     override fun onTabClick(tab: MainScreenTab) {
         when (tab) {
-            MainScreenTab.HOME -> navigation.bringToFront(Config.HomeTab)
+            MainScreenTab.HOME -> {
+                val home = stack.active.instance as? Child.HomeTab
+                if (home == null) navigation.bringToFront(Config.HomeTab) else home.reselect()
+            }
             MainScreenTab.EXPLORE -> navigation.bringToFront(Config.ExploreTab)
             MainScreenTab.PUBLICATIONS -> navigation.bringToFront(Config.PublicationsTab)
             MainScreenTab.NOTIFICATIONS -> navigation.bringToFront(Config.NotificationsTab)

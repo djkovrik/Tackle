@@ -89,6 +89,8 @@
     <string name="home_sections">Home menu</string>
     <string name="home_menu_inbox">Inbox</string>
     <string name="home_menu_scheduled">Scheduled</string>
+    <string name="home_to_top">Back to top</string>
+    <string name="home_back_to_reading">Back to reading</string>
     <string name="home_compose">Write a post</string>
     <string name="main_tab_explore">Explore</string>
     <string name="main_tab_publications">Publications</string>

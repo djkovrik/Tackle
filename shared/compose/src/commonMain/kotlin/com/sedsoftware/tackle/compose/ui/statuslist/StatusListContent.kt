@@ -2,6 +2,7 @@
 
 package com.sedsoftware.tackle.compose.ui.statuslist
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.sedsoftware.tackle.compose.ui.home.HomeViewport
 import com.arkivanov.decompose.extensions.compose.lazyitems.ChildItemsLifecycleController
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.items.ChildItems
@@ -97,6 +100,8 @@ internal fun StatusListContent(
     lazyListState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(),
     onFindPeople: (() -> Unit)? = null,
+    localPosition: State<Boolean>? = null,
+    homeViewport: HomeViewport? = null,
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
@@ -109,7 +114,7 @@ internal fun StatusListContent(
     if (model.timeline == Timeline.Home) {
         val target = model.restoreId
         val index = if (target == null) -1 else childItems.items.indexOfFirst { it.id == target }
-        LaunchedEffect(component, target, index, model.hasMarker) {
+        LaunchedEffect(component, target, index, model.hasMarker, localPosition) {
             if (target != null) {
                 // Decompose can publish the model before its child items.
                 if (index >= 0) {
@@ -118,17 +123,17 @@ internal fun StatusListContent(
                 }
             } else {
                 snapshotFlow {
-                    if (lazyListState.isScrollInProgress) null
+                    val id = if (lazyListState.isScrollInProgress) null
                     else lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
+                    id to (localPosition?.value == true)
                 }
                     // A short list can clamp scrollToItem to a newer row. Do not advance on layout alone.
-                    .dropWhile { it == null }
+                    .dropWhile { it.first == null }
                     .drop(if (model.hasMarker) 1 else 0)
-                    .collectLatest { id ->
-                        if (id != null) {
-                            delay(POSITION_SETTLE_MS)
-                            component.onPositionChanged(id)
-                        }
+                    .collectLatest { (id, local) ->
+                        if (id == null || local) return@collectLatest
+                        delay(POSITION_SETTLE_MS)
+                        if (localPosition?.value != true) component.onPositionChanged(id)
                     }
             }
         }
@@ -138,7 +143,8 @@ internal fun StatusListContent(
         if (model.loadMoreKey == null) return@LaunchedEffect
         val lastItemId = model.lastItemId
         snapshotFlow {
-            lastItemId == null || lazyListState.layoutInfo.visibleItemsInfo.lastOrNull()?.key == lastItemId
+            localPosition?.value != true &&
+                (lastItemId == null || lazyListState.layoutInfo.visibleItemsInfo.lastOrNull()?.key == lastItemId)
         }.collect { atEnd ->
             if (atEnd) component.onLoadMoreRequest()
         }
@@ -165,23 +171,26 @@ internal fun StatusListContent(
             state = lazyListState,
         ) {
             itemsIndexed(items = childItems.items, key = { _, status: Status -> status.id }) { index: Int, status: Status ->
-                StatusContent(
-                    component = component.items[status],
-                )
-
-                if (index < childItems.items.lastIndex) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .alpha(alpha = 0.1f)
+                val row: @Composable () -> Unit = {
+                    StatusContent(
+                        component = component.items[status],
                     )
-                }
 
-                if (index == childItems.items.lastIndex) {
-                    FeedFooter(model, component, showRefreshMessage)
+                    if (index < childItems.items.lastIndex) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .alpha(alpha = 0.1f)
+                        )
+                    }
+
+                    if (index == childItems.items.lastIndex) {
+                        FeedFooter(model, component, showRefreshMessage)
+                    }
                 }
+                if (homeViewport == null) row() else Column(homeViewport.track(status.id)) { row() }
             }
         }
 
