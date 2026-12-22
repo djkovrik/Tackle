@@ -1,8 +1,12 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.custom.navigation.BottomNavigationBar
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.profile.ProfileContent
@@ -43,6 +47,28 @@ private fun MainTabPreview(child: MainComponent.Child) = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewHomeTimeline() = MainTabPreview(MainComponent.Child.HomeTab(HomeTabComponentPreview(statuses)))
+
+@Preview
+@Composable
+private fun PreviewHomeIconRail() = WideHomePreview(720)
+
+@Preview
+@Composable
+private fun PreviewHomeLabelledRail() = WideHomePreview(960)
+
+@Preview
+@Composable
+private fun PreviewHomeRailLargeText() = WideHomePreview(960, fontScale = 2f)
+
+@Composable
+private fun WideHomePreview(widthDp: Int, fontScale: Float = 1f) = ScreenPreview {
+    BoxWithConstraints {
+        val density = Density(constraints.maxWidth.toFloat() / widthDp, fontScale)
+        CompositionLocalProvider(LocalDensity provides density) {
+            MainContent(MainComponentPreview(MainComponent.Child.HomeTab(HomeTabComponentPreview(statuses))))
+        }
+    }
+}
 
 @Preview
 @Composable

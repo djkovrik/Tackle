@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -60,14 +61,28 @@ internal enum class AtlasTab(val icon: AtlasIcon, val label: StringResource) {
 private val indicatorWidth = 44.dp
 private val indicatorEasing = CubicBezierEasing(0.2f, 0f, 0.1f, 1f)
 
+internal class AtlasTabFocus {
+    private val requesters = AtlasTab.entries.associateWith { FocusRequester() }
+    var current: AtlasTab? = null
+        private set
+
+    fun target(tab: AtlasTab): Modifier = Modifier.focusRequester(requesters.getValue(tab)).onFocusChanged {
+        if (it.isFocused) current = tab else if (current == tab) current = null
+    }
+
+    fun request(tab: AtlasTab) {
+        requesters.getValue(tab).requestFocus()
+    }
+}
+
 @Composable
 internal fun AtlasTabs(
     selected: AtlasTab,
     onSelect: (AtlasTab) -> Unit,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
+    focus: AtlasTabFocus = remember { AtlasTabFocus() },
 ) {
-    val focus = remember { AtlasTab.entries.map { FocusRequester() } }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(modifier.fillMaxWidth().selectableGroup()) {
         val width = maxOf(maxWidth, TackleSpacing.minimumTarget * AtlasTab.entries.size)
@@ -78,10 +93,10 @@ internal fun AtlasTabs(
                     val label = stringResource(tab.label)
                     Box(
                         modifier = Modifier.weight(1f).semantics { contentDescription = label }
-                            .focusRequester(focus[tab.ordinal])
+                            .then(focus.target(tab))
                             .onPreviewKeyEvent { event ->
                                 val next = tab.destination(event, rtl) ?: return@onPreviewKeyEvent false
-                                focus[next.ordinal].requestFocus()
+                                focus.request(next)
                                 onSelect(next)
                                 true
                             }

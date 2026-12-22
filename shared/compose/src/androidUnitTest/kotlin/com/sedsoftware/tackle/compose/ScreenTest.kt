@@ -55,8 +55,22 @@ class ScreenTest(
             // Remove each name when promoting its approved light and dark pair.
             // Migrated scenes retain their pre-redesign files until approval. Prefix the
             // candidate case so even record mode cannot overwrite those historical pairs.
-            val migrated = setOf("VideoViewer", "VideoDownloadUnknownSize")
+            val migrated = setOf(
+                "VideoViewer", "VideoDownloadUnknownSize",
+                // D07.2 / D07.4. These existing scenes render MainContent or its bottom bar.
+                "HomeTimeline", "HomePositionRetry", "PublicationsLocal", "PublicationsFederated", "PublicationsRemote",
+                "ExploreTab", "ExploreResults", "ExploreAccounts", "ExploreLoading", "ExploreEmptyPosts", "ExploreRetry",
+                "ExplorePageRetry", "ExploreCollectionResult", "NotificationsTab", "FollowRequests", "FollowRequestNotifications",
+                "ProfileTab", "ProfileApprovalEnabled", "ProfileApprovalLoadError", "ProfileApprovalSaveError",
+                "ProfileApprovalSaving", "ProfileApprovalLoading", "ProfileLogout", "ProfileEditor", "ProfileEditorUnknown",
+                "ProfileEditorLoadError", "ProfileEditorSaveError", "ProfileEditorSaved", "ProfileCollectionConsent", "ProfileDiscovery",
+                "Alerts", "AlertsDetails", "AlertsRetry", "AlertsError", "AlertsEmpty", "AlertsRequests", "AlertsRequestDetails",
+                "AlertsPending", "AlertsPolicy", "PushEntry", "DiscoveryTags", "DiscoveryPosts", "DiscoveryLinks",
+                "DiscoveryLinkTimeline", "DiscoveryDirectory", "DiscoverySuggestionsRetry",
+                "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
+            )
             val candidates = migrated + setOf(
+                "HomeIconRail", "HomeLabelledRail", "HomeRailLargeText",
                 "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
                 "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",
                 "CatalogMulberryDropdown", "CatalogMulberrySheet160", "CatalogMulberryMessages",
