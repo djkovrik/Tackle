@@ -9,7 +9,9 @@ import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
+import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.FilterAction
@@ -159,6 +161,26 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         assertThat(store.state.items).isEqualTo(listOf(items.first()))
         assertThat(store.state.nextMaxId).isEqualTo("new")
         assertThat(labels.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun localBookmarkCannotResurrectQuoteButAFreshServerPageCanReauthorizeIt() = runTest {
+        val denied = items.first().copy(quote = StatusQuote(QuoteState.REVOKED))
+        val accepted = denied.copy(quote = StatusQuote(QuoteState.ACCEPTED, items.last()))
+        val stale = accepted.copy(bookmarked = true)
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(listOf(denied), null)
+        store.init()
+        store.accept(StatusListStore.Intent.StatusUpdated(stale))
+        assertThat(store.state.items.single()).isEqualTo(denied.copy(bookmarked = true))
+        val delayed = CompletableDeferred<StatusPage>()
+        pending = delayed
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        store.accept(StatusListStore.Intent.StatusUpdated(stale))
+        delayed.complete(StatusPage(listOf(denied), null))
+        assertThat(store.state.items.single().quote).isEqualTo(denied.quote)
+        pending = CompletableDeferred(StatusPage(listOf(accepted), null))
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        assertThat(store.state.items.single().quote?.openableId).isEqualTo(items.last().id)
     }
 
     @Test

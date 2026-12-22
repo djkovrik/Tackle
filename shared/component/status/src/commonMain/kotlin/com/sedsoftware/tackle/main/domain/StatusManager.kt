@@ -9,7 +9,7 @@ import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.StatusContextAction
-import com.sedsoftware.tackle.utils.extension.toNormalizedUrl
+import com.sedsoftware.tackle.main.model.previewDestination
 import kotlinx.coroutines.CancellationException
 
 internal fun Poll.hasSameChoices(other: Poll): Boolean =
@@ -126,8 +126,8 @@ internal class StatusManager(
     }
 
     fun openUrl(url: String): Result<Unit> = runCatching {
-        val normalizedUrl = url.toNormalizedUrl()
-        tools.openUrl(normalizedUrl)
+        // Instance normalization strips @ paths and embedded query URLs from absolute links.
+        tools.openUrl(requireNotNull(previewDestination(url)).url)
     }
 
     fun quoteTarget(status: Status): QuoteTarget? {

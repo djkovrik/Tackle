@@ -23,7 +23,7 @@ class ScreenTest(
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
-            locale = if (scene == "PublicationsRemoteEmpty160" || scene == "StatusNarrow160") "ru" else "en",
+            locale = if (scene in setOf("PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160")) "ru" else "en",
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
         ),
         maxPercentDifference = 0.0,
@@ -58,6 +58,8 @@ class ScreenTest(
             val migrated = setOf(
                 // M02.3 also changed the embedded pagination indicator in this catalog.
                 "CatalogProgress",
+                // D06.9. The catalog renders the same link preview as the post body.
+                "CatalogCards",
                 // D06.1 / D06.11. Existing scenes that render the shared post body.
                 "StatusBoostedAuthor", "HashtagTimeline", "ProfilePosts", "ListTimeline", "DiscoveryTagTimeline", "DiscoveryTagRetry",
                 "ThreadPosts", "FilteredStatuses", "ReadingCollapsed", "ReadingExpanded",
@@ -80,6 +82,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "StatusCardsEn160", "StatusCardsRu160", "StatusQuoteStates", "StatusLinkVariants",
                 "StatusContexts", "StatusNarrow160",
                 "WindowCloseProfile", "WindowCloseSaving",
                 "HomeIconRail", "HomeLabelledRail", "HomeRailLargeText",

@@ -36,6 +36,7 @@ import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.StatusAction
+import com.sedsoftware.tackle.main.model.previewDestination
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
@@ -188,7 +189,7 @@ private fun StatusBody(
 private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model) {
     val attachments = model.status.mediaAttachments
     val card = model.status.card
-    val hasPreview = card != null && (card.image.isNotBlank() || card.blurhash.isNotEmpty())
+    val hasPreview = card != null && card.image.isNotBlank() && previewDestination(card.url) != null
     if (attachments.isEmpty() && !hasPreview) return
 
     if (model.mediaWarnings.isNotEmpty()) {

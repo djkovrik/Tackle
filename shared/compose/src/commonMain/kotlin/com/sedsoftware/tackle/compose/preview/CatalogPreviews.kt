@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.custom.LoadingDotsText
 import com.sedsoftware.tackle.compose.custom.RotatingProgress
 import com.sedsoftware.tackle.compose.custom.shimmerEffectBrush
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.editor.child.attachment.EditorAttachmentsContent
 import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.AttachmentPreviewImageStub
 import com.sedsoftware.tackle.compose.ui.editor.child.header.content.LanguageSelectorItem
@@ -164,9 +165,11 @@ private fun PreviewCatalogCards() = CatalogColumn {
     val photo = requireNotNull(StatusPreviewStubs.statusWithPreviewCardImage.card)
     val link = requireNotNull(StatusPreviewStubs.statusWithPreviewCardLink.card)
     val video = requireNotNull(StatusPreviewStubs.statusWithPreviewCardVideo.card)
-    StatusPreviewCard(photo.copy(image = "", description = ""), onUrlClick = {})
-    StatusPreviewCard(link.copy(description = ""), onUrlClick = {}, showImage = false)
-    StatusPreviewCard(video.copy(image = "", description = "", authors = emptyList()), onUrlClick = {})
+    MulberryTheme {
+        StatusPreviewCard(photo.copy(image = "", description = ""), onUrlClick = {})
+        StatusPreviewCard(link.copy(description = ""), onUrlClick = {}, showImage = false)
+        StatusPreviewCard(video.copy(image = "", description = "", authors = emptyList()), onUrlClick = {})
+    }
 }
 
 @Preview

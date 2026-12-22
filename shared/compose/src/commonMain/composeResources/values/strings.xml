@@ -41,6 +41,7 @@
     <string name="quote_blocked_account">Quoted account blocked</string>
     <string name="quote_blocked_domain">Quoted domain blocked</string>
     <string name="quote_muted">Quoted account muted</string>
+    <string name="quote_unauthorized">No permission to view quoted post</string>
     <string name="quote_unavailable">Quoted post unavailable</string>
     <string name="thread_open">Open thread</string>
     <string name="thread_title">Thread</string>

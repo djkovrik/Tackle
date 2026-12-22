@@ -128,6 +128,27 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun staleBookmarkRemovalDoesNotReopenARevokedQuoteInRetainedHome() {
+        val timeline = home.homeTimeline
+        val original = post.copy(id = "43")
+        val accepted = post.copy(quote = StatusQuote(QuoteState.ACCEPTED, original))
+        val restricted = post.copy(quote = StatusQuote(QuoteState.REVOKED))
+        timeline.updateStatus(restricted)
+        everySuspend { api.bookmarks(first) } returns StatusPage(listOf(accepted), null)
+        everySuspend { api.unbookmarkStatus(post.id) } returns accepted.copy(bookmarked = false)
+        home.onBookmarksClick()
+        val saved = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        saved.items[accepted].onMenuActionClick(StatusContextAction.UNBOOKMARK)
+        saved.onBack()
+        val remaining = timeline.items.value.items.single()
+        assertThat(remaining.bookmarked).isEqualTo(false)
+        assertThat(remaining.quote).isEqualTo(restricted.quote)
+        timeline.items[remaining].onStatusClick(quoted = true)
+        assertThat(home.homeTimeline).isEqualTo(timeline)
+        verifySuspend(exactly(0)) { api.getStatus(original.id) }
+    }
+
+    @Test
     fun deletingQuotedPostInsideThreadLeavesANonOpenableCardInHome() {
         val timeline = home.homeTimeline
         val own = post.copy(id = "43", account = post.account.copy(id = "own"))

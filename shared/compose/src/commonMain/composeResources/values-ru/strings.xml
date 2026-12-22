@@ -38,6 +38,7 @@
     <string name="quote_blocked_account">Автор цитаты заблокирован</string>
     <string name="quote_blocked_domain">Домен цитируемой публикации заблокирован</string>
     <string name="quote_muted">Публикации этого автора скрыты</string>
+    <string name="quote_unauthorized">Нет доступа к цитируемой публикации</string>
     <string name="quote_unavailable">Цитируемая публикация недоступна</string>
     <string name="thread_open">Открыть обсуждение</string>
     <string name="thread_title">Обсуждение</string>

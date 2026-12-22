@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.PreviewCard
 import com.sedsoftware.tackle.domain.model.QuoteApproval
 import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.QuoteTarget
@@ -20,6 +21,7 @@ import com.sedsoftware.tackle.domain.model.StatusMention
 import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.PreviewCardType
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
@@ -518,6 +520,53 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         verify(exactly(1)) { tools.shareUrl(testStatus.account.displayName, testStatus.url) }
     }
 
+
+    @Test
+    fun localActionsCannotReopenARestrictedQuoteOnTheSameRevision() = runTest {
+        val accepted = StatusQuote(QuoteState.ACCEPTED, testStatus.copy(id = "quoted"))
+        val stale = testStatus.copy(quote = accepted, bookmarked = true)
+        for (state in QuoteState.entries.filterNot { it == QuoteState.ACCEPTED }) {
+            val row = testStatus.copy(quote = StatusQuote(state))
+            val current = listOf(row).withUpdatedStatus(stale).single()
+            assertThat(current.quote).isEqualTo(row.quote)
+            assertThat(current.bookmarked).isTrue()
+            createRow(current).onStatusClick(quoted = true)
+            val boost = testStatus.copy(id = "boost", reblog = row)
+            val incoming = boost.copy(reblog = stale)
+            assertThat(listOf(boost).withUpdatedStatus(incoming).single().reblog?.quote).isEqualTo(row.quote)
+        }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun unsafeLinkNeverReachesPlatformTools() = runTest {
+        component.onUrlClick("https://trails.example/<bad>")
+        component.onUrlClick("file:///local")
+        component.onUrlClick("https://trails.example@other.example/")
+        verify(exactly(0)) { tools.openUrl(any()) }
+    }
+
+    @Test
+    fun boostedPreviewPreservesOriginalWebAddressAtPlatformBoundary() = runTest {
+        val addresses = listOf(
+            "HTTPS://Trails.example:8443/@rider?q=ab%2Fc&to=https://other.example/@jo#map",
+            "http://trails.example:8080/a?next=@other.example",
+            "https://[2001:db8::2]:8443/path",
+            "trails.example/@rider",
+            "https://пример.рф/дорожка",
+            "https://[::ffff:192.0.2.1]/map",
+            "https://trails.example/@trails.example/path",
+            "https://trails.example/?next=https://other.example/map",
+        )
+        for (address in addresses) {
+            val card = PreviewCard(address, "", "", PreviewCardType.LINK, emptyList(), "", "", "", 0, 0, "", "", "")
+            val post = testStatus.copy(id = "original", card = card)
+            createRow(testStatus.copy(reblog = post)).onUrlClick(address)
+            val expected = if (address.contains("://")) address else "https://$address"
+            verify(exactly(1)) { tools.openUrl(expected) }
+        }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
 
     @Test
     fun unknownAttachmentOpensOnlyWebLinksAndDoesNotEnterImageGallery() = runTest {
