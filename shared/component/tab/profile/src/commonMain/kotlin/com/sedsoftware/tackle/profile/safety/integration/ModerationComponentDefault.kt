@@ -32,6 +32,7 @@ class ModerationComponentDefault(
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val onError: (Throwable) -> Unit = {},
     initialPostId: String? = null,
+    private val onAccountUnblocked: (String) -> Unit = {},
     private val onAccountBlocked: (String) -> Unit = {},
     private val onChanged: () -> Unit,
 ) : ModerationComponent, ComponentContext by componentContext {
@@ -106,7 +107,10 @@ class ModerationComponentDefault(
 
     override fun onUndo(entry: Entry) {
         if (entry !in state.value.entries) return
-        request(Feedback.SAVE_FAILED) { current ->
+        val blocked = state.value.section == Section.BLOCKED
+        request(Feedback.SAVE_FAILED, onSuccess = {
+            if (blocked) onAccountUnblocked(entry.id)
+        }) { current ->
             manager.undo(current.section, entry.id)
             current.copy(entries = current.entries - entry, feedback = Feedback.SAVED)
         }
@@ -117,6 +121,7 @@ class ModerationComponentDefault(
         if (state.value.report != null) return
         request(Feedback.SAVE_FAILED, onSuccess = {
             if (action == Action.BLOCK) onAccountBlocked(relationship.id)
+            if (action == Action.UNBLOCK) onAccountUnblocked(relationship.id)
         }) { current ->
             val updated = manager.change(relationship, current.domain, action)
             current.copy(relationship = updated, feedback = Feedback.SAVED)

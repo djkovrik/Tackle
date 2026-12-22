@@ -306,7 +306,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getQuotes(id: String, maxId: String?): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ::mapStatusPage,
@@ -319,7 +319,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun revokeQuote(id: String, quotingStatusId: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -329,7 +329,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun updateQuotePolicy(id: String, policy: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Put,
             authenticated = true,
             responseMapper = StatusMapper::map,

@@ -37,6 +37,7 @@ import tackle.shared.compose.generated.resources.editor_title
 @Composable
 internal fun TackleScreenTemplate(
     modifier: Modifier = Modifier,
+    navigationModifier: Modifier = Modifier,
     cornerRadius: Dp = 8.dp,
     titleResource: StringResource? = null,
     titleString: String? = null,
@@ -80,7 +81,7 @@ internal fun TackleScreenTemplate(
                     if (navigationIcon != null) {
                         TackleIconButton(
                             iconRes = navigationIcon,
-                            modifier = Modifier.semantics {
+                            modifier = navigationModifier.semantics {
                                 if (navigationDescription != null) contentDescription = navigationDescription
                             },
                             containerColor = colors.headerContainerColor,

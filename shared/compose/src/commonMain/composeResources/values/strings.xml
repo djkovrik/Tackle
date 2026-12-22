@@ -18,6 +18,13 @@
     <string name="quotes_loading">Loading quotes…</string>
     <string name="quotes_empty">No quotes yet</string>
     <string name="quotes_error">Could not load quotes</string>
+    <string name="quotes_actions">Actions for the post by @%1$s</string>
+    <string name="quotes_revoke_failed">Could not revoke this quote.</string>
+    <string name="quotes_uncertain">We couldn’t confirm whether the quote was revoked.</string>
+    <string name="quotes_check">Check status</string>
+    <string name="quotes_retry">Retry revocation</string>
+    <string name="quotes_empty_hint">Posts quoting this post will appear here.</string>
+    <string name="quotes_error_hint">Check your connection and try again.</string>
     <string name="quotes_revoke">Revoke quote</string>
     <string name="quotes_revoke_title">Revoke this quote?</string>
     <string name="quotes_revoke_text">Your post will no longer appear in this post by @%1$s. Their own text will remain.</string>

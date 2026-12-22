@@ -197,13 +197,18 @@ abstract class PostCommandsFixture : NavigationTestSession() {
     protected fun RootComponent.timeline() = (childStack.value.active.instance as RootComponent.Child.Main).component
         .childStack.value.active.instance.let { (it as MainComponent.Child.HomeTab).component.homeTimeline }
 
-    protected fun mounted(sheet: Boolean = false, block: ComposeUiTest.(RootComponent) -> Unit) {
+    protected fun mounted(
+        sheet: Boolean = false,
+        locale: Locale = Locale.ENGLISH,
+        dark: Boolean = false,
+        block: ComposeUiTest.(RootComponent) -> Unit,
+    ) {
         val previous = Locale.getDefault()
         val size = if (sheet) Size(320f, 640f) else Size(480f, 1200f)
         val density = Density(1f, if (sheet) 1.6f else 1f)
         val presentation = if (sheet) MenuPresentation.Sheet else MenuPresentation.Dropdown
         try {
-            Locale.setDefault(Locale.ENGLISH)
+            Locale.setDefault(locale)
             runSkikoComposeUiTest(size = size, density = density) {
                 val lifecycle = LifecycleRegistry()
                 val root = runOnUiThread { createHomeRoot(lifecycle, version = 7).also { lifecycle.resume() } }
@@ -215,7 +220,7 @@ abstract class PostCommandsFixture : NavigationTestSession() {
                             LocalInspectionMode provides true,
                             LocalFileKitDialogSettings provides settings,
                             LocalPostMenuPresentation provides presentation,
-                        ) { TackleTheme { RootContent(root) } }
+                        ) { TackleTheme(systemIsDark = dark) { RootContent(root) } }
                     }
                     block(root)
                 } finally {

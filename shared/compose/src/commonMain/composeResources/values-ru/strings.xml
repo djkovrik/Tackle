@@ -15,6 +15,13 @@
     <string name="quotes_loading">Загрузка цитат…</string>
     <string name="quotes_empty">Пока нет цитат</string>
     <string name="quotes_error">Не удалось загрузить цитаты</string>
+    <string name="quotes_actions">Действия с публикацией @%1$s</string>
+    <string name="quotes_revoke_failed">Не удалось отозвать цитату.</string>
+    <string name="quotes_uncertain">Не удалось узнать, отозвана ли цитата.</string>
+    <string name="quotes_check">Проверить статус</string>
+    <string name="quotes_retry">Повторить отзыв</string>
+    <string name="quotes_empty_hint">Здесь появятся публикации, в которых цитируют этот пост.</string>
+    <string name="quotes_error_hint">Проверьте подключение и попробуйте ещё раз.</string>
     <string name="quotes_revoke">Отозвать цитату</string>
     <string name="quotes_revoke_title">Отозвать цитату?</string>
     <string name="quotes_revoke_text">В публикации @%1$s больше не будет видно ваш пост. Текст автора останется.</string>

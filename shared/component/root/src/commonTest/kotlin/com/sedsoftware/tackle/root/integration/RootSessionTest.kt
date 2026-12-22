@@ -208,13 +208,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         assertThat(editorQuote).isEqualTo(target)
         editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
         assertThat(component.childStack.active.instance).isEqualTo(main)
-        val quoting = post.copy(id = "43")
-        everySuspend { authorized.getStatus(post.id) } returns post
-        everySuspend { authorized.getQuotes(post.id, null) } returns StatusPage(listOf(quoting), null)
-        mainOutput(ComponentOutput.SingleStatus.QuotesRequested(post.id))
-        val list = (component.childStack.active.instance as RootComponent.Child.Quotes).component
-        assertThat(list.model.value.statuses).isEqualTo(listOf(quoting))
-        list.onBack()
+        checkQuoteUpdate(component, authorized, mainOutput)
         assertThat(component.childStack.active.instance).isEqualTo(main)
     }
 
@@ -264,6 +258,11 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     @Test
     fun filterChangesInvalidateHomeAndBackClosesDetailsBeforeLeaving() = runTest {
         component.checkFilterChangesInvalidateHomeAndBackClosesDetailsBeforeLeaving(authorized, mainOutput)
+    }
+
+    @Test
+    fun blockingQuotingAuthorFromThreadRemovesStaleListEntry() = runTest {
+        checkBlockedAuthor(component, authorized, mainOutput)
     }
 
     @Test
@@ -1315,4 +1314,60 @@ private fun stubSession(authorized: AuthorizedApi) {
     everySuspend { authorized.getAccountFeaturedTags(any()) } returns emptyList()
     everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(emptyList(), null)
     everySuspend { authorized.getPreferences() } returns UserPreferences(language = "fr")
+}
+
+@OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+private fun checkBlockedAuthor(
+    component: RootComponent,
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+) {
+    val main = (component.childStack.active.instance as RootComponent.Child.Main).component
+    every { main.refreshAfterSafetyChange() } returns Unit
+    val post = ReplyFixtures.status.copy(id = "42")
+    val author = post.account.copy(id = "other", acct = "alex@social.example")
+    val quoting = post.copy(id = "43", account = author)
+    val flags = SafetyRelationship(author.id, false, false, false, false)
+    every { main.onAccountBlocked(author.id) } returns Unit
+    everySuspend { authorized.getAccount(author.id) } returns author
+    everySuspend { authorized.getSafetyRelationship(author.id) } returns flags
+    everySuspend { authorized.setAccountBlocked(author.id, true) } returns flags.copy(blocking = true)
+    everySuspend { authorized.getStatus(post.id) } returns post
+    everySuspend { authorized.getStatus(quoting.id) } returns quoting
+    everySuspend { authorized.getStatusContext(quoting.id) } returns StatusContext(emptyList(), emptyList())
+    everySuspend { authorized.getQuotes(post.id, null) } returns StatusPage(listOf(quoting), null)
+    mainOutput(ComponentOutput.SingleStatus.QuotesRequested(post.id))
+    val list = (component.childStack.active.instance as RootComponent.Child.Quotes).component
+    list.onStatusClick(quoting.id)
+    val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+    thread.items[quoting].onAuthorClick()
+    val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+    profile.onSafetyClick()
+    val safety = (component.childStack.active.instance as RootComponent.Child.Moderation).component
+    safety.onAction(ModerationComponent.Action.BLOCK)
+    repeat(3) { component.onBack() }
+    assertThat(list.model.value.statuses.isEmpty()).isEqualTo(true)
+    list.onStatusClick(quoting.id)
+    assertThat(component.childStack.active.instance).isEqualTo(RootComponent.Child.Quotes(list))
+}
+
+private fun checkQuoteUpdate(
+    component: RootComponent,
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+) {
+    val main = component.childStack.active.instance
+    val post = ReplyFixtures.status.copy(id = "42")
+    val quoting = post.copy(id = "43")
+    everySuspend { authorized.getStatus(post.id) } returns post
+    everySuspend { authorized.getQuotes(post.id, null) } returns StatusPage(listOf(quoting), null)
+    mainOutput(ComponentOutput.SingleStatus.QuotesRequested(post.id))
+    val list = (component.childStack.active.instance as RootComponent.Child.Quotes).component
+    assertThat(list.model.value.statuses).isEqualTo(listOf(quoting))
+    every { (main as RootComponent.Child.Main).component.updateStatus(any()) } returns Unit
+    mainOutput(ComponentOutput.SingleStatus.Updated(quoting.copy(spoilerText = "Hidden")))
+    assertThat(list.model.value.statuses.single().spoilerText).isEqualTo("Hidden")
+    mainOutput(ComponentOutput.SingleStatus.Updated(quoting))
+    assertThat(list.model.value.statuses.single().spoilerText).isEqualTo("Hidden")
+    list.onBack()
 }

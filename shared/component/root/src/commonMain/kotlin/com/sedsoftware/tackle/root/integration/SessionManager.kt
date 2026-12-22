@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.root.integration
 
 import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.quotes.domain.QuotesSession
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val REVOCATION_TIMEOUT_MS = 10_000L
@@ -12,6 +13,28 @@ internal class SessionManager(
     private val onSessionReady: (TackleSettings) -> Unit = {},
     private val onSessionEnded: (TackleSettings) -> Unit = {},
 ) {
+    private var quotes: QuotesSession? = null
+
+    fun quotesSession(): QuotesSession {
+        quotes?.takeIf { it.current() }?.let { return it }
+        closeQuotes()
+        val host = settings.domainNormalized
+        val owner = settings.ownId
+        val token = settings.token
+        return QuotesSession(host, token) {
+            host == settings.domainNormalized && owner == settings.ownId && token == settings.token
+        }.also { quotes = it }
+    }
+
+    fun onDeleted(id: String) {
+        quotes?.removed(id)
+    }
+
+    fun closeQuotes() {
+        quotes?.close()
+        quotes = null
+    }
+
     fun ready() = onSessionReady(settings)
 
     fun currentSessionCheck(): () -> Boolean {
@@ -28,6 +51,7 @@ internal class SessionManager(
         val id = settings.clientId
         val secret = settings.clientSecret
 
+        closeQuotes()
         onSessionEnded(settings)
         settings.token = ""
         settings.vapidPublicKey = ""

@@ -86,6 +86,31 @@ class EmptyResponseTest {
     }
 
     @Test
+    fun quoteRequestsStayBoundToTheOriginalPostAndSession() = runTest {
+        val requests = withApi(Response(HTTP_OK, "[]"), Response(HTTP_FORBIDDEN), Response(HTTP_FORBIDDEN)) { host ->
+            val api = TackleAuthorizedApi({ "$host/replacement" }, { "replacement" })
+            var current = true
+            withContext(PostRequest("42", host, "original") { current }) {
+                assertFailsWith<IllegalStateException> { api.revokeQuote("43", "42") }
+                api.getQuotes("42", "cursor")
+                assertFailsWith<TackleException.RemoteServerException> { api.updateQuotePolicy("42", "public") }
+                assertFailsWith<TackleException.RemoteServerException> { api.revokeQuote("42", "43") }
+                current = false
+                assertFailsWith<IllegalStateException> { api.getQuotes("42", null) }
+                assertFailsWith<IllegalStateException> { api.updateQuotePolicy("42", "public") }
+                assertFailsWith<IllegalStateException> { api.revokeQuote("42", "43") }
+            }
+        }
+        assertThat(requests).isEqualTo(
+            listOf(
+                "GET /api/v1/statuses/42/quotes?max_id=cursor Bearer original",
+                "PUT /api/v1/statuses/42/interaction_policy Bearer original",
+                "POST /api/v1/statuses/42/quotes/43/revoke Bearer original",
+            )
+        )
+    }
+
+    @Test
     fun searchStillRequiresJsonForEmptySuccesses() = runTest {
         val query = SearchRequestBundle(query = "test", type = "accounts")
         withApi(Response(HTTP_OK), Response(HTTP_NO_CONTENT)) {
@@ -94,7 +119,10 @@ class EmptyResponseTest {
         }
     }
 
-    private suspend fun withApi(vararg responses: Response, test: suspend TackleAuthorizedApi.() -> Unit): List<String> {
+    private suspend fun withApi(
+        vararg responses: Response,
+        test: suspend TackleAuthorizedApi.(String) -> Unit,
+    ): List<String> {
         val queue = ConcurrentLinkedQueue(responses.toList())
         val requests = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -109,7 +137,8 @@ class EmptyResponseTest {
         }
         server.start()
         try {
-            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).test()
+            val host = "http://127.0.0.1:${server.address.port}"
+            TackleAuthorizedApi({ host }, { "token" }).test(host)
             return requests.toList()
         } finally {
             server.stop(0)

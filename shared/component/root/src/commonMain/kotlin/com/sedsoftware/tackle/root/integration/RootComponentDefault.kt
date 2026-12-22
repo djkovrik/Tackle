@@ -311,6 +311,7 @@ class RootComponentDefault internal constructor(
 
     init {
         lifecycle.doOnDestroy {
+            session.closeQuotes()
             scope.cancel()
         }
     }
@@ -404,6 +405,7 @@ class RootComponentDefault internal constructor(
             return
         }
         when (val child = stack.active.instance) {
+            is Child.Quotes -> child.component.onBack()
             is Child.Edit -> child.component.onBack()
             is Child.Lists -> child.component.onBack()
             is Child.Collections -> child.component.onClose()
@@ -449,8 +451,10 @@ class RootComponentDefault internal constructor(
                     statusId = config.id,
                     ownId = actions.ownId(),
                     gateway = QuotesApi(actions.api),
+                    session = session.quotesSession(),
+                    foreground = { stack.active.configuration == config },
                     openThread = openThreadFrom(config),
-                    close = ::onBack,
+                    close = { childNavigation.pop() },
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                     onUpdated = ::updateRows,
                 )
@@ -472,6 +476,7 @@ class RootComponentDefault internal constructor(
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                     initialPostId = config.postId,
                     onAccountBlocked = ::onAccountBlocked,
+                    onAccountUnblocked = { session.quotesSession().unblock(it) },
                     onChanged = ::refreshAfterSafetyChange,
                 )
             )
@@ -742,6 +747,7 @@ class RootComponentDefault internal constructor(
     }
 
     private fun onAccountBlocked(accountId: String) {
+        session.quotesSession().block(accountId)
         stack.value.backStack.forEach { entry ->
             when (val child = entry.instance) {
                 is Child.Main -> child.component.onAccountBlocked(accountId)
@@ -769,6 +775,7 @@ class RootComponentDefault internal constructor(
             when (val child = entry.instance) {
                 is Child.Main -> child.component.refreshAfterSafetyChange()
                 is Child.Inbox -> child.component.refreshAfterSafetyChange()
+                is Child.Quotes -> child.component.refreshAfterSafetyChange()
                 is Child.Thread -> child.component.refreshAfterSafetyChange()
                 is Child.ViewTimeline -> child.component.refreshAfterSafetyChange()
                 else -> Unit
@@ -778,15 +785,7 @@ class RootComponentDefault internal constructor(
 
     private fun updateRows(status: Status) {
         descriptions.invalidate((status.reblog ?: status).id)
-        stack.value.items.forEach { entry ->
-            when (val child = entry.instance) {
-                is Child.Main -> child.component.updateStatus(status)
-                is Child.Inbox -> child.component.updateStatus(status)
-                is Child.Thread -> child.component.updateStatus(status)
-                is Child.ViewTimeline -> child.component.updateStatus(status)
-                else -> Unit
-            }
-        }
+        stack.value.items.forEach { it.instance.updateRow(status) }
     }
 
     private fun onPublished(status: Status) {
@@ -815,6 +814,7 @@ class RootComponentDefault internal constructor(
     }
 
     internal fun onDeleted(id: String) {
+        session.onDeleted(id)
         descriptions.invalidate(id)
         stack.value.items.forEach {
             when (val child = it.instance) {
@@ -1079,5 +1079,16 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config
+    }
+}
+
+private fun Child.updateRow(status: Status) {
+    when (this) {
+        is Child.Main -> component.updateStatus(status)
+        is Child.Inbox -> component.updateStatus(status)
+        is Child.Quotes -> component.updateStatus(status.reblog ?: status)
+        is Child.Thread -> component.updateStatus(status)
+        is Child.ViewTimeline -> component.updateStatus(status)
+        else -> Unit
     }
 }
