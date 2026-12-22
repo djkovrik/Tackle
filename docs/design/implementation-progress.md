@@ -1,6 +1,6 @@
 # DESIGN.3 · Ход реализации
 
-**Реализовано 7 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. В M01a.1 завершена проверка исходных плееров. M01a.2 открыта.
+**Реализовано 8 из 82.** M01.1–M01.6 ожидают проверки на целевых устройствах и визуальной приёмки. В M01a.1 завершена проверка исходных плееров. Управление аудио M01a.2 реализовано. [Ограничение Desktop](testing-handoff.md#desktop-audio-release) перенесено в RELEASE.2 по согласованию с Сергеем.
 
 [План D09 B](migration.md) · [Решения](decisions.md) · [Дорожная карта](../mvp-roadmap.md) · [Передача на тестирование](testing-handoff.md)
 
@@ -25,7 +25,7 @@
 | [M01.5](migration-core.md#m01) | Меню, шторки и сообщения | M01.4 | Реализовано, ожидает тестирования | [0c8afcb](https://github.com/djkovrik/Tackle/commit/0c8afcbbb11f480612d1b0f803a46c856d66b983) · [Меню](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMenu.kt) · [Сообщения](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryMessage.kt) | [Проверки](#m01-5) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · три новые пары |
 | [M01.6](migration-core.md#m01) | Состояния загрузки и каталог | M01.5 | Реализовано, ожидает тестирования | [584b5cb](https://github.com/djkovrik/Tackle/commit/584b5cb9d38cba7f87c876f007021addbba9cca6) · [Состояния](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/state/) · [Каталог](mulberry-catalog.md) | [Проверки](#m01-6) | [План](testing-handoff.md#дополнения-по-итерациям-design3) · пять новых пар |
 | [M01a.1](migration-core.md#m01a) | Воспроизведение без штатной панели | M01.6 | Проверка завершена | [14edcfb](https://github.com/djkovrik/Tackle/commit/14edcfb051c6d711c8cbbc437cf1813d6cc7202f) · [Стенд](../../tools/m01a1/) | [Протокол](m01a1-results.md) · [Сверка D09](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.1/AUDIT.md) | [Ограничения и передача](testing-handoff.md) |
-| [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Открыта | [Изолированный опыт](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.2/README.md) | Выход звука и выбор адаптера не подтверждены на всех хостах | [Техническая проверка Windows](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.2/windows/LOCAL.md) |
+| [M01a.2](migration-core.md#m01a) | Управление аудио | M01a.1 | Реализовано, ожидает тестирования | [Общая модель](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioPlayback.kt) · [Управление](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioControls.kt) | [Проверки и ревью](#m01a-2) | [Пары Linux](#m01a-2) · [Приёмка](testing-handoff.md#desktop-audio-release) |
 | [M01b.1](migration-core.md#m01b) | Запуск видео | M01a.2, M01a.1 | Не начата | — | — | — |
 | [M01b.2](migration-core.md#m01b) | Управление видео | M01b.1 | Не начата | — | — | — |
 | [M02.1](migration-core.md#m02) | Адаптивная навигация | M01b.2 | Не начата | — | — | — |
@@ -188,3 +188,64 @@
 - В M02.3 проверить исключение повторных запросов, сетевые ошибки, поиск людей из ленты подписок, позицию чтения при обновлении и повторе страницы, отсутствие повторного уведомления. Прежние экраны не переведены на новые состояния. Проверка на Windows, системное ограничение анимации и дикторы на устройствах остаются открытыми.
 - Paparazzi повторно сверил 36 текущих кандидатов с файлами каталога и 12 исходных снимков (CatalogProgress, ExploreLoading, ListTimelineEmpty, InboxPageError, AlertsError, HomeTimeline в обеих темах). SHA-256 всех 438 исходных PNG совпали. Перед утверждением кандидатов перенести принятые пары в основной набор и убрать соответствующие имена из списка candidates.
 - Через :composeApp:run на Linux/Xvfb открылся прежний экран входа 800 × 600. Skiko переключился на резервный рендер после ошибки GL. Приложение завершилось штатно. Учётная запись не использовалась.
+
+<a id="m01a-2"></a>
+
+## M01a.2 · Управление аудио
+
+Общая панель Compose управляет [MediaPlayer](../../shared/compose/src/androidMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AndroidAudio.kt),
+[AVPlayer](../../shared/compose/src/iosMain/kotlin/com/sedsoftware/tackle/compose/ui/media/AudioPlayer.kt)
+и [JavaFX](../../shared/compose/src/desktopMain/kotlin/com/sedsoftware/tackle/compose/ui/media/FxAudio.kt).
+Выбор по типу AUDIO, исходная строка URL сохраняется. Платформенный экземпляр
+AudioPlayback хранит единственную активную попытку. Каждому вхождению соответствует
+отдельная привязка. До перехода на M02.11 сохранены карточка 132 dp и отступ
+8 dp. При интеграции в списки нужны устойчивые ключи вхождений. Видео и GIFV
+сохраняют прежние маршруты, проверка управления ими — M01b.
+
+По итогам ревью разделены подтверждённый конец короткой записи и эвристики
+неизвестной длительности JavaFX. Точная конечная точка обрабатывается владельцем
+без нативного seek. До подтверждения позиции новая перемотка закрыта, поэтому
+команда Pause или Resume не вытесняет вторую ожидающую перемотку. Добавлены
+проверки запоздалого завершения, смены URL, освобождения и перехода в фон.
+Приёмку реальных жестов и совпадения конца с переходом передали на устройства.
+
+- На Linux прошли `:composeApp:desktopJar`, `:composeApp:assembleDebug`, `detekt`,
+  `:shared:compose:desktopTest` и `:shared:compose:testDebugUnitTest --tests '*AudioPlaybackTest' --tests '*Mulberry*Test'`.
+  На Desktop 105 тестов, включая 13 проверок модели, три проверки панели
+  и восемь проверок JavaFX. На Android выполнены 17 модульных тестов, включая те же 13 проверок модели.
+  Обычный запуск `:composeApp:run` открыл экран входа и штатно завершился.
+  В Xvfb Skiko перешёл на резервный рендер после ошибки GL.
+- [iOS Simulator arm64, macOS 15](https://github.com/djkovrik/Tackle/actions/runs/50986463422/job/157406523112).
+  В изолированной ветке проверено совпадение исходников с итоговым патчем.
+  Успешны `:shared:compose:compileKotlinIosSimulatorArm64`,
+  `:shared:compose:compileTestKotlinIosSimulatorArm64` и сборка Debug через
+  Xcode без подписи. Приложение и тесты в этом задании не запускались.
+- [Предварительные пробы Android и iOS](https://github.com/djkovrik/Tackle/blob/18bf950cddf3456ca60f18c29b7184ec2c4fa84d/tools/m01a2/mobile/README.md)
+  показали управление с сигналом в отдельной сессии Android и обработкой
+  дорожки iOS. Результаты стендов относятся к прототипам. Физический выход,
+  системные прерывания и полный сценарий в продукте проверяются отдельно.
+- Paparazzi проверил 12 исходных снимков (AttachmentDetails и его состояния,
+  CatalogAttachments, HomeTimeline, EditMedia в обеих темах). Повторная проверка
+  36 кандидатов CatalogMulberry прошла. SHA-256 всех 438 исходных PNG совпали.
+- В отдельной копии через `tools/m01a1/stage.py desktop` и `:composeApp:run`
+  проверена именно продуктовая карточка на синтетических данных. Надпись
+  M01a.1 на снимках относится к повторно использованному стенду. Локальный
+  сервер вернул один MP3 по всем четырём адресам, включая два с параметрами.
+  В Xvfb указателем проверены ручной запуск, пауза, сдвиг ползунка на 06 / 12,
+  продолжение и Stop. В окнах по 100 мс через 350 мс после каждого действия
+  на изолированном выходе PulseAudio обнаружен тон 440 Гц при Play и Resume,
+  на паузе, при перемотке на паузе и после Stop сигнала не было.
+  В ленте при запуске второй записи первая вернулась к Play. После Back число
+  входов виртуального приёмника снизилось до нуля. У двух записей одинаковый
+  тон, поэтому краткое наложение при переключении отдельно не подтверждено.
+
+| Состояние | До | После |
+|---|---|---|
+| До запуска | [M01a.1](probes/M01a.1/linux/audio0wait.png) | [Карточка](probes/M01a.2/linux/tone.png) |
+| Воспроизведение | [M01a.1](probes/M01a.1/linux/audio03.png) | [Пауза и остановка](probes/M01a.2/linux/play0.png) |
+| Пауза | [M01a.1](probes/M01a.1/linux/audio0P2.png) | [До перемотки](probes/M01a.2/linux/pause0.png) · [После](probes/M01a.2/linux/seek0.png) · [Stop](probes/M01a.2/linux/stop0.png) |
+| Лента | [M01a.1](probes/M01a.1/linux/feedstart.png) | [До запуска](probes/M01a.2/linux/feed.png) · [Первая запись](probes/M01a.2/linux/A.png) · [Вторая](probes/M01a.2/linux/B.png) |
+
+**Исключение D09.** По согласованию с Сергеем остаточные риски JavaFX при
+медленной передаче и неизвестной длительности проверяются [отдельно в RELEASE.2](testing-handoff.md#desktop-audio-release).
+Это позволяет продолжить M01b.1. Релизная приёмка и M02.11 остаются открытыми.

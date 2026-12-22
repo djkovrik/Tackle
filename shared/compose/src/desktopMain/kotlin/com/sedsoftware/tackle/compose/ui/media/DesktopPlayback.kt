@@ -1,7 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.media
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import javafx.application.Platform
@@ -14,52 +13,33 @@ import javafx.scene.media.MediaView
 import javafx.scene.paint.Color
 
 internal class DesktopMediaRuntime(start: () -> Unit) {
+    val audio = AudioPlayback { FxAudio(this) }
+
     // A failed native startup can leave JavaFX partially initialized. Never retry it in this JVM.
     val available: Boolean by lazy { runCatching(start).isSuccess }
 }
 
 internal class DesktopPlayback {
     var failed by mutableStateOf(false)
-    var ready by mutableStateOf(false)
-        private set
-    var playing by mutableStateOf(false)
-        private set
-    var position by mutableFloatStateOf(0f)
-        private set
-    var duration by mutableFloatStateOf(0f)
-        private set
 
     // Only the JavaFX thread touches the native player and scene, including during teardown.
     private var player: MediaPlayer? = null
     private var panel: JFXPanel? = null
 
-    fun start(url: String, surface: JFXPanel?, loop: Boolean) = onFxThread {
+    fun start(url: String, surface: JFXPanel, loop: Boolean) = onFxThread {
         val media = Media(url)
         media.setOnError { failed = true }
         val current = MediaPlayer(media)
         player = current
         current.setOnError { failed = true }
         current.setOnHalted { failed = true }
-        current.setOnReady {
-            duration = current.totalDuration.toSeconds().toFloat()
-            ready = true
-        }
-        current.setOnPlaying { playing = true }
-        current.setOnPaused { playing = false }
-        current.setOnStopped { playing = false }
         if (loop) {
             current.cycleCount = MediaPlayer.INDEFINITE
         } else {
             current.setOnEndOfMedia { player?.stop() }
         }
-        if (surface != null) {
-            panel = surface
-            surface.scene = videoScene(current)
-        } else {
-            current.currentTimeProperty().addListener { _, _, time ->
-                position = time.toSeconds().toFloat()
-            }
-        }
+        panel = surface
+        surface.scene = videoScene(current)
         current.play()
     }
 

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.media.DesktopAttachmentPlayer
 import com.sedsoftware.tackle.compose.ui.media.DesktopMediaRuntime
+import com.sedsoftware.tackle.compose.ui.media.WithAudioLifecycle
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import kotlinx.coroutines.runBlocking
@@ -37,7 +38,7 @@ class DesktopAttachmentPlayerTest {
             error("No toolkit found")
         }
         val audio = mutableStateOf(attachment(MediaAttachmentType.AUDIO, "https://example.org/first.mp3"))
-        setContent { TackleTheme { DesktopAttachmentPlayer(audio.value, runtime) } }
+        setContent { WithAudioLifecycle { TackleTheme { DesktopAttachmentPlayer(audio.value, runtime) } } }
 
         onNodeWithContentDescription(play).assertIsDisplayed()
         assertEquals(0, starts.get())

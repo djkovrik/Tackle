@@ -25,17 +25,19 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 
+private val audioPlayback = AudioPlayback(::IosAudio)
+
 internal actual val requiresVideoInsets: Boolean = true
 
 @Composable
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
 internal actual fun AttachmentPlayer(attachment: MediaAttachment, modifier: Modifier) {
-    key(attachment.id, attachment.url, attachment.type) {
-        val url = remember { NSURL.URLWithString(attachment.url) }
-        if (url != null) {
-            if (attachment.type == MediaAttachmentType.AUDIO) {
-                AudioPlayer(url, modifier)
-            } else {
+    if (attachment.type == MediaAttachmentType.AUDIO) {
+        AudioControls(attachment, audioPlayback, modifier)
+    } else {
+        key(attachment.id, attachment.url, attachment.type) {
+            val url = remember { NSURL.URLWithString(attachment.url) }
+            if (url != null) {
                 VideoPlayer(url, attachment.type == MediaAttachmentType.GIFV, modifier)
             }
         }

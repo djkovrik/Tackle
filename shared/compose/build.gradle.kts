@@ -56,6 +56,7 @@ kotlin {
             implementation(project(":shared:component:tab:profile"))
 
             implementation(compose.runtime)
+            implementation(libs.androidx.lifecycle.compose)
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)

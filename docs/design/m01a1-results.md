@@ -95,4 +95,6 @@ ANDROID_I_WANT_MY_TCG=yes timeout 480 emulator -avd probe -port 5582 -no-snapsho
 
 ## Зависимости
 
-По [D09](migration-core.md#m01a) M01a.2 остаётся открытой. [Прототипы и измерения](https://github.com/djkovrik/Tackle/blob/651db769329e74096de86d72fafeff45282a6a2f/docs/design/probes/M01a.2/README.md) находятся во временной ветке. На Windows нужен рабочий выход для сравнения звука исходного и нового плееров. На Android измерен сигнал сессии, на iOS — обработка дорожки. Физический выход и отсутствие наложения не подтверждены. Остаются системные прерывания, фон iOS и выбор адаптера и владельца воспроизведения для продукта. M01b.1 зависит от M01a.2. Полная приёмка Windows проводится отдельно.
+На момент M01a.1 выбор аудиоадаптеров оставался открытым. Продолжение —
+[реализация M01a.2](implementation-progress.md#m01a-2), [проверки устройств
+и отдельный пункт Desktop](testing-handoff.md#desktop-audio-release).

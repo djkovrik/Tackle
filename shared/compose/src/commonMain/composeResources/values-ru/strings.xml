@@ -368,6 +368,8 @@
     <string name="search_more_posts">Ещё публикации</string>
     <string name="search_more_hashtags">Ещё хештеги</string>
     <string name="media_play">Воспроизвести</string>
+    <string name="media_stop">Остановить</string>
+    <string name="media_seek">Перемотка</string>
     <string name="media_pause">Приостановить</string>
     <string name="media_unavailable">Не удалось воспроизвести вложение</string>
 </resources>

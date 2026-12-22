@@ -371,6 +371,8 @@
     <string name="search_more_posts">More posts</string>
     <string name="search_more_hashtags">More hashtags</string>
     <string name="media_play">Play</string>
+    <string name="media_stop">Stop</string>
+    <string name="media_seek">Seek</string>
     <string name="media_pause">Pause</string>
     <string name="media_unavailable">Can’t play this attachment</string>
 </resources>
