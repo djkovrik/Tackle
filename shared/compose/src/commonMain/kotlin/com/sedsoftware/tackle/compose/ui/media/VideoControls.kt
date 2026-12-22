@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,11 +88,12 @@ internal fun VideoControls(session: VideoPlayback, state: VideoState, labels: Vi
         if (state.visible) {
             IconButton(
                 onClick = session::togglePlay,
-                modifier = Modifier.background(Scrim, CircleShape),
+                modifier = Modifier.size(64.dp).background(Scrim, CircleShape),
             ) {
                 Icon(
                     if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     if (state.playing) labels.pause else labels.play,
+                    modifier = Modifier.size(32.dp),
                     tint = Color.White,
                 )
             }
@@ -98,7 +101,7 @@ internal fun VideoControls(session: VideoPlayback, state: VideoState, labels: Vi
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Scrim).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(state.time, color = Color.White, maxLines = 1)
+                Text(state.time, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 val total = state.durationMs
                 if (total != null) {
                     var pending by remember { mutableStateOf<Float?>(null) }

@@ -26,7 +26,7 @@ class ScreenTest(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
                 "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160",
-                "CandidateReactionsRu160", "CandidateImageGalleryRu160" -> "ru"
+                "CandidateReactionsRu160", "CandidateImageGalleryRu160", "CandidateVideoRu160" -> "ru"
                 else -> "en"
             },
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
@@ -96,6 +96,8 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "CandidateVideoLoading", "CandidateVideoFailure",
+                "CandidateVideoPaused", "CandidateVideoGifv", "CandidateVideoHidden", "CandidateVideoRu160", "CandidateVideoEn160",
                 "CandidateImageGalleryRu160", "CandidateImageGalleryEn160",
                 "CandidateImageGallery", "CandidateImageGalleryMissingAlt", "CandidateImageGalleryHidden",
                 "CandidateReactionsLoading", "CandidateReactionsError", "CandidateReactionsPageLoading",

@@ -68,8 +68,13 @@ class VideoControlsTest {
         items.forEachIndexed { index, item ->
             if (index == items.lastIndex) runOnIdle { source = null }
             runOnIdle { source = item }
-            onNodeWithContentDescription(unmute).assertHasClickAction().performClick()
-            onNodeWithContentDescription(mute).assertHasClickAction()
+            if (item.type == MediaAttachmentType.GIFV) {
+                onNodeWithContentDescription(unmute).assertDoesNotExist()
+                onNodeWithContentDescription(mute).assertDoesNotExist()
+            } else {
+                onNodeWithContentDescription(unmute).assertHasClickAction().performClick()
+                onNodeWithContentDescription(mute).assertHasClickAction()
+            }
         }
         runOnIdle { source = null }
         runOnIdle {
@@ -88,6 +93,20 @@ class VideoControlsTest {
         runOnIdle { owner.lifecycle.currentState = Lifecycle.State.CREATED }
         runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
         onNodeWithContentDescription(play).assertHasClickAction()
+    }
+
+    @Test
+    fun destructionReleasesEvenIfTheViewerIsStillComposed() = runComposeUiTest {
+        mount()
+        onNodeWithContentDescription(pause).assertExists()
+        runOnIdle { owner.lifecycle.currentState = Lifecycle.State.DESTROYED }
+        onNodeWithContentDescription(pause).assertDoesNotExist()
+        runOnIdle {
+            assertTrue(opened.single().closed)
+            assertEquals(opened, released)
+            opened.single().skip(true)
+            assertTrue(seeks.isEmpty())
+        }
     }
 
     @Test
@@ -164,6 +183,29 @@ class VideoControlsTest {
         runOnIdle { assertEquals(listOf(5000L, 15000L), seeks) }
         mainClock.advanceTimeBy(4000)
         onNodeWithContentDescription(pause).assertExists()
+    }
+
+    @Test
+    fun shortGifCyclesDoNotRestartTheAutoHideTimer() = runComposeUiTest {
+        source = original.copy(type = MediaAttachmentType.GIFV)
+        mount(hasAudio = false)
+        mainClock.autoAdvance = false
+        repeat(3) {
+            mainClock.advanceTimeBy(900)
+            runOnIdle {
+                val session = opened.single()
+                val command = session.command
+                session.ended(1000.0, 1000.0, command)
+                session.ended(1000.0, 1000.0, command)
+                assertTrue(session.state.advancing)
+                session.report(100.0 + it, 1000.0, false)
+            }
+            mainClock.advanceTimeByFrame()
+        }
+        onNodeWithContentDescription(pause).assertExists()
+        mainClock.advanceTimeBy(450)
+        onNodeWithContentDescription(show).assertExists()
+        runOnIdle { assertEquals(listOf(0L, 0L, 0L), seeks) }
     }
 
     private fun ComposeUiTest.mount(hasAudio: Boolean = true) {

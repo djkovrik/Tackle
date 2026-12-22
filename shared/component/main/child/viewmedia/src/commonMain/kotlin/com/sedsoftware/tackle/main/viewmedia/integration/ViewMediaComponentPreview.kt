@@ -27,6 +27,8 @@ class ViewMediaComponentPreview(
     override fun onPickerFailure(error: Exception) = Unit
 
     override fun beginPhotoSave(id: String): ((PlatformFile?) -> Unit)? = null
+    override fun beginVideoSave(video: MediaAttachment): ((PlatformFile?) -> Unit)? = null
+    override fun onVideoDescription(video: MediaAttachment) = Unit
     override fun onPhotoDescription(id: String) = Unit
     override fun onBack() = Unit
     override fun onDownload(destination: PlatformFile) = Unit

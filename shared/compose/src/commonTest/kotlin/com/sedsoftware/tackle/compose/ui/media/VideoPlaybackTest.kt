@@ -109,6 +109,25 @@ class VideoPlaybackTest {
     }
 
     @Test
+    fun gifvIgnoresAnAudioTrackAndHiddenSkipsKeepThePanelHidden() {
+        val loop = VideoPlayback(video.copy(type = MediaAttachmentType.GIFV))
+        loop.ready(driver)
+        loop.report(15000.0, 30000.0, true)
+        loop.toggleMute()
+        loop.toggleControls()
+        loop.skip(false)
+        assertThat(loop.state.hasAudio).isEqualTo(false)
+        assertThat(loop.state.visible).isEqualTo(false)
+        assertThat(calls.toList()).isEqualTo(listOf("mute true", "play", "seek 5000"))
+        loop.report(5000.0, 30000.0, true)
+        loop.report(5100.0, 30000.0, true)
+        loop.viewerBusy = true
+        assertThat(loop.canAutoHide).isEqualTo(false)
+        loop.viewerBusy = false
+        assertThat(loop.canAutoHide).isEqualTo(true)
+    }
+
+    @Test
     fun rapidAndBoundaryDoubleTapsProduceExactlyOneSkipWithoutASingleTap() {
         for (gap in listOf(0L, 1L, 95L, 350L)) {
             val taps = VideoTaps()

@@ -118,9 +118,12 @@ internal fun Modifier.viewerOrigin(id: String, onClick: () -> Unit): Modifier {
 internal fun Modifier.mediaTransition(id: String): Modifier {
     val shared = LocalSharedTransitionScope.current ?: return this
     val animated = LocalNavAnimatedVisibilityScope.current ?: return this
+    val source = LocalViewerRow.current
+    val origin = LocalViewerFocus.current
+    val row = remember(source, origin) { source ?: origin?.row }
     return with(shared) {
         this@mediaTransition.sharedBounds(
-            rememberSharedContentState(key = id),
+            rememberSharedContentState(key = row to id),
             animatedVisibilityScope = animated,
             enter = fadeIn(),
             exit = fadeOut(),

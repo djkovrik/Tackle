@@ -87,8 +87,16 @@ class ViewMediaComponentDefault(
             it.id == id && (it.type == MediaAttachmentType.IMAGE || it.type == MediaAttachmentType.GIF)
         }
 
-    override fun onPhotoDescription(id: String) {
-        val text = currentPhoto(id)?.description?.takeIf { it.isNotBlank() } ?: return
+    private fun currentVideo(video: MediaAttachment): MediaAttachment? =
+        if (closed) null else store.state.attachments.getOrNull(store.state.selectedIndex)?.takeIf {
+            it == video && (it.type == MediaAttachmentType.VIDEO || it.type == MediaAttachmentType.GIFV)
+        }
+
+    override fun onVideoDescription(video: MediaAttachment) = describe(currentVideo(video))
+    override fun onPhotoDescription(id: String) = describe(currentPhoto(id))
+
+    private fun describe(item: MediaAttachment?) {
+        val text = item?.description?.takeIf { it.isNotBlank() } ?: return
         descriptionActive?.value = false
         val active = MutableStateFlow(true)
         descriptionActive = active
@@ -99,8 +107,11 @@ class ViewMediaComponentDefault(
         if (!closed) viewMediaOutput(ComponentOutput.Common.ErrorCaught(error))
     }
 
-    override fun beginPhotoSave(id: String): ((PlatformFile?) -> Unit)? {
-        if (picker != null || currentPhoto(id)?.url.isNullOrBlank()) return null
+    override fun beginVideoSave(video: MediaAttachment) = beginSave(currentVideo(video))
+    override fun beginPhotoSave(id: String) = beginSave(currentPhoto(id))
+
+    private fun beginSave(item: MediaAttachment?): ((PlatformFile?) -> Unit)? {
+        if (picker != null || item?.url.isNullOrBlank()) return null
         // The store owns an immutable gallery. Capture its slot before the picker suspends.
         val index = store.state.selectedIndex
         if (store.state.downloadInProgress[index] || store.state.downloadCompleted[index]) return null

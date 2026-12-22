@@ -6,13 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,13 +38,11 @@ internal fun VideoHost(
         key(attachment.id, attachment.url, attachment.type, lifecycle, retry) {
             val session = remember { VideoPlayback(attachment) }
             val url = attachment.url
-            if (session.state.failed || !(url.startsWith("https://", true) || url.startsWith("http://", true))) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(Res.string.media_unavailable), color = Color.White)
-                    TextButton(onClick = { retry++ }) {
-                        Text(stringResource(Res.string.common_retry), color = Color.White)
-                    }
-                }
+            if (session.closed && !session.state.failed) {
+                // The lifecycle ended while the viewer was still composed.
+                Unit
+            } else if (session.state.failed || !(url.startsWith("https://", true) || url.startsWith("http://", true))) {
+                VideoFailure { retry++ }
             } else {
                 VideoEffects(session, lifecycle)
                 content(session, videoLabels())
@@ -54,19 +52,34 @@ internal fun VideoHost(
 }
 
 @Composable
+internal fun VideoFailure(retry: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(Res.string.media_unavailable), color = Color.White)
+        TextButton(onClick = retry) {
+            Text(stringResource(Res.string.common_retry), color = Color.White)
+        }
+    }
+}
+
+@Composable
 private fun VideoEffects(session: VideoPlayback, lifecycle: Lifecycle) {
-    DisposableEffect(session) {
+    val binding = LocalVideoBinding.current
+    DisposableEffect(session, binding) {
+        binding?.session = session
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> session.setForeground(false)
+                Lifecycle.Event.ON_STOP -> session.setForeground(false)
+                Lifecycle.Event.ON_DESTROY -> session.close()
                 Lifecycle.Event.ON_START -> session.setForeground(true)
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) session.setForeground(false)
+        if (lifecycle.currentState == Lifecycle.State.DESTROYED) session.close()
         onDispose {
             lifecycle.removeObserver(observer)
+            if (binding != null && binding.session === session) binding.session = null
             session.close()
         }
     }

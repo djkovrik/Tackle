@@ -17,6 +17,7 @@ import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnima
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
 import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextContent
 import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
+import com.sedsoftware.tackle.compose.ui.media.VideoState
 import com.sedsoftware.tackle.compose.ui.media.VideoViewerContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
@@ -193,4 +194,71 @@ private fun PreviewImageDownloadUnknownSize() = MediaPreview {
 @Composable
 private fun PreviewVideoDownloadUnknownSize() = MediaPreview {
     VideoViewerContent(ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "view.mp4"), progress = 0f, downloading = true))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateVideoFailure() = MediaPreview {
+    VideoViewerContent(
+        ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "unavailable.mp4"), progress = 0f),
+        preview = VideoState(failed = true),
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateVideoLoading() = MediaPreview {
+    VideoViewerContent(
+        ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "loading.mp4"), progress = 0f),
+        preview = VideoState(),
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateVideoPaused() = MediaPreview {
+    VideoViewerContent(
+        ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "paused.mp4"), progress = 1f),
+        preview = VideoState(ready = true, hasAudio = true, muted = false, positionMs = 18_000, durationMs = 42_000),
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateVideoGifv() = MediaPreview {
+    VideoViewerContent(
+        ViewMediaComponentPreview(attachment(MediaAttachmentType.GIFV, "loop.mp4").copy(description = ""), progress = 0f),
+        preview = VideoState(ready = true, playing = true, positionMs = 2_000, durationMs = 6_000),
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateVideoHidden() = MediaPreview {
+    VideoViewerContent(
+        ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "silent.mp4"), progress = 0f),
+        preview = VideoState(ready = true, playing = true, visible = false),
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateVideoRu160() = NarrowVideo()
+
+@Preview
+@Composable
+private fun PreviewCandidateVideoEn160() = NarrowVideo()
+
+@Suppress("MagicNumber")
+@Composable
+private fun NarrowVideo() = MediaPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
+        CompositionLocalProvider(LocalDensity provides density) {
+            VideoViewerContent(
+                ViewMediaComponentPreview(attachment(MediaAttachmentType.VIDEO, "stream"), progress = 0f),
+                preview = VideoState(ready = true, playing = true, hasAudio = true, positionMs = 12_000),
+            )
+        }
+    }
 }

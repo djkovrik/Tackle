@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentDefault
 import com.sedsoftware.tackle.network.NetworkModule
 import com.sedsoftware.tackle.network.NetworkModuleDependencies
@@ -121,6 +122,37 @@ class MediaDownloadSessionTest : ComponentTest<RootComponent>() {
         assertThat(component.alternateTextDialog.value.child == null).isEqualTo(true)
         assertThat(settings.token).isEqualTo("second")
         assertThat(component.childStack.active.instance is RootComponent.Child.Main).isEqualTo(true)
+    }
+
+    @Test
+    fun videoPickerAndDescriptionCannotCrossLogoutOrReopen() {
+        val clip = MediaAttachment("v", MediaAttachmentType.VIDEO, "https://example.invalid/v", "", "", "Ferry", "", null)
+        fun open(): ViewMediaComponent {
+            mainOutput(ComponentOutput.SingleStatus.ViewVideo(clip))
+            return (component.childStack.active.instance as RootComponent.Child.ViewVideo).component
+        }
+        val first = open()
+        val closed = requireNotNull(first.beginVideoSave(clip))
+        first.onBack()
+        val second = open()
+        val expired = requireNotNull(second.beginVideoSave(clip))
+        second.onVideoDescription(clip)
+        val sheet = requireNotNull(component.alternateTextDialog.value.child).instance
+        assertThat(sheet.model.value.alternateText.descriptions.single().text).isEqualTo("Ferry")
+        mainOutput(ComponentOutput.Common.ErrorCaught(TackleException.RemoteServerException(null, HTTP_UNAUTHORIZED, null)))
+        assertThat(component.childStack.active.instance is RootComponent.Child.Auth).isEqualTo(true)
+        settings.token = "second"
+        authOutput(ComponentOutput.Auth.AuthFlowCompleted)
+        val current = open()
+        closed(PlatformFile("closed"))
+        expired(PlatformFile("expired"))
+        second.onVideoDescription(clip)
+        second.onBack()
+        assertThat(component.alternateTextDialog.value.child == null).isEqualTo(true)
+        assertThat((component.childStack.active.instance as RootComponent.Child.ViewVideo).component).isEqualTo(current)
+        assertThat(current.model.value.downloadInProgress.single()).isEqualTo(false)
+        assertThat(settings.token).isEqualTo("second")
+        current.onBack()
     }
 
     override fun createComponent(): RootComponent = RootComponentDefault(

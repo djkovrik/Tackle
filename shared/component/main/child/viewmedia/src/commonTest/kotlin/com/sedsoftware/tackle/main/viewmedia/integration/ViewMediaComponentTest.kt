@@ -4,7 +4,11 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
+import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.lifecycle.LifecycleRegistry
+import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.essenty.lifecycle.resume
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AlternateText
@@ -162,14 +166,51 @@ class ViewMediaComponentTest : ComponentTest<ViewMediaComponent>() {
         assertThat(component.beginPhotoSave("id-1") == null).isTrue()
     }
 
-    override fun createComponent(): ViewMediaComponent =
+    @Test
+    fun suspendedVideoPickerRejectsStaleSourcesAndPinsTheOriginalSlot() = runTest {
+        val video = activeModel.attachments.first().copy(type = MediaAttachmentType.VIDEO)
+        val loop = video.copy(type = MediaAttachmentType.GIFV, url = "url-loop")
+        val owner = LifecycleRegistry()
+        val viewer = viewer(listOf(video, loop), DefaultComponentContext(owner))
+        owner.resume()
+        val file = PlatformFile("selected")
+        assertThat(viewer.beginPhotoSave(video.id) == null).isTrue()
+        assertThat(viewer.beginVideoSave(video.copy(url = loop.url)) == null).isTrue()
+        assertThat(viewer.beginVideoSave(video.copy(type = loop.type)) == null).isTrue()
+        viewer.onVideoDescription(loop)
+        assertThat(componentOutput.isEmpty()).isTrue()
+        val cancelled = requireNotNull(viewer.beginVideoSave(video))
+        cancelled(null)
+        val pending = requireNotNull(viewer.beginVideoSave(video))
+        cancelled(file)
+        viewer.onSelectNewItem(1)
+        assertThat(viewer.beginVideoSave(loop) == null).isTrue()
+        pending(file)
+        pending(file)
+        downloadsFlow.value = 0.5f
+        assertThat(viewer.model.value.downloadProgress).isEqualTo(listOf(0.5f, 0f))
+        downloadsFlow.value = 1f
+        assertThat(viewer.model.value.downloadCompleted).isEqualTo(listOf(true, false))
+        val late = requireNotNull(viewer.beginVideoSave(loop))
+        viewer.onBack()
+        late(file)
+        assertThat(viewer.model.value.downloadCompleted).isEqualTo(listOf(true, false))
+        owner.destroy()
+    }
+
+    override fun createComponent(): ViewMediaComponent = viewer(
+        (1..5).map {
+            MediaAttachment("id-$it", MediaAttachmentType.IMAGE, "url-$it", "", "", if (it % 2 == 0) " " else "alt-$it", "", null)
+        },
+        DefaultComponentContext(lifecycle),
+    )
+
+    private fun viewer(items: List<MediaAttachment>, context: ComponentContext): ViewMediaComponent =
         ViewMediaComponentDefault(
-            componentContext = DefaultComponentContext(lifecycle),
+            componentContext = context,
             storeFactory = DefaultStoreFactory(),
             api = api,
-            attachments = (1..5).map {
-                MediaAttachment("id-$it", MediaAttachmentType.IMAGE, "url-$it", "", "", if (it % 2 == 0) " " else "alt-$it", "", null)
-            },
+            attachments = items,
             selectedIndex = 0,
             onBackClicked = onBackMock,
             dispatchers = testDispatchers,

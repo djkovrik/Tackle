@@ -95,6 +95,7 @@ internal class FxVideoScene(
             val frameAction = scene.focusOwner == frame && (key.code == KeyCode.ENTER || key.code == KeyCode.SPACE)
             if (!frameAction) event { keyboard(true) }
             when (key.code) {
+                KeyCode.SPACE -> if (frameAction) event { togglePlay() } else return@addEventFilter
                 KeyCode.ESCAPE -> event { back() }
                 KeyCode.LEFT -> event { skip(false) }
                 KeyCode.RIGHT -> event { skip(true) }

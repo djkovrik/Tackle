@@ -1,6 +1,8 @@
 package com.sedsoftware.tackle.compose.ui.media
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -68,7 +70,10 @@ private fun ActivePlayer(session: VideoPlayback, labels: VideoLabels, runtime: D
     }
     val back by rememberUpdatedState(LocalVideoBack.current)
     val playback = remember(session) { DesktopPlayback(session, surface) { back() } }
-    SwingPanel(factory = { surface }, modifier = Modifier.fillMaxSize())
+    // Keep a paintable Compose strip when controls disappear. A fully covered Skia canvas
+    // can blank the whole Swing interop surface on the software renderer.
+    val edge = with(LocalDensity.current) { 1.toDp() }
+    SwingPanel(factory = { surface }, modifier = Modifier.fillMaxSize().padding(top = edge))
     DisposableEffect(playback) {
         playback.start()
         onDispose { playback.dispose() }

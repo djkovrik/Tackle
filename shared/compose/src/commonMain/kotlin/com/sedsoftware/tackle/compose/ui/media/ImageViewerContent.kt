@@ -65,15 +65,12 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.mulberryColorScheme
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.displayRatio
-import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePainter
 import com.sedsoftware.tackle.compose.ui.status.content.media.mediaTransition
 import com.sedsoftware.tackle.compose.widget.TackleImageProgress
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.FileKit
-import io.github.vinceglb.filekit.dialogs.openFileSaver
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -93,7 +90,7 @@ import tackle.shared.compose.generated.resources.status_image_alt
 import tackle.shared.compose.generated.resources.status_photo_position
 
 // D08.6 B uses a darker canvas than either application surface.
-private val photoCanvas = Color(0xFF0C0B0E)
+internal val viewerCanvas = Color(0xFF0C0B0E)
 private const val BUSY_ALPHA = 0.5f
 
 @Composable
@@ -138,7 +135,7 @@ private fun PhotoGallery(
         if (page != model.selectedIndex) component.onSelectNewItem(page)
     }
     Column(
-        modifier.fillMaxSize().background(photoCanvas).safeDrawingPadding()
+        modifier.fillMaxSize().background(viewerCanvas).safeDrawingPadding()
             .onPreviewKeyEvent { event ->
                 if (descriptionOpen) return@onPreviewKeyEvent false
                 val direction = when (event.key) {
@@ -181,20 +178,7 @@ private fun PhotoGallery(
         }
         if (hasAlt) {
             val label = stringResource(Res.string.photo_alt)
-            Box(
-                Modifier.padding(start = 8.dp, bottom = 8.dp).focusRequester(alt).focusProperties { canFocus = true }
-                    .clip(TackleShapes.media).semantics { contentDescription = label }
-                    .clickable(enabled = ready, role = Role.Button) { component.onPhotoDescription(photo.id) }
-                    .tackleActionSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(Res.string.status_image_alt),
-                    Modifier.background(mulberryColorScheme(true).secondaryContainer, TackleShapes.control)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                )
-            }
+            ViewerAlt(label, alt, ready) { component.onPhotoDescription(photo.id) }
         }
     }
 }
@@ -296,14 +280,6 @@ private fun ViewerPhoto(item: MediaAttachment, toggle: () -> Unit) {
 }
 
 @Composable
-private fun platformPicker(): (suspend (String, String) -> PlatformFile?)? {
-    val settings = LocalFileKitDialogSettings.current ?: return null
-    return { name, extension ->
-        FileKit.openFileSaver(suggestedName = name, extension = extension, dialogSettings = settings)
-    }
-}
-
-@Composable
 private fun PhotoHeader(
     component: ViewMediaComponent,
     model: ViewMediaComponent.Model,
@@ -316,7 +292,7 @@ private fun PhotoHeader(
     val done = model.downloadCompleted[page]
 
     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-        PhotoButton(
+        ViewerButton(
             AtlasIcon.ATTACHMENT_CANCEL, stringResource(Res.string.photo_close),
             Modifier.align(Alignment.CenterStart), click = component::onBack,
         )
@@ -332,7 +308,7 @@ private fun PhotoHeader(
             busy -> Res.string.photo_downloading
             else -> Res.string.photo_download
         }
-        PhotoButton(
+        ViewerButton(
             icon = if (done) AtlasIcon.ATTACHMENT_DONE else AtlasIcon.ATTACHMENT_DOWNLOAD_ALT,
             label = stringResource(label),
             modifier = Modifier.align(Alignment.CenterEnd),
@@ -341,11 +317,11 @@ private fun PhotoHeader(
             click = save,
         )
     }
-    if (busy || done) PhotoDownloadProgress(model.downloadProgress[page], done)
+    if (busy || done) MediaDownloadProgress(model.downloadProgress[page], done, stringResource(Res.string.photo_saved))
 }
 
 @Composable
-private fun PhotoButton(
+internal fun ViewerButton(
     icon: AtlasIcon,
     label: String,
     modifier: Modifier = Modifier,
@@ -360,5 +336,23 @@ private fun PhotoButton(
         contentAlignment = Alignment.Center,
     ) {
         AtlasGlyph(icon, tint = LocalContentColor.current.copy(alpha = if (dim) BUSY_ALPHA else 1f))
+    }
+}
+
+@Composable
+internal fun ViewerAlt(label: String, alt: FocusRequester, ready: Boolean, click: () -> Unit) {
+    Box(
+        Modifier.padding(start = 8.dp, bottom = 8.dp).focusRequester(alt).focusProperties { canFocus = true }
+            .clip(TackleShapes.media).semantics { contentDescription = label }
+            .clickable(enabled = ready, role = Role.Button, onClick = click)
+            .tackleActionSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(Res.string.status_image_alt),
+            Modifier.background(mulberryColorScheme(true).secondaryContainer, TackleShapes.control)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
+        )
     }
 }

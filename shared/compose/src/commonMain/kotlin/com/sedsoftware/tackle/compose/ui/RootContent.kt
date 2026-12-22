@@ -95,7 +95,9 @@ fun RootContent(
     modifier: Modifier = Modifier,
 ) {
     val stack by component.childStack.subscribeAsState()
-    SystemAppearance(darkIcons = stack.active.instance !is Child.ViewImage && LocalMulberryScheme.current == mulberryColorScheme(false))
+    val active = stack.active.instance
+    val viewer = active is Child.ViewImage || active is Child.ViewVideo
+    SystemAppearance(darkIcons = !viewer && LocalMulberryScheme.current == mulberryColorScheme(false))
     val preferences = stack.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences }
     val defaults = preferences?.model?.subscribeAsState()?.value
     val reading = defaults?.takeIf { it.useServerPreferences }?.preferences ?: UserPreferences()
@@ -103,7 +105,7 @@ fun RootContent(
     val alternateTextDialog: ChildSlot<*, AlternateTextComponent> by component.alternateTextDialog.subscribeAsState()
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val source = stack.items.lastOrNull { it.instance !is Child.ViewImage }?.instance
+    val source = stack.items.lastOrNull { it.instance !is Child.ViewImage && it.instance !is Child.ViewVideo }?.instance
     val viewerFocus = remember(component, source) { ViewerFocus() }
     val historyFocus = remember(component) { HistoryFocus() }
 
@@ -141,7 +143,10 @@ fun RootContent(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                            RootChild(it.instance, preferences, component::onBack, alternateTextDialog.child != null)
+                            // An outgoing child can remain composed through the exit animation.
+                            if (it.instance !is Child.ViewVideo || it.instance === active) {
+                                RootChild(it.instance, preferences, component::onBack, alternateTextDialog.child != null)
+                            }
                         }
                     }
                 }
@@ -196,7 +201,7 @@ private fun RootChild(child: Child, preferences: PreferencesComponent?, onBack: 
         is Child.Editor -> EditorContent(child.component)
         is Child.Scheduled -> ScheduledContent(child.component)
         is Child.ViewImage -> ImageViewerContent(child.component, descriptionOpen = descriptionOpen)
-        is Child.ViewVideo -> VideoViewerContent(child.component)
+        is Child.ViewVideo -> VideoViewerContent(child.component, descriptionOpen = descriptionOpen)
         is Child.Inbox -> InboxContent(child.component)
         is Child.Instance -> InstanceContent(child.component)
         is Child.Thread -> ThreadContent(child.component)

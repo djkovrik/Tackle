@@ -46,10 +46,11 @@ internal class VideoPlayback(val item: MediaAttachment) {
         private set
     var scrubbing by mutableStateOf(false)
         private set
-    val canAutoHide get() = state.playing && state.advancing && !keyboardActive && !scrubbing
+    var viewerBusy by mutableStateOf(false)
+    val canAutoHide get() = !viewerBusy && state.playing && state.advancing && !keyboardActive && !scrubbing
     private var pendingTarget: Long? = null
     private var pendingSamples = 0
-    var closed = false
+    var closed by mutableStateOf(false)
         private set
     var command = 0L
         private set
@@ -76,10 +77,7 @@ internal class VideoPlayback(val item: MediaAttachment) {
         buffering: Boolean = false,
     ) {
         if (closed || sampleCommand != command) return
-        // A single poll can catch a transition. Confirm an independent native pause
-        // on the next sample of the same command, never across a seek or restart.
-        val independentPause = nativePaused && pausedSample && pendingTarget == null
-        if (state.playing && independentPause) togglePlay()
+        reconcilePause(nativePaused)
         if (closed) return
         pausedSample = state.playing && nativePaused
         val total = durationMs.takeIf { it.isFinite() && it >= 1 && it < Long.MAX_VALUE.toDouble() }?.toLong()
@@ -96,8 +94,15 @@ internal class VideoPlayback(val item: MediaAttachment) {
             visible = state.visible || (state.advancing && !moving),
             positionMs = measured,
             durationMs = total,
-            hasAudio = hasAudio,
+            hasAudio = hasAudio && item.type != MediaAttachmentType.GIFV,
         )
+    }
+
+    private fun reconcilePause(nativePaused: Boolean) {
+        // A single poll can catch a transition. Confirm an independent native pause
+        // on the next sample of the same command, never across a seek or restart.
+        val independentPause = nativePaused && pausedSample && pendingTarget == null
+        if (state.playing && independentPause) togglePlay()
     }
 
     fun setForeground(active: Boolean) {
@@ -124,10 +129,10 @@ internal class VideoPlayback(val item: MediaAttachment) {
         }
     }
 
-    private fun transportChanged() {
+    private fun transportChanged(looping: Boolean = false) {
         command++
         pausedSample = false
-        state = state.copy(advancing = false)
+        if (!looping) state = state.copy(advancing = false)
     }
 
     fun ended(at: Double, duration: Double, generation: Long = command) {
@@ -143,8 +148,10 @@ internal class VideoPlayback(val item: MediaAttachment) {
         }
         if (!matches) return
         pendingTarget = null
-        transportChanged()
-        if (item.type == MediaAttachmentType.GIFV && state.playing) {
+        val looping = item.type == MediaAttachmentType.GIFV
+        // Natural wrap advances the callback generation without restarting the hide timer.
+        transportChanged(looping)
+        if (looping) {
             current.seek(0)
             if (!closed) current.play()
         } else {
@@ -165,7 +172,8 @@ internal class VideoPlayback(val item: MediaAttachment) {
 
     fun skip(forward: Boolean) {
         val from = pendingTarget ?: state.positionMs
-        seek(if (forward) from.coerceAtMost(Long.MAX_VALUE - SKIP_MS) + SKIP_MS else from - SKIP_MS)
+        val target = if (forward) from.coerceAtMost(Long.MAX_VALUE - SKIP_MS) + SKIP_MS else from - SKIP_MS
+        seek(target, reveal = state.visible)
     }
 
     fun scrub(active: Boolean) {
@@ -175,10 +183,10 @@ internal class VideoPlayback(val item: MediaAttachment) {
         }
     }
 
-    fun seek(ms: Long) {
+    fun seek(ms: Long, reveal: Boolean = true) {
         val current = driver ?: return
         val total = state.durationMs ?: return
-        interact()
+        if (reveal) interact() else interaction++
         transportChanged()
         finished = false
         val target = ms.coerceIn(0L, total)

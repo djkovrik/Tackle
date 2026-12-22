@@ -13,6 +13,8 @@ interface ViewMediaComponent {
 
     /** A one-shot result handler bound to the photo that opened the file picker. */
     fun beginPhotoSave(id: String): ((PlatformFile?) -> Unit)?
+    fun beginVideoSave(video: MediaAttachment): ((PlatformFile?) -> Unit)?
+    fun onVideoDescription(video: MediaAttachment)
     fun onPhotoDescription(id: String)
     fun onSelectNewItem(index: Int)
 
