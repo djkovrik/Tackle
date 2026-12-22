@@ -324,6 +324,7 @@
     <string name="history_link">Правки</string>
     <string name="status_open_profile">Открыть профиль автора</string>
     <string name="history_title">История правок</string>
+    <string name="history_loading">Загрузка истории правок…</string>
     <string name="history_latest">Текущая версия</string>
     <string name="history_original">Исходная версия</string>
     <string name="history_error">Не удалось загрузить историю правок.</string>

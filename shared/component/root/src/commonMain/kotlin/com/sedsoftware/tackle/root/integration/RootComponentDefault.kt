@@ -340,6 +340,7 @@ class RootComponentDefault internal constructor(
                 load = { actions.api.getStatusHistory(id) },
                 onError = { exceptionHandler.consume(it, scope) },
                 dismiss = historyNavigation::dismiss,
+                current = session.currentSessionCheck(),
             )
         }
 
@@ -364,7 +365,10 @@ class RootComponentDefault internal constructor(
         // Keep a tap in memory while Auth verifies credentials or a form holds unsaved changes.
         var previous = stack.active.instance
         val subscription = stack.subscribe { state ->
-            if (previous !== state.active.instance) descriptions.dismiss()
+            if (previous !== state.active.instance) {
+                historyNavigation.dismiss()
+                descriptions.dismiss()
+            }
             previous = state.active.instance
             val main = state.active.instance as? Child.Main
             if (main != null && pendingPush != null) {
@@ -400,6 +404,7 @@ class RootComponentDefault internal constructor(
     }
 
     override fun onBack() {
+        if (historyDialog.value.child != null) return historyNavigation.dismiss()
         if (alternateTextDialog.value.child != null) {
             descriptions.dismiss()
             return
@@ -418,11 +423,15 @@ class RootComponentDefault internal constructor(
         }
     }
 
-    private fun outputFor(config: Config, componentContext: ComponentContext): (ComponentOutput) -> Unit = {
-        if (componentContext.lifecycle.state != Lifecycle.State.DESTROYED) {
-            val foreground = it is ComponentOutput.ProfileTab || it is ComponentOutput.SingleStatus.AlternateTextClicked ||
-                it is ComponentOutput.SingleStatus.ViewImage || it is ComponentOutput.SingleStatus.ViewVideo
-            if (!foreground || stack.active.configuration == config) onChildOutput(it)
+    private fun outputFor(config: Config, componentContext: ComponentContext): (ComponentOutput) -> Unit {
+        val current = session.currentSessionCheck()
+        return output@{ event ->
+            if (componentContext.lifecycle.state == Lifecycle.State.DESTROYED) return@output
+            val history = event is ComponentOutput.SingleStatus.HistoryRequested
+            if (history && !current()) return@output
+            val foreground = history || event is ComponentOutput.ProfileTab || event is ComponentOutput.SingleStatus.AlternateTextClicked ||
+                event is ComponentOutput.SingleStatus.ViewImage || event is ComponentOutput.SingleStatus.ViewVideo
+            if (!foreground || stack.active.configuration == config) onChildOutput(event)
         }
     }
 
@@ -784,7 +793,9 @@ class RootComponentDefault internal constructor(
     }
 
     private fun updateRows(status: Status) {
-        descriptions.invalidate((status.reblog ?: status).id)
+        val id = (status.reblog ?: status).id
+        if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
+        descriptions.invalidate(id)
         stack.value.items.forEach { it.instance.updateRow(status) }
     }
 
@@ -814,17 +825,10 @@ class RootComponentDefault internal constructor(
     }
 
     internal fun onDeleted(id: String) {
+        if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
         session.onDeleted(id)
         descriptions.invalidate(id)
-        stack.value.items.forEach {
-            when (val child = it.instance) {
-                is Child.Main -> child.component.removeStatus(id)
-                is Child.Inbox -> child.component.removeStatus(id)
-                is Child.Thread -> child.component.removeStatus(id)
-                is Child.ViewTimeline -> child.component.removeStatus(id)
-                else -> Unit
-            }
-        }
+        stack.value.items.forEach { it.instance.removeRow(id) }
     }
 
     private var openingEditor: Job? = null
@@ -1089,6 +1093,16 @@ private fun Child.updateRow(status: Status) {
         is Child.Quotes -> component.updateStatus(status.reblog ?: status)
         is Child.Thread -> component.updateStatus(status)
         is Child.ViewTimeline -> component.updateStatus(status)
+        else -> Unit
+    }
+}
+
+private fun Child.removeRow(id: String) {
+    when (this) {
+        is Child.Main -> component.removeStatus(id)
+        is Child.Inbox -> component.removeStatus(id)
+        is Child.Thread -> component.removeStatus(id)
+        is Child.ViewTimeline -> component.removeStatus(id)
         else -> Unit
     }
 }

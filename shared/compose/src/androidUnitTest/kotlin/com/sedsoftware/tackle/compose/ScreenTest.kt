@@ -25,7 +25,7 @@ class ScreenTest(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
-                "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160" -> "ru"
+                "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160" -> "ru"
                 else -> "en"
             },
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
@@ -60,6 +60,7 @@ class ScreenTest(
             // Migrated scenes retain their pre-redesign files until approval. Prefix the
             // candidate case so even record mode cannot overwrite those historical pairs.
             val migrated = setOf(
+                "HistoryVersions", "HistoryError", "HistoryLoading", "HistoryEmpty",
                 // M03.2. Preserve the seven original quote screen pairs.
                 "QuotesOwner", "QuotesFiltered", "QuotesConfirmRevoke", "QuotesPageError", "QuotesLoading", "QuotesEmpty", "QuotesError",
                 // M02.12. Keep the five historical action/menu pairs intact.
@@ -92,6 +93,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "HistorySingle", "HistoryWarnings", "HistoryLong", "HistoryRu160", "HistoryEn160",
                 "QuotesLimited", "QuotesBusy", "QuotesRetry", "QuotesCheck", "QuotesRu160", "QuotesEn160", "QuotesSheet", "QuotesDropdown",
                 "ThreadNoVisibleReplies", "ThreadRu160", "ThreadEn160",
                 "PostDelete", "PostDeleteFailure", "PostCounts",

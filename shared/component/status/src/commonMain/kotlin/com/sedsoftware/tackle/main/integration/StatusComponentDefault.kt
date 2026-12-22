@@ -117,6 +117,7 @@ class StatusComponentDefault(
     }
 
     override fun onHistoryClick() {
+        if (inactive) return
         val row = model.value.status
         val original = row.reblog ?: row
         if (original.editedAt != null) {

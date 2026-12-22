@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -27,6 +30,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.getSimplifiedDate
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
+import com.sedsoftware.tackle.compose.ui.history.LocalHistoryFocus
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
@@ -128,19 +132,7 @@ private fun AuthorHeader(status: Status, onAuthorClick: () -> Unit, onHistoryCli
                     AtlasGlyph(AtlasIcon.STATUS_BOOKMARKED, Modifier.size(20.dp).semantics { contentDescription = label }, colors.primary)
                 }
                 if (status.muted) AtlasGlyph(AtlasIcon.STATUS_MUTED, Modifier.size(16.dp), colors.primary)
-                if (status.editedAt != null) {
-                    Text(
-                        stringResource(Res.string.history_link),
-                        modifier = Modifier.clickable(
-                            role = Role.Button,
-                            onClickLabel = stringResource(Res.string.history_title),
-                            onClick = onHistoryClick,
-                        ).tackleActionSize().wrapContentSize(),
-                        color = colors.primary,
-                        style = MaterialTheme.typography.labelMedium,
-                        textDecoration = TextDecoration.Underline,
-                    )
-                }
+                if (status.editedAt != null) HistoryLink(onHistoryClick)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val visibility = when (status.visibility) {
@@ -160,4 +152,29 @@ private fun AuthorHeader(status: Status, onAuthorClick: () -> Unit, onHistoryCli
             }
         }
     }
+}
+
+@Composable
+private fun HistoryLink(onHistoryClick: () -> Unit) {
+    val focus = LocalHistoryFocus.current
+    val trigger = remember(onHistoryClick) { FocusRequester() }
+    DisposableEffect(focus, trigger) {
+        onDispose {
+            if (focus != null && focus.origin === trigger) focus.origin = null
+        }
+    }
+    Text(
+        stringResource(Res.string.history_link),
+        modifier = Modifier.focusRequester(trigger).clickable(
+            role = Role.Button,
+            onClickLabel = stringResource(Res.string.history_title),
+            onClick = {
+                focus?.origin = trigger
+                onHistoryClick()
+            },
+        ).tackleActionSize().wrapContentSize(),
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelMedium,
+        textDecoration = TextDecoration.Underline,
+    )
 }

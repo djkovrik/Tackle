@@ -68,7 +68,9 @@ import com.sedsoftware.tackle.compose.ui.inbox.InboxContent
 import com.sedsoftware.tackle.compose.ui.instance.InstanceContent
 import com.sedsoftware.tackle.compose.ui.thread.ThreadContent
 import com.sedsoftware.tackle.root.RootComponent
-import com.sedsoftware.tackle.compose.ui.history.HistoryContent
+import com.sedsoftware.tackle.compose.ui.history.HistoryFocus
+import com.sedsoftware.tackle.compose.ui.history.HistorySheet
+import com.sedsoftware.tackle.compose.ui.history.LocalHistoryFocus
 import com.sedsoftware.tackle.root.RootComponent.Child
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import org.jetbrains.compose.resources.rememberResourceEnvironment
@@ -95,6 +97,8 @@ fun RootContent(
     val alternateTextDialog: ChildSlot<*, AlternateTextComponent> by component.alternateTextDialog.subscribeAsState()
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val historyFocus = remember(component) { HistoryFocus() }
+
     Scaffold(modifier = modifier) { paddingValues: PaddingValues ->
 
         val environment = rememberResourceEnvironment()
@@ -108,7 +112,11 @@ fun RootContent(
 
         Box(modifier = Modifier.fillMaxSize()) {
             SharedTransitionLayout {
-                CompositionLocalProvider(LocalSharedTransitionScope provides this, LocalReadingPreferences provides reading) {
+                CompositionLocalProvider(
+                    LocalSharedTransitionScope provides this,
+                    LocalReadingPreferences provides reading,
+                    LocalHistoryFocus provides historyFocus,
+                ) {
                     ChildStack(
                         stack = component.childStack,
                         animation = stackAnimation(
@@ -142,15 +150,7 @@ fun RootContent(
     }
 
     val historyDialog by component.historyDialog.subscribeAsState()
-    historyDialog.child?.instance?.let { history ->
-        ModalBottomSheet(
-            containerColor = MaterialTheme.colorScheme.background,
-            onDismissRequest = history::onDismiss,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            HistoryContent(history)
-        }
-    }
+    HistorySheet(historyDialog.child?.instance, historyFocus)
 
     alternateTextDialog.child?.instance?.also { component: AlternateTextComponent ->
         val alternateTextModel: AlternateTextComponent.Model by component.model.subscribeAsState()

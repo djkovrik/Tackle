@@ -327,7 +327,8 @@
     <string name="history_link">Edits</string>
     <string name="status_open_profile">Open author profile</string>
     <string name="history_title">Edit history</string>
-    <string name="history_latest">Current</string>
+    <string name="history_loading">Loading edit history…</string>
+    <string name="history_latest">Current version</string>
     <string name="history_original">Original</string>
     <string name="history_error">Could not load edit history.</string>
     <string name="history_sensitive">Sensitive content</string>

@@ -567,6 +567,17 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         verifySuspend(exactly(1)) { authorized.getFavouritedBy("42", null) }
     }
 
+    private fun historyCases() = HistoryCases(component, authorized, settings, mainOutput) { threadOutput(it) }
+
+    @Test
+    fun deletionInvalidatesOnlyTheOriginalAndIgnoresLateHistory() = historyCases().deletionInvalidatesOnlyTheOriginalAndIgnoresLateHistory()
+
+    @Test
+    fun historyBelongsToTheActiveSourceAndSession() = historyCases().historyBelongsToTheActiveSourceAndSession()
+
+    @Test
+    fun newRevisionInvalidatesHistory() = historyCases().newRevisionInvalidatesHistory()
+
     @Test
     fun historyRetriesSamePostAndDismissesWithoutLosingThread() = runTest {
         val post = ReplyFixtures.status.copy(id = "42")
@@ -1370,4 +1381,59 @@ private fun checkQuoteUpdate(
     mainOutput(ComponentOutput.SingleStatus.Updated(quoting))
     assertThat(list.model.value.statuses.single().spoilerText).isEqualTo("Hidden")
     list.onBack()
+}
+
+private class HistoryCases(
+    private val component: RootComponent,
+    private val authorized: AuthorizedApi,
+    private val settings: SessionSettings,
+    private val mainOutput: (ComponentOutput) -> Unit,
+    private val threadOutput: (ComponentOutput) -> Unit,
+) {
+    private val main = (component.childStack.active.instance as RootComponent.Child.Main).component
+
+    fun deletionInvalidatesOnlyTheOriginalAndIgnoresLateHistory() = runTest {
+        val pending = CompletableDeferred<List<StatusEdit>>()
+        everySuspend { authorized.getStatusHistory("42") } calls { pending.await() }
+        every { main.removeStatus(any()) } returns Unit
+        mainOutput(ComponentOutput.SingleStatus.HistoryRequested("42"))
+        val history = requireNotNull(component.historyDialog.value.child).instance
+        mainOutput(ComponentOutput.SingleStatus.Deleted("43"))
+        assertThat(component.historyDialog.value.child?.instance).isEqualTo(history)
+        mainOutput(ComponentOutput.SingleStatus.Deleted("42"))
+        pending.complete(listOf(StatusEdit(LocalDateTime(2026, 10, 25, 2, 5), "02:05", "Private", "Private")))
+        assertThat(component.historyDialog.value.child).isNull()
+        assertThat(history.model.value.edits).isEqualTo(emptyList())
+    }
+
+    fun historyBelongsToTheActiveSourceAndSession() = runTest {
+        val post = ReplyFixtures.status.copy(id = "42")
+        everySuspend { authorized.getStatus(post.id) } returns post
+        everySuspend { authorized.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { authorized.getStatusHistory(post.id) } returns emptyList()
+        val open = ComponentOutput.SingleStatus.HistoryRequested(post.id)
+        mainOutput(open)
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(post.id))
+        assertThat(component.historyDialog.value.child).isNull()
+        mainOutput(open)
+        assertThat(component.historyDialog.value.child).isNull()
+        val thread = component.childStack.active.instance
+        threadOutput(open)
+        component.onBack()
+        assertThat(component.historyDialog.value.child).isNull()
+        assertThat(component.childStack.active.instance).isEqualTo(thread)
+        settings.token = "changed-session"
+        threadOutput(open)
+        assertThat(component.historyDialog.value.child).isNull()
+        verifySuspend(exactly(2)) { authorized.getStatusHistory(post.id) }
+    }
+
+    fun newRevisionInvalidatesHistory() = runTest {
+        val post = ReplyFixtures.status.copy(id = "42")
+        everySuspend { authorized.getStatusHistory(post.id) } returns emptyList()
+        every { main.updateStatus(post) } returns Unit
+        mainOutput(ComponentOutput.SingleStatus.HistoryRequested(post.id))
+        mainOutput(ComponentOutput.SingleStatus.Updated(post))
+        assertThat(component.historyDialog.value.child).isNull()
+    }
 }
