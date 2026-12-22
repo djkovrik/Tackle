@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.ui.editor.EditorContent
+import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.AttachmentPreviewImageStub
 import com.sedsoftware.tackle.compose.ui.editor.child.details.EditorAttachmentDetailsContent
 import com.sedsoftware.tackle.compose.ui.editor.child.emoji.EditorEmojisContent
 import com.sedsoftware.tackle.domain.model.AppLocale
@@ -215,7 +216,8 @@ private fun PreviewPostEditorUnfinishedPoll() = ScreenPreview {
 @Composable
 private fun PreviewAttachmentDetails() = ScreenPreview {
     EditorAttachmentDetailsContent(
-        EditorAttachmentDetailsComponentPreview(description = "A view of the landscape", focus = 0.25f to 0.5f)
+        EditorAttachmentDetailsComponentPreview(description = "A view of the landscape", focus = 0.25f to 0.5f),
+        previewImage = { AttachmentPreviewImageStub() },
     )
 }
 

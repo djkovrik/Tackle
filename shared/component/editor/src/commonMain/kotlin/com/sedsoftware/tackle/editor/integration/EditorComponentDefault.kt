@@ -75,11 +75,12 @@ class EditorComponentDefault(
 
     private var destroyed = false
 
-    override val attachments: EditorAttachmentsComponent =
+    override val attachments: EditorAttachmentsComponentDefault =
         EditorAttachmentsComponentDefault(
             componentContext = childContext(key = "Editor attachments"),
             storeFactory = storeFactory,
             api = EditorAttachmentsComponentApi(api),
+            canEdit = ::canChangeAttachments,
             dispatchers = dispatchers,
             output = ::onChildOutput,
         )
@@ -215,7 +216,7 @@ class EditorComponentDefault(
         val pollSubscription = poll.model.subscribe {
             if (pollVisible != it.pollContentVisible) {
                 pollVisible = it.pollContentVisible
-                attachments.changeComponentAvailability(!it.pollContentVisible)
+                attachments.changeComponentAvailability(!it.pollContentVisible && quoteTarget == null)
             }
             updateSendingAvailability()
         }
@@ -233,7 +234,7 @@ class EditorComponentDefault(
         childSlot(
             source = attachmentDetailsNavigation,
             serializer = null,
-            handleBackButton = true,
+            handleBackButton = false,
             childFactory = ::attachmentDetailsFactory,
         )
 
@@ -278,7 +279,10 @@ class EditorComponentDefault(
         if (canEdit()) store.accept(intent)
     }
 
-    override val canAcceptFiles: Boolean get() = canEdit() && quoteTarget == null && attachmentsModel.attachmentsButtonAvailable
+    private fun canChangeAttachments(): Boolean =
+        canEdit() && quoteTarget == null && !pollModel.pollContentVisible && attachmentDetailsDialog.value.child == null
+
+    override val canAcceptFiles: Boolean get() = canChangeAttachments() && attachmentsModel.attachmentsButtonAvailable
 
     override fun onTextInput(text: String, selection: Pair<Int, Int>) {
         // Losing IME focus to the sheet may deliver a late collapsed selection.
@@ -434,7 +438,8 @@ class EditorComponentDefault(
     }
 
     private fun onAttachmentDetailsRequested(attachment: MediaAttachment) {
-        if (store.state.sendingActive) return
+        if (!canChangeAttachments() || attachment.id.isBlank()) return
+        val file = attachmentsModel.attachments.singleOrNull { it.serverCopy === attachment } ?: return
         val meta = attachment.meta
         val preview = attachment.previewUrl.takeIf { it.isNotBlank() }
         val info = meta?.small?.takeIf { preview != null } ?: meta?.original
@@ -446,6 +451,7 @@ class EditorComponentDefault(
             attachmentType = attachment.type,
             attachmentUrl = preview ?: attachment.url.takeIf { attachment.type == MediaAttachmentType.IMAGE }.orEmpty(),
             attachmentId = attachment.id,
+            localId = file.id,
             attachmentImageParams = AttachmentParams(width, height, ratio, attachment.blurhash),
         )
 
@@ -474,8 +480,11 @@ class EditorComponentDefault(
             duration in availableDurations && effective.acceptsPoll(choices, duration.seconds)
     }
 
-    private fun attachmentsReady(): Boolean =
-        attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }
+    private fun attachmentsReady(): Boolean {
+        val files = attachmentsModel.attachments
+        val limit = store.state.instanceInfo.config.statuses.maxMediaAttachments
+        return files.isEmpty() || (files.size <= limit && files.all { !it.serverCopy?.id.isNullOrBlank() })
+    }
 
     private fun canSend(): Boolean {
         val state = store.state
@@ -489,6 +498,7 @@ class EditorComponentDefault(
     }
 
     private fun onChildOutput(output: ComponentOutput) {
+        if (destroyed || !settings.isCurrentSession()) return
         when (output) {
             is ComponentOutput.StatusEditor.PendingAttachmentsCountUpdated -> {
                 poll.changeComponentAvailability(available = output.count == 0)
@@ -531,6 +541,8 @@ class EditorComponentDefault(
             api = EditorAttachmentDetailsComponentApi(api),
             dispatchers = dispatchers,
             output = ::onChildOutput,
+            canEdit = ::canEdit,
+            onSaved = { attachments.metadataSaved(config.localId, it) },
             onDismiss = attachmentDetailsNavigation::dismiss,
         )
 
@@ -539,6 +551,7 @@ class EditorComponentDefault(
         val attachmentType: MediaAttachmentType,
         val attachmentUrl: String,
         val attachmentId: String,
+        val localId: String,
         val attachmentImageParams: AttachmentParams,
     )
 }

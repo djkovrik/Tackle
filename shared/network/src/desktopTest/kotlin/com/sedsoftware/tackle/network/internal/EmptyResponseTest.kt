@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.Json
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
+import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.api.PostRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -26,6 +27,36 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class EmptyResponseTest {
+
+    @Test
+    fun attachmentRequestsStayInTheEditorsSessionEvenAcrossFileReads() = runTest {
+        val denied = Response(HTTP_FORBIDDEN)
+        val requests = withApi(denied, denied, denied, Response(HTTP_NO_CONTENT), bodies = ConcurrentLinkedQueue()) { host ->
+            val api = TackleAuthorizedApi({ "$host/replacement" }, { "replacement" })
+            var current = true
+            val photo = PlatformFileWrapper("local.png", "png", "", "image/png", 1L, "1 B") { byteArrayOf(1) }
+            withContext(PostRequest("media", host, "original") { current }) {
+                assertFailsWith<TackleException.RemoteServerException> { api.sendFile(photo) }
+                assertFailsWith<TackleException.RemoteServerException> { api.getFile("42") }
+                assertFailsWith<TackleException.RemoteServerException> { api.updateFile("42", null, "Bridge", null) }
+                api.deleteFile("42")
+                assertFailsWith<IllegalStateException> {
+                    api.sendFile(photo.copy(readBytes = { current = false; byteArrayOf(2) }))
+                }
+                assertFailsWith<IllegalStateException> { api.getFile("42") }
+                assertFailsWith<IllegalStateException> { api.updateFile("42", null, "Lake", null) }
+                assertFailsWith<IllegalStateException> { api.deleteFile("42") }
+            }
+        }
+        assertThat(requests).isEqualTo(
+            listOf(
+                "POST /api/v2/media Bearer original",
+                "GET /api/v1/media/42 Bearer original",
+                "PUT /api/v1/media/42 Bearer original",
+                "DELETE /api/v1/media/42 Bearer original",
+            )
+        )
+    }
 
     @Test
     fun immediateAndScheduledPollFieldsAreExplicitAndAbsentFromPlainPosts() = runTest {

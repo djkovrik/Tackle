@@ -33,8 +33,6 @@ import com.sedsoftware.tackle.compose.custom.RotatingProgress
 import com.sedsoftware.tackle.compose.custom.shimmerEffectBrush
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
-import com.sedsoftware.tackle.compose.ui.editor.child.attachment.EditorAttachmentsContent
-import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.AttachmentPreviewImageStub
 import com.sedsoftware.tackle.compose.ui.editor.child.header.content.LanguageSelectorItem
 import com.sedsoftware.tackle.compose.ui.editor.child.header.content.VisibilitySelectorItem
 import com.sedsoftware.tackle.compose.ui.editor.child.poll.content.CustomPollDurationItem
@@ -56,8 +54,6 @@ import com.sedsoftware.tackle.compose.widget.TackleStatusRichText
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.compose.widget.TackleToolbarButton
 import com.sedsoftware.tackle.compose.widget.TackleWarningContainer
-import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
-import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
 import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -209,24 +205,9 @@ private fun PreviewCatalogSuggestions() = CatalogColumn {
 
 @Preview
 @Composable
-private fun PreviewCatalogAttachments() = CatalogColumn {
-    val photo = PlatformFileWrapper("river.jpg", "jpg", "", "image/jpeg", 1048576L, "1 MB") { ByteArray(0) }
-    val audio = photo.copy(name = "song.mp3", extension = "mp3", mimeType = "audio/mpeg")
-    val other = photo.copy(name = "route.pdf", extension = "pdf", mimeType = "application/pdf")
-    EditorAttachmentsContent(
-        model = EditorAttachmentsComponent.Model(
-            attachments = listOf(
-                AttachedFile("1", photo, AttachedFile.Status.LOADING, 0.75f),
-                AttachedFile("2", photo, AttachedFile.Status.LOADED, 1f),
-                AttachedFile("3", audio, AttachedFile.Status.LOADED, 1f),
-                AttachedFile("4", other, AttachedFile.Status.LOADED, 1f),
-            ),
-            attachmentsButtonAvailable = true,
-            attachmentsContentVisible = true,
-        ),
-        previewImage = { AttachmentPreviewImageStub() },
-    )
-}
+private fun PreviewCatalogAttachments() = AttachmentGridPreview(
+    listOf(AttachedFile.Status.LOADED, AttachedFile.Status.LOADING, AttachedFile.Status.ERROR, AttachedFile.Status.PENDING),
+)
 
 // Dialog windows are separate surfaces. Capture the same Material controls inline.
 @Preview

@@ -7,6 +7,7 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsGateways
@@ -31,6 +32,7 @@ internal class ProcessingAttachmentsStoreTest : StoreTest<Intent, State, Label>(
     private val slow = Instances.imageNormal.copy(name = "processing.jpg")
     private val ready = Responses.sendFileCorrectResponse
     private var result = CompletableDeferred<MediaAttachment>()
+    private var uploads = 0
     private var attempts = 0
     private var cancelled = false
     private val deleted = mutableListOf<String>()
@@ -155,6 +157,38 @@ internal class ProcessingAttachmentsStoreTest : StoreTest<Intent, State, Label>(
         assertThat(deleted).isEmpty()
     }
 
+    @Test
+    fun latePickerResultCannotExceedRefreshedLimitOrDropExistingPhotos() = runTest {
+        store.accept(Intent.OnFilesSelected(List(3) { Instances.imageNormal.copy(name = "$it.jpg") }))
+        val original = store.state.selectedFiles
+        assertThat(original.size).isEqualTo(3)
+        val cap = Instance.Config.Statuses(maxMediaAttachments = 2)
+        store.accept(Intent.UpdateInstanceConfig(Instances.config.copy(statuses = cap)))
+        val late = Intent.OnFilesSelected(listOf(Instances.imageNormal))
+        store.accept(late)
+        assertThat(store.state.selectedFiles).isEqualTo(original)
+        assertThat(store.state.attachmentsAtLimit).isTrue()
+        assertThat(deleted).isEmpty()
+        store.accept(Intent.OnFileDeleted(original[1].id))
+        store.accept(late)
+        assertThat(store.state.selectedFiles).isEqualTo(listOf(original.first(), original.last()))
+        assertThat(store.state.attachmentsAtLimit).isTrue()
+        assertThat(uploads).isEqualTo(3)
+        store.accept(Intent.OnFileDeleted(original.first().id))
+        assertThat(store.state.attachmentsAtLimit).isEqualTo(false)
+        store.accept(late)
+        assertThat(uploads).isEqualTo(4)
+    }
+
+    @Test
+    fun lateSecondNonImageIsRejectedEvenWhenSelectedSeparately() = runTest {
+        val selection = Intent.OnFilesSelected(listOf(Instances.audio))
+        store.accept(selection)
+        store.accept(selection)
+        assertThat(uploads).isEqualTo(1)
+        assertThat(store.state.selectedFiles.single().file).isEqualTo(Instances.audio)
+    }
+
     private fun configureApi(version: Int?) {
         store.accept(Intent.UpdateInstanceConfig(Instances.config.copy(mastodonApiVersion = version)))
     }
@@ -179,6 +213,7 @@ internal class ProcessingAttachmentsStoreTest : StoreTest<Intent, State, Label>(
                 focus: String?,
                 onAccepted: (String) -> Unit,
             ): MediaAttachment {
+                uploads++
                 if (file != slow) return ready.also { onAccepted(it.id) }
                 attempts++
                 onUpload(1f)

@@ -9,7 +9,7 @@ class EditorAttachmentDetailsComponentApi(
 ) : Api {
 
     override suspend fun updateFile(id: String, description: String?, focus: String?): MediaAttachment =
-        api.updateFile(id, description, focus)
+        api.updateFile(id, description, focus).also { check(it.id == id) }
 
-    override suspend fun getFile(id: String): MediaAttachment = api.getFile(id)
+    override suspend fun getFile(id: String): MediaAttachment = api.getFile(id).also { check(it.id == id) }
 }

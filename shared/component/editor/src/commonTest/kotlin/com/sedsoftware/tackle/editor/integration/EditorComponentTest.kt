@@ -64,24 +64,6 @@ import kotlin.test.Test
 
 class EditorComponentTest : EditorTestSession() {
 
-    private val editorActiveModel: EditorComponent.Model
-        get() = component.model.value
-
-    private val attachmentsActiveModel: EditorAttachmentsComponent.Model
-        get() = component.attachments.model.value
-
-    private val emojisActiveModel: EditorEmojisComponent.Model
-        get() = component.emojis.model.value
-
-    private val headerActiveModel: EditorHeaderComponent.Model
-        get() = component.header.model.value
-
-    private val pollActiveModel: EditorPollComponent.Model
-        get() = component.poll.model.value
-
-    private val warningActiveModel: EditorWarningComponent.Model
-        get() = component.warning.model.value
-
     private val navigation = SlotNavigation<AttachmentDetailsConfig>()
     private val childComponentOutput: MutableList<ComponentOutput> = mutableListOf()
 
@@ -418,11 +400,16 @@ class EditorComponentTest : EditorTestSession() {
     fun `attachment details requests shows dialog`() = runTest {
         // given
         val attachment = Instances.fileToAttach
+        everySuspend { api.sendFile(any(), any(), onAccepted = any()) } returns attachment
+        everySuspend { api.getFile(attachment.id) } returns attachment
+        val photo = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        component.attachments.onWrappedFilesSelect(listOf(photo))
 
         val emptySlot = context.childSlot(config = null)
         val dialogSlot = context.childSlot(
             config = AttachmentDetailsConfig(
                 attachmentId = attachment.id,
+                localId = attachmentsActiveModel.attachments.single().id,
                 attachmentType = attachment.type,
                 attachmentUrl = attachment.url,
                 attachmentImageParams = AttachmentParams(
@@ -519,16 +506,19 @@ class EditorComponentTest : EditorTestSession() {
         editor.poll.toggleComponentVisibility()
         assertThat(editor.poll.model.value.pollContentVisible).isTrue()
         editor.onSendButtonClick()
-        editor.poll.toggleComponentVisibility()
-        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
-        editor.attachments.onWrappedFilesSelect(listOf(file))
-        assertThat(editor.attachments.model.value.attachments).isNotEmpty()
-        editor.onSendButtonClick()
         editor.onScheduleDateSelect(4_102_444_800_000L)
         editor.onScheduleTimeSelect(12, 0, true)
         editor.onSendButtonClick()
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+
+        editor.poll.toggleComponentVisibility()
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        editor.attachments.onWrappedFilesSelect(listOf(file))
+        assertThat(editor.attachments.model.value.attachments.isEmpty()).isTrue()
+        verifySuspend(exactly(0)) { api.sendFile(any(), any(), onAccepted = any()) }
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatusScheduled(matching { it.quotedStatusId == "19" && it.mediaIds.isEmpty() }) }
     }
 
     @Test
@@ -918,6 +908,24 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
         everySuspend { updateFile(any(), any(), any()) } returns Responses.buildAttachmentResponse(null, null)
         everySuspend { getFile(any()) } returns Responses.buildAttachmentResponse(null, null)
     }
+
+    protected val editorActiveModel: EditorComponent.Model
+        get() = component.model.value
+
+    protected val attachmentsActiveModel: EditorAttachmentsComponent.Model
+        get() = component.attachments.model.value
+
+    protected val emojisActiveModel: EditorEmojisComponent.Model
+        get() = component.emojis.model.value
+
+    protected val headerActiveModel: EditorHeaderComponent.Model
+        get() = component.header.model.value
+
+    protected val pollActiveModel: EditorPollComponent.Model
+        get() = component.poll.model.value
+
+    protected val warningActiveModel: EditorWarningComponent.Model
+        get() = component.warning.model.value
 
     protected val database: EditorComponentGateways.Database = mock {
         everySuspend { cacheServerEmojis(any()) } returns Unit

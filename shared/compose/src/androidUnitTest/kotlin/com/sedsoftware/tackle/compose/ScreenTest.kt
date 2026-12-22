@@ -26,6 +26,7 @@ class ScreenTest(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
                 "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160",
+                "CandidatePhotosRu160", "CandidateAttachmentRetryRu160",
                 "CandidateEditorWarningRu160", "CandidateEditorPollRu160", "CandidateEditorPollSettingsRu160",
                 "CandidateEditorAudienceRu160", "CandidateEditorDirectRu160",
                 "CandidateAlternateTextRu160", "CandidatePostEditorRu160",
@@ -81,6 +82,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "CatalogAttachments", "AttachmentDetails", "AttachmentDetailsLoadFailed", "AttachmentDetailsVideoWithoutPreview",
             "PostEditor", "PostEditorScheduled", "PostEditorReply", "PostEditorPoll", "PostEditorUnfinishedPoll",
             "PostEditorUploadingVideo", "PostEditorUploadFailed", "PostEditorProcessingVideo", "PostEditorSendingMedia",
             "PostEditorQuote", "PostEditorQuotePolicy", "InboxEditor", "ReactionsFavourites", "ReactionsBoosts", "ReactionsEmpty", "ProfileFollowers", "ProfileFollowing",
@@ -118,6 +120,9 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidatePhotos411", "CandidatePhotos402", "CandidatePhotosRu160", "CandidatePhotosEn160",
+            "CandidatePhotoSingle", "CandidatePhotosSix", "CandidateAudioReady", "CandidateAttachmentFocus",
+            "CandidateAttachmentRetryRu160", "CandidateAttachmentAudioEn160", "CandidateAttachmentSaving", "CandidateAttachmentLoading",
             "CandidateEditorWarningEmpty", "CandidateEditorWarningRu160", "CandidateEditorWarningConfirmEn160",
             "CandidateEditorPollRu160", "CandidateEditorPollLimit", "CandidateEditorPollNoDuration",
             "CandidateEditorPollSettingsRu160", "CandidateEditorPollSettingsEn160",

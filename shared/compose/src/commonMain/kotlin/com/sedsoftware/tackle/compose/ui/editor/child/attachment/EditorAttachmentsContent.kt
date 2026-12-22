@@ -1,25 +1,32 @@
 package com.sedsoftware.tackle.compose.ui.editor.child.attachment
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.AttachedFileContent
 import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.AttachmentPreviewImageStub
-import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.getFraction
-import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.getPadding
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
 import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
+import com.sedsoftware.tackle.utils.extension.isImage
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -28,34 +35,68 @@ internal fun EditorAttachmentsContent(
     model: EditorAttachmentsComponent.Model,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    detailsVisible: Boolean = false,
     onDelete: (String) -> Unit = {},
     onRetry: (String) -> Unit = {},
     onEdit: (MediaAttachment) -> Unit = {},
     previewImage: @Composable (() -> Unit)? = null,
 ) {
+    val files = model.attachments
+    val columns = if (files.size > 1 && files.all { it.file.isImage }) 2 else 1
+    var nextRemove by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<String?>(null) }
     FlowRow(
-        maxItemsInEachRow = 2,
-        modifier = modifier,
+        maxItemsInEachRow = columns,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
-        model.attachments.forEachIndexed { index: Int, attachment: AttachedFile ->
+        files.forEachIndexed { index, attachment ->
             key(attachment.id) {
+                val remove = remember { FocusRequester() }
+                val alt = remember { FocusRequester() }
                 AttachedFileContent(
                     attachment = attachment,
-                    enabled = enabled,
-                    onDelete = { onDelete.invoke(attachment.id) },
-                    onRetry = { onRetry.invoke(attachment.id) },
-                    onEdit = { attachment.serverCopy?.let { onEdit.invoke(it) } },
-                    containerColor = containerColor,
-                    contentColor = contentColor,
+                    number = index + 1,
+                    single = files.size == 1,
+                    enabled = enabled && !detailsVisible,
+                    onDelete = {
+                        nextRemove = (files.getOrNull(index + 1) ?: files.getOrNull(index - 1))?.id
+                        onDelete(attachment.id)
+                    },
+                    onRetry = {
+                        nextRemove = attachment.id
+                        onRetry(attachment.id)
+                    },
+                    onEdit = {
+                        attachment.serverCopy?.let {
+                            editing = attachment.id
+                            onEdit(it)
+                        }
+                    },
+                    removeFocus = remove,
+                    altFocus = alt,
                     previewImage = previewImage,
-                    modifier = Modifier
-                        .fillMaxWidth(fraction = getFraction(index, model.attachments.size))
-                        .padding(paddingValues = getPadding(index, model.attachments.size)),
+                    modifier = Modifier.weight(1f),
                 )
+                LaunchedEffect(nextRemove, detailsVisible, enabled) {
+                    if (enabled && !detailsVisible) {
+                        if (nextRemove == attachment.id) {
+                            remove.requestFocus()
+                            nextRemove = null
+                        }
+                        if (
+                            editing == attachment.id && attachment.status == AttachedFile.Status.LOADED &&
+                            !attachment.serverCopy?.id.isNullOrBlank()
+                        ) {
+                            alt.requestFocus()
+                            editing = null
+                        }
+                    }
+                }
             }
         }
+        if (files.size % columns != 0) Spacer(Modifier.weight(1f))
     }
 }
 
@@ -109,20 +150,22 @@ private fun EditorAttachmentsContentPreviewSixFiles() {
 
 @Composable
 private fun EditorAttachmentsContentPreviewContent(count: Int) {
-    val platformFile = PlatformFileWrapper("", "", "", "", 12345L, "1Mb") { ByteArray(0) }
-    val attachedFiles = listOf(
-        AttachedFile("id1", platformFile.copy(mimeType = "image/*"),  AttachedFile.Status.LOADING, 0.75f),
-        AttachedFile("id2", platformFile.copy(mimeType = "image/*"),  AttachedFile.Status.LOADED, 1f),
-        AttachedFile("id3", platformFile.copy(mimeType = "video/*"),  AttachedFile.Status.LOADING, 0.75f),
-        AttachedFile("id4", platformFile.copy(mimeType = "audio/*"),  AttachedFile.Status.LOADED, 0.5f),
-        AttachedFile("id5", platformFile.copy(mimeType = "image/*"),  AttachedFile.Status.ERROR, 0f),
-        AttachedFile("id6", platformFile.copy(mimeType = "unknown/*"),  AttachedFile.Status.LOADED, 1f),
-    )
+    val loadingIndex = 3
+    val attachedFiles = List(count) { index ->
+        val file = PlatformFileWrapper("photo-$index.png", "png", "", "image/png", 12345L, "1Mb") { ByteArray(0) }
+        val status = when (index) {
+            2 -> AttachedFile.Status.ERROR
+            loadingIndex -> AttachedFile.Status.LOADING
+            else -> AttachedFile.Status.LOADED
+        }
+        val image = MediaAttachment("image-$index", MediaAttachmentType.IMAGE, "", "", "", "", "", null)
+        AttachedFile("id$index", file, status, 0.75f, image.takeIf { status == AttachedFile.Status.LOADED })
+    }
 
     Box(modifier = Modifier.background(color = MaterialTheme.colorScheme.secondaryContainer)) {
         EditorAttachmentsContent(
             model = EditorAttachmentsComponent.Model(
-                attachments = attachedFiles.take(count),
+                attachments = attachedFiles,
                 attachmentsButtonAvailable = true,
                 attachmentsContentVisible = true,
             ),

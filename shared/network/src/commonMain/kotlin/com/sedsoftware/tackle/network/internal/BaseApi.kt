@@ -35,6 +35,13 @@ internal abstract class BaseApi(
         return "${post?.host ?: instanceUrl}/api/v1/statuses"
     }
 
+    // Processing polls and cleanup must never use a replacement account's origin.
+    protected suspend fun mediaHost(): String {
+        val request = coroutineContext[PostRequest] ?: return instanceUrl
+        check(request.current())
+        return request.host
+    }
+
     protected val appToken: String
         get() = tokenProvider.invoke()
 
@@ -109,6 +116,8 @@ internal abstract class BaseApi(
                 }
 
                 additionalConfig.invoke(this)
+                // Preparing a multipart attachment may suspend while reading the local file.
+                if (post != null) check(post.current())
             }
 
             response.ensureSuccess()

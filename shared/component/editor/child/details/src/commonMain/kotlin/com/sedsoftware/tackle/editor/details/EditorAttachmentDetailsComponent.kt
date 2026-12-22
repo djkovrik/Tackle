@@ -1,10 +1,11 @@
 package com.sedsoftware.tackle.editor.details
 
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.backhandler.BackHandlerOwner
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.details.model.AttachmentParams
 
-interface EditorAttachmentDetailsComponent {
+interface EditorAttachmentDetailsComponent : BackHandlerOwner {
 
     val model: Value<Model>
 
@@ -24,5 +25,6 @@ interface EditorAttachmentDetailsComponent {
         val loading: Boolean,
         val saving: Boolean = false,
         val loadFailed: Boolean = false,
+        val saveFailed: Boolean = false,
     )
 }

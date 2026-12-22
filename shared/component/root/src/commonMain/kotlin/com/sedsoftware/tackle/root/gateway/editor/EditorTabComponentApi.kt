@@ -28,9 +28,11 @@ internal class EditorTabComponentApi(
         description: String?,
         focus: String?,
         onAccepted: (String) -> Unit,
-    ): MediaAttachment = authorizedApi.sendFile(file, onUpload, thumbnail, description, focus, onAccepted)
+    ): MediaAttachment = mediaRequest {
+        authorizedApi.sendFile(file, onUpload, thumbnail, description, focus, onAccepted)
+    }
 
-    override suspend fun deleteFile(id: String) = authorizedApi.deleteFile(id)
+    override suspend fun deleteFile(id: String) = mediaRequest { authorizedApi.deleteFile(id) }
 
     override suspend fun search(bundle: SearchRequestBundle): Search = authorizedApi.search(bundle)
 
@@ -47,7 +49,13 @@ internal class EditorTabComponentApi(
         }
 
     override suspend fun updateFile(id: String, description: String?, focus: String?): MediaAttachment =
-        authorizedApi.updateFile(id, null, description, focus)
+        mediaRequest { authorizedApi.updateFile(id, null, description, focus) }
 
-    override suspend fun getFile(id: String): MediaAttachment = authorizedApi.getFile(id)
+    override suspend fun getFile(id: String): MediaAttachment = mediaRequest { authorizedApi.getFile(id) }
+
+    private suspend fun <T> mediaRequest(block: suspend () -> T): T =
+        withContext(session.request("media")) {
+            check(session.isCurrentSession())
+            block()
+        }
 }

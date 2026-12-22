@@ -1,0 +1,18 @@
+<resources>
+    <string name="details_title">Attachment</string>
+    <string name="details_loading">Loading attachment…</string>
+    <string name="details_alt">Description (ALT)</string>
+    <string name="details_photo_hint">Describe the photo for people who can’t see it.</string>
+    <string name="details_video_hint">Describe what happens in the video.</string>
+    <string name="details_audio_hint">Describe the sounds or transcribe the speech.</string>
+    <string name="details_focus">Focus</string>
+    <string name="details_focus_hint">Choose what to keep in the crop. Tap, drag or use the arrow keys.</string>
+    <string name="details_position">%1$s from the left, %2$s from the top</string>
+    <string name="details_left">Move focus left</string>
+    <string name="details_right">Move focus right</string>
+    <string name="details_up">Move focus up</string>
+    <string name="details_down">Move focus down</string>
+    <string name="details_reset">Reset</string>
+    <string name="details_describe">Back to description</string>
+    <string name="details_save_error">Couldn’t save. Your edits are still here. Try saving again.</string>
+</resources>

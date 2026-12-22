@@ -89,6 +89,24 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     }
 
     @Test
+    fun storeRechecksMediaCapacityBeforeChoosingEitherGateway() = runTest {
+        val cache = MutableStateFlow(Instances.instanceInfo)
+        everySuspend { database.getCachedInstanceInfo() } returns cache
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val cap = Instance.Config.Statuses(maxCharacters = 500, maxMediaAttachments = 2)
+        cache.value = Instances.instanceInfo.copy(config = Instances.instanceConfig.copy(statuses = cap))
+        val three = NewStatusBundle.Builder().mediaIds(listOf("one", "two", "three")).build()
+        store.accept(EditorStore.Intent.SendStatus(three))
+        store.accept(EditorStore.Intent.SendStatus(three.copy(scheduledAtDate = 4_102_444_800_000L, scheduledAtHour = 12, scheduledAtMinute = 0)))
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        val two = three.copy(mediaIds = listOf("one", "three"))
+        store.accept(EditorStore.Intent.SendStatus(two))
+        verifySuspend(exactly(1)) { api.sendStatus(two) }
+    }
+
+    @Test
     fun storeRechecksLivePollLimitsBeforeChoosingEitherGateway() = runTest {
         val cache = MutableStateFlow(Instances.instanceInfo)
         everySuspend { database.getCachedInstanceInfo() } returns cache
@@ -285,7 +303,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         assertThat(store.state.statusCharactersLimit).isEqualTo(-1)
         assertThat(store.state.statusCharactersLeft).isEqualTo(-1)
         val config = Instances.instanceConfig
-        val zero = config.copy(statuses = Instance.Config.Statuses(maxCharacters = 0))
+        val zero = config.copy(statuses = Instance.Config.Statuses(maxCharacters = 0, maxMediaAttachments = 1))
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = zero))
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
         assertThat(store.state.statusCharactersLimit).isEqualTo(0)

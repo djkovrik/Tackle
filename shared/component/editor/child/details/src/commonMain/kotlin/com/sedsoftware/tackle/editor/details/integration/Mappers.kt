@@ -14,5 +14,6 @@ internal val stateToModel: (State) -> Model = {
         loading = it.loading,
         saving = it.saving,
         loadFailed = it.loadFailed,
+        saveFailed = it.saveFailed,
     )
 }

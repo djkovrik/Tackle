@@ -75,7 +75,7 @@ internal class TackleAuthorizedApi(
         onAccepted: (String) -> Unit,
     ): MediaAttachment =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v2/media",
+            requestUrl = "${mediaHost()}/api/v2/media",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = { response ->
@@ -138,7 +138,7 @@ internal class TackleAuthorizedApi(
 
     private suspend fun getProcessedFile(id: String): MediaAttachment? =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/media",
+            requestUrl = "${mediaHost()}/api/v1/media",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { response ->
@@ -163,7 +163,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun updateFile(id: String, thumbnail: PlatformFileWrapper?, description: String?, focus: String?): MediaAttachment =
         doRequest<MediaAttachmentResponse, MediaAttachment>(
-            requestUrl = "$instanceUrl/api/v1/media",
+            requestUrl = "${mediaHost()}/api/v1/media",
             requestMethod = HttpMethod.Put,
             authenticated = true,
             responseMapper = MediaAttachmentMapper::map,
@@ -193,7 +193,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun deleteFile(id: String) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/media",
+            requestUrl = "${mediaHost()}/api/v1/media",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },

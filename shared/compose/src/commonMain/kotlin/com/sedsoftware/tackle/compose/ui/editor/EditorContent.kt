@@ -6,8 +6,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.key
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -139,9 +140,7 @@ internal fun EditorContent(
 
     val attachmentDetailsSlot: ChildSlot<*, EditorAttachmentDetailsComponent> by component.attachmentDetailsDialog.subscribeAsState()
 
-    val launcher: PickerResultLauncher = rememberFilePickerLauncher(mode = FileKitMode.Multiple()) { files: List<PlatformFile>? ->
-        if (component.canAcceptFiles) files?.let { component.attachments.onFilesSelect(it) }
-    }
+    val launcher = rememberAttachmentPicker(component)
 
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -155,8 +154,12 @@ internal fun EditorContent(
     val hasContext = editorModel.hasContext(visibility)
     val warningButton = rememberDraftToolFocus(component, list, hasContext, warningModel, pollModel)
 
+    val details = attachmentDetailsSlot.child?.instance
+    val background = if (details == null) Modifier else {
+        Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}
+    }
     Scaffold(
-        modifier = modifier.imePadding(),
+        modifier = modifier.imePadding().then(background),
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { scaffoldPadding: PaddingValues ->
         Column(
@@ -252,8 +255,7 @@ internal fun EditorContent(
                             onRetry = component.attachments::onFileRetry,
                             onEdit = component.attachments::onFileEdit,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            detailsVisible = details != null,
                         )
                     }
                 }
@@ -382,13 +384,8 @@ internal fun EditorContent(
         }
     }
 
-    AnimatedVisibility(
-        visible = attachmentDetailsSlot.child?.instance != null,
-        enter = slideInHorizontally { it },
-        exit = slideOutHorizontally { it },
-    ) {
-        val rememberedComponent = remember(this) { attachmentDetailsSlot.child?.instance!! }
-        EditorAttachmentDetailsContent(component = rememberedComponent)
+    if (details != null) key(details) {
+        EditorAttachmentDetailsContent(component = details)
     }
 }
 
@@ -701,6 +698,12 @@ private fun RemainingCharacters(editorModel: EditorComponent.Model, modifier: Mo
 }
 
 private const val POLL_OFFSET = 4 // Warning, schedule, body, attachments
+
+@Composable
+private fun rememberAttachmentPicker(component: EditorComponent): PickerResultLauncher =
+    rememberFilePickerLauncher(mode = FileKitMode.Multiple()) { files: List<PlatformFile>? ->
+        if (component.canAcceptFiles) files?.let(component.attachments::onFilesSelect)
+    }
 
 private fun EditorComponent.onToolbarAction(type: EditorToolbarItem.Type, launcher: PickerResultLauncher) {
     when (type) {

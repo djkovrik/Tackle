@@ -79,7 +79,7 @@ internal class EditorAttachmentDetailsStoreProvider(
                             },
                             onSuccess = { attachment: MediaAttachment ->
                                 dispatch(Msg.AttachmentLoaded(attachment))
-                                publish(Label.AttachmentDataUpdated)
+                                publish(Label.AttachmentDataUpdated(attachment))
                             },
                             onError = { throwable: Throwable ->
                                 dispatch(Msg.SaveFailed)
@@ -94,7 +94,12 @@ internal class EditorAttachmentDetailsStoreProvider(
                 }
 
                 onIntent<Intent.OnFocusInput> {
-                    if (state().editable && it.x in -1f..1f && it.y in -1f..1f) dispatch(Msg.FocusInput(it.x to it.y))
+                    val visual = attachmentType == MediaAttachmentType.IMAGE || attachmentType == MediaAttachmentType.VIDEO
+                    val valid = it.x in -1f..1f && it.y in -1f..1f
+                    val hasSource = visual && attachmentUrl.isNotBlank()
+                    if (hasSource && state().editable && valid) {
+                        dispatch(Msg.FocusInput(it.x to it.y))
+                    }
                 }
             },
             reducer = { msg ->
@@ -108,12 +113,12 @@ internal class EditorAttachmentDetailsStoreProvider(
                         focus = msg.attachment.meta?.focus?.let { it.x to it.y } ?: (0f to 0f),
                     )
 
-                    is Msg.DescriptionInput -> copy(description = msg.text)
-                    is Msg.FocusInput -> copy(focus = msg.focus)
+                    is Msg.DescriptionInput -> copy(description = msg.text, saveFailed = false)
+                    is Msg.FocusInput -> copy(focus = msg.focus, saveFailed = false)
                     Msg.Loading -> copy(loading = true, loadFailed = false)
                     Msg.LoadFailed -> copy(loading = false, loadFailed = true)
-                    Msg.Saving -> copy(loading = true, saving = true)
-                    Msg.SaveFailed -> copy(loading = false, saving = false)
+                    Msg.Saving -> copy(loading = true, saving = true, saveFailed = false)
+                    Msg.SaveFailed -> copy(loading = false, saving = false, saveFailed = true)
                 }
             },
         ) {}

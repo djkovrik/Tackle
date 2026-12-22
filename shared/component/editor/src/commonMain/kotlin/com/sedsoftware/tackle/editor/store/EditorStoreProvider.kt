@@ -385,7 +385,9 @@ internal class EditorStoreProvider(
         val validPolicy = bundle.quoteApprovalPolicy == null ||
             (quotesSupported && bundle.visibility <= StatusVisibility.UNLISTED && bundle.quoteApprovalPolicy in quotePolicies)
         if (sourceUnavailable) return false
-        return validAudience && validPolicy && allowsQuote(bundle) && allowsPoll(bundle)
+        val validMedia = bundle.mediaIds.isEmpty() || (instanceInfoLoaded &&
+            bundle.mediaIds.size <= instanceInfo.config.statuses.maxMediaAttachments && bundle.mediaIds.all { it.isNotBlank() })
+        return validAudience && validPolicy && validMedia && allowsQuote(bundle) && allowsPoll(bundle)
     }
 
     private fun State.allowsPoll(bundle: NewStatusBundle): Boolean {

@@ -146,7 +146,24 @@ internal class EditorAttachmentDetailsStoreTest :
         assertThat(store.state.loading).isFalse()
         assertThat(store.state.dataChanged).isFalse()
         assertThat(saves).isEqualTo(1)
-        assertThat(labels.single()).isEqualTo(Label.AttachmentDataUpdated)
+        assertThat(labels.single()).isEqualTo(Label.AttachmentDataUpdated(Responses.basicResponse.copy(description = "changed")))
+    }
+
+    @Test
+    fun audioIgnoresFocusEvenWithAPreviewUrl() = runTest {
+        val audio = EditorAttachmentDetailsStoreProvider(
+            DefaultStoreFactory(), manager, Dispatchers.Unconfined, Dispatchers.Unconfined,
+        ).create(MediaAttachmentType.AUDIO, attachmentUrl, attachmentId, attachmentImageParams)
+        try {
+            val original = audio.state.focus
+            audio.accept(Intent.OnFocusInput(-0.5f, 0f))
+            assertThat(audio.state.focus).isEqualTo(original)
+            audio.accept(Intent.OnAlternateTextInput("Waves"))
+            audio.accept(Intent.SendAttachmentUpdate)
+            verifySuspend { api.updateFile(attachmentId, "Waves", null) }
+        } finally {
+            audio.dispose()
+        }
     }
 
     @Test
@@ -184,7 +201,7 @@ internal class EditorAttachmentDetailsStoreTest :
         store.accept(EditorAttachmentDetailsStore.Intent.OnFocusInput(alternateFocus.first, alternateFocus.second))
         store.accept(EditorAttachmentDetailsStore.Intent.SendAttachmentUpdate)
         // then
-        assertThat(labels).contains(EditorAttachmentDetailsStore.Label.AttachmentDataUpdated)
+        assertThat(labels).contains(Label.AttachmentDataUpdated(Responses.basicResponse))
     }
 
     @Test
@@ -200,12 +217,14 @@ internal class EditorAttachmentDetailsStoreTest :
         store.accept(EditorAttachmentDetailsStore.Intent.SendAttachmentUpdate)
         // then
         assertThat(labels.count { it is EditorAttachmentDetailsStore.Label.ErrorCaught }).isEqualTo(1)
+        assertThat(store.state.saveFailed).isTrue()
         assertThat(store.state.description).isEqualTo(alternateText)
         assertThat(store.state.focus).isEqualTo(alternateFocus)
         assertThat(store.state.dataChanged).isTrue()
         everySuspend { api.updateFile(any(), any(), any()) } returns Responses.basicResponse
         store.accept(Intent.SendAttachmentUpdate)
-        assertThat(labels.last()).isEqualTo(Label.AttachmentDataUpdated)
+        assertThat(labels.last()).isEqualTo(Label.AttachmentDataUpdated(Responses.basicResponse))
+        assertThat(store.state.saveFailed).isFalse()
         assertThat(saves).isEqualTo(2)
     }
 

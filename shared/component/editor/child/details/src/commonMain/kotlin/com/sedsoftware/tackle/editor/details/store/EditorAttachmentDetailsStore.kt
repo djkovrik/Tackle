@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.editor.details.store
 
 import com.arkivanov.mvikotlin.core.store.Store
+import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.details.model.AttachmentParams
 import com.sedsoftware.tackle.editor.details.store.EditorAttachmentDetailsStore.Intent
@@ -28,13 +29,14 @@ internal interface EditorAttachmentDetailsStore : Store<Intent, State, Label> {
         val loading: Boolean = true,
         val saving: Boolean = false,
         val loadFailed: Boolean = false,
+        val saveFailed: Boolean = false,
     ) {
         val editable: Boolean get() = !loading && !loadFailed
         val dataChanged: Boolean get() = editable && (description != initialDescription || focus != initialFocus)
     }
 
     sealed class Label {
-        data object AttachmentDataUpdated : Label()
+        data class AttachmentDataUpdated(val media: MediaAttachment) : Label()
         data class ErrorCaught(val throwable: Throwable) : Label()
     }
 }

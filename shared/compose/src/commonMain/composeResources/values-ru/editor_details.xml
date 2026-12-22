@@ -1,0 +1,18 @@
+<resources>
+    <string name="details_title">Вложение</string>
+    <string name="details_loading">Загрузка вложения…</string>
+    <string name="details_alt">Описание (ALT)</string>
+    <string name="details_photo_hint">Расскажите, что на снимке, тем, кто его не видит.</string>
+    <string name="details_video_hint">Опишите, что происходит в видео.</string>
+    <string name="details_audio_hint">Опишите звуки или передайте содержание речи.</string>
+    <string name="details_focus">Фокус</string>
+    <string name="details_focus_hint">Отметьте, что оставить в кадре. Нажмите, перетащите точку или используйте стрелки.</string>
+    <string name="details_position">%1$s от левого края, %2$s от верхнего</string>
+    <string name="details_left">Сместить фокус влево</string>
+    <string name="details_right">Сместить фокус вправо</string>
+    <string name="details_up">Сместить фокус вверх</string>
+    <string name="details_down">Сместить фокус вниз</string>
+    <string name="details_reset">Сбросить</string>
+    <string name="details_describe">К описанию</string>
+    <string name="details_save_error">Не удалось сохранить. Правки остались в форме. Нажмите «Сохранить» ещё раз.</string>
+</resources>

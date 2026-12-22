@@ -1,0 +1,8 @@
+<resources>
+    <string name="editor_file_waiting">Waiting</string>
+    <string name="editor_file_ready">Ready</string>
+    <string name="editor_file_remove">Remove attachment %1$d, %2$s</string>
+    <string name="editor_file_retry">Retry upload of attachment %1$d, %2$s</string>
+    <string name="editor_file_add_alt">Add ALT to attachment %1$d, %2$s</string>
+    <string name="editor_file_edit_alt">Edit ALT for attachment %1$d, %2$s</string>
+</resources>
