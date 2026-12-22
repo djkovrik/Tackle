@@ -13,10 +13,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalAudioPermission
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +39,7 @@ import com.sedsoftware.tackle.compose.widget.TackleWarningContainer
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
@@ -204,7 +208,7 @@ private fun StatusBody(
 private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model) {
     val attachments = model.status.mediaAttachments
     val card = model.status.card
-    val hasPreview = card != null && card.image.isNotBlank() && previewDestination(card.url) != null
+    val hasPreview = card?.let { it.image.isNotBlank() && previewDestination(it.url) != null } == true
     if (attachments.isEmpty() && !hasPreview) return
 
     if (model.mediaWarnings.isNotEmpty()) {
@@ -219,6 +223,7 @@ private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model
 
     val preferences = LocalReadingPreferences.current
     val hidden = model.hideMedia(preferences)
+    val currentPreferences = rememberUpdatedState(preferences)
     val toggle = { component.onMediaHiddenChange(!hidden) }
     val source = remember(attachments) { attachments.toList() }
     val mounted = remember(component, source) { mutableStateOf(true) }
@@ -227,7 +232,7 @@ private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model
         if (mounted.value) component.onAlternateTextRequest(source)
     }
     val readDescriptions = read.takeIf { model.resolveAlternateText(source, preferences.expandSpoilers) != null }
-    val inlineToggle = attachments.any { it.type != MediaAttachmentType.UNKNOWN && it.type != MediaAttachmentType.AUDIO }
+    val inlineToggle = attachments.any { it.type !in nonVisualTypes }
     val canToggle = model.status.sensitive || preferences.expandMedia == "hide_all" || model.mediaHiddenOverride != null
     if (inlineToggle && hidden) {
         MediaWarning(
@@ -241,20 +246,31 @@ private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model
             Text(stringResource(if (hidden) Res.string.reading_show_media else Res.string.reading_hide_media))
         }
     }
-    if (attachments.isNotEmpty() && !hidden) {
+    if (attachments.isEmpty() || hidden) return
+    val allowed: (MediaAttachment) -> Boolean = { item ->
+        mounted.value && component.model.value.status.mediaAttachments == source &&
+            !component.model.value.hideMedia(currentPreferences.value) && component.canAccessAttachment(item)
+    }
+    CompositionLocalProvider(LocalAudioPermission provides allowed) {
         StatusAttachment(
             attachments = attachments,
             hasSensitiveContent = inlineToggle && canToggle,
             hideSensitiveContent = false,
             onContentClick = {
-                if (mounted.value && component.model.value.status.mediaAttachments == source) component.onAttachmentClick(it)
+                if (allowed(it)) component.onAttachmentClick(it)
             },
-            onContentAltClick = { if (mounted.value) component.onAlternateTextRequest(source, it) },
+            onContentAltClick = { index ->
+                if (mounted.value && !component.model.value.hideMedia(currentPreferences.value)) {
+                    component.onAlternateTextRequest(source, index)
+                }
+            },
             onGalleryAltClick = readDescriptions,
             onSensitiveClick = toggle,
         )
     }
 }
+
+private val nonVisualTypes = setOf(MediaAttachmentType.UNKNOWN, MediaAttachmentType.AUDIO)
 
 private const val TOGGLE_DARK_THEME = false
 

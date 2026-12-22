@@ -40,7 +40,7 @@ internal fun StatusAttachmentImageGalleryItem(
 ) {
     Box(
         modifier = modifier
-            .photoTransition(photo.id)
+            .mediaTransition(photo.id)
             .then(Modifier.clickableOnce(onClick))
             .semantics {
                 role = Role.Button
@@ -74,11 +74,11 @@ internal fun StatusAttachmentImageGalleryItem(
 
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class)
-private fun Modifier.photoTransition(id: String): Modifier {
+internal fun Modifier.mediaTransition(id: String): Modifier {
     val shared = LocalSharedTransitionScope.current ?: return this
     val animated = LocalNavAnimatedVisibilityScope.current ?: return this
     return with(shared) {
-        this@photoTransition.sharedBounds(
+        this@mediaTransition.sharedBounds(
             rememberSharedContentState(key = id),
             animatedVisibilityScope = animated,
             enter = fadeIn(),

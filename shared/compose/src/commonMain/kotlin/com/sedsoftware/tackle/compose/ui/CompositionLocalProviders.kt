@@ -14,6 +14,7 @@ object CompositionLocalProviders {
     // Inspection substitutes a drawable. Tests observe entry into image composition without starting network I/O.
     internal val LocalImageRequestObserver = compositionLocalOf<((String) -> Unit)?> { null }
     internal val LocalImagePainter = compositionLocalOf<((String) -> Painter?)?> { null }
+    internal val LocalAudioPermission = compositionLocalOf<(com.sedsoftware.tackle.domain.model.MediaAttachment) -> Boolean> { { true } }
     internal val LocalVideoBack = compositionLocalOf<() -> Unit> { {} }
     internal val LocalReadingPreferences = compositionLocalOf { UserPreferences() }
     val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }

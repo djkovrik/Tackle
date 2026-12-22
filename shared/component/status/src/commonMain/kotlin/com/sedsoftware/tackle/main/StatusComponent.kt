@@ -23,6 +23,7 @@ interface StatusMediaActions {
     fun onReadingPreferencesChanged(preferences: UserPreferences?)
     fun onAlternateTextRequest(text: String)
     fun onAlternateTextRequest(source: List<MediaAttachment>, videoIndex: Int? = null)
+    fun canAccessAttachment(attachment: MediaAttachment): Boolean
     fun onAttachmentClick(attachment: MediaAttachment)
     fun onMediaHiddenChange(hidden: Boolean)
     fun onSpoilerExpandedChange(expanded: Boolean)

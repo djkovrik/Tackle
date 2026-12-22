@@ -60,13 +60,13 @@ internal fun StatusPhotos(
             StatusAttachmentImageGallery(photos, attachmentCount, onImageClick)
         }
         if (onRead != null) {
-            PhotoAction(
+            MediaAction(
                 stringResource(Res.string.status_image_alt), stringResource(Res.string.status_read_alt),
                 Alignment.BottomStart, onRead,
             )
         }
         if (onHide != null) {
-            PhotoAction(
+            MediaAction(
                 stringResource(Res.string.status_sensitive_hide), stringResource(Res.string.reading_hide_media),
                 Alignment.TopEnd, onHide,
             )
@@ -75,7 +75,7 @@ internal fun StatusPhotos(
 }
 
 @Composable
-private fun BoxScope.PhotoAction(text: String, label: String, alignment: Alignment, onClick: () -> Unit) {
+internal fun BoxScope.MediaAction(text: String, label: String, alignment: Alignment, onClick: () -> Unit) {
     Box(
         modifier = Modifier.align(alignment)
             .clickable(role = Role.Button, onClick = onClick)

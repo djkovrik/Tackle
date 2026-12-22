@@ -34,6 +34,7 @@ internal data class AudioReading(
     val positionMs: Long = 0,
     val durationMs: Long? = null,
     val canSeek: Boolean = false,
+    val seeking: Boolean = false,
 )
 
 internal class AudioPlayback(private val create: () -> AudioDriver) {
@@ -158,7 +159,7 @@ internal class AudioPlayback(private val create: () -> AudioDriver) {
         fun seek(milliseconds: Long) {
             // Do not accept another seek before this generation publishes a position.
             // Pause/Resume may still queue behind the native seek.
-            owner.reading = owner.reading.copy(canSeek = false)
+            owner.reading = owner.reading.copy(canSeek = false, seeking = true)
             send { driver.seek(milliseconds, advance()) }
         }
 
@@ -179,6 +180,7 @@ internal class AudioPlayback(private val create: () -> AudioDriver) {
                 positionMs = positionMs.coerceIn(0L, total ?: Long.MAX_VALUE),
                 durationMs = total,
                 canSeek = seekable && total != null,
+                seeking = false,
             )
         }
 

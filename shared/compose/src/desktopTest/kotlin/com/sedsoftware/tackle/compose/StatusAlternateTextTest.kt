@@ -5,6 +5,9 @@ package com.sedsoftware.tackle.compose
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sedsoftware.tackle.compose.ui.media.TestAudioLifecycle
@@ -60,20 +63,20 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-class StatusAlternateTextTest : NavigationTestSession() {
-    private val body = "Private finish line"
-    private val warning = "Race results"
-    private val mediaUrl = "https://photos.example/"
-    private val captions = mapOf(1 to "Blue flag", 3 to "Red jersey", 5 to "Silver medal")
-    private val photos = (1..5).map { number ->
+abstract class StatusMediaScenario : NavigationTestSession() {
+    protected val body = "Private finish line"
+    protected val warning = "Race results"
+    protected val mediaUrl = "https://photos.example/"
+    protected val captions = mapOf(1 to "Blue flag", 3 to "Red jersey", 5 to "Silver medal")
+    protected val photos = (1..5).map { number ->
         MediaAttachment(
             "photo-$number", MediaAttachmentType.IMAGE, "${mediaUrl}full/$number", "${mediaUrl}preview/$number",
             "", captions[number] ?: " ", "", null,
         )
     }
-    private val requests = mutableListOf<String>()
-    private val source = StatusPreviewStubs.status
-    private var post = source.copy(
+    protected val requests = mutableListOf<String>()
+    protected val source = StatusPreviewStubs.status
+    protected var post = source.copy(
         id = "42", url = "", uri = "", content = body, contentAsPlainText = body, text = "Raw private result", sensitive = true, spoilerText = warning,
         mediaAttachments = photos, editedAt = null, editedAtPretty = null,
         account = source.account.copy(
@@ -88,6 +91,61 @@ class StatusAlternateTextTest : NavigationTestSession() {
             StatusPage(listOf(post), null)
     }
 
+    protected fun ComposeUiTest.assertClosed() {
+        assertPrivate(captions.values + body + "ALT" + photos.map { it.id } + mediaUrl + post.text)
+        runOnIdle { assertTrue(requests.isEmpty()) }
+    }
+
+    protected fun ComposeUiTest.assertPrivate(values: Collection<String>) {
+        val leak = SemanticsMatcher("private content in text, description or action") { node ->
+            node.config.any { entry -> values.any { entry.value.toString().contains(it) } }
+        }
+        for (unmerged in listOf(false, true)) onNode(leak, useUnmergedTree = unmerged).assertDoesNotExist()
+    }
+
+    protected fun SemanticsNodeInteraction.target() = assertIsDisplayed().assertHasClickAction()
+        .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).requestFocus().assertIsFocused().getUnclippedBoundsInRoot()
+
+    protected fun SemanticsNodeInteraction.clickAction() = checkNotNull(fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+
+    protected fun RootComponent.main() = (childStack.value.active.instance as RootComponent.Child.Main).component
+
+    protected fun RootComponent.row() = (main().childStack.value.active.instance as MainComponent.Child.HomeTab)
+        .component.homeTimeline.items.let { it[it.value.items.single()] }
+
+    protected fun render(
+        locale: Locale,
+        keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
+        block: ComposeUiTest.(RootComponent) -> Unit,
+    ) {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(locale)
+            runSkikoComposeUiTest(size = Size(320f, 1280f), density = Density(1f, 1.6f)) {
+                val lifecycle = LifecycleRegistry()
+                val root = runOnUiThread { createHomeRoot(lifecycle, keeper).also { lifecycle.resume() } }
+                val settings = FileKitDialogSettings.createDefault()
+                try {
+                    setContent {
+                        CompositionLocalProvider(
+                            LocalLifecycleOwner provides androidx.compose.runtime.remember { TestAudioLifecycle() },
+                            LocalInspectionMode provides true,
+                            LocalFileKitDialogSettings provides settings,
+                            LocalImageRequestObserver provides { url -> if (url.startsWith(mediaUrl)) requests += url },
+                        ) { TackleTheme { RootContent(root) } }
+                    }
+                    block(root)
+                } finally {
+                    runOnUiThread { lifecycle.destroy() }
+                }
+            }
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+}
+
+class StatusAlternateTextTest : StatusMediaScenario() {
     @Test
     fun textGateAndHiddenGalleryEnglish() = checkGates(Locale.ENGLISH, "Show media", "Sensitive photos", "Photo")
 
@@ -309,9 +367,10 @@ class StatusAlternateTextTest : NavigationTestSession() {
         for (kind in listOf(MediaAttachmentType.VIDEO, MediaAttachmentType.GIFV)) {
             val video = audio.copy(id = "video", type = kind)
             post = post.copy(spoilerText = "", mediaAttachments = listOf(audio, video))
+            val label = if (kind == MediaAttachmentType.GIFV) "Open GIF" else "Play video"
             render(Locale.ENGLISH) { root ->
                 onNodeWithContentDescription("Show media").performClick()
-                val play = onNodeWithContentDescription("Play video").clickAction()
+                val play = onNodeWithContentDescription(label).clickAction()
                 val hide = onNodeWithText("Hide").clickAction()
                 runOnIdle {
                     val row = root.row()
@@ -320,7 +379,7 @@ class StatusAlternateTextTest : NavigationTestSession() {
                     assertSame(row, root.row())
                 }
                 onNodeWithContentDescription("Show media").assertExists()
-                onNodeWithContentDescription("Play video").assertDoesNotExist()
+                onNodeWithContentDescription(label).assertDoesNotExist()
             }
         }
     }
@@ -416,57 +475,76 @@ class StatusAlternateTextTest : NavigationTestSession() {
             }
         }
     }
+}
 
-    private fun ComposeUiTest.assertClosed() {
-        assertPrivate(captions.values + body + "ALT" + photos.map { it.id } + mediaUrl + post.text)
-        runOnIdle { assertTrue(requests.isEmpty()) }
-    }
-
-    private fun ComposeUiTest.assertPrivate(values: Collection<String>) {
-        val leak = SemanticsMatcher("private content in text, description or action") { node ->
-            node.config.any { entry -> values.any { entry.value.toString().contains(it) } }
-        }
-        for (unmerged in listOf(false, true)) onNode(leak, useUnmergedTree = unmerged).assertDoesNotExist()
-    }
-
-    private fun SemanticsNodeInteraction.target() = assertIsDisplayed().assertHasClickAction()
-        .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).requestFocus().assertIsFocused().getUnclippedBoundsInRoot()
-
-    private fun SemanticsNodeInteraction.clickAction() = checkNotNull(fetchSemanticsNode().config[SemanticsActions.OnClick].action)
-
-    private fun RootComponent.main() = (childStack.value.active.instance as RootComponent.Child.Main).component
-
-    private fun RootComponent.row() = (main().childStack.value.active.instance as MainComponent.Child.HomeTab)
-        .component.homeTimeline.items.let { it[it.value.items.single()] }
-
-    private fun render(
-        locale: Locale,
-        keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
-        block: ComposeUiTest.(RootComponent) -> Unit,
-    ) {
-        val previous = Locale.getDefault()
-        try {
-            Locale.setDefault(locale)
-            runSkikoComposeUiTest(size = Size(320f, 1280f), density = Density(1f, 1.6f)) {
-                val lifecycle = LifecycleRegistry()
-                val root = runOnUiThread { createHomeRoot(lifecycle, keeper).also { lifecycle.resume() } }
-                val settings = FileKitDialogSettings.createDefault()
-                try {
-                    setContent {
-                        CompositionLocalProvider(
-                            LocalLifecycleOwner provides androidx.compose.runtime.remember { TestAudioLifecycle() },
-                            LocalInspectionMode provides true,
-                            LocalFileKitDialogSettings provides settings,
-                            LocalImageRequestObserver provides { url -> if (url.startsWith(mediaUrl)) requests += url },
-                        ) { TackleTheme { RootContent(root) } }
+class StatusVideoGateTest : StatusMediaScenario() {
+    @Test
+    fun videoAltAndFrameOpenSeparateDestinations() {
+        for (kind in listOf(MediaAttachmentType.VIDEO, MediaAttachmentType.GIFV, MediaAttachmentType.GIF)) {
+            val clip = photos.first().copy(id = "clip", type = kind, previewUrl = "", description = "Pier")
+            post = post.copy(spoilerText = "", sensitive = false, mediaAttachments = listOf(clip))
+            render(Locale.ENGLISH) { root ->
+                val row = runOnIdle { root.row() }
+                val alt = onNodeWithContentDescription("ALT · Read description")
+                alt.target()
+                alt.performTouchInput { click() }
+                runOnIdle {
+                    assertSame(row, root.row())
+                    val sheet = checkNotNull(root.alternateTextDialog.value.child).instance
+                    assertEquals(AlternateText("Pier"), sheet.model.value.alternateText)
+                    sheet.onDismiss()
+                }
+                mainClock.advanceTimeBy(600)
+                val action = if (kind == MediaAttachmentType.VIDEO) "Play video" else "Open GIF"
+                val play = onNodeWithContentDescription("$action · Pier")
+                play.target()
+                play.performKeyInput { pressKey(Key.Enter) }
+                runOnIdle {
+                    assertNull(root.alternateTextDialog.value.child)
+                    val screen = root.childStack.value.active.instance
+                    val viewer = if (kind == MediaAttachmentType.GIF) {
+                        (screen as RootComponent.Child.ViewImage).component
+                    } else {
+                        (screen as RootComponent.Child.ViewVideo).component
                     }
-                    block(root)
-                } finally {
-                    runOnUiThread { lifecycle.destroy() }
+                    assertEquals(listOf(clip), viewer.model.value.attachments)
+                    assertEquals(0, viewer.model.value.selectedIndex)
                 }
             }
-        } finally {
-            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
+    fun heldVideoActionsCannotBypassMediaOrSpoilerGate() {
+        val clip = photos.first().copy(id = "clip", type = MediaAttachmentType.VIDEO)
+        post = post.copy(mediaAttachments = listOf(clip))
+        val label = "Play video · ${clip.description}"
+        for (hideMedia in listOf(true, false)) {
+            requests.clear()
+            render(Locale.ENGLISH) { root ->
+                onNodeWithText(warning).performClick()
+                onNodeWithContentDescription(label).assertDoesNotExist()
+                runOnIdle { assertTrue(requests.isEmpty()) }
+                onNodeWithContentDescription("Show media").performClick()
+                val play = onNodeWithContentDescription(label).clickAction()
+                val alt = onNodeWithContentDescription("ALT · Read description").clickAction()
+                runOnIdle {
+                    assertTrue(clip.previewUrl in requests)
+                    val row = root.row()
+                    if (hideMedia) row.onMediaHiddenChange(true) else row.onSpoilerExpandedChange(false)
+                    alt()
+                    play()
+                    assertNull(root.alternateTextDialog.value.child)
+                    assertSame(row, root.row())
+                }
+                assertPrivate(listOf(clip.description, clip.previewUrl) + if (hideMedia) emptyList() else listOf(body))
+                runOnIdle {
+                    if (hideMedia) root.row().onMediaHiddenChange(false) else root.row().onSpoilerExpandedChange(true)
+                }
+                mainClock.advanceTimeBy(600)
+                onNodeWithContentDescription(label).performClick()
+                runOnIdle { assertTrue(root.childStack.value.active.instance is RootComponent.Child.ViewVideo) }
+            }
         }
     }
 }

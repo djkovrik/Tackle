@@ -1,16 +1,43 @@
+@file:Suppress("MagicNumber")
+
 package com.sedsoftware.tackle.compose.ui.media
 
-import com.sedsoftware.tackle.compose.theme.TackleTheme
-import androidx.lifecycle.Lifecycle
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.runtime.CompositionLocalProvider
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalAudioPermission
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import tackle.shared.compose.generated.resources.Res
@@ -19,8 +46,6 @@ import tackle.shared.compose.generated.resources.media_pause
 import tackle.shared.compose.generated.resources.media_play
 import tackle.shared.compose.generated.resources.media_seek
 import tackle.shared.compose.generated.resources.media_stop
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class AudioControlsTest {
@@ -78,6 +103,150 @@ class AudioControlsTest {
         onNodeWithContentDescription(stop).performClick()
         onNodeWithContentDescription(play).assertExists()
         runOnIdle { assertEquals(listOf(audio.url, "play", "pause", "play", "release", audio.url, "play", "release"), calls) }
+    }
+
+    @Test
+    fun compactTransportDoesNotStartUntilPlayAndSeeksWhilePaused() = runSkikoComposeUiTest(
+        size = Size(320f, 500f), density = Density(1f),
+    ) {
+        lateinit var driver: Fake
+        var created = 0
+        val playback = AudioPlayback {
+            Fake().also {
+                created++
+                driver = it
+            }
+        }
+        setContent {
+            WithAudioLifecycle {
+                TackleTheme { AudioControls(audio, playback, Modifier.testTag("panel")) }
+            }
+        }
+        onNodeWithTag("panel").assertHeightIsEqualTo(56.dp)
+        onNodeWithContentDescription(seek).assertDoesNotExist()
+        runOnIdle { assertEquals(0, created) }
+        onNodeWithContentDescription(play).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            .requestFocus().performKeyInput { pressKey(Key.Enter) }
+        runOnIdle { driver.events.timeline(1, 0, 3_000, 12_000.0, true) }
+        onNodeWithText("0:03 / 0:12").assertIsDisplayed()
+        onNodeWithTag("panel").assertHeightIsEqualTo(56.dp)
+        onNodeWithContentDescription(pause).performClick()
+        onNodeWithContentDescription(seek).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        runOnIdle {
+            assertEquals(listOf(audio.url, "play", "pause", "seek 6000"), calls)
+            driver.events.timeline(3, 0, 6_000, 12_000.0, true)
+        }
+        onNodeWithText("0:06 / 0:12").assertIsDisplayed()
+        onNodeWithContentDescription(play).performClick()
+        runOnIdle {
+            assertEquals(1, created)
+            driver.events.ended(4)
+        }
+        onNodeWithContentDescription(play).assertExists()
+        onNodeWithContentDescription(seek).assertDoesNotExist()
+        runOnIdle { assertEquals("release", calls.last()) }
+    }
+
+    @Test
+    fun largeTextWrapsLongClockAndUnknownDurationRemovesSeek() = runSkikoComposeUiTest(
+        size = Size(320f, 500f), density = Density(1f, 1.6f),
+    ) {
+        lateinit var driver: Fake
+        val playback = AudioPlayback { Fake().also { driver = it } }
+        setContent {
+            WithAudioLifecycle {
+                TackleTheme { AudioControls(audio, playback, Modifier.testTag("panel")) }
+            }
+        }
+        onNodeWithContentDescription(play).performClick()
+        runOnIdle { driver.events.timeline(1, 0, 360_000_000, 3_600_001_000.0, true) }
+        onNodeWithText("100:00:00 / 1000:00:01").assertIsDisplayed()
+        onNodeWithTag("panel").assertHeightIsAtLeast(64.dp)
+        onNodeWithContentDescription(seek).assertWidthIsAtLeast(48.dp)
+        runOnIdle { driver.events.timeline(1, 1, 1_000, Double.POSITIVE_INFINITY, true) }
+        onNodeWithText("0:01 / --").assertIsDisplayed()
+        onNodeWithContentDescription(seek).assertDoesNotExist()
+        runOnIdle { driver.events.failed() }
+        onNodeWithContentDescription(retry).assertIsDisplayed().performClick()
+        onNodeWithContentDescription(stop).performClick()
+        runOnIdle { assertEquals(listOf(audio.url, "play", "release", audio.url, "play", "release"), calls) }
+    }
+
+    @Test
+    fun secondRowReleasesFirstBeforePreparing() = runComposeUiTest {
+        val playback = AudioPlayback { Fake() }
+        val other = audio.copy(id = "second", url = audio.url + "?hint=audio")
+        setContent {
+            WithAudioLifecycle {
+                TackleTheme {
+                    Column {
+                        AudioControls(audio, playback)
+                        AudioControls(other, playback)
+                    }
+                }
+            }
+        }
+        runOnIdle { assertEquals(emptyList(), calls) }
+        onAllNodesWithContentDescription(play)[0].performClick()
+        onNodeWithContentDescription(play).performClick()
+        onNodeWithContentDescription(pause).performClick()
+        runOnIdle { assertEquals(listOf(audio.url, "play", "release", other.url, "play", "pause"), calls) }
+    }
+
+    @Test
+    fun heldPlayAndRetryCannotTakeOwnershipAfterPermissionChanges() = runComposeUiTest {
+        var allowed = true
+        lateinit var driver: Fake
+        val playback = AudioPlayback { Fake().also { driver = it } }
+        val other = checkNotNull(playback.bind(audio.copy(id = "other", url = audio.url + "?other")))
+        setContent {
+            WithAudioLifecycle {
+                CompositionLocalProvider(LocalAudioPermission provides { allowed }) {
+                    TackleTheme { AudioControls(audio, playback) }
+                }
+            }
+        }
+        val start = checkNotNull(onNodeWithContentDescription(play).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        runOnIdle {
+            other.play()
+            allowed = false
+            start()
+            assertEquals(listOf(audio.url + "?other", "play"), calls)
+            allowed = true
+            start()
+            assertEquals("play", calls.last())
+            driver.events.failed()
+        }
+        val again = checkNotNull(onNodeWithContentDescription(retry).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        runOnIdle {
+            other.play()
+            val before = calls.toList()
+            allowed = false
+            again()
+            assertEquals(before, calls)
+            assertEquals(AudioPhase.Playing, other.reading.phase)
+            allowed = true
+            again()
+            assertEquals(listOf("release", audio.url, "play"), calls.takeLast(3))
+        }
+    }
+
+    @Test
+    fun delayedSeekKeepsKeyboardFocusAndRejectsDuplicateCommands() = runComposeUiTest {
+        lateinit var driver: Fake
+        val playback = AudioPlayback { Fake().also { driver = it } }
+        setContent { WithAudioLifecycle { TackleTheme { AudioControls(audio, playback) } } }
+        onNodeWithContentDescription(play).performClick()
+        runOnIdle { driver.events.timeline(1, 0, 3000, durationMs, true) }
+        val bar = onNodeWithContentDescription(seek)
+        bar.requestFocus().performKeyInput { pressKey(Key.DirectionRight) }
+        bar.assertIsFocused().performKeyInput { pressKey(Key.DirectionRight) }
+        runOnIdle {
+            assertEquals(1, calls.count { it.startsWith("seek ") })
+            driver.events.timeline(2, 0, 4200, durationMs, true)
+        }
+        bar.assertIsFocused()
     }
 
     private inner class Fake : AudioDriver {

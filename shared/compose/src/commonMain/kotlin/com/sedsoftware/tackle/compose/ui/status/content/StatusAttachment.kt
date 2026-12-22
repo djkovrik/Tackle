@@ -30,7 +30,7 @@ internal fun StatusAttachment(
     require(attachments.isNotEmpty()) { "Attachments list should not be empty" }
 
     val photos = attachments.withIndex().filter { it.value.type == MediaAttachmentType.IMAGE }
-    val files = attachments.filter { it.type == MediaAttachmentType.UNKNOWN }
+    val files = attachments.withIndex().filter { it.value.type == MediaAttachmentType.UNKNOWN }
     val separateToggle = hasSensitiveContent && (files.isNotEmpty() || hideSensitiveContent)
     val inlineToggle = hasSensitiveContent && !separateToggle
     val firstVideo = attachments.indexOfFirst {
@@ -59,7 +59,6 @@ internal fun StatusAttachment(
                 MediaAttachmentType.GIF, MediaAttachmentType.GIFV, MediaAttachmentType.VIDEO -> StatusAttachmentVideo(
                     displayedAttachment = item,
                     hasSensitiveContent = inlineToggle && photos.isEmpty() && index == firstVideo,
-                    hideSensitiveContent = false,
                     onVideoClick = { onContentClick(item) },
                     onVideoAltClick = { onContentAltClick(index) },
                     onSensitiveClick = onSensitiveClick,

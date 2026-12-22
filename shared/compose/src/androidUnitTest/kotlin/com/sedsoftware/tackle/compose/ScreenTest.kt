@@ -24,7 +24,8 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
-                "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160" -> "ru"
+                "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
+                "StatusMediaRu160" -> "ru"
                 else -> "en"
             },
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
@@ -87,6 +88,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "StatusAudio", "StatusMediaRu160", "StatusMediaEn160",
                 "StatusPhotosTwo", "StatusPhotosThree", "StatusPhotosFour", "StatusPhotosFive", "StatusPhotosSeven",
                 "StatusPortraitTop", "StatusPortraitCenter", "StatusPortraitBottom",
                 "StatusWarnings", "StatusWarningsRu160", "StatusWarningsEn160", "AlternateTextSparse", "AlternateTextFifth",

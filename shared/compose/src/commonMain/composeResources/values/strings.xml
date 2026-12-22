@@ -177,8 +177,13 @@
     <string name="editor_attachment_video">Video</string>
     <string name="editor_attachment_unknown">File</string>
     <string name="status_content_downloading">Downloading…</string>
+    <string name="status_video">Video</string>
+    <string name="status_video_alt">ALT · Read description</string>
+    <string name="status_file">File %1$d</string>
+    <string name="status_named_file_unavailable">%1$s · Unavailable</string>
     <string name="status_open_file">Open file %1$d</string>
     <string name="status_file_unavailable">File %1$d unavailable</string>
+    <string name="status_open_gif">Open GIF</string>
     <string name="status_play_video">Play video</string>
     <string name="status_open_image">Open image</string>
     <string name="editor_attachment_load_failed">Couldn’t load attachment details.</string>

@@ -217,12 +217,15 @@ class StatusComponentDefault(
         output(ComponentOutput.SingleStatus.AlternateTextClicked(alternateText, current.status.id, active))
     }
 
-    override fun onAttachmentClick(attachment: MediaAttachment) {
-        val reading = preferences ?: return
-        if (inactive) return
+    override fun canAccessAttachment(attachment: MediaAttachment): Boolean {
+        val reading = preferences ?: return false
         val current = model.value
-        if (!current.mediaVisible || !current.expandPost(reading) || current.hideMedia(reading)) return
-        current.status.mediaAttachments.singleOrNull { it == attachment }?.let(::openAttachment)
+        return !inactive && current.mediaVisible && current.expandPost(reading) && !current.hideMedia(reading) &&
+            current.status.mediaAttachments.singleOrNull { it == attachment } != null
+    }
+
+    override fun onAttachmentClick(attachment: MediaAttachment) {
+        if (canAccessAttachment(attachment)) openAttachment(attachment)
     }
 
     private fun openAttachment(attachment: MediaAttachment) {

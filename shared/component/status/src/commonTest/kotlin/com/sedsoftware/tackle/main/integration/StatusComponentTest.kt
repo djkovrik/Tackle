@@ -569,6 +569,25 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun filesUseTheFirstValidAbsoluteDestinationOnlyWhileRevealed() = runTest {
+        val remote = "HTTPS://[::1]:8080/@rider?next=https://other.example/post#map"
+        val file = MediaAttachment("a", MediaAttachmentType.UNKNOWN, "https://a.test:99999/f", "", remote, "", "", null)
+        val row = createRow(testStatus.copy(mediaAttachments = listOf(file), spoilerText = "Warning", sensitive = true))
+        val open = { row.onAttachmentClick(file) }
+        row.onSpoilerExpandedChange(true)
+        row.onMediaHiddenChange(true)
+        open()
+        row.onMediaHiddenChange(false)
+        row.onSpoilerExpandedChange(false)
+        open()
+        row.onSpoilerExpandedChange(true)
+        row.onAttachmentClick(file.copy(id = "replaced"))
+        verify(exactly(0)) { tools.openUrl(any()) }
+        open()
+        verify(exactly(1)) { tools.openUrl(remote) }
+    }
+
+    @Test
     fun unknownAttachmentOpensOnlyWebLinksAndDoesNotEnterImageGallery() = runTest {
         val remote = "https://cdn.example.org/file?x=3"
         val file = MediaAttachment("a", MediaAttachmentType.UNKNOWN, "javascript:void(0)", "", remote, "", "", null)

@@ -174,8 +174,13 @@
     <string name="editor_attachment_video">Видео</string>
     <string name="editor_attachment_unknown">Файл</string>
     <string name="status_content_downloading">Скачивание…</string>
+    <string name="status_video">Видео</string>
+    <string name="status_video_alt">ALT · Читать описание</string>
+    <string name="status_file">Файл %1$d</string>
+    <string name="status_named_file_unavailable">%1$s · Недоступно</string>
     <string name="status_open_file">Открыть файл %1$d</string>
     <string name="status_file_unavailable">Файл %1$d недоступен</string>
+    <string name="status_open_gif">Открыть GIF</string>
     <string name="status_play_video">Воспроизвести видео</string>
     <string name="status_open_image">Открыть изображение</string>
     <string name="editor_attachment_load_failed">Не удалось загрузить сведения о вложении.</string>

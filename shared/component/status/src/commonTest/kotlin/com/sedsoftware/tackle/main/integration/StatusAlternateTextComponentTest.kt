@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.main.integration
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.stop
@@ -103,6 +104,28 @@ class StatusAlternateTextComponentTest : ComponentTest<StatusComponent>() {
         row.onAlternateTextRequest(listOf(photo))
         row.onAttachmentClick(photo)
         assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun audioPermissionChecksCurrentVisibilityIdentityAndLifecycle() {
+        val item = MediaAttachment("1", MediaAttachmentType.AUDIO, "https://example.org/tone", "", "", "", "", null)
+        val row = createRow(testStatus.copy(mediaAttachments = listOf(item), spoilerText = "CW", sensitive = true))
+        row.onSpoilerExpandedChange(true)
+        row.onMediaHiddenChange(false)
+        assertThat(row.canAccessAttachment(item)).isTrue()
+        row.onMediaHiddenChange(true)
+        assertThat(row.canAccessAttachment(item)).isFalse()
+        row.onMediaHiddenChange(false)
+        row.onSpoilerExpandedChange(false)
+        assertThat(row.canAccessAttachment(item)).isFalse()
+        row.onSpoilerExpandedChange(true)
+        assertThat(row.canAccessAttachment(item.copy(url = "https://example.org/new"))).isFalse()
+        row.onReadingPreferencesChanged(null)
+        assertThat(row.canAccessAttachment(item)).isFalse()
+        row.onReadingPreferencesChanged(UserPreferences())
+        assertThat(row.canAccessAttachment(item)).isTrue()
+        lifecycle.stop()
+        assertThat(row.canAccessAttachment(item)).isFalse()
     }
 
     @Test

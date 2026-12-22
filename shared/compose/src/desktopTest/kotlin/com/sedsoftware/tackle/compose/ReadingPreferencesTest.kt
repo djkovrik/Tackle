@@ -28,9 +28,13 @@ import kotlinx.coroutines.Dispatchers
 import java.lang.reflect.Proxy
 import java.util.Locale
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class ReadingPreferencesTest {
+    private val opened = mutableListOf<String>()
+    private val fileUrl = "https://example.org/results.pdf?event=42&lang=en"
+
     @Test
     fun preferencesAndManualDisclosureApplyToTextQuotesAndMedia() = runComposeUiTest {
         val lifecycle = LifecycleRegistry()
@@ -50,11 +54,12 @@ class ReadingPreferencesTest {
             onNodeWithText("Show").performClick()
             onNodeWithText("Podium").assertIsDisplayed()
             onNodeWithText("Show media").performClick()
-            onNodeWithText("Open file 1").assertIsDisplayed()
+            onNodeWithText("Race archive").assertIsDisplayed().performClick()
+            runOnIdle { assertEquals(listOf(fileUrl), opened) }
             onNodeWithText("Hide media").performClick()
             runOnIdle { preferences.value = UserPreferences(expandMedia = "show_all", expandSpoilers = true) }
             onNodeWithText("Mina won.").assertIsDisplayed()
-            onNodeWithText("Open file 1").assertDoesNotExist()
+            onNodeWithText("Race archive").assertDoesNotExist()
         } finally {
             runOnUiThread { lifecycle.destroy() }
             Locale.setDefault(locale)
@@ -64,7 +69,7 @@ class ReadingPreferencesTest {
     private fun createRow(lifecycle: LifecycleRegistry): StatusComponentDefault {
         val source = StatusPreviewStubs.status
         val original = source.copy(id = "original", spoilerText = "Podium", contentAsPlainText = "Mina won.")
-        val file = StatusPreviewStubs.statusWithFileAttachments.mediaAttachments.first().copy(url = "https://example.org/results.pdf")
+        val file = StatusPreviewStubs.statusWithFileAttachments.mediaAttachments.first().copy(url = fileUrl, description = "Race archive")
         val api = StatusComponentGateways.Api::class.java
         return StatusComponentDefault(
             componentContext = DefaultComponentContext(lifecycle),
@@ -74,7 +79,9 @@ class ReadingPreferencesTest {
             } as StatusComponentGateways.Api,
             tools = object : StatusComponentGateways.Tools {
                 override fun getCurrentLocale() = AppLocale("English", "en")
-                override fun openUrl(url: String) = Unit
+                override fun openUrl(url: String) {
+                    opened += url
+                }
                 override fun shareUrl(title: String, url: String) = Unit
             },
             dispatchers = object : TackleDispatchers {

@@ -1,186 +1,118 @@
 package com.sedsoftware.tackle.compose.ui.status.content.media
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.brys.compose.blurhash.BlurHashImage
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.extension.clickableOnce
 import com.sedsoftware.tackle.compose.extension.displayRatio
 import com.sedsoftware.tackle.compose.model.TackleImageParams
-import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
-import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
-import com.sedsoftware.tackle.compose.ui.status.StatusContentLabel
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.utils.extension.toVideoDuration
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.reading_hide_media
 import tackle.shared.compose.generated.resources.status_image_alt
 import tackle.shared.compose.generated.resources.status_image_gif
-import tackle.shared.compose.generated.resources.status_play
 import tackle.shared.compose.generated.resources.status_play_video
-import tackle.shared.compose.generated.resources.status_sensitive_content
+import tackle.shared.compose.generated.resources.status_open_gif
 import tackle.shared.compose.generated.resources.status_sensitive_hide
-import tackle.shared.compose.generated.resources.status_sensitive_show
+import tackle.shared.compose.generated.resources.status_video
+import tackle.shared.compose.generated.resources.status_video_alt
+
+private val markBackground = Color(0xCC101016)
 
 @Composable
-@OptIn(ExperimentalSharedTransitionApi::class)
 internal fun StatusAttachmentVideo(
     displayedAttachment: MediaAttachment,
     hasSensitiveContent: Boolean,
-    hideSensitiveContent: Boolean,
     onVideoClick: () -> Unit,
-    onVideoAltClick: (String) -> Unit,
+    onVideoAltClick: () -> Unit,
     onSensitiveClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val displayedAttachmentParams: TackleImageParams = remember(displayedAttachment) {
-        TackleImageParams(
-            blurhash = displayedAttachment.blurhash,
-            ratio = displayedAttachment.displayRatio,
-        )
+    val item = displayedAttachment
+    val action = when (item.type) {
+        MediaAttachmentType.GIF, MediaAttachmentType.GIFV -> Res.string.status_open_gif
+        else -> Res.string.status_play_video
     }
-
-    val sharedTransitionScope: SharedTransitionScope =
-        LocalSharedTransitionScope.current ?: error("No SharedElementScope found")
-
-    val animatedVisibilityScope: AnimatedVisibilityScope =
-        LocalNavAnimatedVisibilityScope.current ?: error("No AnimatedVisibility found")
-
-    with(sharedTransitionScope) {
+    val play = listOf(stringResource(action), item.description).filter(String::isNotBlank).joinToString(" · ")
+    Box(modifier.mediaTransition(item.id).clip(TackleShapes.media)) {
         Box(
-            modifier = modifier
-                .sharedBounds(
-                    rememberSharedContentState(key = displayedAttachment.id),
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(),
-                )
-                .clip(shape = MaterialTheme.shapes.extraSmall)
+            Modifier.fillMaxWidth().heightIn(min = TackleSpacing.minimumTarget * 2)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .then(Modifier.clickableOnce(onVideoClick))
+                .semantics {
+                    role = Role.Button
+                    contentDescription = play
+                },
         ) {
-            Crossfade(targetState = !hideSensitiveContent) { showImage: Boolean ->
-                if (showImage && displayedAttachment.previewUrl.isNotBlank()) {
-                    TackleImage(
-                        imageUrl = displayedAttachment.previewUrl,
-                        imageParams = displayedAttachmentParams,
-                        contentDescription = displayedAttachment.description,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else if (displayedAttachmentParams.blurhash.isNotBlank()) {
-                    BlurHashImage(
-                        hash = displayedAttachmentParams.blurhash,
-                        contentDescription = "",
-                        modifier = Modifier
-                            .aspectRatio(ratio = displayedAttachmentParams.ratio)
-                            .fillMaxWidth(),
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxWidth()
-                            .aspectRatio(displayedAttachmentParams.ratio)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    )
-                }
-            }
-
-            if (displayedAttachment.description.isNotBlank()) {
-                StatusContentLabel(
-                    text = stringResource(resource = Res.string.status_image_alt),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(all = 8.dp)
-                        .clickable { onVideoAltClick.invoke(displayedAttachment.description) }
-                )
-            }
-
-            if (hasSensitiveContent) {
-                StatusContentLabel(
-                    text = stringResource(
-                        resource = if (hideSensitiveContent) {
-                            Res.string.status_sensitive_show
-                        } else {
-                            Res.string.status_sensitive_hide
-                        }
-                    ),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(all = 8.dp)
-                        .clickableOnce(onClick = onSensitiveClick),
-                )
-            }
-
+            val frame = Modifier.fillMaxWidth().aspectRatio(item.displayRatio)
             when {
-                displayedAttachment.type == MediaAttachmentType.GIF || displayedAttachment.type == MediaAttachmentType.GIFV ->
-                    StatusContentLabel(
-                        text = stringResource(resource = Res.string.status_image_gif),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(all = 8.dp),
-                    )
-
-                displayedAttachment.meta?.original?.duration != null -> {
-                    displayedAttachment.meta?.original?.duration?.let { videoDuration: Float ->
-                        StatusContentLabel(
-                            text = videoDuration.toVideoDuration(),
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(all = 8.dp),
-                        )
-                    }
-                }
-            }
-
-            if (hideSensitiveContent) {
-                StatusContentLabel(
-                    text = stringResource(resource = Res.string.status_sensitive_content),
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(all = 8.dp),
+                item.previewUrl.isNotBlank() -> TackleImage(
+                    imageUrl = item.previewUrl,
+                    imageParams = TackleImageParams(blurhash = item.blurhash, ratio = item.displayRatio),
+                    contentDescription = null,
+                    modifier = frame,
                 )
-            } else {
-                IconButton(
-                    onClick = onVideoClick,
-                    modifier = Modifier
-                        .clip(shape = CircleShape)
-                        .background(
-                            color = MaterialTheme.colorScheme.inverseSurface.copy(
-                                alpha = 0.8f
-                            )
-                        )
-                        .align(Alignment.Center),
-                ) {
-                    Icon(
-                        painter = painterResource(resource = Res.drawable.status_play),
-                        contentDescription = stringResource(Res.string.status_play_video),
-                        tint = MaterialTheme.colorScheme.inverseOnSurface.copy(
-                            alpha = 0.8f
-                        ),
-                        modifier = Modifier.padding(all = 6.dp),
-                    )
-                }
+                item.blurhash.isNotBlank() -> BlurHashImage(hash = item.blurhash, contentDescription = "", modifier = frame)
+                else -> Box(frame)
+            }
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                    .background(markBackground, TackleShapes.control).padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(TackleSpacing.step),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AtlasGlyph(AtlasIcon.STATUS_PLAY, Modifier.size(16.dp), tint = Color.White)
+                Text(videoLabel(item), color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
         }
+        if (item.description.isNotBlank()) {
+            MediaAction(
+                stringResource(Res.string.status_image_alt), stringResource(Res.string.status_video_alt),
+                Alignment.BottomStart, onVideoAltClick,
+            )
+        }
+        if (hasSensitiveContent) {
+            MediaAction(
+                stringResource(Res.string.status_sensitive_hide), stringResource(Res.string.reading_hide_media),
+                Alignment.TopEnd, onSensitiveClick,
+            )
+        }
     }
+}
+
+@Composable
+private fun videoLabel(item: MediaAttachment): String {
+    if (item.type == MediaAttachmentType.GIF || item.type == MediaAttachmentType.GIFV) {
+        return stringResource(Res.string.status_image_gif)
+    }
+    val seconds = listOfNotNull(item.meta?.original?.duration, item.meta?.duration).firstOrNull { it.isFinite() && it > 0f }
+        ?: return stringResource(Res.string.status_video)
+    return seconds.toVideoDuration().let { if (':' in it) it else "0:$it" }
 }

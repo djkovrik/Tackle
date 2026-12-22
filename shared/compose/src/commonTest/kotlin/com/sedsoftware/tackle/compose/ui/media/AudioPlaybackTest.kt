@@ -60,7 +60,7 @@ class AudioPlaybackTest {
         row.seek(-10)
         events.timeline(3, 0, 0, 12042.4, true)
         row.seek(700)
-        assertThat(row.reading).isEqualTo(AudioReading(AudioPhase.Paused, 0, 12042, false))
+        assertThat(row.reading).isEqualTo(AudioReading(AudioPhase.Paused, 0, 12042, false, seeking = true))
         events.timeline(4, 0, 700, 12042.4, true)
         row.play()
         events.paused(2)
