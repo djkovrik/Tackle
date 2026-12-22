@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.sedsoftware.tackle.compose.custom.LoadingDotsText
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.utils.TackleRegex
@@ -68,6 +69,7 @@ internal fun StatusText(
             }
         }
     }
+    val postStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
     Column(modifier.fillMaxWidth()) {
         // Native text links own focus and taps. The post handles taps outside their ranges.
         BasicText(
@@ -77,7 +79,7 @@ internal fun StatusText(
                     detectTapGestures { onPlainTextClick() }
                 }
             ),
-            style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            style = if (model.extendedInfo) postStyle.copy(fontSize = 18.sp, lineHeight = 25.sp) else postStyle,
             inlineContent = inline,
         )
         if (translation != null) {

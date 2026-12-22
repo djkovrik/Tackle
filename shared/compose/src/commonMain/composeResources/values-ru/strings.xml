@@ -43,6 +43,7 @@
     <string name="thread_open">Открыть обсуждение</string>
     <string name="thread_title">Обсуждение</string>
     <string name="thread_focus">Выбранный пост</string>
+    <string name="thread_replies">Ответы</string>
     <string name="thread_error">Не удалось загрузить обсуждение.</string>
     <string name="thread_unavailable">Пост удалён или недоступен.</string>
     <string name="common_retrying">Повторная попытка</string>

@@ -158,8 +158,11 @@ class ThreadComponentDefault(
         val rows = items.value.items
         val remaining = rows.withoutDeletedStatuses(setOf(statusId))
         if (remaining == rows) return
-        val deleted = rows.firstOrNull { (it.reblog ?: it).id == statusId }
-        showRows(remaining, deleted?.id)
+        val deletedIndex = rows.indexOfFirst { (it.reblog ?: it).id == statusId }
+        // A removal propagated from another screen must not pull the reader back to an
+        // ancestor. Deletions initiated here still restore focus via onStatusComponentOutput.
+        val ancestor = deletedIndex in 0 until state.value.focusIndex && remaining.any { it.id == this.statusId }
+        showRows(remaining, if (ancestor) null else rows.getOrNull(deletedIndex)?.id)
     }
 
     private fun showRows(rows: List<Status>, deletedRow: String? = null) {

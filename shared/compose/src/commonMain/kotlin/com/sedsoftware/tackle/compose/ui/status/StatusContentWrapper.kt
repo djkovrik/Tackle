@@ -3,7 +3,6 @@ package com.sedsoftware.tackle.compose.ui.status
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,7 +37,6 @@ import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_time_now
 import tackle.shared.compose.generated.resources.history_link
 import tackle.shared.compose.generated.resources.history_title
-import tackle.shared.compose.generated.resources.status_info_created
 import tackle.shared.compose.generated.resources.status_info_edited
 import tackle.shared.compose.generated.resources.status_is_bookmarked
 import tackle.shared.compose.generated.resources.status_open_profile
@@ -51,8 +48,6 @@ internal fun StatusContentWrapper(
     onSpoilerExpandedChange: (Boolean) -> Unit,
     onDeleteDecision: (StatusComponent.DeleteConfirmation, Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    showExtendedInfo: Boolean = false,
-    contentColor: Color = MaterialTheme.colorScheme.onBackground,
     onReplyClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
     onFavouriteClick: () -> Unit = {},
@@ -76,71 +71,29 @@ internal fun StatusContentWrapper(
 
         if (expanded) content()
 
-        // Extended info footer
-        if (showExtendedInfo) {
-            Column(
-                modifier = Modifier
-                    .padding(top = 16.dp)
-                    .fillMaxWidth()
-            ) {
-                // Created
-                Row(modifier = Modifier.padding(bottom = 4.dp)) {
-                    Text(
-                        text = "${stringResource(resource = Res.string.status_info_created)}:",
-                        color = contentColor,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        modifier = Modifier,
-                    )
-                    Text(
-                        text = model.status.createdAtPretty,
-                        color = contentColor,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
+        if (model.extendedInfo) StatusMetadata(model.status)
 
-                    Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
-
-                    // App name
-                    if (!model.status.application?.name.isNullOrEmpty()) {
-                        Text(
-                            text = model.status.application?.name.orEmpty(),
-                            color = MaterialTheme.colorScheme.secondary,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            modifier = Modifier,
-                        )
-                    }
-                }
-
-                // Edited
-                if (model.status.editedAtPretty != null) {
-                    Row {
-                        Text(
-                            text = "${stringResource(resource = Res.string.status_info_edited)}:",
-                            color = contentColor,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            modifier = Modifier,
-                        )
-
-                        Text(
-                            text = model.status.editedAtPretty.orEmpty(),
-                            color = contentColor,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        StatusActionsRow(model, onReplyClick, onReblogClick, onFavouriteClick, onShareClick, showExtendedInfo) {
+        StatusActionsRow(model, onReplyClick, onReblogClick, onFavouriteClick, onShareClick, model.extendedInfo) {
             PostMenu(model, onMenuRequest, onMenuActionClick, onDeleteDecision)
         }
         if (model.deleteFailed) DeleteFailure()
+    }
+}
+
+@Composable
+private fun StatusMetadata(status: Status) {
+    val details = listOfNotNull(
+        status.createdAtPretty.takeIf { it.isNotBlank() },
+        if (status.editedAt != null || !status.editedAtPretty.isNullOrBlank()) stringResource(Res.string.status_info_edited) else null,
+        status.application?.name?.takeIf { it.isNotBlank() },
+    )
+    if (details.isNotEmpty()) {
+        Text(
+            text = details.joinToString(" · "),
+            modifier = Modifier.padding(top = TackleSpacing.postBlock),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

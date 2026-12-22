@@ -149,6 +149,17 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     }
 
     @Test
+    fun externalAncestorRemovalKeepsDetailAndDoesNotRequestDeletionFocus() = runTest {
+        pending.complete(focus)
+        component.removeStatus(ancestor.id)
+        assertThat(rows).isEqualTo(listOf(focus, reply))
+        assertThat(model.focusIndex).isEqualTo(0)
+        assertThat(model.lastDeletedId).isEqualTo(null)
+        assertThat(component.items[focus].model.value.extendedInfo).isTrue()
+        assertThat(component.items[reply].model.value.extendedInfo).isFalse()
+    }
+
+    @Test
     fun contextFailureAllowsRetryWithNoReplies() = runTest {
         fetchContext = { error("Offline") }
         pending.complete(focus)

@@ -46,6 +46,7 @@
     <string name="thread_open">Open thread</string>
     <string name="thread_title">Thread</string>
     <string name="thread_focus">Selected post</string>
+    <string name="thread_replies">Replies</string>
     <string name="thread_error">Could not load the thread.</string>
     <string name="thread_unavailable">This post was deleted or is unavailable.</string>
     <string name="common_retrying">Retrying</string>

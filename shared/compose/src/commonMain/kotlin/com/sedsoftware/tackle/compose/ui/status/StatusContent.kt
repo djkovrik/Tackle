@@ -148,7 +148,6 @@ private fun StatusBody(
             onClickLabel = stringResource(Res.string.thread_open),
             onClick = { component.onStatusClick() },
         ),
-        showExtendedInfo = model.extendedInfo,
         onAuthorClick = component::onAuthorClick,
         onSpoilerExpandedChange = component::onSpoilerExpandedChange,
         onHistoryClick = component::onHistoryClick,

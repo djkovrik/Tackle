@@ -2,25 +2,31 @@
 
 package com.sedsoftware.tackle.compose.ui.thread
 
-import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.sedsoftware.tackle.domain.model.Status
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.ExperimentalDecomposeApi
@@ -28,6 +34,7 @@ import com.arkivanov.decompose.extensions.compose.lazyitems.ChildItemsLifecycleC
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenDefaults
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.status.PostDeletionFocus
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.widget.TackleButton
@@ -39,6 +46,7 @@ import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.status_content_description_back
 import tackle.shared.compose.generated.resources.thread_error
 import tackle.shared.compose.generated.resources.thread_focus
+import tackle.shared.compose.generated.resources.thread_replies
 import tackle.shared.compose.generated.resources.thread_title
 import tackle.shared.compose.generated.resources.thread_unavailable
 
@@ -80,7 +88,7 @@ internal fun ThreadContent(component: ThreadComponent, modifier: Modifier = Modi
                 }
             }
         } else {
-            ThreadPosts(component, model, focus)
+            key(model.statusId) { ThreadPosts(component, model, focus) }
         }
     }
 }
@@ -89,24 +97,19 @@ internal fun ThreadContent(component: ThreadComponent, modifier: Modifier = Modi
 private fun ThreadPosts(component: ThreadComponent, model: ThreadComponent.Model, focus: PostDeletionFocus) {
     val children by component.items.subscribeAsState()
     if (children.items.isEmpty()) return
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = model.focusIndex.coerceAtLeast(0))
-    focus.Track(children.items, model.lastDeletedId, state)
+    val rows = children.items
+    val state = rememberSaveable(saver = threadPosition(rows)) {
+        LazyListState(model.focusIndex.coerceIn(rows.indices))
+    }
+    focus.Track(rows, model.lastDeletedId, state)
     LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
-        itemsIndexed(children.items, key = { _, post -> post.id }) { index, post ->
-            if (post.id == model.statusId) {
-                Column(Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f))) {
-                    Text(
-                        text = stringResource(Res.string.thread_focus),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = 16.dp, top = 12.dp).semantics { heading() },
-                    )
-                    StatusContent(component.items[post], focus.modifier(post.id, focusable = true))
-                }
-            } else {
-                StatusContent(component.items[post], focus.modifier(post.id))
-            }
-            if (index < children.items.lastIndex) {
+        itemsIndexed(rows, key = { _, post -> post.id }) { index, post ->
+            // Keep one lazy item per Decompose child, including after filtering and deletion.
+            if (rows.getOrNull(index - 1)?.id == model.statusId) RepliesHeading()
+            val selected = post.id == model.statusId
+            val modifier = focus.modifier(post.id, focusable = selected)
+            StatusContent(component.items[post], if (selected) modifier.selectedHeading() else modifier)
+            if (index < rows.lastIndex) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
             }
         }
@@ -118,4 +121,48 @@ private fun ThreadPosts(component: ThreadComponent, model: ThreadComponent.Model
         backwardPreloadCount = 1,
         itemIndexConverter = { it },
     )
+}
+
+// Keys preserve an attached list. The back stack can also change while this screen is disposed.
+private fun threadPosition(rows: List<Status>) = listSaver<LazyListState, Any>(
+    save = { list ->
+        val index = list.firstVisibleItemIndex
+        listOf(
+            index, list.firstVisibleItemScrollOffset, rows.getOrNull(index)?.id.orEmpty(),
+            rows.getOrNull(index + 1)?.id.orEmpty(), rows.getOrNull(index - 1)?.id.orEmpty(),
+        )
+    },
+    restore = { saved ->
+        val (index, offset, anchor) = saved
+        val match = rows.indexOfFirst { it.id == anchor }
+        if (match >= 0) {
+            LazyListState(match, offset as Int)
+        } else {
+            val nearest = saved.takeLast(2).firstNotNullOfOrNull { id ->
+                rows.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+            }
+            LazyListState(nearest ?: (index as Int).coerceIn(rows.indices))
+        }
+    },
+)
+
+@Composable
+private fun Modifier.selectedHeading(): Modifier {
+    val label = AnnotatedString(stringResource(Res.string.thread_focus))
+    return semantics {
+        heading()
+        text = label
+    }
+}
+
+@Composable
+private fun RepliesHeading() {
+    MulberryTheme {
+        Text(
+            text = stringResource(Res.string.thread_replies),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+        )
+    }
 }

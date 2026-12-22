@@ -25,7 +25,7 @@ class ScreenTest(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
-                "StatusMediaRu160", "PostDelete" -> "ru"
+                "StatusMediaRu160", "PostDelete", "ThreadRu160" -> "ru"
                 else -> "en"
             },
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
@@ -90,6 +90,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "ThreadNoVisibleReplies", "ThreadRu160", "ThreadEn160",
                 "PostDelete", "PostDeleteFailure", "PostCounts",
                 "StatusAudio", "StatusMediaRu160", "StatusMediaEn160",
                 "StatusPhotosTwo", "StatusPhotosThree", "StatusPhotosFour", "StatusPhotosFive", "StatusPhotosSeven",
