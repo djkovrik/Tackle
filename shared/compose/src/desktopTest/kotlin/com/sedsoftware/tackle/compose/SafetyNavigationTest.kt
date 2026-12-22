@@ -257,6 +257,30 @@ class SafetyNavigationTest : NavigationTestSession() {
 @OptIn(ExperimentalTestApi::class)
 class ExploreNavigationTest : NavigationTestSession() {
     @Test
+    fun findPeopleOpensFreshAccountSearchWithoutReplayingPosts() {
+        val writes = mutableListOf<String>()
+        val requests = mutableListOf<SearchRequestBundle>()
+        withSession(writes = writes, search = { request ->
+            requests.add(request)
+            Search(emptyList(), emptyList(), emptyList())
+        }) {
+            onNodeWithContentDescription("Explore").performClick()
+            onNode(hasSetTextAction()).performTextInput("cycling")
+            onNode(hasText("Posts") and hasClickAction()).performClick().assertIsSelected()
+            onNodeWithContentDescription("Search").performClick()
+            onNodeWithText("No results").assertIsDisplayed()
+            onNodeWithContentDescription("Home").performClick()
+            onNodeWithText("Find people").performClick()
+            onNodeWithText("cycling").assertDoesNotExist()
+            onNodeWithText("No results").assertDoesNotExist()
+            onNode(hasSetTextAction()).performTextInput("alex")
+            onNode(hasText("Accounts") and hasClickAction()).assertIsSelected()
+            assertEquals(listOf(SearchRequestBundle("cycling", limit = 20, type = "statuses")), requests)
+            assertEquals(emptyList(), writes)
+        }
+    }
+
+    @Test
     fun exploreResolvesAnAddressAndReturnsToResultsFromTheProfile() {
         val requests = mutableListOf<SearchRequestBundle>()
         val alex = StatusPreviewStubs.status.account.copy(id = "2", acct = "alex@example.org", avatar = "", avatarStatic = "")

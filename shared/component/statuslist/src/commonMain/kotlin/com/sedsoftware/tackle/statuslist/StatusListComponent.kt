@@ -16,6 +16,8 @@ interface StatusListComponent {
 
     fun onBack()
     fun onRetry()
+    fun onRetryPosition()
+    fun onRetryRead(failureId: Long)
     fun onPositionChanged(statusId: String)
     fun onRestored()
     fun onPullToRefresh()
@@ -33,6 +35,8 @@ interface StatusListComponent {
         val loadMoreKey: Long? = null,
         val lastItemId: String? = null,
         val failed: Boolean = false,
+        val readFailureId: Long? = null,
+        val refreshFailed: Boolean = false,
         val restoreId: String? = null,
         val hasMarker: Boolean = false,
         val positionFailed: Boolean = false,

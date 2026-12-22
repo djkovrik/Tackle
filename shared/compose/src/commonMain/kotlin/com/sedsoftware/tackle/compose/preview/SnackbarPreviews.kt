@@ -7,7 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.sedsoftware.tackle.compose.ui.editor.EditorContent
 import com.sedsoftware.tackle.compose.ui.rootSnackbarModifier
-import com.sedsoftware.tackle.compose.widget.TackleSnackbar
+import com.sedsoftware.tackle.compose.designsystem.control.MessageKind
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.editor.integration.EditorComponentPreview
 import org.jetbrains.compose.resources.StringResource
@@ -39,7 +41,9 @@ private fun SnackbarPreview(message: StringResource) = ScreenPreview {
                 )
             )
             // Render the settled snackbar without the host's entrance animation or timeout.
-            TackleSnackbar(message = stringResource(message), modifier = rootSnackbarModifier(paddingValues))
+            MulberryTheme {
+                MulberryMessage(stringResource(message), MessageKind.Error, rootSnackbarModifier(paddingValues))
+            }
         }
     }
 }

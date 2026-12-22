@@ -15,6 +15,7 @@ import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labels
 import com.arkivanov.mvikotlin.extensions.coroutines.states
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.filterContext
@@ -68,7 +69,12 @@ class StatusListComponentDefault(
         scope.launch {
             store.labels.collect { label ->
                 when (label) {
-                    is Label.ErrorCaught -> output(ComponentOutput.Common.ErrorCaught(label.exception))
+                    is Label.ErrorCaught -> {
+                        // Feed and marker errors have local recovery. Root still owns session expiry.
+                        if ((label.exception as? TackleException)?.action == TackleException.Action.LOGOUT) {
+                            output(ComponentOutput.Common.ErrorCaught(label.exception))
+                        }
+                    }
                 }
             }
         }
@@ -104,6 +110,14 @@ class StatusListComponentDefault(
 
     override fun onRetry() {
         store.accept(StatusListStore.Intent.Retry)
+    }
+
+    override fun onRetryPosition() {
+        store.accept(StatusListStore.Intent.RetryPosition)
+    }
+
+    override fun onRetryRead(failureId: Long) {
+        store.accept(StatusListStore.Intent.RetryRead(failureId))
     }
 
     override fun onPositionChanged(statusId: String) {
@@ -143,13 +157,16 @@ class StatusListComponentDefault(
             timeline = from.timeline,
             initialProgressVisible = from.initialProgressVisible,
             loadMoreProgressVisible = from.loadMoreProgressVisible,
-            emptyPlaceholderVisible = from.emptyPlaceholderVisible,
+            emptyPlaceholderVisible = from.emptyPlaceholderVisible && !from.isLoading &&
+                from.failedRequest == null && !from.hasMoreItems,
+            readFailureId = from.failureId.takeIf { from.failedRequest != null },
+            refreshFailed = from.failedRequest == StatusListStore.Request.REFRESH && from.items.isNotEmpty(),
             loadMoreKey = from.pageRevision.takeIf { from.hasMoreItems },
             lastItemId = from.items.lastOrNull()?.id,
             failed = from.failedRequest != null || from.failedPosition != null || from.restoreFailed,
             restoreId = from.restoreId,
             hasMarker = from.hasMarker,
-            positionFailed = from.failedRequest == null && (from.failedPosition != null || from.restoreFailed),
+            positionFailed = from.failedPosition != null || from.restoreFailed,
         )
 
     internal fun createChild(status: Status, ctx: ComponentContext): StatusComponent {

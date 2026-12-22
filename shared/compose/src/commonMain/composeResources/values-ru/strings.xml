@@ -269,7 +269,17 @@
     <string name="status_menu_mute">Не уведомлять</string>
     <string name="status_menu_unmute">Снова уведомлять</string>
     <!-- Status list -->
-    <string name="status_home_timeline_empty">Здесь пока пусто.\nПодпишитесь на кого-нибудь, чтобы заполнить вашу ленту сообщений.</string>
+    <string name="feed_loading">Загрузка ленты</string>
+    <string name="feed_more_loading">Загрузка следующих постов</string>
+    <string name="feed_empty_title">В ленте пока нет постов</string>
+    <string name="feed_find_people">Найти людей</string>
+    <string name="feed_failure_title">Не удалось загрузить ленту</string>
+    <string name="feed_failure_reason">Проверьте подключение к сети и попробуйте ещё раз.</string>
+    <string name="feed_retry_refresh">Повторить обновление</string>
+    <string name="feed_refresh_failure">Не удалось обновить ленту</string>
+    <string name="feed_page_failure">Не удалось загрузить следующие посты</string>
+    <string name="feed_tag_empty">Постов с этим хештегом пока нет.</string>
+    <string name="status_home_timeline_empty">Здесь появятся публикации тех, на кого вы подписаны.</string>
 
     <!-- Publications component -->
     <string name="publications_tab_all">Все</string>

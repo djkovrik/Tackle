@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -57,7 +60,9 @@ import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
 import com.sedsoftware.tackle.compose.ui.media.VideoViewerContent
 import com.sedsoftware.tackle.compose.ui.scheduled.ScheduledContent
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
-import com.sedsoftware.tackle.compose.widget.TackleSnackbar
+import com.sedsoftware.tackle.compose.designsystem.control.MessageKind
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
 import com.sedsoftware.tackle.compose.ui.inbox.InboxContent
 import com.sedsoftware.tackle.compose.ui.instance.InstanceContent
@@ -69,7 +74,12 @@ import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import org.jetbrains.compose.resources.rememberResourceEnvironment
 
 internal fun BoxScope.rootSnackbarModifier(paddingValues: PaddingValues): Modifier =
-    Modifier.align(Alignment.TopCenter).padding(paddingValues).padding(16.dp)
+    Modifier.align(Alignment.BottomCenter)
+        .padding(paddingValues)
+        .imePadding()
+        .navigationBarsPadding()
+        .padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
+        .widthIn(max = 600.dp)
 
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalDecomposeApi::class)
@@ -124,9 +134,9 @@ fun RootContent(
                 hostState = snackbarHostState,
                 modifier = rootSnackbarModifier(paddingValues),
             ) { snackbarData: SnackbarData ->
-                TackleSnackbar(
-                    message = snackbarData.visuals.message,
-                )
+                MulberryTheme {
+                    MulberryMessage(snackbarData.visuals.message, MessageKind.Error)
+                }
             }
         }
     }

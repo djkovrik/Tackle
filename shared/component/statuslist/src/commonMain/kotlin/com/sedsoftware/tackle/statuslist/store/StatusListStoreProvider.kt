@@ -91,14 +91,30 @@ internal class StatusListStoreProvider(
                     }
                 }
 
-                onIntent<Intent.Retry> {
-                    state().failedPosition?.let {
-                        dispatch(Msg.PositionFailure(null))
-                        forward(Action.SavePosition(it))
+                onIntent<Intent.RetryRead> { retry ->
+                    val current = state()
+                    val request = current.failedRequest
+                    if (request != null && !current.isLoading && current.failureId == retry.failureId) {
+                        forward(Action.LoadNextTimelinePage(forceRefresh = request == Request.REFRESH))
                     }
-                    val failed = state().failedRequest
-                    if (!state().isLoading && (failed != null || state().restoreFailed)) {
-                        forward(Action.LoadNextTimelinePage(forceRefresh = failed != Request.APPEND))
+                }
+
+                onIntent<Intent.Retry> {
+                    val current = state()
+                    if (current.failedRequest != null && !current.isLoading) {
+                        forward(Action.LoadNextTimelinePage(forceRefresh = current.failedRequest == Request.REFRESH))
+                    }
+                }
+
+                onIntent<Intent.RetryPosition> {
+                    val current = state()
+                    val position = current.failedPosition
+                    when {
+                        position != null -> {
+                            dispatch(Msg.PositionFailure(null))
+                            forward(Action.SavePosition(position))
+                        }
+                        current.restoreFailed && !current.isLoading -> forward(Action.LoadNextTimelinePage(forceRefresh = true))
                     }
                 }
 
@@ -109,7 +125,7 @@ internal class StatusListStoreProvider(
                 }
 
                 onIntent<Intent.OnLoadMoreRequested> {
-                    if (state().hasMoreItems && !state().isLoading) {
+                    if (state().hasMoreItems && !state().isLoading && state().failedRequest == null) {
                         forward(Action.LoadNextTimelinePage(forceRefresh = false))
                     }
                 }
@@ -128,7 +144,12 @@ internal class StatusListStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
-                    Msg.Reset -> State(timeline = timeline, pageRevision = pageRevision, failedPosition = failedPosition)
+                    Msg.Reset -> State(
+                        timeline = timeline,
+                        pageRevision = pageRevision,
+                        failureId = failureId,
+                        failedPosition = failedPosition,
+                    )
 
                     is Msg.TimelinePageLoadingStarted -> copy(
                         failedRequest = null,
@@ -147,6 +168,7 @@ internal class StatusListStoreProvider(
                     }
 
                     is Msg.TimelinePageLoadingFailed -> copy(
+                        failureId = failureId + 1,
                         failedRequest = msg.request,
                         deletedDuringLoad = emptySet(),
                         editsDuringLoad = emptyMap(),

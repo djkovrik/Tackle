@@ -331,6 +331,8 @@ class ListsNavigationTest : ComponentTest<RootComponent>() {
         assertThat(feed.model.value.positionFailed).isEqualTo(true)
         everySuspend { api.saveMarker(MarkerTimeline.HOME, post.id) } returns Marker(post.id, 1)
         feed.onRetry()
+        assertThat(feed.model.value.positionFailed).isEqualTo(true)
+        feed.onRetryPosition()
         assertThat(feed.model.value.positionFailed).isEqualTo(false)
         verifySuspend(exactly(2)) { api.saveMarker(MarkerTimeline.HOME, post.id) }
     }

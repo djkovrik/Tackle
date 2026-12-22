@@ -10,6 +10,7 @@ class HomeTabComponentPreview(statuses: List<Status>, positionFailed: Boolean = 
     override val homeTimeline: StatusListComponent =
         StatusListComponentPreview(statuses, positionFailed = positionFailed)
 
+    override fun onFindPeopleClick() = Unit
     override fun onNewPostClick() = Unit
     override fun onFavouritesClick() = Unit
     override fun onInboxClick() = Unit

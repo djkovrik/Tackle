@@ -20,6 +20,7 @@ class StatusListComponentPreview(
     extendedStatusId: String? = null,
     failed: Boolean = false,
     positionFailed: Boolean = false,
+    refreshFailed: Boolean = false,
 ) : StatusListComponent {
 
     override val model: Value<StatusListComponent.Model> =
@@ -29,7 +30,10 @@ class StatusListComponentPreview(
                 initialProgressVisible = initialProgressVisible,
                 loadMoreProgressVisible = loadMoreProgressVisible,
                 emptyPlaceholderVisible = emptyPlaceholderVisible,
-                failed = failed,
+                failed = failed || refreshFailed,
+                readFailureId = 1L.takeIf { failed || refreshFailed },
+                refreshFailed = refreshFailed,
+                lastItemId = statuses.lastOrNull()?.id,
                 positionFailed = positionFailed,
             )
         )
@@ -43,6 +47,8 @@ class StatusListComponentPreview(
 
     override fun onBack() = Unit
     override fun onRetry() = Unit
+    override fun onRetryPosition() = Unit
+    override fun onRetryRead(failureId: Long) = Unit
     override fun onPositionChanged(statusId: String) = Unit
     override fun onRestored() = Unit
     override fun onPullToRefresh() = Unit

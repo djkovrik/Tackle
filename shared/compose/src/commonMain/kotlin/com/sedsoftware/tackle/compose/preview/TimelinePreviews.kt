@@ -19,6 +19,7 @@ import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.explore.integration.ExploreTabComponentPreview
+import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.home.integration.HomeTabComponentPreview
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.integration.MainComponentPreview
@@ -47,6 +48,38 @@ private fun MainTabPreview(child: MainComponent.Child) = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewHomeTimeline() = MainTabPreview(MainComponent.Child.HomeTab(HomeTabComponentPreview(statuses)))
+
+@Composable
+private fun HomeFeedPreview(timeline: StatusListComponentPreview) {
+    val home = object : HomeTabComponent by HomeTabComponentPreview(emptyList()) {
+        override val homeTimeline = timeline
+    }
+    MainTabPreview(MainComponent.Child.HomeTab(home))
+}
+
+@Preview
+@Composable
+private fun PreviewHomeFirstLoad() = HomeFeedPreview(StatusListComponentPreview(initialProgressVisible = true))
+
+@Preview
+@Composable
+private fun PreviewHomeEmptyFeed() = HomeFeedPreview(StatusListComponentPreview(emptyPlaceholderVisible = true))
+
+@Preview
+@Composable
+private fun PreviewHomeFirstFailure() = HomeFeedPreview(StatusListComponentPreview(failed = true))
+
+@Preview
+@Composable
+private fun PreviewHomeRefreshFailure() = HomeFeedPreview(StatusListComponentPreview(statuses, refreshFailed = true))
+
+@Preview
+@Composable
+private fun PreviewHomePageFailure() = HomeFeedPreview(StatusListComponentPreview(statuses.take(1), failed = true))
+
+@Preview
+@Composable
+private fun PreviewHomePageLoading() = HomeFeedPreview(StatusListComponentPreview(statuses.take(1), loadMoreProgressVisible = true))
 
 @Preview
 @Composable

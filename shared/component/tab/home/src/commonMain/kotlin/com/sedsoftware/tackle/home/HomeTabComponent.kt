@@ -6,6 +6,7 @@ import com.sedsoftware.tackle.statuslist.StatusListComponent
 interface HomeTabComponent {
     val homeTimeline: StatusListComponent
 
+    fun onFindPeopleClick()
     fun onNewPostClick()
     fun onFavouritesClick()
     fun onInboxClick()

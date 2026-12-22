@@ -86,6 +86,26 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
     }
 
     @Test
+    fun initialFailureRetriesOnceAndOnlySuccessRevealsEmpty() = runTest {
+        val first = CompletableDeferred<StatusPage>()
+        pending = first
+        store.init()
+        assertThat(store.state.initialProgressVisible).isTrue()
+        assertThat(store.state.emptyPlaceholderVisible).isFalse()
+        first.completeExceptionally(IllegalStateException("Offline"))
+        assertThat(store.state.initialProgressVisible).isFalse()
+        assertThat(store.state.emptyPlaceholderVisible).isFalse()
+        assertThat(store.state.failedRequest).isEqualTo(StatusListStore.Request.REFRESH)
+        val retry = StatusListStore.Intent.RetryRead(store.state.failureId)
+        pending = null
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(emptyList(), null)
+        repeat(2) { store.accept(retry) }
+        assertThat(store.state.failedRequest).isEqualTo(null)
+        assertThat(store.state.emptyPlaceholderVisible).isTrue()
+        verifySuspend(exactly(1)) { api.homeTimeline(firstPage) }
+    }
+
+    @Test
     fun `store init should load initial status list`() = runTest {
         // given
         // when
@@ -267,7 +287,11 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         assertThat(store.state.failedRequest).isEqualTo(StatusListStore.Request.REFRESH)
         assertThat(store.state.items).isEqualTo(items)
         everySuspend { api.homeTimeline(newerPage) } returns StatusPage(emptyList(), null)
-        repeat(2) { store.accept(StatusListStore.Intent.Retry) }
+        val retry = StatusListStore.Intent.RetryRead(store.state.failureId)
+        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+        verifySuspend(exactly(0)) { api.homeTimeline(nextPage) }
+        assertThat(store.state.failedRequest).isEqualTo(StatusListStore.Request.REFRESH)
+        repeat(2) { store.accept(retry) }
         assertThat(store.state.failedRequest).isEqualTo(null)
         assertThat(store.state.items).isEqualTo(items)
         verifySuspend(exactly(2)) { api.homeTimeline(newerPage) }
@@ -319,9 +343,12 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
         assertThat(store.state.loadMoreProgressVisible).isFalse()
 
+        val retry = StatusListStore.Intent.RetryRead(store.state.failureId)
         val last = Responses.status.copy(id = "last")
         everySuspend { api.homeTimeline(nextPage) } returns StatusPage(listOf(last), null)
-        store.accept(StatusListStore.Intent.OnLoadMoreRequested)
+        repeat(2) { store.accept(StatusListStore.Intent.OnLoadMoreRequested) }
+        assertThat(store.state.failedRequest).isEqualTo(StatusListStore.Request.APPEND)
+        repeat(2) { store.accept(retry) }
 
         verifySuspend(exactly(2)) { api.homeTimeline(nextPage) }
         assertThat(store.state.items).isEqualTo(items + last)

@@ -29,6 +29,7 @@ import com.sedsoftware.tackle.notifications.NotificationsTabComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 import com.sedsoftware.tackle.publications.PublicationsTabComponent
+import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -86,6 +87,33 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         component.onTabClick(MainScreenTab.HOME)
         // then
         assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.HomeTab::class)
+    }
+
+    @Test
+    fun emptyHomeOpensAccountSearchAndReturnsToTheSameTimeline() {
+        val home = (component.childStack.active.instance as MainComponent.Child.HomeTab).component
+        assertThat(home.homeTimeline.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        everySuspend { authorizedApi.search(any()) } returns com.sedsoftware.tackle.domain.model.Search(
+            emptyList(), emptyList(), emptyList(),
+        )
+        component.onTabClick(MainScreenTab.EXPLORE)
+        val previous = (component.childStack.active.instance as MainComponent.Child.ExploreTab).component.search
+        previous.onTypeSelected(SearchType.STATUSES)
+        previous.onQueryChanged("old post")
+        previous.onSubmit()
+        assertThat(previous.model.value.submitted).isEqualTo(true)
+        component.onTabClick(MainScreenTab.HOME)
+        home.onFindPeopleClick()
+        val search = (component.childStack.active.instance as MainComponent.Child.ExploreTab).component.search
+        assertThat(search.model.value.query).isEqualTo("")
+        verifySuspend(exactly(1)) { authorizedApi.search(any()) }
+        assertThat(search.model.value.type).isEqualTo(SearchType.ACCOUNTS)
+        assertThat(search.model.value.submitted).isEqualTo(false)
+        component.onTabClick(MainScreenTab.HOME)
+        val returned = (component.childStack.active.instance as MainComponent.Child.HomeTab).component
+        assertThat(returned.homeTimeline === home.homeTimeline).isEqualTo(true)
+        verifySuspend(exactly(1)) { authorizedApi.getHomeTimeline(null, null, null, any()) }
+        assertThat(componentOutput.contains(ComponentOutput.HomeTab.FindPeopleRequested)).isEqualTo(false)
     }
 
     @Test

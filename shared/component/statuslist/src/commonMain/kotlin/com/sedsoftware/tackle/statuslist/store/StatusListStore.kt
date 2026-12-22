@@ -12,6 +12,8 @@ interface StatusListStore : Store<Intent, State, Label> {
     sealed interface Intent {
         data object SafetyChanged : Intent
         data object Retry : Intent
+        data object RetryPosition : Intent
+        data class RetryRead(val failureId: Long) : Intent
         data object Restored : Intent
         data class PositionChanged(val statusId: String) : Intent
         data object OnPullToRefreshCalled : Intent
@@ -33,6 +35,7 @@ interface StatusListStore : Store<Intent, State, Label> {
         val pageRevision: Long = 0,
         val deletedDuringLoad: Set<String> = emptySet(),
         val editsDuringLoad: Map<String, Status> = emptyMap(),
+        val failureId: Long = 0,
         val failedRequest: Request? = null,
         val restoreId: String? = null,
         val hasMarker: Boolean = false,

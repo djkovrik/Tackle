@@ -2,16 +2,7 @@
 
 package com.sedsoftware.tackle.compose.ui.statuslist
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,8 +11,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
@@ -29,16 +18,32 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.extensions.compose.lazyitems.ChildItemsLifecycleController
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.items.ChildItems
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
+import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.MessageKind
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
+import com.sedsoftware.tackle.compose.designsystem.state.MulberryEmpty
+import com.sedsoftware.tackle.compose.designsystem.state.MulberryFailure
+import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
+import com.sedsoftware.tackle.compose.designsystem.state.MulberryPageFailure
+import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
+import com.sedsoftware.tackle.compose.designsystem.theme.LocalMulberryScheme
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
@@ -48,20 +53,28 @@ import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.dropWhile
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.common_retry
+import tackle.shared.compose.generated.resources.feed_empty_title
+import tackle.shared.compose.generated.resources.feed_failure_reason
+import tackle.shared.compose.generated.resources.feed_failure_title
+import tackle.shared.compose.generated.resources.feed_find_people
+import tackle.shared.compose.generated.resources.feed_loading
+import tackle.shared.compose.generated.resources.feed_page_failure
+import tackle.shared.compose.generated.resources.feed_refresh_failure
+import tackle.shared.compose.generated.resources.feed_retry_refresh
+import tackle.shared.compose.generated.resources.feed_tag_empty
 import tackle.shared.compose.generated.resources.home_bookmarks_empty
 import tackle.shared.compose.generated.resources.home_favourites_empty
 import tackle.shared.compose.generated.resources.list_timeline_empty
-import tackle.shared.compose.generated.resources.publications_empty
 import tackle.shared.compose.generated.resources.profile_no_posts
-import tackle.shared.compose.generated.resources.profile_posts_error
-import tackle.shared.compose.generated.resources.common_retry
+import tackle.shared.compose.generated.resources.publications_empty
 import tackle.shared.compose.generated.resources.status_home_timeline_empty
 
 private fun Timeline.emptyMessage() = when (this) {
@@ -70,7 +83,8 @@ private fun Timeline.emptyMessage() = when (this) {
     Timeline.Bookmarks -> Res.string.home_bookmarks_empty
     Timeline.Favourites -> Res.string.home_favourites_empty
     is Timeline.Public -> Res.string.publications_empty
-    else -> Res.string.status_home_timeline_empty
+    is Timeline.HashTag -> Res.string.feed_tag_empty
+    Timeline.Home -> Res.string.status_home_timeline_empty
 }
 
 private const val POSITION_SETTLE_MS = 500L
@@ -82,11 +96,15 @@ internal fun StatusListContent(
     listModifier: Modifier = Modifier,
     lazyListState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(),
+    onFindPeople: (() -> Unit)? = null,
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
-    val showRetry = model.failed && !model.positionFailed
+    val refreshing = model.initialProgressVisible && childItems.items.isNotEmpty()
+    val failureId = model.readFailureId
+    val colors = LocalMulberryScheme.current
+    val showRefreshMessage = model.refreshFailed && failureId != null && refreshMessageVisible(failureId)
 
     if (model.timeline == Timeline.Home) {
         val target = model.restoreId
@@ -127,39 +145,20 @@ internal fun StatusListContent(
     }
 
     PullToRefreshBox(
-        isRefreshing = model.initialProgressVisible,
+        isRefreshing = refreshing,
         onRefresh = component::onPullToRefresh,
         modifier = modifier,
         state = pullToRefreshState,
         indicator = {
             Indicator(
                 modifier = Modifier.align(Alignment.TopCenter),
-                isRefreshing = model.initialProgressVisible,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                isRefreshing = refreshing,
+                containerColor = colors.secondaryContainer,
+                color = colors.onSecondaryContainer,
                 state = pullToRefreshState
             )
         },
     ) {
-        AnimatedVisibility(
-            visible = model.emptyPlaceholderVisible && !showRetry,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Text(
-                    text = stringResource(model.timeline.emptyMessage()),
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(all = 32.dp),
-                )
-            }
-        }
-
         LazyColumn(
             modifier = listModifier.fillMaxSize(),
             contentPadding = contentPadding,
@@ -180,21 +179,23 @@ internal fun StatusListContent(
                     )
                 }
 
-                if (showRetry && index == childItems.items.lastIndex) {
-                    PostsRetry(component::onRetry)
-                }
-
-                AnimatedVisibility(
-                    visible = model.loadMoreProgressVisible && index == childItems.items.lastIndex,
-                    enter = fadeIn() + slideInVertically { it },
-                    exit = fadeOut() + slideOutVertically { it },
-                ) {
-                    StatusLoadMoreIndicator()
+                if (index == childItems.items.lastIndex) {
+                    FeedFooter(model, component, showRefreshMessage)
                 }
             }
         }
-        if (showRetry && childItems.items.isEmpty()) {
-            PostsRetry(component::onRetry, Modifier.align(Alignment.Center))
+
+        if (childItems.items.isEmpty()) {
+            FeedPlaceholder(model, component, onFindPeople, Modifier.padding(contentPadding))
+        } else if (showRefreshMessage) {
+            MulberryTheme {
+                MulberryMessage(
+                    stringResource(Res.string.feed_refresh_failure),
+                    MessageKind.Error,
+                    Modifier.align(Alignment.BottomCenter).padding(contentPadding).padding(16.dp),
+                    MessageAction(stringResource(Res.string.common_retry)) { component.onRetryRead(failureId) },
+                )
+            }
         }
     }
 
@@ -208,15 +209,75 @@ internal fun StatusListContent(
 }
 
 @Composable
-private fun PostsRetry(retry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(Res.string.profile_posts_error))
-        TextButton(onClick = retry) { Text(stringResource(Res.string.common_retry)) }
+private fun FeedFooter(model: StatusListComponent.Model, component: StatusListComponent, showRefreshMessage: Boolean) {
+    val failureId = model.readFailureId
+    if (model.loadMoreProgressVisible) {
+        StatusLoadMoreIndicator()
+    } else if (failureId != null && model.refreshFailed && !showRefreshMessage) {
+        // Automatic paging is suspended until refresh succeeds. Keep an explicit keyboard path after timeout.
+        MulberryTheme {
+            MulberryButton(
+                stringResource(Res.string.feed_retry_refresh),
+                onClick = { component.onRetryRead(failureId) },
+                priority = ButtonPriority.Text,
+            )
+        }
+    } else if (failureId != null && !model.refreshFailed) {
+        MulberryTheme {
+            MulberryPageFailure(
+                stringResource(Res.string.feed_page_failure),
+                MessageAction(stringResource(Res.string.common_retry)) { component.onRetryRead(failureId) },
+            )
+        }
     }
+}
+
+@Composable
+private fun FeedPlaceholder(
+    model: StatusListComponent.Model,
+    component: StatusListComponent,
+    onFindPeople: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) = MulberryTheme {
+    val failureId = model.readFailureId
+    when {
+        failureId != null -> MulberryFailure(
+            stringResource(Res.string.feed_failure_title),
+            stringResource(Res.string.feed_failure_reason),
+            MessageAction(stringResource(Res.string.common_retry)) { component.onRetryRead(failureId) },
+            StatePlacement.Screen,
+            modifier,
+        )
+        model.initialProgressVisible || model.loadMoreKey != null ->
+            MulberryLoading(stringResource(Res.string.feed_loading), StatePlacement.Screen, modifier)
+        model.emptyPlaceholderVisible -> MulberryEmpty(
+            stringResource(Res.string.feed_empty_title),
+            stringResource(model.timeline.emptyMessage()),
+            StatePlacement.Screen,
+            modifier,
+            action = if (model.timeline == Timeline.Home && onFindPeople != null) {
+                MessageAction(stringResource(Res.string.feed_find_people), onFindPeople)
+            } else null,
+        )
+    }
+}
+
+private const val REFRESH_MESSAGE_MS = 10_000L
+
+@Composable
+private fun refreshMessageVisible(failureId: Long): Boolean {
+    // A retained tab must not announce an old failure again after navigation.
+    var announced by rememberSaveable { mutableStateOf<Long?>(null) }
+    var visible by remember(failureId) { mutableStateOf(announced != failureId) }
+    val timeout = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
+        REFRESH_MESSAGE_MS, containsIcons = true, containsText = true, containsControls = true,
+    ) ?: REFRESH_MESSAGE_MS
+    LaunchedEffect(failureId) {
+        announced = failureId
+        delay(timeout)
+        visible = false
+    }
+    return visible
 }
 
 @Preview

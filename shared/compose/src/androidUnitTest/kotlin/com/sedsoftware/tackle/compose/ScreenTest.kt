@@ -56,6 +56,8 @@ class ScreenTest(
             // Migrated scenes retain their pre-redesign files until approval. Prefix the
             // candidate case so even record mode cannot overwrite those historical pairs.
             val migrated = setOf(
+                "SnackbarOffline", "SnackbarScheduleError",
+                "BookmarksRetry", "FavouritesEmpty", "ListTimelineEmpty", "ProfileMedia", "ProfilePinned", "ProfileReplies",
                 "VideoViewer", "VideoDownloadUnknownSize",
                 // D07.2 / D07.4. These existing scenes render MainContent or its bottom bar.
                 "HomeTimeline", "HomePositionRetry", "PublicationsLocal", "PublicationsFederated", "PublicationsRemote",
@@ -72,6 +74,7 @@ class ScreenTest(
             val candidates = migrated + setOf(
                 "WindowCloseProfile", "WindowCloseSaving",
                 "HomeIconRail", "HomeLabelledRail", "HomeRailLargeText",
+                "HomeFirstLoad", "HomeEmptyFeed", "HomeFirstFailure", "HomeRefreshFailure", "HomePageFailure", "HomePageLoading",
                 "HomeOverflowZero", "HomeOverflow99", "HomeOverflow100",
                 "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
                 "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",

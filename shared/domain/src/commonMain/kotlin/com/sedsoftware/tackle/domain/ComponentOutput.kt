@@ -27,6 +27,7 @@ sealed class ComponentOutput {
     }
 
     sealed class HomeTab : ComponentOutput() {
+        data object FindPeopleRequested : HomeTab()
         data object EditorRequested : HomeTab()
         data object FavouritesRequested : HomeTab()
         data object InboxRequested : HomeTab()

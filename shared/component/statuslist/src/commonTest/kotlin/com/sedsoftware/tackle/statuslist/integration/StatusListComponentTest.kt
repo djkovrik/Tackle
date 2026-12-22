@@ -116,6 +116,59 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun refreshRetryCannotRepeatAMarkerWriteOrRetryALaterPage() = runTest {
+        val marker = MarkerTimeline.HOME
+        val next = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE, maxId = "server-next")
+        val newer = next.copy(maxId = null, minId = "0")
+        val rows = activeComponents.items
+        everySuspend { api.saveMarker(marker, "1") } throws IllegalStateException("Offline")
+        component.onPositionChanged("1")
+        assertThat(activeModel.positionFailed).isEqualTo(true)
+        everySuspend { api.homeTimeline(newer) } throws IllegalStateException("Offline")
+        component.onPullToRefresh()
+        val refreshId = requireNotNull(activeModel.readFailureId)
+        assertThat(activeModel.refreshFailed).isEqualTo(true)
+        assertThat(activeModel.positionFailed).isEqualTo(true)
+        component.onLoadMoreRequest()
+        verifySuspend(exactly(0)) { api.homeTimeline(next) }
+        assertThat(activeModel.readFailureId).isEqualTo(refreshId)
+        assertThat(activeComponents.items).isEqualTo(rows)
+        everySuspend { api.homeTimeline(newer) } returns StatusPage(emptyList(), null)
+        component.onRetryRead(refreshId)
+        verifySuspend(exactly(2)) { api.homeTimeline(newer) }
+        verifySuspend(exactly(1)) { api.saveMarker(marker, "1") }
+        assertThat(activeModel.positionFailed).isEqualTo(true)
+        everySuspend { api.homeTimeline(next) } throws IllegalStateException("Offline")
+        component.onLoadMoreRequest()
+        assertThat(activeModel.refreshFailed).isFalse()
+        val pageId = requireNotNull(activeModel.readFailureId)
+        assertThat(pageId).isNotEqualTo(refreshId)
+        assertThat(activeModel.positionFailed).isEqualTo(true)
+        everySuspend { api.saveMarker(marker, "1") } returns Marker("1", 1)
+        repeat(2) { component.onRetryPosition() }
+        verifySuspend(exactly(1)) { api.saveMarker(marker, "1") }
+        assertThat(activeModel.positionFailed).isFalse()
+        assertThat(activeModel.readFailureId).isEqualTo(pageId)
+        component.onRetryRead(refreshId)
+        component.onLoadMoreRequest()
+        assertThat(activeModel.readFailureId).isEqualTo(pageId)
+        assertThat(activeComponents.items).isEqualTo(rows)
+        everySuspend { api.homeTimeline(next) } returns StatusPage(emptyList(), null)
+        component.onRetryRead(pageId)
+        verifySuspend(exactly(2)) { api.homeTimeline(next) }
+        assertThat(activeModel.readFailureId).isNull()
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
+    fun sessionExpiryStillReachesRoot() = runTest {
+        val expired = TackleException.RemoteServerException(null, 401, "Expired")
+        everySuspend { api.homeTimeline(any()) } throws expired
+        component.onPullToRefresh()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.Common.ErrorCaught(expired))
+    }
+
+    @Test
     fun failedSafetyRefreshRemovesRowsUntilRetryWhilePullRefreshPreservesThem() = runTest {
         val old = activeComponents.items
         everySuspend { api.homeTimeline(any()) } throws IllegalStateException("Offline")
@@ -125,6 +178,8 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         assertThat(activeModel.failed).isEqualTo(true)
         assertThat(activeModel.loadMoreKey).isNull()
         assertThat(activeComponents.items.isEmpty()).isEqualTo(true)
+        assertThat(activeModel.emptyPlaceholderVisible).isFalse()
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
         val fresh = Responses.status.copy(id = "fresh")
         everySuspend { api.homeTimeline(any()) } returns StatusPage(listOf(fresh), null)
         component.onRetry()
@@ -384,7 +439,7 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         list.onPositionChanged(confirmed.id)
         assertThat(list.model.value.positionFailed).isEqualTo(true)
         everySuspend { api.saveMarker(home, recent.id) } returns Marker(recent.id, 2)
-        list.onRetry()
+        list.onRetryPosition()
         verifySuspend(exactly(2)) { api.saveMarker(home, recent.id) }
         assertThat(list.model.value.positionFailed).isFalse()
     }
@@ -399,14 +454,14 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         list.onPositionChanged("1")
         verifySuspend(exactly(0)) { api.saveMarker(any(), any()) }
         everySuspend { api.getMarker(home) } returns null
-        list.onRetry()
+        list.onRetryPosition()
         assertThat(list.model.value.failed).isFalse()
         everySuspend { api.saveMarker(home, "1") } throws TackleException.RemoteServerException(null, 409, "Conflict")
         list.onPositionChanged("1")
         verifySuspend(exactly(2)) { api.saveMarker(home, "1") }
         assertThat(list.model.value.positionFailed).isEqualTo(true)
         everySuspend { api.saveMarker(home, "1") } returns Marker("1", 1)
-        list.onRetry()
+        list.onRetryPosition()
         list.onPositionChanged("0")
         list.onPositionChanged("1")
         verifySuspend(exactly(1)) { api.saveMarker(home, "1") }

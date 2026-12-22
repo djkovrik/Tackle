@@ -38,6 +38,7 @@ import com.sedsoftware.tackle.profile.integration.ProfileTabComponentDefault
 import com.sedsoftware.tackle.publications.PublicationsTabComponent
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentDefault
 import com.sedsoftware.tackle.search.SearchApi
+import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import kotlinx.serialization.Serializable
 
@@ -220,9 +221,22 @@ class MainComponentDefault internal constructor(
         (stack.active.instance as? Child.HomeTab)?.component?.showCreatedStatus(status)
     }
 
+    private fun onHomeOutput(output: ComponentOutput) {
+        if (output == ComponentOutput.HomeTab.FindPeopleRequested) {
+            onTabClick(MainScreenTab.EXPLORE)
+            explore?.search?.apply {
+                // Selecting a new type resubmits an existing search. Start a fresh people search.
+                onQueryChanged("")
+                onTypeSelected(SearchType.ACCOUNTS)
+            }
+        } else {
+            mainComponentOutput(output)
+        }
+    }
+
     private fun createChild(config: Config, componentContext: ComponentContext): Child =
         when (config) {
-            is Config.HomeTab -> Child.HomeTab(homeTabComponent(componentContext, mainComponentOutput))
+            is Config.HomeTab -> Child.HomeTab(homeTabComponent(componentContext, ::onHomeOutput))
             is Config.ExploreTab -> Child.ExploreTab(exploreTabComponent(componentContext, mainComponentOutput))
             is Config.PublicationsTab -> Child.PublicationsTab(publicationsTabComponent(componentContext, mainComponentOutput))
             is Config.NotificationsTab -> Child.NotificationsTab(notificationsTabComponent(componentContext, mainComponentOutput))

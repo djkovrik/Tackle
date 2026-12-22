@@ -64,11 +64,12 @@ internal fun HomeTabContent(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = timeline::onRetry) { Text(stringResource(Res.string.common_retry)) }
+                        TextButton(onClick = timeline::onRetryPosition) { Text(stringResource(Res.string.common_retry)) }
                     }
                 }
                 StatusListContent(
                     component = timeline,
+                    onFindPeople = component::onFindPeopleClick,
                     modifier = Modifier.padding(top = 16.dp),
                     lazyListState = list,
                     listModifier = Modifier.nestedScroll(scroll),
