@@ -26,6 +26,7 @@ class ScreenTest(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
                 "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160",
+                "CandidateAlternateTextRu160",
                 "CandidateReactionsRu160", "CandidateImageGalleryRu160", "CandidateVideoRu160" -> "ru"
                 else -> "en"
             },
@@ -109,7 +110,9 @@ class ScreenTest(
                 "StatusAudio", "StatusMediaRu160", "StatusMediaEn160",
                 "StatusPhotosTwo", "StatusPhotosThree", "StatusPhotosFour", "StatusPhotosFive", "StatusPhotosSeven",
                 "StatusPortraitTop", "StatusPortraitCenter", "StatusPortraitBottom",
-                "StatusWarnings", "StatusWarningsRu160", "StatusWarningsEn160", "AlternateTextSparse", "AlternateTextFifth",
+                "StatusWarnings", "StatusWarningsRu160", "StatusWarningsEn160",
+                "AlternateTextSparse", "AlternateTextFifth", "CandidateAlternateTextVideo",
+                "CandidateAlternateTextRu160", "CandidateAlternateTextEn160", "CandidateAlternateTextLong",
                 "StatusPollChoices", "StatusPollSubmission", "StatusPollOwn", "StatusPollClosed", "StatusPollHidden",
                 "StatusPollRu160", "StatusPollEn160",
                 "StatusCardsEn160", "StatusCardsRu160", "StatusQuoteStates", "StatusLinkVariants",

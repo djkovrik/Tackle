@@ -28,6 +28,8 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
+import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusContext
@@ -245,6 +247,39 @@ class QuotesNavigationTest : PostCommandsFixture() {
                 assertEquals(listOf(null, "next", "next"), pages)
                 assertTrue(writes.isEmpty())
             }
+        }
+    }
+
+    @Test
+    fun quoteSummaryKeepsDescriptionsPrivateUntilItsThreadOpens() {
+        original = other.copy(quotesCount = 1)
+        rows = listOf(original)
+        val photo = MediaAttachment(
+            "1", MediaAttachmentType.IMAGE, "https://example.invalid/quote", "https://example.invalid/secret-preview",
+            "", "Crossing the bridge", "", null,
+        )
+        quotes = listOf(quote(51).copy(sensitive = true, mediaAttachments = listOf(photo)))
+        mounted { root ->
+            openQuotes()
+            val row = onNodeWithTag("quotes.row.51")
+            val top = row.assertIsDisplayed().getUnclippedBoundsInRoot().top
+            onNodeWithText("ALT").assertDoesNotExist()
+            onNodeWithText(photo.description).assertDoesNotExist()
+            onNodeWithText(photo.description, useUnmergedTree = true).assertDoesNotExist()
+            row.performTouchInput { click() }
+            onNodeWithText("Selected post").assertIsDisplayed()
+            val alt = onNodeWithText("ALT").performScrollTo()
+            val position = alt.getUnclippedBoundsInRoot().top
+            alt.performClick()
+            onNodeWithText(photo.description).assertIsDisplayed()
+            runOnIdle { root.onBack() }
+            assertEquals(position, alt.assertIsFocused().getUnclippedBoundsInRoot().top)
+            runOnIdle { root.onBack() }
+            assertEquals(top, row.assertIsDisplayed().getUnclippedBoundsInRoot().top)
+            onNodeWithText(photo.description).assertDoesNotExist()
+            onNodeWithText(photo.description, useUnmergedTree = true).assertDoesNotExist()
+            runOnIdle { root.onBack() }
+            trigger().assertIsDisplayed()
         }
     }
 

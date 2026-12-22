@@ -20,6 +20,9 @@ import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
+import com.arkivanov.essenty.statekeeper.SerializableContainer
+import com.arkivanov.essenty.statekeeper.consumeRequired
+import kotlinx.serialization.builtins.ListSerializer
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
@@ -34,6 +37,8 @@ import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.sedsoftware.tackle.auth.AuthComponent
 import com.sedsoftware.tackle.auth.integration.AuthComponentDefault
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.MediaSource
+import com.sedsoftware.tackle.root.integration.RootComponentDefault.Config
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.TackleExceptionHandler
 import com.sedsoftware.tackle.main.domain.StatusSession
@@ -318,8 +323,6 @@ class RootComponentDefault internal constructor(
 
     private val childNavigation: StackNavigation<Config> = StackNavigation()
 
-    private val descriptions = AlternateTextSlot(componentContext, scope)
-    override val alternateTextDialog = descriptions.dialog
     private val exceptionHandler: TackleExceptionHandler =
         TackleExceptionHandler(
             logoutAction = { signOut(revoke = false) }
@@ -347,13 +350,18 @@ class RootComponentDefault internal constructor(
     private val stack: Value<ChildStack<Config, Child>> =
         childStack(
             source = childNavigation,
-            serializer = Config.serializer(),
-            initialConfiguration = Config.Auth,
+            initialStack = { listOf<Config>(Config.Auth) },
+            // A retained media payload cannot be revalidated against a fresh session.
+            saveStack = { SerializableContainer(it.withoutViewers(), ListSerializer(Config.serializer())) },
+            restoreStack = { it.consumeRequired(ListSerializer(Config.serializer())).withoutViewers() },
             handleBackButton = true,
             childFactory = ::createChild,
         )
 
     override val childStack: Value<ChildStack<*, Child>> = stack
+    // Register the transient sheet after the stack so system Back dismisses it first.
+    private val descriptions = AlternateTextSlot(componentContext, scope)
+    override val alternateTextDialog = descriptions.dialog
     override val windowClose = WindowClose(lifecycle, childStack)
 
     override val errorMessages: Flow<TackleException>
@@ -404,11 +412,8 @@ class RootComponentDefault internal constructor(
     }
 
     override fun onBack() {
+        if (alternateTextDialog.value.child != null) return descriptions.dismiss()
         if (historyDialog.value.child != null) return historyNavigation.dismiss()
-        if (alternateTextDialog.value.child != null) {
-            descriptions.dismiss()
-            return
-        }
         when (val child = stack.active.instance) {
             is Child.Quotes -> child.component.onBack()
             is Child.Edit -> child.component.onBack()
@@ -423,20 +428,9 @@ class RootComponentDefault internal constructor(
         }
     }
 
-    private fun outputFor(config: Config, componentContext: ComponentContext): (ComponentOutput) -> Unit {
-        val current = session.currentSessionCheck()
-        return output@{ event ->
-            if (componentContext.lifecycle.state == Lifecycle.State.DESTROYED) return@output
-            val history = event is ComponentOutput.SingleStatus.HistoryRequested
-            if (history && !current()) return@output
-            val foreground = history || event is ComponentOutput.ProfileTab || event is ComponentOutput.SingleStatus.AlternateTextClicked ||
-                event is ComponentOutput.SingleStatus.ViewImage || event is ComponentOutput.SingleStatus.ViewVideo
-            if (!foreground || stack.active.configuration == config) onChildOutput(event)
-        }
-    }
-
     private fun createChild(config: Config, componentContext: ComponentContext): Child {
-        val output = outputFor(config, componentContext)
+        val output = componentContext.routeOutput(config, session.currentSessionCheck(), { stack.active.configuration }, ::onChildOutput)
+        componentContext.observeMedia(config, { stack.active.configuration }, ::invalidateMedia)
         return when (config) {
             is Config.Auth ->
                 Child.Auth(authComponent(componentContext, output))
@@ -792,10 +786,15 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private fun invalidateMedia(id: String) {
+        descriptions.invalidate(id)
+        stack.active.closeViewer(id)
+    }
+
     private fun updateRows(status: Status) {
         val id = (status.reblog ?: status).id
         if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
-        descriptions.invalidate(id)
+        invalidateMedia(id)
         stack.value.items.forEach { it.instance.updateRow(status) }
     }
 
@@ -827,7 +826,7 @@ class RootComponentDefault internal constructor(
     internal fun onDeleted(id: String) {
         if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
         session.onDeleted(id)
-        descriptions.invalidate(id)
+        invalidateMedia(id)
         stack.value.items.forEach { it.instance.removeRow(id) }
     }
 
@@ -949,11 +948,13 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.SingleStatus.AlternateTextClicked -> descriptions.show(output)
 
             is ComponentOutput.SingleStatus.ViewImage -> {
-                childNavigation.pushToFront(Config.ViewImage(output.attachments, output.selectedIndex))
+                childNavigation.pushToFront(
+                    Config.ViewImage(output.attachments, output.selectedIndex, output.statusId, output.source)
+                )
             }
 
             is ComponentOutput.SingleStatus.ViewVideo -> {
-                childNavigation.pushToFront(Config.ViewVideo(output.attachment))
+                childNavigation.pushToFront(Config.ViewVideo(output.attachment, output.statusId, output.source))
             }
 
             is ComponentOutput.SingleStatus.Updated -> updateRows(output.status)
@@ -987,7 +988,7 @@ class RootComponentDefault internal constructor(
     }
 
     @Serializable
-    private sealed interface Config {
+    internal sealed interface Config {
 
         @Serializable
         data object Auth : Config
@@ -1056,10 +1057,14 @@ class RootComponentDefault internal constructor(
         data class Scheduled(@Transient val initialStatus: ScheduledStatus? = null) : Config
 
         @Serializable
-        data class ViewImage(val attachments: List<MediaAttachment>, val index: Int) : Config
+        data class ViewImage(val attachments: List<MediaAttachment>, val index: Int,
+            val statusId: String = "", @Transient val source: MediaSource? = null,
+        ) : Config
 
         @Serializable
-        data class ViewVideo(val attachment: MediaAttachment) : Config
+        data class ViewVideo(val attachment: MediaAttachment,
+            val statusId: String = "", @Transient val source: MediaSource? = null,
+        ) : Config
 
         @Serializable
         data class Thread(val statusId: String) : Config
@@ -1104,5 +1109,59 @@ private fun Child.removeRow(id: String) {
         is Child.Thread -> component.removeStatus(id)
         is Child.ViewTimeline -> component.removeStatus(id)
         else -> Unit
+    }
+}
+
+private fun List<Config>.withoutViewers(): List<Config> =
+    filterNot { it is Config.ViewImage || it is Config.ViewVideo }.ifEmpty { listOf(Config.Auth) }
+
+private fun Config.mediaSource(): String? = when (this) {
+    is Config.ViewImage -> statusId
+    is Config.ViewVideo -> statusId
+    else -> null
+}
+
+private fun com.arkivanov.decompose.Child.Created<Config, Child>.closeViewer(id: String) {
+    if (configuration.mediaSource() != id) return
+    // Close synchronously before popping. Held callbacks, including picker completions,
+    // must fail even while the old rendering surface is animating out.
+    when (val viewer = instance) {
+        is Child.ViewImage -> viewer.component.onBack()
+        is Child.ViewVideo -> viewer.component.onBack()
+        else -> Unit
+    }
+}
+
+private fun ComponentContext.observeMedia(config: Config, active: () -> Config, invalidate: (String) -> Unit) {
+    val source = when (config) {
+        is Config.ViewImage -> config.source
+        is Config.ViewVideo -> config.source
+        else -> null
+    } ?: return
+    val id = requireNotNull(config.mediaSource())
+    val cancel = source.observeRemoval { if (active() === config) invalidate(id) }
+    lifecycle.doOnDestroy { cancel() }
+}
+
+private fun ComponentContext.routeOutput(
+    config: Config,
+    current: () -> Boolean,
+    active: () -> Config,
+    dispatch: (ComponentOutput) -> Unit,
+): (ComponentOutput) -> Unit {
+    return output@{ event ->
+        if (lifecycle.state == Lifecycle.State.DESTROYED) return@output
+        val history = event is ComponentOutput.SingleStatus.HistoryRequested
+        val description = event is ComponentOutput.SingleStatus.AlternateTextClicked
+        val media = event is ComponentOutput.SingleStatus.ViewImage || event is ComponentOutput.SingleStatus.ViewVideo
+        val protected = history || description || media
+        if (protected && !current()) return@output
+        if ((protected || event is ComponentOutput.ProfileTab) && active() != config) return@output
+        val statusId = config.mediaSource()
+        if (event is ComponentOutput.SingleStatus.AlternateTextClicked && statusId != null) {
+            dispatch(event.copy(statusId = statusId))
+        } else {
+            dispatch(event)
+        }
     }
 }

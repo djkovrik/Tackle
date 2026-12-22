@@ -8,7 +8,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
-import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -106,7 +105,7 @@ private fun PreviewAlternateTextSparse() = RaceDescriptions(raceDescriptions)
 private fun PreviewAlternateTextFifth() = RaceDescriptions(raceDescriptions.filterKeys { it == FINISH_PHOTO })
 
 @Composable
-private fun RaceDescriptions(descriptions: Map<Int, String>) = SheetPreview {
+private fun RaceDescriptions(descriptions: Map<Int, String>) {
     val model = racePost(descriptions = descriptions).model.value
-    AlternateTextContent(alternateText = requireNotNull(model.resolveAlternateText(model.status.mediaAttachments, true)))
+    DescriptionPreview(requireNotNull(model.resolveAlternateText(model.status.mediaAttachments, true)), MediaAttachmentType.IMAGE)
 }

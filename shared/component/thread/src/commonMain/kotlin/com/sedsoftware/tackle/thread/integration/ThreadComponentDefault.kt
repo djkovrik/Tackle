@@ -115,6 +115,10 @@ class ThreadComponentDefault(
             dispatchers = dispatchers,
             output = { onStatusComponentOutput(it, status.id) },
             settings = settings,
+            mediaSource = { removed ->
+                val observation = items.subscribe { if (status !in it.items) removed() }
+                observation::cancel
+            },
             isCurrentSource = { status in items.value.items },
             status = status,
             extendedInfo = status.id == statusId,

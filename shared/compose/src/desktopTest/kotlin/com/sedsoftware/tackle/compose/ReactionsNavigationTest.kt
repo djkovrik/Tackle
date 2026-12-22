@@ -30,6 +30,10 @@ import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.AccountPage
+import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.params.ParamsPagination
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.ReactionsComponent
@@ -64,6 +68,17 @@ class ReactionsNavigationTest : PostCommandsFixture() {
             override suspend fun getRebloggedBy(id: String, maxId: String?) = page("boosts/$id", maxId)
             override suspend fun accountConnections(id: String, followers: Boolean, maxId: String?) =
                 page(if (followers) "followers/$id" else "following/$id", maxId)
+
+            override suspend fun accountStatuses(
+                id: String,
+                section: ProfileSection,
+                pagination: ParamsPagination,
+                tagged: String?,
+            ): StatusPage {
+                val photo = MediaAttachment("1", MediaAttachmentType.IMAGE, "", "", "", "At the pier", "", null)
+                val post = other.copy(id = "91", account = getAccount(id), sensitive = true, mediaAttachments = listOf(photo))
+                return StatusPage(listOf(post), null)
+            }
 
             override suspend fun getAccount(id: String) = if (id == other.account.id) other.account else people.single { it.id == id }
             override suspend fun getRelationships(ids: List<String>) = ids.map { Relationship(it) }
@@ -115,6 +130,32 @@ class ReactionsNavigationTest : PostCommandsFixture() {
                 onNodeWithContentDescription("Close screen").performClick()
                 list.assertDoesNotExist()
             }
+        }
+    }
+
+    @Test
+    fun profilePostsDismissAltBeforeReturningToReactionAndFeed() {
+        rows = listOf(other)
+        mounted { root ->
+            trigger().performClick()
+            onNodeWithText("Favourited by").performScrollTo().performClick()
+            onNodeWithTag("reactions.list").performScrollToIndex(13)
+            val row = onNodeWithTag("reactions.row.25")
+            val top = row.requestFocus().getUnclippedBoundsInRoot().top
+            row.key(Key.Enter)
+            onNodeWithText("Posts").performScrollTo().performClick()
+            val alt = onNodeWithText("ALT").performScrollTo()
+            val readingPoint = alt.getUnclippedBoundsInRoot().top
+            alt.performClick()
+            onNodeWithText("At the pier").assertIsDisplayed()
+            runOnIdle { root.onBack() }
+            assertEquals(readingPoint, alt.assertIsFocused().getUnclippedBoundsInRoot().top)
+            runOnIdle { root.onBack() }
+            onNodeWithText("Posts").assertExists()
+            onNodeWithContentDescription("Close screen").performClick()
+            assertEquals(top, row.assertIsFocused().getUnclippedBoundsInRoot().top)
+            onNodeWithContentDescription("Close screen").performClick()
+            trigger().assertIsDisplayed()
         }
     }
 

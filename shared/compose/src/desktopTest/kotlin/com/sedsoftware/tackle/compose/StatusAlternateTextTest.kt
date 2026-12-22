@@ -19,6 +19,12 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -44,6 +50,8 @@ import com.sedsoftware.tackle.compose.ui.RootContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.model.QuoteState
+import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.AlternateText
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
@@ -74,6 +82,7 @@ abstract class StatusMediaScenario : NavigationTestSession() {
             "", captions[number] ?: " ", "", null,
         )
     }
+    protected var extraRows = 0
     protected val requests = mutableListOf<String>()
     protected val source = StatusPreviewStubs.status
     protected var post = source.copy(
@@ -88,7 +97,9 @@ abstract class StatusMediaScenario : NavigationTestSession() {
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi = object : AuthorizedApi by default {
         override suspend fun getPreferences() = savedPreferences
         override suspend fun getHomeTimeline(maxId: String?, sinceId: String?, minId: String?, limit: Int?) =
-            StatusPage(listOf(post), null)
+            StatusPage(listOf(post) + List(extraRows) {
+                post.copy(id = (100 + it).toString(), mediaAttachments = emptyList())
+            }, null)
     }
 
     protected fun ComposeUiTest.assertClosed() {
@@ -116,6 +127,7 @@ abstract class StatusMediaScenario : NavigationTestSession() {
     protected fun render(
         locale: Locale,
         keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
+        dark: Boolean = false,
         block: ComposeUiTest.(RootComponent) -> Unit,
     ) {
         val previous = Locale.getDefault()
@@ -132,7 +144,7 @@ abstract class StatusMediaScenario : NavigationTestSession() {
                             LocalInspectionMode provides true,
                             LocalFileKitDialogSettings provides settings,
                             LocalImageRequestObserver provides { url -> if (url.startsWith(mediaUrl)) requests += url },
-                        ) { TackleTheme { RootContent(root) } }
+                        ) { TackleTheme(systemIsDark = dark) { RootContent(root) } }
                     }
                     block(root)
                 } finally {
@@ -141,6 +153,74 @@ abstract class StatusMediaScenario : NavigationTestSession() {
             }
         } finally {
             Locale.setDefault(previous)
+        }
+    }
+}
+
+class AlternateSheetTest : StatusMediaScenario() {
+    @Test
+    fun clippedHomeInvokerKeepsItsPartialOffsetOnEscape() {
+        extraRows = 8
+        post = post.copy(spoilerText = "")
+        render(Locale.ENGLISH) {
+            val alt = onNodeWithText("ALT")
+            val list = onNode(hasScrollToIndexAction())
+            val top = list.getUnclippedBoundsInRoot().top
+            val delta = (alt.getUnclippedBoundsInRoot().top - top).value + 12f
+            list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) }
+            val clipped = alt.assertIsDisplayed().getUnclippedBoundsInRoot().top
+            assertTrue(clipped < top)
+            alt.performTouchInput { click() }
+            onNodeWithTag("AlternateClose").assertIsFocused().performKeyInput { pressKey(Key.Escape) }
+            assertEquals(clipped, alt.assertIsFocused().getUnclippedBoundsInRoot().top)
+        }
+    }
+
+    @Test
+    fun pageKeysReadToTheEndWithoutMovingHeaderOrRequestingHiddenThumbnails() {
+        for (dark in listOf(false, true)) {
+            for (ru in listOf(false, true)) {
+                val long = if (ru) "Велосипедисты на мосту. " else "The riders cross the bridge. "
+                post = post.copy(spoilerText = "", mediaAttachments = photos.mapIndexed { index, item ->
+                    if (index == 0) item.copy(description = long.repeat(80)) else item
+                })
+                render(if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH, dark = dark) {
+                    val alt = onNodeWithText("ALT")
+                    alt.performClick()
+                    val close = onNodeWithTag("AlternateClose").assertIsFocused()
+                    val header = close.getUnclippedBoundsInRoot()
+                    assertTrue(header.right <= 320.dp && header.left >= 0.dp)
+                    val title = if (ru) "Описания фото" else "Photo descriptions"
+                    onNodeWithText(title).assertIsDisplayed()
+                    val last = onNodeWithText(captions.getValue(5), useUnmergedTree = true)
+                    repeat(12) { close.performKeyInput { pressKey(Key.PageDown) } }
+                    last.assertIsDisplayed()
+                    assertEquals(header, close.getUnclippedBoundsInRoot())
+                    repeat(12) { close.performKeyInput { pressKey(Key.PageUp) } }
+                    onNodeWithContentDescription(if (ru) "Фото 1" else "Photo 1", useUnmergedTree = true).assertIsDisplayed()
+                    close.performClick()
+                    alt.assertIsFocused()
+                    runOnIdle { assertTrue(requests.isEmpty()) }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun distinctVideoButtonsInOnePostRestoreOnlyTheInvokingAttachment() {
+        val clip = photos.first().copy(type = MediaAttachmentType.VIDEO, previewUrl = "", description = "Ferry")
+        post = post.copy(spoilerText = "", sensitive = false, mediaAttachments = listOf(clip, clip.copy(id = "second")))
+        render(Locale.ENGLISH) { root ->
+            val controls = onAllNodesWithContentDescription("ALT · Read description")
+            for (index in listOf(1, 0)) {
+                controls[1 - index].requestFocus()
+                controls[index].performScrollTo().performClick()
+                onNodeWithText("Video description").assertIsDisplayed()
+                onNodeWithText("Ferry").assertIsDisplayed()
+                runOnIdle { root.onBack() }
+                controls[index].assertIsFocused()
+                controls[1 - index].assertIsNotFocused()
+            }
         }
     }
 }
@@ -172,7 +252,7 @@ class StatusAlternateTextTest : StatusMediaScenario() {
         val subscription = runOnIdle { root.alternateTextDialog.subscribe { if (it.child != null) opened++ } }
         alt.performClick()
         for ((number, description) in captions) {
-            onNodeWithText("$photo $number", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithContentDescription("$photo $number", useUnmergedTree = true).assertIsDisplayed()
             onNodeWithText(description, useUnmergedTree = true).assertIsDisplayed()
         }
         runOnIdle {
@@ -186,6 +266,8 @@ class StatusAlternateTextTest : StatusMediaScenario() {
         }
         assertPrivate(captions.values)
         mainClock.advanceTimeBy(600)
+        alt.assertIsFocused()
+        assertEquals(top, onNodeWithText("Lee", useUnmergedTree = true).getUnclippedBoundsInRoot().top)
         val hide = onNodeWithText(warning).clickAction()
         mainClock.autoAdvance = false
         runOnUiThread {
@@ -218,8 +300,8 @@ class StatusAlternateTextTest : StatusMediaScenario() {
             onNodeWithContentDescription("Show media").performClick()
             runOnIdle { assertTrue(photos.first().previewUrl in requests) }
             onNodeWithText("ALT").performClick()
-            onNodeWithText("Photo 5", useUnmergedTree = true).assertIsDisplayed()
-            onNodeWithText("Photo 1", useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithContentDescription("Photo 5", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithContentDescription("Photo 1", useUnmergedTree = true).assertDoesNotExist()
             runOnIdle { checkNotNull(root.alternateTextDialog.value.child).instance.onDismiss() }
             onNodeWithContentDescription("Hide media").performClick()
             runOnIdle { assertTrue(root.row().model.value.hideMedia(savedPreferences)) }
@@ -232,7 +314,8 @@ class StatusAlternateTextTest : StatusMediaScenario() {
         render(Locale.ENGLISH) { root ->
             onNodeWithText("ALT").performClick()
             onNodeWithText(captions.getValue(5), useUnmergedTree = true).assertIsDisplayed()
-            onNodeWithText("Photo ", substring = true, useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithText("Photo description").assertIsDisplayed()
+            onNodeWithContentDescription("Photo ", substring = true, useUnmergedTree = true).assertDoesNotExist()
             runOnIdle {
                 val child = checkNotNull(root.alternateTextDialog.value.child).instance
                 assertEquals(AlternateText(captions.getValue(5)), child.model.value.alternateText)
@@ -544,6 +627,77 @@ class StatusVideoGateTest : StatusMediaScenario() {
                 mainClock.advanceTimeBy(600)
                 onNodeWithContentDescription(label).performClick()
                 runOnIdle { assertTrue(root.childStack.value.active.instance is RootComponent.Child.ViewVideo) }
+            }
+        }
+    }
+}
+
+class AlternateViewerInvalidationTest : StatusMediaScenario() {
+    @Test
+    fun restorationDropsViewerAndDescriptionButKeepsFeed() {
+        val keeper = StateKeeperDispatcher()
+        post = post.copy(sensitive = false, spoilerText = "")
+        render(Locale.ENGLISH, keeper) { root ->
+            runOnIdle { root.row().onAttachmentClick(photos.first()) }
+            runOnIdle {
+                val viewer = root.childStack.value.active.instance as RootComponent.Child.ViewImage
+                viewer.component.onPhotoDescription(photos.first().id)
+                checkNotNull(root.alternateTextDialog.value.child)
+                val lifecycle = LifecycleRegistry()
+                try {
+                    val restored = createHomeRoot(lifecycle, StateKeeperDispatcher(keeper.save()))
+                    lifecycle.resume()
+                    assertNull(restored.alternateTextDialog.value.child)
+                    assertTrue(restored.childStack.value.active.instance is RootComponent.Child.Main)
+                } finally {
+                    lifecycle.destroy()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun photoIsInvalidatedByRevisionAndDeletion() = checkRevision(MediaAttachmentType.IMAGE)
+
+    @Test
+    fun videoIsInvalidatedByRevisionAndDeletion() = checkRevision(MediaAttachmentType.VIDEO)
+
+    private fun checkRevision(type: MediaAttachmentType) {
+        val item = photos.first().copy(type = type, description = "Retired caption")
+        post = post.copy(sensitive = false, spoilerText = "", mediaAttachments = listOf(item))
+        post = post.copy(quote = StatusQuote(QuoteState.ACCEPTED, quotedStatusId = "original"))
+        val revoked = post.copy(quote = StatusQuote(QuoteState.REVOKED, quotedStatusId = "original"))
+        for (change in listOf(null, post.copy(mediaAttachments = emptyList()), revoked)) {
+            render(Locale.ENGLISH) { root ->
+                val home = runOnIdle { root.main() }
+                runOnIdle { root.row().onAttachmentClick(item) }
+                val viewer = runOnIdle {
+                    when (val child = root.childStack.value.active.instance) {
+                        is RootComponent.Child.ViewImage -> child.component
+                        is RootComponent.Child.ViewVideo -> child.component
+                        else -> error("Viewer did not open")
+                    }
+                }
+                val describe = {
+                    if (type == MediaAttachmentType.IMAGE) viewer.onPhotoDescription(item.id) else viewer.onVideoDescription(item)
+                }
+                runOnIdle { describe() }
+                onNodeWithText(item.description).assertExists()
+                val sheet = runOnIdle { requireNotNull(root.alternateTextDialog.value.child).instance }
+                runOnIdle { home.removeStatus("43") }
+                onNodeWithText(item.description).assertExists()
+                runOnIdle {
+                    if (change == null) home.removeStatus(post.id) else home.updateStatus(change)
+                }
+                runOnIdle {
+                    describe()
+                    assertTrue(root.childStack.value.active.instance is RootComponent.Child.Main)
+                    assertTrue(root.alternateTextDialog.value.child == null)
+                }
+                runOnIdle { assertTrue(sheet.model.value.alternateText.descriptions.isEmpty()) }
+                // A quote-only change leaves the outer post's own accessible description intact.
+                if (change === revoked) onNodeWithText(item.description).assertDoesNotExist()
+                else assertPrivate(listOf(item.description))
             }
         }
     }

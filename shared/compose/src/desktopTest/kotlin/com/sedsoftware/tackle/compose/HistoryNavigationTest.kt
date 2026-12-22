@@ -70,10 +70,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HistoryNavigationTest : NavigationTestSession() {
-    private val post = StatusPreviewStubs.status.let {
+    private var post = StatusPreviewStubs.status.let {
         it.copy(id = "42", account = it.account.copy(avatar = "", displayName = "A"), content = "Post", contentAsPlainText = "Post")
     }
-    private val boost = post.copy(id = "43", reblog = post)
+    private val boost get() = post.copy(id = "43", reblog = post, mediaAttachments = emptyList())
     private val requests = mutableListOf<String>()
     private val reads = mutableListOf<String>()
     private val current = warned("alpha", sensitive = false)
@@ -83,6 +83,7 @@ class HistoryNavigationTest : NavigationTestSession() {
     private var load: suspend () -> List<StatusEdit> = { history.reversed() }
 
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi = object : AuthorizedApi by default {
+        override suspend fun getPreferences() = savedPreferences
         override suspend fun getMarker(timeline: MarkerTimeline): Marker? = null
         override suspend fun saveMarker(timeline: MarkerTimeline, lastReadId: String) = Marker(lastReadId, 1)
         override suspend fun getHomeTimeline(maxId: String?, sinceId: String?, minId: String?, limit: Int?) =
@@ -91,6 +92,38 @@ class HistoryNavigationTest : NavigationTestSession() {
         override suspend fun getStatusHistory(id: String): List<StatusEdit> {
             reads.add(id)
             return load()
+        }
+    }
+
+    @Test
+    fun alternateTextAndHistoryReturnToTheirOwnControlsOnTheBoost() {
+        post = post.copy(sensitive = true, mediaAttachments = current.mediaAttachments)
+        mounted { root ->
+            val buttons = onAllNodesWithText("ALT").assertCountEquals(2)
+            val top = buttons[1].getUnclippedBoundsInRoot().top
+            repeat(4) { pass ->
+                buttons[0].requestFocus()
+                buttons[1].assertIsDisplayed().performTouchInput { click() }
+                runOnIdle { assertTrue(root.alternateTextDialog.value.child != null, "ALT did not open on pass $pass") }
+                val close = onNodeWithTag("AlternateClose").assertIsDisplayed().assertIsFocused()
+                onNodeWithText("ALT alpha").assertIsDisplayed()
+                when (pass) {
+                    0 -> close.performKeyInput { pressKey(Key.Escape) }
+                    1 -> close.performClick()
+                    2 -> runOnIdle { root.onBack() }
+                    else -> onNode(isRoot() and hasAnyDescendant(hasTestTag("AlternateDescriptions")), useUnmergedTree = true)
+                        .performTouchInput { click(Offset(10f, 10f)) }
+                }
+                onNodeWithTag("AlternateSheet").assertDoesNotExist()
+                buttons[0].assertIsNotFocused()
+                assertEquals(top, buttons[1].assertIsFocused().getUnclippedBoundsInRoot().top)
+                assertTrue(requests.isEmpty())
+            }
+            onAllNodesWithText("Edits")[1].performClick()
+            onNodeWithTag("HistoryClose").assertIsFocused().performClick()
+            onAllNodesWithText("Edits")[1].assertIsFocused()
+            assertEquals(top, buttons[1].assertIsNotFocused().getUnclippedBoundsInRoot().top)
+            assertHidden(current, previous)
         }
     }
 

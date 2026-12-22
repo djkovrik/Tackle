@@ -38,6 +38,7 @@ internal class AlternateTextSlot(context: ComponentContext, scope: CoroutineScop
             AlternateTextComponentDefault(
                 componentContext = childComponentContext,
                 alternateText = config.request.alternateText,
+                mediaType = config.request.mediaType,
                 onDismissed = { dismissDescriptions(config) },
             )
         }
@@ -47,14 +48,16 @@ internal class AlternateTextSlot(context: ComponentContext, scope: CoroutineScop
 
     fun invalidate(id: String) {
         val sheet = dialog.value.child?.configuration as? AlternateTextConfig ?: return
-        // Single viewer requests have no owning row to revalidate.
+        // Legacy requests without a source cannot be revalidated.
         if (sheet.request.statusId == null || sheet.request.statusId == id) dismissDescriptions(sheet)
     }
 
     fun show(request: ComponentOutput.SingleStatus.AlternateTextClicked) {
-        if (request.active?.value != false && request.alternateText.descriptions.any { it.text.isNotBlank() }) {
-            navigation.activate(AlternateTextConfig(request))
-        }
+        if (request.active?.value == false) return
+        val descriptions = request.alternateText.descriptions.filter { it.text.isNotBlank() }
+        if (descriptions.isEmpty()) return
+        val payload = request.alternateText.copy(descriptions = descriptions)
+        navigation.activate(AlternateTextConfig(request.copy(alternateText = payload)))
     }
 
     fun dismiss() = navigation.dismiss()

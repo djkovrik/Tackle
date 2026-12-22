@@ -94,7 +94,7 @@ internal fun StatusAttachmentVideo(
         if (item.description.isNotBlank()) {
             MediaAction(
                 stringResource(Res.string.status_image_alt), stringResource(Res.string.status_video_alt),
-                Alignment.BottomStart, onVideoAltClick,
+                Alignment.BottomStart, onVideoAltClick, description = true,
             )
         }
         if (hasSensitiveContent) {

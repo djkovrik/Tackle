@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.CompositionLocalProvider
+import com.sedsoftware.tackle.compose.ui.alternatetext.LocalMediaList
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -175,10 +177,12 @@ internal fun StatusListContent(
         ) {
             itemsIndexed(items = childItems.items, key = { _, status: Status -> status.id }) { index: Int, status: Status ->
                 val row: @Composable () -> Unit = {
-                    StatusContent(
-                        component = component.items[status],
-                        modifier = focus.modifier(status.id),
-                    )
+                    CompositionLocalProvider(LocalMediaList provides lazyListState) {
+                        StatusContent(
+                            component = component.items[status],
+                            modifier = focus.modifier(status.id),
+                        )
+                    }
 
                     if (index < childItems.items.lastIndex) {
                         HorizontalDivider(

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import com.sedsoftware.tackle.compose.ui.alternatetext.alternateTextAction
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
@@ -62,7 +63,7 @@ internal fun StatusPhotos(
         if (onRead != null) {
             MediaAction(
                 stringResource(Res.string.status_image_alt), stringResource(Res.string.status_read_alt),
-                Alignment.BottomStart, onRead,
+                Alignment.BottomStart, onRead, description = true,
             )
         }
         if (onHide != null) {
@@ -75,10 +76,11 @@ internal fun StatusPhotos(
 }
 
 @Composable
-internal fun BoxScope.MediaAction(text: String, label: String, alignment: Alignment, onClick: () -> Unit) {
+internal fun BoxScope.MediaAction(text: String, label: String, alignment: Alignment, onClick: () -> Unit, description: Boolean = false) {
+    val action = if (description) Modifier.alternateTextAction(onClick) else Modifier.clickable(role = Role.Button, onClick = onClick)
     Box(
         modifier = Modifier.align(alignment)
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(action)
             .semantics { contentDescription = label }
             .tackleActionSize().padding(horizontal = TackleSpacing.step),
         contentAlignment = Alignment.Center,

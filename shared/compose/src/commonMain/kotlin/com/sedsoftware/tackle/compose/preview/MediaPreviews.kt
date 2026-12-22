@@ -15,7 +15,7 @@ import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePai
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
-import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextContent
+import com.sedsoftware.tackle.domain.model.AlternateText
 import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
 import com.sedsoftware.tackle.compose.ui.media.VideoState
 import com.sedsoftware.tackle.compose.ui.media.VideoViewerContent
@@ -127,9 +127,7 @@ private fun PreviewVideoViewer() = MediaPreview {
 
 @Preview
 @Composable
-private fun PreviewAlternateTextSheet() = SheetPreview {
-    AlternateTextContent(text = DESCRIPTION)
-}
+private fun PreviewAlternateTextSheet() = DescriptionPreview(AlternateText(DESCRIPTION), MediaAttachmentType.IMAGE)
 
 @Composable
 private fun StatusMediaPreview(vararg files: MediaAttachment) = MediaPreview {

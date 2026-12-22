@@ -107,6 +107,10 @@ class AlertsComponentDefault(
                 extendedInfo = false,
                 ownId = settings.ownUserId,
                 settings = settings,
+                mediaSource = { removed ->
+                    val observation = items.subscribe { if (alert !in it.items) removed() }
+                    observation::cancel
+                },
                 isCurrentSource = { alert in store.state.items },
                 filterContext = FilterContext.NOTIFICATIONS,
             )

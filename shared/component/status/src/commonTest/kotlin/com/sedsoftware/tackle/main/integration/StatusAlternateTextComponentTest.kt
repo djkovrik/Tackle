@@ -97,6 +97,22 @@ class StatusAlternateTextComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun mixedSourcesCarryOnlyTheSelectedKindAndCancelThePreviousDescription() {
+        val photo = MediaAttachment("1", MediaAttachmentType.IMAGE, "", "", "", "photo", "", null)
+        val video = photo.copy(id = "2", type = MediaAttachmentType.VIDEO, description = "clip")
+        val source = listOf(video, photo, video.copy(id = "3", description = "  "))
+        val row = createRow(testStatus.copy(mediaAttachments = source, sensitive = false, spoilerText = ""))
+        row.onAlternateTextRequest(source)
+        row.onAlternateTextRequest(source, 0)
+        row.onAlternateTextRequest(source, 2)
+        row.onAlternateTextRequest(source, 5)
+        val requests = componentOutput.map { it as ComponentOutput.SingleStatus.AlternateTextClicked }
+        assertThat(requests.map { it.mediaType }).isEqualTo(listOf(MediaAttachmentType.IMAGE, MediaAttachmentType.VIDEO))
+        assertThat(requests.map { it.alternateText }).isEqualTo(listOf(AlternateText("photo"), AlternateText("clip")))
+        assertThat(requests.map { it.active?.value }).isEqualTo(listOf(false, true))
+    }
+
+    @Test
     fun stoppedRowCannotOpenAnAttachmentOrItsDescription() {
         val photo = MediaAttachment("1", MediaAttachmentType.IMAGE, "", "", "", "result", "", null)
         val row = createRow(testStatus.copy(mediaAttachments = listOf(photo), sensitive = false, spoilerText = ""))

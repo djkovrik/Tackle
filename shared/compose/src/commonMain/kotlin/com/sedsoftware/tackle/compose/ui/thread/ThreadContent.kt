@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.CompositionLocalProvider
+import com.sedsoftware.tackle.compose.ui.alternatetext.LocalMediaList
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,7 +110,9 @@ private fun ThreadPosts(component: ThreadComponent, model: ThreadComponent.Model
             if (rows.getOrNull(index - 1)?.id == model.statusId) RepliesHeading()
             val selected = post.id == model.statusId
             val modifier = focus.modifier(post.id, focusable = selected)
-            StatusContent(component.items[post], if (selected) modifier.selectedHeading() else modifier)
+            CompositionLocalProvider(LocalMediaList provides state) {
+                StatusContent(component.items[post], if (selected) modifier.selectedHeading() else modifier)
+            }
             if (index < rows.lastIndex) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
             }

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.ui.alternatetext.alternateTextAction
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
@@ -98,7 +99,7 @@ internal fun MediaWarning(sensitive: Boolean, photoCount: Int, onShow: () -> Uni
             if (onRead != null) {
                 val read = stringResource(Res.string.status_read_alt)
                 Box(
-                    Modifier.clickable(role = Role.Button, onClick = onRead)
+                    Modifier.alternateTextAction(onRead)
                         .semantics { contentDescription = read }.tackleActionSize(),
                     contentAlignment = Alignment.Center,
                 ) {

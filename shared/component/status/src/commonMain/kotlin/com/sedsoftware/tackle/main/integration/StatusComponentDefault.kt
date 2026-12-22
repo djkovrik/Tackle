@@ -13,6 +13,7 @@ import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labels
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.MediaSource
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.Status
@@ -49,6 +50,7 @@ class StatusComponentDefault(
     private val filterContext: FilterContext = FilterContext.HOME,
     settings: StatusComponentGateways.Settings? = null,
     private val isCurrentSource: () -> Boolean = { true },
+    private val mediaSource: MediaSource? = null,
 ) : StatusComponent, ComponentContext by componentContext {
 
     private var preferences: UserPreferences? = UserPreferences()
@@ -234,20 +236,26 @@ class StatusComponentDefault(
     }
 
     override fun onAlternateTextRequest(source: List<MediaAttachment>, videoIndex: Int?) {
-        if (inactive) return
+        if (inactive || !currentAccount() || !isCurrentSource()) return
         val current = model.value
         val reading = preferences ?: return
         val alternateText = current.resolveAlternateText(source, reading.expandSpoilers, videoIndex) ?: return
         descriptions?.value = false
         val active = MutableStateFlow(true)
         descriptions = active
-        output(ComponentOutput.SingleStatus.AlternateTextClicked(alternateText, current.status.id, active))
+        val mediaType = when {
+            videoIndex != null -> source[videoIndex].type
+            source.any { it.type == MediaAttachmentType.IMAGE } -> MediaAttachmentType.IMAGE
+            else -> source.firstOrNull { it.type != MediaAttachmentType.UNKNOWN }?.type
+        }
+        output(ComponentOutput.SingleStatus.AlternateTextClicked(alternateText, current.status.id, active, mediaType))
     }
 
     override fun canAccessAttachment(attachment: MediaAttachment): Boolean {
         val reading = preferences ?: return false
         val current = model.value
-        return !inactive && current.mediaVisible && current.expandPost(reading) && !current.hideMedia(reading) &&
+        return !inactive && currentAccount() && isCurrentSource() &&
+            current.mediaVisible && current.expandPost(reading) && !current.hideMedia(reading) &&
             current.status.mediaAttachments.singleOrNull { it == attachment } != null
     }
 
@@ -263,6 +271,8 @@ class StatusComponentDefault(
                 if (index < 0) return
                 output(
                     ComponentOutput.SingleStatus.ViewImage(
+                        statusId = model.value.status.id,
+                        source = mediaSource,
                         attachments = images,
                         selectedIndex = index,
                     )
@@ -272,6 +282,8 @@ class StatusComponentDefault(
             MediaAttachmentType.GIF -> {
                 output(
                     ComponentOutput.SingleStatus.ViewImage(
+                        statusId = model.value.status.id,
+                        source = mediaSource,
                         attachments = listOf(attachment),
                         selectedIndex = 0,
                     )
@@ -282,6 +294,8 @@ class StatusComponentDefault(
             MediaAttachmentType.VIDEO -> {
                 output(
                     ComponentOutput.SingleStatus.ViewVideo(
+                        statusId = model.value.status.id,
+                        source = mediaSource,
                         attachment = attachment,
                     )
                 )

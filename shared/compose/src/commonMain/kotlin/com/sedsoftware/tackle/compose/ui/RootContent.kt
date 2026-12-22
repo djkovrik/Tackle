@@ -16,14 +16,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +42,12 @@ import com.sedsoftware.tackle.compose.core.exceptionToString
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
-import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextContent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import com.sedsoftware.tackle.compose.ui.alternatetext.MediaViewport
+import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextFocus
+import com.sedsoftware.tackle.compose.ui.alternatetext.AlternateTextSheet
+import com.sedsoftware.tackle.compose.ui.alternatetext.LocalAlternateTextFocus
 import com.sedsoftware.tackle.compose.ui.auth.AuthContent
 import com.sedsoftware.tackle.compose.ui.editor.EditContent
 import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
@@ -89,7 +90,7 @@ internal fun BoxScope.rootSnackbarModifier(paddingValues: PaddingValues): Modifi
         .widthIn(max = 600.dp)
 
 @Composable
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalDecomposeApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalDecomposeApi::class, ExperimentalFoundationApi::class)
 fun RootContent(
     component: RootComponent,
     modifier: Modifier = Modifier,
@@ -103,10 +104,12 @@ fun RootContent(
     val reading = defaults?.takeIf { it.useServerPreferences }?.preferences ?: UserPreferences()
     val snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
     val alternateTextDialog: ChildSlot<*, AlternateTextComponent> by component.alternateTextDialog.subscribeAsState()
-    val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val standard = LocalBringIntoViewSpec.current
+    val viewport = remember(standard) { MediaViewport(standard) }
+    val alternateFocus = remember(component, active) { AlternateTextFocus(component.alternateTextDialog, viewport) }
 
     val source = stack.items.lastOrNull { it.instance !is Child.ViewImage && it.instance !is Child.ViewVideo }?.instance
-    val viewerFocus = remember(component, source) { ViewerFocus() }
+    val viewerFocus = remember(component, source) { ViewerFocus(viewport) }
     val historyFocus = remember(component) { HistoryFocus() }
 
     Scaffold(modifier = modifier) { paddingValues: PaddingValues ->
@@ -126,7 +129,9 @@ fun RootContent(
                     LocalSharedTransitionScope provides this,
                     LocalReadingPreferences provides reading,
                     LocalHistoryFocus provides historyFocus,
+                    LocalAlternateTextFocus provides alternateFocus,
                     LocalViewerFocus provides viewerFocus,
+                    LocalBringIntoViewSpec provides viewport,
                 ) {
                     ChildStack(
                         stack = component.childStack,
@@ -166,21 +171,7 @@ fun RootContent(
     val historyDialog by component.historyDialog.subscribeAsState()
     HistorySheet(historyDialog.child?.instance, historyFocus)
 
-    alternateTextDialog.child?.instance?.also { component: AlternateTextComponent ->
-        val alternateTextModel: AlternateTextComponent.Model by component.model.subscribeAsState()
-
-        ModalBottomSheet(
-            containerColor = MaterialTheme.colorScheme.background,
-            onDismissRequest = component::onDismiss,
-            sheetState = bottomSheetState,
-        ) {
-            AlternateTextContent(alternateText = alternateTextModel.alternateText)
-        }
-
-        LaunchedEffect(Unit) {
-            bottomSheetState.show()
-        }
-    }
+    AlternateTextSheet(alternateTextDialog.child?.instance, alternateFocus)
     WindowCloseContent(component.windowClose)
 }
 

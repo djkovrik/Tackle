@@ -77,7 +77,7 @@ class MediaDownloadSessionTest : ComponentTest<RootComponent>() {
                 "1", MediaAttachmentType.IMAGE, "http://127.0.0.1:${server.address.port}/image.jpg", "", "", "", "", null,
             )
             val home = component.childStack.active.instance
-            mainOutput(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0))
+            mainOutput(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0, "42"))
             val viewer = component.childStack.active.instance as RootComponent.Child.ViewImage
             val message = async(start = CoroutineStart.UNDISPATCHED) { component.errorMessages.first() }
             requireNotNull(viewer.component.beginPhotoSave(image.id))(PlatformFile(destination.absolutePath))
@@ -102,7 +102,7 @@ class MediaDownloadSessionTest : ComponentTest<RootComponent>() {
         val images = listOf("1", "2", "3").map {
             MediaAttachment(it, MediaAttachmentType.IMAGE, "file-$it", "", "", "description-$it", "", null)
         }
-        mainOutput(ComponentOutput.SingleStatus.ViewImage(images, 0))
+        mainOutput(ComponentOutput.SingleStatus.ViewImage(images, 0, "42"))
         val viewer = (component.childStack.active.instance as RootComponent.Child.ViewImage).component
         viewer.onPhotoDescription("1")
         val sheet = requireNotNull(component.alternateTextDialog.value.child).instance
@@ -125,10 +125,22 @@ class MediaDownloadSessionTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun mainCallbacksAlreadyHeldBeforeTokenChangeCannotCaptureNewSession() {
+        val image = MediaAttachment("i", MediaAttachmentType.IMAGE, "image", "", "", "Private", "", null)
+        val held = mainOutput
+        settings.token = "new-token"
+        held(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0, "42"))
+        held(ComponentOutput.SingleStatus.ViewVideo(image.copy(type = MediaAttachmentType.VIDEO), "42"))
+        held(ComponentOutput.SingleStatus.AlternateTextClicked("Private"))
+        assertThat(component.childStack.active.instance is RootComponent.Child.Main).isEqualTo(true)
+        assertThat(component.alternateTextDialog.value.child == null).isEqualTo(true)
+    }
+
+    @Test
     fun videoPickerAndDescriptionCannotCrossLogoutOrReopen() {
         val clip = MediaAttachment("v", MediaAttachmentType.VIDEO, "https://example.invalid/v", "", "", "Ferry", "", null)
         fun open(): ViewMediaComponent {
-            mainOutput(ComponentOutput.SingleStatus.ViewVideo(clip))
+            mainOutput(ComponentOutput.SingleStatus.ViewVideo(clip, "42"))
             return (component.childStack.active.instance as RootComponent.Child.ViewVideo).component
         }
         val first = open()

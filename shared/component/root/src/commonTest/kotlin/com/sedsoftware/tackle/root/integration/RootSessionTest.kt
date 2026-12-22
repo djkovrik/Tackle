@@ -22,6 +22,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import kotlinx.coroutines.CompletableDeferred
 import com.arkivanov.decompose.childContext
@@ -135,6 +136,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         component.checkPreferences(settings, mainOutput, tools, authorized)
 
     private val settings = SessionSettings()
+    private val systemBack = BackDispatcher()
 
     private val sessions = mutableListOf<String>()
     private val authorized = mock<AuthorizedApi>()
@@ -160,21 +162,9 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         tearDown()
     }
 
-    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
     @Test
-    fun publicationReturnsToLoadedThreadWithNewReply() {
-        val parent = ReplyFixtures.status.copy(id = "42")
-        val answer = parent.copy(id = "43", inReplyToId = parent.id)
-        everySuspend { authorized.getStatus(parent.id) } returns parent
-        everySuspend { authorized.getStatusContext(parent.id) } returns StatusContext(emptyList(), emptyList())
-        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(parent.id))
-        val thread = component.childStack.active.instance as RootComponent.Child.Thread
-        val target = ReplyTarget(parent.id, parent.account.acct, listOf(parent.account.acct), parent.visibility)
-        threadOutput(ComponentOutput.SingleStatus.ReplyCalled(target))
-        editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
-        assertThat(component.childStack.active.instance).isEqualTo(thread)
-        assertThat(thread.component.items.value.items).isEqualTo(listOf(parent, answer))
-    }
+    fun publicationReturnsToLoadedThreadWithNewReply() =
+        component.checkPublishedReply(authorized, mainOutput, { threadOutput(it) }, { editorOutput(it) })
 
     @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
     @Test
@@ -717,6 +707,14 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun systemBackDismissesDescriptionsBeforeThreadAndRejectsStaleRequests() =
+        component.checkAlternateBack(authorized, settings, systemBack, mainOutput, { threadOutput(it) })
+
+    @Test
+    fun sheetDropsWhitespaceWithoutRenumberingOrRetargetingLateDismissals() =
+        component.checkBlankAlternate(mainOutput)
+
+    @Test
     fun alternateTextSlotRetainsSparseNumbersAndSingleViewerInput() =
         component.checkAlternateText(lifecycle, testDispatchers, mainOutput, settings.ownId)
 
@@ -730,7 +728,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     }
 
     override fun createComponent(): RootComponent = RootComponentDefault(
-        componentContext = DefaultComponentContext(lifecycle),
+        componentContext = DefaultComponentContext(lifecycle, backHandler = systemBack),
         dispatchers = testDispatchers,
         session = testSession(settings, oauth, sessions),
         actions = StatusDependencies(DefaultStoreFactory(), authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
@@ -1436,4 +1434,67 @@ private class HistoryCases(
         mainOutput(ComponentOutput.SingleStatus.Updated(post))
         assertThat(component.historyDialog.value.child).isNull()
     }
+}
+
+private fun RootComponent.checkAlternateBack(
+    authorized: AuthorizedApi, settings: SessionSettings, systemBack: BackDispatcher,
+    mainOutput: (ComponentOutput) -> Unit, threadOutput: (ComponentOutput) -> Unit,
+) {
+    everySuspend { authorized.getStatus("42") } throws TackleException.RemoteServerException(null, 404, null)
+    mainOutput(ComponentOutput.SingleStatus.ThreadRequested("42"))
+    val thread = childStack.active.instance
+    val request = ComponentOutput.SingleStatus.AlternateTextClicked("Description")
+    mainOutput(request)
+    assertThat(alternateTextDialog.value.child).isNull()
+    threadOutput(request)
+    val sheet = requireNotNull(alternateTextDialog.value.child).instance
+    assertThat(systemBack.back()).isEqualTo(true)
+    assertThat(sheet.model.value.alternateText.descriptions.isEmpty()).isEqualTo(true)
+    assertThat(childStack.active.instance).isEqualTo(thread)
+    settings.token = "changed-session"
+    threadOutput(request)
+    assertThat(alternateTextDialog.value.child).isNull()
+    assertThat(systemBack.back()).isEqualTo(true)
+    assertThat(childStack.active.instance).hasClass(RootComponent.Child.Main::class)
+}
+
+private fun RootComponent.checkBlankAlternate(
+    mainOutput: (ComponentOutput) -> Unit,
+) {
+    val payload = AlternateText(
+        AlternateText.Source.MOSAIC,
+        listOf(AlternateText.Description(1, " \n"), AlternateText.Description(5, "Finish")),
+    )
+    val request = ComponentOutput.SingleStatus.AlternateTextClicked(payload, mediaType = MediaAttachmentType.IMAGE)
+    mainOutput(request)
+    val first = requireNotNull(alternateTextDialog.value.child).instance
+    assertThat(first.model.value.alternateText).isEqualTo(payload.copy(descriptions = payload.descriptions.takeLast(1)))
+    assertThat(first.model.value.mediaType).isEqualTo(MediaAttachmentType.IMAGE)
+    mainOutput(request.copy(alternateText = AlternateText("Clip"), mediaType = MediaAttachmentType.VIDEO))
+    first.onDismiss()
+    val second = requireNotNull(alternateTextDialog.value.child).instance
+    assertThat(second.model.value.mediaType).isEqualTo(MediaAttachmentType.VIDEO)
+    assertThat(second.model.value.alternateText).isEqualTo(AlternateText("Clip"))
+    onBack()
+    assertThat(alternateTextDialog.value.child).isNull()
+}
+
+@OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+private fun RootComponent.checkPublishedReply(
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+    threadOutput: (ComponentOutput) -> Unit,
+    editorOutput: (ComponentOutput) -> Unit,
+) {
+    val parent = ReplyFixtures.status.copy(id = "42")
+    val answer = parent.copy(id = "43", inReplyToId = parent.id)
+    everySuspend { authorized.getStatus(parent.id) } returns parent
+    everySuspend { authorized.getStatusContext(parent.id) } returns StatusContext(emptyList(), emptyList())
+    mainOutput(ComponentOutput.SingleStatus.ThreadRequested(parent.id))
+    val thread = childStack.active.instance as RootComponent.Child.Thread
+    val target = ReplyTarget(parent.id, parent.account.acct, listOf(parent.account.acct), parent.visibility)
+    threadOutput(ComponentOutput.SingleStatus.ReplyCalled(target))
+    editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
+    assertThat(childStack.active.instance).isEqualTo(thread)
+    assertThat(thread.component.items.value.items).isEqualTo(listOf(parent, answer))
 }

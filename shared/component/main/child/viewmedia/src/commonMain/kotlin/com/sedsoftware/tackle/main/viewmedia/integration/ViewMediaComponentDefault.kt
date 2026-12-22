@@ -100,7 +100,7 @@ class ViewMediaComponentDefault(
         descriptionActive?.value = false
         val active = MutableStateFlow(true)
         descriptionActive = active
-        viewMediaOutput(ComponentOutput.SingleStatus.AlternateTextClicked(AlternateText(text), active = active))
+        viewMediaOutput(ComponentOutput.SingleStatus.AlternateTextClicked(AlternateText(text), active = active, mediaType = item.type))
     }
 
     override fun onPickerFailure(error: Exception) {

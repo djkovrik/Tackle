@@ -110,6 +110,35 @@ abstract class StatusComponentFixture : ComponentTest<StatusComponent>() {
         )
 }
 
+class StatusMediaSourceTest : StatusComponentFixture() {
+    @Test
+    fun retainedDescriptionAndAttachmentRequireLiveRowAndCurrentAccount() {
+        val settings = object : StatusComponentGateways.InstanceSettings {
+            override var domain = "one.example"
+            override var ownUserId = testStatus.account.id
+        }
+        val image = MediaAttachment("1", MediaAttachmentType.IMAGE, "https://example.org/image", "", "", "Private", "", null)
+        val post = testStatus.copy(mediaAttachments = listOf(image), sensitive = false, spoilerText = "")
+        var current = false
+        val row = createRow(post, settings = settings, current = { current })
+        fun open() {
+            row.onAlternateTextRequest(listOf(image))
+            row.onAttachmentClick(image)
+        }
+        open()
+        current = true
+        settings.ownUserId = "other"
+        open()
+        settings.ownUserId = testStatus.account.id
+        settings.domain = "two.example"
+        open()
+        assertThat(componentOutput.isEmpty()).isTrue()
+        settings.domain = "one.example"
+        open()
+        assertThat(componentOutput.size).isEqualTo(2)
+    }
+}
+
 class StatusDeletionTest : StatusComponentFixture() {
     @Test
     fun deletionBindsToOriginalAndConsumesEachDecisionOnce() = runTest {
@@ -203,7 +232,7 @@ class StatusComponentTest : StatusComponentFixture() {
         row.onFilterToggle(FilterAction.BLUR)
         assertThat(row.model.value.mediaVisible).isTrue()
         row.onAttachmentClick(image)
-        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0))
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0, testStatus.id))
         row.onFilterToggle(FilterAction.WARN)
         assertThat(row.model.value.mediaVisible).isFalse()
         assertThat(createRow(boost, FilterContext.ACCOUNT).model.value.mediaVisible).isTrue()
@@ -659,7 +688,7 @@ class StatusComponentTest : StatusComponentFixture() {
         row.onAttachmentClick(file.copy(remoteUrl = "file:///secret"))
         verify(exactly(0)) { tools.openUrl(any()) }
         row.onAttachmentClick(image)
-        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0))
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0, testStatus.id))
     }
 
     @Test

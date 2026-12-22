@@ -12,7 +12,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -53,6 +55,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class VideoViewerNavigationTest : NavigationTestSession() {
+    private val longCaption = "Second ferry ".repeat(550).trimEnd()
     private val clip = MediaAttachment("v", MediaAttachmentType.VIDEO, "https://example.invalid/item?q=1", "", "", "Ferry", "", null)
     private val loop = clip.copy(id = "g", type = MediaAttachmentType.GIFV, description = "", url = "https://example.invalid/loop.mp4")
     private val post = StatusPreviewStubs.status.copy(
@@ -76,7 +79,7 @@ class VideoViewerNavigationTest : NavigationTestSession() {
                 listOf(
                     post,
                     post.copy(id = "41", mediaAttachments = listOf(loop)),
-                    post.copy(id = "40", mediaAttachments = listOf(clip.copy(description = "Second ferry"))),
+                    post.copy(id = "40", mediaAttachments = listOf(clip.copy(description = longCaption))),
                     post.copy(id = "39", mediaAttachments = listOf(loop.copy(type = MediaAttachmentType.GIF, description = "Spinner"))),
                 ), null,
             )
@@ -207,6 +210,11 @@ class VideoViewerNavigationTest : NavigationTestSession() {
         play.assertExists()
         alt.requestFocus().performClick()
         onNodeWithText("Ferry").assertExists()
+        onNodeWithText("Video description").assertExists()
+        onNodeWithContentDescription("Photo 1").assertDoesNotExist()
+        onNodeWithTag("AlternateClose").assertIsFocused().performKeyInput { pressKey(Key.Escape) }
+        alt.assertIsFocused().performClick()
+        onNodeWithText("Ferry").assertExists()
         runOnIdle { root.onBack() }
         alt.assertIsFocused()
         play.assertExists()
@@ -241,18 +249,39 @@ class VideoViewerNavigationTest : NavigationTestSession() {
             root.onBack()
         }
         gif.assertIsFocused()
-        val duplicate = onNodeWithContentDescription("Play video · Second ferry")
-        duplicate.performScrollTo().requestFocus().performKeyInput { pressKey(Key.Enter) }
-        close.performClick()
-        duplicate.assertIsFocused()
+        checkPlayingDescription()
         val image = onNodeWithContentDescription("Open GIF · Spinner")
         image.performScrollTo().requestFocus().performKeyInput { pressKey(Key.Enter) }
         close.performClick()
         image.assertIsFocused()
         runOnIdle {
-            assertEquals(listOf(clip, clip, loop, clip.copy(description = "Second ferry")), opened.map { it.item })
+            assertEquals(listOf(clip, clip, loop, clip.copy(description = longCaption)), opened.map { it.item })
             assertEquals(opened, released)
             assertTrue(opened.all { it.closed })
         }
+    }
+
+    private fun ComposeUiTest.checkPlayingDescription() {
+        val pause = onNodeWithContentDescription("Pause")
+        val alt = onNodeWithContentDescription("ALT · Read description")
+        val duplicate = onNodeWithContentDescription("Play video · $longCaption")
+        duplicate.performScrollTo().requestFocus()
+        val offset = duplicate.getUnclippedBoundsInRoot().top
+        duplicate.performKeyInput { pressKey(Key.Enter) }
+        pause.assertExists()
+        val before = runOnIdle { commands.toList() }
+        alt.performClick()
+        val text = onNodeWithText(longCaption)
+        val start = text.getUnclippedBoundsInRoot().top
+        val header = onNodeWithTag("AlternateClose").assertIsFocused()
+        header.performKeyInput { pressKey(Key.PageDown) }
+        assertTrue(text.getUnclippedBoundsInRoot().top < start)
+        header.performKeyInput { pressKey(Key.Escape) }
+        pause.assertExists()
+        onNodeWithContentDescription("Download attachment").assertExists()
+        runOnIdle { assertEquals(before, commands) }
+        alt.assertIsFocused().performKeyInput { pressKey(Key.Escape) }
+        duplicate.assertIsFocused()
+        assertEquals(offset, duplicate.getUnclippedBoundsInRoot().top)
     }
 }

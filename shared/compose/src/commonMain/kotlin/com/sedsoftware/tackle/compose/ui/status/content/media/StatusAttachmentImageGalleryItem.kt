@@ -29,6 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import com.sedsoftware.tackle.compose.extension.clickableOnce
 import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
+import com.sedsoftware.tackle.compose.ui.alternatetext.LocalMediaList
+import com.sedsoftware.tackle.compose.ui.alternatetext.MediaAnchor
+import com.sedsoftware.tackle.compose.ui.alternatetext.MediaViewport
+import com.sedsoftware.tackle.compose.ui.alternatetext.captureAnchor
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -79,7 +83,8 @@ internal fun StatusAttachmentImageGalleryItem(
     }
 }
 
-internal class ViewerFocus {
+internal class ViewerFocus(val viewport: MediaViewport) {
+    var anchor: MediaAnchor? = null
     var row: String? = null
     var photoId: String? = null
 }
@@ -93,6 +98,7 @@ internal val LocalViewerRow = staticCompositionLocalOf<String?> { null }
 internal fun Modifier.viewerOrigin(id: String, onClick: () -> Unit): Modifier {
     val origin = remember { FocusRequester() }
     val target = LocalViewerFocus.current
+    val list = LocalMediaList.current
     val row = LocalViewerRow.current
     val transition = LocalNavAnimatedVisibilityScope.current?.transition
     // A lazy row can leave composition while the viewer owns the screen.
@@ -102,11 +108,14 @@ internal fun Modifier.viewerOrigin(id: String, onClick: () -> Unit): Modifier {
             if (target.row == row && target.photoId == id) {
                 target.row = null
                 target.photoId = null
-                origin.requestFocus()
+                val point = target.anchor
+                target.anchor = null
+                target.viewport.restore(origin, list, point)
             }
         }
     }
     return focusRequester(origin).focusProperties { canFocus = true }.then(Modifier.clickableOnce {
+        target?.anchor = list?.captureAnchor()
         target?.row = row
         target?.photoId = id
         onClick()

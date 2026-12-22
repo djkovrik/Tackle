@@ -102,6 +102,7 @@ class ViewMediaComponentTest : ComponentTest<ViewMediaComponent>() {
             component.onPhotoDescription("id-${index + 1}")
             if (index % 2 == 0) {
                 val request = componentOutput.last() as ComponentOutput.SingleStatus.AlternateTextClicked
+                assertThat(request.mediaType).isEqualTo(MediaAttachmentType.IMAGE)
                 assertThat(request.alternateText).isEqualTo(AlternateText("alt-${index + 1}"))
                 assertThat(requireNotNull(request.active).value).isTrue()
             } else {
