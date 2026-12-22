@@ -224,6 +224,11 @@
     <string name="status_poll_active_till">Опрос активен до:</string>
     <string name="status_poll_completed">Опрос завершен</string>
     <string name="status_poll_multi_choice">Доступен множественный выбор</string>
+    <string name="status_poll_votes">Голосов:</string>
+    <string name="status_poll_own">Ваш выбор</string>
+    <string name="status_poll_hidden">Итоги скрыты</string>
+    <string name="status_poll_unknown">Не удалось подтвердить голос. Обновите опрос.</string>
+    <string name="status_poll_failed">Не удалось обновить опрос. Повторите попытку.</string>
     <string name="status_poll_voters">Проголосовавших:</string>
     <string name="status_poll_button">Голосовать</string>
     <string name="status_sensitive_show">Показать</string>

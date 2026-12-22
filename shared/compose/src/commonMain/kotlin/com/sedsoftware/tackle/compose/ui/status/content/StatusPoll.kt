@@ -1,48 +1,83 @@
 package com.sedsoftware.tackle.compose.ui.status.content
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.panpf.sketch.rememberAsyncImagePainter
-import com.sedsoftware.tackle.compose.widget.TackleButton
-import com.sedsoftware.tackle.compose.widget.TackleCheckbox
-import com.sedsoftware.tackle.compose.widget.TackleStatusRichText
-import com.sedsoftware.tackle.domain.model.CustomEmoji
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
+import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
+import com.sedsoftware.tackle.compose.designsystem.control.ChoiceMark
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
+import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.utils.TackleRegex
+import kotlinx.coroutines.delay
+import kotlinx.datetime.Clock
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.status_poll_active_till
 import tackle.shared.compose.generated.resources.status_poll_button
 import tackle.shared.compose.generated.resources.status_poll_completed
-import tackle.shared.compose.generated.resources.status_poll_voters
+import tackle.shared.compose.generated.resources.status_poll_failed
+import tackle.shared.compose.generated.resources.status_poll_unknown
+import tackle.shared.compose.generated.resources.status_poll_hidden
+import tackle.shared.compose.generated.resources.status_poll_own
 import tackle.shared.compose.generated.resources.status_poll_refresh
-import tackle.shared.compose.generated.resources.status_poll_updating
+import tackle.shared.compose.generated.resources.status_poll_voters
+import tackle.shared.compose.generated.resources.status_poll_votes
+import kotlin.math.roundToInt
 
 @Composable
 internal fun StatusPoll(
@@ -53,194 +88,242 @@ internal fun StatusPoll(
     onRefresh: () -> Unit,
     inProgress: Boolean,
     modifier: Modifier = Modifier,
+    submitting: Boolean = false,
+    failed: Boolean = false,
+    inlinedContent: @Composable (String) -> Unit = {},
 ) {
-    Column(modifier = modifier) {
-        if (!poll.expired) {
-            Text(
-                text = "${stringResource(Res.string.status_poll_active_till)} ${poll.expiresAtStr}",
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
-            )
-        } else {
-            Text(
-                text = stringResource(Res.string.status_poll_completed),
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
-            )
+    val translated = translation?.poll?.takeIf { it.id == poll.id && it.options.size == poll.options.size }
+    val inline = remember(poll.emojis, inlinedContent) {
+        poll.emojis.associate { emoji ->
+            ":${emoji.shortcode}:" to InlineTextContent(
+                Placeholder(1.em, 1.em, PlaceholderVerticalAlign.Center),
+            ) { inlinedContent(emoji.staticUrl) }
         }
-
-        poll.options.forEachIndexed { index, option ->
-            StatusPollOption(
-                title = if (translation?.poll?.options?.size == poll.options.size) {
-                    translation.poll?.options?.get(index)?.title ?: option.title
-                } else {
-                    option.title
-                },
-                votesCount = option.votesCount,
-                votesTotal = poll.votesCount,
-                emojis = poll.emojis,
-                expired = poll.expired,
-                inProgress = inProgress,
-                voted = poll.voted,
-                multiselect = poll.multiple,
-                hideTotals = poll.hideTotals,
-                chosen = poll.ownVotes.contains(index),
-                onClick = {
-                    if (!poll.expired && !poll.voted && !inProgress) {
-                        onSelect.invoke(index, poll.multiple)
-                    }
-                },
-            )
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+    }
+    val displayed = rememberDeadline(poll)
+    val voting = !displayed.voted && !displayed.isClosed
+    val busy = inProgress || submitting
+    Column(modifier.fillMaxWidth().padding(top = TackleSpacing.postBlock)) {
+        Column(
+            modifier = if (voting && !poll.multiple) Modifier.selectableGroup() else Modifier,
+            verticalArrangement = Arrangement.spacedBy(if (voting) 0.dp else TackleSpacing.step),
         ) {
-            Text(
-                text = "${stringResource(Res.string.status_poll_voters)} ${if (poll.multiple) poll.votersCount else poll.votesCount}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onRefresh, enabled = !inProgress) {
-                Text(stringResource(if (inProgress) Res.string.status_poll_updating else Res.string.status_poll_refresh))
+            poll.options.forEachIndexed { index, option ->
+                val title = translated?.options?.get(index)?.title?.takeIf { it.isNotBlank() } ?: option.title
+                val chosen = index in poll.ownVotes
+                if (voting) {
+                    PollChoice(title, inline, poll.multiple, chosen, poll.canSelect && !busy) {
+                        onSelect(index, poll.multiple)
+                    }
+                } else {
+                    PollResult(
+                        title = title,
+                        inline = inline,
+                        own = chosen && poll.voted,
+                        count = option.votesCount?.takeUnless { poll.resultsHidden },
+                        share = displayed.share(option),
+                    )
+                }
             }
         }
+        PollDetails(displayed, failed)
+        PollActions(poll, voting, busy, submitting, onVote, onRefresh)
+    }
+}
 
-        if (!poll.expired && !poll.voted) {
-            TackleButton(
-                text = stringResource(resource = Res.string.status_poll_button),
-                onClick = onVote,
-                enabled = poll.ownVotes.isNotEmpty() && !inProgress,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(bottom = 16.dp)
-            )
+// Wake once at expiry even when no new timeline or poll response arrives.
+@Composable
+private fun rememberDeadline(poll: Poll): Poll {
+    val deadline = poll.expiresAtEpochMillis
+    var elapsed by remember(poll.id, deadline) { mutableStateOf(false) }
+    if (deadline != null && !poll.expired) {
+        LaunchedEffect(poll.id, deadline) {
+            delay(deadline - Clock.System.now().toEpochMilliseconds())
+            elapsed = true
+        }
+    }
+    return if (elapsed) poll.copy(expired = true) else poll
+}
+
+// The label has no gesture recognizer. The entire row, including inline emoji, belongs to one control.
+@Composable
+private fun PollLabel(title: String, inline: Map<String, InlineTextContent>, own: Boolean, modifier: Modifier = Modifier) {
+    val text = remember(title, inline) {
+        buildAnnotatedString {
+            var start = 0
+            TackleRegex.emoji.findAll(title).filter { it.value in inline }.forEach {
+                append(title.substring(start, it.range.first))
+                appendInlineContent(it.value, it.value)
+                start = it.range.last + 1
+            }
+            append(title.substring(start))
+        }
+    }
+    Text(
+        text = text,
+        inlineContent = inline,
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.bodyLarge,
+        fontWeight = if (own) FontWeight.SemiBold else FontWeight.Normal,
+    )
+}
+
+@Composable
+private fun PollChoice(
+    title: String,
+    inline: Map<String, InlineTextContent>,
+    multiple: Boolean,
+    chosen: Boolean,
+    enabled: Boolean,
+    onSelect: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val activate: () -> Unit = { if (enabled && (multiple || !chosen)) onSelect() }
+    val action = if (multiple) {
+        Modifier.toggleable(chosen, enabled, Role.Checkbox) { activate() }
+    } else {
+        Modifier.selectable(chosen, enabled, Role.RadioButton, activate)
+    }
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier.fillMaxWidth().clip(TackleShapes.control)
+            .onFocusChanged { focused = it.isFocused }
+            .pollSpace(enabled, activate).then(action).tackleActionSize()
+            .alpha(if (enabled) 1f else DISABLED_OPACITY).padding(vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
+                .border(if (focused) 2.dp else 1.dp, if (focused || chosen) colors.primary else colors.outlineVariant, TackleShapes.control)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ChoiceMark(if (multiple) ChoiceKind.Checkbox else ChoiceKind.Radio, chosen)
+            PollLabel(title, inline, false, Modifier.weight(1f))
         }
     }
 }
 
-private const val POLL_MIN_FRACTION = 0.15f
-private const val POLL_ANIMATION_DURATION = 500
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatusPollOption(
-    title: String,
-    votesCount: Long,
-    votesTotal: Long,
-    emojis: List<CustomEmoji>,
-    expired: Boolean,
-    inProgress: Boolean,
-    voted: Boolean,
-    multiselect: Boolean,
-    hideTotals: Boolean,
-    chosen: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {},
-) {
-    Box(
-        modifier = modifier.height(intrinsicSize = IntrinsicSize.Min)
+private fun PollResult(title: String, inline: Map<String, InlineTextContent>, own: Boolean, count: Long?, share: Float?) {
+    val colors = MaterialTheme.colorScheme
+    val description = stringResource(Res.string.status_poll_own)
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(TackleShapes.control)
+            .border(1.dp, colors.outlineVariant, TackleShapes.control)
+            .semantics(mergeDescendants = true) { if (own) stateDescription = description },
+        contentAlignment = Alignment.CenterStart,
     ) {
-        val optionFraction = (votesCount.toFloat() / votesTotal.toFloat()).takeIf { it > POLL_MIN_FRACTION }
-            ?: POLL_MIN_FRACTION
-
-        val showResults = !hideTotals && (voted || expired)
-        val currentFraction: Float by animateFloatAsState(
-            targetValue = if (showResults && votesCount != 0L) optionFraction.coerceAtMost(1f) else 0f,
-            animationSpec = tween(durationMillis = POLL_ANIMATION_DURATION, easing = FastOutSlowInEasing),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction = currentFraction)
-                .fillMaxHeight()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = if (multiselect) {
-                        MaterialTheme.shapes.extraSmall
-                    } else {
-                        MaterialTheme.shapes.extraLarge
-                    }
-                )
-                .clip(shape = if (multiselect) {
-                    MaterialTheme.shapes.extraSmall
-                } else {
-                    MaterialTheme.shapes.extraLarge
-                })
-        )
-
+        if (share != null && share > 0f) {
+            Box(Modifier.matchParentSize()) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(share).background(colors.primary.copy(alpha = FILL_ALPHA), TackleShapes.control))
+            }
+        }
+        val numbersWidth = maxWidth / 2
         Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f),
-                    shape = if (multiselect) {
-                        MaterialTheme.shapes.extraSmall
-                    } else {
-                        MaterialTheme.shapes.extraLarge
-                    },
-                )
-                .clip(
-                    shape = if (multiselect) {
-                    MaterialTheme.shapes.extraSmall
-                } else {
-                    MaterialTheme.shapes.extraLarge
-                }),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TackleCheckbox(
-                checked = chosen,
-                voted = voted,
-                expired = expired || inProgress,
-                multiselect = multiselect,
-                size = 24.dp,
-                borderWidth = 1.dp,
-                backgroundColorUnchecked = Color.Transparent,
-                backgroundColorChecked = MaterialTheme.colorScheme.tertiary,
-                borderColorUnchecked = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.75f),
-                borderColorChecked = MaterialTheme.colorScheme.tertiary,
-                checkmarkColor = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.padding(all = 12.dp),
-                onClick = onClick,
-            )
-
-            TackleStatusRichText(
-                content = title,
-                emojis = emojis,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .weight(weight = 1f, fill = true),
-                inlinedContent = {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Image(
-                            painter = rememberAsyncImagePainter(uri = it),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize(),
+            if (own) AtlasGlyph(AtlasIcon.ATTACHMENT_DONE, Modifier.size(20.dp), colors.primary)
+            PollLabel(title, inline, own, Modifier.weight(1f))
+            if (count != null) {
+                FlowRow(Modifier.widthIn(max = numbersWidth), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    Text(count.toString(), style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+                    if (share != null) {
+                        Text(
+                            "${(share * PERCENT).roundToInt()}%",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                            color = colors.onSurface,
                         )
                     }
                 }
-            )
-
-            if (showResults) {
-                Text(
-                    text = votesCount.toString(),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
             }
         }
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PollDetails(poll: Poll, failed: Boolean) {
+    val totals = if (poll.resultsHidden) {
+        stringResource(Res.string.status_poll_hidden)
+    } else {
+        val participants = stringResource(Res.string.status_poll_voters)
+        val votes = stringResource(Res.string.status_poll_votes)
+        listOfNotNull(
+            poll.votersCount?.takeIf { poll.multiple }?.let { "$participants $it" },
+            poll.votesCount?.let { "$votes $it" },
+        ).joinToString(" · ")
+    }
+    val deadline = when {
+        poll.isClosed -> stringResource(Res.string.status_poll_completed)
+        poll.expiresAtStr.isBlank() -> ""
+        else -> "${stringResource(Res.string.status_poll_active_till)} ${poll.expiresAtStr}"
+    }
+    Column {
+        FlowRow(Modifier.fillMaxWidth().padding(vertical = TackleSpacing.step), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(totals, deadline).filter { it.isNotEmpty() }.forEach {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (failed || poll.requiresRefresh) {
+            Text(
+                stringResource(if (poll.requiresRefresh) Res.string.status_poll_unknown else Res.string.status_poll_failed),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PollActions(poll: Poll, voting: Boolean, busy: Boolean, submitting: Boolean, onVote: () -> Unit, onRefresh: () -> Unit) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = if (voting) Arrangement.SpaceBetween else Arrangement.End) {
+        if (voting) {
+            val enabled = poll.canSubmit && !busy
+            MulberryButton(
+                text = stringResource(Res.string.status_poll_button),
+                onClick = onVote,
+                modifier = Modifier.pollSpace(enabled, onVote),
+                size = ButtonSize.Compact,
+                enabled = enabled,
+                loading = submitting,
+            )
+        }
+        val refreshable = poll.id.isNotBlank() && !busy
+        MulberryButton(
+            text = stringResource(Res.string.status_poll_refresh),
+            onClick = onRefresh,
+            modifier = Modifier.pollSpace(refreshable, onRefresh),
+            size = ButtonSize.Compact,
+            priority = ButtonPriority.Text,
+            enabled = refreshable,
+            loading = busy && !submitting,
+        )
+    }
+}
+
+// Enter is native. Handle Space on release on hosts where clickable only handles Enter.
+@Composable
+private fun Modifier.pollSpace(enabled: Boolean, activate: () -> Unit): Modifier {
+    var pressed by remember(enabled) { mutableStateOf(false) }
+    return onFocusChanged { if (!it.isFocused) pressed = false }.onPreviewKeyEvent {
+        if (!enabled || it.key != Key.Spacebar) return@onPreviewKeyEvent false
+        if (it.type == KeyEventType.KeyDown) pressed = true
+        if (it.type == KeyEventType.KeyUp && pressed) {
+            pressed = false
+            activate()
+        }
+        true
+    }
+}
+
+private const val PERCENT = 100
+private const val FILL_ALPHA = 0.17f
+private const val DISABLED_OPACITY = 0.5f

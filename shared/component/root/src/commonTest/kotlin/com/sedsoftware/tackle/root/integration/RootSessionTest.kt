@@ -92,6 +92,25 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 
+class AccountPollsTest {
+    @Test
+    fun pollsAreSharedOnlyWithinOneAuthenticatedSession() {
+        val settings = SessionSettings()
+        val sessions = AccountPolls(settings)
+        val first = sessions()
+        assertThat(sessions() === first).isEqualTo(true)
+        settings.ownId = "another"
+        val second = sessions()
+        settings.token = "another-session"
+        val third = sessions()
+        settings.domainNormalized = "https://other.example"
+        val fourth = sessions()
+        val endSession = sessions.onLogout { assertThat(it === settings).isEqualTo(true) }
+        endSession(settings)
+        assertThat(setOf(first, second, third, fourth, sessions()).size).isEqualTo(5)
+    }
+}
+
 class RootSessionTest : ComponentTest<RootComponent>() {
     @Test
     fun windowCloseProtectsProfileUnderPreferencesWithoutPoppingTheRoute() =
@@ -109,6 +128,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         component.checkPreferences(settings, mainOutput, tools, authorized)
 
     private val settings = SessionSettings()
+
     private val sessions = mutableListOf<String>()
     private val authorized = mock<AuthorizedApi>()
     private val oauth = mock<OAuthApi>()

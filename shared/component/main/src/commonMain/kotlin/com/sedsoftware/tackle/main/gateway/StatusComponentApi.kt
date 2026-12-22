@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.main.gateway
 
+import com.sedsoftware.tackle.main.domain.PollSessionOwner
+import com.sedsoftware.tackle.main.domain.PollSession
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.model.Marker
@@ -19,7 +21,8 @@ import kotlinx.coroutines.sync.withLock
 class StatusComponentApi(
     private val authorizedApi: AuthorizedApi,
     private val database: TackleDatabase,
-) : StatusComponentGateways.Api {
+    override val pollSession: PollSession = PollSession(),
+) : StatusComponentGateways.Api, PollSessionOwner {
     private val languageLock = Mutex()
     private val languages = mutableMapOf<String, Map<String, List<String>>>()
 

@@ -25,6 +25,8 @@ class StatusComponentPreview(
     val translationDisplayed: Boolean = false,
     val mediaHiddenOverride: Boolean? = null,
     val pollInProgress: Boolean = false,
+    val pollSubmitting: Boolean = false,
+    val pollFailed: Boolean = false,
 ) : StatusComponent {
 
     override val model: Value<Model> =
@@ -42,6 +44,8 @@ class StatusComponentPreview(
                 translationDisplayed = translationDisplayed,
                 mediaHiddenOverride = mediaHiddenOverride,
                 pollInProgress = pollInProgress,
+                pollSubmitting = pollSubmitting,
+                pollFailed = pollFailed,
             )
         )
 

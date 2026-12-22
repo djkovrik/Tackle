@@ -26,7 +26,7 @@ class StatusManagerTest {
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any(), any()) } returns Responses.translation
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
-        everySuspend { vote(any(), any()) } returns Responses.poll
+        everySuspend { vote(any(), any()) } returns Responses.poll.copy(voted = true, ownVotes = listOf(0, 1))
         everySuspend { favourite(any()) } returns Responses.status.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns Responses.status.copy(favourited = false)
         everySuspend { boost(any()) } returns Responses.status.copy(reblogged = true)
@@ -92,9 +92,54 @@ class StatusManagerTest {
         val testPollId = "123"
         val votes = listOf<Int>(0, 1)
         // when
-        manager.vote(testPollId, votes)
+        manager.vote(Responses.poll.copy(id = testPollId, ownVotes = votes)).getOrThrow()
         // then
         verifySuspend { api.vote(testPollId, votes) }
+    }
+
+    @Test
+    fun optionalOwnVotesCanOnlyFallBackToConfirmedChoices() = runTest {
+        val draft = Responses.poll.copy(ownVotes = listOf(1))
+        val partial = draft.copy(voted = true, ownVotes = emptyList())
+        everySuspend { api.vote(draft.id, draft.ownVotes) } returns partial
+        everySuspend { api.getPoll(draft.id) } returns partial
+        val confirmed = manager.vote(draft).getOrThrow()
+        assertThat(confirmed.ownVotes == draft.ownVotes).isTrue()
+        assertThat(manager.refreshPoll(confirmed).getOrThrow().ownVotes == draft.ownVotes).isTrue()
+        assertThat(manager.refreshPoll(draft).getOrThrow().ownVotes.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun incompleteRefreshKeepsKnownFutureDeadlineAndRejectsUnnamedOptions() = runTest {
+        val future = Responses.poll.copy(expiresAtEpochMillis = Long.MAX_VALUE)
+        everySuspend { api.getPoll(future.id) } returns future.copy(expiresAtEpochMillis = null)
+        assertThat(manager.refreshPoll(future).getOrThrow().expiresAtEpochMillis == Long.MAX_VALUE).isTrue()
+        assertThat(!future.copy(options = future.options.map { it.copy(title = " ") }).canSelect).isTrue()
+    }
+
+    @Test
+    fun missingDeadlineCannotReopenALocallyClosedPoll() = runTest {
+        val closed = Responses.poll.copy(expiresAtEpochMillis = 0L)
+        everySuspend { api.getPoll(closed.id) } returns closed.copy(expiresAtEpochMillis = null)
+        assertThat(manager.refreshPoll(closed).getOrThrow().isClosed).isTrue()
+    }
+
+    @Test
+    fun invalidBallotsNeverReachTheGateway() = runTest {
+        val draft = Responses.poll.copy(ownVotes = listOf(1))
+        listOf(
+            draft.copy(id = " "),
+            draft.copy(expired = true),
+            draft.copy(expiresAtEpochMillis = 0L),
+            draft.copy(voted = true),
+            draft.copy(options = draft.options.take(1), ownVotes = listOf(0)),
+            draft.copy(ownVotes = emptyList()),
+            draft.copy(ownVotes = listOf(-1)),
+            draft.copy(ownVotes = listOf(2)),
+            draft.copy(ownVotes = listOf(1, 1)),
+            draft.copy(ownVotes = listOf(0, 1), multiple = false),
+        ).forEach { assertThat(manager.vote(it).isFailure).isTrue() }
+        verifySuspend(exactly(0)) { api.vote(any(), any()) }
     }
 
     @Test

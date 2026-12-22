@@ -55,20 +55,40 @@ internal class StatusManager(
         }
     }
 
+    val polls = (api as? PollSessionOwner)?.pollSession ?: PollSession()
+
+    private fun Poll.withDeadlineOf(previous: Poll): Poll =
+        if (expiresAtEpochMillis == null && previous.expiresAtEpochMillis != null && hasSameChoices(previous)) {
+            copy(expiresAt = previous.expiresAt, expiresAtStr = previous.expiresAtStr, expiresAtEpochMillis = previous.expiresAtEpochMillis)
+        } else this
+
     suspend fun refreshPoll(current: Poll): Result<Poll> = runCatching {
-        val refreshed = api.getPoll(current.id)
+        val refreshed = api.getPoll(current.id).withDeadlineOf(current)
+        check(refreshed.options.size >= 2 && refreshed.options.all { it.title.isNotBlank() })
         check(refreshed.id == current.id)
-        val stillOpen = !refreshed.voted && !refreshed.expired && !current.voted
-        if (current.hasSameChoices(refreshed) && stillOpen) {
-            refreshed.copy(ownVotes = current.ownVotes)
-        } else {
-            refreshed
+        // A stale response must not reopen a ballot or turn a confirmed vote into a draft.
+        check(!current.voted || refreshed.voted)
+        check(!current.isClosed || refreshed.isClosed)
+        val sameChoices = current.hasSameChoices(refreshed)
+        when {
+            refreshed.voted && current.voted && sameChoices && refreshed.ownVotes.isEmpty() ->
+                refreshed.copy(ownVotes = current.ownVotes)
+            refreshed.voted -> refreshed
+            sameChoices && refreshed.canSelect -> refreshed.copy(ownVotes = current.ownVotes)
+            else -> refreshed.copy(ownVotes = emptyList())
         }
     }
 
-    suspend fun vote(pollId: String, choices: List<Int>): Result<Poll> = runCatching {
-        val response = api.vote(pollId, choices)
-        return@runCatching response
+    suspend fun vote(current: Poll): Result<Poll> = runCatching {
+        require(current.canSubmit)
+        val received = api.vote(current.id, current.ownVotes)
+        check(received.id == current.id && received.voted)
+        val response = if (received.options.isEmpty()) {
+            received.copy(multiple = current.multiple, options = current.options.map { it.copy(votesCount = null) })
+        } else received
+        check(current.hasSameChoices(response) && response.voted)
+        // own_votes is optional. Only reuse the submitted indices after explicit confirmation.
+        response.copy(ownVotes = response.ownVotes.ifEmpty { current.ownVotes }).withDeadlineOf(current)
     }
 
     suspend fun favourite(statusId: String, favourite: Boolean): Result<Status> = runCatching {

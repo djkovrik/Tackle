@@ -141,6 +141,45 @@ class StatusActionsApiTest {
     }
 
     @Test
+    @Suppress("MagicNumber") // Exact fixture counts and participant fractions.
+    fun explicitVotePostsOnlySelectedIndicesAndMapsReturnedParticipantCounts() = runTest {
+        val path = "/api/v1/polls/006/votes"
+        val result = """{"id":"006","multiple":true,"votes_count":7,"voters_count":4,"voted":true,"own_votes":[0,2],
+            "options":[{"title":"Rain","votes_count":1},{"title":"Sun","votes_count":4},{"title":"Snow","votes_count":2}]}"""
+        checkRequests(mapOf(path to result), voteBody = """{"choices":[0,2]}""") {
+            val poll = votePoll("006", listOf(0, 2))
+            assertThat(poll.id).isEqualTo("006")
+            assertThat(poll.ownVotes).isEqualTo(listOf(0, 2))
+            assertThat(poll.votesCount).isEqualTo(7L)
+            assertThat(poll.votersCount).isEqualTo(4L)
+            assertThat(poll.options.map(poll::share)).isEqualTo(listOf(0.25f, 1f, 0.5f))
+        }
+    }
+
+    @Test
+    fun pollPreservesUnknownCountsAndDistinguishesExplicitZero() = runTest {
+        val hidden = """{"id":"1","own_votes":[0],"expires_at":null,"votes_count":null,"voters_count":null,
+            "options":[{"title":"A","votes_count":null},{"title":"B"}]}"""
+        val open = """{"id":"2","votes_count":0,"options":[{"title":"A","votes_count":0}]}"""
+        checkRequests(mapOf("/api/v1/polls/1" to hidden, "/api/v1/polls/2" to open)) {
+            val unknown = getPoll("1")
+            assertThat(unknown.voted).isEqualTo(true)
+            assertThat(unknown.canSubmit).isEqualTo(false)
+            assertThat(unknown.hideTotals).isEqualTo(false)
+            assertThat(unknown.resultsHidden).isEqualTo(true)
+            assertThat(unknown.expiresAtStr).isEmpty()
+            assertThat(unknown.votersCount).isNull()
+            assertThat(unknown.votesCount).isNull()
+            unknown.options.forEach { assertThat(it.votesCount).isNull() }
+            val zero = getPoll("2")
+            assertThat(zero.resultsHidden).isEqualTo(false)
+            assertThat(zero.votersCount).isNull()
+            assertThat(zero.votesCount).isEqualTo(0L)
+            assertThat(zero.options.single().votesCount).isEqualTo(0L)
+        }
+    }
+
+    @Test
     fun inaccessibleStatusAndUnavailablePollKeepTheServerCode() = runTest {
         val error = """{"error":"Record not found"}"""
         val responses = mapOf("/api/v1/statuses/003/favourited_by" to error, "/api/v1/polls/006" to error)
@@ -155,13 +194,16 @@ class StatusActionsApiTest {
     private suspend fun checkRequests(
         responses: Map<String, String>,
         code: Int = HTTP_OK,
+        voteBody: String? = null,
         block: suspend TackleAuthorizedApi.() -> Unit,
     ) {
         val requests = ConcurrentLinkedQueue<String>()
+        val bodies = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path + exchange.requestURI.query?.let { "?$it" }.orEmpty()
             val auth = exchange.requestHeaders.getFirst("Authorization")
+            if (voteBody != null) bodies.add(exchange.requestBody.bufferedReader().use { it.readText() })
             requests.add("${exchange.requestMethod} $path $auth")
             if (exchange.requestURI.query == null && responses.containsKey("$path?max_id=007")) {
                 exchange.responseHeaders.set("Link", """<https://example.org$path?max_id=007>; rel="next"""")
@@ -174,7 +216,9 @@ class StatusActionsApiTest {
         server.start()
         try {
             TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
-            assertThat(requests.toList()).isEqualTo(responses.keys.map { "GET $it Bearer token" })
+            val method = if (voteBody == null) "GET" else "POST"
+            assertThat(requests.toList()).isEqualTo(responses.keys.map { "$method $it Bearer token" })
+            if (voteBody != null) assertThat(Json.parseToJsonElement(bodies.single())).isEqualTo(Json.parseToJsonElement(voteBody))
         } finally {
             server.stop(0)
         }

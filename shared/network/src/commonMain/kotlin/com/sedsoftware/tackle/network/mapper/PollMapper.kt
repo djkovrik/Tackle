@@ -13,20 +13,20 @@ internal object PollMapper {
     fun map(from: PollResponse): Poll =
         Poll(
             id = from.id,
-            expiresAt = from.expiresAt.toLocalDateTimeCustom(),
-            expiresAtStr = DateTimeUtils.prettify(from.expiresAt.toLocalDateTimeCustom()),
+            expiresAt = from.expiresAt.orEmpty().toLocalDateTimeCustom(),
+            expiresAtStr = from.expiresAt?.let { DateTimeUtils.prettify(it.toLocalDateTimeCustom()) }.orEmpty(),
             expired = from.expired,
             multiple = from.multiple,
             votesCount = from.votesCount,
             votersCount = from.votersCount,
             options = from.options.map(PollMapper::mapPollOption),
             emojis = CustomEmojiMapper.map(from.emojis),
-            voted = from.voted,
-            hideTotals = from.hideTotals || from.options.any { it.votesCount == null },
+            voted = from.voted || from.ownVotes.isNotEmpty(),
+            hideTotals = from.hideTotals,
             ownVotes = from.ownVotes,
-            expiresAtEpochMillis = runCatching { Instant.parse(from.expiresAt).toEpochMilliseconds() }.getOrNull(),
+            expiresAtEpochMillis = runCatching { Instant.parse(from.expiresAt.orEmpty()).toEpochMilliseconds() }.getOrNull(),
         )
 
     private fun mapPollOption(from: PollOptionResponse): PollOption =
-        PollOption(from.title, from.votesCount ?: 0L)
+        PollOption(from.title, from.votesCount)
 }

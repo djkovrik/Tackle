@@ -36,6 +36,7 @@ import com.sedsoftware.tackle.auth.integration.AuthComponentDefault
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.TackleExceptionHandler
+import com.sedsoftware.tackle.main.domain.PollSession
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
@@ -129,95 +130,131 @@ fun RootComponentDefault(
     dispatchers: TackleDispatchers,
     onSessionReady: (TackleSettings) -> Unit = {},
     onSessionEnded: (TackleSettings) -> Unit = {},
-): RootComponentDefault = RootComponentDefault(
-    componentContext = componentContext,
-    dispatchers = dispatchers,
-    session = SessionManager(settings, oauthApi, onSessionReady, onSessionEnded),
-    actions = StatusDependencies(storeFactory, authorizedApi, { settings.ownId }, discoveryApi, collectionsApi, {
-        database.getCachedInstanceInfo().firstOrNull()
-    }) { context, id, output ->
-        val api = EditComponentApi(authorizedApi, settings, database)
-        EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
-    },
-    authComponent = { childContext, output ->
-        AuthComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = AuthComponentApi(unauthorizedApi, authorizedApi, oauthApi),
-            database = AuthComponentDatabase(database),
-            settings = AuthComponentSettings(settings, onSessionEnded = onSessionEnded),
-            tools = AuthComponentTools(platformTools),
-            dispatchers = dispatchers,
-            authOutput = output,
-        )
-    },
-    mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers),
-    editorComponent = { childContext, reply, quote, direct, componentOutput ->
-        EditorComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = EditorTabComponentApi(unauthorizedApi, authorizedApi),
-            database = EditorTabComponentDatabase(database),
-            settings = EditorTabComponentSettings(settings),
-            tools = EditorTabComponentTools(platformTools),
-            dispatchers = dispatchers,
-            editorOutput = componentOutput,
-            reply = reply,
-            quoteTarget = quote,
-            direct = direct,
-        )
-    },
-    mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
-        ViewMediaComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = ViewMediaComponentApi(unauthorizedApi),
-            attachments = attachments,
-            selectedIndex = index,
-            onBackClicked = onBackClicked,
-            dispatchers = dispatchers,
-            viewMediaOutput = componentOutput,
-        )
-    },
-    scheduledComponent = { childContext, initial, back, output ->
-        ScheduledComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = ScheduledComponentApi(authorizedApi),
-            onBack = back,
-            output = output,
-            dispatchers = dispatchers,
-            initialStatus = initial,
-        )
-    },
-    threadComponent = { childContext, statusId, onBackClicked, componentOutput ->
-        ThreadComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = StatusComponentApi(authorizedApi, database),
-            settings = StatusComponentSettings(settings),
-            tools = StatusComponentTools(platformTools),
-            dispatchers = dispatchers,
-            output = componentOutput,
-            onBackClicked = onBackClicked,
-            gateway = ThreadComponentApi(authorizedApi),
-            statusId = statusId,
-        )
-    },
-    timelineComponent = { childContext, timeline, onBackClicked, componentOutput ->
-        StatusListComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = StatusComponentApi(authorizedApi, database),
-            settings = StatusComponentSettings(settings),
-            tools = StatusComponentTools(platformTools),
-            dispatchers = dispatchers,
-            output = componentOutput,
-            onBackClicked = onBackClicked,
-            timeline = timeline,
-        )
+): RootComponentDefault {
+    val polls = AccountPolls(settings)
+    val ended = polls.onLogout(onSessionEnded)
+    return RootComponentDefault(
+        componentContext = componentContext,
+        dispatchers = dispatchers,
+        session = SessionManager(settings, oauthApi, onSessionReady, ended),
+        actions = statusDependencies(storeFactory, authorizedApi, settings, discoveryApi, collectionsApi, database, dispatchers),
+        authComponent = { childContext, output ->
+            AuthComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = AuthComponentApi(unauthorizedApi, authorizedApi, oauthApi),
+                database = AuthComponentDatabase(database),
+                settings = AuthComponentSettings(settings, onSessionEnded = ended),
+                tools = AuthComponentTools(platformTools),
+                dispatchers = dispatchers,
+                authOutput = output,
+            )
+        },
+        mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers, polls),
+        editorComponent = { childContext, reply, quote, direct, componentOutput ->
+            EditorComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = EditorTabComponentApi(unauthorizedApi, authorizedApi),
+                database = EditorTabComponentDatabase(database),
+                settings = EditorTabComponentSettings(settings),
+                tools = EditorTabComponentTools(platformTools),
+                dispatchers = dispatchers,
+                editorOutput = componentOutput,
+                reply = reply,
+                quoteTarget = quote,
+                direct = direct,
+            )
+        },
+        mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
+            ViewMediaComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = ViewMediaComponentApi(unauthorizedApi),
+                attachments = attachments,
+                selectedIndex = index,
+                onBackClicked = onBackClicked,
+                dispatchers = dispatchers,
+                viewMediaOutput = componentOutput,
+            )
+        },
+        scheduledComponent = { childContext, initial, back, output ->
+            ScheduledComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = ScheduledComponentApi(authorizedApi),
+                onBack = back,
+                output = output,
+                dispatchers = dispatchers,
+                initialStatus = initial,
+            )
+        },
+        threadComponent = { childContext, statusId, onBackClicked, componentOutput ->
+            ThreadComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = StatusComponentApi(authorizedApi, database, polls()),
+                settings = StatusComponentSettings(settings),
+                tools = StatusComponentTools(platformTools),
+                dispatchers = dispatchers,
+                output = componentOutput,
+                onBackClicked = onBackClicked,
+                gateway = ThreadComponentApi(authorizedApi),
+                statusId = statusId,
+            )
+        },
+        timelineComponent = { childContext, timeline, onBackClicked, componentOutput ->
+            StatusListComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = StatusComponentApi(authorizedApi, database, polls()),
+                settings = StatusComponentSettings(settings),
+                tools = StatusComponentTools(platformTools),
+                dispatchers = dispatchers,
+                output = componentOutput,
+                onBackClicked = onBackClicked,
+                timeline = timeline,
+            )
+        }
+    )
+}
+
+private fun statusDependencies(
+    storeFactory: StoreFactory,
+    authorizedApi: AuthorizedApi,
+    settings: TackleSettings,
+    discoveryApi: DiscoveryApi,
+    collectionsApi: CollectionsApi,
+    database: TackleDatabase,
+    dispatchers: TackleDispatchers,
+): StatusDependencies = StatusDependencies(storeFactory, authorizedApi, { settings.ownId }, discoveryApi, collectionsApi, {
+    database.getCachedInstanceInfo().firstOrNull()
+}) { context, id, output ->
+    val api = EditComponentApi(authorizedApi, settings, database)
+    EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
+}
+
+internal class AccountPolls(private val settings: TackleSettings) : () -> PollSession {
+    private var session = PollSession()
+    private var matches: () -> Boolean = { false }
+
+    fun onLogout(notify: (TackleSettings) -> Unit): (TackleSettings) -> Unit = {
+        session = PollSession()
+        matches = { false }
+        notify(it)
     }
-)
+
+    override fun invoke(): PollSession {
+        if (!matches()) {
+            val host = settings.domainNormalized
+            val account = settings.ownId
+            val token = settings.token
+            matches = { settings.domainNormalized == host && settings.ownId == account && settings.token == token }
+            session = PollSession()
+        }
+        return session
+    }
+}
 
 private fun mainFactory(
     storeFactory: StoreFactory,
@@ -227,6 +264,7 @@ private fun mainFactory(
     settings: TackleSettings,
     platformTools: TacklePlatformTools,
     dispatchers: TackleDispatchers,
+    polls: () -> PollSession,
 ): (ComponentContext, (ComponentOutput) -> Unit) -> Child.Main = { context, output ->
     Child.Main(
         MainComponentDefault(
@@ -238,6 +276,7 @@ private fun mainFactory(
             settings = settings,
             platformTools = platformTools,
             dispatchers = dispatchers,
+            pollSession = polls(),
             mainOutput = output,
         ),
         PreferencesComponentDefault(

@@ -49,6 +49,8 @@ interface StatusComponent : StatusLinks {
         val mediaHiddenOverride: Boolean? = null,
         val spoilerExpandedOverride: Boolean? = null,
         val pollInProgress: Boolean = false,
+        val pollSubmitting: Boolean = false,
+        val pollFailed: Boolean = false,
         val filters: List<FilterResult> = status.filtered,
         val expandedFilters: Set<FilterAction> = emptySet(),
     ) {

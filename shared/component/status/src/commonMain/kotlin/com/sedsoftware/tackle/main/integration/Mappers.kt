@@ -24,5 +24,7 @@ internal val stateToModel: (State) -> Model = {
         mediaHiddenOverride = it.mediaHiddenOverride,
         spoilerExpandedOverride = it.spoilerExpandedOverride,
         pollInProgress = it.pollInProgress,
+        pollSubmitting = it.pollSubmitting,
+        pollFailed = it.pollFailed,
     )
 }

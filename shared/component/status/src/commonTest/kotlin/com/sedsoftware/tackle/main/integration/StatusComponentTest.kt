@@ -54,7 +54,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any(), any()) } returns Responses.translation
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
-        everySuspend { vote(any(), any()) } returns Responses.poll
+        everySuspend { vote(any(), any()) } returns requireNotNull(testStatus.poll).copy(voted = true, ownVotes = listOf(1))
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns testStatus.copy(favourited = false)
         everySuspend { boost(any()) } returns testStatus.copy(reblogged = true)
@@ -491,12 +491,12 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     @Test
     fun `onVoteClick should call for vote`() = runTest {
         // given
-        component.onPollSelect(1, false)
+        component.onPollSelect(1, true)
         // when
         component.onVoteClick()
 
         // then
-        assertThat(activeModel.status.poll).isEqualTo(Responses.poll)
+        assertThat(activeModel.status.poll).isEqualTo(testStatus.poll?.copy(voted = true, ownVotes = listOf(1)))
         verifySuspend(exactly(1)) { api.vote(activeModel.status.poll?.id.orEmpty(), listOf(1)) }
     }
 

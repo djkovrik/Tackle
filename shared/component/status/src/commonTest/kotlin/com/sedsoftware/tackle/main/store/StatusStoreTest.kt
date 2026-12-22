@@ -47,7 +47,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any(), any()) } returns Responses.translation.copy(language = "en")
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
-        everySuspend { vote(any(), any()) } returns Responses.poll.copy(voted = true)
+        everySuspend { vote(any(), any()) } returns requireNotNull(testStatus.poll).copy(voted = true, ownVotes = listOf(0, 1))
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns testStatus.copy(favourited = false)
         everySuspend { boost(any()) } returns testStatus.copy(reblogged = true)
@@ -138,7 +138,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnTranslateClicked)
         assertThat(store.state.translation).isEqualTo(translated)
         assertThat(store.state.translationDisplayed).isTrue()
-        store.accept(StatusStore.Intent.OnPollOptionSelected(0, false))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(0, true))
         store.accept(StatusStore.Intent.OnRefreshPollClicked)
         assertThat(store.state.baseStatus.poll).isEqualTo(updated)
         assertThat(store.state.translation).isNull()
@@ -179,15 +179,17 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         val initial = requireNotNull(testStatus.poll)
         everySuspend { api.getPoll(initial.id) } throws IllegalStateException("offline")
         store.init()
-        store.accept(StatusStore.Intent.OnPollOptionSelected(0, false))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(0, true))
         store.accept(StatusStore.Intent.OnRefreshPollClicked)
         assertThat(labels.single() is StatusStore.Label.ErrorCaught).isTrue()
         assertThat(store.state.pollInProgress).isFalse()
+        assertThat(store.state.pollFailed).isTrue()
         assertThat(store.state.baseStatus.poll).isEqualTo(initial.copy(ownVotes = listOf(0)))
-        val updated = initial.copy(votesCount = initial.votesCount + 1)
+        val updated = initial.copy(votesCount = requireNotNull(initial.votesCount) + 1)
         everySuspend { api.getPoll(initial.id) } returns updated
         store.accept(StatusStore.Intent.OnRefreshPollClicked)
         assertThat(store.state.baseStatus.poll).isEqualTo(updated.copy(ownVotes = listOf(0)))
+        assertThat(store.state.pollFailed).isFalse()
     }
 
     @Test
@@ -281,7 +283,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         val pending = CompletableDeferred<Status>()
         pendingBoost = pending
         store.init()
-        store.accept(StatusStore.Intent.OnPollOptionSelected(1, false))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(1, true))
         store.accept(StatusStore.Intent.OnReblogClicked)
         store.accept(StatusStore.Intent.OnFavouriteClicked)
         assertThat(store.state.baseStatus.reblogged).isTrue()
@@ -523,10 +525,13 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnPollOptionSelected(0, true))
         // then
         assertThat(store.state.baseStatus.poll?.ownVotes).isNullOrEmpty()
-        // when
+        // Ignore stale modes and invalid indices even when called directly.
         store.accept(StatusStore.Intent.OnPollOptionSelected(1, false))
-        store.accept(StatusStore.Intent.OnPollOptionSelected(0, false))
-        assertThat(store.state.baseStatus.poll?.ownVotes).isEqualTo(listOf(0))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(-1, true))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(3, true))
+        store.accept(StatusStore.Intent.OnVoteClicked)
+        assertThat(store.state.baseStatus.poll?.ownVotes).isNullOrEmpty()
+        verifySuspend(exactly(0)) { api.vote(any(), any()) }
     }
 
     @Test

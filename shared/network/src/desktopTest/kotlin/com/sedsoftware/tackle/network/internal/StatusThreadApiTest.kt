@@ -114,7 +114,7 @@ class StatusThreadApiTest {
         val remainingSeconds = 3600L
         val deadline = Clock.System.now().epochSeconds + remainingSeconds
         val poll = PollMapper.map(Json.decodeFromString<PollResponse>(
-            """{"multiple":true,"options":[{"title":"A","votes_count":null},{"title":"B","votes_count":null}]}"""
+            """{"multiple":true,"hide_totals":true,"options":[{"title":"A","votes_count":null},{"title":"B","votes_count":null}]}"""
         )).copy(expiresAtEpochMillis = deadline * 1000)
         val edit = StatusUpdate("Question", "CW", false, emptyList(), poll)
         val body = checkRequests(422, mapOf("" to """{"error":"Too long"}"""), method = "PUT") {
@@ -129,6 +129,22 @@ class StatusThreadApiTest {
              "poll":{"options":["A","B"],"multiple":true,"hide_totals":true,"expires_in":$duration}}
         """
         assertThat(fields).isEqualTo(Json.parseToJsonElement(expected).jsonObject)
+    }
+
+    @Test
+    fun editingTextKeepsHideTotalsIndependentOfMissingCounts() = runTest {
+        val fixture = File("src/commonTest/resources/responses/api_v1_statuses_normal.json").readText()
+        val deadline = Clock.System.now().toEpochMilliseconds() + 3600000L
+        for (hidden in listOf(false, true)) {
+            for (count in listOf("", ""","votes_count":null""", ""","votes_count":0""")) {
+                val raw = """{"hide_totals":$hidden,"options":[{"title":"A"$count},{"title":"B"$count}]}"""
+                val poll = PollMapper.map(Json.decodeFromString<PollResponse>(raw)).copy(expiresAtEpochMillis = deadline)
+                val edit = StatusUpdate("Changed", "", false, emptyList(), poll)
+                val body = checkRequests(HTTP_OK, mapOf("" to fixture), method = "PUT") { updateStatus("003", edit) }
+                val fields = Json.parseToJsonElement(body).jsonObject.getValue("poll").jsonObject
+                assertThat(fields.getValue("hide_totals").jsonPrimitive.content).isEqualTo(hidden.toString())
+            }
+        }
     }
 
     private suspend fun checkRequests(

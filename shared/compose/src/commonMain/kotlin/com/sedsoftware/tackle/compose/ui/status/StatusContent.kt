@@ -166,6 +166,9 @@ private fun StatusBody(
                 onVote = component::onVoteClick,
                 onRefresh = component::onRefreshPollClick,
                 inProgress = model.pollInProgress,
+                submitting = model.pollSubmitting,
+                failed = model.pollFailed,
+                inlinedContent = inlinedContent,
             )
         }
 

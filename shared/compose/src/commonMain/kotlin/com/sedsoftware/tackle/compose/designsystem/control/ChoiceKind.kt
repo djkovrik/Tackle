@@ -72,7 +72,7 @@ internal fun MulberryChoice(
 }
 
 @Composable
-private fun ChoiceMark(kind: ChoiceKind, checked: Boolean) {
+internal fun ChoiceMark(kind: ChoiceKind, checked: Boolean) {
     val colors = MaterialTheme.colorScheme
     val shape = if (kind == ChoiceKind.Checkbox) RoundedCornerShape(6.dp) else CircleShape
     val frame = when {

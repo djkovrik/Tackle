@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.main.model
 
+import com.sedsoftware.tackle.main.domain.hasSameChoices
+import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusQuote
@@ -72,5 +74,10 @@ private fun Status.withExistingFilters(previous: Status): Status {
         else -> currentQuote
     }
     val matches = if (sameRevision) (filtered + previous.filtered).distinctBy { it.filter.id } else filtered
-    return copy(filtered = matches, quote = merged)
+    return copy(filtered = matches, quote = merged, poll = if (sameRevision) poll.retainVote(previous.poll) else poll)
+}
+
+private fun Poll?.retainVote(previous: Poll?): Poll? {
+    if (previous?.voted != true || this?.voted == true) return this
+    return if (this == null || previous.hasSameChoices(this)) previous else this
 }
