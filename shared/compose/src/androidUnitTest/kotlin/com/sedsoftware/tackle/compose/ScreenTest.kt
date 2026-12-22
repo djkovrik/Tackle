@@ -70,6 +70,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "WindowCloseProfile", "WindowCloseSaving",
                 "HomeIconRail", "HomeLabelledRail", "HomeRailLargeText",
                 "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
                 "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",

@@ -54,6 +54,10 @@ import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.main.MainComponent
+import com.sedsoftware.tackle.main.integration.MainComponentPreview
+import com.sedsoftware.tackle.profile.ProfileEditorComponent
+import com.sedsoftware.tackle.profile.integration.ProfileTabComponentPreview
+import com.sedsoftware.tackle.root.WindowClose
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.gateway.StatusComponentApi
@@ -90,6 +94,10 @@ import kotlinx.datetime.toInstant
 
 class RootSessionTest : ComponentTest<RootComponent>() {
     @Test
+    fun windowCloseProtectsProfileUnderPreferencesWithoutPoppingTheRoute() =
+        checkWindowClose(component, mainOutput)
+
+    @Test
     fun instanceCannotRetryAnAnnouncementWriteWithAnotherToken() =
         component.checkInstanceRetry(authorized, mainOutput, settings)
 
@@ -114,11 +122,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
 
     @BeforeTest
     fun signIn() {
-        everySuspend { authorized.getRelationships(any()) } calls { (ids: List<String>) -> ids.map { Relationship(it) } }
-        everySuspend { authorized.getFamiliarFollowers(any()) } returns emptyList()
-        everySuspend { authorized.getAccountFeaturedTags(any()) } returns emptyList()
-        everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(emptyList(), null)
-        everySuspend { authorized.getPreferences() } returns UserPreferences(language = "fr")
+        stubSession(authorized)
         setUp()
         authOutput(ComponentOutput.Auth.AuthFlowCompleted)
     }
@@ -1176,4 +1180,31 @@ private fun RootComponent.checkPendingTap(
     signIn()
     val next = childStack.active.instance as RootComponent.Child.Main
     verify(exactly(0)) { next.component.openPushNotifications() }
+}
+
+private fun checkWindowClose(component: RootComponent, mainOutput: (ComponentOutput) -> Unit) {
+    val main = (component.childStack.active.instance as RootComponent.Child.Main).component
+    val profile = ProfileTabComponentPreview(editorState = ProfileEditorComponent.Model(open = true, dirty = true))
+    val tabs = MainComponentPreview(MainComponent.Child.ProfileTab(profile))
+    every { main.childStack } returns tabs.childStack
+    mainOutput(ComponentOutput.ProfileTab.PreferencesRequested)
+    val window = component.windowClose
+    window.request { error("Dirty profile must keep the window open") }
+    val prompt = window.prompt.value as WindowClose.Prompt.Confirm
+    prompt.stay()
+    assertThat(component.childStack.active.instance).isEqualTo(RootComponent.Child.Preferences)
+    window.request { error("Navigation must cancel the old request") }
+    val stale = window.prompt.value as WindowClose.Prompt.Confirm
+    component.onBack()
+    stale.discard()
+    assertThat(window.prompt.value).isEqualTo(WindowClose.Prompt.Idle)
+    assertThat(component.childStack.active.instance).hasClass(RootComponent.Child.Main::class)
+}
+
+private fun stubSession(authorized: AuthorizedApi) {
+    everySuspend { authorized.getRelationships(any()) } calls { (ids: List<String>) -> ids.map { Relationship(it) } }
+    everySuspend { authorized.getFamiliarFollowers(any()) } returns emptyList()
+    everySuspend { authorized.getAccountFeaturedTags(any()) } returns emptyList()
+    everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(emptyList(), null)
+    everySuspend { authorized.getPreferences() } returns UserPreferences(language = "fr")
 }

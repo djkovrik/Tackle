@@ -1,0 +1,101 @@
+package com.sedsoftware.tackle.compose.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
+import com.sedsoftware.tackle.compose.designsystem.control.MessageKind
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.root.WindowClose
+import org.jetbrains.compose.resources.stringResource
+import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.window_close_discard
+import tackle.shared.compose.generated.resources.window_close_profile
+import tackle.shared.compose.generated.resources.window_close_saving
+import tackle.shared.compose.generated.resources.window_close_stay
+import tackle.shared.compose.generated.resources.window_close_title
+
+@Composable
+internal fun WindowCloseContent(close: WindowClose) {
+    val prompt by close.prompt.subscribeAsState()
+    when (val decision = prompt) {
+        WindowClose.Prompt.Idle -> Unit
+        WindowClose.Prompt.Saving -> WindowSavingMessage()
+        is WindowClose.Prompt.Confirm -> key(decision) {
+            Dialog(onDismissRequest = decision.stay) {
+                WindowClosePanel(decision.forms, decision.stay, decision.discard)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WindowSavingMessage() = MulberryTheme {
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+        MulberryMessage(stringResource(Res.string.window_close_saving), MessageKind.Info, Modifier.widthIn(max = 480.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WindowClosePanel(forms: Set<WindowClose.Form>, stay: () -> Unit, discard: () -> Unit) = MulberryTheme {
+    val focus = remember { FocusRequester() }
+    Surface(Modifier.widthIn(max = 380.dp).fillMaxWidth(), shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Text(
+                stringResource(Res.string.window_close_title),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+            )
+            forms.forEach { form ->
+                val message = when (form) {
+                    WindowClose.Form.Profile -> Res.string.window_close_profile
+                }
+                Text(stringResource(message), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+            ) {
+                MulberryButton(
+                    stringResource(Res.string.window_close_stay), stay, Modifier.focusRequester(focus),
+                    size = ButtonSize.Compact, priority = ButtonPriority.Text,
+                )
+                MulberryButton(
+                    stringResource(Res.string.window_close_discard), discard,
+                    size = ButtonSize.Compact, priority = ButtonPriority.DestructiveText,
+                )
+            }
+        }
+    }
+    LaunchedEffect(focus) { focus.requestFocus() }
+}

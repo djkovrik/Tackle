@@ -30,7 +30,7 @@ internal class ProfileEditorStoreProvider(
             executorFactory = coroutineExecutorFactory(dispatchers.main) {
                 var loading: Job? = null
                 onAction<Action.Load> { action ->
-                    dispatch(Msg.Loading)
+                    dispatch(Msg.Loading(action.afterSave))
                     loading = launch {
                         unwrap(
                             result = withContext(dispatchers.io) { manager.load() },
@@ -92,13 +92,16 @@ internal class ProfileEditorStoreProvider(
             reducer = { msg ->
                 when (msg) {
                     Msg.Closed -> State()
-                    Msg.Loading -> State(Model(open = true, busy = true))
-                    Msg.Writing -> copy(model = model.copy(busy = true, failed = false, saved = false), retry = null)
+                    is Msg.Loading -> State(Model(open = true, busy = true, saving = msg.afterSave))
+                    Msg.Writing -> copy(
+                        model = model.copy(busy = true, saving = true, failed = false, saved = false),
+                        retry = null,
+                    )
                     is Msg.Confirm -> copy(model = model.copy(confirmDiscard = msg.show))
                     is Msg.Edited -> edited(msg.draft)
                     is Msg.Loaded -> loaded(msg.snapshot, msg.saved)
                     is Msg.Failed -> copy(
-                        model = model.copy(busy = false, failed = true, refreshFailed = msg.refresh),
+                        model = model.copy(busy = false, saving = false, failed = true, refreshFailed = msg.refresh),
                         retry = msg.retry,
                     )
                 }
@@ -112,7 +115,7 @@ internal class ProfileEditorStoreProvider(
 
     private sealed interface Msg {
         data object Closed : Msg
-        data object Loading : Msg
+        data class Loading(val afterSave: Boolean) : Msg
         data object Writing : Msg
         data class Confirm(val show: Boolean) : Msg
         data class Edited(val draft: EditableProfile) : Msg

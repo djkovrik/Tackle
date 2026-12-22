@@ -1,0 +1,7 @@
+<resources>
+    <string name="window_close_title">Закрыть Tackle?</string>
+    <string name="window_close_profile">Изменения профиля не сохранятся.</string>
+    <string name="window_close_stay">Остаться</string>
+    <string name="window_close_discard">Закрыть без сохранения</string>
+    <string name="window_close_saving">Дождитесь окончания сохранения и закройте окно ещё раз.</string>
+</resources>

@@ -32,6 +32,8 @@ interface ProfileEditorComponent {
         val refreshFailed: Boolean = false,
         val confirmDiscard: Boolean = false,
         val maxFields: Int = DEFAULT_MAX_FIELDS,
+        // Includes the authoritative refresh following a write, unlike an initial read.
+        val saving: Boolean = false,
     )
 
     companion object {

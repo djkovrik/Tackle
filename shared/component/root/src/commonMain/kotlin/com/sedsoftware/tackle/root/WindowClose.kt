@@ -1,0 +1,105 @@
+package com.sedsoftware.tackle.root
+
+import com.arkivanov.decompose.Cancellation
+import com.arkivanov.decompose.router.stack.ChildStack
+import com.arkivanov.decompose.value.MutableValue
+import com.arkivanov.decompose.value.Value
+import com.arkivanov.decompose.value.operator.map
+import com.arkivanov.essenty.lifecycle.Lifecycle
+import com.arkivanov.essenty.lifecycle.doOnDestroy
+import com.sedsoftware.tackle.main.MainComponent
+
+/** D08.72. Only the desktop host requests exit. All decisions run synchronously on the UI thread. */
+class WindowClose internal constructor(
+    lifecycle: Lifecycle,
+    private val stack: Value<ChildStack<*, RootComponent.Child>>,
+) {
+    enum class Form { Profile }
+
+    sealed interface Prompt {
+        data object Idle : Prompt
+        data object Saving : Prompt
+        class Confirm internal constructor(val forms: Set<Form>, val stay: () -> Unit, val discard: () -> Unit) : Prompt
+    }
+
+    private val current = MutableValue<Prompt>(Prompt.Idle)
+    val prompt: Value<Prompt> = current
+    private val subscriptions = mutableListOf<Cancellation>()
+    private var finished = false
+
+    init {
+        lifecycle.doOnDestroy {
+            finished = true
+            clear()
+        }
+    }
+
+    fun request(exit: () -> Unit) {
+        if (finished || current.value != Prompt.Idle) return
+        val snapshot = Snapshot()
+        snapshot.collect(stack)
+        when {
+            snapshot.saving -> current.value = Prompt.Saving
+            snapshot.forms.isEmpty() -> finish(exit)
+            else -> {
+                // A stale click from a dismissed or replaced dialog must never approve another request.
+                lateinit var decision: Prompt.Confirm
+                decision = Prompt.Confirm(
+                    forms = snapshot.forms,
+                    stay = { if (current.value === decision) clear() },
+                    discard = { if (current.value === decision) finish(exit) },
+                )
+                current.value = decision
+            }
+        }
+    }
+
+    private fun finish(exit: () -> Unit) {
+        finished = true
+        clear()
+        exit()
+    }
+
+    private fun clear() {
+        subscriptions.forEach { it.cancel() }
+        subscriptions.clear()
+        current.value = Prompt.Idle
+    }
+
+    // Observe only while a decision is pending. Any route or draft change invalidates consent.
+    // Retained tabs still own drafts, even when another tab or a root child covers them.
+    private inner class Snapshot {
+        val forms = mutableSetOf<Form>()
+        var saving = false
+
+        fun collect(root: Value<ChildStack<*, RootComponent.Child>>) {
+            for (entry in watch(root).items) {
+                val main = entry.instance as? RootComponent.Child.Main ?: continue
+                collectTabs(main.component)
+            }
+        }
+
+        private fun collectTabs(main: MainComponent) {
+            for (tab in watch(main.childStack).items) {
+                val profile = tab.instance as? MainComponent.Child.ProfileTab ?: continue
+                val editor = profile.component.editor
+                // Replace the editor's discard prompt with the window decision, keeping its draft.
+                if (editor.model.value.confirmDiscard) editor.onKeepEditing()
+                // The write and its read-back are a single operation for the window.
+                if (editor.model.value.saving) {
+                    watch(editor.model.map { it.saving })
+                    saving = true
+                } else {
+                    val model = watch(editor.model)
+                    if (model.open && model.dirty) forms += Form.Profile
+                }
+            }
+        }
+
+        private fun <T : Any> watch(source: Value<T>): T {
+            val initial = source.value
+            subscriptions += source.subscribe { if (it != initial) clear() }
+            return initial
+        }
+    }
+}

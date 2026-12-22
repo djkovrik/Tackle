@@ -56,7 +56,7 @@ fun main() {
 
     application {
         val windowState = rememberWindowState()
-        Window(onCloseRequest = ::exitApplication, state = windowState, title = "Tackle") {
+        Window(onCloseRequest = { root.windowClose.request(::exitApplication) }, state = windowState, title = "Tackle") {
             LifecycleController(lifecycle, windowState, LocalWindowInfo.current)
             val dialogSettings = createDialogSettings(window)
             TackleTheme {

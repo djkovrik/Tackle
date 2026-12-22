@@ -38,7 +38,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 
 internal enum class ButtonSize { Compact, Regular }
-internal enum class ButtonPriority { Primary, Secondary, Text }
+internal enum class ButtonPriority { Primary, Secondary, Text, DestructiveText }
 
 // D05.1. The caller owns the pending operation and clears loading on completion or failure.
 @Composable
@@ -57,6 +57,7 @@ internal fun MulberryButton(
         ButtonPriority.Primary -> colors.primary to colors.onPrimary
         ButtonPriority.Secondary -> colors.secondaryContainer to colors.onSecondaryContainer
         ButtonPriority.Text -> Color.Transparent to colors.primary
+        ButtonPriority.DestructiveText -> Color.Transparent to colors.error
     }
     val compact = size == ButtonSize.Compact
     val style = if (compact) MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp) else MaterialTheme.typography.bodyMedium

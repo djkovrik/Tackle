@@ -1,0 +1,30 @@
+package com.sedsoftware.tackle.compose.preview
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.ui.WindowClosePanel
+import com.sedsoftware.tackle.compose.ui.WindowSavingMessage
+import com.sedsoftware.tackle.root.WindowClose
+import org.jetbrains.compose.ui.tooling.preview.Preview
+
+@Preview
+@Composable
+private fun PreviewWindowCloseProfile() = ScreenPreview {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)).padding(12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        WindowClosePanel(setOf(WindowClose.Form.Profile), stay = {}, discard = {})
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewWindowCloseSaving() = ScreenPreview { WindowSavingMessage() }

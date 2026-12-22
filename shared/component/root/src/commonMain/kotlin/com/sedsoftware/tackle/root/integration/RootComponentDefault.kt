@@ -65,6 +65,7 @@ import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentDefault
 import com.sedsoftware.tackle.root.HistoryComponent
 import com.sedsoftware.tackle.root.RootComponent
+import com.sedsoftware.tackle.root.WindowClose
 import com.sedsoftware.tackle.root.RootComponent.Child
 import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
 import com.sedsoftware.tackle.root.gateway.ThreadComponentApi
@@ -318,6 +319,7 @@ class RootComponentDefault internal constructor(
         )
 
     override val childStack: Value<ChildStack<*, Child>> = stack
+    override val windowClose = WindowClose(lifecycle, childStack)
 
     override val errorMessages: Flow<TackleException>
         get() = exceptionHandler.messaging

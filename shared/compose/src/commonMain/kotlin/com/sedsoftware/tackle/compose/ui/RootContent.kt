@@ -157,6 +157,7 @@ fun RootContent(
             bottomSheetState.show()
         }
     }
+    WindowCloseContent(component.windowClose)
 }
 
 

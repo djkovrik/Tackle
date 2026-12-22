@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 interface RootComponent : BackHandlerOwner {
 
     val childStack: Value<ChildStack<*, Child>>
+    val windowClose: WindowClose
 
     val alternateTextDialog: Value<ChildSlot<*, AlternateTextComponent>>
 

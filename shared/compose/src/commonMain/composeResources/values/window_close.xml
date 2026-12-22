@@ -1,0 +1,7 @@
+<resources>
+    <string name="window_close_title">Close Tackle?</string>
+    <string name="window_close_profile">Your profile changes will be lost.</string>
+    <string name="window_close_stay">Stay</string>
+    <string name="window_close_discard">Close without saving</string>
+    <string name="window_close_saving">Wait for saving to finish, then close the window again.</string>
+</resources>
