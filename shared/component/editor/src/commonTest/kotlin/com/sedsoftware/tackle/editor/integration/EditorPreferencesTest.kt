@@ -1,5 +1,9 @@
 package com.sedsoftware.tackle.editor.integration
 
+import com.sedsoftware.tackle.domain.api.TackleDispatchers
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Runnable
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.arkivanov.decompose.DefaultComponentContext
@@ -27,10 +31,18 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 
 class EditorPreferencesTest : ComponentTest<EditorComponent>() {
+    private var ioDispatcher: CoroutineDispatcher = testDispatchers.io
+    private val pending = ArrayDeque<Runnable>()
+    private val queuedIo = object : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            pending.addLast(block)
+        }
+    }
     private var editorSettings = EditorComponentSettingsStub()
     private val api: EditorComponentGateways.Api = mock {
         everySuspend { getServerEmojis() } returns Responses.emojis
         everySuspend { sendStatus(any()) } returns Responses.statusNormal
+        everySuspend { sendStatusScheduled(any()) } returns Responses.statusScheduled
     }
     private val database: EditorComponentGateways.Database = mock {
         everySuspend { cacheServerEmojis(any()) } returns Unit
@@ -45,12 +57,88 @@ class EditorPreferencesTest : ComponentTest<EditorComponent>() {
             database = database,
             settings = editorSettings,
             tools = EditorComponentToolsStub(),
-            dispatchers = testDispatchers,
+            dispatchers = object : TackleDispatchers by testDispatchers {
+                override val io = ioDispatcher
+            },
             editorOutput = { componentOutput.add(it) },
         )
 
     @AfterTest
     fun afterTest() = tearDown()
+
+    @Test
+    fun immediateSendBeforeCatalogUsesAccountPreference() = runTest {
+        startBeforeCatalog(UserPreferences(language = "ru"), "ru")
+        component.onSendButtonClick()
+        while (pending.isNotEmpty()) pending.removeLast().run()
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.language == "ru" }) }
+    }
+
+    @Test
+    fun scheduledSendBeforeCatalogUsesDeviceLanguage() = runTest {
+        startBeforeCatalog(UserPreferences(), "en")
+        component.onScheduleDateSelect(4_102_444_800_000L)
+        component.onScheduleTimeSelect(12, 15, true)
+        component.onSendButtonClick()
+        while (pending.isNotEmpty()) pending.removeLast().run()
+        verifySuspend(exactly(1)) { api.sendStatusScheduled(matching { it.language == "en" }) }
+    }
+
+    private fun startBeforeCatalog(defaults: UserPreferences, expected: String) {
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo)
+        editorSettings = EditorComponentSettingsStub(defaults).apply { lastSelectedLanguageCode = "" }
+        ioDispatcher = queuedIo
+        setUp()
+        // Let the limit arrive ahead of the header catalog. Unknown limits prohibit sending.
+        while (!component.model.value.instanceInfoLoaded && pending.isNotEmpty()) pending.removeLast().run()
+        assertThat(component.model.value.instanceInfoLoaded).isEqualTo(true)
+        component.onTextInput("Draft", 5 to 5)
+        val header = component.header.model.value
+        assertThat(header.availableLocales).isEqualTo(emptyList())
+        assertThat(header.selectedLocale.languageCode).isEqualTo(expected)
+    }
+
+    @Test
+    fun cancellingPreservesMigratedLanguageAndDoesNotDirtyOrPublishDraft() = runTest {
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo)
+        editorSettings.lastSelectedLanguageCode = "EN"
+        editorSettings.lastSelectedLanguageName = "Английский"
+        setUp()
+        val header = component.header
+        assertThat(header.model.value.recentLocales).isEqualTo(listOf(AppLocale("English", "EN")))
+        repeat(2) {
+            header.onLocalePickerRequest(true)
+            component.onBackButtonClick()
+            assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
+        }
+        assertThat(editorSettings.lastSelectedLanguageName).isEqualTo("Английский")
+        component.onTextInput("Hello", 2 to 4)
+        header.onLocalePickerRequest(true)
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        header.onLocalePickerRequest(false)
+        component.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.language == "EN" }) }
+    }
+
+    @Test
+    fun stalePickerCannotChangeDraftHistoryOrPayload() = runTest {
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo)
+        setUp()
+        val header = component.header
+        header.onLocaleSelect(AppLocale("German", "de"))
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Changed)
+        component.onTextInput("Hello", 3 to 4)
+        header.onLocalePickerRequest(true)
+        val before = header.model.value
+        editorSettings.currentSession = false
+        header.onLocaleSelect(AppLocale("French", "fr"))
+        header.onLocalePickerRequest(false)
+        component.onSendButtonClick()
+        assertThat(header.model.value).isEqualTo(before)
+        assertThat(editorSettings.lastSelectedLanguageCode).isEqualTo("de")
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
 
     @Test
     fun staleSessionRejectsHintsEmojiPanelAndQueryActions() = runTest {
@@ -178,7 +266,11 @@ class EditorPreferencesTest : ComponentTest<EditorComponent>() {
         setUp()
         assertThat(component.header.model.value.selectedLocale.languageCode).isEqualTo("en")
         assertThat(component.model.value.quoteApprovalPolicy).isEqualTo(null)
-        component.header.onLocaleSelect(AppLocale("French", "fr"))
+        for (code in listOf("ru", "de", "en", "fr")) {
+            component.header.onLocalePickerRequest(true)
+            component.header.onLocaleSelect(AppLocale(code, code))
+        }
+        assertThat(component.header.model.value.recentLocales.map { it.languageCode }).isEqualTo(listOf("fr", "en", "de"))
         component.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
         component.onWarningButtonClick()
         component.warning.onTextInput("Spoilers")

@@ -50,6 +50,9 @@ internal class EditorTabComponentSettings(
             if (isCurrentSession()) settings.emojiLastCachedTimestamp = value
         }
 
+    override val recentLanguageCodes: List<String>
+        get() = if (isCurrentSession()) settings.recentLanguageCodes else emptyList()
+
     override var lastSelectedLanguageName: String
         get() = settings.lastSelectedLanguageName.takeIf { isCurrentSession() }.orEmpty()
         set(value) {

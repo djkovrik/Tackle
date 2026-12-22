@@ -57,6 +57,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.getTitle
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
+import com.sedsoftware.tackle.compose.ui.editor.child.header.content.LanguageSelectorDialog
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
@@ -90,7 +91,7 @@ internal fun EditorHeaderContent(
     isDirect: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-    onLocalePickerRequest: () -> Unit = {},
+    languageComponent: EditorHeaderComponent? = null,
     onVisibilityPickerRequest: () -> Unit = {},
     onSendClick: () -> Unit = {},
     onBackClick: () -> Unit = {},
@@ -177,7 +178,7 @@ internal fun EditorHeaderContent(
                 }
             }
             Box {
-                HeaderSettings(model, enabled, containerColor, contentColor, onLocalePickerRequest, onVisibilityPickerRequest)
+                HeaderSettings(model, enabled, containerColor, contentColor, languageComponent, onVisibilityPickerRequest)
                 // Paparazzi renders the host window only. Use the same card over the controls there.
                 if (open && previewCard) {
                     Surface(
@@ -275,7 +276,7 @@ private fun HeaderSettings(
     enabled: Boolean,
     background: Color,
     foreground: Color,
-    onLocale: () -> Unit,
+    languageComponent: EditorHeaderComponent?,
     onVisibility: () -> Unit,
 ) {
     val audience = remember { FocusRequester() }
@@ -292,7 +293,17 @@ private fun HeaderSettings(
     val label = stringResource(model.statusVisibility.getTitle())
     val description = stringResource(Res.string.editor_audience) + " · " + label
     val language = model.selectedLocale.languageCode.uppercase().ifBlank { stringResource(Res.string.editor_language_default) }
-    val languageLabel = stringResource(Res.string.editor_choose_language, language)
+    val languageLabel = stringResource(Res.string.editor_choose_language, model.selectedLocale.languageName.ifBlank { language })
+    val state = stringResource(if (model.localePickerDisplayed) Res.string.menu_expanded else Res.string.menu_collapsed)
+    val trigger = remember(languageComponent) { FocusRequester() }
+    var returnToCode by remember(languageComponent) { mutableStateOf(false) }
+    LaunchedEffect(languageComponent, model.localePickerDisplayed) {
+        if (model.localePickerDisplayed) returnToCode = true
+        else if (returnToCode && enabled) {
+            trigger.requestFocus()
+            returnToCode = false
+        }
+    }
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = TackleSpacing.screenEdge),
         horizontalArrangement = Arrangement.spacedBy(TackleSpacing.postBlock),
@@ -302,10 +313,19 @@ private fun HeaderSettings(
             modifier = Modifier.focusRequester(audience).testTag("editor:audience").semantics { contentDescription = description },
             icon = visibilityIcon,
         )
-        Picker(
-            language, enabled && model.localePickerAvailable, background, foreground, onLocale,
-            modifier = Modifier.semantics { contentDescription = languageLabel },
-        )
+        Box {
+            Picker(
+                language, enabled && model.localePickerAvailable, background, foreground,
+                onClick = { languageComponent?.onLocalePickerRequest(true) },
+                modifier = Modifier.focusRequester(trigger).testTag("editor:language").semantics {
+                    contentDescription = languageLabel
+                    stateDescription = state
+                },
+            )
+            if (enabled && model.localePickerDisplayed && languageComponent != null) {
+                androidx.compose.runtime.key(languageComponent) { LanguageSelectorDialog(languageComponent, model) }
+            }
+        }
     }
 }
 

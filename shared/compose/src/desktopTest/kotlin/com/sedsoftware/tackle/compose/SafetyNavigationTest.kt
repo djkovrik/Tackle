@@ -495,6 +495,7 @@ abstract class NavigationTestSession {
             "getToken" to credentials.token, "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
             "getUseServerPreferences" to true, "getPreferences" to savedPreferences,
             "getEmojiLastCachedTimestamp" to "2020-01-01", "setEmojiLastCachedTimestamp" to Unit,
+            "getRecentLanguageCodes" to emptyList<String>(),
             "getLastSelectedLanguageCode" to "", "getLastSelectedLanguageName" to "",
             "setUseServerPreferences" to Unit, "setPreferences" to Unit,
             "setOwnAvatar" to Unit, "setOwnUsername" to Unit, "setOwnId" to Unit,
@@ -508,9 +509,11 @@ abstract class NavigationTestSession {
         "findEmoji" to flowOf(editorEmojis),
     )
 
+    protected open val editorLocales = listOf(AppLocale("English", "en"))
+
     private fun testTools(): TacklePlatformTools = fake(
         "getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit,
-        "getAvailableLocales" to listOf(AppLocale("English", "en")),
+        "getAvailableLocales" to editorLocales,
     )
 
     protected fun createHomeRoot(

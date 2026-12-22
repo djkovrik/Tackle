@@ -12,7 +12,9 @@ internal class EditorHeaderManager(
     private val tools: EditorHeaderComponentGateways.Tools,
     private val preferences: UserPreferences = UserPreferences(),
 ) {
-    private val availableLocales by lazy { tools.getAvailableLocales() }
+    private val availableLocales by lazy {
+        tools.getAvailableLocales().filter { it.languageCode.isNotBlank() }.distinctBy { it.languageCode.lowercase() }
+    }
 
     fun initialVisibility(replyVisibility: StatusVisibility?, allowDirect: Boolean): StatusVisibility {
         val preferred = preferences.visibility ?: StatusVisibility.PUBLIC
@@ -27,16 +29,14 @@ internal class EditorHeaderManager(
         )
     }
 
-    fun getRecommendedLocale(): Result<AppLocale> = runCatching {
-        if (settings.lastSelectedLanguageName.isNotEmpty() && settings.lastSelectedLanguageCode.isNotEmpty()) {
-            return@runCatching AppLocale(
-                languageName = settings.lastSelectedLanguageName,
-                languageCode = settings.lastSelectedLanguageCode,
-            )
-        }
+    fun isCurrentSession(): Boolean = settings.isCurrentSession()
 
-        val code = preferences.language?.takeIf { it.isNotBlank() } ?: return@runCatching tools.getCurrentLocale()
-        availableLocales.firstOrNull { it.languageCode.equals(code, ignoreCase = true) } ?: AppLocale(code, code)
+    fun savedLocales(): List<AppLocale> = settings.recentLanguageCodes.map { AppLocale(it, it) }
+
+    // The outgoing code must be ready before the asynchronous platform catalog.
+    fun getRecommendedLocale(saved: List<AppLocale>? = null): Result<AppLocale> = runCatching {
+        (saved ?: savedLocales()).firstOrNull() ?: preferences.language?.takeIf { it.isNotBlank() }?.let { AppLocale(it, it) }
+            ?: tools.getCurrentLocale()
     }
 
     fun getAvailableLocales(): Result<List<AppLocale>> = runCatching {
@@ -44,7 +44,6 @@ internal class EditorHeaderManager(
     }
 
     fun saveSelectedLocale(locale: AppLocale): Result<AppLocale> = runCatching {
-        settings.lastSelectedLanguageName = locale.languageName
         settings.lastSelectedLanguageCode = locale.languageCode
         return@runCatching locale
     }

@@ -87,7 +87,6 @@ import com.sedsoftware.tackle.compose.ui.editor.child.attachment.EditorAttachmen
 import com.sedsoftware.tackle.compose.ui.editor.child.details.EditorAttachmentDetailsContent
 import com.sedsoftware.tackle.compose.ui.editor.child.emoji.EditorEmojisContent
 import com.sedsoftware.tackle.compose.ui.editor.child.header.EditorHeaderContent
-import com.sedsoftware.tackle.compose.ui.editor.child.header.content.LanguageSelectorDialog
 import com.sedsoftware.tackle.compose.ui.editor.child.header.content.VisibilitySelectorDialog
 import com.sedsoftware.tackle.compose.ui.editor.child.poll.EditorPollContent
 import com.sedsoftware.tackle.compose.ui.editor.child.warning.EditorWarningContent
@@ -201,7 +200,7 @@ internal fun EditorContent(
                 isDirect = editorModel.replyVisibility == StatusVisibility.DIRECT,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                onLocalePickerRequest = { component.header.onLocalePickerRequest(true) },
+                languageComponent = component.header,
                 onVisibilityPickerRequest = { component.header.onStatusVisibilityPickerRequest(true) },
                 onSendClick = { component.onSendButtonClick() },
                 onBackClick = { component.onBackButtonClick() },
@@ -358,21 +357,6 @@ private fun EditorDialogs(
     }
     if (pollModel.pollContentVisible && pollModel.durationPickerVisible) {
         androidx.compose.runtime.key(component) { PollSettingsDialog(component.poll, pollModel) }
-    }
-
-    // Locale dialog
-    if (headerModel.localePickerDisplayed) {
-        LanguageSelectorDialog(
-            model = headerModel,
-            modifier = Modifier,
-            onDismissRequest = {
-                component.header.onLocalePickerRequest(false)
-            },
-            onConfirmation = { locale: AppLocale ->
-                component.header.onLocaleSelect(locale)
-                component.header.onLocalePickerRequest(false)
-            },
-        )
     }
 
     // Visibility dialog

@@ -262,7 +262,9 @@ class EditorComponentDefault(
             attachmentsModel.attachments.isNotEmpty() -> Draft.WithAttachments
             editorModel.statusText != initialText || editorModel.scheduledDate > 0 -> Draft.Changed
             headerModel.statusVisibility != initialVisibility ||
-                headerModel.selectedLocale != headerModel.recommendedLocale -> Draft.Changed
+                !headerModel.selectedLocale.languageCode.equals(
+                    headerModel.recommendedLocale.languageCode, ignoreCase = true,
+                ) -> Draft.Changed
             editorModel.quotesSupported && editorModel.quoteApprovalPolicy != initialPolicy -> Draft.Changed
             warningModel.text.isNotEmpty() || pollChanged() -> Draft.Changed
             else -> Draft.Clean
@@ -363,7 +365,7 @@ class EditorComponentDefault(
     }
 
     override fun onSendButtonClick() {
-        if (!canEdit() || headerModel.statusVisibilityPickerDisplayed) return
+        if (!canEdit() || headerModel.statusVisibilityPickerDisplayed || headerModel.localePickerDisplayed) return
         if (!canSend() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
@@ -391,6 +393,7 @@ class EditorComponentDefault(
     override fun onBackButtonClick() {
         when {
             attachmentDetailsDialog.value.child != null -> attachmentDetailsDialog.value.child?.instance?.onBackButtonClick()
+            headerModel.localePickerDisplayed -> header.onLocalePickerRequest(false)
             emojiQuery.value != null -> onEmojiQuery(null)
             emojis.model.value.emojisContentVisible -> onEmojisButtonClick()
             editorModel.suggestions.isNotEmpty() -> dismissHints()

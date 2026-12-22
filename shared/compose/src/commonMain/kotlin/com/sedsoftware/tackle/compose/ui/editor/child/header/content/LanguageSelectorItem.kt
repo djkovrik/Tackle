@@ -1,24 +1,31 @@
 package com.sedsoftware.tackle.compose.ui.editor.child.header.content
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
+import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.editor_language_default
+import tackle.shared.compose.generated.resources.editor_language_recommended
 
 @Composable
 internal fun LanguageSelectorItem(
@@ -29,103 +36,37 @@ internal fun LanguageSelectorItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
-
+    val colors = MaterialTheme.colorScheme
+    val known = language.isNotBlank() && !language.equals(code, ignoreCase = true)
     Row(
+        modifier.fillMaxWidth().testTag("editor:language:${code.lowercase()}")
+            .background(if (checked) colors.secondaryContainer else Color.Transparent)
+            .selectable(checked, role = Role.RadioButton, onClick = onClick)
+            .tackleActionSize().padding(horizontal = TackleSpacing.quoteInset, vertical = TackleSpacing.postBlock),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .size(width = 340.dp, height = 54.dp)
+        horizontalArrangement = Arrangement.spacedBy(TackleSpacing.postBlock),
     ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = { checked: Boolean ->
-                if (checked) onClick.invoke()
-            },
-            colors = CheckboxDefaults.colors(
-                checkedColor = MaterialTheme.colorScheme.primary,
-                uncheckedColor = MaterialTheme.colorScheme.primary,
-                checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-        )
-
-        Column(
-            modifier = Modifier
-                .weight(weight = 1f, true)
-                .clickable(onClick = onClick)
-        ) {
+        Column(Modifier.weight(1f)) {
             Text(
-                text = language,
-                color = MaterialTheme.colorScheme.onBackground,
+                if (known) language else code.uppercase(),
+                color = if (checked) colors.primary else colors.onSurface,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
-
-            if (default) {
+            if (default && !checked) {
                 Text(
-                    text = stringResource(resource = Res.string.editor_language_default),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    style = MaterialTheme.typography.bodySmall,
+                    stringResource(Res.string.editor_language_recommended),
+                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
-
-        Text(
-            text = code,
-            color = MaterialTheme.colorScheme.tertiary,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(all = 16.dp)
-        )
-    }
-}
-
-@Composable
-@Preview
-private fun LanguageSelectorItemNormalPreview() {
-    TackleScreenPreview {
-        LanguageSelectorItem(
-            checked = false,
-            default = false,
-            language = "English",
-            code = "en",
-        )
-    }
-}
-
-@Composable
-@Preview
-private fun LanguageSelectorItemSelectedPreview() {
-    TackleScreenPreview {
-        LanguageSelectorItem(
-            checked = true,
-            default = false,
-            language = "English",
-            code = "en",
-        )
-    }
-}
-
-@Composable
-@Preview
-private fun LanguageSelectorItemNormalDefaultPreview() {
-    TackleScreenPreview {
-        LanguageSelectorItem(
-            checked = false,
-            default = true,
-            language = "English",
-            code = "en",
-        )
-    }
-}
-
-@Composable
-@Preview
-private fun LanguageSelectorItemSelectedDefaultPreview() {
-    TackleScreenPreview {
-        LanguageSelectorItem(
-            checked = true,
-            default = true,
-            language = "English",
-            code = "en",
-        )
+        if (known) {
+            Text(
+                code.uppercase(), Modifier.widthIn(max = 92.dp),
+                color = if (checked) colors.primary else colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        Box(Modifier.size(20.dp)) {
+            if (checked) AtlasGlyph(AtlasIcon.ATTACHMENT_DONE, tint = colors.primary)
+        }
     }
 }

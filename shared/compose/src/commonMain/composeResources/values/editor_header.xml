@@ -4,4 +4,10 @@
     <string name="editor_author_address">Author address %1$s</string>
     <string name="editor_author_close">Close author address</string>
     <string name="editor_choose_language">Post language %1$s</string>
+    <string name="editor_language_recent">Recent languages</string>
+    <string name="editor_language_all">All languages</string>
+    <string name="editor_language_title">Post language</string>
+    <string name="editor_language_search">Name or code</string>
+    <string name="editor_language_empty">No matches. Check the language name or code.</string>
+    <string name="editor_language_recommended">Recommended</string>
 </resources>

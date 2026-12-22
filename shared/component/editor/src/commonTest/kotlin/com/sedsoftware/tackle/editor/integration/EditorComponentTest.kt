@@ -18,6 +18,7 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Instance.Config.Statuses
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -238,6 +239,8 @@ class EditorComponentTest : EditorTestSession() {
     fun cancelledTimePickerPreservesPreviousSchedule() = runTest {
         val original = 4_102_444_800_000L
         component.onTextInput("Draft", 5 to 5)
+        component.header.onLocalePickerRequest(true)
+        component.header.onLocaleSelect(AppLocale("French", "fr"))
         component.onScheduleDateSelect(original)
         component.onScheduleTimeSelect(12, 15, true)
         selectDateAndCancelTime(original + 86_400_000L)
@@ -245,7 +248,7 @@ class EditorComponentTest : EditorTestSession() {
         component.onSendButtonClick()
         verifySuspend(exactly(1)) {
             api.sendStatusScheduled(matching {
-                it.scheduledAtDate == original && it.scheduledAtHour == 12 && it.scheduledAtMinute == 15
+                it.language == "fr" && it.scheduledAtDate == original && it.scheduledAtHour == 12 && it.scheduledAtMinute == 15
             })
         }
     }

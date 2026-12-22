@@ -95,10 +95,32 @@ internal class TackleSettingsInternal(
         }
 
     override var lastSelectedLanguageCode: String
-        get() = accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE)?.let { settings.getString(it, "") }.orEmpty()
+        get() = recentLanguageCodes.firstOrNull().orEmpty()
         set(value) {
-            accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE)?.let { settings.putString(it, value) }
+            val key = accountKey(PREF_KEY_LANGUAGES) ?: return
+            val codes = if (value.isBlank()) emptyList() else distinctLanguages(listOf(value) + recentLanguageCodes)
+            settings.putString(key, json.encodeToString(codes))
         }
+
+    // Read the previous scoped code as a singleton until the first explicit selection.
+    // Looking at the menu never writes preferences. The list becomes authoritative in one write.
+    override val recentLanguageCodes: List<String>
+        get() {
+            val key = accountKey(PREF_KEY_LANGUAGES) ?: return emptyList()
+            val stored = settings.getStringOrNull(key)
+            if (stored != null) {
+                try {
+                    return distinctLanguages(json.decodeFromString<List<String>>(stored))
+                } catch (_: SerializationException) {
+                    // Recover the original scoped choice if the list is unreadable.
+                }
+            }
+            val code = accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE)?.let { settings.getStringOrNull(it) }
+            return listOfNotNull(code?.takeIf { it.isNotBlank() })
+        }
+
+    private fun distinctLanguages(codes: List<String>): List<String> =
+        codes.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(HISTORY_SIZE)
 
     override var useServerPreferences: Boolean
         get() = accountKey(PREF_KEY_USE_SERVER)?.let { settings.getBoolean(it, true) } ?: true
@@ -189,6 +211,8 @@ internal class TackleSettingsInternal(
         const val PREF_KEY_USERNAME = "un"
         const val PREF_KEY_OWN_ID = "oi"
         const val PREF_KEY_EMOJI_TIMESTAMP = "et"
+        const val HISTORY_SIZE = 3
+        const val PREF_KEY_LANGUAGES = "langs"
         const val PREF_KEY_LAST_SELECTED_LANGUAGE_NAME = "lsln"
         const val PREF_KEY_LAST_SELECTED_LANGUAGE_CODE = "lslc"
         val ACCOUNT_KEYS = listOf(

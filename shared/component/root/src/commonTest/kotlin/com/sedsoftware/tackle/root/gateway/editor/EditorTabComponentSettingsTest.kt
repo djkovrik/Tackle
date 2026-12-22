@@ -103,6 +103,7 @@ class EditorTabComponentSettingsTest {
             override var domainNormalized = "https://example.org"
             override var ownId = "1"
             override var token = "first"
+            override val recentLanguageCodes get() = listOf(lastSelectedLanguageCode)
             override var lastSelectedLanguageName = "English"
             override var lastSelectedLanguageCode = "en"
         }
@@ -111,7 +112,10 @@ class EditorTabComponentSettingsTest {
         editor.lastSelectedLanguageName = "French"
         editor.lastSelectedLanguageCode = "fr"
 
+        assertThat(editor.recentLanguageCodes).isEqualTo(listOf("fr"))
+
         fun assertWriteIgnored() {
+            assertThat(editor.recentLanguageCodes).isEqualTo(emptyList())
             assertThat(editor.isCurrentSession()).isEqualTo(false)
             editor.lastSelectedLanguageName = "Russian"
             editor.lastSelectedLanguageCode = "ru"

@@ -13,6 +13,7 @@ import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponentGateways
 import com.sedsoftware.tackle.editor.header.domain.EditorHeaderManager
+import com.sedsoftware.tackle.editor.header.integration.stateToModel
 import com.sedsoftware.tackle.editor.header.stubs.EditorHeaderSettingsStub
 import com.sedsoftware.tackle.utils.test.StoreTest
 import dev.mokkery.answering.returns
@@ -48,6 +49,64 @@ internal class EditorHeaderStoreTest : StoreTest<EditorHeaderStore.Intent, Edito
     private val manager: EditorHeaderManager = EditorHeaderManager(settings, tools)
 
     @Test
+    fun emptySystemLanguageAndPickerCancelDoNotInventASelection() {
+        every { tools.getCurrentLocale() } returns AppLocale.empty()
+        val empty = createStore()
+        try {
+            empty.init()
+            empty.accept(EditorHeaderStore.Intent.OnLocalePickerRequested(true))
+            empty.accept(EditorHeaderStore.Intent.OnLocalePickerRequested(false))
+            assertThat(empty.state.selectedLocale).isEqualTo(AppLocale.empty())
+            assertThat(empty.state.recentLocales).isEqualTo(emptyList())
+            assertThat(settings.lastSelectedCode).isEqualTo("")
+        } finally {
+            empty.dispose()
+        }
+    }
+
+    @Test
+    fun delayedCatalogRelabelsLegacyCodeWithoutOverwritingManualChoice() = runTest {
+        settings.lastSelectedCode = "EN"
+        settings.lastSelectedName = "Английский"
+        every { tools.getAvailableLocales() } returns listOf(
+            AppLocale("English", "en"), AppLocale("Duplicate", "EN"), AppLocale("Russian", "ru"),
+        )
+        val header = EditorHeaderStoreProvider(
+            DefaultStoreFactory(), manager, Dispatchers.Unconfined, StandardTestDispatcher(testScheduler),
+        ).create()
+        try {
+            assertThat(header.state.selectedLocale.languageCode).isEqualTo("EN")
+            header.accept(EditorHeaderStore.Intent.OnLocaleSelected(AppLocale("Russian", "ru")))
+            testScheduler.runCurrent()
+            val model = stateToModel(header.state)
+            assertThat(model.selectedLocale.languageCode).isEqualTo("ru")
+            assertThat(model.recommendedLocale).isEqualTo(AppLocale("English", "EN"))
+            assertThat(model.recentLocales.map { it.languageName }).isEqualTo(listOf("Russian", "English"))
+            assertThat(model.availableLocales.size).isEqualTo(2)
+        } finally {
+            header.dispose()
+        }
+    }
+
+    @Test
+    fun staleCatalogAndSelectionCannotChangeHeaderOrSettings() = runTest {
+        val header = EditorHeaderStoreProvider(
+            DefaultStoreFactory(), manager, Dispatchers.Unconfined, StandardTestDispatcher(testScheduler),
+        ).create()
+        try {
+            val before = header.state
+            settings.current = false
+            settings.lastSelectedCode = "de"
+            testScheduler.runCurrent()
+            header.accept(EditorHeaderStore.Intent.OnLocaleSelected(AppLocale("Russian", "ru")))
+            assertThat(header.state).isEqualTo(before)
+            assertThat(settings.lastSelectedCode).isEqualTo("de")
+        } finally {
+            header.dispose()
+        }
+    }
+
+    @Test
     fun localeIsSavedBeforeTheNextSessionCanStart() = runTest {
         val configured = EditorHeaderStoreProvider(
             storeFactory = DefaultStoreFactory(),
@@ -58,7 +117,7 @@ internal class EditorHeaderStoreTest : StoreTest<EditorHeaderStore.Intent, Edito
         try {
             val locale = AppLocale("Russian", "ru")
             configured.accept(EditorHeaderStore.Intent.OnLocaleSelected(locale))
-            assertThat(settings.lastSelectedName).isEqualTo("Russian")
+            assertThat(settings.lastSelectedName).isEqualTo("")
             assertThat(settings.lastSelectedCode).isEqualTo("ru")
             assertThat(configured.state.selectedLocale).isEqualTo(locale)
         } finally {

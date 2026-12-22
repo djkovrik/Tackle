@@ -26,6 +26,7 @@ interface EditorHeaderComponent {
         val statusVisibility: StatusVisibility,
         val statusVisibilityPickerDisplayed: Boolean,
         val sendButtonAvailable: Boolean,
+        val recentLocales: List<AppLocale> = emptyList(),
     )
 }
 
