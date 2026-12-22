@@ -13,7 +13,8 @@ class ReactionsComponentPreview(model: ReactionsComponent.Model) : ReactionsComp
     override fun onBack() = Unit
     override fun onRetry() = Unit
     override fun onLoadMore() = Unit
-    override fun onAccountClick(id: String) = Unit
+    override fun onAccountClick(id: String, rowOffsetPx: Int?) = Unit
+    override fun onRowRestored(row: ReactionsComponent.ReturnRow) = Unit
     override fun onAdd(address: String) = Unit
     override fun onRemove(id: String) = Unit
     override fun onRetryChange() = Unit

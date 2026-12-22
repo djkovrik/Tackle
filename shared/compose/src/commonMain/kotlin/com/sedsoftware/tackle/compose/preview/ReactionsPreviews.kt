@@ -1,6 +1,12 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
 import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
@@ -40,7 +46,7 @@ private fun PreviewReactionsFavourites() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewReactionsBoosts() = ScreenPreview {
-    val model = ReactionsComponent.Model(reblogs = true, accounts = readers, loading = false, failed = true)
+    val model = ReactionsComponent.Model(reblogs = true, accounts = readers, loading = false, failed = true, hasMore = true)
     ReactionsContent(ReactionsComponentPreview(model))
 }
 
@@ -48,6 +54,48 @@ private fun PreviewReactionsBoosts() = ScreenPreview {
 @Composable
 private fun PreviewReactionsEmpty() = ScreenPreview {
     ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model(loading = false)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsLoading() = ScreenPreview {
+    ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model()))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsError() = ScreenPreview {
+    ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model(loading = false, failed = true)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsPageLoading() = ScreenPreview {
+    ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model(accounts = readers, hasMore = true)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsRu160() = NarrowReactions("Велосипедное сообщество на набережной")
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsEn160() = NarrowReactions("Riverside community cycling collective")
+
+@Composable
+private fun NarrowReactions(name: String) = ScreenPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val accounts = listOf(
+            reader(name, "rider@a-very-long-foreign-server-name-for-cycling.community.example.org"),
+            reader("", "local").copy(username = "local"),
+            reader("🚴 Rider", "rider"),
+        )
+        val model = ReactionsComponent.Model(reblogs = true, accounts = accounts, loading = false, failed = true, hasMore = true)
+        val narrow = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
+        CompositionLocalProvider(LocalDensity provides narrow) {
+            ReactionsContent(ReactionsComponentPreview(model))
+        }
+    }
 }
 
 @Preview
@@ -163,7 +211,9 @@ private fun PreviewProfileFollowers() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewProfileFollowing() = ScreenPreview {
-    val model = ReactionsComponent.Model(section = ProfileSection.FOLLOWING, accounts = readers, loading = false, failed = true)
+    val model = ReactionsComponent.Model(
+        section = ProfileSection.FOLLOWING, accounts = readers, loading = false, failed = true, hasMore = true,
+    )
     ReactionsContent(ReactionsComponentPreview(model))
 }
 

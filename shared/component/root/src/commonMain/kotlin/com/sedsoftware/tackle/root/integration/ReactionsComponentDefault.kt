@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.root.integration
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.AccountPage
@@ -12,6 +13,7 @@ import com.sedsoftware.tackle.root.ReactionsComponent.Model
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,24 +35,40 @@ internal class ReactionsComponentDefault(
     private val seenCursors = mutableSetOf<String>()
     private var retryChange: (suspend (Model) -> Model)? = null
 
+    private var pending: ReactionsComponent.ReturnRow? = null
+
     init {
+        lifecycle.subscribe(object : Lifecycle.Callbacks {
+            override fun onResume() {
+                val row = pending ?: return
+                pending = null
+                state.value = state.value.copy(returnRow = row)
+            }
+        })
         lifecycle.doOnDestroy { scope.cancel() }
         requestPage()
     }
 
     override fun onBack() = close()
 
-    override fun onAccountClick(id: String) {
-        if (state.value.accounts.any { it.id == id }) openAccount(id)
+    override fun onAccountClick(id: String, rowOffsetPx: Int?) {
+        if (id.isBlank() || lifecycle.state != Lifecycle.State.RESUMED) return
+        if (pending != null || state.value.accounts.none { it.id == id }) return
+        pending = rowOffsetPx?.let { ReactionsComponent.ReturnRow(id, it) }
+        openAccount(id)
+    }
+
+    override fun onRowRestored(row: ReactionsComponent.ReturnRow) {
+        if (state.value.returnRow === row) state.value = state.value.copy(returnRow = null)
     }
 
     override fun onRetry() {
-        if (state.value.failed && !state.value.busy) requestPage()
+        if (lifecycle.state == Lifecycle.State.RESUMED && state.value.failed && !state.value.busy) requestPage()
     }
 
     override fun onLoadMore() {
         val current = state.value
-        if (next != null && current.ready) requestPage()
+        if (lifecycle.state == Lifecycle.State.RESUMED && next != null && current.ready) requestPage()
     }
 
     override fun onAdd(address: String) {
@@ -102,6 +120,7 @@ internal class ReactionsComponentDefault(
         state.value = state.value.copy(loading = true, failed = false)
         scope.launch {
             val result = withContext(dispatchers.io) { runCatching { load(next) } }
+            ensureActive()
             val page = result.getOrElse { error ->
                 if (error is CancellationException) throw error
                 state.value = state.value.copy(loading = false, failed = true)
@@ -110,7 +129,7 @@ internal class ReactionsComponentDefault(
             }
             next = page.nextMaxId?.takeIf { it.isNotBlank() && seenCursors.add(it) }
             state.value = state.value.copy(
-                accounts = (state.value.accounts + page.items).distinctBy { it.id },
+                accounts = (state.value.accounts + page.items.filter { it.id.isNotBlank() }).distinctBy { it.id },
                 loading = false,
                 hasMore = next != null,
             )

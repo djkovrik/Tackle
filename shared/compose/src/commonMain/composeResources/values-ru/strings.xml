@@ -265,6 +265,7 @@
     <string name="status_content_downloaded">Скачивание завершено</string>
     <string name="reactions_favourites">В избранном у</string>
     <string name="reactions_boosts">Кто сделал репост</string>
+    <string name="reactions_loading">Загрузка аккаунтов…</string>
     <string name="reactions_empty">Нет доступных аккаунтов</string>
     <string name="reactions_load_more">Показать ещё</string>
     <string name="reactions_error">Не удалось загрузить аккаунты</string>

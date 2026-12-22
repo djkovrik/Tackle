@@ -59,10 +59,7 @@ import tackle.shared.compose.generated.resources.profile_new
 import tackle.shared.compose.generated.resources.profile_replies
 import tackle.shared.compose.generated.resources.profile_media
 import tackle.shared.compose.generated.resources.profile_pinned
-import tackle.shared.compose.generated.resources.reactions_boosts
-import tackle.shared.compose.generated.resources.reactions_empty
 import tackle.shared.compose.generated.resources.reactions_error
-import tackle.shared.compose.generated.resources.reactions_favourites
 import tackle.shared.compose.generated.resources.reactions_followers
 import tackle.shared.compose.generated.resources.profile_endorsements
 import tackle.shared.compose.generated.resources.profile_address
@@ -76,14 +73,17 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 @Composable
 internal fun ReactionsContent(component: ReactionsComponent) {
     val model by component.model.subscribeAsState()
-    val endorsements = model.section == ProfileSection.ENDORSEMENTS
+    if (model.section != ProfileSection.ENDORSEMENTS) {
+        ReactionAccounts(component, model)
+        return
+    }
     val state = rememberLazyListState()
     val draft = rememberFeatureDraft(model.successCount)
     LaunchedEffect(model.changeFailed) {
         if (model.changeFailed) state.scrollToItem(0)
     }
     TackleScreenTemplate(
-        titleResource = model.section?.title() ?: if (model.reblogs) Res.string.reactions_boosts else Res.string.reactions_favourites,
+        titleResource = Res.string.profile_endorsements,
         navigationIcon = Res.drawable.editor_back,
         navigationDescription = stringResource(Res.string.status_content_description_back),
         onNavigationClick = component::onBack,
@@ -92,9 +92,8 @@ internal fun ReactionsContent(component: ReactionsComponent) {
             state = state,
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (model.accounts.isEmpty() && !endorsements) Arrangement.Center else Arrangement.Top,
         ) {
-            if (endorsements) item {
+            item {
                 FeatureInput(
                     draft = draft,
                     label = Res.string.profile_address,
@@ -115,13 +114,11 @@ internal fun ReactionsContent(component: ReactionsComponent) {
                         account = account,
                         modifier = Modifier.weight(1f)
                             .clickable(role = Role.Button) { component.onAccountClick(account.id) }
-                            .padding(start = 20.dp, end = if (endorsements) 4.dp else 20.dp, top = 12.dp, bottom = 12.dp),
+                            .padding(start = 20.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                     )
-                    if (endorsements) {
-                        RemoveFeature("@${account.acct}", model.canChange) {
-                            draft.markAction()
-                            component.onRemove(account.id)
-                        }
+                    RemoveFeature("@${account.acct}", model.canChange) {
+                        draft.markAction()
+                        component.onRemove(account.id)
                     }
                 }
             }
@@ -132,12 +129,11 @@ internal fun ReactionsContent(component: ReactionsComponent) {
                     model.hasMore -> TextButton(onClick = component::onLoadMore, enabled = !model.busy) {
                         Text(stringResource(Res.string.reactions_load_more))
                     }
-                    model.accounts.isEmpty() && model.section == ProfileSection.ENDORSEMENTS -> Text(
+                    model.accounts.isEmpty() -> Text(
                         text = stringResource(Res.string.profile_endorsements_empty),
                         modifier = Modifier.padding(20.dp),
                         textAlign = TextAlign.Center,
                     )
-                    model.accounts.isEmpty() -> Text(stringResource(Res.string.reactions_empty))
                 }
             }
         }
