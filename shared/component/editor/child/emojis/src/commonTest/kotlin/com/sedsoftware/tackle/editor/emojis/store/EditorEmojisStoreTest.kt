@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.editor.emojis.store
 
 import assertk.assertThat
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotEmpty
@@ -33,6 +34,7 @@ internal class EditorEmojisStoreTest : StoreTest<EditorEmojisStore.Intent, Edito
 
     @AfterTest
     fun afterTest() {
+        store.dispose()
         tearDown()
     }
 
@@ -90,6 +92,43 @@ internal class EditorEmojisStoreTest : StoreTest<EditorEmojisStore.Intent, Edito
         store.accept(EditorEmojisStore.Intent.ToggleComponentVisibility)
         // then
         assertThat(store.state.emojisVisible).isFalse()
+    }
+
+    @Test
+    fun emptySnapshotClearsOldCategoriesAndStillOffersThePanel() = runTest {
+        db.cachedEmoji = Responses.correctResponse
+        everySuspend { api.getServerEmojis() } returns emptyList()
+        store.init()
+        assertThat(store.state.emojisAvailable).isTrue()
+        assertThat(store.state.emojis).isEmpty()
+        assertThat(settings.lastCachedTimestamp).isEqualTo(today.toString())
+    }
+
+    @Test
+    fun openingRetriesFailedRefreshAndKeepsCachedItemsUntilSuccess() = runTest {
+        db.cachedEmoji = Responses.correctResponse
+        everySuspend { api.getServerEmojis() } throws IllegalStateException("offline")
+        store.init()
+        assertThat(store.state.emojis).isNotEmpty()
+        assertThat(settings.lastCachedTimestamp).isEmpty()
+        everySuspend { api.getServerEmojis() } returns emptyList()
+        store.accept(EditorEmojisStore.Intent.ToggleComponentVisibility)
+        assertThat(store.state.emojis).isEmpty()
+        assertThat(settings.lastCachedTimestamp).isEqualTo(today.toString())
+    }
+
+    @Test
+    fun failedObservationCanRestartAndIgnoresNextAccount() = runTest {
+        db.observationError = true
+        store.init()
+        assertThat(labels.size).isEqualTo(1)
+        assertThat(store.state.emojisAvailable).isTrue()
+        db.observationError = false
+        store.accept(EditorEmojisStore.Intent.ToggleComponentVisibility)
+        assertThat(store.state.emojis).isNotEmpty()
+        settings.active = false
+        db.cachedEmoji = emptyList()
+        assertThat(store.state.emojis).isNotEmpty()
     }
 
     override fun createStore(): Store<EditorEmojisStore.Intent, EditorEmojisStore.State, EditorEmojisStore.Label> =

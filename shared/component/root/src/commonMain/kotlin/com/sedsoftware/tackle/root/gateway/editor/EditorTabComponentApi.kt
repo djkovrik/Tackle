@@ -19,7 +19,7 @@ internal class EditorTabComponentApi(
     private val session: EditorTabComponentSettings,
 ) : EditorComponentGateways.Api {
 
-    override suspend fun getServerEmojis(): List<CustomEmoji> = unauthorizedApi.getServerEmojis()
+    override suspend fun getServerEmojis(): List<CustomEmoji> = suggestionRequest { unauthorizedApi.getServerEmojis() }
 
     override suspend fun sendFile(
         file: PlatformFileWrapper,
@@ -34,7 +34,15 @@ internal class EditorTabComponentApi(
 
     override suspend fun deleteFile(id: String) = mediaRequest { authorizedApi.deleteFile(id) }
 
-    override suspend fun search(bundle: SearchRequestBundle): Search = authorizedApi.search(bundle)
+    override suspend fun search(bundle: SearchRequestBundle): Search = suggestionRequest { authorizedApi.search(bundle) }
+
+    private suspend fun <T> suggestionRequest(block: suspend () -> T): T =
+        withContext(session.request("suggestions")) {
+            check(session.isCurrentSession())
+            val result = block()
+            check(session.isCurrentSession())
+            result
+        }
 
     override suspend fun sendStatus(bundle: NewStatusBundle): Status =
         withContext(session.request(bundle.idempotencyKey)) {

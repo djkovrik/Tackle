@@ -164,10 +164,9 @@ class EditorComponentTest : EditorTestSession() {
         val inputText = "Some text and test #hash"
         val inputTextSelection = inputText.length to inputText.length
         val expectedText = "Some text and test #hashtag"
-        val hint = EditorInputHintItem.HashTag("hashtag")
         // when
         component.onTextInput(inputText, inputTextSelection)
-        component.onInputHintSelect(hint)
+        component.onInputHintSelect(editorActiveModel.suggestions.single())
         // then
         assertThat(editorActiveModel.statusText).isEqualTo(expectedText)
     }
@@ -784,11 +783,7 @@ class EditorComponentTest : EditorTestSession() {
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.DIRECT)
     }
 
-    private fun quoteEditor(target: QuoteTarget, version: Int = 7): EditorComponentDefault {
-        val config = Instances.instanceConfig.copy(mastodonApiVersion = version)
-        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
-        return createEditor(null, quoteTarget = target)
-    }
+
 }
 
 class DirectEditorTest : EditorTestSession() {
@@ -807,7 +802,7 @@ class DirectEditorTest : EditorTestSession() {
 
         val input = "Hi @alex @alex@ex"
         editor.onTextInput(input, input.length to input.length)
-        editor.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@example.org"))
+        editor.onInputHintSelect(editor.model.value.suggestions.single())
         val addressed = "Hi @alex @alex@example.org"
         assertThat(editor.model.value.statusTextSelection).isEqualTo(addressed.length to addressed.length)
         assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
@@ -845,7 +840,7 @@ class DirectEditorTest : EditorTestSession() {
         val prefix = "x".repeat(Instances.instanceConfig.statuses.maxCharacters - 6) + " "
         val partial = prefix + "@ale"
         component.onTextInput(partial, partial.length to partial.length)
-        component.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@remote.example"))
+        component.onInputHintSelect(editorActiveModel.suggestions.single { it is EditorInputHintItem.Account && it.acct == "alex@remote.example" })
         val full = prefix + "@alex@remote.example"
         assertThat(component.model.value.statusText).isEqualTo(full)
         assertThat(component.model.value.statusCharactersLeft).isEqualTo(0)
@@ -951,6 +946,12 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
 
     override fun createComponent(): EditorComponentDefault = createEditor(null)
 
+    protected fun quoteEditor(target: QuoteTarget, version: Int = 7): EditorComponentDefault {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = version)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        return createEditor(null, quoteTarget = target)
+    }
+
     protected fun createEditor(
         reply: ReplyTarget?,
         gateway: EditorComponentGateways.Api = api,
@@ -971,6 +972,63 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
             dispatchers = testDispatchers,
             editorOutput = { componentOutput.add(it) },
         )
+}
+
+class EditorInputToolsTest : EditorTestSession() {
+    @Test
+    fun pickingAHintPreservesQuoteAndApproval() = runTest {
+        val target = QuoteTarget("048", "alex@example.org", StatusVisibility.PUBLIC, manual = true)
+        val editor = quoteEditor(target)
+        editor.onQuoteApprovalPolicySelect("followers")
+        editor.onTextInput("#ab", 3 to 3)
+        editor.onInputHintSelect(editor.model.value.suggestions.single())
+        assertThat(editor.model.value.statusText).isEqualTo("#abstract")
+        assertThat(editor.model.value.quoteTarget).isEqualTo(target)
+        assertThat(editor.model.value.quoteApprovalPolicy).isEqualTo("followers")
+    }
+
+    @Test
+    fun replyingKeepsPrefillAndAudienceAfterEmojiAndHintDismissal() = runTest {
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex"), StatusVisibility.PRIVATE))
+        editor.onTextInput("@alex #ab", 9 to 9)
+        editor.onBackButtonClick()
+        editor.onEmojisButtonClick()
+        editor.onEmojiSelect(Instances.emoji)
+        assertThat(editor.model.value.statusText).isEqualTo("@alex #ab:${Instances.emoji.shortcode}:")
+        assertThat(editor.model.value.replyAuthor).isEqualTo("alex")
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+        assertThat(componentOutput.contains(ComponentOutput.StatusEditor.BackButtonClicked)).isFalse()
+    }
+
+    @Test
+    fun backClosesSearchThenPanelWithoutDirtyingOrPoppingTheEditor() = runTest {
+        component.onEmojisButtonClick()
+        component.onEmojiQuery("abc")
+        component.onBackButtonClick()
+        assertThat(component.emojiQuery.value).isEqualTo(null)
+        assertThat(emojisActiveModel.emojisContentVisible).isTrue()
+        component.onBackButtonClick()
+        assertThat(emojisActiveModel.emojisContentVisible).isFalse()
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
+        assertThat(componentOutput.contains(ComponentOutput.StatusEditor.BackButtonClicked)).isFalse()
+    }
+
+    @Test
+    fun pollAndSelectionSurviveDismissalAndOnlyTheSelectedRangeIsReplaced() = runTest {
+        component.onPollButtonClick()
+        component.poll.onTextInput(pollActiveModel.options.first().id, "Yes")
+        val poll = pollActiveModel
+        component.onTextInput("a🌿b", 3 to 1)
+        component.onEmojisButtonClick()
+        val emoji = emojisActiveModel.emojis.values.first().first()
+        component.emojis.onEmojiClick(emoji)
+        component.onBackButtonClick()
+        assertThat(editorActiveModel.statusText).isEqualTo("a:${emoji.shortcode}:b")
+        val cursor = 3 + emoji.shortcode.length
+        assertThat(editorActiveModel.statusTextSelection).isEqualTo(cursor to cursor)
+        assertThat(pollActiveModel).isEqualTo(poll)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Changed)
+    }
 }
 
 class EditorMetadataCloseTest : EditorTestSession() {

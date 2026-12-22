@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,7 +36,7 @@ internal fun EditorEmoji(
             painter = painter,
             contentDescription = shortcode ?: stringResource(Res.string.editor_content_description_emoji),
             contentScale = ContentScale.Fit,
-            modifier = Modifier.padding(all = 6.dp),
+            modifier = Modifier.size(32.dp),
         )
     }
 }

@@ -1,6 +1,20 @@
 package com.sedsoftware.tackle.compose.ui.editor
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.sedsoftware.tackle.compose.core.BackHandler
+import com.sedsoftware.tackle.compose.ui.editor.content.MobileInputHints
+import com.sedsoftware.tackle.compose.ui.editor.content.DesktopInputHints
+import com.sedsoftware.tackle.compose.ui.editor.content.rememberInputHints
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
@@ -11,6 +25,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,22 +43,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import com.sedsoftware.tackle.compose.ui.editor.child.poll.PollSettingsDialog
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,9 +92,6 @@ import com.sedsoftware.tackle.compose.ui.editor.child.header.content.VisibilityS
 import com.sedsoftware.tackle.compose.ui.editor.child.poll.EditorPollContent
 import com.sedsoftware.tackle.compose.ui.editor.child.warning.EditorWarningContent
 import com.sedsoftware.tackle.compose.ui.editor.content.EditorToolbar
-import com.sedsoftware.tackle.compose.ui.editor.content.InputHintAccount
-import com.sedsoftware.tackle.compose.ui.editor.content.InputHintEmoji
-import com.sedsoftware.tackle.compose.ui.editor.content.InputHintHashTag
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleDatePickerDialog
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleTimePickerDialog
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduledPostDate
@@ -142,24 +149,37 @@ internal fun EditorContent(
 
     val launcher = rememberAttachmentPicker(component)
 
-    val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     val visibility = headerModel.statusVisibility
     val contextError = editorContextError(editorModel, visibility)
-    val left = editorModel.statusCharactersLeft
     val known = editorModel.statusCharactersLimit >= 0
-    val limitError = if (known && left < 0) pluralStringResource(Res.plurals.editor_remove, -left, -left) else null
+    val limitError = limitMessage(editorModel)
 
     val list = rememberLazyListState()
     val hasContext = editorModel.hasContext(visibility)
     val warningButton = rememberDraftToolFocus(component, list, hasContext, warningModel, pollModel)
 
     val details = attachmentDetailsSlot.child?.instance
+    val panel = emojisModel.emojisContentVisible && !editorModel.sending
+    val query by component.emojiQuery.collectAsState()
+    var category by remember(component) { mutableStateOf<String?>(null) }
+    val body = remember(component) { BodyFocus() }
+    val headerOpen = headerModel.statusVisibilityPickerDisplayed || headerModel.localePickerDisplayed
+    val dateOpen = editorModel.datePickerVisible || editorModel.timePickerVisible
+    val toolOpen = warningModel.disableRequest != null || pollModel.durationPickerVisible
+    val modal = details != null || headerOpen || dateOpen || toolOpen
+    val hints = editorHints(component, panel, modal, editorModel)
+    RestoreEditorInput(component, panel, query, body, list, hasContext, !modal && !editorModel.sending)
     val background = if (details == null) Modifier else {
         Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}
     }
     Scaffold(
-        modifier = modifier.imePadding().then(background),
+        modifier = modifier.imePadding().then(background).onPreviewKeyEvent {
+            val back = it.type == KeyEventType.KeyDown && it.key in listOf(Key.Escape, Key.Back)
+            if (panel && !modal && back) {
+                component.onBackButtonClick()
+                true
+            } else false
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { scaffoldPadding: PaddingValues ->
         Column(
@@ -173,7 +193,7 @@ internal fun EditorContent(
                 enabled = !editorModel.sending,
                 model = headerModel.copy(
                     domain = editorModel.publicDomain.ifBlank { headerModel.domain },
-                    sendButtonAvailable = headerModel.sendButtonAvailable && known && left >= 0 && contextError == null,
+                    sendButtonAvailable = headerModel.sendButtonAvailable && canSubmit(editorModel, contextError),
                 ),
                 addressInitiallyOpen = addressInitiallyOpen,
                 scheduled = editorModel.scheduledDateLabel.isNotEmpty(),
@@ -241,7 +261,7 @@ internal fun EditorContent(
                     // Reset the platform selection manager when leaving a modal scope. The
                     // authoritative draft and its UTF-16 selection remain in the component.
                     androidx.compose.runtime.key(headerModel.statusVisibilityPickerDisplayed) {
-                        EditorInput(component, editorModel, limitError ?: contextError)
+                        EditorInput(component, editorModel, limitError ?: contextError, body, hints, panel)
                     }
                 }
 
@@ -273,46 +293,11 @@ internal fun EditorContent(
                 }
             }
 
-            // Hints
-            AnimatedVisibility(visible = editorModel.suggestions.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth()
-                ) {
-                    items(
-                        items = editorModel.suggestions,
-                        key = { it.hashCode() },
-                    ) { item: EditorInputHintItem ->
-                        when (item) {
-                            is EditorInputHintItem.Account ->
-                                InputHintAccount(
-                                    hint = item,
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    onClick = { component.onInputHintSelect(item) },
-                                )
-
-                            is EditorInputHintItem.Emoji ->
-                                InputHintEmoji(
-                                    hint = item,
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    onClick = { component.onInputHintSelect(item) },
-                                )
-
-                            is EditorInputHintItem.HashTag ->
-                                InputHintHashTag(
-                                    hint = item,
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    onClick = { component.onInputHintSelect(item) },
-                                )
-                        }
-                    }
-                }
-            }
-
+            MobileInputHints(
+                suggestions = if (body.composing) emptyList() else hints,
+                onSelect = component::onInputHintSelect,
+                domain = editorModel.publicDomain.ifBlank { headerModel.domain },
+            )
 
             if (limitError != null) {
                 Text(
@@ -336,9 +321,37 @@ internal fun EditorContent(
                 )
                 if (known) RemainingCharacters(editorModel, Modifier.align(Alignment.CenterVertically))
             }
+            if (panel) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    EditorEmojisContent(
+                        emojis = emojisModel.emojis,
+                        modifier = Modifier.height(minOf(224.dp, maxHeight * PANEL_FRACTION)),
+                        onClick = component.emojis::onEmojiClick,
+                        category = category,
+                        onCategory = { category = it },
+                        query = query,
+                        onQuery = component::onEmojiQuery,
+                        onKeyboard = component::onEmojisButtonClick,
+                        autoFocus = true,
+                    )
+                }
+            }
         }
     }
 
+    EditorDialogs(component, editorModel, headerModel, warningModel, pollModel, details)
+}
+
+@Composable
+private fun EditorDialogs(
+    component: EditorComponent,
+    editorModel: EditorComponent.Model,
+    headerModel: EditorHeaderComponent.Model,
+    warningModel: EditorWarningComponent.Model,
+    pollModel: EditorPollComponent.Model,
+    details: EditorAttachmentDetailsComponent?,
+) {
+    val visibility = headerModel.statusVisibility
     warningModel.disableRequest?.let { request ->
         val decide: (Boolean) -> Unit = { component.warning.resolveDisable(request, it) }
         EditorDraftDialog({ decide(false) }) { WarningDecision(decide) }
@@ -369,28 +382,90 @@ internal fun EditorContent(
 
     ScheduleDialogs(component, editorModel)
 
-    // Emoji bottom sheet
-    if (emojisModel.emojisContentVisible) {
-        ModalBottomSheet(
-            containerColor = MaterialTheme.colorScheme.background,
-            onDismissRequest = component::onEmojisButtonClick,
-            sheetState = bottomSheetState,
-        ) {
-            EditorEmojisContent(
-                emojis = emojisModel.emojis,
-                modifier = Modifier.height(height = 360.dp),
-                onClick = component.emojis::onEmojiClick,
-            )
-        }
-    }
-
     if (details != null) key(details) {
         EditorAttachmentDetailsContent(component = details)
     }
 }
 
 @Composable
-private fun EditorInput(component: EditorComponent, model: EditorComponent.Model, limitError: String?) {
+private fun editorHints(
+    component: EditorComponent,
+    panel: Boolean,
+    modal: Boolean,
+    editorModel: EditorComponent.Model,
+): List<EditorInputHintItem> {
+    val hints = if (panel || modal || editorModel.sending) emptyList() else editorModel.suggestions
+    BackHandler(component.backHandler, !modal && (panel || hints.isNotEmpty()), component::onBackButtonClick)
+    return hints
+}
+
+private const val BODY_INDEX = 2
+
+@Composable
+private fun RestoreEditorInput(
+    component: EditorComponent,
+    panel: Boolean,
+    query: String?,
+    body: BodyFocus,
+    list: LazyListState,
+    hasContext: Boolean,
+    canReturn: Boolean,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    var returning by remember(component) { mutableStateOf(false) }
+    LaunchedEffect(component, panel, query) {
+        if (panel && query == null) keyboard?.hide()
+        if (returning && !panel && canReturn) {
+            if (body.requester == null) list.scrollToItem(if (hasContext) BODY_INDEX + 1 else BODY_INDEX)
+            withFrameNanos { }
+            body.requester?.requestFocus()
+            keyboard?.show()
+        }
+        returning = panel
+    }
+}
+
+@Composable
+private fun limitMessage(model: EditorComponent.Model): String? {
+    val missing = model.insertionOverflow.takeIf { it > 0 } ?: -model.statusCharactersLeft
+    return if (model.statusCharactersLimit >= 0 && missing > 0) {
+        pluralStringResource(Res.plurals.editor_remove, missing, missing)
+    } else null
+}
+
+private fun canSubmit(model: EditorComponent.Model, contextError: String?): Boolean =
+    model.statusCharactersLimit >= 0 && model.statusCharactersLeft >= 0 && contextError == null
+
+private class BodyFocus {
+    var composing by mutableStateOf(false)
+    var requester: FocusRequester? = null
+}
+
+private fun handleInputFocus(component: EditorComponent, panel: Boolean, focused: Boolean, next: Boolean) {
+    if (next == focused) return
+    if (next && panel && component.emojis.model.value.emojisContentVisible) component.onEmojisButtonClick()
+    if (!next && !panel) component.dismissHints()
+}
+
+@Composable
+private fun EditorInput(
+    component: EditorComponent,
+    model: EditorComponent.Model,
+    limitError: String?,
+    body: BodyFocus,
+    suggestions: List<EditorInputHintItem>,
+    panel: Boolean,
+) {
+    val focus = remember(component) { FocusRequester() }
+    DisposableEffect(body, focus) {
+        body.requester = focus
+        onDispose {
+            if (body.requester === focus) {
+                body.requester = null
+                body.composing = false
+            }
+        }
+    }
     // Keep IME-only updates (including a changed composition with unchanged text) local to the field.
     // Reconcile external edits such as a selected suggestion without carrying a stale composing range.
     var lastInput by remember(component) { mutableStateOf<TextFieldValue?>(null) }
@@ -407,18 +482,27 @@ private fun EditorInput(component: EditorComponent, model: EditorComponent.Model
         }
     )
     val tag = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+    val hints = rememberInputHints(
+        value, if (focused) suggestions else emptyList(),
+        component::onInputHintSelect, component::dismissHints, domain = model.publicDomain,
+    )
     BasicTextField(
         value = value,
+        onTextLayout = hints::onTextLayout,
         enabled = !model.sending,
         onValueChange = {
+            body.composing = it.composition != null
             lastInput = it
+            if (it.text == value.text && it.selection == value.selection) return@BasicTextField
             val range = it.selection.start to it.selection.end
             // Compose reports a collapsed selection before blur is delivered. Keep the saved
             // range on blur, but accept deliberate caret movement if focus stays in the field.
             if (it.text == value.text && it.selection.collapsed && !value.selection.collapsed) {
                 scope.launch {
                     withFrameNanos { }
-                    if (focused && lastInput === it) component.onTextInput(it.text, range)
+                    if (focused && lastInput === it && component.model.value.statusText == it.text) {
+                        component.onTextInput(it.text, range)
+                    }
                 }
             } else {
                 component.onTextInput(it.text, range)
@@ -437,17 +521,23 @@ private fun EditorInput(component: EditorComponent, model: EditorComponent.Model
         },
         modifier = Modifier.fillMaxWidth().padding(horizontal = TackleSpacing.screenEdge)
             .heightIn(min = TackleSpacing.minimumTarget).testTag("editor:input")
-            .onFocusChanged { focused = it.isFocused }
+            .focusRequester(focus)
+            .onPreviewKeyEvent(hints::onKeyEvent)
+            .onFocusChanged {
+                handleInputFocus(component, panel, focused, it.isFocused)
+                focused = it.isFocused
+            }
             .semantics {
                 contentDescription = hint
                 if (limitError != null) error(limitError)
             },
         decorationBox = { field ->
-            Box(Modifier.padding(vertical = TackleSpacing.quoteInset)) {
+            Box(Modifier.padding(vertical = TackleSpacing.quoteInset).onGloballyPositioned(hints::onPositioned)) {
                 if (value.text.isEmpty()) {
                     Text(hint, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 field()
+                DesktopInputHints(hints)
             }
         },
     )
@@ -697,6 +787,7 @@ private fun RemainingCharacters(editorModel: EditorComponent.Model, modifier: Mo
     )
 }
 
+private const val PANEL_FRACTION = 0.65f
 private const val POLL_OFFSET = 4 // Warning, schedule, body, attachments
 
 @Composable

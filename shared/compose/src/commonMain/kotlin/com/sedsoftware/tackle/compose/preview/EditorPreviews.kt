@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.editor.EditorContent
 import com.sedsoftware.tackle.compose.ui.editor.child.attachment.content.AttachmentPreviewImageStub
 import com.sedsoftware.tackle.compose.ui.editor.child.details.EditorAttachmentDetailsContent
@@ -223,20 +224,52 @@ private fun PreviewAttachmentDetails() = ScreenPreview {
 
 @Preview
 @Composable
-private fun PreviewEmojiPickerSheet() = SheetPreview {
+private fun PreviewEmojiPickerSheet() = EmojiPanelPreview()
+
+@Preview
+@Composable
+private fun PreviewCandidateEmojiPanelRu160() = EmojiPanelPreview(narrow = true, longCategory = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateEmojiSearchEn160() = EmojiPanelPreview(narrow = true, query = ":cat:")
+
+@Preview
+@Composable
+private fun PreviewCandidateEmojiEmptyRu160() = EmojiPanelPreview(narrow = true, empty = true)
+
+@Composable
+private fun EmojiPanelPreview(
+    narrow: Boolean = false,
+    longCategory: Boolean = false,
+    query: String? = null,
+    empty: Boolean = false,
+) = ScreenPreview {
+    val title = if (longCategory) "Реакции участников нашего сообщества любителей походов и горных маршрутов" else "Greetings"
     val component = EditorEmojisComponentPreview(
-        emojis = listOf(
-            CustomEmoji("wave", "wave", "", true, "Greetings"),
-            CustomEmoji("hello", "hello", "", true, "Greetings"),
-            CustomEmoji("smile", "smile", "", true, "Faces"),
-        ),
+        emojis = if (empty) emptyList() else buildList {
+            add(CustomEmoji("wave", "wave", "", true, title))
+            add(CustomEmoji("hello", "hello", "", true, title))
+            add(CustomEmoji("cat_wave", "wave", "", true, title))
+            add(CustomEmoji("cat_smile", "hello", "", true, "Faces"))
+            add(CustomEmoji("smile", "smile", "", true, "Faces"))
+            add(CustomEmoji("cat", "wave", "", true, ""))
+        },
     )
-    EditorEmojisContent(
-        emojis = component.model.value.emojis,
-        onClick = component::onEmojiClick,
-        modifier = Modifier.height(360.dp),
-        painter = { painterResource(if (it == "hello") Res.drawable.emoji_sample2 else Res.drawable.emoji_sample) },
-    )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = if (narrow) Density(constraints.maxWidth.toFloat() / 320, 1.6f) else LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides density) {
+            MulberryTheme {
+                EditorEmojisContent(
+                    emojis = component.model.value.emojis,
+                    onClick = component::onEmojiClick,
+                    modifier = Modifier.height(224.dp),
+                    query = query,
+                    painter = { painterResource(if (it == "hello") Res.drawable.emoji_sample2 else Res.drawable.emoji_sample) },
+                )
+            }
+        }
+    }
 }
 
 @Preview

@@ -11,6 +11,7 @@ internal val stateToModel: (State) -> Model = {
         statusCharactersLimit = it.statusCharactersLimit,
         publicDomain = it.instanceInfo.domain,
         statusCharactersLeft = it.statusCharactersLeft,
+        insertionOverflow = it.insertionOverflow,
         suggestions = if (it.sendingActive) emptyList() else it.suggestions,
         datePickerVisible = it.datePickerVisible,
         scheduledDate = it.scheduledDate,

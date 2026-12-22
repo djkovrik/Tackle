@@ -1,0 +1,7 @@
+<resources>
+    <string name="editor_emoji_search">Search by shortcode</string>
+    <string name="editor_emoji_close_search">Close emoji search</string>
+    <string name="editor_emoji_keyboard">Return to keyboard</string>
+    <string name="editor_emoji_empty">No emoji are available on this server.</string>
+    <string name="editor_emoji_no_results">No matches. Try another shortcode.</string>
+</resources>

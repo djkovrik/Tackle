@@ -20,7 +20,9 @@ import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.editor.domain.EditorManager
 import com.sedsoftware.tackle.editor.poll.model.acceptsPoll
 import com.sedsoftware.tackle.editor.domain.remaining
-import com.sedsoftware.tackle.editor.extension.getNewPosition
+import com.sedsoftware.tackle.editor.extension.insertion
+import com.sedsoftware.tackle.editor.extension.hintRange
+import kotlinx.coroutines.isActive
 import com.sedsoftware.tackle.editor.extension.hasScheduledDate
 import com.sedsoftware.tackle.editor.extension.insertEmoji
 import com.sedsoftware.tackle.editor.extension.insertHint
@@ -50,6 +52,7 @@ internal class EditorStoreProvider(
     private val initialText: String = "",
     private val target: QuoteTarget? = null,
     private val preferences: UserPreferences = UserPreferences(),
+    private val currentSession: () -> Boolean = { true },
     private val today: () -> LocalDateTime = { System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault()) },
 ) {
     private val todayDateTime: LocalDateTime by lazy {
@@ -80,81 +83,6 @@ internal class EditorStoreProvider(
                     dispatch(Msg.CurrentTimeLoaded(target.hour, target.minute))
                 }
 
-                onAction<Action.CheckForInputHelper> {
-                    val currentState = state()
-                    val input = currentState.statusText
-                    val inputPosition = currentState.statusTextSelection
-                    val currentRequest = currentState.currentSuggestionRequest
-
-                    launch {
-                        val inputHintRequest = withContext(ioContext) { manager.checkForInputHint(input, inputPosition) }
-                        if (inputHintRequest != currentRequest) {
-                            dispatch(Msg.InputHintRequestUpdated(inputHintRequest))
-                        }
-
-                        when (inputHintRequest) {
-                            is EditorInputHintRequest.Accounts -> forward(Action.LoadAccountSuggestion(inputHintRequest.query))
-                            is EditorInputHintRequest.Emojis -> forward(Action.LoadEmojiSuggestion(inputHintRequest.query))
-                            is EditorInputHintRequest.HashTags -> forward(Action.LoadHashTagSuggestion(inputHintRequest.query))
-                            is EditorInputHintRequest.None -> suggestionJob?.cancel()
-                        }
-                    }
-                }
-
-                onAction<Action.LoadAccountSuggestion> {
-                    suggestionJob?.cancel()
-                    suggestionJob = launch {
-                        delay(manager.getInputHintDelay())
-                        val query = it.query.trim('@')
-
-                        unwrap(
-                            result = withContext(ioContext) { manager.searchForAccounts(query) },
-                            onSuccess = { accounts: List<EditorInputHintItem> ->
-                                dispatch(Msg.SuggestionsLoaded(accounts))
-                            },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
-                            }
-                        )
-                    }
-                }
-
-                onAction<Action.LoadEmojiSuggestion> {
-                    suggestionJob?.cancel()
-                    suggestionJob = launch {
-                        delay(manager.getInputHintDelay())
-                        val query = it.query.trim(':')
-
-                        unwrap(
-                            result = withContext(ioContext) { manager.searchForEmojis(query) },
-                            onSuccess = { emojis: List<EditorInputHintItem> ->
-                                dispatch(Msg.SuggestionsLoaded(emojis))
-                            },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
-                            }
-                        )
-                    }
-                }
-
-                onAction<Action.LoadHashTagSuggestion> {
-                    suggestionJob?.cancel()
-                    suggestionJob = launch {
-                        delay(manager.getInputHintDelay())
-                        val query = it.query.trim('#')
-
-                        unwrap(
-                            result = withContext(ioContext) { manager.searchForHashTags(query) },
-                            onSuccess = { hashtags: List<EditorInputHintItem> ->
-                                dispatch(Msg.SuggestionsLoaded(hashtags))
-                            },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
-                            }
-                        )
-                    }
-                }
-
                 onIntent<Intent.FetchCachedInstanceInfo> {
                     observation?.cancel()
                     observation = launch {
@@ -173,21 +101,45 @@ internal class EditorStoreProvider(
                     dispatch(Msg.WarningChanged(it.text))
                 }
 
-                onIntent<Intent.OnTextInput> {
-                    dispatch(Msg.TextInput(it.text, it.selection))
-                    forward(Action.CheckForInputHelper)
-                    publish(Label.TextUpdated(state().statusText))
+                onIntent<Intent.DismissHints> {
+                    suggestionJob?.cancel()
+                    dispatch(Msg.DismissHints)
                 }
 
-                onIntent<Intent.OnInputHintSelected> {
-                    dispatch(Msg.InputHintSelected(it.hint))
-                    forward(Action.CheckForInputHelper)
+                onIntent<Intent.OnTextInput> { input ->
+                    suggestionJob?.cancel()
+                    val request = manager.checkForInputHint(input.text, input.selection)
+                    dispatch(Msg.TextInput(input.text, input.selection, request))
                     publish(Label.TextUpdated(state().statusText))
+                    if (request != EditorInputHintRequest.None) {
+                        suggestionJob = launch {
+                            delay(manager.getInputHintDelay())
+                            if (!currentSession()) return@launch
+                            fun current() = isActive && currentSession() && state().currentSuggestionRequest == request
+                            manager.observeHints(request)
+                                .flowOn(ioContext)
+                                .catch { if (current()) publish(Label.ErrorCaught(it)) }
+                                .collect { if (current()) dispatch(Msg.SuggestionsLoaded(it)) }
+                        }
+                    }
+                }
+
+                onIntent<Intent.OnInputHintSelected> { selection ->
+                    // Each search maps fresh items. A retained action from an earlier
+                    // query must not select even an equal result from the new search.
+                    if (currentSession() && state().suggestions.any { item -> item === selection.hint }) {
+                        dispatch(Msg.InputHintSelected(selection.hint))
+                        if (state().insertionOverflow == 0) suggestionJob?.cancel()
+                        publish(Label.TextUpdated(state().statusText))
+                    }
                 }
 
                 onIntent<Intent.OnEmojiSelected> {
-                    dispatch(Msg.EmojiSelected(it.emoji))
-                    publish(Label.TextUpdated(state().statusText))
+                    if (currentSession()) {
+                        dispatch(Msg.EmojiSelected(it.emoji))
+                        if (state().insertionOverflow == 0) suggestionJob?.cancel()
+                        publish(Label.TextUpdated(state().statusText))
+                    }
                 }
 
                 onIntent<Intent.OnDatePickerRequested> { dispatch(Msg.DateDialogVisibilityChanged(it.show)) }
@@ -261,30 +213,34 @@ internal class EditorStoreProvider(
                         scheduledIn24hFormat = true,
                     )
 
-                    is Msg.TextInput -> withInput(msg.text, msg.selection)
-
-                    is Msg.EmojiSelected -> withInsertion(
-                        statusText.insertEmoji(msg.emoji, editingState),
-                        statusText.getNewPosition(msg.emoji, editingState),
-                    )
-
-                    is Msg.InputHintRequestUpdated -> copy(
+                    is Msg.TextInput -> copy(
+                        statusText = msg.text,
+                        statusTextSelection = msg.selection,
+                        statusCharactersLeft = if (statusText == msg.text) statusCharactersLeft else remaining(msg.text),
                         currentSuggestionRequest = msg.request,
-                        suggestions = if (msg.request !is EditorInputHintRequest.None) {
-                            suggestions
-                        } else {
-                            emptyList()
-                        },
+                        suggestions = emptyList(),
+                        insertionOverflow = 0,
                     )
 
-                    is Msg.SuggestionsLoaded -> copy(
-                        suggestions = msg.suggestions,
+                    is Msg.EmojiSelected -> insertEmoji(msg.emoji)
+                    is Msg.InputHintSelected -> insertHint(msg.hint)
+                    Msg.DismissHints -> copy(
+                        currentSuggestionRequest = EditorInputHintRequest.None,
+                        suggestions = emptyList(),
+                        insertionOverflow = 0,
                     )
 
-                    is Msg.InputHintSelected -> withInsertion(
-                        statusText.insertHint(msg.hint, editingState),
-                        statusText.getNewPosition(msg.hint, editingState),
-                    )
+                    is Msg.SuggestionsLoaded -> {
+                        val cursor = statusTextSelection.second
+                        val range = statusText.hintRange(cursor)
+                        if (range == null) this else {
+                            val prefix = statusText.substring(range.first, cursor)
+                            val word = statusText.substring(range)
+                            copy(suggestions = msg.suggestions.distinctBy { it.insertion }.filter {
+                                it.insertion.startsWith(prefix, ignoreCase = true) && it.insertion != word
+                            })
+                        }
+                    }
 
                     is Msg.DateDialogVisibilityChanged -> copy(
                         datePickerVisible = msg.visible,
@@ -318,6 +274,9 @@ internal class EditorStoreProvider(
                     is Msg.QuotePolicySelected -> copy(quoteApprovalPolicy = msg.policy, policySelected = msg.policy != null)
 
                     is Msg.TryToSendStatus -> copy(
+                        currentSuggestionRequest = EditorInputHintRequest.None,
+                        suggestions = emptyList(),
+                        insertionOverflow = 0,
                         pendingSubmission = msg.submission,
                         sendingActive = true,
                     )
@@ -347,10 +306,6 @@ internal class EditorStoreProvider(
         ) {}
 
     private sealed interface Action {
-        data object CheckForInputHelper : Action
-        data class LoadAccountSuggestion(val query: String) : Action
-        data class LoadEmojiSuggestion(val query: String) : Action
-        data class LoadHashTagSuggestion(val query: String) : Action
         data object InitCurrentTime : Action
     }
 
@@ -358,9 +313,9 @@ internal class EditorStoreProvider(
         data class CachedInstanceLoaded(val instance: Instance) : Msg
         data class CurrentTimeLoaded(val hour: Int, val minute: Int) : Msg
         data class WarningChanged(val text: String) : Msg
-        data class TextInput(val text: String, val selection: Pair<Int, Int>) : Msg
+        data class TextInput(val text: String, val selection: Pair<Int, Int>, val request: EditorInputHintRequest) : Msg
         data class EmojiSelected(val emoji: CustomEmoji) : Msg
-        data class InputHintRequestUpdated(val request: EditorInputHintRequest) : Msg
+        data object DismissHints : Msg
         data class SuggestionsLoaded(val suggestions: List<EditorInputHintItem>) : Msg
         data class InputHintSelected(val hint: EditorInputHintItem) : Msg
         data class DateDialogVisibilityChanged(val visible: Boolean) : Msg
@@ -375,7 +330,6 @@ internal class EditorStoreProvider(
         data object StatusSendFailed : Msg
     }
 
-    // Build a complete candidate first. The helpers use string offsets, not server character weights.
     private fun State.allowsSubmission(bundle: NewStatusBundle): Boolean {
         val validAudience = when (bundle.visibility) {
             StatusVisibility.UNKNOWN -> false
@@ -410,21 +364,7 @@ internal class EditorStoreProvider(
         return matches && quotesSupported && audience && commentOnly
     }
 
-    private val State.editingState: State get() = copy(statusCharactersLimit = Int.MAX_VALUE)
-
-    private fun State.withInsertion(text: String, selection: Pair<Int, Int>): State {
-        val candidate = withInput(text, selection)
-        return if (statusCharactersLimit < 0 || candidate.withinLimit) candidate else this
-    }
-
-    private fun State.withInput(text: String, selection: Pair<Int, Int>): State =
-        copy(
-            statusText = text,
-            statusTextSelection = selection,
-            statusCharactersLeft = if (statusText == text) statusCharactersLeft else remaining(text),
-        )
-
-    private fun State.recount(): State = copy(statusCharactersLeft = remaining())
+    private fun State.recount(): State = copy(statusCharactersLeft = remaining(), insertionOverflow = 0)
 
     private companion object {
         const val SCHEDULED_POST_GAP = 15

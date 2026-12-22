@@ -53,6 +53,24 @@ class EditorPreferencesTest : ComponentTest<EditorComponent>() {
     fun afterTest() = tearDown()
 
     @Test
+    fun staleSessionRejectsHintsEmojiPanelAndQueryActions() = runTest {
+        everySuspend { api.search(any()) } returns Responses.searchResponseDefault
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo)
+        setUp()
+        component.onTextInput("@ab", 3 to 3)
+        val hint = component.model.value.suggestions.single()
+        editorSettings.currentSession = false
+        component.onInputHintSelect(hint)
+        component.onEmojisButtonClick()
+        component.onEmojiQuery("test")
+        component.onEmojiSelect(Instances.emoji)
+        assertThat(component.model.value.statusText).isEqualTo("@ab")
+        assertThat(component.model.value.statusTextSelection).isEqualTo(3 to 3)
+        assertThat(component.emojis.model.value.emojisContentVisible).isEqualTo(false)
+        assertThat(component.emojiQuery.value).isEqualTo(null)
+    }
+
+    @Test
     fun newPostUsesServerDefaultsInOutgoingPayload() = runTest {
         val config = Instances.instanceConfig.copy(mastodonApiVersion = 7)
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))

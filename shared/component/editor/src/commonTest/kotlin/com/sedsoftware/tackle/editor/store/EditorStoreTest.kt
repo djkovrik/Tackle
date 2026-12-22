@@ -19,7 +19,6 @@ import com.sedsoftware.tackle.editor.Instances
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.editor.Responses
 import com.sedsoftware.tackle.editor.domain.EditorManager
-import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.model.EditorInputHintRequest
 import com.sedsoftware.tackle.editor.stubs.EditorComponentToolsStub
 import com.sedsoftware.tackle.utils.test.StoreTest
@@ -31,6 +30,8 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -43,11 +44,11 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
-internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State, EditorStore.Label>() {
+internal abstract class EditorStoreSession : StoreTest<EditorStore.Intent, EditorStore.State, EditorStore.Label>() {
 
-    private var nowProviderStub: Instant = System.now()
+    protected var nowProviderStub: Instant = System.now()
 
-    private val api: EditorComponentGateways.Api = mock {
+    protected val api: EditorComponentGateways.Api = mock {
         everySuspend { getServerEmojis() } returns Responses.emojis
         everySuspend { sendFile(any(), any(), onAccepted = any()) } returns Responses.buildAttachmentResponse(null, null)
         everySuspend { search(any()) } returns Responses.searchResponseDefault
@@ -57,7 +58,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         everySuspend { getFile(any()) } returns Responses.buildAttachmentResponse(null, null)
     }
 
-    private val database: EditorComponentGateways.Database = mock {
+    protected val database: EditorComponentGateways.Database = mock {
         everySuspend { cacheServerEmojis(any()) } returns Unit
         everySuspend { observeCachedEmojis() } returns flowOf(Instances.customEmojiList.groupBy { it.category })
         everySuspend { findEmojis(any()) } returns flowOf(Instances.customEmojiList)
@@ -66,7 +67,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
 
     private val tools: EditorComponentGateways.Tools = EditorComponentToolsStub()
 
-    private val manager: EditorManager = EditorManager(
+    protected val manager: EditorManager = EditorManager(
         api = api,
         database = database,
         tools = tools,
@@ -86,6 +87,38 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    override fun createStore(): Store<EditorStore.Intent, EditorStore.State, EditorStore.Label> =
+        EditorStoreProvider(
+            storeFactory = DefaultStoreFactory(),
+            manager = manager,
+            mainContext = Dispatchers.Unconfined,
+            ioContext = Dispatchers.Unconfined,
+            today = { todayMock },
+        ).create(autoInit = false)
+}
+
+internal class EditorStoreTest : EditorStoreSession() {
+    @Test
+    fun openEmojiHintsFollowCacheChangesWithoutAnotherKeystroke() = runTest {
+        val moon = Instances.emoji.copy(shortcode = "moon")
+        val cache = MutableStateFlow<List<com.sedsoftware.tackle.domain.model.CustomEmoji>>(emptyList())
+        everySuspend { database.findEmojis("mo") } returns cache
+        store.init()
+        store.accept(EditorStore.Intent.OnTextInput(":mo", 3 to 3))
+        assertThat(store.state.suggestions).isEmpty()
+        cache.value = listOf(moon)
+        val stale = store.state.suggestions.single()
+        cache.value = emptyList()
+        assertThat(store.state.suggestions).isEmpty()
+        store.accept(EditorStore.Intent.OnInputHintSelected(stale))
+        assertThat(store.state.statusText).isEqualTo(":mo")
+        assertThat(store.state.statusTextSelection).isEqualTo(3 to 3)
+        cache.value = listOf(moon)
+        store.accept(EditorStore.Intent.OnInputHintSelected(store.state.suggestions.single()))
+        assertThat(store.state.statusText).isEqualTo(":moon:")
+        assertThat(cache.subscriptionCount.value).isEqualTo(0)
     }
 
     @Test
@@ -370,7 +403,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         store.accept(EditorStore.Intent.OnEmojiSelected(Instances.emoji))
         assertThat(store.state.statusText).isEqualTo(draft)
         assertThat(store.state.statusTextSelection).isEqualTo(selection)
-        store.accept(EditorStore.Intent.OnInputHintSelected(EditorInputHintItem.HashTag("test")))
+        store.accept(EditorStore.Intent.OnInputHintSelected(store.state.suggestions.single()))
         assertThat(store.state.statusText).isEqualTo(draft)
         assertThat(store.state.statusTextSelection).isEqualTo(selection)
         assertThat(store.state.statusCharactersLeft).isEqualTo(0)
@@ -406,6 +439,221 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         assertThat(label.config).isEqualTo(Instances.instanceConfig)
     }
 
+    @Test
+    fun `OnDatePickerRequested should update dialog visibility`() = runTest {
+        // given
+        // when
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.OnDatePickerRequested(true))
+        // then
+        assertThat(store.state.datePickerVisible).isTrue()
+        // and when
+        store.accept(EditorStore.Intent.OnDatePickerRequested(false))
+        // then
+        assertThat(store.state.datePickerVisible).isFalse()
+    }
+
+    @Test
+    fun `OnDateScheduled should stage a date until time confirmation`() = runTest {
+        // given
+        val newDate = 1234567L
+        // when
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
+        // then
+        assertThat(store.state.pendingDate).isEqualTo(newDate)
+        assertThat(store.state.scheduledDate).isEqualTo(-1L)
+    }
+
+    @Test
+    fun `OnTimePickerRequested should update dialog visibility`() = runTest {
+        // given
+        // when
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.OnTimePickerRequested(true))
+        // then
+        assertThat(store.state.timePickerVisible).isTrue()
+        // and when
+        store.accept(EditorStore.Intent.OnTimePickerRequested(false))
+        // then
+        assertThat(store.state.timePickerVisible).isFalse()
+    }
+
+    @Test
+    fun `OnTimeScheduled should update scheduled time`() = runTest {
+        // given
+        val hour = 16
+        val minute = 54
+        val format = false
+        // when
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, format))
+        // then
+        assertThat(store.state.scheduledHour).isEqualTo(hour)
+        assertThat(store.state.scheduledMinute).isEqualTo(minute)
+        assertThat(store.state.scheduledIn24hFormat).isEqualTo(format)
+    }
+
+    @Test
+    fun `OnDateScheduled should reset scheduled date and time`() = runTest {
+        // given
+        val hour = 16
+        val minute = 54
+        val newDate = 1234567L
+        // when
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
+        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
+        // then
+        assertThat(store.state.scheduledHour).isEqualTo(hour)
+        assertThat(store.state.scheduledMinute).isEqualTo(minute)
+        assertThat(store.state.scheduledDate).isEqualTo(newDate)
+        // and when
+        store.accept(EditorStore.Intent.OnScheduledDateTimeReset)
+        assertThat(store.state.scheduledHour).isEqualTo(-1)
+        assertThat(store.state.scheduledMinute).isEqualTo(-1)
+        assertThat(store.state.scheduledDate).isEqualTo(-1L)
+    }
+
+    @Test
+    fun `SendStatus should publish label on success`() = runTest {
+        // given
+        val bundle = NewStatusBundle.Builder().status("Test").build()
+        // when
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.SendStatus(bundle))
+        // then
+        assertThat(labels.count { it is EditorStore.Label.StatusSent }).isEqualTo(1)
+        assertThat(store.state.sendingActive).isTrue()
+    }
+
+    @Test
+    fun `SendStatus for scheduled status should publish label on success`() = runTest {
+        // given
+        val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:56.120")
+        nowProviderStub = now.toInstant(TimeZone.UTC)
+
+        val hour = 16
+        val minute = 54
+        val newDate = 1819497600000L
+        val bundle = NewStatusBundle.Builder()
+            .status("Test")
+            .scheduledAtDate(1819497600000L)
+            .scheduledAtHour(hour)
+            .scheduledAtMinute(minute)
+            .build()
+        // when
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
+        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
+        store.accept(EditorStore.Intent.SendStatus(bundle))
+        // then
+        assertThat(labels.count { it is EditorStore.Label.ScheduledStatusSent }).isEqualTo(1)
+        assertThat(store.state.sendingActive).isTrue()
+    }
+
+    @Test
+    fun `SendStatus should throw an error on failure`() = runTest {
+        // given
+        val bundle = NewStatusBundle.Builder().status("Test").build()
+        // when
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        everySuspend { api.sendStatus(any()) } throws IllegalStateException("Test")
+        store.accept(EditorStore.Intent.SendStatus(bundle))
+        // then
+        assertThat(labels.count { it is EditorStore.Label.ErrorCaught }).isEqualTo(1)
+        assertThat(store.state.sendingActive).isFalse()
+    }
+
+    @Test
+    fun retryReusesTheFailedSubmissionUntilThePayloadChanges() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        everySuspend { api.sendStatus(any()) } throws IllegalStateException("Lost response")
+        val first = NewStatusBundle.Builder().status("Hello").build()
+        store.accept(EditorStore.Intent.SendStatus(first))
+        val retry = NewStatusBundle.Builder().status("Hello").build()
+        store.accept(EditorStore.Intent.SendStatus(retry))
+        assertThat(store.state.pendingSubmission?.idempotencyKey).isEqualTo(first.idempotencyKey)
+        val changed = retry.copy(spoilerText = "New warning")
+        store.accept(EditorStore.Intent.SendStatus(changed))
+        assertThat(store.state.pendingSubmission?.idempotencyKey).isEqualTo(changed.idempotencyKey)
+        assertThat(first.idempotencyKey == changed.idempotencyKey).isFalse()
+    }
+
+    @Test
+    fun repeatedSendAfterSuccessDoesNotSubmitAnotherPost() = runTest {
+        val bundle = NewStatusBundle.Builder().status("Reply").inReplyToId("042").build()
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        repeat(2) { store.accept(EditorStore.Intent.SendStatus(bundle)) }
+        assertThat(labels.count { it is EditorStore.Label.StatusSent }).isEqualTo(1)
+    }
+
+    @Test
+    fun sameQueryAtDifferentOffsetsInvalidatesCapturedRowAndDismissalCancelsPendingWork() = runTest {
+        store.init()
+        val draft = "@ab and @ab"
+        store.accept(EditorStore.Intent.OnTextInput(draft, 3 to 3))
+        val old = store.state.suggestions.single()
+        store.accept(EditorStore.Intent.OnTextInput(draft, draft.length to draft.length))
+        store.accept(EditorStore.Intent.OnInputHintSelected(old))
+        assertThat(store.state.statusText).isEqualTo(draft)
+        val active = store.state.suggestions.single()
+        store.accept(EditorStore.Intent.OnInputHintSelected(active))
+        assertThat(store.state.statusText).isEqualTo("@ab and @abby")
+        assertThat(store.state.statusCharactersLeft).isEqualTo(-1)
+        assertThat(store.state.suggestions).isEmpty()
+
+        val gate = CompletableDeferred<Unit>()
+        everySuspend { database.findEmojis(any()) } returns flow {
+            gate.await()
+            emit(Instances.customEmojiList)
+        }
+        store.accept(EditorStore.Intent.OnTextInput(":ab", 3 to 3))
+        store.accept(EditorStore.Intent.DismissHints)
+        gate.complete(Unit)
+        assertThat(store.state.suggestions).isEmpty()
+        assertThat(store.state.currentSuggestionRequest).isEqualTo(EditorInputHintRequest.None)
+    }
+
+    @Test
+    fun emptyFailedAndSupersededSearchesCannotKeepOrRestoreOldResults() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.OnTextInput("@ab", 3 to 3))
+        val old = store.state.suggestions.single()
+        val gate = CompletableDeferred<Unit>()
+        everySuspend { database.findEmojis(any()) } returns flow {
+            gate.await()
+            emit(Instances.customEmojiList)
+        }
+        store.accept(EditorStore.Intent.OnTextInput(":ab", 3 to 3))
+        assertThat(store.state.suggestions).isEmpty()
+        store.accept(EditorStore.Intent.OnTextInput("#ab", 3 to 3))
+        gate.complete(Unit)
+        assertThat(store.state.suggestions.single()).isEqualTo(com.sedsoftware.tackle.editor.model.EditorInputHintItem.HashTag("abstract"))
+        everySuspend { api.search(any()) } returns Responses.searchResponseDefault.copy(accounts = emptyList())
+        store.accept(EditorStore.Intent.OnTextInput("@ab", 3 to 3))
+        assertThat(store.state.suggestions).isEmpty()
+        everySuspend { api.search(any()) } throws IllegalStateException("offline")
+        store.accept(EditorStore.Intent.OnTextInput("@abc", 4 to 4))
+        store.accept(EditorStore.Intent.OnInputHintSelected(old))
+        assertThat(store.state.statusText).isEqualTo("@abc")
+        assertThat(store.state.suggestions).isEmpty()
+        assertThat(labels.count { it is EditorStore.Label.ErrorCaught }).isEqualTo(1)
+    }
+
+}
+
+internal class EditorHintStoreTest : EditorStoreSession() {
     @Test
     fun `OnTextInput should call for account hint suggestions`() = runTest {
         // given
@@ -569,7 +817,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         val draft = prefix + "@jo@ex"
         store.accept(EditorStore.Intent.OnTextInput(draft, draft.length to draft.length))
         assertThat(store.state.currentSuggestionRequest).isEqualTo(EditorInputHintRequest.Accounts("@jo@ex"))
-        store.accept(EditorStore.Intent.OnInputHintSelected(EditorInputHintItem.Account("", "jo", "jo@example.org")))
+        store.accept(EditorStore.Intent.OnInputHintSelected(store.state.suggestions.single()))
         val expected = prefix + "@jo@example.org"
         assertThat(store.state.statusText).isEqualTo(expected)
         assertThat(store.state.statusTextSelection).isEqualTo(expected.length to expected.length)
@@ -579,7 +827,6 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     @Test
     fun `OnInputHintSelected should insert input hint`() = runTest {
         // given
-        val hint = EditorInputHintItem.Account("", "testtest", "")
         val text = "Some text @tes"
         val expectedText = "Some text @testtest"
         val selection = text.length to text.length
@@ -590,177 +837,9 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         // then
         assertThat(store.state.currentSuggestionRequest).isEqualTo(EditorInputHintRequest.Accounts("@tes"))
         // and when
-        store.accept(EditorStore.Intent.OnInputHintSelected(hint))
+        store.accept(EditorStore.Intent.OnInputHintSelected(store.state.suggestions.single()))
         // then
         assertThat(store.state.statusText).isEqualTo(expectedText)
         assertThat(store.state.statusTextSelection).isEqualTo(expectedText.length to expectedText.length)
     }
-
-    @Test
-    fun `OnDatePickerRequested should update dialog visibility`() = runTest {
-        // given
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnDatePickerRequested(true))
-        // then
-        assertThat(store.state.datePickerVisible).isTrue()
-        // and when
-        store.accept(EditorStore.Intent.OnDatePickerRequested(false))
-        // then
-        assertThat(store.state.datePickerVisible).isFalse()
-    }
-
-    @Test
-    fun `OnDateScheduled should stage a date until time confirmation`() = runTest {
-        // given
-        val newDate = 1234567L
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
-        // then
-        assertThat(store.state.pendingDate).isEqualTo(newDate)
-        assertThat(store.state.scheduledDate).isEqualTo(-1L)
-    }
-
-    @Test
-    fun `OnTimePickerRequested should update dialog visibility`() = runTest {
-        // given
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnTimePickerRequested(true))
-        // then
-        assertThat(store.state.timePickerVisible).isTrue()
-        // and when
-        store.accept(EditorStore.Intent.OnTimePickerRequested(false))
-        // then
-        assertThat(store.state.timePickerVisible).isFalse()
-    }
-
-    @Test
-    fun `OnTimeScheduled should update scheduled time`() = runTest {
-        // given
-        val hour = 16
-        val minute = 54
-        val format = false
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, format))
-        // then
-        assertThat(store.state.scheduledHour).isEqualTo(hour)
-        assertThat(store.state.scheduledMinute).isEqualTo(minute)
-        assertThat(store.state.scheduledIn24hFormat).isEqualTo(format)
-    }
-
-    @Test
-    fun `OnDateScheduled should reset scheduled date and time`() = runTest {
-        // given
-        val hour = 16
-        val minute = 54
-        val newDate = 1234567L
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
-        // then
-        assertThat(store.state.scheduledHour).isEqualTo(hour)
-        assertThat(store.state.scheduledMinute).isEqualTo(minute)
-        assertThat(store.state.scheduledDate).isEqualTo(newDate)
-        // and when
-        store.accept(EditorStore.Intent.OnScheduledDateTimeReset)
-        assertThat(store.state.scheduledHour).isEqualTo(-1)
-        assertThat(store.state.scheduledMinute).isEqualTo(-1)
-        assertThat(store.state.scheduledDate).isEqualTo(-1L)
-    }
-
-    @Test
-    fun `SendStatus should publish label on success`() = runTest {
-        // given
-        val bundle = NewStatusBundle.Builder().status("Test").build()
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.SendStatus(bundle))
-        // then
-        assertThat(labels.count { it is EditorStore.Label.StatusSent }).isEqualTo(1)
-        assertThat(store.state.sendingActive).isTrue()
-    }
-
-    @Test
-    fun `SendStatus for scheduled status should publish label on success`() = runTest {
-        // given
-        val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:56.120")
-        nowProviderStub = now.toInstant(TimeZone.UTC)
-
-        val hour = 16
-        val minute = 54
-        val newDate = 1819497600000L
-        val bundle = NewStatusBundle.Builder()
-            .status("Test")
-            .scheduledAtDate(1819497600000L)
-            .scheduledAtHour(hour)
-            .scheduledAtMinute(minute)
-            .build()
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
-        store.accept(EditorStore.Intent.SendStatus(bundle))
-        // then
-        assertThat(labels.count { it is EditorStore.Label.ScheduledStatusSent }).isEqualTo(1)
-        assertThat(store.state.sendingActive).isTrue()
-    }
-
-    @Test
-    fun `SendStatus should throw an error on failure`() = runTest {
-        // given
-        val bundle = NewStatusBundle.Builder().status("Test").build()
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        everySuspend { api.sendStatus(any()) } throws IllegalStateException("Test")
-        store.accept(EditorStore.Intent.SendStatus(bundle))
-        // then
-        assertThat(labels.count { it is EditorStore.Label.ErrorCaught }).isEqualTo(1)
-        assertThat(store.state.sendingActive).isFalse()
-    }
-
-    @Test
-    fun retryReusesTheFailedSubmissionUntilThePayloadChanges() = runTest {
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        everySuspend { api.sendStatus(any()) } throws IllegalStateException("Lost response")
-        val first = NewStatusBundle.Builder().status("Hello").build()
-        store.accept(EditorStore.Intent.SendStatus(first))
-        val retry = NewStatusBundle.Builder().status("Hello").build()
-        store.accept(EditorStore.Intent.SendStatus(retry))
-        assertThat(store.state.pendingSubmission?.idempotencyKey).isEqualTo(first.idempotencyKey)
-        val changed = retry.copy(spoilerText = "New warning")
-        store.accept(EditorStore.Intent.SendStatus(changed))
-        assertThat(store.state.pendingSubmission?.idempotencyKey).isEqualTo(changed.idempotencyKey)
-        assertThat(first.idempotencyKey == changed.idempotencyKey).isFalse()
-    }
-
-    @Test
-    fun repeatedSendAfterSuccessDoesNotSubmitAnotherPost() = runTest {
-        val bundle = NewStatusBundle.Builder().status("Reply").inReplyToId("042").build()
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        repeat(2) { store.accept(EditorStore.Intent.SendStatus(bundle)) }
-        assertThat(labels.count { it is EditorStore.Label.StatusSent }).isEqualTo(1)
-    }
-
-    override fun createStore(): Store<EditorStore.Intent, EditorStore.State, EditorStore.Label> =
-        EditorStoreProvider(
-            storeFactory = DefaultStoreFactory(),
-            manager = manager,
-            mainContext = Dispatchers.Unconfined,
-            ioContext = Dispatchers.Unconfined,
-            today = { todayMock },
-        ).create(autoInit = false)
 }

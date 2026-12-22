@@ -23,6 +23,22 @@ class TackleSettingsInternalTest {
     )
 
     @Test
+    fun emojiRefreshDateRequiresTheSameServerAndAccount() {
+        storage.putString("et", "legacy")
+        settings.domainNormalized = server
+        settings.ownId = "1"
+        assertThat(settings.emojiLastCachedTimestamp).isEqualTo("")
+        settings.emojiLastCachedTimestamp = "2024-01-01"
+        settings.ownId = "2"
+        assertThat(settings.emojiLastCachedTimestamp).isEqualTo("")
+        settings.ownId = "1"
+        settings.domainNormalized = "https://other.example"
+        assertThat(settings.emojiLastCachedTimestamp).isEqualTo("")
+        settings.domainNormalized = server
+        assertThat(TackleSettingsInternal(storage).emojiLastCachedTimestamp).isEqualTo("2024-01-01")
+    }
+
+    @Test
     fun pushCapabilitiesAreScopedToTheServerBeforeAccountVerification() {
         settings.domainNormalized = server
         assertThat(settings.vapidPublicKey).isEqualTo("")

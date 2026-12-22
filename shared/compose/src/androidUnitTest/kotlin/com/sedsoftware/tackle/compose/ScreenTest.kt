@@ -24,8 +24,10 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateEditorHintsRu160",
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
                 "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160",
+                "CandidateEmojiPanelRu160", "CandidateEmojiEmptyRu160",
                 "CandidatePhotosRu160", "CandidateAttachmentRetryRu160",
                 "CandidateEditorWarningRu160", "CandidateEditorPollRu160", "CandidateEditorPollSettingsRu160",
                 "CandidateEditorAudienceRu160", "CandidateEditorDirectRu160",
@@ -82,6 +84,8 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "CatalogSuggestions",
+            "EmojiPickerSheet",
             "CatalogAttachments", "AttachmentDetails", "AttachmentDetailsLoadFailed", "AttachmentDetailsVideoWithoutPreview",
             "PostEditor", "PostEditorScheduled", "PostEditorReply", "PostEditorPoll", "PostEditorUnfinishedPoll",
             "PostEditorUploadingVideo", "PostEditorUploadFailed", "PostEditorProcessingVideo", "PostEditorSendingMedia",
@@ -120,6 +124,8 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateEditorHintsRu160", "CandidateEditorHintsEn160", "CandidateEditorHintsDesktop", "CandidateEditorEmojiLimit",
+            "CandidateEmojiPanelRu160", "CandidateEmojiSearchEn160", "CandidateEmojiEmptyRu160",
             "CandidatePhotos411", "CandidatePhotos402", "CandidatePhotosRu160", "CandidatePhotosEn160",
             "CandidatePhotoSingle", "CandidatePhotosSix", "CandidateAudioReady", "CandidateAttachmentFocus",
             "CandidateAttachmentRetryRu160", "CandidateAttachmentAudioEn160", "CandidateAttachmentSaving", "CandidateAttachmentLoading",

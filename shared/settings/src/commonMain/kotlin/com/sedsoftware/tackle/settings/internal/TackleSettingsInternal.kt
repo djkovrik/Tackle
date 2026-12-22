@@ -80,10 +80,11 @@ internal class TackleSettingsInternal(
             restoreAccountPreferences()
         }
 
+    // An unscoped legacy date cannot establish freshness for this account and instance.
     override var emojiLastCachedTimestamp: String
-        get() = settings.getValue(PREF_KEY_EMOJI_TIMESTAMP, "")
+        get() = accountKey(PREF_KEY_EMOJI_TIMESTAMP)?.let { settings.getString(it, "") }.orEmpty()
         set(value) {
-            settings.setValue(PREF_KEY_EMOJI_TIMESTAMP, value)
+            accountKey(PREF_KEY_EMOJI_TIMESTAMP)?.let { settings.putString(it, value) }
         }
 
     // Legacy unscoped language keys have no verifiable owner.

@@ -48,6 +48,27 @@ class EmojiCacheTest {
         }
     }
 
+    @Test
+    fun staleRefreshCannotReplaceTheNewDomainAndLookupMatchesCodePrefixes() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            TackleAppDatabase.Schema.create(driver)
+            val domain = "current.example"
+            var active = true
+            val database = TackleSharedDatabase({
+                active = false
+                domain
+            }, coroutineContext, driver)
+            val cat = emoji("Cat", domain)
+            database.insertEmojis(listOf(cat, emoji("wildcat", domain)))
+            active = true
+            database.replaceEmojis(emptyList()) { active }
+            assertThat(database.findEmoji("ca").first()).isEqualTo(listOf(cat))
+        } finally {
+            driver.close()
+        }
+    }
+
     private fun emoji(code: String, domain: String): CustomEmoji {
         val url = "https://$domain/$code.png"
         return CustomEmoji(code, url, url, visibleInPicker = true, category = "Animals")

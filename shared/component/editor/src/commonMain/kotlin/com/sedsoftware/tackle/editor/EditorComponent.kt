@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.editor
 
+import kotlinx.coroutines.flow.StateFlow
+import com.arkivanov.essenty.backhandler.BackHandlerOwner
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.CustomEmoji
@@ -23,9 +25,17 @@ interface EditorQuoteSource {
     fun invalidateQuote()
 }
 
-interface EditorComponent : EditorCloseState, EditorQuoteSource {
+interface EditorInputActions {
+    fun onEmojiQuery(query: String?)
+    fun onEmojiSelect(emoji: CustomEmoji)
+    fun dismissHints()
+    fun onInputHintSelect(hint: EditorInputHintItem)
+}
+
+interface EditorComponent : BackHandlerOwner, EditorInputActions, EditorCloseState, EditorQuoteSource {
     val attachments: EditorAttachmentsComponent
     val emojis: EditorEmojisComponent
+    val emojiQuery: StateFlow<String?>
     val header: EditorHeaderComponent
     val poll: EditorPollComponent
     val warning: EditorWarningComponent
@@ -38,8 +48,6 @@ interface EditorComponent : EditorCloseState, EditorQuoteSource {
 
     val canAcceptFiles: Boolean
     fun onTextInput(text: String, selection: Pair<Int, Int>)
-    fun onEmojiSelect(emoji: CustomEmoji)
-    fun onInputHintSelect(hint: EditorInputHintItem)
     fun onPollButtonClick()
     fun onEmojisButtonClick()
     fun onWarningButtonClick()
@@ -74,6 +82,7 @@ interface EditorComponent : EditorCloseState, EditorQuoteSource {
         val publicDomain: String = "",
         val policySelected: Boolean = quoteApprovalPolicy != null,
         val instanceInfoLoaded: Boolean = true,
+        val insertionOverflow: Int = 0,
         val sourceUnavailable: Boolean = false,
     ) {
         val hasRecipient: Boolean get() = statusText.hasRecipient()

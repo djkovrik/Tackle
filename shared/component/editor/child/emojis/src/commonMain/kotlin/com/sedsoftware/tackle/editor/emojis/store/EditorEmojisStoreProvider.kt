@@ -35,35 +35,61 @@ internal class EditorEmojisStoreProvider(
                 dispatch(Action.ObserveCachedEmojis)
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
+                var refreshFailed = false
+                var observationFailed = false
+
                 onAction<Action.FetchServerEmojis> {
+                    refreshFailed = false
                     launch {
                         unwrap(
                             result = withContext(ioContext) { manager.fetchServerEmojis() },
                             onSuccess = {},
                             onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
+                                if (manager.isCurrentSession()) {
+                                    refreshFailed = true
+                                    publish(Label.ErrorCaught(throwable))
+                                }
                             }
                         )
                     }
                 }
 
                 onAction<Action.ObserveCachedEmojis> {
+                    observationFailed = false
                     launch {
                         manager.observeCachedEmojis()
                             .flowOn(ioContext)
-                            .catch { publish(Label.ErrorCaught(it)) }
-                            .collect { dispatch(Msg.EmojisListUpdated(it)) }
+                            .catch {
+                                if (manager.isCurrentSession()) {
+                                    observationFailed = true
+                                    dispatch(Msg.ObservationFailed)
+                                    publish(Label.ErrorCaught(it))
+                                }
+                            }
+                            .collect {
+                                if (manager.isCurrentSession()) dispatch(Msg.EmojisListUpdated(it))
+                            }
                     }
                 }
 
-                onIntent<Intent.ToggleComponentVisibility> { dispatch(Msg.ComponentVisibilityToggled) }
+                onIntent<Intent.ToggleComponentVisibility> {
+                    if (manager.isCurrentSession()) {
+                        dispatch(Msg.ComponentVisibilityToggled)
+                        if (state().emojisVisible) {
+                            if (refreshFailed) forward(Action.FetchServerEmojis)
+                            if (observationFailed) forward(Action.ObserveCachedEmojis)
+                        }
+                    }
+                }
             },
             reducer = { msg ->
                 when (msg) {
                     is Msg.EmojisListUpdated -> copy(
                         emojis = msg.emojis,
-                            emojisAvailable = msg.emojis.isNotEmpty(),
+                        emojisAvailable = true,
                     )
+
+                    Msg.ObservationFailed -> copy(emojisAvailable = true)
 
                     is Msg.ComponentVisibilityToggled -> copy(
                         emojisVisible = !emojisVisible,
@@ -79,6 +105,7 @@ internal class EditorEmojisStoreProvider(
 
     private sealed interface Msg {
         data class EmojisListUpdated(val emojis: Map<String, List<CustomEmoji>>) : Msg
+        data object ObservationFailed : Msg
         data object ComponentVisibilityToggled : Msg
     }
 }

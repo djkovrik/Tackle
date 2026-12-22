@@ -80,6 +80,24 @@ class EditorAttachmentFlowTest : EditorTestSession() {
     }
 
     @Test
+    fun inputToolsLeavePendingUploadAndCloseDecisionIntact() = runTest {
+        val pending = CompletableDeferred<MediaAttachment>()
+        val editor = editor { _, _ -> pending.await() }
+        editor.attachments.onWrappedFilesSelect(listOf(photo("a.png")))
+        val before = editor.files.single()
+        editor.onTextInput("#ab", 3 to 3)
+        editor.onInputHintSelect(editor.model.value.suggestions.single())
+        editor.onEmojisButtonClick()
+        editor.emojis.onEmojiClick(editor.emojis.model.value.emojis.values.first().first())
+        editor.onBackButtonClick()
+        assertEquals(before, editor.files.single())
+        assertEquals(EditorComponent.Draft.WithAttachments, editor.draftForClose {})
+        assertEquals(listOf("a.png"), uploads)
+        pending.complete(image("a"))
+        assertEquals(AttachedFile.Status.LOADED, editor.files.single().status)
+    }
+
+    @Test
     fun progressBelongsToEachUploadAttempt() = runTest {
         val pending = List(3) { CompletableDeferred<MediaAttachment>() }
         val editor = editor { _, _ -> pending[uploads.lastIndex].await() }

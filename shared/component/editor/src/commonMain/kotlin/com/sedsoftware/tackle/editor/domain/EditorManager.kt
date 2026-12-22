@@ -4,7 +4,6 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.Flow
 import com.sedsoftware.tackle.domain.TackleException
-import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
@@ -20,7 +19,6 @@ import com.sedsoftware.tackle.editor.model.toEditorInputHintAccount
 import com.sedsoftware.tackle.editor.model.toEditorInputHintEmoji
 import com.sedsoftware.tackle.editor.model.toEditorInputHintHashTag
 import com.sedsoftware.tackle.utils.ScheduledTime
-import kotlinx.coroutines.flow.first
 import kotlinx.datetime.Clock.System
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -50,9 +48,15 @@ internal class EditorManager(
         response.accounts.map { it.toEditorInputHintAccount() }
     }
 
-    suspend fun searchForEmojis(query: String): Result<List<EditorInputHintItem>> = runCatching {
-        val response: List<CustomEmoji> = database.findEmojis(query).first()
-        response.take(SEARCH_LIMIT).map { it.toEditorInputHintEmoji() }
+    fun observeHints(request: EditorInputHintRequest): Flow<List<EditorInputHintItem>> = flow {
+        when (request) {
+            is EditorInputHintRequest.Accounts -> emit(searchForAccounts(request.query.drop(1)).getOrThrow())
+            is EditorInputHintRequest.HashTags -> emit(searchForHashTags(request.query.drop(1)).getOrThrow())
+            is EditorInputHintRequest.Emojis -> database.findEmojis(request.query.drop(1)).collect { emojis ->
+                emit(emojis.take(SEARCH_LIMIT).map { it.toEditorInputHintEmoji() })
+            }
+            EditorInputHintRequest.None -> Unit
+        }
     }
 
     suspend fun searchForHashTags(query: String): Result<List<EditorInputHintItem>> = runCatching {
@@ -89,15 +93,15 @@ internal class EditorManager(
     }
 
     fun checkForInputHint(inputText: String, inputPosition: Pair<Int, Int>): EditorInputHintRequest {
+        if (inputPosition.first != inputPosition.second) return EditorInputHintRequest.None
         val range = inputText.hintRange(inputPosition.second) ?: return EditorInputHintRequest.None
-        val sequence = inputText.substring(range)
+        val sequence = inputText.substring(range.first, inputPosition.second)
         val marker = sequence.first()
-        val sequenceLongEnough = sequence.length >= MINIMAL_INPUT_HELP_LENGTH
 
         return when {
-            sequenceLongEnough && marker == ACCOUNT_MARKER -> EditorInputHintRequest.Accounts(sequence)
-            sequenceLongEnough && marker == EMOJI_MARKER -> EditorInputHintRequest.Emojis(sequence)
-            sequenceLongEnough && marker == HASHTAG_MARKER -> EditorInputHintRequest.HashTags(sequence)
+            marker == ACCOUNT_MARKER -> EditorInputHintRequest.Accounts(sequence)
+            marker == EMOJI_MARKER -> EditorInputHintRequest.Emojis(sequence)
+            marker == HASHTAG_MARKER -> EditorInputHintRequest.HashTags(sequence)
             else -> EditorInputHintRequest.None
         }
     }
@@ -111,6 +115,5 @@ internal class EditorManager(
         const val ACCOUNT_MARKER = '@'
         const val EMOJI_MARKER = ':'
         const val HASHTAG_MARKER = '#'
-        const val MINIMAL_INPUT_HELP_LENGTH = 3
     }
 }

@@ -746,7 +746,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             editorQuote = quote
             editorReply = reply
             editorOutput = output
-            mock<EditorComponent>()
+            mock<EditorComponent> { every { onBackButtonClick() } calls { output(ComponentOutput.StatusEditor.BackButtonClicked) } }
         },
         mediaComponent = { _, _, _, _, _ -> error("Unexpected media") },
         scheduledComponent = { context, initial, back, output ->

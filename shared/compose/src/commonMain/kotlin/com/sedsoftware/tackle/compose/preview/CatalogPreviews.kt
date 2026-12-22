@@ -36,9 +36,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.editor.child.header.content.LanguageSelectorItem
 import com.sedsoftware.tackle.compose.ui.editor.child.header.content.VisibilitySelectorItem
 import com.sedsoftware.tackle.compose.ui.editor.child.poll.content.CustomPollDurationItem
-import com.sedsoftware.tackle.compose.ui.editor.content.InputHintAccount
-import com.sedsoftware.tackle.compose.ui.editor.content.InputHintEmoji
-import com.sedsoftware.tackle.compose.ui.editor.content.InputHintHashTag
+import com.sedsoftware.tackle.compose.ui.editor.content.MobileInputHints
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.status.content.StatusPreviewCard
 import com.sedsoftware.tackle.compose.ui.statuslist.content.StatusLoadMoreIndicator
@@ -172,10 +170,10 @@ private fun PreviewCatalogCards() = CatalogColumn {
 @Preview
 @Composable
 private fun PreviewCatalogSuggestions() = CatalogColumn {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        InputHintAccount(EditorInputHintItem.Account("", "alex", "Alex"))
-        InputHintEmoji(EditorInputHintItem.Emoji("banana", ""))
-        InputHintHashTag(EditorInputHintItem.HashTag("cycling"))
+    MulberryTheme {
+        MobileInputHints(listOf(EditorInputHintItem.Account("", "alex", "alex@cycling.social")), {})
+        MobileInputHints(listOf(EditorInputHintItem.Emoji("banana", "")), {})
+        MobileInputHints(listOf(EditorInputHintItem.HashTag("cycling")), {})
     }
     LanguageSelectorItem(checked = true, default = true, language = "English", code = "en")
     LanguageSelectorItem(checked = false, default = false, language = "Deutsch", code = "de")

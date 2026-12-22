@@ -14,6 +14,7 @@ interface EditorEmojisGateways {
     }
 
     interface Settings {
+        fun isCurrentSession(): Boolean
         var emojiLastCachedTimestamp: String
     }
 }

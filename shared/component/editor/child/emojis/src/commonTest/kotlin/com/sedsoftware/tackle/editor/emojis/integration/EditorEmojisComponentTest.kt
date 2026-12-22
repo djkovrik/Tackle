@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.editor.emojis.integration
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.isEmpty
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.arkivanov.decompose.DefaultComponentContext
@@ -24,6 +25,8 @@ import kotlin.test.Test
 
 class EditorEmojisComponentTest : ComponentTest<EditorEmojisComponent>() {
 
+    private val session = EditorEmojisSettingsStub()
+
     private val activeModel: EditorEmojisComponent.Model
         get() = component.model.value
 
@@ -44,7 +47,8 @@ class EditorEmojisComponentTest : ComponentTest<EditorEmojisComponent>() {
     @Test
     fun `onEmojiClick should use output`() = runTest {
         // given
-        val emoji = CustomEmoji("a", "b", "c", true, "d")
+        val emoji = Responses.correctResponse.first()
+        component.toggleComponentVisibility()
         // when
         component.onEmojiClick(emoji)
         // then
@@ -64,13 +68,24 @@ class EditorEmojisComponentTest : ComponentTest<EditorEmojisComponent>() {
         assertThat(activeModel.emojisContentVisible).isFalse()
     }
 
+    @Test
+    fun closedUnknownAndStaleSelectionsAreIgnored() = runTest {
+        val emoji = Responses.correctResponse.first()
+        component.onEmojiClick(emoji)
+        component.toggleComponentVisibility()
+        component.onEmojiClick(CustomEmoji("old", "", "", true, emoji.category))
+        session.active = false
+        component.onEmojiClick(emoji)
+        assertThat(componentOutput).isEmpty()
+    }
+
     override fun createComponent(): EditorEmojisComponent =
         EditorEmojisComponentDefault(
             componentContext = DefaultComponentContext(lifecycle),
             storeFactory = DefaultStoreFactory(),
             api = api,
             database = EditorEmojisDatabaseStub(),
-            settings = EditorEmojisSettingsStub(),
+            settings = session,
             dispatchers = testDispatchers,
             output = { componentOutput.add(it) },
         )

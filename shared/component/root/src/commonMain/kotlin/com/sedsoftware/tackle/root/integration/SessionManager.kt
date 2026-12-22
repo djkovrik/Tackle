@@ -60,8 +60,8 @@ internal class SessionManager(
         settings.clientSecret = ""
         settings.ownAvatar = ""
         settings.ownUsername = ""
-        settings.ownId = ""
         settings.emojiLastCachedTimestamp = ""
+        settings.ownId = ""
         settings.domainShort = ""
         settings.domainNormalized = ""
 

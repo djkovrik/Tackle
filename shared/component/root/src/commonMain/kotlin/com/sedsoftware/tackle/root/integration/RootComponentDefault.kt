@@ -417,6 +417,7 @@ class RootComponentDefault internal constructor(
         when (val child = stack.active.instance) {
             is Child.Quotes -> child.component.onBack()
             is Child.Edit -> child.component.onBack()
+            is Child.Editor -> child.component.onBackButtonClick()
             is Child.Lists -> child.component.onBack()
             is Child.Collections -> child.component.onClose()
             is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()

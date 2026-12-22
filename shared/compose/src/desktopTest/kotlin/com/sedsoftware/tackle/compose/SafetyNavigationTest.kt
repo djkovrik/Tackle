@@ -500,9 +500,12 @@ abstract class NavigationTestSession {
             "setOwnAvatar" to Unit, "setOwnUsername" to Unit, "setOwnId" to Unit,
         )
 
+    protected open val editorEmojis: List<com.sedsoftware.tackle.domain.model.CustomEmoji> = emptyList()
+
     private fun testDatabase(instance: Instance): TackleDatabase = fake(
         "getCachedInstanceInfo" to cachedInstances(instance), "cacheInstanceInfo" to Unit,
-        "observeEmojis" to flowOf(emptyMap<String, List<Any>>()), "insertEmojis" to Unit,
+        "observeEmojis" to flowOf(editorEmojis.groupBy { it.category }), "insertEmojis" to Unit,
+        "findEmoji" to flowOf(editorEmojis),
     )
 
     private fun testTools(): TacklePlatformTools = fake(
@@ -584,7 +587,7 @@ abstract class NavigationTestSession {
             writes = writes,
             search = search,
         )
-        val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance, "getServerEmojis" to emptyList<Any>())
+        val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance, "getServerEmojis" to editorEmojis)
         val dispatchers = object : TackleDispatchers {
             override val main = mainDispatcher
             override val io = Dispatchers.Unconfined

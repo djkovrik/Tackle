@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEmpty
+import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.editor.emojis.EditorEmojisGateways
 import com.sedsoftware.tackle.editor.emojis.Responses
 import com.sedsoftware.tackle.editor.emojis.stubs.EditorEmojisDatabaseStub
@@ -38,6 +39,19 @@ class EditorEmojisManagerTest {
         settings = settings,
         today = today,
     )
+
+    @Test
+    fun accountChangeDuringRefreshCannotReplaceTheCacheOrStampItFresh() = runTest {
+        val delayed = object : EditorEmojisGateways.Api {
+            override suspend fun getServerEmojis(): List<CustomEmoji> {
+                settings.active = false
+                return Responses.correctResponse
+            }
+        }
+        EditorEmojisManager(delayed, db, settings, today).fetchServerEmojis().getOrThrow()
+        assertThat(db.cachedEmoji).isEmpty()
+        assertThat(settings.lastCachedTimestamp).isEmpty()
+    }
 
     @AfterTest
     fun after() {

@@ -2,38 +2,13 @@ package com.sedsoftware.tackle.editor.extension
 
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
+import com.sedsoftware.tackle.editor.domain.remaining
 import com.sedsoftware.tackle.editor.model.EditorInputHintRequest
 import com.sedsoftware.tackle.editor.store.EditorStore
 import com.sedsoftware.tackle.utils.TackleRegex.NUMBERS
 
-internal fun String.insertEmoji(emoji: CustomEmoji, state: EditorStore.State): String {
-    val code = ":${emoji.shortcode}:"
-    val insertPosition = state.statusTextSelection.second
-    val limit = state.statusCharactersLimit
-    val split = substring(0, insertPosition) to substring(insertPosition)
-    val textWithEmojis = split.first + code + split.second
-    return textWithEmojis.take(limit)
-}
-
-internal fun String.getNewPosition(emoji: CustomEmoji, state: EditorStore.State): Pair<Int, Int> {
-    val code = ":${emoji.shortcode}:"
-    val limit = state.statusCharactersLimit
-    val currentSelection = state.statusTextSelection
-    var newSelectionEnd = currentSelection.second + code.length
-    if (newSelectionEnd > limit) newSelectionEnd = limit
-    return newSelectionEnd to newSelectionEnd
-}
-
-internal fun String.getNewLength(emoji: CustomEmoji, state: EditorStore.State): Int {
-    val code = ":${emoji.shortcode}:"
-    val limit = state.statusCharactersLimit
-    var newLength = length + code.length
-    if (newLength > limit) newLength = limit
-    return newLength
-}
-
 // Keep the domain when selecting an account, including when editing the part after the second @.
-private val EditorInputHintItem.insertion: String
+internal val EditorInputHintItem.insertion: String
     get() = when (this) {
         is EditorInputHintItem.Account -> "@${acct.ifBlank { username }.removePrefix("@")}"
         is EditorInputHintItem.Emoji -> ":${shortcode}:"
@@ -41,7 +16,6 @@ private val EditorInputHintItem.insertion: String
     }
 
 private const val ACCOUNT_NAME = "[a-zA-Z0-9_]+(?:[.-]+[a-zA-Z0-9_]+)*"
-private val accountName = Regex(ACCOUNT_NAME)
 
 // Exclude email addresses and profile links. The server resolves the typed mentions.
 internal val recipient = Regex(
@@ -50,43 +24,55 @@ internal val recipient = Regex(
 
 internal fun String.hasRecipient(): Boolean = recipient.containsMatchIn(this)
 
+// Query only the prefix before the caret, but replace the entire token. A closing
+// colon belongs to an emoji, while punctuation following the token belongs to the draft.
+private val token = Regex(
+    """(?<![=/@#:\p{L}${NUMBERS}_])(?:@[\w.-]+(?:@[\p{L}\d_.-]*)?|#[\p{L}\p{M}${NUMBERS}_]+|:[a-zA-Z0-9_+-]+:?)"""
+)
+private const val MIN_QUERY_LENGTH = 2
+
 internal fun String.hintRange(cursor: Int): IntRange? {
-    val prefix = take(cursor)
-    val start = prefix.indexOfLast { it.isWhitespace() } + 1
-    val token = prefix.substring(start)
-    val marker = token.lastIndexOfAny(charArrayOf('@', ':', '#'))
-    if (marker < 0) return null
-    val offset = if (token[marker] == '@') {
-        val previous = token.lastIndexOf('@', marker - 1)
-        if (previous >= 0 && token.substring(previous + 1, marker).matches(accountName)) previous else marker
-    } else {
-        marker
+    if (cursor !in 1..length || this[cursor - 1].isWhitespace()) return null
+    val start = lastIndexOfAny(charArrayOf(' ', '\n', '\t', '\r'), cursor - 1) + 1
+    for (match in token.findAll(this, start)) {
+        val from = match.range.first
+        if (from >= cursor) break
+        val end = from + match.value.trimEnd('.', '-').length
+        if (cursor > end || cursor <= from + MIN_QUERY_LENGTH) continue
+        val prefix = substring(from + 1, cursor)
+        return (from until end).takeUnless { prefix.endsWith(':') || prefix.count { !it.isLowSurrogate() } < MIN_QUERY_LENGTH }
     }
-    val end = cursor + drop(cursor).takeWhile { !it.isWhitespace() }.length
-    return (start + offset) until end
+    return null
 }
 
-internal fun String.insertHint(hint: EditorInputHintItem, state: EditorStore.State): String {
-    val range = hintRange(state.statusTextSelection.second) ?: return this
-    return replaceRange(range, hint.insertion).take(state.statusCharactersLimit)
+internal fun EditorStore.State.insertEmoji(emoji: CustomEmoji): EditorStore.State {
+    val (start, end) = statusTextSelection
+    return insert(minOf(start, end) until maxOf(start, end), ":${emoji.shortcode}:")
 }
 
-internal fun String.getNewPosition(hint: EditorInputHintItem, state: EditorStore.State): Pair<Int, Int> {
-    val range = hintRange(state.statusTextSelection.second) ?: return state.statusTextSelection
-    val position = (range.first + hint.insertion.length).coerceAtMost(state.statusCharactersLimit)
-    return position to position
+internal fun EditorStore.State.insertHint(hint: EditorInputHintItem): EditorStore.State {
+    val (start, end) = statusTextSelection
+    if (start != end) return this
+    val range = statusText.hintRange(end) ?: return this
+    return if (statusText[range.first] == hint.insertion.firstOrNull()) insert(range, hint.insertion) else this
 }
 
-internal fun String.getNewLength(hint: EditorInputHintItem, state: EditorStore.State): Int {
-    val currentRequest = when (val request = state.currentSuggestionRequest) {
-        is EditorInputHintRequest.Accounts -> request.query
-        is EditorInputHintRequest.Emojis -> request.query
-        is EditorInputHintRequest.HashTags -> request.query
-        else -> ""
-    }
-    val textToInsert = hint.insertion
-    val limit = state.statusCharactersLimit
-    var newLength = length + textToInsert.length - currentRequest.length
-    if (newLength > limit) newLength = limit
-    return newLength
+private fun EditorStore.State.insert(range: IntRange, replacement: String): EditorStore.State {
+    val end = range.last + 1
+    if (!statusText.isBoundary(range.first) || !statusText.isBoundary(end)) return this
+    val candidate = statusText.replaceRange(range, replacement)
+    val left = remaining(candidate)
+    if (statusCharactersLimit >= 0 && left < 0) return copy(insertionOverflow = -left)
+    val caret = range.first + replacement.length
+    return copy(
+        statusText = candidate,
+        statusTextSelection = caret to caret,
+        statusCharactersLeft = left,
+        insertionOverflow = 0,
+        suggestions = emptyList(),
+        currentSuggestionRequest = EditorInputHintRequest.None,
+    )
 }
+
+private fun String.isBoundary(offset: Int): Boolean =
+    offset in 0..length && (offset == length || !this[offset].isLowSurrogate())

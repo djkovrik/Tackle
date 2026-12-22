@@ -3,6 +3,7 @@
 
 package com.sedsoftware.tackle.compose
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
@@ -201,6 +202,7 @@ abstract class PostCommandsFixture : NavigationTestSession() {
         sheet: Boolean = false,
         locale: Locale = Locale.ENGLISH,
         dark: Boolean = false,
+        wrap: @Composable (@Composable () -> Unit) -> Unit = { it() },
         block: ComposeUiTest.(RootComponent) -> Unit,
     ) {
         val previous = Locale.getDefault()
@@ -220,7 +222,7 @@ abstract class PostCommandsFixture : NavigationTestSession() {
                             LocalInspectionMode provides true,
                             LocalFileKitDialogSettings provides settings,
                             LocalPostMenuPresentation provides presentation,
-                        ) { TackleTheme(systemIsDark = dark) { RootContent(root) } }
+                        ) { TackleTheme(systemIsDark = dark) { wrap { RootContent(root) } } }
                     }
                     block(root)
                 } finally {

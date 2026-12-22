@@ -18,6 +18,7 @@ interface EditorStore : Store<Intent, State, Label> {
         data object QuoteUnavailable : Intent
         data object FetchCachedInstanceInfo : Intent
         data class WarningChanged(val text: String) : Intent
+        data object DismissHints : Intent
         data class OnTextInput(val text: String, val selection: Pair<Int, Int>) : Intent
         data class OnEmojiSelected(val emoji: CustomEmoji) : Intent
         data class OnInputHintSelected(val hint: EditorInputHintItem) : Intent
@@ -39,6 +40,7 @@ interface EditorStore : Store<Intent, State, Label> {
         val instanceInfo: Instance = Instance.empty(),
         val instanceInfoLoaded: Boolean = false,
         val sourceUnavailable: Boolean = false,
+        val insertionOverflow: Int = 0,
         val suggestions: List<EditorInputHintItem> = emptyList(),
         val currentSuggestionRequest: EditorInputHintRequest = EditorInputHintRequest.None,
         val datePickerVisible: Boolean = false,

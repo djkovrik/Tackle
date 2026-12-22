@@ -9,6 +9,11 @@ interface InstanceObservation {
     fun observeInstance(): Flow<Instance>
 }
 
+/** Check session ownership after selecting the cache domain, before replacing its public snapshot. */
+interface SessionEmojiCache {
+    suspend fun replaceEmojis(list: List<CustomEmoji>, active: () -> Boolean)
+}
+
 interface TackleDatabase {
 
     /**

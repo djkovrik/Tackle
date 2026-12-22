@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.editor.integration
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.slot.ChildSlot
@@ -149,6 +151,7 @@ class EditorComponentDefault(
             EditorStoreProvider(
                 storeFactory = storeFactory,
                 manager = EditorManager(api, database, tools),
+                currentSession = settings::isCurrentSession,
                 preferences = preferences,
                 initialText = initialText,
                 target = quoteTarget,
@@ -245,7 +248,7 @@ class EditorComponentDefault(
             watch(model.map { it.sending })
             return Draft.Sending
         }
-        watch(model.map { it.copy(suggestions = emptyList()) })
+        watch(model.map { it.copy(suggestions = emptyList(), insertionOverflow = 0) })
         watch(header.model)
         watch(warning.model)
         watch(poll.model)
@@ -295,6 +298,8 @@ class EditorComponentDefault(
         edit(EditorStore.Intent.OnEmojiSelected(emoji))
     }
 
+    override fun dismissHints() = edit(EditorStore.Intent.DismissHints)
+
     override fun onInputHintSelect(hint: EditorInputHintItem) {
         edit(EditorStore.Intent.OnInputHintSelected(hint))
     }
@@ -304,8 +309,19 @@ class EditorComponentDefault(
         if (pollModel.pollContentVisible || attachmentsModel.attachments.isEmpty()) poll.toggleComponentVisibility()
     }
 
+    private val searchQuery = MutableStateFlow<String?>(null)
+    override val emojiQuery: StateFlow<String?> = searchQuery
+
+    override fun onEmojiQuery(query: String?) {
+        if (canEdit() && emojis.model.value.emojisContentVisible) searchQuery.value = query
+    }
+
     override fun onEmojisButtonClick() {
-        if (canEdit()) emojis.toggleComponentVisibility()
+        if (canEdit()) {
+            dismissHints()
+            searchQuery.value = null
+            emojis.toggleComponentVisibility()
+        }
     }
 
     override fun onWarningButtonClick() {
@@ -373,7 +389,13 @@ class EditorComponentDefault(
     }
 
     override fun onBackButtonClick() {
-        editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
+        when {
+            attachmentDetailsDialog.value.child != null -> attachmentDetailsDialog.value.child?.instance?.onBackButtonClick()
+            emojiQuery.value != null -> onEmojiQuery(null)
+            emojis.model.value.emojisContentVisible -> onEmojisButtonClick()
+            editorModel.suggestions.isNotEmpty() -> dismissHints()
+            else -> editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
+        }
     }
 
     private fun applyStatus(builder: NewStatusBundle.Builder): NewStatusBundle.Builder {

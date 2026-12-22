@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.editor.integration
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
@@ -68,7 +69,12 @@ class EditorComponentPreview(
     statusCharactersLimit: Int = if (statusCharactersLeft >= 0) PREVIEW_CHARACTER_LIMIT else -1,
     maxPollOptions: Int = 4,
     hidePollTotals: Boolean = false,
+    insertionOverflow: Int = 0,
 ) : EditorComponent {
+    override val backHandler = com.arkivanov.essenty.backhandler.BackDispatcher()
+    override fun dismissHints() = Unit
+    override val emojiQuery = MutableStateFlow<String?>(null)
+    override fun onEmojiQuery(query: String?) = Unit
 
     override val attachments: EditorAttachmentsComponent =
         EditorAttachmentsComponentPreview(
@@ -124,6 +130,7 @@ class EditorComponentPreview(
         MutableValue(
             Model(
                 statusText = statusText,
+                insertionOverflow = insertionOverflow,
                 statusTextSelection = (statusText.length to statusText.length),
                 statusCharactersLeft = statusCharactersLeft,
                 statusCharactersLimit = statusCharactersLimit,
