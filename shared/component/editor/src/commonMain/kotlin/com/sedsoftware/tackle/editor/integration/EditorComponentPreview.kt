@@ -153,6 +153,9 @@ class EditorComponentPreview(
         }
     }
 
+    override fun invalidateQuote() = Unit
+    override val canAcceptFiles: Boolean get() = false
+
     override fun onTextInput(text: String, selection: Pair<Int, Int>) = Unit
     override fun onEmojiSelect(emoji: CustomEmoji) = Unit
     override fun onInputHintSelect(hint: EditorInputHintItem) = Unit

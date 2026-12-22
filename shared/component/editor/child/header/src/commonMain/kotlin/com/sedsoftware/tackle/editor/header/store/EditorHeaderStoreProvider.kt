@@ -6,6 +6,7 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import com.sedsoftware.tackle.editor.header.editorAudiences
 import com.sedsoftware.tackle.editor.header.domain.EditorHeaderManager
 import com.sedsoftware.tackle.editor.header.model.EditorProfileData
 import com.sedsoftware.tackle.editor.header.store.EditorHeaderStore.Intent
@@ -94,7 +95,7 @@ internal class EditorHeaderStoreProvider(
                 onIntent<Intent.OnVisibilityPickerRequested> { dispatch(Msg.StatusDialogVisibilityChanged(it.show)) }
 
                 onIntent<Intent.OnVisibilityPickerSelected> {
-                    if (replyVisibility == null || it.visibility in replyVisibility..StatusVisibility.DIRECT) {
+                    if (it.visibility in editorAudiences(replyVisibility, allowDirect)) {
                         dispatch(Msg.VisibilitySelected(it.visibility))
                     }
                 }

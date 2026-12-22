@@ -26,6 +26,7 @@ class ScreenTest(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
                 "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160",
+                "CandidateEditorAudienceRu160", "CandidateEditorDirectRu160",
                 "CandidateAlternateTextRu160", "CandidatePostEditorRu160",
                 "CandidateReactionsRu160", "CandidateImageGalleryRu160", "CandidateVideoRu160" -> "ru"
                 else -> "en"
@@ -46,6 +47,7 @@ class ScreenTest(
     }
 
     companion object {
+
         @JvmStatic
         @Parameterized.Parameters(name = "{0}-{1}")
         @Suppress("DEPRECATION") // Compose Multiplatform 1.8 uses the JetBrains Preview annotation.
@@ -61,78 +63,6 @@ class ScreenTest(
             // Remove each name when promoting its approved light and dark pair.
             // Migrated scenes retain their pre-redesign files until approval. Prefix the
             // candidate case so even record mode cannot overwrite those historical pairs.
-            val migrated = setOf(
-                "PostEditor", "PostEditorScheduled", "PostEditorReply", "PostEditorPoll", "PostEditorUnfinishedPoll",
-                "PostEditorUploadingVideo", "PostEditorUploadFailed", "PostEditorProcessingVideo", "PostEditorSendingMedia",
-                "PostEditorQuote", "PostEditorQuotePolicy", "InboxEditor", "ReactionsFavourites", "ReactionsBoosts", "ReactionsEmpty", "ProfileFollowers", "ProfileFollowing",
-                "HistoryVersions", "HistoryError", "HistoryLoading", "HistoryEmpty",
-                // M03.2. Preserve the seven original quote screen pairs.
-                "QuotesOwner", "QuotesFiltered", "QuotesConfirmRevoke", "QuotesPageError", "QuotesLoading", "QuotesEmpty", "QuotesError",
-                // M02.12. Keep the five historical action/menu pairs intact.
-                "CatalogButtons", "AuthorMenu", "ReaderMenu", "TranslationMenu", "ReportPostMenu",
-                // D08.8. Keep the original single-description sheet alongside the list variants.
-                "AlternateTextSheet",
-                // M02.3 also changed the embedded pagination indicator in this catalog.
-                "CatalogProgress",
-                // D06.9. The catalog renders the same link preview as the post body.
-                "CatalogCards",
-                // D06.1 / D06.11. Existing scenes that render the shared post body.
-                "StatusBoostedAuthor", "HashtagTimeline", "ProfilePosts", "ListTimeline", "DiscoveryTagTimeline", "DiscoveryTagRetry",
-                "ThreadPosts", "FilteredStatuses", "ReadingCollapsed", "ReadingExpanded",
-                "StatusPoll", "StatusPollRefreshing", "StatusPollResults",
-                "StatusUnknownFiles", "StatusVideoWithoutPreview", "StatusImageWithoutPreview", "StatusImageGallery",
-                "SnackbarOffline", "SnackbarScheduleError",
-                "BookmarksRetry", "FavouritesEmpty", "ListTimelineEmpty", "ProfileMedia", "ProfilePinned", "ProfileReplies",
-                "Bookmarks", "Favourites", "ProfileTaggedPosts",
-                "ImageViewer", "ImageViewerWithoutCaption", "ImageDownloading", "ImageDownloaded", "ImageDownloadUnknownSize",
-                "VideoViewer", "VideoDownloadUnknownSize",
-                // D07.2 / D07.4. These existing scenes render MainContent or its bottom bar.
-                "HomeTimeline", "HomePositionRetry", "PublicationsLocal", "PublicationsFederated", "PublicationsRemote",
-                "ExploreTab", "ExploreResults", "ExploreAccounts", "ExploreLoading", "ExploreEmptyPosts", "ExploreRetry",
-                "ExplorePageRetry", "ExploreCollectionResult", "NotificationsTab", "FollowRequests", "FollowRequestNotifications",
-                "ProfileTab", "ProfileApprovalEnabled", "ProfileApprovalLoadError", "ProfileApprovalSaveError",
-                "ProfileApprovalSaving", "ProfileApprovalLoading", "ProfileLogout", "ProfileEditor", "ProfileEditorUnknown",
-                "ProfileEditorLoadError", "ProfileEditorSaveError", "ProfileEditorSaved", "ProfileCollectionConsent", "ProfileDiscovery",
-                "Alerts", "AlertsDetails", "AlertsRetry", "AlertsError", "AlertsEmpty", "AlertsRequests", "AlertsRequestDetails",
-                "AlertsPending", "AlertsPolicy", "PushEntry", "DiscoveryTags", "DiscoveryPosts", "DiscoveryLinks",
-                "DiscoveryLinkTimeline", "DiscoveryDirectory", "DiscoverySuggestionsRetry",
-                "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
-            )
-            val candidates = migrated + setOf(
-                "CandidatePostEditorAddress", "CandidatePostEditorThreshold", "CandidatePostEditorExact", "CandidatePostEditorUnknown", "CandidatePostEditorRu160", "CandidatePostEditorEn160", "CandidateWindowCloseEditor",
-                "CandidateVideoLoading", "CandidateVideoFailure",
-                "CandidateVideoPaused", "CandidateVideoGifv", "CandidateVideoHidden", "CandidateVideoRu160", "CandidateVideoEn160",
-                "CandidateImageGalleryRu160", "CandidateImageGalleryEn160",
-                "CandidateImageGallery", "CandidateImageGalleryMissingAlt", "CandidateImageGalleryHidden",
-                "CandidateReactionsLoading", "CandidateReactionsError", "CandidateReactionsPageLoading",
-                "CandidateReactionsRu160", "CandidateReactionsEn160",
-                "HistorySingle", "HistoryWarnings", "HistoryLong", "HistoryRu160", "HistoryEn160",
-                "QuotesLimited", "QuotesBusy", "QuotesRetry", "QuotesCheck", "QuotesRu160", "QuotesEn160", "QuotesSheet", "QuotesDropdown",
-                "ThreadNoVisibleReplies", "ThreadRu160", "ThreadEn160",
-                "PostDelete", "PostDeleteFailure", "PostCounts",
-                "StatusAudio", "StatusMediaRu160", "StatusMediaEn160",
-                "StatusPhotosTwo", "StatusPhotosThree", "StatusPhotosFour", "StatusPhotosFive", "StatusPhotosSeven",
-                "StatusPortraitTop", "StatusPortraitCenter", "StatusPortraitBottom",
-                "StatusWarnings", "StatusWarningsRu160", "StatusWarningsEn160",
-                "AlternateTextSparse", "AlternateTextFifth", "CandidateAlternateTextVideo",
-                "CandidateAlternateTextRu160", "CandidateAlternateTextEn160", "CandidateAlternateTextLong",
-                "StatusPollChoices", "StatusPollSubmission", "StatusPollOwn", "StatusPollClosed", "StatusPollHidden",
-                "StatusPollRu160", "StatusPollEn160",
-                "StatusCardsEn160", "StatusCardsRu160", "StatusQuoteStates", "StatusLinkVariants",
-                "StatusContexts", "StatusNarrow160",
-                "WindowCloseProfile", "WindowCloseSaving",
-                "HomeIconRail", "HomeLabelledRail", "HomeRailLargeText",
-                "HomeFirstLoad", "HomeEmptyFeed", "HomeFirstFailure", "HomeRefreshFailure", "HomePageFailure", "HomePageLoading",
-                "HomeToTop", "HomeBackToReading", "HomeBackToReading160",
-                "HomeOverflowZero", "HomeOverflow99", "HomeOverflow100",
-                "PublicationsLocal160", "PublicationsRemoteEmpty160", "PublicationsRemoteRetry",
-                "BookmarksEmpty", "FavouritesRetry", "ProfileTaggedPostsEmpty", "ProfileTaggedPostsRetry",
-                "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
-                "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",
-                "CatalogMulberryDropdown", "CatalogMulberrySheet160", "CatalogMulberryMessages",
-                "CatalogMulberryLoading", "CatalogMulberryEmpty", "CatalogMulberryFailure160",
-                "CatalogMulberrySections", "CatalogMulberryPage160",
-            )
             check(names.containsAll(candidates)) { "Missing candidate previews: ${candidates - names.toSet()}" }
             val candidatesOnly = System.getProperty("app.cash.paparazzi.tackleCandidates").toBoolean()
             val cases = names.zip(previews).flatMap { (name, preview) ->
@@ -148,6 +78,81 @@ class ScreenTest(
                 (name in candidates) == candidatesOnly
             }
         }
+
+        private val migrated = setOf(
+            "PostEditor", "PostEditorScheduled", "PostEditorReply", "PostEditorPoll", "PostEditorUnfinishedPoll",
+            "PostEditorUploadingVideo", "PostEditorUploadFailed", "PostEditorProcessingVideo", "PostEditorSendingMedia",
+            "PostEditorQuote", "PostEditorQuotePolicy", "InboxEditor", "ReactionsFavourites", "ReactionsBoosts", "ReactionsEmpty", "ProfileFollowers", "ProfileFollowing",
+            "HistoryVersions", "HistoryError", "HistoryLoading", "HistoryEmpty",
+            // M03.2. Preserve the seven original quote screen pairs.
+            "QuotesOwner", "QuotesFiltered", "QuotesConfirmRevoke", "QuotesPageError", "QuotesLoading", "QuotesEmpty", "QuotesError",
+            // M02.12. Keep the five historical action/menu pairs intact.
+            "CatalogButtons", "AuthorMenu", "ReaderMenu", "TranslationMenu", "ReportPostMenu",
+            // D08.8. Keep the original single-description sheet alongside the list variants.
+            "AlternateTextSheet",
+            // M02.3 also changed the embedded pagination indicator in this catalog.
+            "CatalogProgress",
+            // D06.9. The catalog renders the same link preview as the post body.
+            "CatalogCards",
+            // D06.1 / D06.11. Existing scenes that render the shared post body.
+            "StatusBoostedAuthor", "HashtagTimeline", "ProfilePosts", "ListTimeline", "DiscoveryTagTimeline", "DiscoveryTagRetry",
+            "ThreadPosts", "FilteredStatuses", "ReadingCollapsed", "ReadingExpanded",
+            "StatusPoll", "StatusPollRefreshing", "StatusPollResults",
+            "StatusUnknownFiles", "StatusVideoWithoutPreview", "StatusImageWithoutPreview", "StatusImageGallery",
+            "SnackbarOffline", "SnackbarScheduleError",
+            "BookmarksRetry", "FavouritesEmpty", "ListTimelineEmpty", "ProfileMedia", "ProfilePinned", "ProfileReplies",
+            "Bookmarks", "Favourites", "ProfileTaggedPosts",
+            "ImageViewer", "ImageViewerWithoutCaption", "ImageDownloading", "ImageDownloaded", "ImageDownloadUnknownSize",
+            "VideoViewer", "VideoDownloadUnknownSize",
+            // D07.2 / D07.4. These existing scenes render MainContent or its bottom bar.
+            "HomeTimeline", "HomePositionRetry", "PublicationsLocal", "PublicationsFederated", "PublicationsRemote",
+            "ExploreTab", "ExploreResults", "ExploreAccounts", "ExploreLoading", "ExploreEmptyPosts", "ExploreRetry",
+            "ExplorePageRetry", "ExploreCollectionResult", "NotificationsTab", "FollowRequests", "FollowRequestNotifications",
+            "ProfileTab", "ProfileApprovalEnabled", "ProfileApprovalLoadError", "ProfileApprovalSaveError",
+            "ProfileApprovalSaving", "ProfileApprovalLoading", "ProfileLogout", "ProfileEditor", "ProfileEditorUnknown",
+            "ProfileEditorLoadError", "ProfileEditorSaveError", "ProfileEditorSaved", "ProfileCollectionConsent", "ProfileDiscovery",
+            "Alerts", "AlertsDetails", "AlertsRetry", "AlertsError", "AlertsEmpty", "AlertsRequests", "AlertsRequestDetails",
+            "AlertsPending", "AlertsPolicy", "PushEntry", "DiscoveryTags", "DiscoveryPosts", "DiscoveryLinks",
+            "DiscoveryLinkTimeline", "DiscoveryDirectory", "DiscoverySuggestionsRetry",
+            "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
+        )
+        private val candidates = migrated + setOf(
+            "CandidateEditorAudience", "CandidateEditorPolicy", "CandidateEditorAudienceRu160", "CandidateEditorPolicyEn160",
+            "CandidateEditorDirectRu160", "CandidateEditorMissingRecipient", "CandidateEditorQuoteEn160", "CandidateEditorQuotePrivate", "CandidateEditorQuoteUnsupported",
+            "CandidatePostEditorAddress", "CandidatePostEditorThreshold", "CandidatePostEditorExact", "CandidatePostEditorUnknown", "CandidatePostEditorRu160", "CandidatePostEditorEn160", "CandidateWindowCloseEditor",
+            "CandidateVideoLoading", "CandidateVideoFailure",
+            "CandidateVideoPaused", "CandidateVideoGifv", "CandidateVideoHidden", "CandidateVideoRu160", "CandidateVideoEn160",
+            "CandidateImageGalleryRu160", "CandidateImageGalleryEn160",
+            "CandidateImageGallery", "CandidateImageGalleryMissingAlt", "CandidateImageGalleryHidden",
+            "CandidateReactionsLoading", "CandidateReactionsError", "CandidateReactionsPageLoading",
+            "CandidateReactionsRu160", "CandidateReactionsEn160",
+            "HistorySingle", "HistoryWarnings", "HistoryLong", "HistoryRu160", "HistoryEn160",
+            "QuotesLimited", "QuotesBusy", "QuotesRetry", "QuotesCheck", "QuotesRu160", "QuotesEn160", "QuotesSheet", "QuotesDropdown",
+            "ThreadNoVisibleReplies", "ThreadRu160", "ThreadEn160",
+            "PostDelete", "PostDeleteFailure", "PostCounts",
+            "StatusAudio", "StatusMediaRu160", "StatusMediaEn160",
+            "StatusPhotosTwo", "StatusPhotosThree", "StatusPhotosFour", "StatusPhotosFive", "StatusPhotosSeven",
+            "StatusPortraitTop", "StatusPortraitCenter", "StatusPortraitBottom",
+            "StatusWarnings", "StatusWarningsRu160", "StatusWarningsEn160",
+            "AlternateTextSparse", "AlternateTextFifth", "CandidateAlternateTextVideo",
+            "CandidateAlternateTextRu160", "CandidateAlternateTextEn160", "CandidateAlternateTextLong",
+            "StatusPollChoices", "StatusPollSubmission", "StatusPollOwn", "StatusPollClosed", "StatusPollHidden",
+            "StatusPollRu160", "StatusPollEn160",
+            "StatusCardsEn160", "StatusCardsRu160", "StatusQuoteStates", "StatusLinkVariants",
+            "StatusContexts", "StatusNarrow160",
+            "WindowCloseProfile", "WindowCloseSaving",
+            "HomeIconRail", "HomeLabelledRail", "HomeRailLargeText",
+            "HomeFirstLoad", "HomeEmptyFeed", "HomeFirstFailure", "HomeRefreshFailure", "HomePageFailure", "HomePageLoading",
+            "HomeToTop", "HomeBackToReading", "HomeBackToReading160",
+            "HomeOverflowZero", "HomeOverflow99", "HomeOverflow100",
+            "PublicationsLocal160", "PublicationsRemoteEmpty160", "PublicationsRemoteRetry",
+            "BookmarksEmpty", "FavouritesRetry", "ProfileTaggedPostsEmpty", "ProfileTaggedPostsRetry",
+            "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
+            "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",
+            "CatalogMulberryDropdown", "CatalogMulberrySheet160", "CatalogMulberryMessages",
+            "CatalogMulberryLoading", "CatalogMulberryEmpty", "CatalogMulberryFailure160",
+            "CatalogMulberrySections", "CatalogMulberryPage160",
+        )
 
         private fun checkGoldens(cases: List<String>) {
             val testClass = ScreenTest::class.java

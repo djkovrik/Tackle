@@ -12,6 +12,21 @@ import kotlin.test.Test
 
 class EditorTabComponentSettingsTest {
     @Test
+    fun invalidationStopsAnAlreadyCapturedPublicationAtTheTransportBoundary() {
+        val settings = mock<TackleSettings> {
+            every { domainNormalized } returns "https://example.org"
+            every { ownId } returns "1"
+            every { token } returns "first"
+        }
+        val session = EditorTabComponentSettings(settings)
+        val request = session.request("key")
+        assertThat(request.current()).isEqualTo(true)
+        session.invalidateQuote()
+        assertThat(request.current()).isEqualTo(false)
+        assertThat(session.isCurrentSession()).isEqualTo(true)
+    }
+
+    @Test
     fun optingOutOfServerDefaultsKeepsManualLanguageSelection() {
         val defaults = UserPreferences(language = "en", sensitive = true)
         val settings = mock<TackleSettings> {

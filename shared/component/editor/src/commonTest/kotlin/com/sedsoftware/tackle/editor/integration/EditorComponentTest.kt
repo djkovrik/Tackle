@@ -55,6 +55,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -988,5 +989,84 @@ class EditorMetadataCloseTest : EditorTestSession() {
         if (success) response.complete(image) else response.completeExceptionally(IllegalStateException("Offline"))
         assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.WithAttachments)
         assertThat(editor.attachmentDetailsDialog.value.child == null).isEqualTo(success)
+    }
+}
+
+class EditorAudienceComponentTest : EditorTestSession() {
+    @Test
+    fun revokedQuoteCannotReappearOrPublishAfterDelayedSelection() = runTest {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = 7)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        val target = QuoteTarget("42", "alex@other.example", StatusVisibility.PUBLIC, false)
+        val editor = createEditor(null, quoteTarget = target)
+        editor.onTextInput("Draft", 1 to 4)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        editor.header.onStatusVisibilityPickerRequest(true)
+        editor.invalidateQuote()
+        editor.onQuoteApprovalPolicySelect("followers")
+        assertThat(editor.header.model.value.statusVisibilityPickerDisplayed).isFalse()
+        assertThat(editor.model.value.quoteAvailable).isFalse()
+        assertThat(editor.model.value.quoteTarget?.acct).isEqualTo("")
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        editor.onScheduleDateSelect(4_102_444_800_000L)
+        editor.onScheduleTimeSelect(12, 0, true)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        assertThat(editor.model.value.statusText).isEqualTo("Draft")
+        assertThat(editor.model.value.statusTextSelection).isEqualTo(1 to 4)
+    }
+
+    @Test
+    fun lostServerSupportSuppressesTheQuoteAndIgnoresLateRuleSelectionUntilRecovery() = runTest {
+        val supported = Instances.instanceInfo.copy(config = Instances.instanceConfig.copy(mastodonApiVersion = 7))
+        val cache = MutableStateFlow(supported)
+        everySuspend { database.getCachedInstanceInfo() } returns cache
+        val editor = createEditor(null, quoteTarget = QuoteTarget("42", "alex", StatusVisibility.PUBLIC, manual = true))
+        editor.onTextInput("Keep this", 2 to 6)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.UNLISTED)
+        editor.onQuoteApprovalPolicySelect("followers")
+        cache.value = supported.copy(config = supported.config.copy(mastodonApiVersion = 6))
+        editor.onQuoteApprovalPolicySelect("public")
+        assertThat(editor.model.value.quoteAvailable).isFalse()
+        assertThat(editor.model.value.quoteApprovalPolicy).isEqualTo(null)
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        cache.value = supported
+        assertThat(editor.model.value.quoteAvailable).isTrue()
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.UNLISTED)
+        assertThat(editor.model.value.quoteApprovalPolicy).isEqualTo("followers")
+        assertThat(editor.model.value.statusText).isEqualTo("Keep this")
+        assertThat(editor.model.value.statusTextSelection).isEqualTo(2 to 6)
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
+    fun directSourceCannotBeShownOrSubmittedAsAQuote() = runTest {
+        val editor = createEditor(null, quoteTarget = QuoteTarget("19", "hidden@example.org", StatusVisibility.DIRECT, manual = false))
+        editor.onTextInput("Comment", 2 to 4)
+        assertThat(editor.model.value.quoteAvailable).isFalse()
+        assertThat(editor.canAcceptFiles).isFalse()
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
+    fun audienceSelectionDoesNotDropOrResubmitAttachments() = runTest {
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        component.attachments.onWrappedFilesSelect(listOf(file))
+        val attached = component.attachments.model.value.attachments
+        assertThat(attached).isNotEmpty()
+        component.header.onStatusVisibilityPickerRequest(true)
+        component.header.onStatusVisibilitySelect(StatusVisibility.PRIVATE)
+        component.header.onStatusVisibilityPickerRequest(false)
+        assertThat(component.attachments.model.value.attachments).isEqualTo(attached)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.WithAttachments)
+        verifySuspend(exactly(1)) { api.sendFile(any(), any(), onAccepted = any()) }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
     }
 }

@@ -8,6 +8,7 @@ import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent
 import com.sedsoftware.tackle.editor.emojis.EditorEmojisComponent
+import com.sedsoftware.tackle.editor.extension.hasRecipient
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponent
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent
@@ -18,7 +19,11 @@ interface EditorCloseState {
     fun draftForClose(watch: (Value<*>) -> Unit): EditorComponent.Draft
 }
 
-interface EditorComponent : EditorCloseState {
+interface EditorQuoteSource {
+    fun invalidateQuote()
+}
+
+interface EditorComponent : EditorCloseState, EditorQuoteSource {
     val attachments: EditorAttachmentsComponent
     val emojis: EditorEmojisComponent
     val header: EditorHeaderComponent
@@ -31,6 +36,7 @@ interface EditorComponent : EditorCloseState {
 
     enum class Draft { Clean, Changed, WithAttachments, Sending }
 
+    val canAcceptFiles: Boolean
     fun onTextInput(text: String, selection: Pair<Int, Int>)
     fun onEmojiSelect(emoji: CustomEmoji)
     fun onInputHintSelect(hint: EditorInputHintItem)
@@ -66,7 +72,21 @@ interface EditorComponent : EditorCloseState {
         val quoteApprovalPolicy: String? = null,
         val statusCharactersLimit: Int = -1,
         val publicDomain: String = "",
+        val policySelected: Boolean = quoteApprovalPolicy != null,
+        val instanceInfoLoaded: Boolean = true,
+        val sourceUnavailable: Boolean = false,
     ) {
+        val hasRecipient: Boolean get() = statusText.hasRecipient()
+
+        val quoteAvailable: Boolean
+            get() = !sourceUnavailable && (quoteTarget == null || quotesSupported && quoteTarget.isUsable)
+
+        private val QuoteTarget.isUsable: Boolean
+            get() = id.isNotBlank() && acct.isNotBlank() && visibility <= StatusVisibility.PRIVATE
+
+        fun canSetPolicy(visibility: StatusVisibility): Boolean =
+            quoteAvailable && quotesSupported && visibility <= StatusVisibility.UNLISTED
+
         val statusCharactersNearLimit: Boolean
             get() = statusCharactersLimit >= 0 &&
                 statusCharactersLeft in 0..minOf(MAX_WARNING, ((statusCharactersLimit + TENTH - 1) / TENTH).toInt())

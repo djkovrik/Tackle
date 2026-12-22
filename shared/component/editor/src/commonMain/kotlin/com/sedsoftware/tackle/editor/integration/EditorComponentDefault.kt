@@ -72,6 +72,8 @@ class EditorComponentDefault(
     direct: Boolean = false,
 ) : EditorComponent, ComponentContext by componentContext {
 
+    private var destroyed = false
+
     override val attachments: EditorAttachmentsComponent =
         EditorAttachmentsComponentDefault(
             componentContext = childContext(key = "Editor attachments"),
@@ -147,10 +149,20 @@ class EditorComponentDefault(
                 manager = EditorManager(api, database, tools),
                 preferences = preferences,
                 initialText = initialText,
+                target = quoteTarget,
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,
             ).create()
         }
+
+    override val model: Value<Model> = store.asValue().map {
+        stateToModel(it).copy(
+            replyAuthor = reply?.author,
+            replyVisibility = replyVisibility,
+            sourceUnavailable = it.sourceUnavailable,
+            quoteTarget = if (it.sourceUnavailable) quoteTarget?.copy(id = "", acct = "") else quoteTarget,
+        )
+    }
 
     init {
         val scope = CoroutineScope(dispatchers.main)
@@ -189,6 +201,7 @@ class EditorComponentDefault(
         }
 
         lifecycle.doOnDestroy {
+            destroyed = true
             scope.cancel()
         }
 
@@ -202,10 +215,6 @@ class EditorComponentDefault(
         lifecycle.doOnDestroy { warningSubscription.cancel() }
         attachments.setSubmissionActive(store.state.sendingActive)
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-    }
-
-    override val model: Value<Model> = store.asValue().map {
-        stateToModel(it).copy(replyAuthor = reply?.author, replyVisibility = replyVisibility, quoteTarget = quoteTarget)
     }
 
     private val attachmentDetailsNavigation: SlotNavigation<AttachmentDetailsConfig> = SlotNavigation()
@@ -253,14 +262,19 @@ class EditorComponentDefault(
             multiselectEnabled || hideTotalsEnabled || (availableDurations.isNotEmpty() && duration != availableDurations.first())
     }
 
-    private fun canEdit(): Boolean = !store.state.sendingActive
+    private fun canEdit(): Boolean = !destroyed && settings.isCurrentSession() && !store.state.sendingActive
 
     private fun edit(intent: EditorStore.Intent) {
         if (canEdit()) store.accept(intent)
     }
 
+    override val canAcceptFiles: Boolean get() = canEdit() && quoteTarget == null && attachmentsModel.attachmentsButtonAvailable
+
     override fun onTextInput(text: String, selection: Pair<Int, Int>) {
-        edit(EditorStore.Intent.OnTextInput(text, selection))
+        // Losing IME focus to the sheet may deliver a late collapsed selection.
+        if (canEdit() && !headerModel.statusVisibilityPickerDisplayed) {
+            store.accept(EditorStore.Intent.OnTextInput(text, selection))
+        }
     }
 
     override fun onEmojiSelect(emoji: CustomEmoji) {
@@ -307,17 +321,28 @@ class EditorComponentDefault(
         edit(EditorStore.Intent.OnScheduledDateTimeReset)
     }
 
+    override fun invalidateQuote() {
+        if (quoteTarget == null || destroyed || store.state.sourceUnavailable) return
+        settings.invalidateQuote()
+        store.accept(EditorStore.Intent.QuoteUnavailable)
+        header.onStatusVisibilityPickerRequest(false)
+        updateSendingAvailability()
+    }
+
     override fun onQuoteApprovalPolicySelect(policy: String?) {
-        edit(EditorStore.Intent.OnQuotePolicySelected(policy))
+        if (canEdit() && editorModel.canSetPolicy(headerModel.statusVisibility)) {
+            store.accept(EditorStore.Intent.OnQuotePolicySelected(policy))
+        }
     }
 
     override fun onSendButtonClick() {
+        if (!canEdit() || headerModel.statusVisibilityPickerDisplayed) return
         if (!canSend() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
             reply?.let { inReplyToId(it.statusId) }
             quoteTarget?.let { quotedStatusId(it.id) }
-            if (store.state.quotesSupported && headerModel.statusVisibility <= StatusVisibility.UNLISTED) {
+            if (editorModel.canSetPolicy(headerModel.statusVisibility)) {
                 quoteApprovalPolicy(store.state.quoteApprovalPolicy)
             }
             applyStatus(this)
@@ -423,7 +448,8 @@ class EditorComponentDefault(
     private fun quoteReady(): Boolean {
         val target = quoteTarget ?: return true
         if (pollModel.pollContentVisible || attachmentsModel.attachments.isNotEmpty()) return false
-        return store.state.quotesSupported && target.id.isNotBlank() && target.visibility <= StatusVisibility.PRIVATE
+        return editorModel.quoteAvailable && headerModel.statusVisibility < StatusVisibility.DIRECT &&
+            (target.visibility != StatusVisibility.PRIVATE || headerModel.statusVisibility == StatusVisibility.PRIVATE)
     }
 
     private fun recipientsReady(): Boolean =

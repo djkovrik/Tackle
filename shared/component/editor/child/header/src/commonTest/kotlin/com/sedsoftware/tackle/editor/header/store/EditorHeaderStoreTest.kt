@@ -67,6 +67,39 @@ internal class EditorHeaderStoreTest : StoreTest<EditorHeaderStore.Intent, Edito
     }
 
     @Test
+    fun audienceBoundsApplyToEverySelectionIncludingLateOrUnknownValues() {
+        val audiences = listOf(StatusVisibility.PUBLIC, StatusVisibility.UNLISTED, StatusVisibility.PRIVATE, StatusVisibility.DIRECT)
+        for (direct in listOf(true, false)) {
+            val available = if (direct) audiences else audiences.dropLast(1)
+            for (source in available + listOf(null)) {
+                checkAudienceRange(direct, source, available)
+            }
+        }
+    }
+
+    private fun checkAudienceRange(direct: Boolean, source: StatusVisibility?, available: List<StatusVisibility>) {
+        val header = EditorHeaderStoreProvider(
+            storeFactory = DefaultStoreFactory(),
+            manager = EditorHeaderManager(settings, tools),
+            mainContext = Dispatchers.Unconfined,
+            ioContext = Dispatchers.Unconfined,
+            replyVisibility = source,
+            allowDirect = direct,
+        ).create()
+        try {
+            val allowed = available.dropWhile { source != null && it != source }
+            assertThat(header.state.statusVisibility).isEqualTo(allowed.first())
+            for (value in StatusVisibility.entries.reversed()) {
+                val before = header.state.statusVisibility
+                header.accept(EditorHeaderStore.Intent.OnVisibilityPickerSelected(value))
+                assertThat(header.state.statusVisibility).isEqualTo(if (value in allowed) value else before)
+            }
+        } finally {
+            header.dispose()
+        }
+    }
+
+    @Test
     fun defaultAudienceDoesNotRestrictManualSelection() {
         val preferences = UserPreferences(visibility = StatusVisibility.PRIVATE)
         val configured = EditorHeaderStoreProvider(

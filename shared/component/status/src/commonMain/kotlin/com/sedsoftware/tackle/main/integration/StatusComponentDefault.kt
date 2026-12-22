@@ -59,6 +59,7 @@ class StatusComponentDefault(
     private val instance = settings as? StatusComponentGateways.InstanceSettings
     private val domain = instance?.domain
     private val currentAccount = { (settings == null || settings.ownUserId == ownId) && instance?.domain == domain }
+    private val currentSource: Boolean get() = currentAccount() && isCurrentSource()
     private val manager = StatusManager(api, tools, currentAccount)
     private val store: StatusStore =
         instanceKeeper.getStore {
@@ -143,10 +144,7 @@ class StatusComponentDefault(
         val available = action in model.value.menuActions
         onMenuRequest(false)
         when (action) {
-            StatusContextAction.QUOTE, StatusContextAction.REQUEST_QUOTE -> {
-                if (!available) return
-                manager.quoteTarget(model.value.status)?.let { output(ComponentOutput.SingleStatus.QuoteCalled(it)) }
-            }
+            StatusContextAction.QUOTE, StatusContextAction.REQUEST_QUOTE -> if (available) requestQuote()
             StatusContextAction.QUOTES -> if (available) {
                 output(ComponentOutput.SingleStatus.QuotesRequested(model.value.status.id))
             }
@@ -174,11 +172,16 @@ class StatusComponentDefault(
         }
     }
 
+    private fun requestQuote() {
+        if (!currentSource) return
+        manager.quoteTarget(model.value.status)?.let { output(ComponentOutput.SingleStatus.QuoteCalled(it)) }
+    }
+
     private fun canDelete(): Boolean {
         val row = model.value
         val original = status.reblog ?: status
         return row.isOwn && row.postVisible && row.status.id == original.id && original.id.isNotBlank() &&
-            original.account.id == ownId && currentAccount() && isCurrentSource()
+            original.account.id == ownId && currentSource
     }
 
     override fun onDeleteDecision(confirmation: StatusComponent.DeleteConfirmation, confirmed: Boolean) {
@@ -236,7 +239,7 @@ class StatusComponentDefault(
     }
 
     override fun onAlternateTextRequest(source: List<MediaAttachment>, videoIndex: Int?) {
-        if (inactive || !currentAccount() || !isCurrentSource()) return
+        if (inactive || !currentSource) return
         val current = model.value
         val reading = preferences ?: return
         val alternateText = current.resolveAlternateText(source, reading.expandSpoilers, videoIndex) ?: return
@@ -254,7 +257,7 @@ class StatusComponentDefault(
     override fun canAccessAttachment(attachment: MediaAttachment): Boolean {
         val reading = preferences ?: return false
         val current = model.value
-        return !inactive && currentAccount() && isCurrentSource() &&
+        return !inactive && currentSource &&
             current.mediaVisible && current.expandPost(reading) && !current.hideMedia(reading) &&
             current.status.mediaAttachments.singleOrNull { it == attachment } != null
     }

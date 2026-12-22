@@ -28,3 +28,9 @@ interface EditorHeaderComponent {
         val sendButtonAvailable: Boolean,
     )
 }
+
+// Share the same limits between the picker and the store, including late selections.
+fun editorAudiences(source: StatusVisibility?, allowDirect: Boolean): ClosedRange<StatusVisibility> {
+    val last = if (allowDirect) StatusVisibility.DIRECT else StatusVisibility.PRIVATE
+    return (source ?: StatusVisibility.PUBLIC).coerceAtMost(last)..last
+}

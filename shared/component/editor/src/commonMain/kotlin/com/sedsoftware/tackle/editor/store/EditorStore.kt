@@ -15,6 +15,7 @@ import com.sedsoftware.tackle.editor.store.EditorStore.State
 interface EditorStore : Store<Intent, State, Label> {
 
     sealed interface Intent {
+        data object QuoteUnavailable : Intent
         data object FetchCachedInstanceInfo : Intent
         data class WarningChanged(val text: String) : Intent
         data class OnTextInput(val text: String, val selection: Pair<Int, Int>) : Intent
@@ -37,6 +38,7 @@ interface EditorStore : Store<Intent, State, Label> {
         val statusCharactersLimit: Int = -1,
         val instanceInfo: Instance = Instance.empty(),
         val instanceInfoLoaded: Boolean = false,
+        val sourceUnavailable: Boolean = false,
         val suggestions: List<EditorInputHintItem> = emptyList(),
         val currentSuggestionRequest: EditorInputHintRequest = EditorInputHintRequest.None,
         val datePickerVisible: Boolean = false,
@@ -50,6 +52,7 @@ interface EditorStore : Store<Intent, State, Label> {
         val pendingSubmission: NewStatusBundle? = null,
         val sensitive: Boolean = false,
         val quoteApprovalPolicy: String? = null,
+        val policySelected: Boolean = false,
     ) {
         val withinLimit: Boolean get() = statusCharactersLimit >= 0 && statusCharactersLeft >= 0
         val quotesSupported: Boolean get() = (instanceInfo.config.mastodonApiVersion ?: 0) >= QUOTES_API_VERSION

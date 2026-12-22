@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.root.gateway.editor
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.UserPreferences
@@ -18,7 +19,13 @@ internal class EditorTabComponentSettings(
     override fun isCurrentSession(): Boolean =
         active() && domain == settings.domainNormalized && accountId == settings.ownId && token == settings.token
 
-    fun request(key: String) = PostRequest(key, domain, token, ::isCurrentSession)
+    private val sourceUnavailable = MutableStateFlow(false)
+
+    override fun invalidateQuote() {
+        sourceUnavailable.value = true
+    }
+
+    fun request(key: String) = PostRequest(key, domain, token) { !sourceUnavailable.value && isCurrentSession() }
 
     override val preferences: UserPreferences
         get() {

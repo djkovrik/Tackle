@@ -36,8 +36,14 @@
     <string name="quote_policy_nobody">Just me</string>
     <string name="quote_policy_default">Account default</string>
     <string name="quote_policy_custom">Custom</string>
-    <string name="editor_quote_target">Quoting @%1$s</string>
-    <string name="editor_quote_manual">Quoting @%1$s · Requires author approval</string>
+    <string name="editor_audience_back">Back to audience</string>
+    <string name="editor_audience">Audience</string>
+    <string name="editor_policy_summary">Quoting · %1$s</string>
+    <string name="editor_quote_label">Quoting</string>
+    <string name="editor_approval">Requires author approval</string>
+    <string name="editor_quote_unsupported">This server does not support quotes.</string>
+    <string name="editor_reply_hint">Write a reply</string>
+    <string name="editor_quote_hint">Add a comment</string>
     <string name="quote_open">Open quoted post</string>
     <string name="quote_nested">Includes another quote</string>
     <string name="quote_by">Quoted post · @%1$s</string>

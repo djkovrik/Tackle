@@ -48,6 +48,7 @@ interface EditorComponentGateways {
 
     interface Settings {
         fun isCurrentSession(): Boolean
+        fun invalidateQuote()
         val preferences: UserPreferences
         val ownAvatar: String
         val ownNickname: String

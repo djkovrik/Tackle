@@ -39,6 +39,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -63,6 +64,7 @@ import com.sedsoftware.tackle.editor.header.EditorHeaderComponent
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.editor_audience
 import tackle.shared.compose.generated.resources.editor_author_address
 import tackle.shared.compose.generated.resources.editor_author_close
 import tackle.shared.compose.generated.resources.editor_choose_language
@@ -276,24 +278,42 @@ private fun HeaderSettings(
     onLocale: () -> Unit,
     onVisibility: () -> Unit,
 ) {
-    val visibilityIcon = when (model.statusVisibility) {
-        StatusVisibility.PUBLIC, StatusVisibility.UNKNOWN -> AtlasIcon.VISIBILITY_PUBLIC
-        StatusVisibility.PRIVATE -> AtlasIcon.VISIBILITY_PRIVATE
-        StatusVisibility.DIRECT -> AtlasIcon.VISIBILITY_DIRECT
-        StatusVisibility.UNLISTED -> AtlasIcon.VISIBILITY_UNLISTED
+    val audience = remember { FocusRequester() }
+    var restore by remember { mutableStateOf(false) }
+    LaunchedEffect(model.statusVisibilityPickerDisplayed) {
+        if (model.statusVisibilityPickerDisplayed) {
+            restore = true
+        } else if (restore && enabled) {
+            audience.requestFocus()
+            restore = false
+        }
     }
+    val visibilityIcon = model.statusVisibility.audienceIcon()
+    val label = stringResource(model.statusVisibility.getTitle())
+    val description = stringResource(Res.string.editor_audience) + " · " + label
     val language = model.selectedLocale.languageCode.uppercase().ifBlank { stringResource(Res.string.editor_language_default) }
     val languageLabel = stringResource(Res.string.editor_choose_language, language)
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = TackleSpacing.screenEdge),
         horizontalArrangement = Arrangement.spacedBy(TackleSpacing.postBlock),
     ) {
-        Picker(stringResource(model.statusVisibility.getTitle()), enabled, background, foreground, onVisibility, icon = visibilityIcon)
+        Picker(
+            label, enabled, background, foreground, onVisibility,
+            modifier = Modifier.focusRequester(audience).testTag("editor:audience").semantics { contentDescription = description },
+            icon = visibilityIcon,
+        )
         Picker(
             language, enabled && model.localePickerAvailable, background, foreground, onLocale,
             modifier = Modifier.semantics { contentDescription = languageLabel },
         )
     }
+}
+
+internal fun StatusVisibility.audienceIcon(): AtlasIcon = when (this) {
+    StatusVisibility.PUBLIC, StatusVisibility.UNKNOWN -> AtlasIcon.VISIBILITY_PUBLIC
+    StatusVisibility.PRIVATE -> AtlasIcon.VISIBILITY_PRIVATE
+    StatusVisibility.DIRECT -> AtlasIcon.VISIBILITY_DIRECT
+    StatusVisibility.UNLISTED -> AtlasIcon.VISIBILITY_UNLISTED
 }
 
 @Composable

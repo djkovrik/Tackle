@@ -480,7 +480,7 @@ internal fun QuotePolicyPicker(current: String?, allowDefault: Boolean, enabled:
     }
 }
 
-private fun policyLabel(policy: String?, allowDefault: Boolean) = when (policy) {
+internal fun policyLabel(policy: String?, allowDefault: Boolean) = when (policy) {
     "public" -> Res.string.quote_policy_public
     "followers" -> Res.string.quote_policy_followers
     "nobody" -> Res.string.quote_policy_nobody

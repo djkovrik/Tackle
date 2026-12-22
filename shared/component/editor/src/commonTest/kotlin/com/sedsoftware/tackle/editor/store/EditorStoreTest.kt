@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.editor.store
 
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import assertk.assertThat
 import assertk.assertions.hasClass
 import assertk.assertions.isEmpty
@@ -87,6 +88,28 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     }
 
     @Test
+    fun directSubmissionChecksActualRecipientInBothPayloads() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val text = "@real draft"
+        store.accept(EditorStore.Intent.OnTextInput(text, 1 to 4))
+        val direct = NewStatusBundle.Builder().visibility(StatusVisibility.DIRECT).status(text).build()
+        val scheduled = direct.copy(scheduledAtDate = 4_102_444_800_000L, scheduledAtHour = 12, scheduledAtMinute = 0)
+        for (request in listOf(direct, scheduled)) {
+            for (invalid in listOf("No mention", "mail@example.org", "@", "@jo@", "https://example.org/@jo")) {
+                store.accept(EditorStore.Intent.SendStatus(request.copy(status = invalid)))
+                assertThat(store.state.sendingActive).isFalse()
+                assertThat(store.state.statusTextSelection).isEqualTo(1 to 4)
+                assertThat(store.state.statusText).isEqualTo(text)
+            }
+        }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        store.accept(EditorStore.Intent.SendStatus(scheduled))
+        verifySuspend(exactly(1)) { api.sendStatusScheduled(scheduled) }
+    }
+
+    @Test
     fun mastodon45LengthBoundariesKeepTheOriginalDraft() = runTest {
         store.init()
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
@@ -121,6 +144,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
             configured.accept(EditorStore.Intent.FetchCachedInstanceInfo)
             assertThat(configured.state.sensitive).isTrue()
             assertThat(configured.state.quoteApprovalPolicy).isEqualTo("nobody")
+            assertThat(configured.state.policySelected).isFalse()
             configured.accept(EditorStore.Intent.OnQuotePolicySelected(null))
             configured.accept(EditorStore.Intent.FetchCachedInstanceInfo)
             assertThat(configured.state.quoteApprovalPolicy).isEqualTo(null)
@@ -141,6 +165,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
             store.accept(EditorStore.Intent.OnQuotePolicySelected(policy))
             store.accept(EditorStore.Intent.OnQuotePolicySelected("unknown"))
             assertThat(store.state.quoteApprovalPolicy).isEqualTo(policy)
+            assertThat(store.state.policySelected).isEqualTo(policy != null)
         }
     }
 

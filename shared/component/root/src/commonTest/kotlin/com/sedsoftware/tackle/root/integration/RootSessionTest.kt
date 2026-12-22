@@ -1,5 +1,9 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.editor.integration.EditorComponentPreview
+import com.arkivanov.decompose.value.MutableValue
+import com.arkivanov.essenty.statekeeper.StateKeeperDispatcher
+import com.sedsoftware.tackle.domain.model.QuoteApproval
 import com.sedsoftware.tackle.domain.model.AlternateText
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
@@ -136,7 +140,8 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         component.checkPreferences(settings, mainOutput, tools, authorized)
 
     private val settings = SessionSettings()
-    private val systemBack = BackDispatcher()
+    private var systemBack = BackDispatcher()
+    private var stateKeeper = StateKeeperDispatcher()
 
     private val sessions = mutableListOf<String>()
     private val authorized = mock<AuthorizedApi>()
@@ -166,28 +171,25 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     fun publicationReturnsToLoadedThreadWithNewReply() =
         component.checkPublishedReply(authorized, mainOutput, { threadOutput(it) }, { editorOutput(it) })
 
-    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
     @Test
-    fun replyInNestedThreadAlsoUpdatesOuterDiscussion() {
-        val outer = ReplyFixtures.status.copy(id = "41")
-        val parent = outer.copy(id = "42", inReplyToId = outer.id)
-        val answer = outer.copy(id = "43", inReplyToId = parent.id)
-        everySuspend { authorized.getStatus(outer.id) } returns outer
-        everySuspend { authorized.getStatusContext(outer.id) } returns StatusContext(emptyList(), listOf(parent))
-        everySuspend { authorized.getStatus(parent.id) } returns parent
-        everySuspend { authorized.getStatusContext(parent.id) } returns StatusContext(listOf(outer), emptyList())
-        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(outer.id))
-        threadOutput(ComponentOutput.SingleStatus.ThreadRequested(parent.id))
-        val target = ReplyTarget(parent.id, parent.account.acct, listOf(parent.account.acct), parent.visibility)
-        threadOutput(ComponentOutput.SingleStatus.ReplyCalled(target))
-        editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
-        val nested = (component.childStack.active.instance as RootComponent.Child.Thread).component
-        assertThat(nested.items.value.items).isEqualTo(listOf(outer, parent, answer))
-        nested.onBack()
-        val original = (component.childStack.active.instance as RootComponent.Child.Thread).component
-        assertThat(original.model.value.statusId).isEqualTo(outer.id)
-        assertThat(original.items.value.items).isEqualTo(listOf(outer, parent, answer))
+    fun replyInNestedThreadAlsoUpdatesOuterDiscussion() =
+        component.checkNestedReply(authorized, mainOutput, { threadOutput(it) }, { editorOutput(it) })
+
+    @Test
+    fun savedEditorCannotRecoverAnInvalidatedQuote() {
+        val quote = QuoteTarget("42", "alex@other.example", StatusVisibility.PUBLIC, false)
+        mainOutput(ComponentOutput.SingleStatus.QuoteCalled(quote))
+        val editor = (component.childStack.active.instance as RootComponent.Child.Editor).component
+        val state = EditorComponentPreview(quoteTarget = quote).model.value.copy(sourceUnavailable = true)
+        every { editor.model } returns MutableValue(state)
+        systemBack = BackDispatcher()
+        stateKeeper = StateKeeperDispatcher(stateKeeper.save())
+        createComponent()
+        assertThat(editorQuote).isEqualTo(quote.copy(id = "", acct = ""))
     }
+
+    @Test
+    fun quoteSourceEventsAndPendingNavigation() = component.checkEditorSource(authorized, mainOutput)
 
     @Test
     fun quoteEditorAndListReturnToOrigin() {
@@ -728,7 +730,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     }
 
     override fun createComponent(): RootComponent = RootComponentDefault(
-        componentContext = DefaultComponentContext(lifecycle, backHandler = systemBack),
+        componentContext = DefaultComponentContext(lifecycle, backHandler = systemBack, stateKeeper = stateKeeper),
         dispatchers = testDispatchers,
         session = testSession(settings, oauth, sessions),
         actions = StatusDependencies(DefaultStoreFactory(), authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
@@ -1497,4 +1499,67 @@ private fun RootComponent.checkPublishedReply(
     editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
     assertThat(childStack.active.instance).isEqualTo(thread)
     assertThat(thread.component.items.value.items).isEqualTo(listOf(parent, answer))
+}
+
+private fun RootComponent.checkEditorSource(authorized: AuthorizedApi, output: (ComponentOutput) -> Unit) {
+    val main = childStack.active.instance as RootComponent.Child.Main
+    val post = ReplyFixtures.status.copy(
+        id = "42", visibility = StatusVisibility.PUBLIC, filtered = emptyList(), reblog = null,
+        quoteApproval = QuoteApproval(currentUser = "automatic"),
+    )
+    val request = ComponentOutput.SingleStatus.QuoteCalled(QuoteTarget(post.id, post.account.acct, post.visibility, false))
+    every { main.component.updateStatus(any()) } returns Unit
+    every { main.component.removeStatus(any()) } returns Unit
+    for (event in listOf(
+        ComponentOutput.SingleStatus.Deleted(post.id),
+        ComponentOutput.SingleStatus.Updated(post.copy(quoteApproval = QuoteApproval(currentUser = "denied"))),
+        ComponentOutput.SingleStatus.Updated(post.copy(visibility = StatusVisibility.PRIVATE)),
+    )) {
+        output(request)
+        val editor = (childStack.active.instance as RootComponent.Child.Editor).component
+        every { editor.invalidateQuote() } returns Unit
+        output(ComponentOutput.SingleStatus.Updated(post))
+        output(ComponentOutput.SingleStatus.Deleted("99"))
+        output(ComponentOutput.SingleStatus.Updated(post.copy(id = "99", quoteApproval = null)))
+        verify(exactly(0)) { editor.invalidateQuote() }
+        output(event)
+        verify(exactly(1)) { editor.invalidateQuote() }
+        onBack()
+    }
+    val pending = CompletableDeferred<UserPreferences>()
+    everySuspend { authorized.getPreferences() } calls { pending.await() }
+    main.preferences.onRefresh()
+    output(request)
+    assertThat(childStack.active.instance).isEqualTo(main)
+    output(ComponentOutput.SingleStatus.Deleted(post.id))
+    pending.complete(UserPreferences(visibility = StatusVisibility.PUBLIC))
+    assertThat(childStack.active.instance).isEqualTo(main)
+}
+
+
+@OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+private fun RootComponent.checkNestedReply(
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+    threadOutput: (ComponentOutput) -> Unit,
+    editorOutput: (ComponentOutput) -> Unit,
+) {
+    val outer = ReplyFixtures.status.copy(id = "41")
+    val parent = outer.copy(id = "42", inReplyToId = outer.id)
+    val answer = outer.copy(id = "43", inReplyToId = parent.id)
+    everySuspend { authorized.getStatus(outer.id) } returns outer
+    everySuspend { authorized.getStatusContext(outer.id) } returns StatusContext(emptyList(), listOf(parent))
+    everySuspend { authorized.getStatus(parent.id) } returns parent
+    everySuspend { authorized.getStatusContext(parent.id) } returns StatusContext(listOf(outer), emptyList())
+    mainOutput(ComponentOutput.SingleStatus.ThreadRequested(outer.id))
+    threadOutput(ComponentOutput.SingleStatus.ThreadRequested(parent.id))
+    val target = ReplyTarget(parent.id, parent.account.acct, listOf(parent.account.acct), parent.visibility)
+    threadOutput(ComponentOutput.SingleStatus.ReplyCalled(target))
+    editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
+    val nested = (childStack.active.instance as RootComponent.Child.Thread).component
+    assertThat(nested.items.value.items).isEqualTo(listOf(outer, parent, answer))
+    nested.onBack()
+    val original = (childStack.active.instance as RootComponent.Child.Thread).component
+    assertThat(original.model.value.statusId).isEqualTo(outer.id)
+    assertThat(original.items.value.items).isEqualTo(listOf(outer, parent, answer))
 }

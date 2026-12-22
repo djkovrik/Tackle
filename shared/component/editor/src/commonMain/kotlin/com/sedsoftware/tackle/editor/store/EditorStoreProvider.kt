@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.editor.store
 
+import com.sedsoftware.tackle.editor.extension.hasRecipient
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import com.sedsoftware.tackle.domain.model.QuoteTarget
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
@@ -44,6 +47,7 @@ internal class EditorStoreProvider(
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
     private val initialText: String = "",
+    private val target: QuoteTarget? = null,
     private val preferences: UserPreferences = UserPreferences(),
     private val today: () -> LocalDateTime = { System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault()) },
 ) {
@@ -195,7 +199,10 @@ internal class EditorStoreProvider(
 
                 onIntent<Intent.OnScheduledDateTimeReset> { dispatch(Msg.ScheduledDateTimeReset) }
 
+                onIntent<Intent.QuoteUnavailable> { dispatch(Msg.QuoteUnavailable) }
+
                 onIntent<Intent.OnQuotePolicySelected> {
+                    if (state().sourceUnavailable) return@onIntent
                     if (state().quotesSupported && !state().sendingActive && it.policy in quotePolicies) {
                         dispatch(Msg.QuotePolicySelected(it.policy))
                     }
@@ -204,6 +211,7 @@ internal class EditorStoreProvider(
                 onIntent<Intent.SendStatus> {
                     val draft = state()
                     if (draft.sendingActive || !draft.withinLimit) return@onIntent
+                    if (!draft.allowsSubmission(it.bundle)) return@onIntent
                     if (draft.remaining(it.bundle.status, it.bundle.spoilerText) < 0) return@onIntent
                     val submission = state().pendingSubmission?.takeIf { previous -> previous == it.bundle } ?: it.bundle
                     dispatch(Msg.TryToSendStatus(submission))
@@ -305,7 +313,8 @@ internal class EditorStoreProvider(
                         scheduledMinute = -1,
                     )
 
-                    is Msg.QuotePolicySelected -> copy(quoteApprovalPolicy = msg.policy)
+                    Msg.QuoteUnavailable -> copy(sourceUnavailable = true)
+                    is Msg.QuotePolicySelected -> copy(quoteApprovalPolicy = msg.policy, policySelected = msg.policy != null)
 
                     is Msg.TryToSendStatus -> copy(
                         pendingSubmission = msg.submission,
@@ -358,6 +367,7 @@ internal class EditorStoreProvider(
         data class TimeDialogVisibilityChanged(val visible: Boolean) : Msg
         data class ScheduleTimeSelected(val hour: Int, val minute: Int, val formatIn24hr: Boolean) : Msg
         data object ScheduledDateTimeReset : Msg
+        data object QuoteUnavailable : Msg
         data class QuotePolicySelected(val policy: String?) : Msg
         data class TryToSendStatus(val submission: NewStatusBundle) : Msg
         data object StatusSent : Msg
@@ -365,6 +375,30 @@ internal class EditorStoreProvider(
     }
 
     // Build a complete candidate first. The helpers use string offsets, not server character weights.
+    private fun State.allowsSubmission(bundle: NewStatusBundle): Boolean {
+        val validAudience = when (bundle.visibility) {
+            StatusVisibility.UNKNOWN -> false
+            StatusVisibility.DIRECT -> bundle.status.hasRecipient()
+            else -> true
+        }
+        val validPolicy = bundle.quoteApprovalPolicy == null ||
+            (quotesSupported && bundle.visibility <= StatusVisibility.UNLISTED && bundle.quoteApprovalPolicy in quotePolicies)
+        if (sourceUnavailable) return false
+        return validAudience && validPolicy && allowsQuote(bundle)
+    }
+
+    private fun State.allowsQuote(bundle: NewStatusBundle): Boolean {
+        val source = target ?: return bundle.quotedStatusId == null
+        val matches = source.id.isNotBlank() && source.acct.isNotBlank() && bundle.quotedStatusId == source.id
+        val audience = when (source.visibility) {
+            StatusVisibility.PRIVATE -> bundle.visibility == StatusVisibility.PRIVATE
+            StatusVisibility.UNLISTED, StatusVisibility.PUBLIC -> bundle.visibility < StatusVisibility.DIRECT
+            else -> false
+        }
+        val commentOnly = bundle.mediaIds.isEmpty() && bundle.pollOptions.isEmpty()
+        return matches && quotesSupported && audience && commentOnly
+    }
+
     private val State.editingState: State get() = copy(statusCharactersLimit = Int.MAX_VALUE)
 
     private fun State.withInsertion(text: String, selection: Pair<Int, Int>): State {

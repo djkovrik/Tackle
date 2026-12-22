@@ -7,6 +7,7 @@ class EditorComponentSettingsStub(
     override val preferences: UserPreferences = UserPreferences(),
 ) : EditorComponentGateways.Settings {
     var currentSession = true
+    override fun invalidateQuote() = Unit
     override fun isCurrentSession(): Boolean = currentSession
 
     private var lastCachedTimestampStub: String = "2024-07-17"

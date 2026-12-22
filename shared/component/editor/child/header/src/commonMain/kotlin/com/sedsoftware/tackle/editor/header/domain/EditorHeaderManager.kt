@@ -4,6 +4,7 @@ import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponentGateways
+import com.sedsoftware.tackle.editor.header.editorAudiences
 import com.sedsoftware.tackle.editor.header.model.EditorProfileData
 
 internal class EditorHeaderManager(
@@ -15,10 +16,7 @@ internal class EditorHeaderManager(
 
     fun initialVisibility(replyVisibility: StatusVisibility?, allowDirect: Boolean): StatusVisibility {
         val preferred = preferences.visibility ?: StatusVisibility.PUBLIC
-        val minimum = replyVisibility ?: StatusVisibility.PUBLIC
-        // Replies cannot widen the original audience, and quotes cannot be direct messages.
-        val maximum = if (allowDirect) StatusVisibility.DIRECT else StatusVisibility.PRIVATE
-        return preferred.coerceIn(minimum, maximum)
+        return preferred.coerceIn(editorAudiences(replyVisibility, allowDirect))
     }
 
     fun getEditorProfileData(): Result<EditorProfileData> = runCatching {

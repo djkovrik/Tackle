@@ -70,6 +70,7 @@ class EditorPreferencesTest : ComponentTest<EditorComponent>() {
         assertThat(component.header.model.value.statusVisibility).isEqualTo(StatusVisibility.UNLISTED)
         assertThat(component.header.model.value.selectedLocale.languageCode).isEqualTo("ru")
         assertThat(component.model.value.quoteApprovalPolicy).isEqualTo("followers")
+        assertThat(component.model.value.policySelected).isEqualTo(false)
         component.onTextInput("Hello", 5 to 5)
         component.onSendButtonClick()
         verifySuspend(exactly(1)) {
@@ -78,6 +79,64 @@ class EditorPreferencesTest : ComponentTest<EditorComponent>() {
                     it.spoilerText.isEmpty() && it.quoteApprovalPolicy == "followers"
             })
         }
+    }
+
+    @Test
+    fun changingAudienceKeepsTheDraftAndOnlyPublicAudiencesCanChangePolicy() = runTest {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = 7)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        setUp()
+        component.header.onStatusVisibilityPickerRequest(true)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
+        component.onQuoteApprovalPolicySelect("followers")
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Changed)
+        val input = "@alex " + "x".repeat(config.statuses.maxCharacters)
+        component.header.onStatusVisibilityPickerRequest(false)
+        component.onTextInput(input, 3 to 2)
+        component.header.onStatusVisibilityPickerRequest(true)
+        component.onTextInput(input, 2 to 2)
+        for (visibility in listOf(StatusVisibility.PUBLIC, StatusVisibility.UNLISTED)) {
+            component.header.onStatusVisibilitySelect(visibility)
+            for (policy in listOf("public", "followers", "nobody", null)) {
+                component.onQuoteApprovalPolicySelect(policy)
+                for (hidden in listOf(StatusVisibility.PRIVATE, StatusVisibility.DIRECT)) {
+                    component.header.onStatusVisibilitySelect(hidden)
+                    component.onQuoteApprovalPolicySelect(if (policy == null) "public" else null)
+                    assertThat(component.model.value.canSetPolicy(hidden)).isEqualTo(false)
+                    assertThat(component.header.model.value.statusVisibility).isEqualTo(hidden)
+                }
+                component.header.onStatusVisibilitySelect(visibility)
+                assertThat(component.model.value.quoteApprovalPolicy).isEqualTo(policy)
+                assertThat(component.model.value.statusTextSelection).isEqualTo(3 to 2)
+                assertThat(component.model.value.statusText).isEqualTo(input)
+                assertThat(component.header.model.value.sendButtonAvailable).isEqualTo(false)
+            }
+        }
+        component.header.onStatusVisibilityPickerRequest(false)
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
+    fun staleAudienceAndPolicyCallbacksCannotChangeThePreviousAuthorsDraft() = runTest {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = 7)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        setUp()
+        component.header.onStatusVisibilitySelect(StatusVisibility.UNLISTED)
+        component.onTextInput("Draft", 1 to 3)
+        component.onQuoteApprovalPolicySelect("followers")
+        component.header.onStatusVisibilityPickerRequest(true)
+        component.onSendButtonClick()
+        editorSettings.currentSession = false
+        component.onQuoteApprovalPolicySelect("public")
+        component.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
+        component.onTextInput("Late", 4 to 4)
+        assertThat(component.canAcceptFiles).isEqualTo(false)
+        assertThat(component.header.model.value.statusVisibility).isEqualTo(StatusVisibility.UNLISTED)
+        assertThat(component.model.value.quoteApprovalPolicy).isEqualTo("followers")
+        assertThat(component.model.value.statusTextSelection).isEqualTo(1 to 3)
+        assertThat(component.model.value.statusText).isEqualTo("Draft")
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
     }
 
     @Test

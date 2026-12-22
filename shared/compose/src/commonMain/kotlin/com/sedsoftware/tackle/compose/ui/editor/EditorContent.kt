@@ -1,5 +1,9 @@
 package com.sedsoftware.tackle.compose.ui.editor
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -79,7 +83,6 @@ import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleDatePickerDialog
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleTimePickerDialog
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduledPostDate
 import com.sedsoftware.tackle.compose.ui.editor.content.buildToolbarState
-import com.sedsoftware.tackle.compose.ui.quotes.QuotePolicyPicker
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
@@ -110,12 +113,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_input_hint
-import tackle.shared.compose.generated.resources.editor_quote_manual
-import tackle.shared.compose.generated.resources.editor_quote_target
+import tackle.shared.compose.generated.resources.editor_quote_hint
+import tackle.shared.compose.generated.resources.editor_reply_hint
 import tackle.shared.compose.generated.resources.editor_remaining
 import tackle.shared.compose.generated.resources.editor_remove
-import tackle.shared.compose.generated.resources.editor_reply_to
-import tackle.shared.compose.generated.resources.inbox_recipients
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -134,12 +135,13 @@ internal fun EditorContent(
     val attachmentDetailsSlot: ChildSlot<*, EditorAttachmentDetailsComponent> by component.attachmentDetailsDialog.subscribeAsState()
 
     val launcher: PickerResultLauncher = rememberFilePickerLauncher(mode = FileKitMode.Multiple()) { files: List<PlatformFile>? ->
-        val model = component.model.value
-        if (!model.sending && model.quoteTarget == null) files?.let { component.attachments.onFilesSelect(it) }
+        if (component.canAcceptFiles) files?.let { component.attachments.onFilesSelect(it) }
     }
 
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val visibility = headerModel.statusVisibility
+    val contextError = editorContextError(editorModel, visibility)
     val left = editorModel.statusCharactersLeft
     val known = editorModel.statusCharactersLimit >= 0
     val limitError = if (known && left < 0) pluralStringResource(Res.plurals.editor_remove, -left, -left) else null
@@ -159,7 +161,7 @@ internal fun EditorContent(
                 enabled = !editorModel.sending,
                 model = headerModel.copy(
                     domain = editorModel.publicDomain.ifBlank { headerModel.domain },
-                    sendButtonAvailable = headerModel.sendButtonAvailable && known && left >= 0,
+                    sendButtonAvailable = headerModel.sendButtonAvailable && known && left >= 0 && contextError == null,
                 ),
                 addressInitiallyOpen = addressInitiallyOpen,
                 scheduled = editorModel.scheduledDateLabel.isNotEmpty(),
@@ -188,35 +190,9 @@ internal fun EditorContent(
                 verticalArrangement = Arrangement.Top,
                 modifier = Modifier.weight(weight = 1f, fill = true),
             ) {
-                editorModel.replyAuthor?.let { author ->
-                    item {
-                        Text(
-                            text = stringResource(Res.string.editor_reply_to, author),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                        )
-                    }
-                }
-                if (headerModel.statusVisibility == StatusVisibility.DIRECT) {
-                    item {
-                        Text(
-                            text = stringResource(Res.string.inbox_recipients),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                        )
-                    }
-                }
-                editorModel.quoteTarget?.let { target ->
-                    item {
-                        val label = if (target.manual) Res.string.editor_quote_manual else Res.string.editor_quote_target
-                        Text(
-                            text = stringResource(label, target.acct),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                        )
+                if (editorModel.hasContext(visibility)) {
+                    item(key = "editor:context") {
+                        EditorContext(editorModel, visibility, contextError)
                     }
                 }
                 // Warning
@@ -249,19 +225,13 @@ internal fun EditorContent(
                 }
 
                 item(key = "editor:input") {
-                    EditorInput(component, editorModel, limitError)
-                }
-
-                if (editorModel.quotesSupported && headerModel.statusVisibility <= StatusVisibility.UNLISTED) {
-                    item {
-                        QuotePolicyPicker(
-                            current = editorModel.quoteApprovalPolicy,
-                            allowDefault = true,
-                            enabled = !editorModel.sending,
-                            onSelect = component::onQuoteApprovalPolicySelect,
-                        )
+                    // Reset the platform selection manager when leaving a modal scope. The
+                    // authoritative draft and its UTF-16 selection remain in the component.
+                    androidx.compose.runtime.key(headerModel.statusVisibilityPickerDisplayed) {
+                        EditorInput(component, editorModel, limitError ?: contextError)
                     }
                 }
+
                 // Attachments
                 item {
                     AnimatedVisibility(visible = attachmentsModel.attachmentsContentVisible) {
@@ -382,19 +352,8 @@ internal fun EditorContent(
     }
 
     // Visibility dialog
-    if (headerModel.statusVisibilityPickerDisplayed) {
-        VisibilitySelectorDialog(
-            replyVisibility = editorModel.replyVisibility,
-            quoteVisibility = editorModel.quoteTarget?.visibility,
-            modifier = Modifier,
-            onDismissRequest = {
-                component.header.onStatusVisibilityPickerRequest(false)
-            },
-            onConfirmation = { visibility: StatusVisibility ->
-                component.header.onStatusVisibilitySelect(visibility)
-                component.header.onStatusVisibilityPickerRequest(false)
-            },
-        )
+    if (headerModel.statusVisibilityPickerDisplayed && !editorModel.sending) {
+        VisibilitySelectorDialog(component, editorModel, visibility)
     }
 
     ScheduleDialogs(component, editorModel)
@@ -429,17 +388,35 @@ private fun EditorInput(component: EditorComponent, model: EditorComponent.Model
     // Keep IME-only updates (including a changed composition with unchanged text) local to the field.
     // Reconcile external edits such as a selected suggestion without carrying a stale composing range.
     var lastInput by remember(component) { mutableStateOf<TextFieldValue?>(null) }
+    val scope = rememberCoroutineScope()
+    var focused by remember(component) { mutableStateOf(false) }
     val selection = TextRange(model.statusTextSelection.first, model.statusTextSelection.second)
     val value = lastInput?.takeIf { it.text == model.statusText && it.selection == selection }
         ?: TextFieldValue(model.statusText, selection)
-    val hint = stringResource(Res.string.editor_input_hint)
+    val hint = stringResource(
+        when {
+            model.quoteTarget != null -> Res.string.editor_quote_hint
+            model.replyAuthor != null -> Res.string.editor_reply_hint
+            else -> Res.string.editor_input_hint
+        }
+    )
     val tag = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
     BasicTextField(
         value = value,
         enabled = !model.sending,
         onValueChange = {
             lastInput = it
-            component.onTextInput(it.text, it.selection.start to it.selection.end)
+            val range = it.selection.start to it.selection.end
+            // Compose reports a collapsed selection before blur is delivered. Keep the saved
+            // range on blur, but accept deliberate caret movement if focus stays in the field.
+            if (it.text == value.text && it.selection.collapsed && !value.selection.collapsed) {
+                scope.launch {
+                    withFrameNanos { }
+                    if (focused && lastInput === it) component.onTextInput(it.text, range)
+                }
+            } else {
+                component.onTextInput(it.text, range)
+            }
         },
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -454,6 +431,7 @@ private fun EditorInput(component: EditorComponent, model: EditorComponent.Model
         },
         modifier = Modifier.fillMaxWidth().padding(horizontal = TackleSpacing.screenEdge)
             .heightIn(min = TackleSpacing.minimumTarget).testTag("editor:input")
+            .onFocusChanged { focused = it.isFocused }
             .semantics {
                 contentDescription = hint
                 if (limitError != null) error(limitError)

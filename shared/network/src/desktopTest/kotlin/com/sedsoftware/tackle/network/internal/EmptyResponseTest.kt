@@ -1,5 +1,11 @@
 package com.sedsoftware.tackle.network.internal
 
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.Json
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.api.PostRequest
 import kotlinx.coroutines.CompletableDeferred
@@ -20,6 +26,27 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class EmptyResponseTest {
+
+    @Test
+    fun immediateAndScheduledQuoteKeepOriginalIdAudienceAndPolicy() = runTest {
+        val bodies = ConcurrentLinkedQueue<String>()
+        val requests = withApi(Response(HTTP_FORBIDDEN), Response(HTTP_FORBIDDEN), bodies = bodies) {
+            for (scheduled in listOf(false, true)) {
+                val quote = NewStatusBundle.Builder().status("Synthetic").quotedStatusId("007")
+                    .visibility(StatusVisibility.UNLISTED).quoteApprovalPolicy("followers")
+                    .scheduledAtDate(0).scheduledAtHour(12).scheduledAtMinute(0).build()
+                assertFailsWith<TackleException.RemoteServerException> {
+                    if (scheduled) sendStatusScheduled(quote) else sendStatus(quote)
+                }
+                val body = Json.parseToJsonElement(bodies.remove()).jsonObject
+                assertThat(body["visibility"]).isEqualTo(JsonPrimitive("unlisted"))
+                assertThat(body["quoted_status_id"]).isEqualTo(JsonPrimitive("007"))
+                assertThat(body["quote_approval_policy"]).isEqualTo(JsonPrimitive("followers"))
+                assertThat(body["scheduled_at"]?.jsonPrimitive?.contentOrNull != null).isEqualTo(scheduled)
+            }
+        }
+        assertThat(requests).isEqualTo(List(2) { "POST /api/v1/statuses Bearer token" })
+    }
 
     @Test
     fun immediateAndScheduledSubmissionsCannotSwitchCredentialsBetweenAcceptanceAndIo() = runTest {
@@ -154,6 +181,7 @@ class EmptyResponseTest {
 
     private suspend fun withApi(
         vararg responses: Response,
+        bodies: ConcurrentLinkedQueue<String>? = null,
         test: suspend TackleAuthorizedApi.(String) -> Unit,
     ): List<String> {
         val queue = ConcurrentLinkedQueue(responses.toList())
@@ -162,6 +190,7 @@ class EmptyResponseTest {
         server.createContext("/") { exchange ->
             val auth = exchange.requestHeaders.getFirst("Authorization")
             requests.add("${exchange.requestMethod} ${exchange.requestURI} $auth")
+            bodies?.add(exchange.requestBody.bufferedReader().use { it.readText() })
             val response = queue.remove()
             val bytes = response.body?.encodeToByteArray()
             if (bytes != null) exchange.responseHeaders.set("Content-Type", "application/json")

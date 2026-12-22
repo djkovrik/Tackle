@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.CollectionsApi
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
@@ -351,7 +352,7 @@ class RootComponentDefault internal constructor(
             source = childNavigation,
             initialStack = { listOf<Config>(Config.Auth) },
             // A retained media payload cannot be revalidated against a fresh session.
-            saveStack = { SerializableContainer(it.withoutViewers(), ListSerializer(Config.serializer())) },
+            saveStack = { SerializableContainer(it.withoutViewers().map(editors::forSave), ListSerializer(Config.serializer())) },
             restoreStack = { it.consumeRequired(ListSerializer(Config.serializer())).withoutViewers() },
             handleBackButton = true,
             childFactory = ::createChild,
@@ -400,7 +401,7 @@ class RootComponentDefault internal constructor(
             pendingPush = { sameSession() && isCurrent() }
         } else if (isCurrent()) {
             pendingPush = null
-            openingEditor?.cancel()
+            editors.cancel()
             descriptions.dismiss()
             historyNavigation.dismiss()
             childNavigation.replaceAll(Config.Main) {
@@ -557,7 +558,7 @@ class RootComponentDefault internal constructor(
                 componentContext, actions.storeFactory, actions.api,
                 onBack = ::onBack,
                 openThread = openThreadFrom(Config.Inbox),
-                compose = { if (stack.active.configuration == Config.Inbox) openEditor(Config.Editor(direct = true)) },
+                compose = { if (stack.active.configuration == Config.Inbox) editors.open(Config.Editor(direct = true)) },
                 output = output,
                 dispatchers = dispatchers,
             )
@@ -724,7 +725,7 @@ class RootComponentDefault internal constructor(
 
     private fun signOut(revoke: Boolean) {
         pendingPush = null
-        openingEditor?.cancel()
+        editors.cancel()
         val revokeToken = session.clear(revoke)
         descriptions.dismiss()
         historyNavigation.dismiss()
@@ -792,6 +793,7 @@ class RootComponentDefault internal constructor(
 
     private fun updateRows(status: Status) {
         val id = (status.reblog ?: status).id
+        editors.checkSource(id, status.reblog ?: status)
         if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
         invalidateMedia(id)
         stack.value.items.forEach { it.instance.updateRow(status) }
@@ -823,35 +825,14 @@ class RootComponentDefault internal constructor(
     }
 
     internal fun onDeleted(id: String) {
+        editors.checkSource(id)
         if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
         session.onDeleted(id)
         invalidateMedia(id)
         stack.value.items.forEach { it.instance.removeRow(id) }
     }
 
-    private var openingEditor: Job? = null
-
-    private fun openEditor(config: Config.Editor) {
-        val origin = stack.active.instance
-        if (origin is Child.Editor) return
-        openingEditor?.cancel()
-        val model = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences?.model }
-        if (model == null || !model.value.loading || !model.value.useServerPreferences) {
-            childNavigation.pushNew(config)
-            return
-        }
-
-        // Never overwrite edits with a late response. Give the first request a short head start.
-        openingEditor = scope.launch {
-            withTimeoutOrNull(EDITOR_DEFAULTS_WAIT_MS) {
-                callbackFlow {
-                    val subscription = model.subscribe { trySend(it) }
-                    awaitClose { subscription.cancel() }
-                }.first { !it.loading || !it.useServerPreferences }
-            }
-            if (stack.active.instance === origin) childNavigation.pushNew(config)
-        }
-    }
+    private val editors by lazy { EditorOpening(stack, scope, childNavigation, session) }
 
     private fun onProfileOutput(output: ComponentOutput.ProfileTab) {
         when (output) {
@@ -877,7 +858,7 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.ProfileTab -> onProfileOutput(output)
 
             is ComponentOutput.HomeTab.EditorRequested -> {
-                openEditor(Config.Editor())
+                editors.open(Config.Editor())
             }
 
             is ComponentOutput.StatusEditor.StatusUpdated -> onUpdated(output.status)
@@ -935,13 +916,13 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.SingleStatus.QuoteCalled -> {
-                openEditor(Config.Editor(quote = output.target))
+                editors.open(Config.Editor(quote = output.target))
             }
 
             is ComponentOutput.SingleStatus.QuotesRequested -> childNavigation.pushToFront(Config.Quotes(output.statusId))
 
             is ComponentOutput.SingleStatus.ReplyCalled -> {
-                openEditor(Config.Editor(output.target))
+                editors.open(Config.Editor(output.target))
             }
 
             is ComponentOutput.SingleStatus.AlternateTextClicked -> descriptions.show(output)
@@ -1090,6 +1071,12 @@ class RootComponentDefault internal constructor(
     }
 }
 
+private fun QuoteTarget.authorizedBy(post: Status?): Boolean {
+    if (post == null || post.account.acct != acct || post.filtered.isNotEmpty()) return false
+    if (post.visibility > visibility || post.visibility >= StatusVisibility.DIRECT) return false
+    return post.quoteApproval?.currentUser == if (manual) "manual" else "automatic"
+}
+
 private fun Child.updateRow(status: Status) {
     when (this) {
         is Child.Main -> component.updateStatus(status)
@@ -1153,7 +1140,8 @@ private fun ComponentContext.routeOutput(
         val history = event is ComponentOutput.SingleStatus.HistoryRequested
         val description = event is ComponentOutput.SingleStatus.AlternateTextClicked
         val media = event is ComponentOutput.SingleStatus.ViewImage || event is ComponentOutput.SingleStatus.ViewVideo
-        val protected = history || description || media
+        val composing = event is ComponentOutput.SingleStatus.QuoteCalled || event is ComponentOutput.SingleStatus.ReplyCalled
+        val protected = history || description || media || composing
         if (protected && !current()) return@output
         if ((protected || event is ComponentOutput.ProfileTab) && active() != config) return@output
         val statusId = config.mediaSource()
@@ -1162,5 +1150,63 @@ private fun ComponentContext.routeOutput(
         } else {
             dispatch(event)
         }
+    }
+}
+
+
+private class EditorOpening(
+    private val stack: Value<ChildStack<Config, Child>>,
+    private val scope: CoroutineScope,
+    private val childNavigation: StackNavigation<Config>,
+    private val session: SessionManager,
+) {
+    private var openingQuote: QuoteTarget? = null
+    private var openingEditor: Job? = null
+
+    fun open(config: Config.Editor) {
+        val origin = stack.active.instance
+        if (origin is Child.Editor) return
+        openingEditor?.cancel()
+        openingQuote = config.quote
+        val model = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences?.model }
+        if (model == null || !model.value.loading || !model.value.useServerPreferences) {
+            childNavigation.pushNew(config)
+            return
+        }
+
+        // Never overwrite edits with a late response. Give the first request a short head start.
+        val current = session.currentSessionCheck()
+        openingEditor = scope.launch {
+            withTimeoutOrNull(EDITOR_DEFAULTS_WAIT_MS) {
+                callbackFlow {
+                    val subscription = model.subscribe { trySend(it) }
+                    awaitClose { subscription.cancel() }
+                }.first { !it.loading || !it.useServerPreferences }
+            }
+            if (stack.active.instance === origin && current()) childNavigation.pushNew(config)
+        }
+    }
+
+    fun forSave(config: Config): Config {
+        if (config !is Config.Editor || config.quote == null) return config
+        val entry = stack.value.items.firstOrNull { it.configuration == config }
+        val editor = (entry?.instance as? Child.Editor)?.component
+        // Retain the quote constraints, never convert an unavailable quote to an ordinary post.
+        return if (editor?.model?.value?.sourceUnavailable == false) config
+        else config.copy(quote = config.quote.copy(id = "", acct = ""))
+    }
+
+    fun checkSource(id: String, status: Status? = null) {
+        fun rejected(target: QuoteTarget?): Boolean = target?.id == id && !target.authorizedBy(status)
+        if (rejected(openingQuote)) openingEditor?.cancel()
+        for (entry in stack.value.items) {
+            val config = entry.configuration as? Config.Editor ?: continue
+            if (rejected(config.quote)) (entry.instance as Child.Editor).component.invalidateQuote()
+        }
+    }
+
+    fun cancel() {
+        openingEditor?.cancel()
+        openingQuote = null
     }
 }
