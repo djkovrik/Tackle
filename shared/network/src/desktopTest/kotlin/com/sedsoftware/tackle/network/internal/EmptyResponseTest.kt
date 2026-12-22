@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.network.internal
 
+import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.api.PostRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -19,6 +20,38 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class EmptyResponseTest {
+
+    @Test
+    fun immediateAndScheduledSubmissionsCannotSwitchCredentialsBetweenAcceptanceAndIo() = runTest {
+        val requests = withApi(Response(HTTP_FORBIDDEN), Response(HTTP_FORBIDDEN)) { host ->
+            val api = TackleAuthorizedApi({ "$host/replacement" }, { "replacement" })
+            for (scheduled in listOf(false, true)) {
+                val bundle = NewStatusBundle.Builder().status("Synthetic").scheduledAtDate(0)
+                    .scheduledAtHour(12).scheduledAtMinute(0).build()
+                suspend fun submit() {
+                    if (scheduled) api.sendStatusScheduled(bundle) else api.sendStatus(bundle)
+                }
+                var current = true
+                val binding = PostRequest(bundle.idempotencyKey, host, "original") { current }
+                val accepted = CompletableDeferred<Unit>()
+                val resume = CompletableDeferred<Unit>()
+                val pending = launch(binding) {
+                    check(binding.current())
+                    accepted.complete(Unit)
+                    resume.await()
+                    assertFailsWith<IllegalStateException> { submit() }
+                }
+                accepted.await()
+                current = false
+                resume.complete(Unit)
+                pending.join()
+                withContext(PostRequest(bundle.idempotencyKey, host, "original") { true }) {
+                    assertFailsWith<TackleException.RemoteServerException> { submit() }
+                }
+            }
+        }
+        assertThat(requests).isEqualTo(List(2) { "POST /api/v1/statuses Bearer original" })
+    }
 
     @Test
     fun deleteAcceptsEmptyAndJsonSuccessesAfterExplicitRetry() = runTest {

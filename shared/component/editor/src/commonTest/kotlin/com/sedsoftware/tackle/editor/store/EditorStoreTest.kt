@@ -15,6 +15,7 @@ import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.editor.EditorComponentGateways
 import com.sedsoftware.tackle.editor.Instances
+import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.editor.Responses
 import com.sedsoftware.tackle.editor.domain.EditorManager
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
@@ -26,6 +27,8 @@ import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode.Companion.exactly
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -81,6 +84,26 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun mastodon45LengthBoundariesKeepTheOriginalDraft() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val prefix = "a".repeat(476)
+        val url = "http://" + "b".repeat(30) + ".com/example"
+        val long = "http://example.com/valid?" + "#foo?".repeat(1000)
+        for ((text, weight) in listOf(
+            "$prefix $url" to 500, prefix + url to prefix.length + url.length, long to long.length,
+            "@alice@" + "b".repeat(500) + ".com" to 511, "a".repeat(475) + " @alice@" + "b".repeat(30) + ".com" to 482,
+            "🏳️‍⚧️".repeat(500) to 500, "✨".repeat(500) to 500, "x".repeat(500) + " " to 500,
+        )) {
+            store.accept(EditorStore.Intent.OnTextInput(text, 1 to 1))
+            assertThat(store.state.statusCharactersLeft).isEqualTo(store.state.statusCharactersLimit - weight)
+            assertThat(store.state.statusText).isEqualTo(text)
+        }
+        store.accept(EditorStore.Intent.WarningChanged("  y  "))
+        assertThat(store.state.statusCharactersLeft).isEqualTo(store.state.statusCharactersLimit - 501)
     }
 
     @Test
@@ -170,21 +193,117 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
     }
 
     @Test
-    fun `OnTextInput should not enter text which exceeds the limit`() = runTest {
-        // given
-        val sb = StringBuilder()
-        val limit = Instances.instanceConfig.statuses.maxCharacters
-        repeat(limit + 10) { sb.append("X") }
-        val text = sb.toString()
-        val selection = text.length to text.length
-        // when
+    fun oversizedPasteKeepsReversedSelectionAndBlocksSubmissionUntilCorrected() = runTest {
         store.init()
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnTextInput(text, selection))
-        // then
-        assertThat(store.state.statusTextSelection).isEqualTo(limit to limit)
+        val limit = store.state.statusCharactersLimit
+        val paste = "абв\n".repeat(limit)
+        val selection = paste.length to (limit + 1)
+        store.accept(EditorStore.Intent.OnTextInput(paste, selection))
+        assertThat(store.state.statusText).isEqualTo(paste)
+        assertThat(store.state.statusTextSelection).isEqualTo(selection)
+        assertThat(store.state.statusCharactersLeft).isEqualTo(limit - paste.trimEnd().length)
+
+        val exact = "x".repeat(limit - 1) + "😀"
+        val over = exact + "!"
+        store.accept(EditorStore.Intent.OnTextInput(over, over.length to over.length))
+        assertThat(store.state.statusCharactersLeft).isEqualTo(-1)
+        val bundle = NewStatusBundle.Builder().status(exact).build()
+        store.accept(EditorStore.Intent.SendStatus(bundle))
+        assertThat(store.state.statusText).isEqualTo(over)
+        assertThat(store.state.sendingActive).isFalse()
+
+        store.accept(EditorStore.Intent.OnTextInput(exact, exact.length to exact.length))
         assertThat(store.state.statusCharactersLeft).isEqualTo(0)
-        assertThat(store.state.suggestions).isEmpty()
+        store.accept(EditorStore.Intent.SendStatus(bundle.copy(status = over)))
+        store.accept(EditorStore.Intent.SendStatus(bundle.copy(spoilerText = "!")))
+        val scheduled = bundle.copy(status = over, scheduledAtDate = 4_102_444_800_000L, scheduledAtHour = 12, scheduledAtMinute = 0)
+        store.accept(EditorStore.Intent.SendStatus(scheduled))
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        assertThat(store.state.pendingSubmission).isEqualTo(null)
+        repeat(2) { store.accept(EditorStore.Intent.SendStatus(bundle)) }
+        verifySuspend(exactly(1)) { api.sendStatus(bundle) }
+    }
+
+    @Test
+    fun zeroLimitIsDistinctFromAnUnknownLimit() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.OnTextInput("x", 1 to 1))
+        assertThat(store.state.statusCharactersLimit).isEqualTo(-1)
+        assertThat(store.state.statusCharactersLeft).isEqualTo(-1)
+        val config = Instances.instanceConfig
+        val zero = config.copy(statuses = Instance.Config.Statuses(maxCharacters = 0))
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = zero))
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        assertThat(store.state.statusCharactersLimit).isEqualTo(0)
+        assertThat(store.state.statusCharactersLeft).isEqualTo(-1)
+        assertThat(store.state.statusText).isEqualTo("x")
+        store.accept(EditorStore.Intent.SendStatus(NewStatusBundle.Builder().status("x").build()))
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        store.accept(EditorStore.Intent.OnTextInput("", 0 to 0))
+        assertThat(store.state.statusCharactersLeft).isEqualTo(0)
+        val media = NewStatusBundle.Builder().mediaIds(listOf("123")).build()
+        store.accept(EditorStore.Intent.SendStatus(media))
+        verifySuspend(exactly(1)) { api.sendStatus(media) }
+    }
+
+    @Test
+    fun serverWeightsDoNotChangeTextOrUtf16CursorOffsets() = runTest {
+        val config = Instances.instanceConfig
+        val custom = config.copy(statuses = Instance.Config.Statuses(maxCharacters = 30, charactersReservedPerUrl = 20))
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = custom))
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        // Four graphemes, a newline, @joe, a space, and a URL worth 20.
+        val text = "👩🏽‍💻🇬🇧e\u0301😄\n@joe@example.org https://example.org/long/path"
+        store.accept(EditorStore.Intent.OnTextInput(text, text.length to text.length))
+        assertThat(store.state.statusText).isEqualTo(text)
+        assertThat(store.state.statusTextSelection).isEqualTo(text.length to text.length)
+        assertThat(store.state.statusCharactersLeft).isEqualTo(0)
+        val bundle = NewStatusBundle.Builder().status(text).build()
+        store.accept(EditorStore.Intent.SendStatus(bundle))
+        verifySuspend(exactly(1)) { api.sendStatus(bundle) }
+    }
+
+    @Test
+    fun defaultUrlWeightExcludesSentencePunctuationAndEmailIsLiteral() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val email = "example@domain.org"
+        val text = "$email\r\nhttps://example.org/hello!"
+        store.accept(EditorStore.Intent.OnTextInput(text, 0 to 0))
+        val counted = email.length + 1 + 23 + 1
+        assertThat(store.state.statusCharactersLeft).isEqualTo(store.state.statusCharactersLimit - counted)
+        assertThat(store.state.statusText).isEqualTo(text)
+    }
+
+    @Test
+    fun balancedUrlParenthesesAndSurroundingProseHaveDifferentWeights() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val prefix = "x".repeat(store.state.statusCharactersLimit - 26)
+        val exact = "$prefix (https://example.org/page_(section))"
+        store.accept(EditorStore.Intent.OnTextInput(exact, 0 to 0))
+        assertThat(store.state.statusCharactersLeft).isEqualTo(0)
+        store.accept(EditorStore.Intent.OnTextInput("$exact.", 0 to 0))
+        assertThat(store.state.statusCharactersLeft).isEqualTo(-1)
+    }
+
+    @Test
+    fun overLimitToolInsertionsLeaveDraftAndCaretIntact() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val draft = "#te " + "x".repeat(store.state.statusCharactersLimit - 4)
+        val selection = 3 to 3
+        store.accept(EditorStore.Intent.OnTextInput(draft, selection))
+        store.accept(EditorStore.Intent.OnEmojiSelected(Instances.emoji))
+        assertThat(store.state.statusText).isEqualTo(draft)
+        assertThat(store.state.statusTextSelection).isEqualTo(selection)
+        store.accept(EditorStore.Intent.OnInputHintSelected(EditorInputHintItem.HashTag("test")))
+        assertThat(store.state.statusText).isEqualTo(draft)
+        assertThat(store.state.statusTextSelection).isEqualTo(selection)
+        assertThat(store.state.statusCharactersLeft).isEqualTo(0)
     }
 
     @Test
@@ -384,7 +503,7 @@ internal class EditorStoreTest : StoreTest<EditorStore.Intent, EditorStore.State
         val expected = prefix + "@jo@example.org"
         assertThat(store.state.statusText).isEqualTo(expected)
         assertThat(store.state.statusTextSelection).isEqualTo(expected.length to expected.length)
-        assertThat(store.state.statusCharactersLeft).isEqualTo(store.state.statusCharactersLimit - expected.length)
+        assertThat(store.state.statusCharactersLeft).isEqualTo(store.state.statusCharactersLimit - (prefix + "@jo").length)
     }
 
     @Test

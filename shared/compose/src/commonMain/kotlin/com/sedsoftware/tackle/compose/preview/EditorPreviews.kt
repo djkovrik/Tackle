@@ -1,8 +1,13 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.ui.editor.EditorContent
 import com.sedsoftware.tackle.compose.ui.editor.child.details.EditorAttachmentDetailsContent
@@ -37,6 +42,62 @@ private fun PreviewPostEditor() = ScreenPreview {
             statusCharactersLeft = 500,
         )
     )
+}
+
+@Preview
+@Composable
+private fun PreviewCandidatePostEditorAddress() = EditorLimitPreview(remaining = 12, address = true)
+
+@Preview
+@Composable
+private fun PreviewCandidatePostEditorThreshold() = EditorLimitPreview(remaining = 5)
+
+@Preview
+@Composable
+private fun PreviewCandidatePostEditorExact() = EditorLimitPreview(remaining = 0)
+
+@Preview
+@Composable
+private fun PreviewCandidatePostEditorUnknown() = EditorLimitPreview(remaining = null)
+
+@Preview
+@Composable
+private fun PreviewCandidatePostEditorRu160() = EditorLimitPreview(remaining = -1, narrow = true, russian = true)
+
+@Preview
+@Composable
+private fun PreviewCandidatePostEditorEn160() = EditorLimitPreview(remaining = -1, narrow = true)
+
+@Composable
+private fun EditorLimitPreview(
+    remaining: Int?,
+    address: Boolean = false,
+    narrow: Boolean = false,
+    russian: Boolean = false,
+) = ScreenPreview {
+    val draft = if (russian) "Встречаемся в парке у старого моста." else "Meet us at the old bridge in the park."
+    val component = EditorComponentPreview(
+        nickname = "mira_photography_and_travel",
+        domain = "social.community.photographers.example",
+        selectedLocale = if (russian) AppLocale("Русский", "ru") else AppLocale("English", "en"),
+        localePickerAvailable = true,
+        emojisButtonAvailable = true,
+        statusText = draft,
+        statusCharactersLimit = remaining?.let { draft.length + it } ?: -1,
+        statusCharactersLeft = remaining ?: -1,
+        sendButtonAvailable = remaining != null && remaining >= 0,
+    )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = if (narrow) Density(constraints.maxWidth.toFloat() / 320, 1.6f) else LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides density) {
+            EditorContent(
+                component,
+                // Available height of a 640 dp screen above a 224 dp keyboard.
+                modifier = if (narrow) Modifier.height(416.dp) else Modifier,
+                addressInitiallyOpen = address,
+            )
+        }
+    }
 }
 
 @Preview

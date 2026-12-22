@@ -7,6 +7,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
+import com.sedsoftware.tackle.editor.EditorComponent.Draft
 import com.sedsoftware.tackle.main.MainComponent
 
 /** D08.72. Only the desktop host requests exit. All decisions run synchronously on the UI thread. */
@@ -14,7 +15,7 @@ class WindowClose internal constructor(
     lifecycle: Lifecycle,
     private val stack: Value<ChildStack<*, RootComponent.Child>>,
 ) {
-    enum class Form { Profile }
+    enum class Form { Profile, Editor, EditorWithAttachments }
 
     sealed interface Prompt {
         data object Idle : Prompt
@@ -74,8 +75,16 @@ class WindowClose internal constructor(
 
         fun collect(root: Value<ChildStack<*, RootComponent.Child>>) {
             for (entry in watch(root).items) {
-                val main = entry.instance as? RootComponent.Child.Main ?: continue
-                collectTabs(main.component)
+                when (val route = entry.instance) {
+                    is RootComponent.Child.Main -> collectTabs(route.component)
+                    is RootComponent.Child.Editor -> when (route.component.draftForClose { watch(it) }) {
+                        Draft.Clean -> Unit
+                        Draft.Sending -> saving = true
+                        Draft.Changed -> forms += Form.Editor
+                        Draft.WithAttachments -> forms += Form.EditorWithAttachments
+                    }
+                    else -> Unit
+                }
             }
         }
 

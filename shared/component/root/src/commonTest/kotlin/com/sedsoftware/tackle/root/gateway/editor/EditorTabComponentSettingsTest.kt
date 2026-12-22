@@ -39,10 +39,12 @@ class EditorTabComponentSettingsTest {
             override var lastSelectedLanguageCode = "en"
         }
         val editor = EditorTabComponentSettings(settings)
+        assertThat(editor.isCurrentSession()).isEqualTo(true)
         editor.lastSelectedLanguageName = "French"
         editor.lastSelectedLanguageCode = "fr"
 
         fun assertWriteIgnored() {
+            assertThat(editor.isCurrentSession()).isEqualTo(false)
             editor.lastSelectedLanguageName = "Russian"
             editor.lastSelectedLanguageCode = "ru"
             assertThat(settings.lastSelectedLanguageName).isEqualTo("French")

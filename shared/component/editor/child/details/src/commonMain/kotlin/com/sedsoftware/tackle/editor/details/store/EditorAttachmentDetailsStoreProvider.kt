@@ -67,7 +67,7 @@ internal class EditorAttachmentDetailsStoreProvider(
                 onIntent<Intent.SendAttachmentUpdate> {
                     val current = state()
                     if (!current.dataChanged) return@onIntent
-                    dispatch(Msg.Loading)
+                    dispatch(Msg.Saving)
                     launch {
                         unwrap(
                             result = withContext(ioContext) {
@@ -101,6 +101,7 @@ internal class EditorAttachmentDetailsStoreProvider(
                 when (msg) {
                     is Msg.AttachmentLoaded -> copy(
                         loading = false,
+                        saving = false,
                         initialDescription = msg.attachment.description,
                         description = msg.attachment.description,
                         initialFocus = msg.attachment.meta?.focus?.let { it.x to it.y } ?: (0f to 0f),
@@ -111,7 +112,8 @@ internal class EditorAttachmentDetailsStoreProvider(
                     is Msg.FocusInput -> copy(focus = msg.focus)
                     Msg.Loading -> copy(loading = true, loadFailed = false)
                     Msg.LoadFailed -> copy(loading = false, loadFailed = true)
-                    Msg.SaveFailed -> copy(loading = false)
+                    Msg.Saving -> copy(loading = true, saving = true)
+                    Msg.SaveFailed -> copy(loading = false, saving = false)
                 }
             },
         ) {}
@@ -124,6 +126,7 @@ internal class EditorAttachmentDetailsStoreProvider(
         data class AttachmentLoaded(val attachment: MediaAttachment) : Msg
         data class DescriptionInput(val text: String) : Msg
         data class FocusInput(val focus: Pair<Float, Float>) : Msg
+        data object Saving : Msg
         data object Loading : Msg
         data object LoadFailed : Msg
         data object SaveFailed : Msg

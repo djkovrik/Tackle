@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.editor.domain
 
+import kotlinx.coroutines.flow.first
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -65,11 +66,10 @@ class EditorManagerTest {
         val config = Instances.instanceInfo.config.copy(mastodonApiVersion = 99, translationEnabled = false)
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
         // when
-        val result = manager.getCachedInstanceInfo()
+        val result = manager.getCachedInstanceInfo().first()
         // then
-        assertThat(result.isSuccess).isTrue()
-        assertThat(result.getOrThrow().domain).isNotEmpty()
-        assertThat(result.getOrThrow().config).isEqualTo(config)
+        assertThat(result.domain).isNotEmpty()
+        assertThat(result.config).isEqualTo(config)
     }
 
     @Test

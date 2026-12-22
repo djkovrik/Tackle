@@ -13,7 +13,12 @@ import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent
 import com.sedsoftware.tackle.editor.warning.EditorWarningComponent
 
-interface EditorComponent {
+interface EditorCloseState {
+    // Register observations only while a desktop close decision is pending.
+    fun draftForClose(watch: (Value<*>) -> Unit): EditorComponent.Draft
+}
+
+interface EditorComponent : EditorCloseState {
     val attachments: EditorAttachmentsComponent
     val emojis: EditorEmojisComponent
     val header: EditorHeaderComponent
@@ -23,6 +28,8 @@ interface EditorComponent {
     val model: Value<Model>
 
     val attachmentDetailsDialog: Value<ChildSlot<*, EditorAttachmentDetailsComponent>>
+
+    enum class Draft { Clean, Changed, WithAttachments, Sending }
 
     fun onTextInput(text: String, selection: Pair<Int, Int>)
     fun onEmojiSelect(emoji: CustomEmoji)
@@ -57,5 +64,14 @@ interface EditorComponent {
         val quoteTarget: QuoteTarget? = null,
         val quotesSupported: Boolean = false,
         val quoteApprovalPolicy: String? = null,
-    )
+        val statusCharactersLimit: Int = -1,
+        val publicDomain: String = "",
+    ) {
+        val statusCharactersNearLimit: Boolean
+            get() = statusCharactersLimit >= 0 &&
+                statusCharactersLeft in 0..minOf(MAX_WARNING, ((statusCharactersLimit + TENTH - 1) / TENTH).toInt())
+    }
 }
+
+private const val MAX_WARNING = 50
+private const val TENTH = 10L

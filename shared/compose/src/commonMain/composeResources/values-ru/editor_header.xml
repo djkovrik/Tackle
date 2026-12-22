@@ -1,0 +1,7 @@
+<resources>
+    <string name="editor_publish_action">Опубликовать</string>
+    <string name="editor_schedule_action">Запланировать</string>
+    <string name="editor_author_address">Адрес автора %1$s</string>
+    <string name="editor_author_close">Закрыть адрес автора</string>
+    <string name="editor_choose_language">Язык поста %1$s</string>
+</resources>

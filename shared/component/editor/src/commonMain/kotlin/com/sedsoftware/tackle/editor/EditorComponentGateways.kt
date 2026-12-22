@@ -47,6 +47,7 @@ interface EditorComponentGateways {
     }
 
     interface Settings {
+        fun isCurrentSession(): Boolean
         val preferences: UserPreferences
         val ownAvatar: String
         val ownNickname: String

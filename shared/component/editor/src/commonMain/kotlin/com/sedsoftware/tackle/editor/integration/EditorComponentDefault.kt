@@ -23,6 +23,7 @@ import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.EditorComponent
+import com.sedsoftware.tackle.editor.EditorComponent.Draft
 import com.sedsoftware.tackle.editor.EditorComponent.Model
 import com.sedsoftware.tackle.editor.EditorComponentGateways
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
@@ -136,13 +137,16 @@ class EditorComponentDefault(
     private val warningModel: EditorWarningComponent.Model get() = warning.model.value
     private val editorModel: Model get() = model.value
 
+    private val initialText = reply?.recipients.orEmpty().joinToString("") { "@$it " }
+    private val initialVisibility = headerModel.statusVisibility
+
     private val store: EditorStore =
         instanceKeeper.getStore {
             EditorStoreProvider(
                 storeFactory = storeFactory,
                 manager = EditorManager(api, database, tools),
                 preferences = preferences,
-                initialText = reply?.recipients.orEmpty().joinToString("") { "@$it " },
+                initialText = initialText,
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,
             ).create()
@@ -153,6 +157,7 @@ class EditorComponentDefault(
 
         scope.launch {
             store.labels.collect { label ->
+                if (!settings.isCurrentSession()) return@collect
                 when (label) {
                     is Label.InstanceConfigLoaded -> {
                         attachments.updateInstanceConfig(label.config)
@@ -187,6 +192,14 @@ class EditorComponentDefault(
             scope.cancel()
         }
 
+        val warningSubscription = warning.model.subscribe { model ->
+            val text = if (model.warningContentVisible) model.text else ""
+            if (text != store.state.spoilerText) {
+                store.accept(EditorStore.Intent.WarningChanged(text))
+                updateSendingAvailability()
+            }
+        }
+        lifecycle.doOnDestroy { warningSubscription.cancel() }
         attachments.setSubmissionActive(store.state.sendingActive)
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
     }
@@ -206,6 +219,39 @@ class EditorComponentDefault(
         )
 
     override val attachmentDetailsDialog: Value<ChildSlot<*, EditorAttachmentDetailsComponent>> = _attachmentDetailsSlot
+
+    override fun draftForClose(watch: (Value<*>) -> Unit): Draft {
+        if (editorModel.sending) {
+            watch(model.map { it.sending })
+            return Draft.Sending
+        }
+        watch(model.map { it.copy(suggestions = emptyList()) })
+        watch(header.model)
+        watch(warning.model)
+        watch(poll.model)
+        watch(attachments.model)
+        watch(attachmentDetailsDialog)
+        attachmentDetailsDialog.value.child?.instance?.let {
+            watch(it.model)
+            if (it.model.value.saving) return Draft.Sending
+        }
+        return when {
+            attachmentsModel.attachments.isNotEmpty() -> Draft.WithAttachments
+            editorModel.statusText != initialText || editorModel.scheduledDate > 0 -> Draft.Changed
+            headerModel.statusVisibility != initialVisibility ||
+                headerModel.selectedLocale != headerModel.recommendedLocale -> Draft.Changed
+            editorModel.quotesSupported && editorModel.quoteApprovalPolicy != initialPolicy -> Draft.Changed
+            warningModel.text.isNotEmpty() || pollChanged() -> Draft.Changed
+            else -> Draft.Clean
+        }
+    }
+
+    private val initialPolicy = store.state.quoteApprovalPolicy
+
+    private fun pollChanged(): Boolean = with(pollModel) {
+        pollContentVisible || options.any { it.text.isNotEmpty() } || options.size > 2 ||
+            multiselectEnabled || hideTotalsEnabled || (availableDurations.isNotEmpty() && duration != availableDurations.first())
+    }
 
     private fun canEdit(): Boolean = !store.state.sendingActive
 
@@ -266,9 +312,7 @@ class EditorComponentDefault(
     }
 
     override fun onSendButtonClick() {
-        if (store.state.sendingActive || store.state.statusText.length > store.state.statusCharactersLimit) return
-        if (!recipientsReady() || !pollReady()) return
-        if (!quoteReady() || !attachmentsReady() || attachmentDetailsDialog.value.child != null) return
+        if (!canSend() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
             reply?.let { inReplyToId(it.statusId) }
@@ -391,13 +435,15 @@ class EditorComponentDefault(
     private fun attachmentsReady(): Boolean =
         attachmentsModel.attachments.all { !it.serverCopy?.id.isNullOrBlank() }
 
-    private fun updateSendingAvailability() {
+    private fun canSend(): Boolean {
         val state = store.state
-        val hasContent = (state.statusText.isNotEmpty() || attachmentsModel.attachments.isNotEmpty()) && recipientsReady()
-        header.changeSendingAvailability(
-            available = !state.sendingActive && state.statusText.length <= state.statusCharactersLimit &&
-                hasContent && pollReady() && quoteReady() && attachmentsReady(),
-        )
+        val hasContent = state.statusText.isNotBlank() || attachmentsModel.attachments.isNotEmpty()
+        return settings.isCurrentSession() && !state.sendingActive && state.withinLimit &&
+            hasContent && recipientsReady() && pollReady() && quoteReady() && attachmentsReady()
+    }
+
+    private fun updateSendingAvailability() {
+        header.changeSendingAvailability(available = canSend())
     }
 
     private fun onChildOutput(output: ComponentOutput) {

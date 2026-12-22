@@ -156,18 +156,17 @@ fun RootComponentDefault(
         },
         mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers, posts),
         editorComponent = { childContext, reply, quote, direct, componentOutput ->
+            val session = EditorTabComponentSettings(settings, posts()::isCurrent)
             EditorComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = EditorTabComponentApi(unauthorizedApi, authorizedApi),
-                database = EditorTabComponentDatabase(database),
-                settings = EditorTabComponentSettings(settings),
+                api = EditorTabComponentApi(unauthorizedApi, authorizedApi, session),
+                database = EditorTabComponentDatabase(database, session::isCurrentSession),
+                settings = session,
                 tools = EditorTabComponentTools(platformTools),
                 dispatchers = dispatchers,
                 editorOutput = componentOutput,
-                reply = reply,
-                quoteTarget = quote,
-                direct = direct,
+                reply = reply, quoteTarget = quote, direct = direct,
             )
         },
         mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->

@@ -16,12 +16,19 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Preview
 @Composable
-private fun PreviewWindowCloseProfile() = ScreenPreview {
+private fun PreviewWindowCloseProfile() = CloseFormsPreview(setOf(WindowClose.Form.Profile))
+
+@Preview
+@Composable
+private fun PreviewCandidateWindowCloseEditor() = CloseFormsPreview(setOf(WindowClose.Form.Editor))
+
+@Composable
+private fun CloseFormsPreview(forms: Set<WindowClose.Form>) = ScreenPreview {
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)).padding(12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        WindowClosePanel(setOf(WindowClose.Form.Profile), stay = {}, discard = {})
+        WindowClosePanel(forms, stay = {}, discard = {})
     }
 }
 

@@ -8,6 +8,8 @@ internal val stateToModel: (State) -> Model = {
     Model(
         statusText = it.statusText,
         statusTextSelection = it.statusTextSelection,
+        statusCharactersLimit = it.statusCharactersLimit,
+        publicDomain = it.instanceInfo.domain,
         statusCharactersLeft = it.statusCharactersLeft,
         suggestions = if (it.sendingActive) emptyList() else it.suggestions,
         datePickerVisible = it.datePickerVisible,

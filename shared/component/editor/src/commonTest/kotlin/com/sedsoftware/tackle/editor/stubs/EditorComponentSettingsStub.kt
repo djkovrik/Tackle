@@ -6,6 +6,9 @@ import com.sedsoftware.tackle.editor.EditorComponentGateways
 class EditorComponentSettingsStub(
     override val preferences: UserPreferences = UserPreferences(),
 ) : EditorComponentGateways.Settings {
+    var currentSession = true
+    override fun isCurrentSession(): Boolean = currentSession
+
     private var lastCachedTimestampStub: String = "2024-07-17"
     private var lastSelectedLanguageNameStub: String = "English"
     private var lastSelectedLanguageCodeStub: String = "en"

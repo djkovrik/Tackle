@@ -39,6 +39,8 @@ import com.sedsoftware.tackle.root.WindowClose
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.window_close_discard
+import tackle.shared.compose.generated.resources.window_close_editor
+import tackle.shared.compose.generated.resources.window_close_editor_media
 import tackle.shared.compose.generated.resources.window_close_profile
 import tackle.shared.compose.generated.resources.window_close_saving
 import tackle.shared.compose.generated.resources.window_close_stay
@@ -78,6 +80,8 @@ internal fun WindowClosePanel(forms: Set<WindowClose.Form>, stay: () -> Unit, di
             )
             forms.forEach { form ->
                 val message = when (form) {
+                    WindowClose.Form.Editor -> Res.string.window_close_editor
+                    WindowClose.Form.EditorWithAttachments -> Res.string.window_close_editor_media
                     WindowClose.Form.Profile -> Res.string.window_close_profile
                 }
                 Text(stringResource(message), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

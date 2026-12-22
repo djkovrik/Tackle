@@ -4,22 +4,26 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,19 +37,30 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.ChildSlot
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.model.EditorToolbarItem
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.editor.child.attachment.EditorAttachmentsContent
@@ -64,10 +79,9 @@ import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleDatePickerDialog
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleTimePickerDialog
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduledPostDate
 import com.sedsoftware.tackle.compose.ui.editor.content.buildToolbarState
-import com.sedsoftware.tackle.compose.widget.TackleTextField
+import com.sedsoftware.tackle.compose.ui.quotes.QuotePolicyPicker
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
-import com.sedsoftware.tackle.compose.ui.quotes.QuotePolicyPicker
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
@@ -91,28 +105,25 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_input_hint
 import tackle.shared.compose.generated.resources.editor_quote_manual
 import tackle.shared.compose.generated.resources.editor_quote_target
+import tackle.shared.compose.generated.resources.editor_remaining
+import tackle.shared.compose.generated.resources.editor_remove
 import tackle.shared.compose.generated.resources.editor_reply_to
 import tackle.shared.compose.generated.resources.inbox_recipients
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EditorContent(
     component: EditorComponent,
     modifier: Modifier = Modifier,
-) {
-    val todayDateTime: LocalDateTime by lazy {
-        System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault())
-    }
-
-    val thresholdMillis: Long by lazy {
-        todayDateTime.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-    }
-
+    addressInitiallyOpen: Boolean = false,
+) = MulberryTheme {
     val editorModel: EditorComponent.Model by component.model.subscribeAsState()
     val attachmentsModel: EditorAttachmentsComponent.Model by component.attachments.model.subscribeAsState()
     val emojisModel: EditorEmojisComponent.Model by component.emojis.model.subscribeAsState()
@@ -129,29 +140,9 @@ internal fun EditorContent(
 
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val annotatedText: AnnotatedString = buildAnnotatedString {
-        var lastIndex = 0
-
-        TackleRegex.editorTags.findAll(editorModel.statusText).forEach { result ->
-            append(editorModel.statusText.substring(lastIndex, result.range.first))
-            pushStringAnnotation(tag = "USER_TAG", annotation = result.value)
-
-            withStyle(
-                style = SpanStyle(
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.Medium,
-                )
-            ) {
-                append(result.value)
-            }
-
-            pop()
-
-            lastIndex = result.range.last + 1
-        }
-
-        append(editorModel.statusText.substring(lastIndex))
-    }
+    val left = editorModel.statusCharactersLeft
+    val known = editorModel.statusCharactersLimit >= 0
+    val limitError = if (known && left < 0) pluralStringResource(Res.plurals.editor_remove, -left, -left) else null
 
     Scaffold(
         modifier = modifier.imePadding(),
@@ -166,10 +157,14 @@ internal fun EditorContent(
             // Header
             EditorHeaderContent(
                 enabled = !editorModel.sending,
-                model = headerModel,
+                model = headerModel.copy(
+                    domain = editorModel.publicDomain.ifBlank { headerModel.domain },
+                    sendButtonAvailable = headerModel.sendButtonAvailable && known && left >= 0,
+                ),
+                addressInitiallyOpen = addressInitiallyOpen,
+                scheduled = editorModel.scheduledDateLabel.isNotEmpty(),
                 isReply = editorModel.replyAuthor != null,
                 isDirect = editorModel.replyVisibility == StatusVisibility.DIRECT,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 onLocalePickerRequest = { component.header.onLocalePickerRequest(true) },
@@ -253,30 +248,8 @@ internal fun EditorContent(
                     }
                 }
 
-                // Input
-                item {
-                    TackleTextField(
-                        enabled = !editorModel.sending,
-                        value = TextFieldValue(
-                            annotatedString = annotatedText,
-                            selection = TextRange(
-                                start = editorModel.statusTextSelection.first,
-                                end = editorModel.statusTextSelection.second
-                            ),
-                        ),
-                        onValueChange = { component.onTextInput(it.text, it.selection.min to it.selection.max) },
-                        maxLines = 6,
-                        textStyle = MaterialTheme.typography.bodyLarge,
-                        placeholder = {
-                            Text(
-                                text = stringResource(resource = Res.string.editor_input_hint),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        },
-                        modifier = Modifier
-                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                            .fillMaxWidth()
-                    )
+                item(key = "editor:input") {
+                    EditorInput(component, editorModel, limitError)
                 }
 
                 if (editorModel.quotesSupported && headerModel.statusVisibility <= StatusVisibility.UNLISTED) {
@@ -369,35 +342,26 @@ internal fun EditorContent(
             }
 
 
-            // Toolbar
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 4.dp),
+            if (limitError != null) {
+                Text(
+                    limitError,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = TackleSpacing.screenEdge, vertical = TackleSpacing.step)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            HorizontalDivider()
+            FlowRow(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(TackleSpacing.step),
             ) {
                 // Toolbar
                 EditorToolbar(
                     items = buildToolbarState(editorModel, attachmentsModel, emojisModel, pollModel, warningModel),
-                    onClick = { type: EditorToolbarItem.Type ->
-                        when (type) {
-                            EditorToolbarItem.Type.ATTACH -> launcher.launch()
-                            EditorToolbarItem.Type.EMOJIS -> component.onEmojisButtonClick()
-                            EditorToolbarItem.Type.POLL -> component.onPollButtonClick()
-                            EditorToolbarItem.Type.WARNING -> component.onWarningButtonClick()
-                            EditorToolbarItem.Type.SCHEDULE -> component.onScheduleDatePickerRequest(true)
-                        }
-                    },
-                    modifier = Modifier.padding(start = 4.dp),
+                    onClick = { component.onToolbarAction(it, launcher) },
                 )
-
-                Spacer(modifier = Modifier.weight(1f, true))
-
-                // Counter
-                Text(
-                    text = "${editorModel.statusCharactersLeft}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(end = 16.dp),
-                )
+                if (known) RemainingCharacters(editorModel, Modifier.align(Alignment.CenterVertically))
             }
         }
     }
@@ -433,57 +397,7 @@ internal fun EditorContent(
         )
     }
 
-    // Date picker dialog
-    if (editorModel.datePickerVisible) {
-        val datePickerState: DatePickerState = rememberDatePickerState(
-            initialDisplayMode = DisplayMode.Picker,
-            initialSelectedDateMillis = editorModel.scheduledDate.takeIf { it > 0L },
-            selectableDates = object : SelectableDates {
-                override fun isSelectableYear(year: Int): Boolean {
-                    val todayYear = todayDateTime.year
-                    val max = todayYear + 3
-                    return year in todayYear..max
-                }
-
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    return utcTimeMillis >= thresholdMillis
-                }
-            }
-        )
-
-        ScheduleDatePickerDialog(
-            datePickerState = datePickerState,
-            onDismissRequest = {
-                component.onScheduleDatePickerRequest(false)
-            },
-            onConfirmation = { dateMillis ->
-                component.onScheduleDateSelect(dateMillis)
-                component.onScheduleDatePickerRequest(false)
-                component.onScheduleTimePickerRequest(true)
-            }
-        )
-    }
-
-    // Time picker dialog
-    if (editorModel.timePickerVisible) {
-        val timePickerState: TimePickerState = rememberTimePickerState(
-            initialHour = editorModel.scheduledHour.coerceAtLeast(0),
-            initialMinute = editorModel.scheduledMinute.coerceAtLeast(0),
-            is24Hour = editorModel.scheduledIn24hrFormat,
-        )
-
-        ScheduleTimePickerDialog(
-            timePickerState = timePickerState,
-            onDismissRequest = {
-                component.onScheduleTimePickerRequest(false)
-            },
-            onConfirmation = {
-                component.onScheduleTimeSelect(timePickerState.hour, timePickerState.minute, timePickerState.is24hour)
-                component.onScheduleTimePickerRequest(false)
-            }
-        )
-    }
-
+    ScheduleDialogs(component, editorModel)
 
     // Emoji bottom sheet
     if (emojisModel.emojisContentVisible) {
@@ -508,6 +422,51 @@ internal fun EditorContent(
         val rememberedComponent = remember(this) { attachmentDetailsSlot.child?.instance!! }
         EditorAttachmentDetailsContent(component = rememberedComponent)
     }
+}
+
+@Composable
+private fun EditorInput(component: EditorComponent, model: EditorComponent.Model, limitError: String?) {
+    // Keep IME-only updates (including a changed composition with unchanged text) local to the field.
+    // Reconcile external edits such as a selected suggestion without carrying a stale composing range.
+    var lastInput by remember(component) { mutableStateOf<TextFieldValue?>(null) }
+    val selection = TextRange(model.statusTextSelection.first, model.statusTextSelection.second)
+    val value = lastInput?.takeIf { it.text == model.statusText && it.selection == selection }
+        ?: TextFieldValue(model.statusText, selection)
+    val hint = stringResource(Res.string.editor_input_hint)
+    val tag = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+    BasicTextField(
+        value = value,
+        enabled = !model.sending,
+        onValueChange = {
+            lastInput = it
+            component.onTextInput(it.text, it.selection.start to it.selection.end)
+        },
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        visualTransformation = { source ->
+            val annotated = buildAnnotatedString {
+                append(source)
+                TackleRegex.editorTags.findAll(source.text).forEach {
+                    addStyle(tag, it.range.first, it.range.last + 1)
+                }
+            }
+            TransformedText(annotated, OffsetMapping.Identity)
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = TackleSpacing.screenEdge)
+            .heightIn(min = TackleSpacing.minimumTarget).testTag("editor:input")
+            .semantics {
+                contentDescription = hint
+                if (limitError != null) error(limitError)
+            },
+        decorationBox = { field ->
+            Box(Modifier.padding(vertical = TackleSpacing.quoteInset)) {
+                if (value.text.isEmpty()) {
+                    Text(hint, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                field()
+            }
+        },
+    )
 }
 
 @Preview
@@ -671,5 +630,95 @@ private fun EditorTabContentPreviewEverything() {
                 sendingActive = true,
             )
         )
+    }
+}
+
+@Composable
+private fun ScheduleDialogs(component: EditorComponent, editorModel: EditorComponent.Model) {
+    val todayDateTime: LocalDateTime by lazy {
+        System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault())
+    }
+
+    val thresholdMillis: Long by lazy {
+        todayDateTime.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+    }
+
+    // Date picker dialog
+    if (editorModel.datePickerVisible) {
+        val datePickerState: DatePickerState = rememberDatePickerState(
+            initialDisplayMode = DisplayMode.Picker,
+            initialSelectedDateMillis = editorModel.scheduledDate.takeIf { it > 0L },
+            selectableDates = object : SelectableDates {
+                override fun isSelectableYear(year: Int): Boolean {
+                    val todayYear = todayDateTime.year
+                    val max = todayYear + 3
+                    return year in todayYear..max
+                }
+
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return utcTimeMillis >= thresholdMillis
+                }
+            }
+        )
+
+        ScheduleDatePickerDialog(
+            datePickerState = datePickerState,
+            onDismissRequest = {
+                component.onScheduleDatePickerRequest(false)
+            },
+            onConfirmation = { dateMillis ->
+                component.onScheduleDateSelect(dateMillis)
+                component.onScheduleDatePickerRequest(false)
+                component.onScheduleTimePickerRequest(true)
+            }
+        )
+    }
+
+    // Time picker dialog
+    if (editorModel.timePickerVisible) {
+        val timePickerState: TimePickerState = rememberTimePickerState(
+            initialHour = editorModel.scheduledHour.coerceAtLeast(0),
+            initialMinute = editorModel.scheduledMinute.coerceAtLeast(0),
+            is24Hour = editorModel.scheduledIn24hrFormat,
+        )
+
+        ScheduleTimePickerDialog(
+            timePickerState = timePickerState,
+            onDismissRequest = {
+                component.onScheduleTimePickerRequest(false)
+            },
+            onConfirmation = {
+                component.onScheduleTimeSelect(timePickerState.hour, timePickerState.minute, timePickerState.is24hour)
+                component.onScheduleTimePickerRequest(false)
+            }
+        )
+    }
+}
+
+@Composable
+private fun RemainingCharacters(editorModel: EditorComponent.Model, modifier: Modifier = Modifier) {
+    val left = editorModel.statusCharactersLeft
+    val remaining = stringResource(Res.string.editor_remaining, left)
+    Text(
+        text = left.toString(),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = if (editorModel.statusCharactersNearLimit || left < 0) FontWeight.SemiBold else null,
+        color = when {
+            left < 0 -> MaterialTheme.colorScheme.error
+            editorModel.statusCharactersNearLimit -> MaterialTheme.colorScheme.tertiary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        modifier = modifier.padding(horizontal = TackleSpacing.step)
+            .testTag("editor:remaining").semantics { contentDescription = remaining },
+    )
+}
+
+private fun EditorComponent.onToolbarAction(type: EditorToolbarItem.Type, launcher: PickerResultLauncher) {
+    when (type) {
+        EditorToolbarItem.Type.ATTACH -> launcher.launch()
+        EditorToolbarItem.Type.EMOJIS -> onEmojisButtonClick()
+        EditorToolbarItem.Type.POLL -> onPollButtonClick()
+        EditorToolbarItem.Type.WARNING -> onWarningButtonClick()
+        EditorToolbarItem.Type.SCHEDULE -> onScheduleDatePickerRequest(true)
     }
 }

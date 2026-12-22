@@ -82,6 +82,6 @@ class EditorAttachmentDetailsComponentDefault(
     }
 
     override fun onBackButtonClick() {
-        onDismiss.invoke()
+        if (!store.state.saving) onDismiss.invoke()
     }
 }

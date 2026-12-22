@@ -81,6 +81,18 @@ class EditorPreferencesTest : ComponentTest<EditorComponent>() {
     }
 
     @Test
+    fun staleAuthorCannotSubmitAnOtherwiseValidDraft() = runTest {
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo)
+        setUp()
+        component.onTextInput("Draft", 5 to 5)
+        assertThat(component.header.model.value.sendButtonAvailable).isEqualTo(true)
+        editorSettings.currentSession = false
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        assertThat(component.model.value.statusText).isEqualTo("Draft")
+    }
+
+    @Test
     fun manualChangesWinAndUnsupportedPolicyIsOmitted() = runTest {
         val config = Instances.instanceConfig.copy(mastodonApiVersion = 6)
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))

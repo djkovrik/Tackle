@@ -16,6 +16,7 @@ interface EditorStore : Store<Intent, State, Label> {
 
     sealed interface Intent {
         data object FetchCachedInstanceInfo : Intent
+        data class WarningChanged(val text: String) : Intent
         data class OnTextInput(val text: String, val selection: Pair<Int, Int>) : Intent
         data class OnEmojiSelected(val emoji: CustomEmoji) : Intent
         data class OnInputHintSelected(val hint: EditorInputHintItem) : Intent
@@ -30,6 +31,7 @@ interface EditorStore : Store<Intent, State, Label> {
 
     data class State(
         val statusText: String = "",
+        val spoilerText: String = "",
         val statusTextSelection: Pair<Int, Int> = (0 to 0),
         val statusCharactersLeft: Int = -1,
         val statusCharactersLimit: Int = -1,
@@ -49,6 +51,7 @@ interface EditorStore : Store<Intent, State, Label> {
         val sensitive: Boolean = false,
         val quoteApprovalPolicy: String? = null,
     ) {
+        val withinLimit: Boolean get() = statusCharactersLimit >= 0 && statusCharactersLeft >= 0
         val quotesSupported: Boolean get() = (instanceInfo.config.mastodonApiVersion ?: 0) >= QUOTES_API_VERSION
     }
 

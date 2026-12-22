@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.database.internal
 
+import com.sedsoftware.tackle.domain.api.InstanceObservation
+import kotlinx.coroutines.flow.filterNotNull
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOne
@@ -21,7 +24,7 @@ internal class TackleSharedDatabase(
     private val currentDomainProvider: () -> String,
     private val coroutineContext: CoroutineContext,
     private val driver: SqlDriver,
-) : TackleDatabase {
+) : TackleDatabase, InstanceObservation {
 
     private val currentDomain: String
         get() = currentDomainProvider.invoke()
@@ -82,6 +85,13 @@ internal class TackleSharedDatabase(
             config = entity.config,
         )
     }
+
+    override fun observeInstance(): Flow<Instance> =
+        queries.selectInstanceInfo(currentDomain)
+            .asFlow()
+            .mapToOneOrNull(coroutineContext)
+            .filterNotNull()
+            .map(InstanceInfoEntityMapper::fromEntity)
 
     override suspend fun getCachedInstanceInfo(): Flow<Instance> =
         queries.selectInstanceInfo(currentDomain)

@@ -26,7 +26,7 @@ class ScreenTest(
             locale = when (scene) {
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
                 "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160",
-                "CandidateAlternateTextRu160",
+                "CandidateAlternateTextRu160", "CandidatePostEditorRu160",
                 "CandidateReactionsRu160", "CandidateImageGalleryRu160", "CandidateVideoRu160" -> "ru"
                 else -> "en"
             },
@@ -62,7 +62,9 @@ class ScreenTest(
             // Migrated scenes retain their pre-redesign files until approval. Prefix the
             // candidate case so even record mode cannot overwrite those historical pairs.
             val migrated = setOf(
-                "ReactionsFavourites", "ReactionsBoosts", "ReactionsEmpty", "ProfileFollowers", "ProfileFollowing",
+                "PostEditor", "PostEditorScheduled", "PostEditorReply", "PostEditorPoll", "PostEditorUnfinishedPoll",
+                "PostEditorUploadingVideo", "PostEditorUploadFailed", "PostEditorProcessingVideo", "PostEditorSendingMedia",
+                "PostEditorQuote", "PostEditorQuotePolicy", "InboxEditor", "ReactionsFavourites", "ReactionsBoosts", "ReactionsEmpty", "ProfileFollowers", "ProfileFollowing",
                 "HistoryVersions", "HistoryError", "HistoryLoading", "HistoryEmpty",
                 // M03.2. Preserve the seven original quote screen pairs.
                 "QuotesOwner", "QuotesFiltered", "QuotesConfirmRevoke", "QuotesPageError", "QuotesLoading", "QuotesEmpty", "QuotesError",
@@ -97,6 +99,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "CandidatePostEditorAddress", "CandidatePostEditorThreshold", "CandidatePostEditorExact", "CandidatePostEditorUnknown", "CandidatePostEditorRu160", "CandidatePostEditorEn160", "CandidateWindowCloseEditor",
                 "CandidateVideoLoading", "CandidateVideoFailure",
                 "CandidateVideoPaused", "CandidateVideoGifv", "CandidateVideoHidden", "CandidateVideoRu160", "CandidateVideoEn160",
                 "CandidateImageGalleryRu160", "CandidateImageGalleryEn160",

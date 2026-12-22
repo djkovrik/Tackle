@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.editor.domain
 
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.Instance
@@ -30,8 +33,8 @@ internal class EditorManager(
     private val timeZoneProvider: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
 
-    suspend fun getCachedInstanceInfo(): Result<Instance> = runCatching {
-        database.getCachedInstanceInfo().first()
+    fun getCachedInstanceInfo(): Flow<Instance> = flow {
+        emitAll(database.getCachedInstanceInfo())
     }
 
     suspend fun searchForAccounts(query: String): Result<List<EditorInputHintItem>> = runCatching {

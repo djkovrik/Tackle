@@ -8,6 +8,7 @@ import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
+import com.sedsoftware.tackle.editor.EditorComponent.Draft
 import com.sedsoftware.tackle.editor.EditorComponent.Model
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
 import com.sedsoftware.tackle.editor.attachments.integration.EditorAttachmentsComponentPreview
@@ -64,6 +65,7 @@ class EditorComponentPreview(
     quoteApprovalPolicy: String? = null,
     sendButtonAvailable: Boolean = statusText.isNotEmpty() || attachments.isNotEmpty(),
     direct: Boolean = false,
+    statusCharactersLimit: Int = if (statusCharactersLeft >= 0) PREVIEW_CHARACTER_LIMIT else -1,
 ) : EditorComponent {
 
     override val attachments: EditorAttachmentsComponent =
@@ -120,6 +122,7 @@ class EditorComponentPreview(
                 statusText = statusText,
                 statusTextSelection = (statusText.length to statusText.length),
                 statusCharactersLeft = statusCharactersLeft,
+                statusCharactersLimit = statusCharactersLimit,
                 suggestions = suggestions,
                 datePickerVisible = false,
                 scheduledDate = 0L,
@@ -140,6 +143,16 @@ class EditorComponentPreview(
     override val attachmentDetailsDialog: Value<ChildSlot<Unit, EditorAttachmentDetailsComponent>> =
         MutableValue(ChildSlot())
 
+    override fun draftForClose(watch: (Value<*>) -> Unit): Draft {
+        watch(model)
+        return when {
+            model.value.sending -> Draft.Sending
+            attachments.model.value.attachments.isNotEmpty() -> Draft.WithAttachments
+            model.value.statusText.isNotEmpty() -> Draft.Changed
+            else -> Draft.Clean
+        }
+    }
+
     override fun onTextInput(text: String, selection: Pair<Int, Int>) = Unit
     override fun onEmojiSelect(emoji: CustomEmoji) = Unit
     override fun onInputHintSelect(hint: EditorInputHintItem) = Unit
@@ -155,3 +168,5 @@ class EditorComponentPreview(
     override fun onSendButtonClick() = Unit
     override fun onBackButtonClick() = Unit
 }
+
+private const val PREVIEW_CHARACTER_LIMIT = 500

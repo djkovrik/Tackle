@@ -1,0 +1,7 @@
+<resources>
+    <string name="editor_publish_action">Publish</string>
+    <string name="editor_schedule_action">Schedule</string>
+    <string name="editor_author_address">Author address %1$s</string>
+    <string name="editor_author_close">Close author address</string>
+    <string name="editor_choose_language">Post language %1$s</string>
+</resources>

@@ -544,11 +544,12 @@ class EditorComponentTest : EditorTestSession() {
         val editor = createEditor(target)
         val text = "@alex@example.org @jo "
         val initial = editor.model.value
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
         assertThat(initial.replyAuthor).isEqualTo(target.author)
         assertThat(initial.replyVisibility).isEqualTo(StatusVisibility.PRIVATE)
         assertThat(initial.statusText).isEqualTo(text)
         assertThat(initial.statusTextSelection).isEqualTo(text.length to text.length)
-        assertThat(initial.statusCharactersLeft).isEqualTo(Instances.instanceConfig.statuses.maxCharacters - text.length)
+        assertThat(initial.statusCharactersLeft).isEqualTo(Instances.instanceConfig.statuses.maxCharacters - "@alex @jo".length)
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
         editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
@@ -632,7 +633,9 @@ class EditorComponentTest : EditorTestSession() {
         val files = editor.attachments
         files.onWrappedFilesSelect(listOf(file))
         val original = files.model.value.attachments.single()
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.WithAttachments)
         editor.onSendButtonClick()
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.Sending)
         files.onFileDelete(original.id)
         files.onWrappedFilesSelect(listOf(file.copy(name = "second.jpg")))
         files.onFileEdit(original.serverCopy!!)
@@ -735,12 +738,12 @@ class EditorComponentTest : EditorTestSession() {
         val config = Instances.instanceConfig
         val small = config.copy(statuses = Statuses(maxCharacters = 12, maxMediaAttachments = 4))
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = small))
-        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex", "jo@example.org"), StatusVisibility.DIRECT))
-        val initial = "@alex @jo@example.org "
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex", "joanna@example.org"), StatusVisibility.DIRECT))
+        val initial = "@alex @joanna@example.org "
         editor.onTextInput(initial, 2 to 2)
         assertThat(editor.model.value.statusText).isEqualTo(initial)
         assertThat(editor.model.value.statusTextSelection).isEqualTo(2 to 2)
-        assertThat(editor.model.value.statusCharactersLeft).isEqualTo(12 - initial.length)
+        assertThat(editor.model.value.statusCharactersLeft).isEqualTo(12 - "@alex @joanna".length)
         assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
         val file = PlatformFileWrapper(
             name = "image.jpg",
@@ -849,10 +852,12 @@ class DirectEditorTest : EditorTestSession() {
         val partial = prefix + "@ale"
         component.onTextInput(partial, partial.length to partial.length)
         component.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@remote.example"))
-        assertThat(component.model.value.statusText).isEqualTo(prefix + "@alex@remote.example")
-        assertThat(component.header.model.value.sendButtonAvailable).isFalse()
+        val full = prefix + "@alex@remote.example"
+        assertThat(component.model.value.statusText).isEqualTo(full)
+        assertThat(component.model.value.statusCharactersLeft).isEqualTo(0)
+        assertThat(component.header.model.value.sendButtonAvailable).isTrue()
         component.onSendButtonClick()
-        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.status == full && it.visibility == StatusVisibility.DIRECT }) }
     }
 
     @Test
@@ -954,4 +959,34 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
             dispatchers = testDispatchers,
             editorOutput = { componentOutput.add(it) },
         )
+}
+
+class EditorMetadataCloseTest : EditorTestSession() {
+    @Test
+    fun closeDuringMetadataWriteWaitsForSuccess() = runTest { savingAttachment(true) }
+
+    @Test
+    fun closeDuringMetadataWriteWaitsForFailure() = runTest { savingAttachment(false) }
+
+    private fun savingAttachment(success: Boolean) {
+        val image = Responses.buildAttachmentResponse(null, null)
+        everySuspend { api.sendFile(any(), any(), onAccepted = any()) } returns image
+        everySuspend { api.getFile(image.id) } returns image
+        val response = CompletableDeferred<MediaAttachment>()
+        val gateway = object : EditorComponentGateways.Api by api {
+            override suspend fun updateFile(id: String, description: String?, focus: String?): MediaAttachment = response.await()
+        }
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex"), StatusVisibility.PUBLIC), gateway)
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        editor.attachments.onWrappedFilesSelect(listOf(file))
+        editor.attachments.onFileEdit(editor.attachments.model.value.attachments.single().serverCopy!!)
+        val details = editor.attachmentDetailsDialog.value.child!!.instance
+        details.onAttachmentDescriptionInput("Forest")
+        details.onUpdateButtonClick()
+        details.onBackButtonClick()
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.Sending)
+        if (success) response.complete(image) else response.completeExceptionally(IllegalStateException("Offline"))
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.WithAttachments)
+        assertThat(editor.attachmentDetailsDialog.value.child == null).isEqualTo(success)
+    }
 }

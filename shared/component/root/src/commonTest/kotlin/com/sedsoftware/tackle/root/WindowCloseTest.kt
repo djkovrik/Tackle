@@ -12,6 +12,7 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.ProfileField
 import com.sedsoftware.tackle.domain.model.ProfileUpdate
+import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.home.integration.HomeTabComponentPreview
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.integration.MainComponentPreview
@@ -23,6 +24,7 @@ import com.sedsoftware.tackle.root.WindowClose.Prompt
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
+import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -39,7 +41,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
     private val draft = original.copy(note = "Edited")
     private val editor get() = component.editor
     private lateinit var close: WindowClose
-    private lateinit var root: MutableValue<ChildStack<Unit, RootComponent.Child>>
+    private lateinit var root: MutableValue<ChildStack<Int, RootComponent.Child>>
     private var exits = 0
 
     override fun createComponent() = ProfileTabComponentDefault(
@@ -54,7 +56,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         setUp()
         val main = MainComponentPreview(MainComponent.Child.ProfileTab(component))
         val route = RootComponent.Child.Main(main, mock<PreferencesComponent>())
-        root = MutableValue(ChildStack(active = Child.Created(configuration = Unit, instance = route)))
+        root = MutableValue(ChildStack(active = Child.Created(configuration = 0, instance = route)))
         close = WindowClose(lifecycle, root)
         editor.onOpen()
     }
@@ -63,6 +65,35 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
     fun release() {
         if (lifecycle.state != Lifecycle.State.DESTROYED) lifecycle.destroy()
         tearDown()
+    }
+
+    @Test
+    fun changedPostAndRetainedProfileShareOneDecisionAndSendingNeverQueuesExit() {
+        editor.onChange(draft)
+        val post = mock<EditorComponent> {
+            every { draftForClose(any()) } returns EditorComponent.Draft.Changed
+        }
+        val main = root.value.active.instance
+        fun show(component: EditorComponent) {
+            root.value = ChildStack(
+                backStack = listOf(Child.Created(configuration = 0, instance = main)),
+                active = Child.Created(configuration = 1, instance = RootComponent.Child.Editor(component)),
+            )
+        }
+        show(post)
+        request()
+        val decision = close.prompt.value as Prompt.Confirm
+        assertThat(decision.forms).isEqualTo(setOf(WindowClose.Form.Editor, WindowClose.Form.Profile))
+        decision.stay()
+        show(mock<EditorComponent> {
+            every { draftForClose(any()) } returns EditorComponent.Draft.Sending
+        })
+        request()
+        assertThat(close.prompt.value).isEqualTo(Prompt.Saving)
+        show(post)
+        decision.discard()
+        assertThat(close.prompt.value).isEqualTo(Prompt.Idle)
+        assertThat(exits).isEqualTo(0)
     }
 
     @Test
@@ -113,7 +144,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         old.discard()
         assertThat(close.prompt.value).isEqualTo(Prompt.Idle)
         val next = confirmation()
-        root.value = ChildStack(active = Child.Created(configuration = Unit, instance = RootComponent.Child.Preferences))
+        root.value = ChildStack(active = Child.Created(configuration = 0, instance = RootComponent.Child.Preferences))
         next.discard()
         assertThat(exits).isEqualTo(0)
         request()
@@ -205,7 +236,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
             )
         }
         val main = RootComponent.Child.Main(tabs, mock<PreferencesComponent>())
-        root.value = ChildStack(active = Child.Created(configuration = Unit, instance = main))
+        root.value = ChildStack(active = Child.Created(configuration = 0, instance = main))
         editor.onChange(draft)
         confirmation().stay()
         assertThat(tabs.childStack.value.active.instance).isEqualTo(home)

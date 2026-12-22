@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.database
 
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.launch
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import assertk.assertThat
 import assertk.assertions.isEqualTo
@@ -12,11 +15,36 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
+private const val INITIAL_LIMIT = 500
+private const val REDUCED_LIMIT = 100
 private const val LEGACY_CHARACTER_LIMIT = 750
 private const val FUTURE_API_VERSION = 99
 private const val PROFILE_FIELD_LIMIT = 6
 
 class InstanceCacheTest {
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun editorObservesFirstInsertAndReplacement() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            TackleAppDatabase.Schema.create(driver)
+            val database = TackleSharedDatabase({ "example.org" }, coroutineContext.minusKey(kotlinx.coroutines.Job), driver)
+            val limits = mutableListOf<Int>()
+            val observer = launch { database.observeInstance().take(2).collect { limits += it.config.statuses.maxCharacters } }
+            runCurrent()
+            assertThat(limits.isEmpty()).isTrue()
+            for (limit in listOf(INITIAL_LIMIT, REDUCED_LIMIT)) {
+                val config = Instance.Config(statuses = Instance.Config.Statuses(maxCharacters = limit))
+                database.cacheInstanceInfo(Instance(domain = "example.org", config = config))
+                runCurrent()
+            }
+            assertThat(limits).isEqualTo(listOf(INITIAL_LIMIT, REDUCED_LIMIT))
+            observer.join()
+        } finally {
+            driver.close()
+        }
+    }
 
     @Test
     fun splitDomainLimitsAreReadByWebHostWithoutReplacingTheAccountDomainRow() = runTest {

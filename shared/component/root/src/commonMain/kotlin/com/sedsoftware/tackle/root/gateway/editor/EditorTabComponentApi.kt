@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.root.gateway.editor
 
+import kotlinx.coroutines.withContext
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
 import com.sedsoftware.tackle.domain.model.CustomEmoji
@@ -15,6 +16,7 @@ import com.sedsoftware.tackle.editor.EditorComponentGateways
 internal class EditorTabComponentApi(
     private val unauthorizedApi: UnauthorizedApi,
     private val authorizedApi: AuthorizedApi,
+    private val session: EditorTabComponentSettings,
 ) : EditorComponentGateways.Api {
 
     override suspend fun getServerEmojis(): List<CustomEmoji> = unauthorizedApi.getServerEmojis()
@@ -32,9 +34,17 @@ internal class EditorTabComponentApi(
 
     override suspend fun search(bundle: SearchRequestBundle): Search = authorizedApi.search(bundle)
 
-    override suspend fun sendStatus(bundle: NewStatusBundle): Status = authorizedApi.sendStatus(bundle)
+    override suspend fun sendStatus(bundle: NewStatusBundle): Status =
+        withContext(session.request(bundle.idempotencyKey)) {
+            check(session.isCurrentSession())
+            authorizedApi.sendStatus(bundle)
+        }
 
-    override suspend fun sendStatusScheduled(bundle: NewStatusBundle): ScheduledStatus = authorizedApi.sendStatusScheduled(bundle)
+    override suspend fun sendStatusScheduled(bundle: NewStatusBundle): ScheduledStatus =
+        withContext(session.request(bundle.idempotencyKey)) {
+            check(session.isCurrentSession())
+            authorizedApi.sendStatusScheduled(bundle)
+        }
 
     override suspend fun updateFile(id: String, description: String?, focus: String?): MediaAttachment =
         authorizedApi.updateFile(id, null, description, focus)

@@ -1,15 +1,19 @@
 package com.sedsoftware.tackle.compose.ui.editor.content
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.getContentDescription
 import com.sedsoftware.tackle.compose.extension.getIcon
 import com.sedsoftware.tackle.compose.model.EditorToolbarItem
-import com.sedsoftware.tackle.compose.widget.TackleToolbarButton
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun EditorToolbar(
@@ -19,14 +23,18 @@ internal fun EditorToolbar(
 ) {
     Row(modifier = modifier) {
         items.forEach { item ->
-            Box(modifier = Modifier.padding(end = 4.dp)) {
-                TackleToolbarButton(
-                    iconResource = item.type.getIcon(),
-                    contentDescriptionResource = item.type.getContentDescription(),
-                    isActive = item.active,
-                    isEnabled = item.enabled,
-                    onClick = { onClick.invoke(item.type) },
-                )
+            val label = stringResource(item.type.getContentDescription())
+            val glyph = item.type.getIcon()
+            IconButton(
+                enabled = item.enabled,
+                onClick = { onClick(item.type) },
+                modifier = Modifier.tackleActionSize().semantics {
+                    contentDescription = label
+                    selected = item.active
+                },
+            ) {
+                if (item.active && item.enabled) AtlasGlyph(glyph, tint = MaterialTheme.colorScheme.primary)
+                else AtlasGlyph(glyph)
             }
         }
     }

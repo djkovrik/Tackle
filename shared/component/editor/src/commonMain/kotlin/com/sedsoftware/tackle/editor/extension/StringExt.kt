@@ -44,7 +44,7 @@ private const val ACCOUNT_NAME = "[a-zA-Z0-9_]+(?:[.-]+[a-zA-Z0-9_]+)*"
 private val accountName = Regex(ACCOUNT_NAME)
 
 // Exclude email addresses and profile links. The server resolves the typed mentions.
-private val recipient = Regex(
+internal val recipient = Regex(
     """(?<![=/@\p{L}${NUMBERS}_])@$ACCOUNT_NAME(?:@[\p{L}\d_]+(?:[.-]+[\p{L}\d_]+)*)?(?![@\p{L}${NUMBERS}_]|[.-]+[@\p{L}${NUMBERS}_])"""
 )
 

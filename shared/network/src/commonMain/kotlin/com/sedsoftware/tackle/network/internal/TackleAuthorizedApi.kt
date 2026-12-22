@@ -227,7 +227,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun sendStatus(bundle: NewStatusBundle): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(bundle.idempotencyKey),
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -243,7 +243,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun sendStatusScheduled(bundle: NewStatusBundle): ScheduledStatus =
         doRequest<ScheduledStatusResponse, ScheduledStatus>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(bundle.idempotencyKey),
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = ScheduledStatusMapper::map,

@@ -22,6 +22,7 @@ interface EditorAttachmentDetailsComponent {
         val focus: Pair<Float, Float>,
         val dataChanged: Boolean,
         val loading: Boolean,
+        val saving: Boolean = false,
         val loadFailed: Boolean = false,
     )
 }

@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.editor.store
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
@@ -12,6 +15,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.editor.domain.EditorManager
+import com.sedsoftware.tackle.editor.domain.remaining
 import com.sedsoftware.tackle.editor.extension.getNewPosition
 import com.sedsoftware.tackle.editor.extension.hasScheduledDate
 import com.sedsoftware.tackle.editor.extension.insertEmoji
@@ -62,6 +66,7 @@ internal class EditorStoreProvider(
                 dispatch(Action.InitCurrentTime)
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
+                var observation: Job? = null
                 var suggestionJob: Job? = null
 
                 onAction<Action.InitCurrentTime> {
@@ -146,19 +151,21 @@ internal class EditorStoreProvider(
                 }
 
                 onIntent<Intent.FetchCachedInstanceInfo> {
-                    launch {
-                        unwrap(
-                            result = withContext(ioContext) { manager.getCachedInstanceInfo() },
-                            onSuccess = { cachedInstance: Instance ->
-                                dispatch(Msg.CachedInstanceLoaded(cachedInstance))
-                                dispatch(Msg.StatusCharactersLimitAvailable(cachedInstance.config.statuses.maxCharacters))
-                                publish(Label.InstanceConfigLoaded(cachedInstance.config))
-                            },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
+                    observation?.cancel()
+                    observation = launch {
+                        manager.getCachedInstanceInfo()
+                            .distinctUntilChanged()
+                            .flowOn(ioContext)
+                            .catch { publish(Label.ErrorCaught(it)) }
+                            .collect { cached ->
+                                dispatch(Msg.CachedInstanceLoaded(cached))
+                                publish(Label.InstanceConfigLoaded(cached.config))
                             }
-                        )
                     }
+                }
+
+                onIntent<Intent.WarningChanged> {
+                    dispatch(Msg.WarningChanged(it.text))
                 }
 
                 onIntent<Intent.OnTextInput> {
@@ -195,7 +202,9 @@ internal class EditorStoreProvider(
                 }
 
                 onIntent<Intent.SendStatus> {
-                    if (state().sendingActive || state().statusText.length > state().statusCharactersLimit) return@onIntent
+                    val draft = state()
+                    if (draft.sendingActive || !draft.withinLimit) return@onIntent
+                    if (draft.remaining(it.bundle.status, it.bundle.spoilerText) < 0) return@onIntent
                     val submission = state().pendingSubmission?.takeIf { previous -> previous == it.bundle } ?: it.bundle
                     dispatch(Msg.TryToSendStatus(submission))
                     launch {
@@ -233,11 +242,9 @@ internal class EditorStoreProvider(
                         instanceInfo = msg.instance,
                         instanceInfoLoaded = true,
                         statusCharactersLimit = msg.instance.config.statuses.maxCharacters,
-                    )
+                    ).recount()
 
-                    is Msg.StatusCharactersLimitAvailable -> copy(
-                        statusCharactersLeft = msg.limit - statusText.length,
-                    )
+                    is Msg.WarningChanged -> copy(spoilerText = msg.text).recount()
 
                     is Msg.CurrentTimeLoaded -> copy(
                         scheduledHour = msg.hour,
@@ -247,7 +254,7 @@ internal class EditorStoreProvider(
 
                     is Msg.TextInput -> withInput(msg.text, msg.selection)
 
-                    is Msg.EmojiSelected -> withInput(
+                    is Msg.EmojiSelected -> withInsertion(
                         statusText.insertEmoji(msg.emoji, editingState),
                         statusText.getNewPosition(msg.emoji, editingState),
                     )
@@ -265,7 +272,7 @@ internal class EditorStoreProvider(
                         suggestions = msg.suggestions,
                     )
 
-                    is Msg.InputHintSelected -> withInput(
+                    is Msg.InputHintSelected -> withInsertion(
                         statusText.insertHint(msg.hint, editingState),
                         statusText.getNewPosition(msg.hint, editingState),
                     )
@@ -307,6 +314,7 @@ internal class EditorStoreProvider(
 
                     is Msg.StatusSent -> copy(
                         pendingSubmission = null,
+                        spoilerText = "",
                         statusText = "",
                         statusTextSelection = (0 to 0),
                         statusCharactersLeft = statusCharactersLimit,
@@ -338,8 +346,8 @@ internal class EditorStoreProvider(
 
     private sealed interface Msg {
         data class CachedInstanceLoaded(val instance: Instance) : Msg
-        data class StatusCharactersLimitAvailable(val limit: Int) : Msg
         data class CurrentTimeLoaded(val hour: Int, val minute: Int) : Msg
+        data class WarningChanged(val text: String) : Msg
         data class TextInput(val text: String, val selection: Pair<Int, Int>) : Msg
         data class EmojiSelected(val emoji: CustomEmoji) : Msg
         data class InputHintRequestUpdated(val request: EditorInputHintRequest) : Msg
@@ -356,22 +364,22 @@ internal class EditorStoreProvider(
         data object StatusSendFailed : Msg
     }
 
-    // Truncating a mention at the server limit can turn a remote address into a different local mention.
-    private val State.editingState: State
-        get() = if ('@' in statusText || initialText.isNotEmpty() || statusCharactersLimit < 0) {
-            copy(statusCharactersLimit = Int.MAX_VALUE)
-        } else {
-            this
-        }
+    // Build a complete candidate first. The helpers use string offsets, not server character weights.
+    private val State.editingState: State get() = copy(statusCharactersLimit = Int.MAX_VALUE)
 
-    private fun State.withInput(text: String, selection: Pair<Int, Int>): State {
-        val accepted = if ('@' in text) text else text.take(editingState.statusCharactersLimit)
-        return copy(
-            statusText = accepted,
-            statusTextSelection = if (accepted.length == text.length) selection else accepted.length to accepted.length,
-            statusCharactersLeft = statusCharactersLimit - accepted.length,
-        )
+    private fun State.withInsertion(text: String, selection: Pair<Int, Int>): State {
+        val candidate = withInput(text, selection)
+        return if (statusCharactersLimit < 0 || candidate.withinLimit) candidate else this
     }
+
+    private fun State.withInput(text: String, selection: Pair<Int, Int>): State =
+        copy(
+            statusText = text,
+            statusTextSelection = selection,
+            statusCharactersLeft = if (statusText == text) statusCharactersLeft else remaining(text),
+        )
+
+    private fun State.recount(): State = copy(statusCharactersLeft = remaining())
 
     private companion object {
         const val SCHEDULED_POST_GAP = 15

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -144,7 +145,7 @@ class InboxNavigationTest : NavigationTestSession() {
         onNodeWithText("New message").performClick()
         onNodeWithText("Direct").assertIsDisplayed()
         onNode(hasSetTextAction()).performTextInput("Meet at noon")
-        onNodeWithContentDescription("Send").assertHasNoClickAction()
+        onNodeWithContentDescription("Send").assertIsNotEnabled()
         val draft = "@alex@remote.example @sam Meet at noon"
         onNode(hasSetTextAction()).performTextReplacement(draft)
         onNodeWithContentDescription("Send").performClick()
