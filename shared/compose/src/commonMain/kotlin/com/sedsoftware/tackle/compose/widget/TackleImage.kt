@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImageRequestObserver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -74,6 +76,7 @@ internal fun TackleImage(
     val blurhash: String = imageParams?.blurhash.orEmpty()
     val imageRatio: Float = imageParams?.ratio ?: 1f
     if (LocalInspectionMode.current) {
+        LocalImageRequestObserver.current?.let { observer -> SideEffect { observer(imageUrl) } }
         Image(
             painter = painterResource(Res.drawable.preview_sample),
             contentDescription = contentDescription,

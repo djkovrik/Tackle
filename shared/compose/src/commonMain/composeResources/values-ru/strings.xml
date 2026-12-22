@@ -234,6 +234,14 @@
     <string name="status_sensitive_show">Показать</string>
     <string name="status_sensitive_hide">Скрыть</string>
     <string name="status_image_alt">ALT</string>
+    <string name="status_alt_photo">Фото %1$d</string>
+    <string name="status_sensitive_photos">Чувствительные фото · %1$d</string>
+    <string name="status_hidden_photos">Скрытые фото · %1$d</string>
+    <string name="status_sensitive_media">Чувствительные медиа</string>
+    <string name="status_hidden_media">Скрытые медиа</string>
+    <string name="status_read_alt">ALT · Читать описания</string>
+    <string name="status_show_text">Показать текст</string>
+    <string name="status_hide_text">Скрыть текст</string>
     <string name="status_image_alt_header">Альтернативный текст</string>
     <string name="status_image_gif">GIF</string>
     <string name="status_preview_card_author">Автор</string>

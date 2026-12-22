@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.domain
 
+import kotlinx.coroutines.flow.StateFlow
+import com.sedsoftware.tackle.domain.model.AlternateText
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -64,7 +66,13 @@ sealed class ComponentOutput {
         data class ReplyCalled(val target: ReplyTarget) : SingleStatus()
         data class HashTagClicked(val hashTag: String) : SingleStatus()
         data class MentionClicked(val mention: String) : SingleStatus()
-        data class AlternateTextClicked(val text: String) : SingleStatus()
+        data class AlternateTextClicked(
+            val alternateText: AlternateText,
+            val statusId: String? = null,
+            val active: StateFlow<Boolean>? = null,
+        ) : SingleStatus() {
+            constructor(text: String) : this(AlternateText(text))
+        }
         data class ViewImage(val attachments: List<MediaAttachment>, val selectedIndex: Int) : SingleStatus()
         data class ViewVideo(val attachment: MediaAttachment) : SingleStatus()
     }

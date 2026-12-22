@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.statekeeper.StateKeeperDispatcher
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
@@ -508,6 +509,11 @@ abstract class NavigationTestSession {
         "getAvailableLocales" to listOf(AppLocale("English", "en")),
     )
 
+    protected fun createHomeRoot(
+        lifecycle: LifecycleRegistry,
+        keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
+    ): RootComponentDefault = createRoot(lifecycle, false, null, IntRange.EMPTY, null, HOME_API_VERSION, keeper)
+
     private fun createRoot(
         lifecycle: LifecycleRegistry,
         library: Boolean,
@@ -515,6 +521,7 @@ abstract class NavigationTestSession {
         ids: IntProgression,
         search: ((SearchRequestBundle) -> Search)?,
         version: Int?,
+        keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
     ): RootComponentDefault {
         val own = StatusPreviewStubs.status.account.copy(
             id = credentials.id, acct = credentials.username, avatar = "", avatarStatic = "",
@@ -599,7 +606,7 @@ abstract class NavigationTestSession {
             "createCollection" to AccountCollection("9", own.id, "Friends"),
         )
         return RootComponentDefault(
-            DefaultComponentContext(lifecycle), DefaultStoreFactory(), publicApi, authorizedApi(api),
+            DefaultComponentContext(lifecycle, stateKeeper = keeper), DefaultStoreFactory(), publicApi, authorizedApi(api),
             discovery, collections, fake(), testDatabase(instance), settings, testTools(), dispatchers,
         )
     }
@@ -622,3 +629,5 @@ abstract class NavigationTestSession {
         } as T
     }
 }
+
+private const val HOME_API_VERSION = 5

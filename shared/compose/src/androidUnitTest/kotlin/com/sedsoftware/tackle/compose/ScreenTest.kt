@@ -24,7 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
-                "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160" -> "ru"
+                "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160" -> "ru"
                 else -> "en"
             },
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
@@ -59,6 +59,8 @@ class ScreenTest(
             // Migrated scenes retain their pre-redesign files until approval. Prefix the
             // candidate case so even record mode cannot overwrite those historical pairs.
             val migrated = setOf(
+                // D08.8. Keep the original single-description sheet alongside the list variants.
+                "AlternateTextSheet",
                 // M02.3 also changed the embedded pagination indicator in this catalog.
                 "CatalogProgress",
                 // D06.9. The catalog renders the same link preview as the post body.
@@ -85,6 +87,7 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "StatusWarnings", "StatusWarningsRu160", "StatusWarningsEn160", "AlternateTextSparse", "AlternateTextFifth",
                 "StatusPollChoices", "StatusPollSubmission", "StatusPollOwn", "StatusPollClosed", "StatusPollHidden",
                 "StatusPollRu160", "StatusPollEn160",
                 "StatusCardsEn160", "StatusCardsRu160", "StatusQuoteStates", "StatusLinkVariants",

@@ -1,8 +1,12 @@
 package com.sedsoftware.tackle.main.integration
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
+import com.arkivanov.essenty.lifecycle.Lifecycle
+import com.arkivanov.essenty.lifecycle.doOnStop
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
@@ -44,6 +48,9 @@ class StatusComponentDefault(
     private val filterContext: FilterContext = FilterContext.HOME,
 ) : StatusComponent, ComponentContext by componentContext {
 
+    private var preferences: UserPreferences? = UserPreferences()
+    private var descriptions: MutableStateFlow<Boolean>? = null
+    private val inactive get() = lifecycle.state < Lifecycle.State.STARTED
     private val manager = StatusManager(api, tools)
     private val store: StatusStore =
         instanceKeeper.getStore {
@@ -71,7 +78,9 @@ class StatusComponentDefault(
             }
         }
 
+        lifecycle.doOnStop { descriptions?.value = false }
         lifecycle.doOnDestroy {
+            descriptions?.value = false
             scope.cancel()
         }
     }
@@ -187,11 +196,36 @@ class StatusComponentDefault(
     }
 
     override fun onAlternateTextRequest(text: String) {
-        output(ComponentOutput.SingleStatus.AlternateTextClicked(text))
+        if (inactive) return
+        val attachment = model.value.status.mediaAttachments.singleOrNull() ?: return
+        if (attachment.description == text) onAlternateTextRequest(listOf(attachment))
+    }
+
+    override fun onReadingPreferencesChanged(preferences: UserPreferences?) {
+        this.preferences = preferences
+        if (preferences == null || !model.value.expandPost(preferences)) descriptions?.value = false
+    }
+
+    override fun onAlternateTextRequest(source: List<MediaAttachment>) {
+        if (inactive) return
+        val current = model.value
+        val reading = preferences ?: return
+        val alternateText = current.resolveAlternateText(source, reading.expandSpoilers) ?: return
+        descriptions?.value = false
+        val active = MutableStateFlow(true)
+        descriptions = active
+        output(ComponentOutput.SingleStatus.AlternateTextClicked(alternateText, current.status.id, active))
     }
 
     override fun onAttachmentClick(attachment: MediaAttachment) {
-        if (!model.value.mediaVisible) return
+        val reading = preferences ?: return
+        if (inactive) return
+        val current = model.value
+        if (!current.mediaVisible || !current.expandPost(reading) || current.hideMedia(reading)) return
+        current.status.mediaAttachments.singleOrNull { it == attachment }?.let(::openAttachment)
+    }
+
+    private fun openAttachment(attachment: MediaAttachment) {
         when (attachment.type) {
             MediaAttachmentType.IMAGE -> {
                 val images = model.value.status.mediaAttachments.filter { it.type == MediaAttachmentType.IMAGE }
@@ -230,6 +264,7 @@ class StatusComponentDefault(
 
     override fun onFilterToggle(action: FilterAction) {
         if (action == FilterAction.WARN || action == FilterAction.BLUR) store.accept(StatusStore.Intent.ToggleFilter(action))
+        if (!model.value.mediaVisible) descriptions?.value = false
     }
 
     override fun onMediaHiddenChange(hidden: Boolean) {
@@ -238,5 +273,6 @@ class StatusComponentDefault(
 
     override fun onSpoilerExpandedChange(expanded: Boolean) {
         store.accept(StatusStore.Intent.SetSpoilerExpanded(expanded))
+        if (!expanded) descriptions?.value = false
     }
 }

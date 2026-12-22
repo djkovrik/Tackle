@@ -1,6 +1,5 @@
 package com.sedsoftware.tackle.compose.ui.status
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +46,6 @@ import com.sedsoftware.tackle.compose.extension.getSimplifiedDate
 import com.sedsoftware.tackle.compose.extension.getTitle
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.widget.TackleImage
-import com.sedsoftware.tackle.compose.widget.TackleWarningContainer
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.StatusComponent
@@ -64,8 +62,6 @@ import tackle.shared.compose.generated.resources.status_info_edited
 import tackle.shared.compose.generated.resources.status_is_bookmarked
 import tackle.shared.compose.generated.resources.status_more_actions
 import tackle.shared.compose.generated.resources.status_open_profile
-import tackle.shared.compose.generated.resources.status_sensitive_hide
-import tackle.shared.compose.generated.resources.status_sensitive_show
 
 @Composable
 internal fun StatusContentWrapper(
@@ -92,39 +88,8 @@ internal fun StatusContentWrapper(
         AuthorHeader(model.status, onAuthorClick, onHistoryClick)
         StatusReplyLabel(model.status, expanded)
 
-        // Spoiler warning
         if (model.status.spoilerText.isNotEmpty()) {
-            TackleWarningContainer(
-                indicatorWidth = 6.dp,
-                indicatorColor = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(color = MaterialTheme.colorScheme.secondaryContainer)
-                        .clickableOnce { onSpoilerExpandedChange(!expanded) }
-                        .padding(all = 8.dp)
-                ) {
-                    Text(
-                        text = model.status.spoilerText,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-
-                    Text(
-                        text = stringResource(
-                            resource = if (expanded) {
-                                Res.string.status_sensitive_hide
-                            } else {
-                                Res.string.status_sensitive_show
-                            }
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
+            SpoilerWarning(model.status.spoilerText, expanded) { onSpoilerExpandedChange(!expanded) }
         }
 
         if (expanded) content()

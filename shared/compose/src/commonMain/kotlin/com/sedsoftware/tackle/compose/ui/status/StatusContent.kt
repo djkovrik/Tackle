@@ -12,7 +12,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,6 +72,11 @@ internal fun StatusContent(
 ) {
     val model: StatusComponent.Model by component.model.subscribeAsState()
 
+    val preferences = LocalReadingPreferences.current
+    androidx.compose.runtime.SideEffect { component.onReadingPreferencesChanged(preferences) }
+    DisposableEffect(component) {
+        onDispose { component.onReadingPreferencesChanged(null) }
+    }
     if (model.hidden) return
     MulberryTheme {
         StatusPost(component, model, modifier, inlinedContent)
@@ -172,7 +181,10 @@ private fun StatusBody(
             )
         }
 
-        StatusMedia(component, model)
+        // A retained semantics action must never retarget a replacement attachment.
+        key(component, model.status.mediaAttachments) {
+            StatusMedia(component, model)
+        }
 
         model.status.quote?.let { quote ->
             StatusQuoteCard(quote = quote, onOpen = { component.onStatusClick(quoted = true) })
@@ -208,21 +220,35 @@ private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model
     val preferences = LocalReadingPreferences.current
     val hidden = model.hideMedia(preferences)
     val toggle = { component.onMediaHiddenChange(!hidden) }
-    // The inline sensitive overlay is specific to marked media, and audio has no overlay.
-    val inlineToggle = model.status.sensitive && attachments.isNotEmpty() && attachments.first().type != MediaAttachmentType.AUDIO
+    val source = remember(attachments) { attachments.toList() }
+    val mounted = remember(component, source) { mutableStateOf(true) }
+    DisposableEffect(mounted) { onDispose { mounted.value = false } }
+    val read: () -> Unit = {
+        if (mounted.value) component.onAlternateTextRequest(source)
+    }
+    val readDescriptions = read.takeIf { model.resolveAlternateText(source, preferences.expandSpoilers) != null }
+    val inlineToggle = attachments.any { it.type != MediaAttachmentType.UNKNOWN && it.type != MediaAttachmentType.AUDIO }
     val canToggle = model.status.sensitive || preferences.expandMedia == "hide_all" || model.mediaHiddenOverride != null
-    if (canToggle && !inlineToggle) {
+    if (inlineToggle && hidden) {
+        MediaWarning(
+            sensitive = model.status.sensitive,
+            photoCount = attachments.count { it.type == MediaAttachmentType.IMAGE },
+            onShow = toggle,
+            onRead = readDescriptions,
+        )
+    } else if (canToggle && !inlineToggle) {
         TextButton(onClick = toggle) {
             Text(stringResource(if (hidden) Res.string.reading_show_media else Res.string.reading_hide_media))
         }
     }
-    if (attachments.isNotEmpty() && (inlineToggle || !hidden)) {
+    if (attachments.isNotEmpty() && !hidden) {
         StatusAttachment(
             attachments = attachments,
-            hasSensitiveContent = inlineToggle,
-            hideSensitiveContent = hidden,
-            onContentClick = component::onAttachmentClick,
-            onContentAltClick = component::onAlternateTextRequest,
+            hasSensitiveContent = inlineToggle && canToggle,
+            hideSensitiveContent = false,
+            onContentClick = { if (mounted.value) component.onAttachmentClick(it) },
+            onContentAltClick = { read() },
+            onGalleryAltClick = readDescriptions,
             onSensitiveClick = toggle,
         )
     }

@@ -1,5 +1,9 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.domain.model.AlternateText
+import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import com.sedsoftware.tackle.main.integration.StatusComponentDefault
 import com.sedsoftware.tackle.domain.model.AccountReport
 import com.sedsoftware.tackle.domain.model.Announcement
 import com.sedsoftware.tackle.domain.model.Instance
@@ -683,16 +687,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     @Test
     fun logoutClearsSessionAndIgnoresStaleOutputsAfterNewLogin() = runTest {
         everySuspend { oauth.revokeToken(any(), any(), any(), any()) } returns Unit
-        val oldMain = mainOutput
-        oldMain(ComponentOutput.ProfileTab.LogoutRequested)
-        component.assertSignedOut(settings)
-        settings.token = "second"
-        authOutput(ComponentOutput.Auth.AuthFlowCompleted)
-        oldMain(ComponentOutput.ProfileTab.LogoutRequested)
-        oldMain(unauthorized())
-        assertThat(settings.token).isEqualTo("second")
-        assertThat(sessions).isEqualTo(listOf("ready first", "ended first", "ready second"))
-        assertThat(component.childStack.active.instance).hasClass(RootComponent.Child.Main::class)
+        component.checkLogout(mainOutput, { authOutput(it) }, settings, sessions)
         verifySuspend(exactly(1)) { oauth.revokeToken("https://example.org", "id", "secret", "first") }
     }
 
@@ -704,6 +699,10 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         component.assertSignedOut(settings)
         assertThat(message.await()).isEqualTo(TackleException.TokenRevocationFailed)
     }
+
+    @Test
+    fun alternateTextSlotRetainsSparseNumbersAndSingleViewerInput() =
+        component.checkAlternateText(lifecycle, testDispatchers, mainOutput, settings.ownId)
 
     @Test
     fun unauthorizedFromEditorRemovesBackStackAndSheetWithoutRevocation() = runTest {
@@ -758,6 +757,85 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             )
         },
     )
+}
+
+private fun RootComponent.checkLogout(
+    oldMain: (ComponentOutput) -> Unit,
+    authOutput: (ComponentOutput) -> Unit,
+    settings: SessionSettings,
+    sessions: List<String>,
+) {
+    val request = ComponentOutput.SingleStatus.AlternateTextClicked("previous session")
+    oldMain(request)
+    val sheet = requireNotNull(alternateTextDialog.value.child).instance
+    oldMain(ComponentOutput.ProfileTab.LogoutRequested)
+    assertThat(sheet.model.value.alternateText.descriptions.isEmpty()).isEqualTo(true)
+    assertSignedOut(settings)
+    settings.token = "second"
+    authOutput(ComponentOutput.Auth.AuthFlowCompleted)
+    oldMain(ComponentOutput.ProfileTab.LogoutRequested)
+    oldMain(request)
+    assertThat(alternateTextDialog.value.child).isNull()
+    oldMain(unauthorized())
+    assertThat(settings.token).isEqualTo("second")
+    assertThat(sessions).isEqualTo(listOf("ready first", "ended first", "ready second"))
+    assertThat(childStack.active.instance).hasClass(RootComponent.Child.Main::class)
+}
+
+private fun RootComponent.checkAlternateText(
+    lifecycle: com.arkivanov.essenty.lifecycle.LifecycleRegistry,
+    testDispatchers: TackleDispatchers,
+    mainOutput: (ComponentOutput) -> Unit,
+    ownId: String,
+) {
+    val photos = (1..5).map { number ->
+        MediaAttachment("photo-$number", MediaAttachmentType.IMAGE, "", "", "", "description-$number", "", null)
+    }
+    for (slots in listOf(listOf(1, 3, 5), listOf(5), listOf(1))) {
+        val source = if (slots == listOf(1)) photos.take(1) else photos.mapIndexed { index, photo ->
+            if (index + 1 in slots) photo else photo.copy(description = "  ")
+        }
+        val row = StatusComponentDefault(
+            componentContext = DefaultComponentContext(lifecycle),
+            storeFactory = DefaultStoreFactory(),
+            api = mock(),
+            tools = mock<StatusComponentGateways.Tools> { every { getCurrentLocale() } returns AppLocale("English", "en") },
+            dispatchers = testDispatchers,
+            output = mainOutput,
+            status = ReplyFixtures.status.copy(mediaAttachments = source, sensitive = true, spoilerText = "Result"),
+            extendedInfo = false,
+            ownId = ownId,
+        )
+        row.onSpoilerExpandedChange(true)
+        row.onAlternateTextRequest(source)
+        val sheet = requireNotNull(alternateTextDialog.value.child).instance
+        val expected = if (source.size == 1) AlternateText("description-1") else AlternateText(
+            AlternateText.Source.MOSAIC, slots.map { AlternateText.Description(it, "description-$it") },
+        )
+        assertThat(sheet.model.value.alternateText).isEqualTo(expected)
+        row.onSpoilerExpandedChange(false)
+        assertThat(alternateTextDialog.value.child).isNull()
+        assertThat(sheet.model.value.alternateText.descriptions.isEmpty()).isEqualTo(true)
+        row.onReadingPreferencesChanged(UserPreferences(expandSpoilers = true))
+        row.onSpoilerExpandedChange(false)
+        row.onAlternateTextRequest(source)
+        assertThat(alternateTextDialog.value.child).isNull()
+    }
+    mainOutput(ComponentOutput.SingleStatus.AlternateTextClicked(text = "current video"))
+    val viewer = requireNotNull(alternateTextDialog.value.child).instance
+    assertThat(viewer.model.value.alternateText).isEqualTo(AlternateText("current video"))
+    onBack()
+    assertThat(alternateTextDialog.value.child).isNull()
+    mainOutput(ComponentOutput.SingleStatus.AlternateTextClicked("another"))
+    viewer.onDismiss()
+    assertThat(alternateTextDialog.value.child?.instance?.model?.value?.alternateText).isEqualTo(AlternateText("another"))
+    mainOutput(ComponentOutput.SingleStatus.Updated(ReplyFixtures.status))
+    assertThat(alternateTextDialog.value.child).isNull()
+    mainOutput(ComponentOutput.SingleStatus.AlternateTextClicked("current"))
+    mainOutput(ComponentOutput.SingleStatus.Deleted(ReplyFixtures.status.id))
+    assertThat(alternateTextDialog.value.child).isNull()
+    mainOutput(ComponentOutput.SingleStatus.AlternateTextClicked(" "))
+    assertThat(alternateTextDialog.value.child).isNull()
 }
 
 private fun unauthorized() = ComponentOutput.Common.ErrorCaught(
@@ -1147,7 +1225,11 @@ private fun testMain(
     dispatchers: TackleDispatchers,
     output: (ComponentOutput) -> Unit,
 ): RootComponent.Child.Main = RootComponent.Child.Main(
-    mock<MainComponent> { every { openPushNotifications() } returns Unit },
+    mock<MainComponent> {
+        every { openPushNotifications() } returns Unit
+        every { removeStatus(ReplyFixtures.status.id) } returns Unit
+        every { updateStatus(ReplyFixtures.status) } returns Unit
+    },
     PreferencesComponentDefault(
         context.childContext("preferences"), DefaultStoreFactory(), dispatchers,
         PreferencesAdapter(settings, authorized, tools),

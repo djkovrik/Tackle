@@ -27,12 +27,15 @@ import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.attachment_done
+import tackle.shared.compose.generated.resources.status_alt_photo
 
 @Composable
 internal fun StatusAttachmentImageGalleryItem(
     galleryItem: MediaAttachment,
+    number: Int,
     selected: Boolean,
     sensitive: Boolean,
     onSelect: () -> Unit,
@@ -64,7 +67,7 @@ internal fun StatusAttachmentImageGalleryItem(
                 TackleImage(
                     imageUrl = galleryItem.previewUrl.ifBlank { galleryItem.url },
                     imageParams = galleryItemParams,
-                    contentDescription = galleryItem.description,
+                    contentDescription = galleryItem.description.ifBlank { stringResource(Res.string.status_alt_photo, number) },
                     showProgress = true,
                     progressSize = 24.dp,
                     modifier = Modifier

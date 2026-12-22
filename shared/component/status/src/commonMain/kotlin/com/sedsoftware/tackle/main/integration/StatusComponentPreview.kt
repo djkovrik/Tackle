@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -62,6 +63,8 @@ class StatusComponentPreview(
     override fun onHashTagClick(hashTag: String) = Unit
     override fun onMentionClick(mention: String) = Unit
     override fun onAlternateTextRequest(text: String) = Unit
+    override fun onReadingPreferencesChanged(preferences: UserPreferences?) = Unit
+    override fun onAlternateTextRequest(source: List<MediaAttachment>) = Unit
     override fun onAttachmentClick(attachment: MediaAttachment) = Unit
     override fun onFilterToggle(action: FilterAction) = Unit
     override fun onMediaHiddenChange(hidden: Boolean) = Unit

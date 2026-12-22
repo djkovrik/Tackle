@@ -237,6 +237,14 @@
     <string name="status_sensitive_show">Show</string>
     <string name="status_sensitive_hide">Hide</string>
     <string name="status_image_alt">ALT</string>
+    <string name="status_alt_photo">Photo %1$d</string>
+    <string name="status_sensitive_photos">Sensitive photos · %1$d</string>
+    <string name="status_hidden_photos">Hidden photos · %1$d</string>
+    <string name="status_sensitive_media">Sensitive media</string>
+    <string name="status_hidden_media">Hidden media</string>
+    <string name="status_read_alt">ALT · Read descriptions</string>
+    <string name="status_show_text">Show text</string>
+    <string name="status_hide_text">Hide text</string>
     <string name="status_image_alt_header">Alternate text</string>
     <string name="status_image_gif">GIF</string>
     <string name="status_preview_card_author">Author</string>

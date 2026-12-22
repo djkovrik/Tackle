@@ -14,11 +14,12 @@ import com.sedsoftware.tackle.domain.model.MediaAttachment
 @Composable
 internal fun StatusAttachmentImageGallery(
     attachments: List<MediaAttachment>,
+    numbers: List<Int>,
     displayedAttachment: MediaAttachment,
     hasSensitiveContent: Boolean,
     hideSensitiveContent: Boolean,
     onImageClick: () -> Unit,
-    onImageAltClick: (String) -> Unit,
+    onImageAltClick: (() -> Unit)?,
     onSensitiveClick: () -> Unit,
     onGalleryItemSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -42,6 +43,7 @@ internal fun StatusAttachmentImageGallery(
 
                 StatusAttachmentImageGalleryItem(
                     galleryItem = item,
+                    number = numbers[index],
                     selected = index == attachments.indexOfFirst { it.id == displayedAttachment.id },
                     onSelect = { onGalleryItemSelect.invoke(index) },
                     sensitive = hideSensitiveContent,

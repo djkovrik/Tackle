@@ -160,7 +160,7 @@ fun RootContent(
             onDismissRequest = component::onDismiss,
             sheetState = bottomSheetState,
         ) {
-            AlternateTextContent(text = alternateTextModel.text)
+            AlternateTextContent(alternateText = alternateTextModel.alternateText)
         }
 
         LaunchedEffect(Unit) {

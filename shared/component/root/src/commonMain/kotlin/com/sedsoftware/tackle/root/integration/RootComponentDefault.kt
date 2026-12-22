@@ -56,8 +56,6 @@ import com.sedsoftware.tackle.editor.integration.EditComponentDefault
 import com.sedsoftware.tackle.root.gateway.EditComponentApi
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.integration.EditorComponentDefault
-import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
-import com.sedsoftware.tackle.main.alternatetext.integration.AlternateTextComponentDefault
 import com.sedsoftware.tackle.main.gateway.StatusComponentApi
 import com.sedsoftware.tackle.main.gateway.StatusComponentSettings
 import com.sedsoftware.tackle.main.gateway.StatusComponentTools
@@ -91,12 +89,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import com.sedsoftware.tackle.profile.safety.integration.FiltersComponentDefault
 import com.sedsoftware.tackle.profile.safety.integration.ModerationComponentDefault
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -311,20 +309,8 @@ class RootComponentDefault internal constructor(
 
     private val childNavigation: StackNavigation<Config> = StackNavigation()
 
-    private val alternateTextSlotNavigation: SlotNavigation<AlternateTextConfig> = SlotNavigation<AlternateTextConfig>()
-
-    override val alternateTextDialog: Value<ChildSlot<*, AlternateTextComponent>> =
-        childSlot(
-            source = alternateTextSlotNavigation,
-            serializer = AlternateTextConfig.serializer(),
-            handleBackButton = true,
-        ) { config, childComponentContext ->
-            AlternateTextComponentDefault(
-                componentContext = childComponentContext,
-                text = config.text,
-                onDismissed = alternateTextSlotNavigation::dismiss,
-            )
-        }
+    private val descriptions = AlternateTextSlot(componentContext, scope)
+    override val alternateTextDialog = descriptions.dialog
     private val exceptionHandler: TackleExceptionHandler =
         TackleExceptionHandler(
             logoutAction = { signOut(revoke = false) }
@@ -367,7 +353,10 @@ class RootComponentDefault internal constructor(
 
     init {
         // Keep a tap in memory while Auth verifies credentials or a form holds unsaved changes.
+        var previous = stack.active.instance
         val subscription = stack.subscribe { state ->
+            if (previous !== state.active.instance) descriptions.dismiss()
+            previous = state.active.instance
             val main = state.active.instance as? Child.Main
             if (main != null && pendingPush != null) {
                 val current = pendingPush
@@ -392,7 +381,7 @@ class RootComponentDefault internal constructor(
         } else if (isCurrent()) {
             pendingPush = null
             openingEditor?.cancel()
-            alternateTextSlotNavigation.dismiss()
+            descriptions.dismiss()
             historyNavigation.dismiss()
             childNavigation.replaceAll(Config.Main) {
                 val main = stack.active.instance as? Child.Main
@@ -402,6 +391,10 @@ class RootComponentDefault internal constructor(
     }
 
     override fun onBack() {
+        if (alternateTextDialog.value.child != null) {
+            descriptions.dismiss()
+            return
+        }
         when (val child = stack.active.instance) {
             is Child.Edit -> child.component.onBack()
             is Child.Lists -> child.component.onBack()
@@ -417,7 +410,9 @@ class RootComponentDefault internal constructor(
 
     private fun outputFor(config: Config, componentContext: ComponentContext): (ComponentOutput) -> Unit = {
         if (componentContext.lifecycle.state != Lifecycle.State.DESTROYED) {
-            if (it !is ComponentOutput.ProfileTab || stack.active.configuration == config) onChildOutput(it)
+            val foreground = it is ComponentOutput.ProfileTab || it is ComponentOutput.SingleStatus.AlternateTextClicked ||
+                it is ComponentOutput.SingleStatus.ViewImage || it is ComponentOutput.SingleStatus.ViewVideo
+            if (!foreground || stack.active.configuration == config) onChildOutput(it)
         }
     }
 
@@ -716,7 +711,7 @@ class RootComponentDefault internal constructor(
         pendingPush = null
         openingEditor?.cancel()
         val revokeToken = session.clear(revoke)
-        alternateTextSlotNavigation.dismiss()
+        descriptions.dismiss()
         historyNavigation.dismiss()
         childNavigation.replaceAll(Config.Auth)
         if (revokeToken != null) {
@@ -774,6 +769,7 @@ class RootComponentDefault internal constructor(
     }
 
     private fun updateRows(status: Status) {
+        descriptions.invalidate((status.reblog ?: status).id)
         stack.value.items.forEach { entry ->
             when (val child = entry.instance) {
                 is Child.Main -> child.component.updateStatus(status)
@@ -811,6 +807,7 @@ class RootComponentDefault internal constructor(
     }
 
     private fun onDeleted(id: String) {
+        descriptions.invalidate(id)
         stack.value.items.forEach {
             when (val child = it.instance) {
                 is Child.Main -> child.component.removeStatus(id)
@@ -937,9 +934,7 @@ class RootComponentDefault internal constructor(
                 openEditor(Config.Editor(output.target))
             }
 
-            is ComponentOutput.SingleStatus.AlternateTextClicked -> {
-                alternateTextSlotNavigation.activate(AlternateTextConfig(text = output.text))
-            }
+            is ComponentOutput.SingleStatus.AlternateTextClicked -> descriptions.show(output)
 
             is ComponentOutput.SingleStatus.ViewImage -> {
                 childNavigation.pushToFront(Config.ViewImage(output.attachments, output.selectedIndex))
@@ -1077,9 +1072,4 @@ class RootComponentDefault internal constructor(
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config
     }
-
-    @Serializable
-    private data class AlternateTextConfig(
-        val text: String,
-    )
 }

@@ -30,6 +30,8 @@ internal fun StatusAttachment(
     onContentAltClick: (String) -> Unit,
     onSensitiveClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onGalleryAltClick: (() -> Unit)? = null,
+    numbers: List<Int> = attachments.indices.map { it + 1 },
 ) {
     require(attachments.isNotEmpty()) { "Attachments list should not be empty" }
 
@@ -43,7 +45,11 @@ internal fun StatusAttachment(
             if (!hideSensitiveContent) {
                 val (files, media) = attachments.partition { it.type == MediaAttachmentType.UNKNOWN }
                 if (media.isNotEmpty()) {
-                    StatusAttachment(media, false, false, onContentClick, onContentAltClick, onSensitiveClick)
+                    StatusAttachment(
+                        media, false, false, onContentClick, onContentAltClick, onSensitiveClick,
+                        onGalleryAltClick = onGalleryAltClick,
+                        numbers = numbers.filterIndexed { index, _ -> attachments[index].type != MediaAttachmentType.UNKNOWN },
+                    )
                 }
                 StatusAttachmentUnknownFiles(files, onContentClick)
             }
@@ -55,6 +61,8 @@ internal fun StatusAttachment(
     var selectedIndex by remember(attachments) { mutableIntStateOf(0) }
     val displayedAttachment = attachments[selectedIndex]
 
+    val imageAlt = displayedAttachment.description.takeIf { it.isNotBlank() }?.let { text -> { onContentAltClick(text) } }
+
     when {
         attachmentsType == MediaAttachmentType.AUDIO ->
             StatusAttachmentAudio(
@@ -65,11 +73,12 @@ internal fun StatusAttachment(
         attachmentsType == MediaAttachmentType.IMAGE && attachments.size != 1 ->
             StatusAttachmentImageGallery(
                 attachments = attachments,
+                numbers = numbers,
                 displayedAttachment = displayedAttachment,
                 hasSensitiveContent = hasSensitiveContent,
                 hideSensitiveContent = hideSensitiveContent,
                 onImageClick = { onContentClick.invoke(displayedAttachment) },
-                onImageAltClick = onContentAltClick,
+                onImageAltClick = onGalleryAltClick ?: imageAlt,
                 onSensitiveClick = onSensitiveClick,
                 onGalleryItemSelect = { selectedIndex = it },
                 modifier = modifier,
@@ -81,7 +90,7 @@ internal fun StatusAttachment(
                 hasSensitiveContent = hasSensitiveContent,
                 hideSensitiveContent = hideSensitiveContent,
                 onImageClick = { onContentClick.invoke(displayedAttachment) },
-                onImageAltClick = onContentAltClick,
+                onImageAltClick = imageAlt,
                 onSensitiveClick = onSensitiveClick,
                 modifier = modifier,
             )

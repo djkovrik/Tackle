@@ -105,7 +105,7 @@ internal fun StatusAttachmentVideo(
                 }
             }
 
-            if (displayedAttachment.description.isNotEmpty()) {
+            if (displayedAttachment.description.isNotBlank()) {
                 StatusContentLabel(
                     text = stringResource(resource = Res.string.status_image_alt),
                     modifier = Modifier

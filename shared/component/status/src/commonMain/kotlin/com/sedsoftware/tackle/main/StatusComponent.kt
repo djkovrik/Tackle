@@ -1,12 +1,14 @@
 package com.sedsoftware.tackle.main
 
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.model.AlternateText
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.model.StatusAction
 import com.sedsoftware.tackle.main.model.StatusContextAction
 
@@ -17,7 +19,17 @@ interface StatusLinks {
     fun onMentionClick(mention: String)
 }
 
-interface StatusComponent : StatusLinks {
+interface StatusMediaActions {
+    fun onReadingPreferencesChanged(preferences: UserPreferences?)
+    fun onAlternateTextRequest(text: String)
+    fun onAlternateTextRequest(source: List<MediaAttachment>)
+    fun onAttachmentClick(attachment: MediaAttachment)
+    fun onMediaHiddenChange(hidden: Boolean)
+    fun onSpoilerExpandedChange(expanded: Boolean)
+    fun onFilterToggle(action: FilterAction)
+}
+
+interface StatusComponent : StatusLinks, StatusMediaActions {
 
     val model: Value<Model>
 
@@ -29,12 +41,6 @@ interface StatusComponent : StatusLinks {
     fun onPollSelect(index: Int, multiselect: Boolean)
     fun onVoteClick()
     fun onRefreshPollClick()
-    fun onAlternateTextRequest(text: String)
-    fun onAttachmentClick(attachment: MediaAttachment)
-    fun onMediaHiddenChange(hidden: Boolean)
-    fun onSpoilerExpandedChange(expanded: Boolean)
-    fun onFilterToggle(action: FilterAction)
-
     data class Model(
         val status: Status,
         val rebloggedBy: String,
@@ -60,8 +66,25 @@ interface StatusComponent : StatusLinks {
             else -> status.sensitive
         }
 
-        fun expandPost(preferences: UserPreferences): Boolean =
-            status.spoilerText.isEmpty() || (spoilerExpandedOverride ?: preferences.expandSpoilers)
+        fun expandPost(preferences: UserPreferences): Boolean = expandPost(preferences.expandSpoilers)
+
+        private fun expandPost(expandSpoilers: Boolean): Boolean =
+            status.spoilerText.isEmpty() || (spoilerExpandedOverride ?: expandSpoilers)
+
+        // Recheck both gates on invocation. The captured list identifies the source only.
+        fun resolveAlternateText(source: List<MediaAttachment>, expandSpoilers: Boolean): AlternateText? {
+            val attachments = status.mediaAttachments
+            if (!mediaVisible || !expandPost(expandSpoilers) || source != attachments) return null
+            if (attachments.count { it.type == MediaAttachmentType.IMAGE } > 1) {
+                val descriptions = attachments.mapIndexedNotNull { index, item ->
+                    if (item.type != MediaAttachmentType.IMAGE || item.description.isBlank()) null
+                    else AlternateText.Description(index + 1, item.description)
+                }
+                return descriptions.takeIf { it.isNotEmpty() }?.let { AlternateText(AlternateText.Source.MOSAIC, it) }
+            }
+            return attachments.firstOrNull { it.type != MediaAttachmentType.UNKNOWN }
+                ?.description?.takeIf { it.isNotBlank() }?.let { AlternateText(it) }
+        }
 
         val hidden = filters.any { it.filter.filterAction == FilterAction.HIDE }
         val postWarnings = filters.map { it.filter }
