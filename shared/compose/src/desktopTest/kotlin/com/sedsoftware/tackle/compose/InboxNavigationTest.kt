@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -98,9 +99,10 @@ class InboxNavigationTest : NavigationTestSession() {
 
     @Test
     fun readAndRemoveUseConversationIdButThreadUsesLastStatusId() = withSession {
-        onNodeWithContentDescription("Inbox").performClick()
+        openHomeSection("Inbox")
         onNodeWithText("Unread").assertIsDisplayed()
         onNodeWithText("Mark as read").performClick()
+        waitUntil { onAllNodesWithText("Unread").fetchSemanticsNodes().isEmpty() }
         onNodeWithText("Unread").assertDoesNotExist()
         assertEquals(listOf("17"), reads)
         onNodeWithText("@alex@remote.example").performClick()
@@ -121,11 +123,12 @@ class InboxNavigationTest : NavigationTestSession() {
     fun retryRestoresConversationWithoutOfferingAMissingThread() = withSession {
         failNextLoad = true
         conversation = conversation.copy(lastStatus = null)
-        onNodeWithContentDescription("Inbox").performClick()
+        openHomeSection("Inbox")
         onNodeWithText("Retry").performClick()
         onNodeWithText("Last post unavailable").assertIsDisplayed()
         onNodeWithText("@alex@remote.example").assertHasNoClickAction()
         onNodeWithText("Mark as read").performClick()
+        waitUntil { onAllNodesWithText("Unread").fetchSemanticsNodes().isEmpty() }
         onNodeWithText("Unread").assertDoesNotExist()
         assertEquals(listOf("17"), reads)
         assertTrue(opened.isEmpty())
@@ -134,7 +137,7 @@ class InboxNavigationTest : NavigationTestSession() {
     @Test
     fun newMessageKeepsTheDraftAndRetriesTheSameDirectSubmission() = withSession {
         failFirstSend = true
-        onNodeWithContentDescription("Inbox").performClick()
+        openHomeSection("Inbox")
         onNodeWithText("New message").performClick()
         onNodeWithText("Direct").assertIsDisplayed()
         onNode(hasSetTextAction()).performTextInput("Meet at noon")
@@ -159,7 +162,7 @@ class InboxNavigationTest : NavigationTestSession() {
 
     @Test
     fun threadReplyAddressesTheSenderAndStaysDirect() = withSession {
-        onNodeWithContentDescription("Inbox").performClick()
+        openHomeSection("Inbox")
         onNodeWithText("@alex@remote.example").performClick()
         // The reply button shows the selected post's reply count.
         onNodeWithText(post.repliesCount.toString()).performScrollTo().performClick()

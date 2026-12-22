@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -154,6 +156,8 @@ internal fun MenuTrigger(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
+    toolbar: Boolean = false,
+    badge: @Composable BoxScope.() -> Unit = {},
 ) {
     val state = stringResource(if (expanded) Res.string.menu_expanded else Res.string.menu_collapsed)
     Box(
@@ -163,13 +167,14 @@ internal fun MenuTrigger(
         }.clickable(role = Role.Button, onClick = onClick).tackleActionSize(),
         contentAlignment = Alignment.Center,
     ) {
-        val icon = Modifier.size(20.dp)
+        val icon = Modifier.size(if (toolbar) 24.dp else 20.dp)
         if (presentation == MenuPresentation.Dropdown) {
-            AtlasGlyph(AtlasIcon.STATUS_MORE, icon)
+            AtlasGlyph(AtlasIcon.STATUS_MORE, if (toolbar) icon.rotate(degrees = 90f) else icon)
         } else {
             val tint = MaterialTheme.colorScheme.onSurface
             Canvas(icon) { drawSheetIcon(tint) }
         }
+        badge()
     }
 }
 
@@ -182,7 +187,10 @@ internal fun MenuRows(
     choose: (MenuCommand) -> Unit,
     modifier: Modifier = Modifier,
     focusFirst: Boolean = true,
+    toolbar: Boolean = false,
+    trailing: @Composable (MenuCommand) -> Unit = {},
 ) {
+    val inset = if (toolbar) TackleSpacing.quoteInset else TackleSpacing.screenEdge
     val count = groups.sumOf { it.size }
     val focus = remember(count) { List(count) { FocusRequester() } }
     if (focusFirst) LaunchedEffect(count) { focus.firstOrNull()?.requestFocus() }
@@ -192,8 +200,9 @@ internal fun MenuRows(
     }) {
         var start = 0
         groups.filter { it.isNotEmpty() }.forEach { group ->
-            if (start > 0 && (presentation == MenuPresentation.Sheet || group.size == 1)) {
-                HorizontalDivider(Modifier.padding(horizontal = TackleSpacing.screenEdge, vertical = TackleSpacing.step))
+            val divider = toolbar || presentation == MenuPresentation.Sheet || group.size == 1
+            if (start > 0 && divider) {
+                HorizontalDivider(Modifier.padding(horizontal = inset, vertical = if (toolbar) 6.dp else TackleSpacing.step))
             }
             group.forEachIndexed { offset, command ->
                 val index = start + offset
@@ -202,12 +211,18 @@ internal fun MenuRows(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus[index])
                         .onPreviewKeyEvent { event -> handleMenuKey(event, focus, index, dismiss) }
                         .clickable(role = Role.Button) { choose(command) }.tackleActionSize()
-                        .padding(horizontal = TackleSpacing.screenEdge, vertical = 8.dp),
+                        .padding(horizontal = inset, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (presentation == MenuPresentation.Sheet) AtlasGlyph(command.icon, Modifier.size(20.dp), color)
-                    Text(command.label, color = color, style = MaterialTheme.typography.bodyLarge)
+                    if (toolbar || presentation == MenuPresentation.Sheet) {
+                        AtlasGlyph(command.icon, Modifier.size(if (toolbar) 24.dp else 20.dp), color)
+                    }
+                    Text(
+                        command.label, color = color, style = MaterialTheme.typography.bodyLarge,
+                        modifier = if (toolbar) Modifier.weight(1f) else Modifier,
+                    )
+                    trailing(command)
                 }
             }
             start += group.size

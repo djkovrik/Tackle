@@ -21,6 +21,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performScrollToIndex
@@ -60,6 +62,7 @@ import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.root.integration.RootComponentDefault
 import java.lang.reflect.Proxy
@@ -127,7 +130,7 @@ class SafetyNavigationTest : NavigationTestSession() {
     @Test
     fun removingAFavouriteUpdatesTheHomeCard() = withSession(library = true) {
         onNodeWithContentDescription("Remove from favourites").assertIsDisplayed()
-        onNodeWithContentDescription("Favourites").performClick()
+        openHomeSection("Favourites")
         onNodeWithText("Favourites").assertIsDisplayed()
         onNodeWithContentDescription("Remove from favourites").performClick()
         onNodeWithText("No favourites yet.", substring = true).assertIsDisplayed()
@@ -137,7 +140,7 @@ class SafetyNavigationTest : NavigationTestSession() {
 
     @Test
     fun unbookmarkViaSavedPostMenuUpdatesTheHomeMenu() = withSession(library = true) {
-        onNodeWithContentDescription("Bookmarks").performClick()
+        openHomeSection("Bookmarks")
         onNodeWithText("Bookmarks").assertIsDisplayed()
         onNodeWithContentDescription("Post actions").performClick()
         onNodeWithText("Unbookmark").performClick()
@@ -149,7 +152,7 @@ class SafetyNavigationTest : NavigationTestSession() {
 
     @Test
     fun listsOpenMembersAndAnEmptyTimelineFromHome() = withSession {
-        onNodeWithContentDescription("Lists").performClick()
+        openHomeSection("Lists")
         onNodeWithText("Members").performClick()
         onNodeWithContentDescription("Remove @alex@example.org").performClick()
         onNodeWithText("No members yet").assertIsDisplayed()
@@ -161,7 +164,7 @@ class SafetyNavigationTest : NavigationTestSession() {
 
     @Test
     fun listEditorCreatesRenamesAndConfirmsDeletion() = withSession {
-        onNodeWithContentDescription("Lists").performClick()
+        openHomeSection("Lists")
         onNodeWithText("New list").performClick()
         onNodeWithText("List name").performTextInput("Nature")
         onNodeWithText("No replies").performScrollTo().performClick()
@@ -194,6 +197,26 @@ class SafetyNavigationTest : NavigationTestSession() {
         for (tab in listOf("All", "Local", "Remote")) {
             onNodeWithText(tab).performClick().assertIsSelected()
             onNodeWithText("No public posts here yet.").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun scheduledPostsReturnToTheSelectedRowAndMenuTrigger() {
+        val writes = mutableListOf<String>()
+        withSession(writes = writes, ids = 52 downTo 32) {
+            onNodeWithText("Author 42").assertIsDisplayed()
+            val authorIndex = (52 downTo 32).indexOf(47)
+            onNode(hasScrollToIndexAction()).performScrollToIndex(authorIndex)
+            val author = onNodeWithText("Author 47")
+            val before = author.assertIsDisplayed().getUnclippedBoundsInRoot().top
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            openHomeSection("Scheduled")
+            onNodeWithText("No scheduled posts").assertIsDisplayed()
+            onNodeWithContentDescription("Close screen").performClick()
+            onNodeWithContentDescription("Home menu").assertIsFocused()
+            kotlin.test.assertEquals(before, author.assertIsDisplayed().getUnclippedBoundsInRoot().top)
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            kotlin.test.assertEquals(listOf("47"), writes)
         }
     }
 
@@ -519,6 +542,7 @@ abstract class NavigationTestSession {
             "bookmarks" to StatusPage(listOf(post), null),
             "unfavouriteStatus" to post.copy(favourited = false),
             "unbookmarkStatus" to post.copy(bookmarked = false),
+            "getScheduledStatuses" to ScheduledStatusPage(emptyList(), null),
             "getHomeTimeline" to StatusPage(rows, null),
             "getProfileLocked" to false,
             "getFilters" to emptyList<Any>(),

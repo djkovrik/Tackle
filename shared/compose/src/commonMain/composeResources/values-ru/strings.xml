@@ -83,6 +83,10 @@
 
     <!-- Main component -->
     <string name="main_tab_home">Главная</string>
+    <string name="home_sections">Меню главной ленты</string>
+    <string name="home_menu_inbox">Входящие</string>
+    <string name="home_menu_scheduled">Запланированные</string>
+    <string name="home_compose">Написать пост</string>
     <string name="main_tab_explore">Обзор</string>
     <string name="main_tab_publications">Публикации</string>
     <string name="main_tab_notifications">Уведомления</string>

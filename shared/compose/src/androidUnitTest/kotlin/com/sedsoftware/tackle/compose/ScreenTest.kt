@@ -72,6 +72,7 @@ class ScreenTest(
             val candidates = migrated + setOf(
                 "WindowCloseProfile", "WindowCloseSaving",
                 "HomeIconRail", "HomeLabelledRail", "HomeRailLargeText",
+                "HomeOverflowZero", "HomeOverflow99", "HomeOverflow100",
                 "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
                 "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",
                 "CatalogMulberryDropdown", "CatalogMulberrySheet160", "CatalogMulberryMessages",

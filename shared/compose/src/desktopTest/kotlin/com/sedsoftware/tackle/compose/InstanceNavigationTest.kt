@@ -4,6 +4,7 @@ package com.sedsoftware.tackle.compose
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -78,7 +79,7 @@ class InstanceNavigationTest : NavigationTestSession() {
             overview("Be kind")
             overview("Cycling community")
             onNodeWithContentDescription("Close screen").performClick()
-            onNodeWithContentDescription("About this server").assertIsDisplayed()
+            onNodeWithContentDescription("Home menu").assertIsDisplayed().assertIsFocused()
         }
     }
 
@@ -177,7 +178,7 @@ class InstanceNavigationTest : NavigationTestSession() {
     private fun enter(account: String, block: ComposeUiTest.() -> Unit) {
         credentials = Credentials(id = account, token = "session-$account", username = account)
         withSession(version = 10) {
-            onNodeWithContentDescription("About this server").performClick()
+            openHomeSection("About this server")
             awaitLoaded()
             block()
         }

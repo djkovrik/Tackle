@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -78,10 +79,12 @@ private const val POSITION_SETTLE_MS = 500L
 internal fun StatusListContent(
     component: StatusListComponent,
     modifier: Modifier = Modifier,
+    listModifier: Modifier = Modifier,
+    lazyListState: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues(),
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
-    val lazyListState: LazyListState = rememberLazyListState()
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
     val showRetry = model.failed && !model.positionFailed
 
@@ -158,7 +161,8 @@ internal fun StatusListContent(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = listModifier.fillMaxSize(),
+            contentPadding = contentPadding,
             state = lazyListState,
         ) {
             itemsIndexed(items = childItems.items, key = { _, status: Status -> status.id }) { index: Int, status: Status ->
