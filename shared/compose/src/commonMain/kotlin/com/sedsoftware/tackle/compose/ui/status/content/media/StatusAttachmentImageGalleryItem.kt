@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.status.content.media
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
@@ -10,6 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,7 +48,7 @@ internal fun StatusAttachmentImageGalleryItem(
     Box(
         modifier = modifier
             .mediaTransition(photo.id)
-            .then(Modifier.clickableOnce(onClick))
+            .viewerOrigin(photo.id, onClick)
             .semantics {
                 role = Role.Button
                 contentDescription = name
@@ -70,6 +77,40 @@ internal fun StatusAttachmentImageGalleryItem(
             }
         }
     }
+}
+
+internal class ViewerFocus {
+    var row: String? = null
+    var photoId: String? = null
+}
+
+@Suppress("CompositionLocalAllowlist")
+internal val LocalViewerFocus = staticCompositionLocalOf<ViewerFocus?> { null }
+@Suppress("CompositionLocalAllowlist")
+internal val LocalViewerRow = staticCompositionLocalOf<String?> { null }
+
+@Composable
+internal fun Modifier.viewerOrigin(id: String, onClick: () -> Unit): Modifier {
+    val origin = remember { FocusRequester() }
+    val target = LocalViewerFocus.current
+    val row = LocalViewerRow.current
+    val transition = LocalNavAnimatedVisibilityScope.current?.transition
+    // A lazy row can leave composition while the viewer owns the screen.
+    LaunchedEffect(transition?.targetState, row, id) {
+        if (transition?.targetState == EnterExitState.Visible && target != null && row != null) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (target.row == row && target.photoId == id) {
+                target.row = null
+                target.photoId = null
+                origin.requestFocus()
+            }
+        }
+    }
+    return focusRequester(origin).focusProperties { canFocus = true }.then(Modifier.clickableOnce {
+        target?.row = row
+        target?.photoId = id
+        onClick()
+    })
 }
 
 @Composable

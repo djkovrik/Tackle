@@ -41,6 +41,7 @@ import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
+import com.sedsoftware.tackle.compose.ui.status.content.media.LocalViewerRow
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.StatusAction
@@ -251,7 +252,7 @@ private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model
         mounted.value && component.model.value.status.mediaAttachments == source &&
             !component.model.value.hideMedia(currentPreferences.value) && component.canAccessAttachment(item)
     }
-    CompositionLocalProvider(LocalAudioPermission provides allowed) {
+    CompositionLocalProvider(LocalAudioPermission provides allowed, LocalViewerRow provides component.sourceRowId) {
         StatusAttachment(
             attachments = attachments,
             hasSensitiveContent = inlineToggle && canToggle,

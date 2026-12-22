@@ -249,6 +249,15 @@
     <string name="status_poll_button">Vote</string>
     <string name="status_sensitive_show">Show</string>
     <string name="status_sensitive_hide">Hide</string>
+    <string name="photo_name">Photo</string>
+    <string name="photo_number">%1$d of %2$d</string>
+    <string name="photo_close">Close viewer</string>
+    <string name="photo_download">Download photo</string>
+    <string name="photo_downloading">Download in progress</string>
+    <string name="photo_saved">Photo downloaded</string>
+    <string name="photo_hide">Hide controls</string>
+    <string name="photo_show">Show controls</string>
+    <string name="photo_alt">ALT · Open photo description</string>
     <string name="status_image_alt">ALT</string>
     <string name="status_alt_photo">Photo %1$d</string>
     <string name="status_photo_position">Photo %1$d of %2$d.</string>

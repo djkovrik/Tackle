@@ -65,7 +65,10 @@ internal fun StatusAttachmentVideo(
         Box(
             Modifier.fillMaxWidth().heightIn(min = TackleSpacing.minimumTarget * 2)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .then(Modifier.clickableOnce(onVideoClick))
+                .then(
+                    if (item.type == MediaAttachmentType.GIF) Modifier.viewerOrigin(item.id, onVideoClick)
+                    else Modifier.clickableOnce(onVideoClick)
+                )
                 .semantics {
                     role = Role.Button
                     contentDescription = play

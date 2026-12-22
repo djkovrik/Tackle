@@ -56,6 +56,11 @@ import com.sedsoftware.tackle.compose.ui.safety.FiltersContent
 import com.sedsoftware.tackle.compose.ui.safety.ModerationContent
 import com.sedsoftware.tackle.compose.ui.editor.EditorContent
 import com.sedsoftware.tackle.compose.ui.main.MainContent
+import com.sedsoftware.tackle.compose.designsystem.theme.LocalMulberryScheme
+import com.sedsoftware.tackle.compose.designsystem.theme.mulberryColorScheme
+import com.sedsoftware.tackle.compose.theme.SystemAppearance
+import com.sedsoftware.tackle.compose.ui.status.content.media.ViewerFocus
+import com.sedsoftware.tackle.compose.ui.status.content.media.LocalViewerFocus
 import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
 import com.sedsoftware.tackle.compose.ui.media.VideoViewerContent
 import com.sedsoftware.tackle.compose.ui.scheduled.ScheduledContent
@@ -90,6 +95,7 @@ fun RootContent(
     modifier: Modifier = Modifier,
 ) {
     val stack by component.childStack.subscribeAsState()
+    SystemAppearance(darkIcons = stack.active.instance !is Child.ViewImage && LocalMulberryScheme.current == mulberryColorScheme(false))
     val preferences = stack.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences }
     val defaults = preferences?.model?.subscribeAsState()?.value
     val reading = defaults?.takeIf { it.useServerPreferences }?.preferences ?: UserPreferences()
@@ -97,6 +103,8 @@ fun RootContent(
     val alternateTextDialog: ChildSlot<*, AlternateTextComponent> by component.alternateTextDialog.subscribeAsState()
     val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val source = stack.items.lastOrNull { it.instance !is Child.ViewImage }?.instance
+    val viewerFocus = remember(component, source) { ViewerFocus() }
     val historyFocus = remember(component) { HistoryFocus() }
 
     Scaffold(modifier = modifier) { paddingValues: PaddingValues ->
@@ -116,6 +124,7 @@ fun RootContent(
                     LocalSharedTransitionScope provides this,
                     LocalReadingPreferences provides reading,
                     LocalHistoryFocus provides historyFocus,
+                    LocalViewerFocus provides viewerFocus,
                 ) {
                     ChildStack(
                         stack = component.childStack,
@@ -132,7 +141,7 @@ fun RootContent(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-                            RootChild(it.instance, preferences, component::onBack)
+                            RootChild(it.instance, preferences, component::onBack, alternateTextDialog.child != null)
                         }
                     }
                 }
@@ -172,7 +181,7 @@ fun RootContent(
 
 
 @Composable
-private fun RootChild(child: Child, preferences: PreferencesComponent?, onBack: () -> Unit) {
+private fun RootChild(child: Child, preferences: PreferencesComponent?, onBack: () -> Unit, descriptionOpen: Boolean) {
     when (child) {
         is Child.Auth -> AuthContent(child.component)
         is Child.Main -> MainContent(child.component)
@@ -186,7 +195,7 @@ private fun RootChild(child: Child, preferences: PreferencesComponent?, onBack: 
         is Child.AccountProfile -> AccountProfileContent(child.component)
         is Child.Editor -> EditorContent(child.component)
         is Child.Scheduled -> ScheduledContent(child.component)
-        is Child.ViewImage -> ImageViewerContent(child.component)
+        is Child.ViewImage -> ImageViewerContent(child.component, descriptionOpen = descriptionOpen)
         is Child.ViewVideo -> VideoViewerContent(child.component)
         is Child.Inbox -> InboxContent(child.component)
         is Child.Instance -> InstanceContent(child.component)

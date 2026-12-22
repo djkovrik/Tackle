@@ -9,6 +9,11 @@ interface ViewMediaComponent {
 
     fun onBack()
     fun onDownload(destination: PlatformFile)
+    fun onPickerFailure(error: Exception)
+
+    /** A one-shot result handler bound to the photo that opened the file picker. */
+    fun beginPhotoSave(id: String): ((PlatformFile?) -> Unit)?
+    fun onPhotoDescription(id: String)
     fun onSelectNewItem(index: Int)
 
     data class Model(

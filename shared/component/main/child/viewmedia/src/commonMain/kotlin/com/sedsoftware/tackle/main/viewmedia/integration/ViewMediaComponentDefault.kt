@@ -9,7 +9,9 @@ import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labels
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
+import com.sedsoftware.tackle.domain.model.AlternateText
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent.Model
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponentGateways
@@ -21,6 +23,7 @@ import com.sedsoftware.tackle.utils.extension.asValue
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class ViewMediaComponentDefault(
@@ -44,18 +47,23 @@ class ViewMediaComponentDefault(
             ).create(attachments = attachments, selectedIndex = selectedIndex)
         }
 
+    private var closed = false
+    private var picker: Any? = null
+    private var descriptionActive: MutableStateFlow<Boolean>? = null
+
     init {
         val scope = CoroutineScope(dispatchers.main)
 
         scope.launch {
             store.labels.collect { label ->
                 when (label) {
-                    is Label.ErrorCaught -> viewMediaOutput(ComponentOutput.Common.ErrorCaught(label.exception))
+                    is Label.ErrorCaught -> if (!closed) viewMediaOutput(ComponentOutput.Common.ErrorCaught(label.exception))
                 }
             }
         }
 
         lifecycle.doOnDestroy {
+            closeViewer()
             scope.cancel()
         }
     }
@@ -63,14 +71,56 @@ class ViewMediaComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onBack() {
+        if (closed) return
+        closeViewer()
         onBackClicked()
     }
 
+    private fun closeViewer() {
+        closed = true
+        picker = null
+        descriptionActive?.value = false
+    }
+
+    private fun currentPhoto(id: String): MediaAttachment? =
+        if (closed) null else attachments.getOrNull(store.state.selectedIndex)?.takeIf {
+            it.id == id && (it.type == MediaAttachmentType.IMAGE || it.type == MediaAttachmentType.GIF)
+        }
+
+    override fun onPhotoDescription(id: String) {
+        val text = currentPhoto(id)?.description?.takeIf { it.isNotBlank() } ?: return
+        descriptionActive?.value = false
+        val active = MutableStateFlow(true)
+        descriptionActive = active
+        viewMediaOutput(ComponentOutput.SingleStatus.AlternateTextClicked(AlternateText(text), active = active))
+    }
+
+    override fun onPickerFailure(error: Exception) {
+        if (!closed) viewMediaOutput(ComponentOutput.Common.ErrorCaught(error))
+    }
+
+    override fun beginPhotoSave(id: String): ((PlatformFile?) -> Unit)? {
+        if (picker != null || currentPhoto(id)?.url.isNullOrBlank()) return null
+        // The store owns an immutable gallery. Capture its slot before the picker suspends.
+        val index = store.state.selectedIndex
+        if (store.state.downloadInProgress[index] || store.state.downloadCompleted[index]) return null
+        val operation = Any()
+        picker = operation
+        return { file ->
+            if (picker === operation) {
+                picker = null
+                if (file != null) store.accept(ViewMediaStore.Intent.OnDownloadClicked(file, index))
+            }
+        }
+    }
+
     override fun onDownload(destination: PlatformFile) {
-        store.accept(ViewMediaStore.Intent.OnDownloadClicked(destination))
+        if (!closed) store.accept(ViewMediaStore.Intent.OnDownloadClicked(destination))
     }
 
     override fun onSelectNewItem(index: Int) {
+        if (closed || index !in attachments.indices || index == store.state.selectedIndex) return
+        descriptionActive?.value = false
         store.accept(ViewMediaStore.Intent.OnSelectionChanged(index))
     }
 }

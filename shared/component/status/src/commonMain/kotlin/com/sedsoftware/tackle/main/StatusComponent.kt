@@ -32,6 +32,8 @@ interface StatusMediaActions {
 }
 
 interface StatusComponent : StatusLinks, StatusMediaActions {
+    /** Identity of the list entry, including the wrapper when this post is a boost. */
+    val sourceRowId: String get() = model.value.status.id
 
     val model: Value<Model>
 

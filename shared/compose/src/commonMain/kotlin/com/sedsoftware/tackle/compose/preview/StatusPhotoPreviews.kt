@@ -81,7 +81,7 @@ private fun PhotoPost(count: Int, focus: Float? = null) = ScreenPreview {
     }
 }
 
-private class Seascape(width: Int, private val number: Int) : Painter() {
+internal class Seascape(width: Int, private val number: Int) : Painter() {
     override val intrinsicSize = Size(width.toFloat(), 1000f)
 
     override fun DrawScope.onDraw() {

@@ -79,7 +79,7 @@ class MediaDownloadSessionTest : ComponentTest<RootComponent>() {
             mainOutput(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0))
             val viewer = component.childStack.active.instance as RootComponent.Child.ViewImage
             val message = async(start = CoroutineStart.UNDISPATCHED) { component.errorMessages.first() }
-            viewer.component.onDownload(PlatformFile(destination.absolutePath))
+            requireNotNull(viewer.component.beginPhotoSave(image.id))(PlatformFile(destination.absolutePath))
 
             assertThat(withTimeout(MESSAGE_TIMEOUT_MS) { message.await() }).isEqualTo(TackleException.FileNotAvailable)
             assertThat(authorization.get()).isNull()
@@ -94,6 +94,33 @@ class MediaDownloadSessionTest : ComponentTest<RootComponent>() {
             server.stop(0)
             destination.delete()
         }
+    }
+
+    @Test
+    fun photoSheetBackAndLogoutInvalidateOldViewer() {
+        val images = listOf("1", "2", "3").map {
+            MediaAttachment(it, MediaAttachmentType.IMAGE, "file-$it", "", "", "description-$it", "", null)
+        }
+        mainOutput(ComponentOutput.SingleStatus.ViewImage(images, 0))
+        val viewer = (component.childStack.active.instance as RootComponent.Child.ViewImage).component
+        viewer.onPhotoDescription("1")
+        val sheet = requireNotNull(component.alternateTextDialog.value.child).instance
+        assertThat(sheet.model.value.alternateText.descriptions.single().text).isEqualTo("description-1")
+        component.onBack()
+        assertThat(component.alternateTextDialog.value.child == null).isEqualTo(true)
+        assertThat((component.childStack.active.instance as RootComponent.Child.ViewImage).component).isEqualTo(viewer)
+        viewer.onSelectNewItem(2)
+        val pending = requireNotNull(viewer.beginPhotoSave("3"))
+        viewer.onPhotoDescription("3")
+        mainOutput(ComponentOutput.Common.ErrorCaught(TackleException.RemoteServerException(null, HTTP_UNAUTHORIZED, null)))
+        assertThat(component.childStack.active.instance is RootComponent.Child.Auth).isEqualTo(true)
+        settings.token = "second"
+        authOutput(ComponentOutput.Auth.AuthFlowCompleted)
+        pending(PlatformFile("expired"))
+        viewer.onPhotoDescription("3")
+        assertThat(component.alternateTextDialog.value.child == null).isEqualTo(true)
+        assertThat(settings.token).isEqualTo("second")
+        assertThat(component.childStack.active.instance is RootComponent.Child.Main).isEqualTo(true)
     }
 
     override fun createComponent(): RootComponent = RootComponentDefault(

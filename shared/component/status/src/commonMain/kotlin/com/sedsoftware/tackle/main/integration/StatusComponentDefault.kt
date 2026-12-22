@@ -94,6 +94,8 @@ class StatusComponentDefault(
         }
     }
 
+    override val sourceRowId: String get() = status.id
+
     override val model: Value<Model> = store.asValue().map { state ->
         val row = stateToModel(state)
         val quote = row.status.quote

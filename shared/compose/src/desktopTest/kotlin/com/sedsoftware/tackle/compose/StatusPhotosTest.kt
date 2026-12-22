@@ -303,6 +303,10 @@ class StatusPhotosTest {
             canvas.color = java.awt.Color(it * 25, 0, 200)
             canvas.fillRect(0, it * 100, sourceWidth, 100)
         }
+        canvas.color = java.awt.Color.GREEN
+        canvas.fillRect(0, 0, sourceWidth / 12, 1000)
+        canvas.color = java.awt.Color.YELLOW
+        canvas.fillRect(sourceWidth - sourceWidth / 12, 0, sourceWidth / 12, 1000)
         canvas.dispose()
         javax.imageio.ImageIO.write(bitmap, "png", path)
         return path
@@ -311,14 +315,14 @@ class StatusPhotosTest {
     @Test
     @OptIn(ExperimentalSharedTransitionApi::class)
     fun viewerFitsBothEdgesAfterResize() = runSkikoComposeUiTest(size = Size(640f, 640f), density = Density(1f)) {
-        val path = bandsFile(400)
+        val paths = listOf(400, 2000).associateWith(::bandsFile)
+        val settings = FileKitDialogSettings.createDefault()
+        val portrait = mutableStateOf(true)
+        val dark = mutableStateOf(false)
+        val width = mutableIntStateOf(400)
         try {
-            val item = single(400, 1f).copy(url = path.toPath().toUri().toString())
-            val viewer = ViewMediaComponentPreview(item, 0f)
-            val settings = FileKitDialogSettings.createDefault()
-            val portrait = mutableStateOf(true)
             setContent {
-                TackleTheme {
+                TackleTheme(systemIsDark = dark.value) {
                     SharedTransitionLayout {
                         val shared = this
                         AnimatedVisibility(true) {
@@ -329,25 +333,45 @@ class StatusPhotosTest {
                                 LocalFileKitDialogSettings provides settings,
                             ) {
                                 val size = if (portrait.value) Modifier.size(320.dp, 640.dp) else Modifier.size(640.dp, 320.dp)
+                                val viewer = androidx.compose.runtime.remember(width.intValue) {
+                                    val url = paths.getValue(width.intValue).toPath().toUri().toString()
+                                    val item = single(width.intValue, 1f).copy(url = url, previewUrl = "", description = "")
+                                    ViewMediaComponentPreview(item, 0f)
+                                }
                                 ImageViewerContent(viewer, size.testTag("viewer"))
                             }
                         }
                     }
                 }
             }
-            for (vertical in listOf(true, false, true)) {
-                runOnIdle { portrait.value = vertical }
-                waitUntil(timeoutMillis = 5000) {
-                    val pixels = onNodeWithTag("viewer").captureToImage().toPixelMap()
-                    val bands = (0 until pixels.height).mapNotNull { y ->
-                        val color = pixels[pixels.width / 2, y]
-                        if (color.green < .05f && color.blue > .7f) (color.red * 255 / 25).roundToInt() else null
+            for (source in paths.keys) {
+                for (vertical in listOf(true, false, true)) {
+                    runOnIdle {
+                        width.intValue = source
+                        portrait.value = vertical
+                        dark.value = !dark.value
                     }
-                    pixels.width == (if (vertical) 320 else 640) && bands.distinct() == (0..9).toList()
+                    checkOriginal(vertical)
+                    onNodeWithText("ALT").assertDoesNotExist()
+                    onNodeWithText("1 of 1").assertDoesNotExist()
                 }
             }
         } finally {
-            path.delete()
+            paths.values.forEach { it.delete() }
+        }
+    }
+
+    private fun ComposeUiTest.checkOriginal(vertical: Boolean) {
+        waitUntil(timeoutMillis = 5000) {
+            val pixels = onNodeWithTag("viewer").captureToImage().toPixelMap()
+            val bands = (0 until pixels.height).mapNotNull { y ->
+                val color = pixels[pixels.width / 2, y]
+                if (color.green < .05f && color.blue > .7f) (color.red * 255 / 25).roundToInt() else null
+            }
+            val middle = (0 until pixels.width).map { pixels[it, pixels.height / 2] }
+            middle.contains(Color.Green) && middle.contains(Color.Yellow) &&
+                pixels.width == (if (vertical) 320 else 640) && bands.distinct() == (0..9).toList() &&
+                pixels[0, 0] == Color(0xFF0C0B0E)
         }
     }
 

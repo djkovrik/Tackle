@@ -3,9 +3,15 @@ package com.sedsoftware.tackle.compose.preview
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePainter
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
@@ -60,6 +66,56 @@ private fun PreviewImageViewer() = MediaPreview {
 private fun PreviewImageViewerWithoutCaption() = MediaPreview {
     val image = attachment(MediaAttachmentType.IMAGE, "landscape.webp").copy(description = "")
     ImageViewerContent(ViewMediaComponentPreview(image, progress = 0f))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateImageGallery() = GalleryPreview(2, true)
+
+@Preview
+@Composable
+private fun PreviewCandidateImageGalleryMissingAlt() = GalleryPreview(1, true)
+
+@Preview
+@Composable
+private fun PreviewCandidateImageGalleryHidden() = GalleryPreview(4, false)
+
+@Preview
+@Composable
+private fun PreviewCandidateImageGalleryRu160() = NarrowGallery()
+
+@Preview
+@Composable
+private fun PreviewCandidateImageGalleryEn160() = NarrowGallery()
+
+@Suppress("MagicNumber")
+@Composable
+private fun NarrowGallery() = MediaPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
+        CompositionLocalProvider(LocalDensity provides density) { GalleryFrames(4, true, downloading = true) }
+    }
+}
+
+@Composable
+private fun GalleryPreview(index: Int, visible: Boolean) = MediaPreview { GalleryFrames(index, visible) }
+
+@Suppress("MagicNumber")
+@Composable
+private fun GalleryFrames(index: Int, visible: Boolean, downloading: Boolean = false) {
+    val images = List(5) {
+        attachment(MediaAttachmentType.IMAGE, "frame-$it.webp").copy(
+            id = "frame-$it",
+            description = if (it == 1) "" else DESCRIPTION,
+        )
+    }
+    val sample = remember(index) { Seascape(if (index == 2) 400 else 1800, index + 1) }
+    CompositionLocalProvider(LocalImagePainter provides { sample }) {
+        ImageViewerContent(
+            ViewMediaComponentPreview(images[index], progress = 0f, downloading = downloading, gallery = images, index = index),
+            initiallyVisible = visible,
+        )
+    }
 }
 
 @Preview

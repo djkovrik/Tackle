@@ -429,7 +429,7 @@ class StatusAlternateTextTest : StatusMediaScenario() {
                 }
                 runOnIdle { assertEquals(index, viewer.model.value.selectedIndex) }
             }
-            onNodeWithContentDescription("Close screen").performClick()
+            onNodeWithContentDescription("Close viewer").performClick()
             fourth.assertIsDisplayed()
         }
     }
