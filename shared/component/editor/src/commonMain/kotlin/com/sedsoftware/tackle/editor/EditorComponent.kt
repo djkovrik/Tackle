@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.editor
 
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.LocalDateTime
 import kotlinx.coroutines.flow.StateFlow
 import com.arkivanov.essenty.backhandler.BackHandlerOwner
 import com.arkivanov.decompose.router.slot.ChildSlot
@@ -15,6 +18,11 @@ import com.sedsoftware.tackle.editor.header.EditorHeaderComponent
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent
 import com.sedsoftware.tackle.editor.warning.EditorWarningComponent
+
+// Identity scopes callbacks to a single opening, including two openings in the same minute.
+class ScheduleRequest(val openedAt: Instant, val zone: TimeZone)
+
+class PostSchedule(val instant: Instant, val zone: TimeZone)
 
 interface EditorCloseState {
     // Register observations only while a desktop close decision is pending.
@@ -51,13 +59,12 @@ interface EditorComponent : BackHandlerOwner, EditorInputActions, EditorCloseSta
     fun onPollButtonClick()
     fun onEmojisButtonClick()
     fun onWarningButtonClick()
-    fun onScheduleDatePickerRequest(show: Boolean)
-    fun onScheduleDateSelect(millis: Long)
-    fun onScheduleTimePickerRequest(show: Boolean)
-    fun onScheduleTimeSelect(hour: Int, minute: Int, formatIn24hr: Boolean)
-    fun resetScheduledDateTime()
+    fun openSchedule()
+    fun dismissSchedule(request: ScheduleRequest)
+    fun applySchedule(request: ScheduleRequest, local: LocalDateTime)
+    fun resetSchedule(schedule: PostSchedule)
     fun onQuoteApprovalPolicySelect(policy: String?)
-    fun onSendButtonClick()
+    fun onSendButtonClick(renderedSchedule: PostSchedule?)
     fun onBackButtonClick()
 
     data class Model(
@@ -65,13 +72,8 @@ interface EditorComponent : BackHandlerOwner, EditorInputActions, EditorCloseSta
         val statusTextSelection: Pair<Int, Int>,
         val statusCharactersLeft: Int,
         val suggestions: List<EditorInputHintItem>,
-        val datePickerVisible: Boolean,
-        val scheduledDate: Long,
-        val timePickerVisible: Boolean,
-        val scheduledHour: Int,
-        val scheduledMinute: Int,
-        val scheduledIn24hrFormat: Boolean,
-        val scheduledDateLabel: String,
+        val scheduleRequest: ScheduleRequest?,
+        val schedule: PostSchedule?,
         val sending: Boolean,
         val replyAuthor: String? = null,
         val replyVisibility: StatusVisibility? = null,

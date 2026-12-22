@@ -36,7 +36,7 @@ internal fun buildToolbarState(
     ),
     EditorToolbarItem(
         type = EditorToolbarItem.Type.SCHEDULE,
-        active = editor.datePickerVisible || editor.timePickerVisible || editor.scheduledDateLabel.isNotEmpty(),
+        active = editor.scheduleRequest != null || editor.schedule != null,
         enabled = !editor.sending,
     ),
 )

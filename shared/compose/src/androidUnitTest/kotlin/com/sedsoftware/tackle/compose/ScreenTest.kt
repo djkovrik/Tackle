@@ -24,6 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateEditorScheduleRu160", "CandidateEditorScheduleAppliedRu160",
                 "CandidateEditorLanguageRecentRu160", "CandidateEditorLanguageSearchRu160",
                 "CandidateEditorHintsRu160",
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
@@ -125,6 +126,8 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateEditorScheduleRu160", "CandidateEditorScheduleErrorEn160",
+            "CandidateEditorScheduleCalendarEn160", "CandidateEditorScheduleAppliedRu160",
             "CandidateEditorLanguageRecentRu160", "CandidateEditorLanguageListEn160",
             "CandidateEditorLanguageSearchRu160", "CandidateEditorLanguageEmptyEn160",
             "CandidateEditorHintsRu160", "CandidateEditorHintsEn160", "CandidateEditorHintsDesktop", "CandidateEditorEmojiLimit",

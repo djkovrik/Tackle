@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.editor.domain
 
+import kotlinx.datetime.LocalDateTime
+import com.sedsoftware.tackle.editor.ScheduleRequest
+import com.sedsoftware.tackle.editor.PostSchedule
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +14,6 @@ import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.editor.EditorComponentGateways
-import com.sedsoftware.tackle.editor.extension.hasScheduledDate
 import com.sedsoftware.tackle.editor.extension.hintRange
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.model.EditorInputHintRequest
@@ -77,19 +79,15 @@ internal class EditorManager(
         return@runCatching response
     }
 
-    suspend fun sendScheduledStatus(bundle: NewStatusBundle): Result<ScheduledStatus> = runCatching {
-        if (bundle.hasScheduledDate) {
-            ScheduledTime.resolve(
-                dateMillis = bundle.scheduledAtDate,
-                hour = bundle.scheduledAtHour,
-                minute = bundle.scheduledAtMinute,
-                now = nowInstantProvider(),
-                timeZone = timeZoneProvider(),
-            ) ?: throw TackleException.ScheduleDateTooShort
-        }
+    fun openSchedule(): ScheduleRequest = ScheduleRequest(nowInstantProvider(), timeZoneProvider())
 
-        val response = api.sendStatusScheduled(bundle)
-        return@runCatching response
+    fun applySchedule(request: ScheduleRequest, local: LocalDateTime): PostSchedule? =
+        ScheduledTime.resolve(local, nowInstantProvider(), request.zone)?.let { PostSchedule(it, request.zone) }
+
+    suspend fun sendScheduledStatus(bundle: NewStatusBundle): Result<ScheduledStatus> = runCatching {
+        val instant = requireNotNull(bundle.scheduledAt)
+        if (instant < ScheduledTime.earliest(nowInstantProvider())) throw TackleException.ScheduleDateTooShort
+        api.sendStatusScheduled(bundle)
     }
 
     fun checkForInputHint(inputText: String, inputPosition: Pair<Int, Int>): EditorInputHintRequest {

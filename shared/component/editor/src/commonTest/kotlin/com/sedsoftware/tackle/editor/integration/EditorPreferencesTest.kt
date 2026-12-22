@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.editor.integration
 
+import kotlinx.datetime.LocalDateTime
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.coroutines.CoroutineContext
@@ -75,10 +76,26 @@ class EditorPreferencesTest : ComponentTest<EditorComponent>() {
     }
 
     @Test
+    fun staleSessionCannotApplyOrSend() = runTest {
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo)
+        setUp()
+        component.onTextInput("Draft", 2 to 4)
+        component.openSchedule()
+        val request = checkNotNull(component.model.value.scheduleRequest)
+        editorSettings.currentSession = false
+        component.applySchedule(request, LocalDateTime.parse("2100-01-01T12:15"))
+        component.dismissSchedule(request)
+        component.onSendButtonClick()
+        assertThat(component.model.value.schedule).isEqualTo(null)
+        assertThat(component.model.value.statusText).isEqualTo("Draft")
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
     fun scheduledSendBeforeCatalogUsesDeviceLanguage() = runTest {
         startBeforeCatalog(UserPreferences(), "en")
-        component.onScheduleDateSelect(4_102_444_800_000L)
-        component.onScheduleTimeSelect(12, 15, true)
+        component.scheduleTestPost()
         component.onSendButtonClick()
         while (pending.isNotEmpty()) pending.removeLast().run()
         verifySuspend(exactly(1)) { api.sendStatusScheduled(matching { it.language == "en" }) }

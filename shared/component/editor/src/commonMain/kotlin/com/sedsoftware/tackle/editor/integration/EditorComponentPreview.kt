@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.editor.integration
 
+import kotlinx.datetime.LocalDateTime
+import com.sedsoftware.tackle.editor.ScheduleRequest
+import com.sedsoftware.tackle.editor.PostSchedule
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.value.MutableValue
@@ -58,7 +61,7 @@ class EditorComponentPreview(
     statusText: String = "",
     statusCharactersLeft: Int = -1,
     suggestions: List<EditorInputHintItem> = emptyList(),
-    scheduledDateLabel: String = "",
+    schedule: PostSchedule? = null,
     replyAuthor: String? = null,
     sendingActive: Boolean = false,
     quoteTarget: QuoteTarget? = null,
@@ -135,13 +138,8 @@ class EditorComponentPreview(
                 statusCharactersLeft = statusCharactersLeft,
                 statusCharactersLimit = statusCharactersLimit,
                 suggestions = suggestions,
-                datePickerVisible = false,
-                scheduledDate = 0L,
-                timePickerVisible = false,
-                scheduledHour = 0,
-                scheduledMinute = 0,
-                scheduledIn24hrFormat = false,
-                scheduledDateLabel = scheduledDateLabel,
+                scheduleRequest = null,
+                schedule = schedule,
                 sending = sendingActive,
                 replyAuthor = replyAuthor,
                 replyVisibility = if (direct) StatusVisibility.DIRECT else statusVisibility.takeIf { replyAuthor != null },
@@ -159,7 +157,7 @@ class EditorComponentPreview(
         return when {
             model.value.sending -> Draft.Sending
             attachments.model.value.attachments.isNotEmpty() -> Draft.WithAttachments
-            model.value.statusText.isNotEmpty() -> Draft.Changed
+            model.value.statusText.isNotEmpty() || model.value.schedule != null -> Draft.Changed
             else -> Draft.Clean
         }
     }
@@ -173,13 +171,12 @@ class EditorComponentPreview(
     override fun onPollButtonClick() = Unit
     override fun onEmojisButtonClick() = Unit
     override fun onWarningButtonClick() = Unit
-    override fun onScheduleDatePickerRequest(show: Boolean) = Unit
-    override fun onScheduleDateSelect(millis: Long) = Unit
-    override fun onScheduleTimePickerRequest(show: Boolean) = Unit
-    override fun onScheduleTimeSelect(hour: Int, minute: Int, formatIn24hr: Boolean) = Unit
-    override fun resetScheduledDateTime() = Unit
+    override fun openSchedule() = Unit
+    override fun dismissSchedule(request: ScheduleRequest) = Unit
+    override fun applySchedule(request: ScheduleRequest, local: LocalDateTime) = Unit
+    override fun resetSchedule(schedule: PostSchedule) = Unit
     override fun onQuoteApprovalPolicySelect(policy: String?) = Unit
-    override fun onSendButtonClick() = Unit
+    override fun onSendButtonClick(renderedSchedule: PostSchedule?) = Unit
     override fun onBackButtonClick() = Unit
 }
 

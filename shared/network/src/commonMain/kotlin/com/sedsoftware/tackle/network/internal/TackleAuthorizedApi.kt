@@ -42,7 +42,6 @@ import com.sedsoftware.tackle.network.response.StatusEditResponse
 import com.sedsoftware.tackle.network.response.StatusResponse
 import com.sedsoftware.tackle.network.response.StatusSourceResponse
 import com.sedsoftware.tackle.network.response.TranslationResponse
-import com.sedsoftware.tackle.utils.DateTimeUtils
 import io.ktor.client.call.body
 import io.ktor.client.plugins.onUpload
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -57,8 +56,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import kotlinx.coroutines.delay
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 import kotlinx.serialization.SerializationException
 
 internal class TackleAuthorizedApi(
@@ -248,16 +245,13 @@ internal class TackleAuthorizedApi(
             authenticated = true,
             responseMapper = ScheduledStatusMapper::map,
         ) {
-            val scheduledAt = DateTimeUtils.getDateTimeFromPickers(bundle.scheduledAtDate, bundle.scheduledAtHour, bundle.scheduledAtMinute)
-            val convertedDate = scheduledAt.toInstant(TimeZone.currentSystemDefault()).toString()
-
             headers {
                 append("Idempotency-Key", bundle.idempotencyKey)
             }
 
             contentType(ContentType.Application.Json)
 
-            setBody(bundle.toRequest(scheduledAt = convertedDate))
+            setBody(bundle.toRequest(scheduledAt = requireNotNull(bundle.scheduledAt).toString()))
         }
 
     override suspend fun getScheduledStatuses(maxId: String?): ScheduledStatusPage =

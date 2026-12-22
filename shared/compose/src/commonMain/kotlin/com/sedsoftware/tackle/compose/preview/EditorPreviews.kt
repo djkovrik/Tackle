@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.compose.preview
 
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import com.sedsoftware.tackle.editor.PostSchedule
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -156,7 +159,7 @@ private fun PreviewPostEditorScheduled() = ScreenPreview {
             emojisButtonAvailable = true,
             statusText = "Morning walk #nat",
             statusCharactersLeft = 483,
-            scheduledDateLabel = "30.08.2030 12:34",
+            schedule = PostSchedule(Instant.parse("2030-08-30T09:34:00Z"), TimeZone.of("UTC+03:00")),
             suggestions = listOf(EditorInputHintItem.HashTag("nature"), EditorInputHintItem.HashTag("naturephotography")),
         )
     )

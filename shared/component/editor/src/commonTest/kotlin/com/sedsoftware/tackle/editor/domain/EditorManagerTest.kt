@@ -220,12 +220,9 @@ class EditorManagerTest {
         val timeZone: TimeZone = TimeZone.UTC
         val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:00")
         val scheduled: LocalDateTime = LocalDateTime.parse("2024-08-12T12:39:00")
-        val scheduledMillis: Long = scheduled.toInstant(timeZone).toEpochMilliseconds()
         val bundle = NewStatusBundle.Builder()
             .status("Status text")
-            .scheduledAtDate(scheduledMillis)
-            .scheduledAtHour(scheduled.hour)
-            .scheduledAtMinute(scheduled.minute)
+            .scheduledAt(scheduled.toInstant(timeZone))
             .build()
         // when
         nowProviderStub = now.toInstant(timeZone)
@@ -241,12 +238,9 @@ class EditorManagerTest {
         val timeZone: TimeZone = TimeZone.UTC
         val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:00")
         val scheduled: LocalDateTime = LocalDateTime.parse("2024-08-12T12:38:00")
-        val scheduledMillis: Long = scheduled.toInstant(timeZone).toEpochMilliseconds()
         val bundle = NewStatusBundle.Builder()
             .status("Status text")
-            .scheduledAtDate(scheduledMillis)
-            .scheduledAtHour(scheduled.hour)
-            .scheduledAtMinute(scheduled.minute)
+            .scheduledAt(scheduled.toInstant(timeZone))
             .build()
         // when
         nowProviderStub = now.toInstant(timeZone)

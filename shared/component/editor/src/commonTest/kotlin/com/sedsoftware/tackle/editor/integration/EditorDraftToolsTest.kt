@@ -118,8 +118,7 @@ class EditorDraftToolsTest : EditorTestSession() {
         assertFalse(current.insertionAvailable)
         assertFalse(editor.header.model.value.sendButtonAvailable)
         editor.onSendButtonClick()
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         editor.onSendButtonClick()
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }

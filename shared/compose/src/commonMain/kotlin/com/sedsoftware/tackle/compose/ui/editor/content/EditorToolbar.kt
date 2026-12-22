@@ -26,6 +26,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun EditorToolbar(
     items: List<EditorToolbarItem>,
     modifier: Modifier = Modifier,
+    scheduleButton: FocusRequester? = null,
     warningButton: FocusRequester? = null,
     onClick: (EditorToolbarItem.Type) -> Unit = {},
 ) {
@@ -35,9 +36,12 @@ internal fun EditorToolbar(
             val glyph = item.type.getIcon()
             val active = remember(item) { mutableStateOf(true) }
             DisposableEffect(item) { onDispose { active.value = false } }
-            val focus = if (item.type == EditorToolbarItem.Type.WARNING && warningButton != null) {
-                Modifier.focusRequester(warningButton)
-            } else Modifier
+            val requester = when (item.type) {
+                EditorToolbarItem.Type.WARNING -> warningButton
+                EditorToolbarItem.Type.SCHEDULE -> scheduleButton
+                else -> null
+            }
+            val focus = requester?.let { Modifier.focusRequester(it) } ?: Modifier
             val invokeTool: () -> Boolean = {
                 val accepted = active.value && item.enabled
                 if (accepted) onClick(item.type)

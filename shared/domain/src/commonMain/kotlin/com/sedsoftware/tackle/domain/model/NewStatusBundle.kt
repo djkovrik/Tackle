@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.domain.model
 
+import kotlinx.datetime.Instant
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -16,9 +17,7 @@ data class NewStatusBundle(
     val inReplyToId: String,
     val sensitive: Boolean,
     val spoilerText: String,
-    val scheduledAtDate: Long,
-    val scheduledAtHour: Int,
-    val scheduledAtMinute: Int,
+    val scheduledAt: Instant? = null,
     val quotedStatusId: String? = null,
     val quoteApprovalPolicy: String? = null,
 ) {
@@ -39,9 +38,7 @@ data class NewStatusBundle(
         private var inReplyToId: String = "",
         private var sensitive: Boolean = false,
         private var spoilerText: String = "",
-        private var scheduledAtDate: Long = -1L,
-        private var scheduledAtHour: Int = -1,
-        private var scheduledAtMinute: Int = -1,
+        private var scheduledAt: Instant? = null,
         private var quotedStatusId: String? = null,
         private var quoteApprovalPolicy: String? = null,
     ) {
@@ -59,9 +56,7 @@ data class NewStatusBundle(
         fun quoteApprovalPolicy(quoteApprovalPolicy: String?) = apply { this.quoteApprovalPolicy = quoteApprovalPolicy }
         fun sensitive(sensitive: Boolean) = apply { this.sensitive = sensitive }
         fun spoilerText(spoilerText: String) = apply { this.spoilerText = spoilerText }
-        fun scheduledAtDate(scheduledAtDate: Long) = apply { this.scheduledAtDate = scheduledAtDate }
-        fun scheduledAtHour(scheduledAtHour: Int) = apply { this.scheduledAtHour = scheduledAtHour }
-        fun scheduledAtMinute(scheduledAtMinute: Int) = apply { this.scheduledAtMinute = scheduledAtMinute }
+        fun scheduledAt(instant: Instant?) = apply { scheduledAt = instant }
 
         fun build(): NewStatusBundle = NewStatusBundle(
             status = status,
@@ -77,9 +72,7 @@ data class NewStatusBundle(
             quoteApprovalPolicy = quoteApprovalPolicy,
             sensitive = sensitive,
             spoilerText = spoilerText,
-            scheduledAtDate = scheduledAtDate,
-            scheduledAtHour = scheduledAtHour,
-            scheduledAtMinute = scheduledAtMinute,
+            scheduledAt = scheduledAt,
         )
     }
 }

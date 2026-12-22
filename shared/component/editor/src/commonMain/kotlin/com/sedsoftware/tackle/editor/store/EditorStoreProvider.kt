@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.editor.store
 
+import com.sedsoftware.tackle.editor.ScheduleRequest
+import com.sedsoftware.tackle.editor.PostSchedule
 import com.sedsoftware.tackle.editor.extension.hasRecipient
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.QuoteTarget
@@ -8,7 +10,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
-import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.model.CustomEmoji
@@ -36,13 +37,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Clock.System
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 import kotlin.coroutines.CoroutineContext
-import kotlin.time.Duration.Companion.minutes
 
 internal class EditorStoreProvider(
     private val storeFactory: StoreFactory,
@@ -53,15 +48,10 @@ internal class EditorStoreProvider(
     private val target: QuoteTarget? = null,
     private val preferences: UserPreferences = UserPreferences(),
     private val currentSession: () -> Boolean = { true },
-    private val today: () -> LocalDateTime = { System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault()) },
 ) {
-    private val todayDateTime: LocalDateTime by lazy {
-        today.invoke()
-    }
-
     @StoreCreate
     fun create(autoInit: Boolean = true): EditorStore =
-        object : EditorStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
+        object : EditorStore, Store<Intent, State, Label> by storeFactory.create<Intent, Nothing, Msg, State, Label>(
             name = "EditorStore",
             initialState = State(
                 statusText = initialText,
@@ -70,18 +60,9 @@ internal class EditorStoreProvider(
                 statusTextSelection = initialText.length to initialText.length,
             ),
             autoInit = autoInit,
-            bootstrapper = coroutineBootstrapper(mainContext) {
-                dispatch(Action.InitCurrentTime)
-            },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 var observation: Job? = null
                 var suggestionJob: Job? = null
-
-                onAction<Action.InitCurrentTime> {
-                    val timeZone = TimeZone.currentSystemDefault()
-                    val target = todayDateTime.toInstant(timeZone).plus(SCHEDULED_POST_GAP.minutes).toLocalDateTime(timeZone)
-                    dispatch(Msg.CurrentTimeLoaded(target.hour, target.minute))
-                }
 
                 onIntent<Intent.FetchCachedInstanceInfo> {
                     observation?.cancel()
@@ -142,15 +123,22 @@ internal class EditorStoreProvider(
                     }
                 }
 
-                onIntent<Intent.OnDatePickerRequested> { dispatch(Msg.DateDialogVisibilityChanged(it.show)) }
-
-                onIntent<Intent.OnDateScheduled> { dispatch(Msg.ScheduleDateSelected(it.millis)) }
-
-                onIntent<Intent.OnTimePickerRequested> { dispatch(Msg.TimeDialogVisibilityChanged(it.show)) }
-
-                onIntent<Intent.OnTimeScheduled> { dispatch(Msg.ScheduleTimeSelected(it.hour, it.minute, it.formatIn24hr)) }
-
-                onIntent<Intent.OnScheduledDateTimeReset> { dispatch(Msg.ScheduledDateTimeReset) }
+                onIntent<Intent.OpenSchedule> {
+                    if (state().editable() && state().scheduleRequest == null) dispatch(Msg.ScheduleOpened(manager.openSchedule()))
+                }
+                onIntent<Intent.DismissSchedule> {
+                    if (state().scheduleRequest === it.request) dispatch(Msg.ScheduleClosed(state().schedule))
+                }
+                onIntent<Intent.ApplySchedule> {
+                    if (state().editable() && state().scheduleRequest === it.request) {
+                        manager.applySchedule(it.request, it.local)?.let { schedule -> dispatch(Msg.ScheduleClosed(schedule)) }
+                    }
+                }
+                onIntent<Intent.ResetSchedule> {
+                    if (state().editable() && state().scheduleRequest == null && state().schedule === it.schedule) {
+                        dispatch(Msg.ScheduleClosed(null))
+                    }
+                }
 
                 onIntent<Intent.QuoteUnavailable> { dispatch(Msg.QuoteUnavailable) }
 
@@ -163,15 +151,20 @@ internal class EditorStoreProvider(
 
                 onIntent<Intent.SendStatus> {
                     val draft = state()
-                    if (draft.sendingActive || !draft.withinLimit) return@onIntent
-                    if (!draft.allowsSubmission(it.bundle)) return@onIntent
+                    if (!draft.editable() || draft.scheduleRequest != null || !draft.withinLimit) return@onIntent
+                    if (!draft.allowsSubmission(it.bundle) || it.bundle.scheduledAt != draft.schedule?.instant) return@onIntent
                     if (draft.remaining(it.bundle.status, it.bundle.spoilerText) < 0) return@onIntent
                     val submission = state().pendingSubmission?.takeIf { previous -> previous == it.bundle } ?: it.bundle
                     dispatch(Msg.TryToSendStatus(submission))
                     launch {
                         if (submission.hasScheduledDate) {
                             unwrap(
-                                result = withContext(ioContext) { manager.sendScheduledStatus(submission) },
+                                result = withContext(ioContext) {
+                                    if (!currentSession()) return@withContext Result.failure<ScheduledStatus>(
+                                        IllegalStateException("Session changed")
+                                    )
+                                    manager.sendScheduledStatus(submission)
+                                },
                                 onSuccess = { status: ScheduledStatus ->
                                     dispatch(Msg.StatusSent)
                                     publish(Label.ScheduledStatusSent(status))
@@ -207,12 +200,6 @@ internal class EditorStoreProvider(
 
                     is Msg.WarningChanged -> copy(spoilerText = msg.text).recount()
 
-                    is Msg.CurrentTimeLoaded -> copy(
-                        scheduledHour = msg.hour,
-                        scheduledMinute = msg.minute,
-                        scheduledIn24hFormat = true,
-                    )
-
                     is Msg.TextInput -> copy(
                         statusText = msg.text,
                         statusTextSelection = msg.selection,
@@ -242,33 +229,8 @@ internal class EditorStoreProvider(
                         }
                     }
 
-                    is Msg.DateDialogVisibilityChanged -> copy(
-                        datePickerVisible = msg.visible,
-                    )
-
-                    is Msg.ScheduleDateSelected -> copy(
-                        pendingDate = msg.millis,
-                    )
-
-                    is Msg.TimeDialogVisibilityChanged -> copy(
-                        timePickerVisible = msg.visible,
-                        pendingDate = pendingDate.takeIf { msg.visible },
-                    )
-
-                    is Msg.ScheduleTimeSelected -> copy(
-                        scheduledDate = pendingDate ?: scheduledDate,
-                        pendingDate = null,
-                        scheduledHour = msg.hour,
-                        scheduledMinute = msg.minute,
-                        scheduledIn24hFormat = msg.formatIn24hr,
-                    )
-
-                    is Msg.ScheduledDateTimeReset -> copy(
-                        scheduledDate = -1L,
-                        pendingDate = null,
-                        scheduledHour = -1,
-                        scheduledMinute = -1,
-                    )
+                    is Msg.ScheduleOpened -> copy(scheduleRequest = msg.request)
+                    is Msg.ScheduleClosed -> copy(scheduleRequest = null, schedule = msg.schedule)
 
                     Msg.QuoteUnavailable -> copy(sourceUnavailable = true)
                     is Msg.QuotePolicySelected -> copy(quoteApprovalPolicy = msg.policy, policySelected = msg.policy != null)
@@ -289,13 +251,7 @@ internal class EditorStoreProvider(
                         statusCharactersLeft = statusCharactersLimit,
                         suggestions = emptyList(),
                         currentSuggestionRequest = EditorInputHintRequest.None,
-                        datePickerVisible = false,
-                        scheduledDate = -1L,
-                        pendingDate = null,
-                        timePickerVisible = false,
-                        scheduledHour = -1,
-                        scheduledMinute = -1,
-                        scheduledIn24hFormat = true,
+                        schedule = null,
                     )
 
                     is Msg.StatusSendFailed -> copy(
@@ -305,30 +261,24 @@ internal class EditorStoreProvider(
             }
         ) {}
 
-    private sealed interface Action {
-        data object InitCurrentTime : Action
-    }
-
     private sealed interface Msg {
         data class CachedInstanceLoaded(val instance: Instance) : Msg
-        data class CurrentTimeLoaded(val hour: Int, val minute: Int) : Msg
         data class WarningChanged(val text: String) : Msg
         data class TextInput(val text: String, val selection: Pair<Int, Int>, val request: EditorInputHintRequest) : Msg
         data class EmojiSelected(val emoji: CustomEmoji) : Msg
         data object DismissHints : Msg
         data class SuggestionsLoaded(val suggestions: List<EditorInputHintItem>) : Msg
         data class InputHintSelected(val hint: EditorInputHintItem) : Msg
-        data class DateDialogVisibilityChanged(val visible: Boolean) : Msg
-        data class ScheduleDateSelected(val millis: Long) : Msg
-        data class TimeDialogVisibilityChanged(val visible: Boolean) : Msg
-        data class ScheduleTimeSelected(val hour: Int, val minute: Int, val formatIn24hr: Boolean) : Msg
-        data object ScheduledDateTimeReset : Msg
+        data class ScheduleOpened(val request: ScheduleRequest) : Msg
+        data class ScheduleClosed(val schedule: PostSchedule?) : Msg
         data object QuoteUnavailable : Msg
         data class QuotePolicySelected(val policy: String?) : Msg
         data class TryToSendStatus(val submission: NewStatusBundle) : Msg
         data object StatusSent : Msg
         data object StatusSendFailed : Msg
     }
+
+    private fun State.editable() = currentSession() && !sendingActive
 
     private fun State.allowsSubmission(bundle: NewStatusBundle): Boolean {
         val validAudience = when (bundle.visibility) {
@@ -367,7 +317,6 @@ internal class EditorStoreProvider(
     private fun State.recount(): State = copy(statusCharactersLeft = remaining(), insertionOverflow = 0)
 
     private companion object {
-        const val SCHEDULED_POST_GAP = 15
         val quotePolicies = setOf(null, "public", "followers", "nobody")
     }
 }

@@ -1,5 +1,10 @@
 package com.sedsoftware.tackle.compose.ui.editor
 
+import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleFields
+import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleSelector
+import tackle.shared.compose.generated.resources.schedule_apply
+import com.sedsoftware.tackle.editor.PostSchedule
+import kotlinx.datetime.Instant
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.DisposableEffect
@@ -44,17 +49,11 @@ import androidx.compose.ui.focus.FocusRequester
 import com.sedsoftware.tackle.compose.ui.editor.child.poll.PollSettingsDialog
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DatePickerState
-import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePickerState
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,8 +90,6 @@ import com.sedsoftware.tackle.compose.ui.editor.child.header.content.VisibilityS
 import com.sedsoftware.tackle.compose.ui.editor.child.poll.EditorPollContent
 import com.sedsoftware.tackle.compose.ui.editor.child.warning.EditorWarningContent
 import com.sedsoftware.tackle.compose.ui.editor.content.EditorToolbar
-import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleDatePickerDialog
-import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleTimePickerDialog
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduledPostDate
 import com.sedsoftware.tackle.compose.ui.editor.content.buildToolbarState
 import com.sedsoftware.tackle.domain.model.AppLocale
@@ -115,11 +112,7 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.compose.PickerResultLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import kotlinx.datetime.Clock.System
-import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -163,12 +156,14 @@ internal fun EditorContent(
     var category by remember(component) { mutableStateOf<String?>(null) }
     val body = remember(component) { BodyFocus() }
     val headerOpen = headerModel.statusVisibilityPickerDisplayed || headerModel.localePickerDisplayed
-    val dateOpen = editorModel.datePickerVisible || editorModel.timePickerVisible
+    val dateOpen = editorModel.scheduleRequest != null
+    val renderedSchedule = editorModel.schedule
+    val send = remember(component, renderedSchedule) { { component.onSendButtonClick(renderedSchedule) } }
     val toolOpen = warningModel.disableRequest != null || pollModel.durationPickerVisible
     val modal = details != null || headerOpen || dateOpen || toolOpen
     val hints = editorHints(component, panel, modal, editorModel)
     RestoreEditorInput(component, panel, query, body, list, hasContext, !modal && !editorModel.sending)
-    val background = if (details == null) Modifier else {
+    val background = if (details == null && !dateOpen) Modifier else {
         Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}
     }
     Scaffold(
@@ -195,14 +190,14 @@ internal fun EditorContent(
                     sendButtonAvailable = headerModel.sendButtonAvailable && canSubmit(editorModel, contextError),
                 ),
                 addressInitiallyOpen = addressInitiallyOpen,
-                scheduled = editorModel.scheduledDateLabel.isNotEmpty(),
+                scheduled = editorModel.schedule != null,
                 isReply = editorModel.replyAuthor != null,
                 isDirect = editorModel.replyVisibility == StatusVisibility.DIRECT,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 languageComponent = component.header,
                 onVisibilityPickerRequest = { component.header.onStatusVisibilityPickerRequest(true) },
-                onSendClick = { component.onSendButtonClick() },
+                onSendClick = send,
                 onBackClick = { component.onBackButtonClick() },
             )
 
@@ -236,22 +231,6 @@ internal fun EditorContent(
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                             onTextInput = component.warning::onTextInput,
                             onTextClear = component.warning::onClearTextInput,
-                        )
-                    }
-                }
-
-                item {
-                    // Scheduled post
-                    AnimatedVisibility(visible = editorModel.scheduledDateLabel.isNotEmpty()) {
-                        ScheduledPostDate(
-                            enabled = !editorModel.sending,
-                            text = editorModel.scheduledDateLabel,
-                            onClose = component::resetScheduledDateTime,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         )
                     }
                 }
@@ -307,6 +286,14 @@ internal fun EditorContent(
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
+            val scheduleFocus = rememberScheduleFocus(component, editorModel)
+            editorModel.schedule?.let { schedule ->
+                ScheduledPostDate(
+                    schedule, !editorModel.sending, scheduleFocus.row,
+                    edit = component::openSchedule,
+                    reset = { component.resetSchedule(schedule) },
+                )
+            }
             HorizontalDivider()
             FlowRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -315,6 +302,7 @@ internal fun EditorContent(
                 // Toolbar
                 EditorToolbar(
                     warningButton = warningButton,
+                    scheduleButton = scheduleFocus.tool,
                     items = buildToolbarState(editorModel, attachmentsModel, emojisModel, pollModel, warningModel),
                     onClick = { component.onToolbarAction(it, launcher) },
                 )
@@ -341,6 +329,30 @@ internal fun EditorContent(
     EditorDialogs(component, editorModel, headerModel, warningModel, pollModel, details)
 }
 
+private class ScheduleFocus {
+    val tool = FocusRequester()
+    val row = FocusRequester()
+    var wasOpen = false
+    var wasScheduled = false
+}
+
+@Composable
+private fun rememberScheduleFocus(component: EditorComponent, model: EditorComponent.Model): ScheduleFocus {
+    val focus = remember(component) { ScheduleFocus() }
+    val open = model.scheduleRequest != null
+    val scheduled = model.schedule != null
+    LaunchedEffect(focus, open, scheduled) {
+        val reset = focus.wasScheduled && !scheduled
+        val restoreFocus = focus.wasOpen || reset
+        if (!open && !model.sending && restoreFocus) {
+            if (scheduled) focus.row.requestFocus() else focus.tool.requestFocus()
+        }
+        focus.wasOpen = open
+        focus.wasScheduled = scheduled
+    }
+    return focus
+}
+
 @Composable
 private fun EditorDialogs(
     component: EditorComponent,
@@ -364,7 +376,21 @@ private fun EditorDialogs(
         VisibilitySelectorDialog(component, editorModel, visibility)
     }
 
-    ScheduleDialogs(component, editorModel)
+    editorModel.scheduleRequest?.let { request ->
+        key(component, request) {
+            val close = { component.dismissSchedule(request) }
+            BackHandler(component.backHandler, onBack = close)
+            EditorDraftDialog(close) {
+                ScheduleSelector(
+                    initial = ScheduleFields.initial(request.openedAt, request.zone, editorModel.schedule?.instant),
+                    zone = request.zone,
+                    confirmLabel = stringResource(Res.string.schedule_apply),
+                    dismiss = close,
+                    confirm = { component.applySchedule(request, it) },
+                )
+            }
+        }
+    }
 
     if (details != null) key(details) {
         EditorAttachmentDetailsContent(component = details)
@@ -383,7 +409,7 @@ private fun editorHints(
     return hints
 }
 
-private const val BODY_INDEX = 2
+private const val BODY_INDEX = 1
 
 @Composable
 private fun RestoreEditorInput(
@@ -684,71 +710,9 @@ private fun EditorTabContentPreviewEverything() {
                 attachments = listOf(
                     AttachedFile("id", platformFile.copy(mimeType = "audio"), AttachedFile.Status.LOADING, 0.25f),
                 ),
-                scheduledDateLabel = "30.08.2024 12:34",
+                schedule = PostSchedule(Instant.parse("2024-08-30T12:34:00Z"), TimeZone.UTC),
                 sendingActive = true,
             )
-        )
-    }
-}
-
-@Composable
-private fun ScheduleDialogs(component: EditorComponent, editorModel: EditorComponent.Model) {
-    val todayDateTime: LocalDateTime by lazy {
-        System.now().toLocalDateTime(timeZone = TimeZone.currentSystemDefault())
-    }
-
-    val thresholdMillis: Long by lazy {
-        todayDateTime.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-    }
-
-    // Date picker dialog
-    if (editorModel.datePickerVisible) {
-        val datePickerState: DatePickerState = rememberDatePickerState(
-            initialDisplayMode = DisplayMode.Picker,
-            initialSelectedDateMillis = editorModel.scheduledDate.takeIf { it > 0L },
-            selectableDates = object : SelectableDates {
-                override fun isSelectableYear(year: Int): Boolean {
-                    val todayYear = todayDateTime.year
-                    val max = todayYear + 3
-                    return year in todayYear..max
-                }
-
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    return utcTimeMillis >= thresholdMillis
-                }
-            }
-        )
-
-        ScheduleDatePickerDialog(
-            datePickerState = datePickerState,
-            onDismissRequest = {
-                component.onScheduleDatePickerRequest(false)
-            },
-            onConfirmation = { dateMillis ->
-                component.onScheduleDateSelect(dateMillis)
-                component.onScheduleDatePickerRequest(false)
-                component.onScheduleTimePickerRequest(true)
-            }
-        )
-    }
-
-    // Time picker dialog
-    if (editorModel.timePickerVisible) {
-        val timePickerState: TimePickerState = rememberTimePickerState(
-            initialHour = editorModel.scheduledHour.coerceAtLeast(0),
-            initialMinute = editorModel.scheduledMinute.coerceAtLeast(0),
-            is24Hour = editorModel.scheduledIn24hrFormat,
-        )
-
-        ScheduleTimePickerDialog(
-            timePickerState = timePickerState,
-            onDismissRequest = {
-                component.onScheduleTimePickerRequest(false)
-            },
-            onConfirmation = {
-                component.onScheduleTimeSelect(timePickerState.hour, timePickerState.minute, timePickerState.is24hour)
-                component.onScheduleTimePickerRequest(false)
-            }
         )
     }
 }
@@ -772,7 +736,7 @@ private fun RemainingCharacters(editorModel: EditorComponent.Model, modifier: Mo
 }
 
 private const val PANEL_FRACTION = 0.65f
-private const val POLL_OFFSET = 4 // Warning, schedule, body, attachments
+private const val POLL_OFFSET = 3 // Warning, body, attachments
 
 @Composable
 private fun rememberAttachmentPicker(component: EditorComponent): PickerResultLauncher =
@@ -786,7 +750,7 @@ private fun EditorComponent.onToolbarAction(type: EditorToolbarItem.Type, launch
         EditorToolbarItem.Type.EMOJIS -> onEmojisButtonClick()
         EditorToolbarItem.Type.POLL -> onPollButtonClick()
         EditorToolbarItem.Type.WARNING -> onWarningButtonClick()
-        EditorToolbarItem.Type.SCHEDULE -> onScheduleDatePickerRequest(true)
+        EditorToolbarItem.Type.SCHEDULE -> openSchedule()
     }
 }
 

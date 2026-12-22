@@ -101,8 +101,7 @@ class EditorLimitTest : EditorTestSession() {
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = large))
         val target = QuoteTarget("42", "alex", StatusVisibility.PUBLIC, manual = false)
         val editor = createEditor(null, quoteTarget = target)
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         for (left in listOf(51, 50, -1, 0)) {
             val text = "ж".repeat(5000 - left)
             editor.onTextInput(text, text.length to text.length)

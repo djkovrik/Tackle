@@ -35,7 +35,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Clock.System
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -46,7 +45,9 @@ import kotlin.test.Test
 
 internal abstract class EditorStoreSession : StoreTest<EditorStore.Intent, EditorStore.State, EditorStore.Label>() {
 
-    protected var nowProviderStub: Instant = System.now()
+    protected var nowProviderStub: Instant = Instant.parse("2024-08-12T12:34:56Z")
+    protected var zone: TimeZone = TimeZone.UTC
+    protected var active = true
 
     protected val api: EditorComponentGateways.Api = mock {
         everySuspend { getServerEmojis() } returns Responses.emojis
@@ -72,12 +73,8 @@ internal abstract class EditorStoreSession : StoreTest<EditorStore.Intent, Edito
         database = database,
         tools = tools,
         nowInstantProvider = { nowProviderStub },
-        timeZoneProvider = { TimeZone.UTC },
+        timeZoneProvider = { zone },
     )
-
-    private val todayMock: LocalDateTime by lazy {
-        LocalDateTime.parse("2024-08-12T12:34:56.120")
-    }
 
     @BeforeTest
     fun beforeTest() {
@@ -95,7 +92,7 @@ internal abstract class EditorStoreSession : StoreTest<EditorStore.Intent, Edito
             manager = manager,
             mainContext = Dispatchers.Unconfined,
             ioContext = Dispatchers.Unconfined,
-            today = { todayMock },
+            currentSession = { active },
         ).create(autoInit = false)
 }
 
@@ -131,7 +128,7 @@ internal class EditorStoreTest : EditorStoreSession() {
         cache.value = Instances.instanceInfo.copy(config = Instances.instanceConfig.copy(statuses = cap))
         val three = NewStatusBundle.Builder().mediaIds(listOf("one", "two", "three")).build()
         store.accept(EditorStore.Intent.SendStatus(three))
-        store.accept(EditorStore.Intent.SendStatus(three.copy(scheduledAtDate = 4_102_444_800_000L, scheduledAtHour = 12, scheduledAtMinute = 0)))
+        store.accept(EditorStore.Intent.SendStatus(three.copy(scheduledAt = Instant.parse("2100-01-01T12:00:00Z"))))
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
         val two = three.copy(mediaIds = listOf("one", "three"))
@@ -156,7 +153,7 @@ internal class EditorStoreTest : EditorStoreSession() {
         )
         for (bundle in bad) {
             store.accept(EditorStore.Intent.SendStatus(bundle))
-            store.accept(EditorStore.Intent.SendStatus(bundle.copy(scheduledAtDate = 4_102_444_800_000L, scheduledAtHour = 12, scheduledAtMinute = 0)))
+            store.accept(EditorStore.Intent.SendStatus(bundle.copy(scheduledAt = Instant.parse("2100-01-01T12:00:00Z"))))
             assertThat(store.state.sendingActive).isFalse()
         }
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
@@ -172,7 +169,7 @@ internal class EditorStoreTest : EditorStoreSession() {
         val text = "@real draft"
         store.accept(EditorStore.Intent.OnTextInput(text, 1 to 4))
         val direct = NewStatusBundle.Builder().visibility(StatusVisibility.DIRECT).status(text).build()
-        val scheduled = direct.copy(scheduledAtDate = 4_102_444_800_000L, scheduledAtHour = 12, scheduledAtMinute = 0)
+        val scheduled = direct.copy(scheduledAt = Instant.parse("2100-01-01T12:00:00Z"))
         for (request in listOf(direct, scheduled)) {
             for (invalid in listOf("No mention", "mail@example.org", "@", "@jo@", "https://example.org/@jo")) {
                 store.accept(EditorStore.Intent.SendStatus(request.copy(status = invalid)))
@@ -183,6 +180,8 @@ internal class EditorStoreTest : EditorStoreSession() {
         }
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        store.accept(EditorStore.Intent.OpenSchedule)
+        store.accept(EditorStore.Intent.ApplySchedule(checkNotNull(store.state.scheduleRequest), LocalDateTime.parse("2100-01-01T12:00")))
         store.accept(EditorStore.Intent.SendStatus(scheduled))
         verifySuspend(exactly(1)) { api.sendStatusScheduled(scheduled) }
     }
@@ -269,15 +268,15 @@ internal class EditorStoreTest : EditorStoreSession() {
     }
 
     @Test
-    fun `store init should initialize current hour and minute`() = runTest {
-        // given
-        val minutesGap = 15
-        // when
+    fun openingReadsFreshClockAndZoneWithoutScheduling() = runTest {
         store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        // then
-        assertThat(store.state.scheduledHour).isEqualTo(12)
-        assertThat(store.state.scheduledMinute).isEqualTo(34 + minutesGap)
+        zone = TimeZone.of("Asia/Tokyo")
+        nowProviderStub = Instant.parse("2026-12-31T14:55:00Z")
+        store.accept(EditorStore.Intent.OpenSchedule)
+        val request = checkNotNull(store.state.scheduleRequest)
+        assertThat(request.openedAt).isEqualTo(nowProviderStub)
+        assertThat(request.zone).isEqualTo(zone)
+        assertThat(store.state.schedule).isEqualTo(null)
     }
 
     @Test
@@ -320,7 +319,7 @@ internal class EditorStoreTest : EditorStoreSession() {
         assertThat(store.state.statusCharactersLeft).isEqualTo(0)
         store.accept(EditorStore.Intent.SendStatus(bundle.copy(status = over)))
         store.accept(EditorStore.Intent.SendStatus(bundle.copy(spoilerText = "!")))
-        val scheduled = bundle.copy(status = over, scheduledAtDate = 4_102_444_800_000L, scheduledAtHour = 12, scheduledAtMinute = 0)
+        val scheduled = bundle.copy(status = over, scheduledAt = Instant.parse("2100-01-01T12:00:00Z"))
         store.accept(EditorStore.Intent.SendStatus(scheduled))
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
@@ -440,84 +439,61 @@ internal class EditorStoreTest : EditorStoreSession() {
     }
 
     @Test
-    fun `OnDatePickerRequested should update dialog visibility`() = runTest {
-        // given
-        // when
+    fun staleOrRepeatedApplyCannotReplaceOrResetLaterChoice() = runTest {
         store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnDatePickerRequested(true))
-        // then
-        assertThat(store.state.datePickerVisible).isTrue()
-        // and when
-        store.accept(EditorStore.Intent.OnDatePickerRequested(false))
-        // then
-        assertThat(store.state.datePickerVisible).isFalse()
+        store.accept(EditorStore.Intent.OpenSchedule)
+        val first = checkNotNull(store.state.scheduleRequest)
+        val local = LocalDateTime.parse("2026-01-01T09:00")
+        store.accept(EditorStore.Intent.ApplySchedule(first, local))
+        val original = checkNotNull(store.state.schedule)
+        store.accept(EditorStore.Intent.OpenSchedule)
+        val next = checkNotNull(store.state.scheduleRequest)
+        store.accept(EditorStore.Intent.ApplySchedule(first, LocalDateTime.parse("2026-01-02T09:00")))
+        store.accept(EditorStore.Intent.DismissSchedule(first))
+        assertThat(store.state.scheduleRequest).isEqualTo(next)
+        store.accept(EditorStore.Intent.ApplySchedule(next, LocalDateTime.parse("2026-01-03T09:00")))
+        store.accept(EditorStore.Intent.ResetSchedule(original))
+        assertThat(store.state.schedule?.instant).isEqualTo(Instant.parse("2026-01-03T09:00:00Z"))
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
     }
 
     @Test
-    fun `OnDateScheduled should stage a date until time confirmation`() = runTest {
-        // given
-        val newDate = 1234567L
-        // when
+    fun gapFoldPastAndExpiredMinuteNeverCommit() = runTest {
         store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
-        // then
-        assertThat(store.state.pendingDate).isEqualTo(newDate)
-        assertThat(store.state.scheduledDate).isEqualTo(-1L)
+        zone = TimeZone.of("America/New_York")
+        nowProviderStub = Instant.parse("2026-01-01T12:00:00.001Z")
+        store.accept(EditorStore.Intent.OpenSchedule)
+        val request = checkNotNull(store.state.scheduleRequest)
+        for (value in listOf("2026-03-08T02:30", "2026-11-01T01:30", "2025-12-31T23:00", "2026-01-01T07:05")) {
+            store.accept(EditorStore.Intent.ApplySchedule(request, LocalDateTime.parse(value)))
+            assertThat(store.state.schedule).isEqualTo(null)
+            assertThat(store.state.scheduleRequest).isEqualTo(request)
+        }
+        active = false
+        store.accept(EditorStore.Intent.ApplySchedule(request, LocalDateTime.parse("2026-01-01T07:06")))
+        assertThat(store.state.schedule).isEqualTo(null)
     }
 
     @Test
-    fun `OnTimePickerRequested should update dialog visibility`() = runTest {
-        // given
-        // when
+    fun sendRechecksLeadTimeAndPreservesTheFailedDraft() = runTest {
         store.init()
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnTimePickerRequested(true))
-        // then
-        assertThat(store.state.timePickerVisible).isTrue()
-        // and when
-        store.accept(EditorStore.Intent.OnTimePickerRequested(false))
-        // then
-        assertThat(store.state.timePickerVisible).isFalse()
-    }
-
-    @Test
-    fun `OnTimeScheduled should update scheduled time`() = runTest {
-        // given
-        val hour = 16
-        val minute = 54
-        val format = false
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, format))
-        // then
-        assertThat(store.state.scheduledHour).isEqualTo(hour)
-        assertThat(store.state.scheduledMinute).isEqualTo(minute)
-        assertThat(store.state.scheduledIn24hFormat).isEqualTo(format)
-    }
-
-    @Test
-    fun `OnDateScheduled should reset scheduled date and time`() = runTest {
-        // given
-        val hour = 16
-        val minute = 54
-        val newDate = 1234567L
-        // when
-        store.init()
-        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
-        // then
-        assertThat(store.state.scheduledHour).isEqualTo(hour)
-        assertThat(store.state.scheduledMinute).isEqualTo(minute)
-        assertThat(store.state.scheduledDate).isEqualTo(newDate)
-        // and when
-        store.accept(EditorStore.Intent.OnScheduledDateTimeReset)
-        assertThat(store.state.scheduledHour).isEqualTo(-1)
-        assertThat(store.state.scheduledMinute).isEqualTo(-1)
-        assertThat(store.state.scheduledDate).isEqualTo(-1L)
+        store.accept(EditorStore.Intent.OnTextInput("Draft", 2 to 4))
+        nowProviderStub = Instant.parse("2026-01-01T23:55:00Z")
+        store.accept(EditorStore.Intent.OpenSchedule)
+        val request = checkNotNull(store.state.scheduleRequest)
+        store.accept(EditorStore.Intent.ApplySchedule(request, LocalDateTime.parse("2026-01-02T00:00")))
+        val instant = Instant.parse("2026-01-02T00:00:00Z")
+        assertThat(store.state.schedule?.instant).isEqualTo(instant)
+        nowProviderStub = Instant.parse("2026-01-01T23:55:00.001Z")
+        val draft = NewStatusBundle.Builder().status("Draft").scheduledAt(instant).build()
+        store.accept(EditorStore.Intent.SendStatus(draft))
+        assertThat(labels.count { it is EditorStore.Label.ErrorCaught }).isEqualTo(1)
+        assertThat(store.state.schedule?.instant).isEqualTo(instant)
+        assertThat(store.state.statusTextSelection).isEqualTo(2 to 4)
+        assertThat(store.state.sendingActive).isFalse()
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
     }
 
     @Test
@@ -539,21 +515,21 @@ internal class EditorStoreTest : EditorStoreSession() {
         val now: LocalDateTime = LocalDateTime.parse("2024-08-12T12:34:56.120")
         nowProviderStub = now.toInstant(TimeZone.UTC)
 
-        val hour = 16
-        val minute = 54
-        val newDate = 1819497600000L
-        val bundle = NewStatusBundle.Builder()
-            .status("Test")
-            .scheduledAtDate(1819497600000L)
-            .scheduledAtHour(hour)
-            .scheduledAtMinute(minute)
-            .build()
-        // when
+        zone = TimeZone.of("Asia/Kathmandu")
+        val bundle = NewStatusBundle.Builder().status("Test").scheduledAt(Instant.parse("2026-12-31T18:25:00Z")).build()
         store.init()
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
-        store.accept(EditorStore.Intent.OnDateScheduled(newDate))
-        store.accept(EditorStore.Intent.OnTimeScheduled(hour, minute, true))
+        store.accept(EditorStore.Intent.OpenSchedule)
+        val request = checkNotNull(store.state.scheduleRequest)
+        zone = TimeZone.of("America/New_York")
+        store.accept(EditorStore.Intent.ApplySchedule(request, LocalDateTime.parse("2027-01-01T00:10")))
+        assertThat(store.state.schedule?.instant).isEqualTo(bundle.scheduledAt)
+        active = false
         store.accept(EditorStore.Intent.SendStatus(bundle))
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        active = true
+        repeat(2) { store.accept(EditorStore.Intent.SendStatus(bundle)) }
+        verifySuspend(exactly(1)) { api.sendStatusScheduled(bundle) }
         // then
         assertThat(labels.count { it is EditorStore.Label.ScheduledStatusSent }).isEqualTo(1)
         assertThat(store.state.sendingActive).isTrue()

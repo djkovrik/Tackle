@@ -129,14 +129,17 @@ internal fun EditorHeaderContent(
         Column {
             Box {
                 val publish: @Composable () -> Unit = {
-                    MulberryButton(
-                        text = action,
-                        onClick = onSendClick,
-                        size = ButtonSize.Compact,
-                        enabled = enabled && model.sendButtonAvailable,
-                        loading = !enabled,
-                        modifier = Modifier.semantics { contentDescription = action },
-                    )
+                    // Dispose the old action when switching between immediate and scheduled sends.
+                    androidx.compose.runtime.key(onSendClick) {
+                        MulberryButton(
+                            text = action,
+                            onClick = onSendClick,
+                            size = ButtonSize.Compact,
+                            enabled = enabled && model.sendButtonAvailable,
+                            loading = !enabled,
+                            modifier = Modifier.semantics { contentDescription = action },
+                        )
+                    }
                 }
                 Column(
                     Modifier.fillMaxWidth().padding(TackleSpacing.step),

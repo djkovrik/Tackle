@@ -1,0 +1,20 @@
+<resources>
+    <string name="schedule_title">Время публикации</string>
+    <string name="schedule_date">Дата · %1$s</string>
+    <string name="schedule_time">Время (ЧЧ:ММ)</string>
+    <string name="schedule_expand">Календарь свёрнут</string>
+    <string name="schedule_collapse">Календарь раскрыт</string>
+    <string name="schedule_previous">Предыдущий месяц</string>
+    <string name="schedule_next">Следующий месяц</string>
+    <string name="schedule_weekdays">Пн Вт Ср Чт Пт Сб Вс</string>
+    <string name="schedule_format">Укажите часы и минуты, например 09:30.</string>
+    <string name="schedule_minimum">До публикации должно оставаться хотя бы 5 минут.</string>
+    <string name="schedule_hour">Через час</string>
+    <string name="schedule_tomorrow">Завтра в 09:00</string>
+    <string name="schedule_apply">Применить</string>
+    <string name="schedule_edit">Изменить время публикации</string>
+    <string name="schedule_reset">Сбросить</string>
+    <string name="schedule_close">Закрыть</string>
+    <string name="schedule_today">Сегодня, %1$s</string>
+    <string name="schedule_next_day">Завтра, %1$s</string>
+</resources>

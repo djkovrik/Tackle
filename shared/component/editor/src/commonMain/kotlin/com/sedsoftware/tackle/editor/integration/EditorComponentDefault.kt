@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.editor.integration
 
+import kotlinx.datetime.LocalDateTime
+import com.sedsoftware.tackle.editor.ScheduleRequest
+import com.sedsoftware.tackle.editor.PostSchedule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import com.arkivanov.decompose.ComponentContext
@@ -248,7 +251,7 @@ class EditorComponentDefault(
             watch(model.map { it.sending })
             return Draft.Sending
         }
-        watch(model.map { it.copy(suggestions = emptyList(), insertionOverflow = 0) })
+        watch(model.map { it.copy(suggestions = emptyList(), insertionOverflow = 0, scheduleRequest = null) })
         watch(header.model)
         watch(warning.model)
         watch(poll.model)
@@ -260,7 +263,7 @@ class EditorComponentDefault(
         }
         return when {
             attachmentsModel.attachments.isNotEmpty() -> Draft.WithAttachments
-            editorModel.statusText != initialText || editorModel.scheduledDate > 0 -> Draft.Changed
+            editorModel.statusText != initialText || editorModel.schedule != null -> Draft.Changed
             headerModel.statusVisibility != initialVisibility ||
                 !headerModel.selectedLocale.languageCode.equals(
                     headerModel.recommendedLocale.languageCode, ignoreCase = true,
@@ -278,7 +281,8 @@ class EditorComponentDefault(
             multiselectEnabled || hideTotalsEnabled || durationEdited
     }
 
-    private fun canEdit(): Boolean = !destroyed && settings.isCurrentSession() && !store.state.sendingActive
+    private fun canEdit(): Boolean =
+        !destroyed && settings.isCurrentSession() && !store.state.sendingActive && store.state.scheduleRequest == null
 
     private fun edit(intent: EditorStore.Intent) {
         if (canEdit()) store.accept(intent)
@@ -330,24 +334,22 @@ class EditorComponentDefault(
         warning.toggleComponentVisibility()
     }
 
-    override fun onScheduleDatePickerRequest(show: Boolean) {
-        edit(EditorStore.Intent.OnDatePickerRequested(show))
+    override fun openSchedule() {
+        if (headerModel.localePickerDisplayed || headerModel.statusVisibilityPickerDisplayed) return
+        if (attachmentDetailsDialog.value.child != null || warningModel.disableRequest != null || pollModel.durationPickerVisible) return
+        edit(EditorStore.Intent.OpenSchedule)
     }
 
-    override fun onScheduleDateSelect(millis: Long) {
-        edit(EditorStore.Intent.OnDateScheduled(millis))
+    override fun dismissSchedule(request: ScheduleRequest) {
+        if (!destroyed) store.accept(EditorStore.Intent.DismissSchedule(request))
     }
 
-    override fun onScheduleTimePickerRequest(show: Boolean) {
-        edit(EditorStore.Intent.OnTimePickerRequested(show))
+    override fun applySchedule(request: ScheduleRequest, local: LocalDateTime) {
+        if (!destroyed) store.accept(EditorStore.Intent.ApplySchedule(request, local))
     }
 
-    override fun onScheduleTimeSelect(hour: Int, minute: Int, formatIn24hr: Boolean) {
-        edit(EditorStore.Intent.OnTimeScheduled(hour, minute, formatIn24hr))
-    }
-
-    override fun resetScheduledDateTime() {
-        edit(EditorStore.Intent.OnScheduledDateTimeReset)
+    override fun resetSchedule(schedule: PostSchedule) {
+        edit(EditorStore.Intent.ResetSchedule(schedule))
     }
 
     override fun invalidateQuote() {
@@ -364,7 +366,8 @@ class EditorComponentDefault(
         }
     }
 
-    override fun onSendButtonClick() {
+    override fun onSendButtonClick(renderedSchedule: PostSchedule?) {
+        if (store.state.schedule !== renderedSchedule) return
         if (!canEdit() || headerModel.statusVisibilityPickerDisplayed || headerModel.localePickerDisplayed) return
         if (!canSend() || attachmentDetailsDialog.value.child != null) return
 
@@ -380,7 +383,7 @@ class EditorComponentDefault(
             applyMediaIds(this)
             applyPollOptions(this)
             applyIsSensitive(this)
-            applyScheduledDateTime(this)
+            scheduledAt(renderedSchedule?.instant)
         }
             .build()
 
@@ -391,6 +394,7 @@ class EditorComponentDefault(
     }
 
     override fun onBackButtonClick() {
+        editorModel.scheduleRequest?.let { return dismissSchedule(it) }
         when {
             attachmentDetailsDialog.value.child != null -> attachmentDetailsDialog.value.child?.instance?.onBackButtonClick()
             headerModel.localePickerDisplayed -> header.onLocalePickerRequest(false)
@@ -448,17 +452,6 @@ class EditorComponentDefault(
                 .spoilerText(warningModel.text)
         } else {
             builder.sensitive(store.state.sensitive)
-        }
-    }
-
-    private fun applyScheduledDateTime(builder: NewStatusBundle.Builder): NewStatusBundle.Builder {
-        return if (editorModel.scheduledDate > 0 && editorModel.scheduledHour >= 0 && editorModel.scheduledMinute >= 0) {
-            builder
-                .scheduledAtDate(editorModel.scheduledDate)
-                .scheduledAtHour(editorModel.scheduledHour)
-                .scheduledAtMinute(editorModel.scheduledMinute)
-        } else {
-            builder
         }
     }
 

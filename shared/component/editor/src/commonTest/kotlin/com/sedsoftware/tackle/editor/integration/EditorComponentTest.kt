@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.editor.integration
 
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toInstant
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.isEmpty
@@ -62,6 +64,14 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+
+internal fun EditorComponent.onSendButtonClick() = onSendButtonClick(model.value.schedule)
+
+internal fun EditorComponent.scheduleTestPost() {
+    openSchedule()
+    applySchedule(checkNotNull(model.value.scheduleRequest), LocalDateTime.parse("2100-01-01T12:00"))
+    checkNotNull(model.value.schedule)
+}
 
 class EditorComponentTest : EditorTestSession() {
 
@@ -213,23 +223,39 @@ class EditorComponentTest : EditorTestSession() {
     }
 
     @Test
-    fun `onScheduleDatePickerRequest should control date picker`() = runTest {
-        // given
-        // when
-        component.onScheduleDatePickerRequest(true)
-        // then
-        assertThat(editorActiveModel.datePickerVisible).isTrue()
-        // and when
-        component.onScheduleDatePickerRequest(false)
-        // then
-        assertThat(editorActiveModel.datePickerVisible).isFalse()
+    fun scheduleOnlyBecomesDirtyOnApplyAndResetRestoresCleanDraft() = runTest {
+        component.onEmojisButtonClick()
+        component.openSchedule()
+        val first = checkNotNull(editorActiveModel.scheduleRequest)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
+        component.onBackButtonClick()
+        assertThat(editorActiveModel.scheduleRequest).isEqualTo(null)
+        assertThat(componentOutput.contains(ComponentOutput.StatusEditor.BackButtonClicked)).isFalse()
+        assertThat(emojisActiveModel.emojisContentVisible).isTrue()
+        component.onBackButtonClick()
+        assertThat(emojisActiveModel.emojisContentVisible).isFalse()
+        component.openSchedule()
+        val request = checkNotNull(editorActiveModel.scheduleRequest)
+        val local = LocalDateTime.parse("2100-01-01T12:15")
+        component.applySchedule(first, local)
+        assertThat(editorActiveModel.schedule).isEqualTo(null)
+        component.applySchedule(request, local)
+        val applied = checkNotNull(editorActiveModel.schedule)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Changed)
+        component.resetSchedule(applied)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
     }
 
     @Test
     fun cancelledTimePickerKeepsImmediatePublication() = runTest {
         component.onTextInput("Draft", 5 to 5)
-        selectDateAndCancelTime(4_102_444_800_000L)
-        assertThat(editorActiveModel.scheduledDateLabel).isEmpty()
+        component.openSchedule()
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        component.onBackButtonClick()
+        assertThat(editorActiveModel.schedule).isEqualTo(null)
         component.onSendButtonClick()
         verifySuspend(exactly(1)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
@@ -237,77 +263,26 @@ class EditorComponentTest : EditorTestSession() {
 
     @Test
     fun cancelledTimePickerPreservesPreviousSchedule() = runTest {
-        val original = 4_102_444_800_000L
-        component.onTextInput("Draft", 5 to 5)
+        component.onTextInput("Draft", 2 to 4)
         component.header.onLocalePickerRequest(true)
         component.header.onLocaleSelect(AppLocale("French", "fr"))
-        component.onScheduleDateSelect(original)
-        component.onScheduleTimeSelect(12, 15, true)
-        selectDateAndCancelTime(original + 86_400_000L)
-        assertThat(editorActiveModel.scheduledDate).isEqualTo(original)
-        component.onSendButtonClick()
+        component.openSchedule()
+        val request = checkNotNull(editorActiveModel.scheduleRequest)
+        val local = LocalDateTime.parse("2100-01-01T12:15")
+        val original = local.toInstant(request.zone)
+        component.applySchedule(request, local)
+        component.applySchedule(request, LocalDateTime.parse("2100-01-02T12:15"))
+        component.openSchedule()
+        component.onTextInput("Late input", 0 to 0)
+        component.dismissSchedule(checkNotNull(editorActiveModel.scheduleRequest))
+        assertThat(editorActiveModel.schedule?.instant).isEqualTo(original)
+        assertThat(editorActiveModel.statusTextSelection).isEqualTo(2 to 4)
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        repeat(2) { component.onSendButtonClick() }
         verifySuspend(exactly(1)) {
-            api.sendStatusScheduled(matching {
-                it.language == "fr" && it.scheduledAtDate == original && it.scheduledAtHour == 12 && it.scheduledAtMinute == 15
-            })
+            api.sendStatusScheduled(matching { it.language == "fr" && it.status == "Draft" && it.scheduledAt == original })
         }
-    }
-
-    private fun selectDateAndCancelTime(date: Long) {
-        component.onScheduleDatePickerRequest(true)
-        component.onScheduleDateSelect(date)
-        component.onScheduleDatePickerRequest(false)
-        component.onScheduleTimePickerRequest(true)
-        component.onScheduleTimePickerRequest(false)
-    }
-
-    @Test
-    fun `onScheduleTimePickerRequest should control time picker`() = runTest {
-        // given
-        // when
-        component.onScheduleTimePickerRequest(true)
-        // then
-        assertThat(editorActiveModel.timePickerVisible).isTrue()
-        // and when
-        component.onScheduleTimePickerRequest(false)
-        // then
-        assertThat(editorActiveModel.timePickerVisible).isFalse()
-    }
-
-    @Test
-    fun `onScheduleTimeSelect should update scheduled date`() = runTest {
-        // given
-        val hour = 16
-        val minute = 54
-        val format = false
-        // when
-        component.onScheduleTimeSelect(hour, minute, format)
-        // then
-        assertThat(editorActiveModel.scheduledHour).isEqualTo(hour)
-        assertThat(editorActiveModel.scheduledMinute).isEqualTo(minute)
-        assertThat(editorActiveModel.scheduledIn24hrFormat).isEqualTo(format)
-    }
-
-    @Test
-    fun `resetScheduledDateTime should reset scheduled date and time`() = runTest {
-        // given
-        val newDate = 54321L
-        val hour = 16
-        val minute = 54
-        // when
-        // when
-        component.onScheduleDateSelect(newDate)
-        component.onScheduleTimeSelect(hour, minute, true)
-        // then
-        assertThat(editorActiveModel.scheduledHour).isEqualTo(hour)
-        assertThat(editorActiveModel.scheduledMinute).isEqualTo(minute)
-        assertThat(editorActiveModel.scheduledDate).isEqualTo(newDate)
-        // and when
-        component.resetScheduledDateTime()
-        // then
-        assertThat(editorActiveModel.scheduledHour).isEqualTo(-1)
-        assertThat(editorActiveModel.scheduledMinute).isEqualTo(-1)
-        assertThat(editorActiveModel.scheduledDate).isEqualTo(-1L)
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
     }
 
     @Test
@@ -381,8 +356,7 @@ class EditorComponentTest : EditorTestSession() {
             image.copy(name = "test1.jpg"),
         )
         component.attachments.onWrappedFilesSelect(files)
-        component.onScheduleDateSelect(1231819497600000L)
-        component.onScheduleTimeSelect(12, 12, true)
+        component.scheduleTestPost()
         // when
         component.onSendButtonClick()
         // then
@@ -489,8 +463,7 @@ class EditorComponentTest : EditorTestSession() {
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
         editor.onQuoteApprovalPolicySelect("public")
         editor.onTextInput("Hello", 5 to 5)
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         editor.onSendButtonClick()
         verifySuspend(exactly(1)) {
             api.sendStatusScheduled(matching {
@@ -508,8 +481,7 @@ class EditorComponentTest : EditorTestSession() {
         editor.poll.toggleComponentVisibility()
         assertThat(editor.poll.model.value.pollContentVisible).isTrue()
         editor.onSendButtonClick()
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         editor.onSendButtonClick()
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
@@ -590,15 +562,15 @@ class EditorComponentTest : EditorTestSession() {
 
         editor.onTextInput("Changed", 7 to 7)
         editor.onEmojiSelect(Instances.emoji)
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.openSchedule()
+        assertThat(editor.model.value.scheduleRequest).isEqualTo(null)
         editor.warning.onClearTextInput()
         editor.poll.onTextInput(choices.first().id, "Maybe")
         editor.poll.onAddPollOptionClick()
         editor.onPollButtonClick()
         editor.header.onStatusVisibilitySelect(StatusVisibility.PRIVATE)
         assertThat(editor.model.value.statusText).isEqualTo("Draft")
-        assertThat(editor.model.value.scheduledDate).isEqualTo(-1L)
+        assertThat(editor.model.value.schedule).isEqualTo(null)
         assertThat(editor.warning.model.value.text).isEqualTo("Warning")
         assertThat(editor.poll.model.value).isEqualTo(originalPoll)
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PUBLIC)
@@ -768,8 +740,7 @@ class EditorComponentTest : EditorTestSession() {
         editor.header.onStatusVisibilitySelect(StatusVisibility.UNLISTED)
         val text = "@alex Thanks"
         editor.onTextInput(text, text.length to text.length)
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         editor.onSendButtonClick()
         verifySuspend(exactly(1)) {
             api.sendStatusScheduled(matching {
@@ -1082,8 +1053,7 @@ class EditorAudienceComponentTest : EditorTestSession() {
         assertThat(editor.model.value.quoteTarget?.acct).isEqualTo("")
         assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
         editor.onSendButtonClick()
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         editor.onSendButtonClick()
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }

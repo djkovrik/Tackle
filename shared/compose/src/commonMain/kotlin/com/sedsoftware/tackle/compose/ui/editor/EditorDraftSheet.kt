@@ -1,5 +1,11 @@
 package com.sedsoftware.tackle.compose.ui.editor
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.contentDescription
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,7 +62,12 @@ internal fun EditorDraftDialog(dismiss: () -> Unit, content: @Composable () -> U
 }
 
 @Composable
-internal fun EditorDraftSheet(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun EditorDraftSheet(
+    title: String,
+    dismiss: () -> Unit,
+    closeLabel: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
         modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().semantics { paneTitle = title }
             .onPreviewKeyEvent {
@@ -68,7 +79,16 @@ internal fun EditorDraftSheet(title: String, dismiss: () -> Unit, content: @Comp
         shape = TackleShapes.sheet,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (closeLabel == null) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    IconButton(dismiss, Modifier.tackleActionSize().semantics { contentDescription = closeLabel }) {
+                        AtlasGlyph(AtlasIcon.ATTACHMENT_CANCEL)
+                    }
+                }
+            }
             content()
         }
     }

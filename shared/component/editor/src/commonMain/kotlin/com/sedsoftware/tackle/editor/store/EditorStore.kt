@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.editor.store
 
+import kotlinx.datetime.LocalDateTime
+import com.sedsoftware.tackle.editor.ScheduleRequest
+import com.sedsoftware.tackle.editor.PostSchedule
 import com.arkivanov.mvikotlin.core.store.Store
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.Instance
@@ -22,11 +25,10 @@ interface EditorStore : Store<Intent, State, Label> {
         data class OnTextInput(val text: String, val selection: Pair<Int, Int>) : Intent
         data class OnEmojiSelected(val emoji: CustomEmoji) : Intent
         data class OnInputHintSelected(val hint: EditorInputHintItem) : Intent
-        data class OnDatePickerRequested(val show: Boolean) : Intent
-        data class OnDateScheduled(val millis: Long) : Intent
-        data class OnTimePickerRequested(val show: Boolean) : Intent
-        data class OnTimeScheduled(val hour: Int, val minute: Int, val formatIn24hr: Boolean) : Intent
-        data object OnScheduledDateTimeReset : Intent
+        data object OpenSchedule : Intent
+        data class DismissSchedule(val request: ScheduleRequest) : Intent
+        data class ApplySchedule(val request: ScheduleRequest, val local: LocalDateTime) : Intent
+        data class ResetSchedule(val schedule: PostSchedule) : Intent
         data class OnQuotePolicySelected(val policy: String?) : Intent
         data class SendStatus(val bundle: NewStatusBundle) : Intent
     }
@@ -43,13 +45,8 @@ interface EditorStore : Store<Intent, State, Label> {
         val insertionOverflow: Int = 0,
         val suggestions: List<EditorInputHintItem> = emptyList(),
         val currentSuggestionRequest: EditorInputHintRequest = EditorInputHintRequest.None,
-        val datePickerVisible: Boolean = false,
-        val scheduledDate: Long = -1L,
-        val pendingDate: Long? = null,
-        val timePickerVisible: Boolean = false,
-        val scheduledHour: Int = -1,
-        val scheduledMinute: Int = -1,
-        val scheduledIn24hFormat: Boolean = true,
+        val scheduleRequest: ScheduleRequest? = null,
+        val schedule: PostSchedule? = null,
         val sendingActive: Boolean = false,
         val pendingSubmission: NewStatusBundle? = null,
         val sensitive: Boolean = false,

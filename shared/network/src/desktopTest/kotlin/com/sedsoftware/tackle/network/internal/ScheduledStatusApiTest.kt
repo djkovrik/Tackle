@@ -12,7 +12,6 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -45,8 +44,8 @@ class ScheduledStatusApiTest {
         val now = checkRequest("POST", HTTP_OK, response, "/api/v1/statuses") {
             assertThat(sendStatus(bundle).inReplyToId).isEqualTo("007")
         }
-        val date = Instant.parse("2030-01-01T00:00:00Z").toEpochMilliseconds()
-        val scheduled = bundle.copy(scheduledAtDate = date, scheduledAtHour = 12, scheduledAtMinute = 0)
+        val date = Instant.parse("2030-01-01T12:00:00Z")
+        val scheduled = bundle.copy(scheduledAt = date)
         val later = checkRequest("POST", HTTP_OK, scheduledReply("\"007\""), "/api/v1/statuses") {
             assertThat(sendStatusScheduled(scheduled).params.inReplyToId).isEqualTo("007")
         }
@@ -57,7 +56,7 @@ class ScheduledStatusApiTest {
             assertThat(request["status"]).isEqualTo(JsonPrimitive("@alex Hello"))
         }
         assertThat(Json.parseToJsonElement(now).jsonObject["scheduled_at"]?.jsonPrimitive?.contentOrNull).isNull()
-        assertThat(Json.parseToJsonElement(later).jsonObject.getValue("scheduled_at").jsonPrimitive.content).isNotEmpty()
+        assertThat(Json.parseToJsonElement(later).jsonObject.getValue("scheduled_at").jsonPrimitive.content).isEqualTo(date.toString())
     }
 
     @Test
@@ -66,8 +65,8 @@ class ScheduledStatusApiTest {
         val now = checkRequest("POST", HTTP_OK, quoteFixture("007", "009"), "/api/v1/statuses") {
             assertThat(sendStatus(bundle).quote?.quotedStatusId).isEqualTo("007")
         }
-        val date = Instant.parse("2030-01-01T00:00:00Z").toEpochMilliseconds()
-        val scheduled = bundle.copy(scheduledAtDate = date, scheduledAtHour = 12, scheduledAtMinute = 0)
+        val date = Instant.parse("2030-01-01T12:00:00Z")
+        val scheduled = bundle.copy(scheduledAt = date)
         val params = """"quoted_status_id":"007","quote_approval_policy":"followers","text":"Later""""
         val result = scheduledResponse.replace("\"text\":\"Later\"", params)
         val later = checkRequest("POST", HTTP_OK, result, "/api/v1/statuses") {
@@ -268,9 +267,7 @@ class ScheduledStatusApiTest {
         val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
         val bundle = NewStatusBundle.Builder()
             .status("Later")
-            .scheduledAtDate(local.date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds())
-            .scheduledAtHour(local.hour)
-            .scheduledAtMinute(local.minute)
+            .scheduledAt(instant)
             .build()
         val requests = ConcurrentLinkedQueue<Request>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

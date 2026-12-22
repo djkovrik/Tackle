@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.network.internal
 
+import kotlinx.datetime.Instant
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -67,7 +68,7 @@ class EmptyResponseTest {
         withApi(denied, denied, denied, denied, bodies = bodies) {
             for (scheduled in listOf(false, true)) {
                 for (enabled in listOf(false, true)) {
-                    val draft = NewStatusBundle.Builder().status("When?").scheduledAtDate(0).scheduledAtHour(12).scheduledAtMinute(0)
+                    val draft = NewStatusBundle.Builder().status("When?").scheduledAt(Instant.parse("2030-01-15T13:19:00Z"))
                     if (enabled) {
                         draft.pollOptions(listOf("A", "Б")).pollExpiresIn(tenMinutesInSeconds).pollAllowMultiple(true).pollHideTotals(true)
                             .spoilerText("Finale").sensitive(true)
@@ -91,7 +92,7 @@ class EmptyResponseTest {
             for (scheduled in listOf(false, true)) {
                 val quote = NewStatusBundle.Builder().status("Synthetic").quotedStatusId("007")
                     .visibility(StatusVisibility.UNLISTED).quoteApprovalPolicy("followers")
-                    .scheduledAtDate(0).scheduledAtHour(12).scheduledAtMinute(0).build()
+                    .scheduledAt(Instant.parse("2030-01-15T13:19:00Z")).build()
                 assertFailsWith<TackleException.RemoteServerException> {
                     if (scheduled) sendStatusScheduled(quote) else sendStatus(quote)
                 }
@@ -110,8 +111,7 @@ class EmptyResponseTest {
         val requests = withApi(Response(HTTP_FORBIDDEN), Response(HTTP_FORBIDDEN)) { host ->
             val api = TackleAuthorizedApi({ "$host/replacement" }, { "replacement" })
             for (scheduled in listOf(false, true)) {
-                val bundle = NewStatusBundle.Builder().status("Synthetic").scheduledAtDate(0)
-                    .scheduledAtHour(12).scheduledAtMinute(0).build()
+                val bundle = NewStatusBundle.Builder().status("Synthetic").scheduledAt(Instant.parse("2030-01-15T13:19:00Z")).build()
                 suspend fun submit() {
                     if (scheduled) api.sendStatusScheduled(bundle) else api.sendStatus(bundle)
                 }
