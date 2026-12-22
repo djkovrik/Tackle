@@ -206,11 +206,11 @@ class StatusComponentDefault(
         if (preferences == null || !model.value.expandPost(preferences)) descriptions?.value = false
     }
 
-    override fun onAlternateTextRequest(source: List<MediaAttachment>) {
+    override fun onAlternateTextRequest(source: List<MediaAttachment>, videoIndex: Int?) {
         if (inactive) return
         val current = model.value
         val reading = preferences ?: return
-        val alternateText = current.resolveAlternateText(source, reading.expandSpoilers) ?: return
+        val alternateText = current.resolveAlternateText(source, reading.expandSpoilers, videoIndex) ?: return
         descriptions?.value = false
         val active = MutableStateFlow(true)
         descriptions = active

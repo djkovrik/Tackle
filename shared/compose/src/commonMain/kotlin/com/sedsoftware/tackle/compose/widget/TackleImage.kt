@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImageRequestObserver
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePainter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -78,7 +79,7 @@ internal fun TackleImage(
     if (LocalInspectionMode.current) {
         LocalImageRequestObserver.current?.let { observer -> SideEffect { observer(imageUrl) } }
         Image(
-            painter = painterResource(Res.drawable.preview_sample),
+            painter = LocalImagePainter.current?.invoke(imageUrl) ?: painterResource(Res.drawable.preview_sample),
             contentDescription = contentDescription,
             modifier = modifier.alsoIf(imageRatio != 1f, Modifier.aspectRatio(ratio = imageRatio)),
             alignment = alignment,
@@ -152,6 +153,7 @@ internal fun TackleImage(
                 else -> {
                     Image(
                         painter = painter,
+                        alignment = alignment,
                         contentDescription = contentDescription,
                         contentScale = contentScale,
                         modifier = Modifier

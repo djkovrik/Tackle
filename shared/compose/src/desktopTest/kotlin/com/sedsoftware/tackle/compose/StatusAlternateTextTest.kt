@@ -6,6 +6,8 @@ package com.sedsoftware.tackle.compose
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.sedsoftware.tackle.compose.ui.media.TestAudioLifecycle
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,35 +17,42 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
-import com.arkivanov.essenty.statekeeper.StateKeeperDispatcher
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
+import com.arkivanov.essenty.statekeeper.StateKeeperDispatcher
 import com.sedsoftware.tackle.compose.theme.TackleTheme
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImageRequestObserver
 import com.sedsoftware.tackle.compose.ui.RootContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
-import com.sedsoftware.tackle.main.integration.StatusComponentPreview
-import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
-import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImageRequestObserver
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.AlternateText
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.MainComponent
+import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.root.RootComponent
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -278,7 +287,7 @@ class StatusAlternateTextTest : NavigationTestSession() {
     }
 
     @Test
-    fun aHeldImageClickCannotReopenHiddenMediaInTheSameFrame() {
+    fun aHeldImageOrVideoClickCannotReopenHiddenMediaInTheSameFrame() {
         post = post.copy(mediaAttachments = photos.take(1))
         render(Locale.ENGLISH) { root ->
             onNodeWithText(warning).performClick()
@@ -296,6 +305,24 @@ class StatusAlternateTextTest : NavigationTestSession() {
             }
             assertPrivate(captions.values + body)
         }
+        val audio = photos.first().copy(id = "audio", type = MediaAttachmentType.AUDIO, description = "")
+        for (kind in listOf(MediaAttachmentType.VIDEO, MediaAttachmentType.GIFV)) {
+            val video = audio.copy(id = "video", type = kind)
+            post = post.copy(spoilerText = "", mediaAttachments = listOf(audio, video))
+            render(Locale.ENGLISH) { root ->
+                onNodeWithContentDescription("Show media").performClick()
+                val play = onNodeWithContentDescription("Play video").clickAction()
+                val hide = onNodeWithText("Hide").clickAction()
+                runOnIdle {
+                    val row = root.row()
+                    hide()
+                    play()
+                    assertSame(row, root.row())
+                }
+                onNodeWithContentDescription("Show media").assertExists()
+                onNodeWithContentDescription("Play video").assertDoesNotExist()
+            }
+        }
     }
 
     @Test
@@ -304,9 +331,89 @@ class StatusAlternateTextTest : NavigationTestSession() {
         val images = photos.drop(1).take(2).map { it.copy(description = "") }
         post = post.copy(mediaAttachments = listOf(file) + images, spoilerText = "", sensitive = false)
         render(Locale.ENGLISH) {
-            onNodeWithContentDescription("Photo 2", useUnmergedTree = true).assertIsDisplayed()
-            onNodeWithContentDescription("Photo 3", useUnmergedTree = true).assertIsDisplayed()
-            onNodeWithContentDescription("Photo 1", useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithContentDescription("Photo 2 of 3.", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithContentDescription("Photo 3 of 3.", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithContentDescription("Photo 1 of 3.", useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun fourthTileOpensCompleteViewerAndSwipesThroughOriginalsInOrder() {
+        val all = photos + (6..7).map { number ->
+            photos.first().copy(id = "photo-$number", previewUrl = "${mediaUrl}preview/$number", url = "${mediaUrl}full/$number", description = "")
+        }
+        post = post.copy(spoilerText = "", sensitive = false, mediaAttachments = all)
+        render(Locale.ENGLISH) { root ->
+            val fourth = onNodeWithContentDescription("Photo 4 of 7. More photos: 3.")
+            fourth.assertIsDisplayed()
+            runOnIdle { assertEquals(all.take(4).map { it.previewUrl }.toSet(), requests.toSet()) }
+            onNodeWithText("ALT").performTouchInput { click() }
+            runOnIdle {
+                root.row()
+                val sheet = checkNotNull(root.alternateTextDialog.value.child).instance
+                assertEquals(captions.map { AlternateText.Description(it.key, it.value) }, sheet.model.value.alternateText.descriptions)
+                assertEquals(all.take(4).map { it.previewUrl }.toSet(), requests.toSet())
+                sheet.onDismiss()
+            }
+            mainClock.advanceTimeBy(600)
+            fourth.performTouchInput { click() }
+            val viewer = runOnIdle { (root.childStack.value.active.instance as RootComponent.Child.ViewImage).component }
+            runOnIdle {
+                assertEquals(3, viewer.model.value.selectedIndex)
+                assertEquals(all, viewer.model.value.attachments)
+                assertNull(root.alternateTextDialog.value.child)
+            }
+            for (index in (4..6) + (5 downTo 0)) {
+                onRoot().performTouchInput {
+                    if (index > viewer.model.value.selectedIndex) swipeLeft(durationMillis = 750L)
+                    else swipeRight(durationMillis = 750L)
+                }
+                runOnIdle { assertEquals(index, viewer.model.value.selectedIndex) }
+            }
+            onNodeWithContentDescription("Close screen").performClick()
+            fourth.assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun singlePreviewOpensOriginalAndRetainsItsId() {
+        val photo = photos.first()
+        post = post.copy(spoilerText = "", sensitive = false, mediaAttachments = listOf(photo))
+        render(Locale.ENGLISH) { root ->
+            onNodeWithContentDescription(photo.description).performTouchInput { click() }
+            runOnIdle {
+                val viewer = (root.childStack.value.active.instance as RootComponent.Child.ViewImage).component
+                assertEquals(listOf(photo), viewer.model.value.attachments)
+                assertEquals(0, viewer.model.value.selectedIndex)
+                assertEquals(setOf(photo.previewUrl), requests.toSet())
+            }
+        }
+    }
+
+    @Test
+    fun mixedAttachmentsKeepSourceNumbersAndSeparateVideoDescription() {
+        val video = photos.first().copy(id = "clip", type = MediaAttachmentType.VIDEO, description = "Video caption", previewUrl = "")
+        val file = photos.first().copy(id = "file", type = MediaAttachmentType.UNKNOWN, description = "")
+        val source = listOf(video, photos.first(), file) + photos.drop(1)
+        post = post.copy(spoilerText = "", sensitive = false, mediaAttachments = source)
+        render(Locale.ENGLISH) { root ->
+            onNodeWithContentDescription("ALT · Read descriptions").performTouchInput { click() }
+            runOnIdle {
+                val sheet = checkNotNull(root.alternateTextDialog.value.child).instance
+                assertEquals(listOf(2, 5, 7), sheet.model.value.alternateText.descriptions.map { it.number })
+                sheet.onDismiss()
+                root.row().onAlternateTextRequest(source, 0)
+                val clip = checkNotNull(root.alternateTextDialog.value.child).instance
+                assertEquals(AlternateText("Video caption"), clip.model.value.alternateText)
+                clip.onDismiss()
+            }
+            mainClock.advanceTimeBy(600)
+            onNodeWithContentDescription("Photo 6 of 7. More photos: 1.").performTouchInput { click() }
+            runOnIdle {
+                val viewer = (root.childStack.value.active.instance as RootComponent.Child.ViewImage).component
+                assertEquals(photos, viewer.model.value.attachments)
+                assertEquals(3, viewer.model.value.selectedIndex)
+            }
         }
     }
 
@@ -343,10 +450,13 @@ class StatusAlternateTextTest : NavigationTestSession() {
             runSkikoComposeUiTest(size = Size(320f, 1280f), density = Density(1f, 1.6f)) {
                 val lifecycle = LifecycleRegistry()
                 val root = runOnUiThread { createHomeRoot(lifecycle, keeper).also { lifecycle.resume() } }
+                val settings = FileKitDialogSettings.createDefault()
                 try {
                     setContent {
                         CompositionLocalProvider(
+                            LocalLifecycleOwner provides androidx.compose.runtime.remember { TestAudioLifecycle() },
                             LocalInspectionMode provides true,
+                            LocalFileKitDialogSettings provides settings,
                             LocalImageRequestObserver provides { url -> if (url.startsWith(mediaUrl)) requests += url },
                         ) { TackleTheme { RootContent(root) } }
                     }

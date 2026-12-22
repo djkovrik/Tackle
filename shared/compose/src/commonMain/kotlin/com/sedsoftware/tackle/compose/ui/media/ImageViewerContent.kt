@@ -208,7 +208,7 @@ internal fun ImageViewerContent(
                                 Image(
                                     painter = painterResource(Res.drawable.preview_sample),
                                     contentDescription = null,
-                                    contentScale = ContentScale.FillWidth,
+                                    contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 return@media
@@ -220,7 +220,7 @@ internal fun ImageViewerContent(
                                 uri = attachment.url,
                                 contentDescription = attachment.description,
                                 state = imageState,
-                                contentScale = ContentScale.FillWidth,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
 

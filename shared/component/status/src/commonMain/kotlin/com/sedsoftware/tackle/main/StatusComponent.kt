@@ -22,7 +22,7 @@ interface StatusLinks {
 interface StatusMediaActions {
     fun onReadingPreferencesChanged(preferences: UserPreferences?)
     fun onAlternateTextRequest(text: String)
-    fun onAlternateTextRequest(source: List<MediaAttachment>)
+    fun onAlternateTextRequest(source: List<MediaAttachment>, videoIndex: Int? = null)
     fun onAttachmentClick(attachment: MediaAttachment)
     fun onMediaHiddenChange(hidden: Boolean)
     fun onSpoilerExpandedChange(expanded: Boolean)
@@ -72,17 +72,31 @@ interface StatusComponent : StatusLinks, StatusMediaActions {
             status.spoilerText.isEmpty() || (spoilerExpandedOverride ?: expandSpoilers)
 
         // Recheck both gates on invocation. The captured list identifies the source only.
-        fun resolveAlternateText(source: List<MediaAttachment>, expandSpoilers: Boolean): AlternateText? {
+        fun resolveAlternateText(
+            source: List<MediaAttachment>,
+            expandSpoilers: Boolean,
+            videoIndex: Int? = null,
+        ): AlternateText? {
             val attachments = status.mediaAttachments
             if (!mediaVisible || !expandPost(expandSpoilers) || source != attachments) return null
-            if (attachments.count { it.type == MediaAttachmentType.IMAGE } > 1) {
+            if (videoIndex != null) {
+                return attachments.getOrNull(videoIndex)
+                    ?.takeIf { it.type in listOf(MediaAttachmentType.VIDEO, MediaAttachmentType.GIFV, MediaAttachmentType.GIF) }
+                    ?.description?.takeIf { it.isNotBlank() }?.let { AlternateText(it) }
+            }
+            return photoDescriptions(attachments)
+        }
+
+        private fun photoDescriptions(attachments: List<MediaAttachment>): AlternateText? {
+            val photos = attachments.filter { it.type == MediaAttachmentType.IMAGE }
+            if (photos.size > 1) {
                 val descriptions = attachments.mapIndexedNotNull { index, item ->
                     if (item.type != MediaAttachmentType.IMAGE || item.description.isBlank()) null
                     else AlternateText.Description(index + 1, item.description)
                 }
                 return descriptions.takeIf { it.isNotEmpty() }?.let { AlternateText(AlternateText.Source.MOSAIC, it) }
             }
-            return attachments.firstOrNull { it.type != MediaAttachmentType.UNKNOWN }
+            return (photos.singleOrNull() ?: attachments.firstOrNull { it.type != MediaAttachmentType.UNKNOWN })
                 ?.description?.takeIf { it.isNotBlank() }?.let { AlternateText(it) }
         }
 

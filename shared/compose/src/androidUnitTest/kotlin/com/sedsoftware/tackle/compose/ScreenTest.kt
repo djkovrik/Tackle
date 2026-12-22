@@ -87,6 +87,8 @@ class ScreenTest(
                 "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
             )
             val candidates = migrated + setOf(
+                "StatusPhotosTwo", "StatusPhotosThree", "StatusPhotosFour", "StatusPhotosFive", "StatusPhotosSeven",
+                "StatusPortraitTop", "StatusPortraitCenter", "StatusPortraitBottom",
                 "StatusWarnings", "StatusWarningsRu160", "StatusWarningsEn160", "AlternateTextSparse", "AlternateTextFifth",
                 "StatusPollChoices", "StatusPollSubmission", "StatusPollOwn", "StatusPollClosed", "StatusPollHidden",
                 "StatusPollRu160", "StatusPollEn160",

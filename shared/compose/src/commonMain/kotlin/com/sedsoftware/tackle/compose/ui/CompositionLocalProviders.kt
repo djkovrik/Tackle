@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.painter.Painter
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 
@@ -12,6 +13,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 object CompositionLocalProviders {
     // Inspection substitutes a drawable. Tests observe entry into image composition without starting network I/O.
     internal val LocalImageRequestObserver = compositionLocalOf<((String) -> Unit)?> { null }
+    internal val LocalImagePainter = compositionLocalOf<((String) -> Painter?)?> { null }
     internal val LocalVideoBack = compositionLocalOf<() -> Unit> { {} }
     internal val LocalReadingPreferences = compositionLocalOf { UserPreferences() }
     val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }

@@ -64,7 +64,7 @@ class StatusComponentPreview(
     override fun onMentionClick(mention: String) = Unit
     override fun onAlternateTextRequest(text: String) = Unit
     override fun onReadingPreferencesChanged(preferences: UserPreferences?) = Unit
-    override fun onAlternateTextRequest(source: List<MediaAttachment>) = Unit
+    override fun onAlternateTextRequest(source: List<MediaAttachment>, videoIndex: Int?) = Unit
     override fun onAttachmentClick(attachment: MediaAttachment) = Unit
     override fun onFilterToggle(action: FilterAction) = Unit
     override fun onMediaHiddenChange(hidden: Boolean) = Unit

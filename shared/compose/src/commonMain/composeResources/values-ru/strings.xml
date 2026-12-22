@@ -235,6 +235,8 @@
     <string name="status_sensitive_hide">Скрыть</string>
     <string name="status_image_alt">ALT</string>
     <string name="status_alt_photo">Фото %1$d</string>
+    <string name="status_photo_position">Фото %1$d из %2$d.</string>
+    <string name="status_photo_more">Ещё фото: %1$d.</string>
     <string name="status_sensitive_photos">Чувствительные фото · %1$d</string>
     <string name="status_hidden_photos">Скрытые фото · %1$d</string>
     <string name="status_sensitive_media">Чувствительные медиа</string>

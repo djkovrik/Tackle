@@ -246,8 +246,10 @@ private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model
             attachments = attachments,
             hasSensitiveContent = inlineToggle && canToggle,
             hideSensitiveContent = false,
-            onContentClick = { if (mounted.value) component.onAttachmentClick(it) },
-            onContentAltClick = { read() },
+            onContentClick = {
+                if (mounted.value && component.model.value.status.mediaAttachments == source) component.onAttachmentClick(it)
+            },
+            onContentAltClick = { if (mounted.value) component.onAlternateTextRequest(source, it) },
             onGalleryAltClick = readDescriptions,
             onSensitiveClick = toggle,
         )

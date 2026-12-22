@@ -238,6 +238,8 @@
     <string name="status_sensitive_hide">Hide</string>
     <string name="status_image_alt">ALT</string>
     <string name="status_alt_photo">Photo %1$d</string>
+    <string name="status_photo_position">Photo %1$d of %2$d.</string>
+    <string name="status_photo_more">More photos: %1$d.</string>
     <string name="status_sensitive_photos">Sensitive photos · %1$d</string>
     <string name="status_hidden_photos">Hidden photos · %1$d</string>
     <string name="status_sensitive_media">Sensitive media</string>

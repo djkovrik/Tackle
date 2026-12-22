@@ -39,7 +39,7 @@ class VideoFeedTest {
     fun scrollingAndReadingAltDoNotOpenVideo() = runComposeUiTest {
         val clip = MediaAttachment("id", MediaAttachmentType.GIFV, "https://example.org/clip?q=1", "", "", "Ferry", "", null)
         val opened = mutableListOf<MediaAttachment>()
-        val descriptions = mutableListOf<String>()
+        val descriptions = mutableListOf<Int>()
         val alt = runBlocking { getString(Res.string.status_image_alt) }
         val play = runBlocking { getString(Res.string.status_play_video) }
         setContent {
@@ -70,7 +70,7 @@ class VideoFeedTest {
         onNodeWithTag("feed").performScrollToIndex(1)
         onNodeWithText(alt).performScrollTo().performClick()
         runOnIdle {
-            assertEquals(listOf(clip.description), descriptions)
+            assertEquals(listOf(0), descriptions)
             assertEquals(emptyList(), opened)
         }
         onNodeWithContentDescription(play).performScrollTo().performClick()
