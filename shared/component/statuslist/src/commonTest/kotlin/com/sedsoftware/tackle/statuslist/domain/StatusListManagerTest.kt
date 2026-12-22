@@ -59,7 +59,7 @@ class StatusListManagerTest {
         everySuspend { api.publicTimeline(next, any()) } returns StatusPage(listOf(Responses.status), null)
         assertThat(manager.newer(2, "42").getOrThrow().items).isEqualTo(listOf(Responses.status))
         verifySuspend(exactly(2)) {
-            api.publicTimeline(any(), matching { it != null && it.local == null && it.remote == null && it.onlyMedia == false })
+            api.publicTimeline(any(), matching { it != null && it.local == null && it.remote == null && it.onlyMedia == null })
         }
     }
 
@@ -99,7 +99,7 @@ class StatusListManagerTest {
         verifySuspend(exactly(1)) {
             api.publicTimeline(
                 ParamsPagination(limit = 20, maxId = "cursor"),
-                matching { it?.local == true && it.remote == null && it.onlyMedia == false },
+                matching { it?.local == true && it.remote == null && it.onlyMedia == null },
             )
         }
     }
@@ -117,7 +117,7 @@ class StatusListManagerTest {
         verifySuspend(exactly(2)) {
             api.publicTimeline(
                 ParamsPagination(limit = 1, maxId = "cursor"),
-                matching { it?.remote == true && it.local == null && it.onlyMedia == false },
+                matching { it?.remote == true && it.local == null && it.onlyMedia == null },
             )
         }
     }

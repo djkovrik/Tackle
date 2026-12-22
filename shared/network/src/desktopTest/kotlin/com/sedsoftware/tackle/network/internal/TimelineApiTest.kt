@@ -34,14 +34,21 @@ class TimelineApiTest {
 
     @Test
     fun publicTimelineShouldKeepLocalAndRemoteFiltersOnTheirRespectivePages() = runTest {
-        checkPagination("timelines/public", listOf("only_media=false")) { maxId ->
-            getPublicTimeline(local = null, remote = null, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
+        checkPagination("timelines/public") { maxId ->
+            getPublicTimeline(local = null, remote = null, onlyMedia = null, maxId = maxId, sinceId = null, minId = null, limit = 2)
         }
+        checkPagination("timelines/public", listOf("local=true")) { maxId ->
+            getPublicTimeline(local = true, remote = null, onlyMedia = null, maxId = maxId, sinceId = null, minId = null, limit = 2)
+        }
+        checkPagination("timelines/public", listOf("remote=true")) { maxId ->
+            getPublicTimeline(local = null, remote = true, onlyMedia = null, maxId = maxId, sinceId = null, minId = null, limit = 2)
+        }
+    }
+
+    @Test
+    fun explicitMediaFlagIsStillSerializedWhenRequested() = runTest {
         checkPagination("timelines/public", listOf("local=true", "only_media=false")) { maxId ->
             getPublicTimeline(local = true, remote = null, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
-        }
-        checkPagination("timelines/public", listOf("remote=true", "only_media=false")) { maxId ->
-            getPublicTimeline(local = null, remote = true, onlyMedia = false, maxId = maxId, sinceId = null, minId = null, limit = 2)
         }
     }
 

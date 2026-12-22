@@ -522,6 +522,34 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         verifySuspend(exactly(1)) { api.bookmarks(next) }
     }
 
+    @Test
+    fun wrappedListsBecomeEmptyAfterLastRemovalAndKeepTheTagOnRetry() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val post = Responses.status.copy(id = "42", favourited = true, bookmarked = true)
+        val page = StatusPage(listOf(post), null)
+        everySuspend { api.favourites(first) } returns page
+        everySuspend { api.bookmarks(first) } returns page
+        val favourites = createList(Timeline.Favourites)
+        val bookmarks = createList(Timeline.Bookmarks)
+        favourites.updateStatus(post.copy(favourited = false))
+        assertThat(bookmarks.items.value.items).isEqualTo(listOf(post))
+        bookmarks.updateStatus(post.copy(bookmarked = false))
+
+        val tagged = Timeline.Account("7", ProfileSection.POSTS, tagged = "cycling")
+        everySuspend { api.accountStatuses("7", ProfileSection.POSTS, first, "cycling") } throws IllegalStateException("Offline")
+        val posts = createList(tagged)
+        assertThat(posts.model.value.emptyPlaceholderVisible).isFalse()
+        everySuspend { api.accountStatuses("7", ProfileSection.POSTS, first, "cycling") } returns page
+        posts.onRetryRead(requireNotNull(posts.model.value.readFailureId))
+        assertThat(posts.items.value.items).isEqualTo(listOf(post))
+        posts.removeStatus(post.id)
+        listOf(favourites, bookmarks, posts).forEach { list ->
+            assertThat(list.items.value.items.isEmpty()).isEqualTo(true)
+            assertThat(list.model.value.emptyPlaceholderVisible).isEqualTo(true)
+            assertThat(list.model.value.readFailureId).isNull()
+        }
+    }
+
     override fun createComponent(): StatusListComponent = createList(timeline)
 
     private fun createList(timeline: Timeline): StatusListComponent =

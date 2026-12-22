@@ -37,7 +37,6 @@ internal class StatusListManager(
                 content = ParamsContent(
                     local = true.takeIf { timeline.local },
                     remote = true.takeIf { timeline.remote },
-                    onlyMedia = false,
                 ),
             )
             is Timeline.HashTag -> api.hashTagTimeline(timeline.hashtag, pagination, null)

@@ -12,9 +12,16 @@ import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 class PublicationsTabComponentPreview(
     statuses: List<Status> = emptyList(),
     local: Boolean? = null,
+    emptyPlaceholderVisible: Boolean = false,
+    failed: Boolean = false,
 ) : PublicationsTabComponent {
 
-    private val list = StatusListComponentPreview(statuses, timeline = Timeline.Public(local = local == true, remote = local == false))
+    private val list = StatusListComponentPreview(
+        statuses = statuses,
+        timeline = Timeline.Public(local = local == true, remote = local == false),
+        emptyPlaceholderVisible = emptyPlaceholderVisible,
+        failed = failed,
+    )
 
     override val childStack: Value<ChildStack<*, PublicationsTabComponent.Child>> =
         MutableValue(

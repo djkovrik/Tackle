@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +26,8 @@ import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.home.HomeTabContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusListContent
+import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.home.integration.HomeTabComponentPreview
@@ -145,6 +148,51 @@ class FeedStateTest {
         runOnIdle { assertEquals(emptyList(), feed.retries) }
         onNodeWithText("Retry refresh").performClick()
         runOnIdle { assertEquals(listOf(2L), feed.retries) }
+    }
+
+    @Test
+    fun wrappedFavourites() = checkWrapped(Timeline.Favourites, "No favourites yet.")
+
+    @Test
+    fun wrappedBookmarks() = checkWrapped(Timeline.Bookmarks, "No bookmarks yet.")
+
+    @Test
+    fun wrappedTaggedPosts() = checkWrapped(Timeline.Account("7", ProfileSection.POSTS, tagged = "cycling"), "No posts to show")
+
+    private fun checkWrapped(timeline: Timeline, empty: String) = feedTest {
+        val feed = Feed(StatusListComponentPreview(timeline = timeline, failed = true))
+        val rows = List(20) { index ->
+            syntheticPost(index.toString(), "Saved post $index").copy(bookmarked = true, favourited = true)
+        }
+        val populated = StatusListComponentPreview(rows, timeline = timeline)
+        val active = mutableStateOf(true)
+        val current = mutableStateOf<StatusListComponent>(feed)
+        setContent {
+            val holder = rememberSaveableStateHolder()
+            if (active.value) {
+                holder.SaveableStateProvider("wrapped") {
+                    CompositionLocalProvider(LocalInspectionMode provides true) {
+                        TackleScreenPreview { StatusWrappedListContent(current.value) }
+                    }
+                }
+            }
+        }
+        onNodeWithText("Could not load the feed").assertIsDisplayed()
+        onNodeWithText("Retry").performClick()
+        runOnIdle {
+            assertEquals(listOf(1L), feed.retries)
+            feed.model.value = feed.model.value.copy(initialProgressVisible = false, emptyPlaceholderVisible = true)
+        }
+        onNodeWithText(empty, substring = true).assertIsDisplayed()
+        onNodeWithText("Find people").assertDoesNotExist()
+        runOnIdle { current.value = populated }
+        onNode(hasScrollToIndexAction()).performScrollToIndex(7)
+        val anchor = onNodeWithText("Saved post 7", useUnmergedTree = true)
+        val top = anchor.assertIsDisplayed().getUnclippedBoundsInRoot().top
+        runOnIdle { active.value = false }
+        anchor.assertDoesNotExist()
+        runOnIdle { active.value = true }
+        assertEquals(top, anchor.assertIsDisplayed().getUnclippedBoundsInRoot().top)
     }
 
     private class Feed(preview: StatusListComponentPreview) : StatusListComponent by preview {

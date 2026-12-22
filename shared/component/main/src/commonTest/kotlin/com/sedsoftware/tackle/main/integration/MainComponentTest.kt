@@ -218,7 +218,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @Test
     fun safetyChangesReloadHomeAndAllRetainedPublicTimelinesFromProfile() {
-        everySuspend { authorizedApi.getPublicTimeline(any(), any(), false, null, null, null, any()) } returns StatusPage(emptyList(), null)
+        everySuspend { authorizedApi.getPublicTimeline(any(), any(), null, null, null, null, any()) } returns StatusPage(emptyList(), null)
         component.onTabClick(MainScreenTab.PUBLICATIONS)
         val tab = (component.childStack.active.instance as MainComponent.Child.PublicationsTab).component
         val all = tab.childStack.active.instance as PublicationsTabComponent.Child.AllTimeline
@@ -234,9 +234,9 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         component.openProfile()
         component.refreshAfterSafetyChange()
         verifySuspend(exactly(2)) { authorizedApi.getHomeTimeline(null, null, null, any()) }
-        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, null, false, null, null, null, any()) }
-        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(true, null, false, null, null, null, any()) }
-        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, true, false, null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, null, null, null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(true, null, null, null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, true, null, null, null, null, any()) }
         assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.ProfileTab::class)
     }
 

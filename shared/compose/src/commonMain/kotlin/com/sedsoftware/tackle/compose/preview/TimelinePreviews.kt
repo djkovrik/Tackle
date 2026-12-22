@@ -115,22 +115,77 @@ private fun PreviewStatusBoostedAuthor() = ScreenPreview {
     StatusContent(StatusComponentPreview(status = statuses.first(), rebloggedBy = "Alex Reed"))
 }
 
+private fun publicPosts(remote: Boolean): List<Status> {
+    val host = if (remote) "remote.example" else "local.example"
+    val name = if (remote) "mira" else "jo"
+    val profile = "https://$host/@$name"
+    val author = statuses.first().account.copy(
+        id = name,
+        username = name,
+        acct = if (remote) "$name@$host" else name,
+        displayName = if (remote) "Mira" else "Jo",
+        url = profile,
+        uri = profile,
+        header = "",
+        headerStatic = "",
+    )
+    return statuses.map { post ->
+        val link = "$profile/${post.id}"
+        post.copy(id = "$name-${post.id}", account = author, url = link, uri = link)
+    }
+}
+
+private val localPosts = publicPosts(remote = false)
+private val remotePosts = publicPosts(remote = true)
+private val allPosts = listOf(localPosts.first(), remotePosts.last())
+
 @Preview
 @Composable
 private fun PreviewPublicationsLocal() = MainTabPreview(
-    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses, local = true))
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(localPosts, local = true))
 )
 
 @Preview
 @Composable
 private fun PreviewPublicationsFederated() = MainTabPreview(
-    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses))
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(allPosts))
 )
 
 @Preview
 @Composable
 private fun PreviewPublicationsRemote() = MainTabPreview(
-    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(statuses, local = false))
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(remotePosts, local = false))
+)
+
+private const val NARROW_WIDTH = 320
+private const val PUBLICATIONS_SCALE = 1.6f
+
+@Composable
+private fun NarrowPublicationsPreview(component: PublicationsTabComponentPreview) = ScreenPreview {
+    BoxWithConstraints {
+        val density = Density(constraints.maxWidth.toFloat() / NARROW_WIDTH, PUBLICATIONS_SCALE)
+        CompositionLocalProvider(LocalDensity provides density) {
+            MainContent(MainComponentPreview(MainComponent.Child.PublicationsTab(component)))
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewPublicationsLocal160() = NarrowPublicationsPreview(
+    PublicationsTabComponentPreview(localPosts, local = true)
+)
+
+@Preview
+@Composable
+private fun PreviewPublicationsRemoteEmpty160() = NarrowPublicationsPreview(
+    PublicationsTabComponentPreview(local = false, emptyPlaceholderVisible = true)
+)
+
+@Preview
+@Composable
+private fun PreviewPublicationsRemoteRetry() = MainTabPreview(
+    MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(local = false, failed = true))
 )
 
 private val searchQuery = SearchComponent.Model(query = "cycling", submitted = true)
@@ -266,14 +321,14 @@ private fun PreviewProfileLogout() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewFavourites() = ScreenPreview {
-    val posts = statuses.map { it.copy(favourited = true) }
+    val posts = allPosts.map { it.copy(favourited = true) }
     StatusWrappedListContent(StatusListComponentPreview(posts, timeline = Timeline.Favourites))
 }
 
 @Preview
 @Composable
 private fun PreviewBookmarks() = ScreenPreview {
-    val posts = statuses.map { it.copy(bookmarked = true) }
+    val posts = allPosts.map { it.copy(bookmarked = true) }
     StatusWrappedListContent(StatusListComponentPreview(posts, timeline = Timeline.Bookmarks))
 }
 
@@ -291,6 +346,18 @@ private fun PreviewBookmarksRetry() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewFavouritesRetry() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Favourites, failed = true))
+}
+
+@Preview
+@Composable
+private fun PreviewBookmarksEmpty() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.Bookmarks, emptyPlaceholderVisible = true))
+}
+
+@Preview
+@Composable
 private fun PreviewHashtagTimeline() = ScreenPreview {
     StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.HashTag("mastodon")))
 }
@@ -303,14 +370,26 @@ private fun PreviewProfilePosts() = ScreenPreview {
     StatusWrappedListContent(StatusListComponentPreview(listOf(post), timeline = Timeline.Account("1", ProfileSection.POSTS)))
 }
 
+private val taggedTimeline = Timeline.Account(localPosts.first().account.id, ProfileSection.POSTS, tagged = "Cycling")
+
 @Preview
 @Composable
 private fun PreviewProfileTaggedPosts() = ScreenPreview {
-    val account = readers.first()
-    val timeline = Timeline.Account(account.id, ProfileSection.POSTS, tagged = "Cycling")
     val text = "The riverside path is open again! #Cycling"
-    val post = statuses.first().copy(account = account, content = text, contentAsPlainText = text, text = text)
-    StatusWrappedListContent(StatusListComponentPreview(listOf(post), timeline = timeline))
+    val post = localPosts.first().copy(content = text, contentAsPlainText = text, text = text)
+    StatusWrappedListContent(StatusListComponentPreview(listOf(post), timeline = taggedTimeline))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileTaggedPostsEmpty() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = taggedTimeline, emptyPlaceholderVisible = true))
+}
+
+@Preview
+@Composable
+private fun PreviewProfileTaggedPostsRetry() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = taggedTimeline, failed = true))
 }
 
 @Preview

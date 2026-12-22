@@ -16,14 +16,14 @@ import java.io.File
 
 @RunWith(Parameterized::class)
 class ScreenTest(
-    @Suppress("UNUSED_PARAMETER") scene: String,
+    scene: String,
     theme: String,
     private val preview: ComposablePreview<*>,
 ) {
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
-            locale = "en",
+            locale = if (scene == "PublicationsRemoteEmpty160") "ru" else "en",
             nightMode = if (theme == "dark") NightMode.NIGHT else NightMode.NOTNIGHT,
         ),
         maxPercentDifference = 0.0,
@@ -58,6 +58,7 @@ class ScreenTest(
             val migrated = setOf(
                 "SnackbarOffline", "SnackbarScheduleError",
                 "BookmarksRetry", "FavouritesEmpty", "ListTimelineEmpty", "ProfileMedia", "ProfilePinned", "ProfileReplies",
+                "Bookmarks", "Favourites", "ProfileTaggedPosts",
                 "VideoViewer", "VideoDownloadUnknownSize",
                 // D07.2 / D07.4. These existing scenes render MainContent or its bottom bar.
                 "HomeTimeline", "HomePositionRetry", "PublicationsLocal", "PublicationsFederated", "PublicationsRemote",
@@ -77,6 +78,8 @@ class ScreenTest(
                 "HomeFirstLoad", "HomeEmptyFeed", "HomeFirstFailure", "HomeRefreshFailure", "HomePageFailure", "HomePageLoading",
                 "HomeToTop", "HomeBackToReading", "HomeBackToReading160",
                 "HomeOverflowZero", "HomeOverflow99", "HomeOverflow100",
+                "PublicationsLocal160", "PublicationsRemoteEmpty160", "PublicationsRemoteRetry",
+                "BookmarksEmpty", "FavouritesRetry", "ProfileTaggedPostsEmpty", "ProfileTaggedPostsRetry",
                 "CatalogMulberry", "CatalogMulberryType", "CatalogMulberryType130", "CatalogMulberryType160", "CatalogMulberryIcons",
                 "CatalogMulberryButtons", "CatalogMulberryFields", "CatalogMulberryChoices", "CatalogMulberryControls160", "CatalogMulberryFocus",
                 "CatalogMulberryDropdown", "CatalogMulberrySheet160", "CatalogMulberryMessages",
