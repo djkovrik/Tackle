@@ -25,6 +25,7 @@ import tackle.shared.compose.generated.resources.a2_editor_scheduled
 import tackle.shared.compose.generated.resources.a2_editor_send
 import tackle.shared.compose.generated.resources.a2_home_inbox
 import tackle.shared.compose.generated.resources.a2_home_lists
+import tackle.shared.compose.generated.resources.a2_list_remove
 import tackle.shared.compose.generated.resources.a2_material_expand_less
 import tackle.shared.compose.generated.resources.a2_material_expand_more
 import tackle.shared.compose.generated.resources.a2_material_keyboard_arrow_right
@@ -108,4 +109,6 @@ internal enum class AtlasIcon(val resource: DrawableResource) {
     VISIBILITY_UNLISTED(Res.drawable.a2_visibility_unlisted),
     // D08.71, post-commands.html#quote.
     STATUS_QUOTE(Res.drawable.post_quote),
+    // D08.26, list-members.html#B.
+    LIST_REMOVE(Res.drawable.a2_list_remove),
 }

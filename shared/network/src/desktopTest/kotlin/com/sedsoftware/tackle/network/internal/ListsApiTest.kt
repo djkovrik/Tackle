@@ -109,6 +109,26 @@ class ListsApiTest {
     }
 
     @Test
+    fun managementPinsWritesAndVerificationToTheOriginalSessionAndOpaqueListId() = runTest {
+        requests(
+            Reply("POST lists", legacy, """{"title":"Old"}"""),
+            Reply("PUT lists/00%2F1", legacy, """{"title":"Old"}"""),
+            Reply("GET lists/00%2F1", legacy),
+            Reply("GET lists/00%2F1/accounts", "[]"),
+            Reply("DELETE lists/00%2F1/accounts", "{}", """{"account_ids":["009"]}"""),
+            Reply("DELETE lists/00%2F1", "{}"),
+            captured = true,
+        ) {
+            createList(ParamsList("Old"))
+            updateList("00/1", ParamsList("Old"))
+            getList("00/1")
+            getListAccounts("00/1")
+            removeListAccounts("00/1", listOf("009"))
+            deleteList("00/1")
+        }
+    }
+
+    @Test
     fun selectedListCanRetryAnEmptyTimelineWithoutLosingItsId() = runTest {
         val route = "GET timelines/list/002"
         requests(

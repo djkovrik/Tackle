@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,14 +93,11 @@ internal fun ListsCatalog(
     rows: ListRows,
     back: FocusRequester,
 ) {
-    var creating by rememberSaveable(model.revision) { mutableStateOf(false) }
-    var editingId by rememberSaveable(model.revision) { mutableStateOf<String?>(null) }
-    val editing = model.lists.firstOrNull { it.id == editingId }
-    val create = { creating = true }
+    val create = { component.onEdit(null) }
     MulberryTheme {
         TackleScreenLayout(
             modifier = Modifier.onPreviewKeyEvent {
-                if (it.key == Key.Escape && !creating && editing == null) {
+                if (it.key == Key.Escape && model.editor == null) {
                     if (it.type == KeyEventType.KeyUp) component.onBack()
                     true
                 } else false
@@ -110,8 +106,8 @@ internal fun ListsCatalog(
         ) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-                    if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (model.changeFailed) ChangeError()
+                    if (model.busy && model.editor == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (model.changeFailed && model.editor == null) ChangeError()
                     when {
                         model.loading -> MulberryLoading(stringResource(Res.string.explore_loading), StatePlacement.Screen)
                         model.failed -> key(model.failureId) {
@@ -128,10 +124,13 @@ internal fun ListsCatalog(
                             } else {
                                 LazyColumn(Modifier.fillMaxSize().testTag("lists-rows"), state) {
                                     items(model.lists, key = { it.id }) { list ->
-                                        CatalogRow(component, model, list, modifier, {
+                                        CatalogRow(component, model, list, modifier, rows.fromMembers, {
                                             rows.capture(state, list.id)
                                             component.onOpen(list.id)
-                                        }, { editingId = list.id })
+                                        }, {
+                                            rows.capture(state, list.id, members = true)
+                                            component.onMembers(list.id)
+                                        })
                                     }
                                 }
                             }
@@ -140,12 +139,7 @@ internal fun ListsCatalog(
                 }
             }
         }
-    }
-    if (creating || editing != null) {
-        ListEditorSheet(component, model, editing) {
-            creating = false
-            editingId = null
-        }
+        model.editor?.let { editor -> key(editor.instance) { ListEditorSheet(component, model, editor) } }
     }
 }
 
@@ -221,15 +215,21 @@ private fun CatalogRow(
     model: Model,
     list: MastodonList,
     rowFocus: @Composable (String) -> Modifier,
+    fromMembers: Boolean,
     open: () -> Unit,
-    edit: () -> Unit,
+    showMembers: () -> Unit,
 ) {
     val label = stringResource(Res.string.lists_open)
+    val focus = rowFocus(list.id)
+    val restoreMembers = fromMembers && model.managing
+    val title = if (restoreMembers) Modifier else focus
+    val member = if (restoreMembers) focus else Modifier
     // Keep the title and actions in one keyed item. LazyListState anchors the first
     // visible ID and its pixel offset even when every preceding item changes height.
     Column {
         Column(
-            rowFocus(list.id).fillMaxWidth().clickable(enabled = !model.busy, role = Role.Button, onClickLabel = label, onClick = open)
+            title.testTag("lists-open-${list.id}").fillMaxWidth()
+                .clickable(enabled = !model.busy, role = Role.Button, onClickLabel = label, onClick = open)
                 .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
@@ -244,12 +244,14 @@ private fun CatalogRow(
             val change = stringResource(Res.string.lists_edit_named, list.title)
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                 MulberryButton(
-                    stringResource(Res.string.lists_members), { component.onMembers(list.id) },
-                    Modifier.semantics { contentDescription = members }, ButtonSize.Compact, ButtonPriority.Text, enabled = !model.busy,
+                    stringResource(Res.string.lists_members), showMembers,
+                    member.testTag("lists-members-${list.id}").semantics { contentDescription = members },
+                    ButtonSize.Compact, ButtonPriority.Text, enabled = !model.busy,
                 )
                 MulberryButton(
-                    stringResource(Res.string.lists_edit_action), edit,
-                    Modifier.semantics { contentDescription = change }, ButtonSize.Compact, ButtonPriority.Text, enabled = !model.busy,
+                    stringResource(Res.string.lists_edit_action), { component.onEdit(list.id) },
+                    Modifier.testTag("lists-edit-${list.id}").semantics { contentDescription = change },
+                    ButtonSize.Compact, ButtonPriority.Text, enabled = !model.busy,
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

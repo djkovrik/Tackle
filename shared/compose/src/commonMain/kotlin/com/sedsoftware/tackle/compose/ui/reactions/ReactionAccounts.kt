@@ -170,41 +170,47 @@ internal fun AccountRow(account: Account, modifier: Modifier = Modifier, open: (
 
 @Composable
 internal fun AccountRow(account: Account, enabled: Boolean, modifier: Modifier = Modifier, open: () -> Unit) {
-    val name = account.displayName.ifBlank { account.username }
     var focused by remember { mutableStateOf(false) }
     val ring = if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, TackleShapes.control) else Modifier
     Box(
         modifier.fillMaxWidth().testTag("reactions.row.${account.id}").onFocusChanged { focused = it.isFocused }
             .focusProperties { canFocus = enabled }.clickable(enabled = enabled, role = Role.Button, onClick = open).then(ring),
     ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = TackleSpacing.screenEdge, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        AccountIdentity(account)
+        HorizontalDivider(Modifier.align(Alignment.BottomStart).padding(start = 64.dp), thickness = 1.dp)
+    }
+}
+
+@Composable
+internal fun AccountIdentity(account: Account, trailing: @Composable () -> Unit = {}) {
+    val name = account.displayName.ifBlank { account.username }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = TackleSpacing.screenEdge, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(TackleShapes.avatar).background(MaterialTheme.colorScheme.secondaryContainer)
+                .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.size(36.dp).clip(TackleShapes.avatar).background(MaterialTheme.colorScheme.secondaryContainer)
-                    .clearAndSetSemantics {},
-                contentAlignment = Alignment.Center,
-            ) {
-                if (account.avatarStatic.isBlank()) {
-                    Text(
-                        name.initial(), color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    TackleImage(account.avatarStatic, null, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                }
-            }
-            Column(Modifier.weight(1f)) {
+            if (account.avatarStatic.isBlank()) {
                 Text(
-                    name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    name.initial(), color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("@${account.acct}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                TackleImage(account.avatarStatic, null, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
-        HorizontalDivider(Modifier.align(Alignment.BottomStart).padding(start = 64.dp), thickness = 1.dp)
+        Column(Modifier.weight(1f)) {
+            Text(
+                name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text("@${account.acct}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing()
     }
 }
 

@@ -1,0 +1,19 @@
+<resources>
+    <string name="list_editor_create">Create</string>
+    <string name="list_editor_name">Name</string>
+    <string name="list_editor_required">Enter a name</string>
+    <string name="list_editor_replies">Replies</string>
+    <string name="list_editor_collapsed">Collapsed</string>
+    <string name="list_editor_expanded">Expanded</string>
+    <string name="list_editor_exclusive">Hide members’ posts from Home</string>
+    <string name="list_editor_saving">Saving…</string>
+    <string name="list_editor_deleting">Deleting…</string>
+    <string name="list_editor_failed">Could not save the list. Your edits are still here.</string>
+    <string name="list_editor_delete_failed">Could not delete the list.</string>
+    <string name="list_editor_uncertain">The server may have applied the changes. Check your lists before trying again.</string>
+    <string name="list_editor_verify">Check list</string>
+    <string name="list_editor_checking">Checking list…</string>
+    <string name="list_editor_discard_title">Leave without saving?</string>
+    <string name="list_editor_discard_note">All changes will be lost.</string>
+    <string name="list_editor_discard">Leave without saving</string>
+</resources>

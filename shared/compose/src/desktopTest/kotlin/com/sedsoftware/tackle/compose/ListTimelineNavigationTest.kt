@@ -49,6 +49,10 @@ class ListTimelineNavigationTest : PostCommandsFixture() {
     private var failCatalog = false
 
     override fun authorizedApi(default: AuthorizedApi) = object : AuthorizedApi by super.authorizedApi(default) {
+        override suspend fun getList(id: String) = catalog.single { it.id == id }
+        override suspend fun getListAccounts(id: String, maxId: String?) =
+            com.sedsoftware.tackle.domain.model.AccountPage(emptyList(), null)
+
         override suspend fun getLists(): List<MastodonList> {
             catalogReads++
             check(!failCatalog)
@@ -77,6 +81,22 @@ class ListTimelineNavigationTest : PostCommandsFixture() {
 
         override suspend fun getStatus(id: String) = posts.single { it.id == id }
         override suspend fun getStatusContext(id: String) = StatusContext(emptyList(), emptyList())
+    }
+
+    @Test
+    fun memberButtonRestoresClippedAnchorAndReopensMembersOnEnter() = mounted { root ->
+        openHomeSection("Lists")
+        onNodeWithTag("lists-manage").performClick()
+        val anchor = clip("lists-rows", 12, "lists-open-0012")
+        val button = onNodeWithTag("lists-members-${opened.id}")
+        button.requestFocus().key(Key.Enter)
+        onNodeWithTag("members-rows").assertIsDisplayed()
+        runOnIdle { root.onBack() }
+        button.assertIsFocused()
+        assertEquals(anchor, offset("lists-rows", "lists-open-0012"))
+        button.key(Key.Enter)
+        onNodeWithTag("members-rows").assertIsDisplayed()
+        assertEquals(emptyList<String>(), timelineReads)
     }
 
     @Test

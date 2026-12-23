@@ -7,12 +7,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.lists.ListEditor
 import com.sedsoftware.tackle.compose.ui.lists.ListsContent
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.ListCapabilities
 import com.sedsoftware.tackle.domain.model.MastodonList
+import com.sedsoftware.tackle.domain.model.params.ParamsList
 import com.sedsoftware.tackle.domain.model.type.ListRepliesPolicy
+import com.sedsoftware.tackle.root.ListsComponent.Editor
 import com.sedsoftware.tackle.root.ListsComponent.Model
 import com.sedsoftware.tackle.root.integration.ListsComponentPreview
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -58,7 +61,9 @@ private fun PreviewListsMembers() = ListsPreview(catalog.copy(selected = cycling
 @Preview
 @Composable
 private fun PreviewListsEditor() = SheetPreview {
-    ListEditor(ListsComponentPreview(catalog), catalog, cycling) {}
+    val editor = Editor(cycling, ParamsList(cycling.title, cycling.repliesPolicy, cycling.exclusive))
+    val model = catalog.copy(editor = editor)
+    MulberryTheme { ListEditor(ListsComponentPreview(model), model, editor, interactive = false) }
 }
 
 @Preview

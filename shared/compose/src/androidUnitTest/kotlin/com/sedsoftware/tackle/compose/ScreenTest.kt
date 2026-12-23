@@ -24,6 +24,8 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateListEditorRu160", "CandidateListEditorKeyboardRu160", "CandidateMembersRu160",
+                "CandidateMembersFailureRu160",
                 "CandidateListsRu160", "CandidateListsManageRu160", "CandidateListTimelineRu160",
                 "CandidateCollectionPickerRu160",
                 "CandidateCollectionEditorRu160", "CandidateCollectionKeyboardRu160", "CandidateCollectionDiscardRu160",
@@ -95,7 +97,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
-            "Lists", "ListsEmpty", "ListsError",
+            "Lists", "ListsEmpty", "ListsError", "ListsEditor", "ListsMembers",
             "Collections", "CollectionsEditor", "CollectionsRequest", "CollectionsRevoke", "CollectionsUnsupported",
             "ScheduledDetails", "ScheduledInvalidTime", "ScheduledGone", "ScheduledLoadError", "ScheduledSaveError",
             "ScheduledConfirmDelete", "ScheduledConfirmAfterError",
@@ -142,6 +144,14 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateListEditorNew", "CandidateListEditorReplies", "CandidateListEditorTitleOnly",
+            "CandidateListEditorBlank", "CandidateListEditorSaving", "CandidateListEditorError",
+            "CandidateListEditorCheck", "CandidateListEditorEn160", "CandidateListEditorRu160",
+            "CandidateListEditorKeyboardEn160", "CandidateListEditorKeyboardRu160", "CandidateListEditorDialog",
+            "CandidateListEditorDelete", "CandidateListEditorDiscard", "CandidateMembersEmpty",
+            "CandidateMembersLoading", "CandidateMembersError", "CandidateMembersPageError",
+            "CandidateMembersEn160", "CandidateMembersRu160", "CandidateMembersConfirm",
+            "CandidateMembersFailureRu160", "CandidateMembersCheckEn160",
             "CandidateListsManage", "CandidateListsUnsupported", "CandidateListsLoading",
             "CandidateListsEn160", "CandidateListsRu160", "CandidateListsManageEn160", "CandidateListsManageRu160",
             "CandidateListTimelineEn160", "CandidateListTimelineRu160", "CandidateListTimelineShortEn160", "CandidateListTimelineRetry",

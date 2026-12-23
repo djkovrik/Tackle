@@ -16,7 +16,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.testTag
 import com.sedsoftware.tackle.compose.ui.reactions.PreserveRowOffset
 import com.sedsoftware.tackle.domain.model.MastodonList
 
@@ -27,7 +26,11 @@ internal class ListRows {
     private var origin: String? = null
     private var index = 0
 
-    fun capture(state: LazyListState, id: String) {
+    var fromMembers = false
+        private set
+
+    fun capture(state: LazyListState, id: String, members: Boolean = false) {
+        fromMembers = members
         val visible = state.layoutInfo.visibleItemsInfo
         anchor = visible.firstOrNull()?.key as? String
         offset = state.firstVisibleItemScrollOffset
@@ -69,7 +72,6 @@ internal class ListRows {
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides if (restoring) PreserveRowOffset else LocalBringIntoViewSpec.current) {
             content { id ->
-                val modifier = Modifier.testTag("lists-open-$id")
                 val focus = remember { FocusRequester() }
                 if (restoring && positioned && id == target?.id) {
                     LaunchedEffect(id) {
@@ -79,7 +81,7 @@ internal class ListRows {
                         restoring = false
                     }
                 }
-                modifier.focusRequester(focus)
+                Modifier.focusRequester(focus)
             }
         }
     }
@@ -87,14 +89,15 @@ internal class ListRows {
     companion object {
         val saver = listSaver<ListRows, Any>(
             save = { rows ->
-                rows.origin?.let { listOf(rows.anchor.orEmpty(), rows.offset, it, rows.index) }.orEmpty()
+                rows.origin?.let { listOf(rows.anchor.orEmpty(), rows.offset, it, rows.index, rows.fromMembers) }.orEmpty()
             },
             restore = {
                 ListRows().apply {
                     anchor = it[0] as? String
                     offset = it[1] as Int
                     origin = it[2] as? String
-                    index = it.last() as Int
+                    index = it[3] as Int
+                    fromMembers = it.getOrNull(4) == true
                 }
             },
         )

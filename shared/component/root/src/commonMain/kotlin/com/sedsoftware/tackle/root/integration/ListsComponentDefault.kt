@@ -13,8 +13,13 @@ import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.ListCapabilities
 import com.sedsoftware.tackle.domain.model.MastodonList
 import com.sedsoftware.tackle.domain.model.params.ParamsList
+import com.sedsoftware.tackle.domain.model.type.ListRepliesPolicy
 import com.sedsoftware.tackle.root.ListsComponent
+import com.sedsoftware.tackle.root.ListsComponent.Editor
 import com.sedsoftware.tackle.root.ListsComponent.Model
+import com.sedsoftware.tackle.root.ListsComponent.Removal
+import com.sedsoftware.tackle.root.domain.ListChanges
+import com.sedsoftware.tackle.root.domain.ListChanges.Outcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -24,36 +29,41 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.EmptyCoroutineContext
+
+internal class ListOrigin(val accountId: String?, val handle: String?, val following: Boolean)
 
 internal class ListsComponentDefault(
     componentContext: ComponentContext,
     private val dispatchers: TackleDispatchers,
     private val api: ListsApi,
     private val instance: suspend () -> Instance?,
-    private val accountId: String?,
-    accountHandle: String?,
-    following: Boolean,
+    origin: ListOrigin,
     private val session: PostRequest,
     sessionRevision: StateFlow<Long>? = null,
+    private val isCurrentRoute: () -> Boolean,
     private val close: () -> Unit,
     private val open: (MastodonList) -> Unit,
     private val onError: (Throwable) -> Unit,
     private val onChanged: (id: String, affectsHome: Boolean) -> Unit = { _, _ -> },
 ) : ListsComponent, ComponentContext by componentContext {
+    private val accountId = origin.accountId
+    private val changes = ListChanges(api, session)
+    private fun active() = canUseSession() && isCurrentRoute()
+
     private val scope = CoroutineScope(dispatchers.main)
-    private val state = MutableValue(Model(accountHandle = accountHandle, following = following))
+    private val state = MutableValue(Model(accountHandle = origin.handle, following = origin.following))
     override val model: Value<Model> = state
 
     private var invalidated = false
     private var read: Job? = null
     private var next: String? = null
     private val cursors = mutableSetOf<String>()
+    private val pendingChecks = mutableSetOf<String>()
     private val seenMembers = mutableSetOf<String>()
 
     init {
         val back = BackCallback { onBack() }
-        val subscription = state.subscribe { back.isEnabled = it.selected != null || it.busy || it.managing }
+        val subscription = state.subscribe { back.isEnabled = it.editor != null || it.selected != null || it.busy || it.managing }
         backHandler.register(back)
         lifecycle.subscribe(
             onResume = {
@@ -84,19 +94,24 @@ internal class ListsComponentDefault(
     }
 
     override fun onBack() {
-        if (lifecycle.state == com.arkivanov.essenty.lifecycle.Lifecycle.State.DESTROYED) return
         val current = state.value
-        if (current.busy) return
+        if (!scope.isActive || !isCurrentRoute() || current.busy) return
+        current.editor?.let { return onEditorClose(it) }
+        current.removal?.let { return onCancelRemoval(it) }
         if (current.selected == null && current.managing) {
             state.value = current.copy(managing = false)
-            return
+        } else {
+            leave(current)
         }
+    }
+
+    private fun leave(current: Model) {
         read?.cancel()
         if (current.selected == null) {
             close()
         } else {
             resetPagination()
-            state.value = current.copy(
+            state.value = current.clearChange().copy(
                 selected = null, members = emptyList(), hasMore = false,
                 loading = false, failed = false, changeFailed = false,
             )
@@ -105,7 +120,7 @@ internal class ListsComponentDefault(
 
     override fun onToggleManage() {
         val current = state.value
-        if (accountId != null || !canUseSession()) return
+        if (accountId != null || !active()) return
         if (current.atRoot && current.lists.isNotEmpty()) {
             state.value = current.copy(managing = !current.managing)
         }
@@ -113,7 +128,7 @@ internal class ListsComponentDefault(
 
     override fun onRetryRead(failureId: Long) {
         val current = state.value
-        if (current.selected == null && current.failureId == failureId) onRetry()
+        if (active() && current.failureId == failureId) onRetry()
     }
 
     override fun onRetry() {
@@ -123,29 +138,76 @@ internal class ListsComponentDefault(
     }
 
     override fun onOpen(id: String) {
-        if (canUseSession()) state.value.availableList(id)?.let(open)
+        if (active()) state.value.availableList(id)?.let(open)
     }
 
-    override fun onSave(id: String?, params: ParamsList) {
+    override fun onEdit(id: String?) {
         val current = state.value
-        val capabilities = current.capabilities ?: return
-        if (!current.atRoot || params.title.isBlank()) return
-        val existing = id?.let { current.availableList(it) ?: return }
-        val request = capabilities.forWrite(params.copy(title = params.title.trim()), existing)
-        change { model ->
-            val updated = if (id == null) api.createList(request) else api.updateList(id, request)
-            val lists = if (id == null) model.lists + updated else model.lists.map { if (it.id == id) updated else it }
-            val affectsHome = existing != null && existing.exclusive != updated.exclusive
-            Change(model.copy(lists = lists.distinctBy { it.id }), updated.id, affectsHome)
+        if (!active() || accountId != null || !current.atRoot) return
+        val original = id?.let { current.availableList(it) ?: return }
+        val params = if (original == null) ParamsList("", ListRepliesPolicy.LIST, false)
+        else ParamsList(original.title, original.repliesPolicy, original.exclusive)
+        val initial = checkNotNull(current.capabilities).forWrite(params, original)
+        state.value = current.copy(editor = Editor(original, initial))
+    }
+
+    private fun accepts(editor: Editor): Boolean = active() && !state.value.busy && state.value.editor === editor
+
+    override fun onDraft(editor: Editor, params: ParamsList) {
+        val current = state.value
+        if (!accepts(editor) || current.uncertain) return
+        if (editor.discard || editor.deleting) return
+        val draft = checkNotNull(current.capabilities).forWrite(params, editor.original)
+        state.value = current.copy(editor = editor.copy(draft = draft), changeFailed = false, deletionFailed = false)
+    }
+
+    override fun onEditorClose(editor: Editor) {
+        if (!accepts(editor)) return
+        when {
+            editor.discard || editor.deleting -> onEditorCancel(editor)
+            editor.dirty || state.value.uncertain -> state.value = state.value.copy(editor = editor.copy(discard = true))
+            else -> state.value = state.value.clearChange()
         }
     }
 
-    override fun onDelete(id: String) {
-        val list = state.value.availableList(id) ?: return
-        change { model ->
-            api.deleteList(id)
-            val updated = model.copy(lists = model.lists.filterNot { it.id == id }, memberships = model.memberships - id)
-            Change(updated, list)
+    override fun onEditorCancel(editor: Editor) {
+        if (accepts(editor)) state.value = state.value.copy(editor = editor.copy(discard = false, deleting = false))
+    }
+
+    override fun onDiscard(editor: Editor) {
+        if (accepts(editor) && editor.discard) state.value = state.value.clearChange()
+    }
+
+    override fun onDeleteRequest(editor: Editor) {
+        if (!accepts(editor) || state.value.uncertain) return
+        if (editor.original != null && !editor.discard && !editor.deleting) {
+            val current = state.value
+            state.value = current.copy(
+                editor = editor.copy(deleting = true), changeFailed = false, deletionFailed = false,
+                failureId = current.failureId + 1,
+            )
+        }
+    }
+
+    override fun onConfirmDelete(editor: Editor) {
+        if (accepts(editor) && editor.deleting && editor.original != null) submit(true)
+    }
+
+    override fun onSubmit(editor: Editor) {
+        if (!accepts(editor) || editor.discard || state.value.uncertain) return
+        if (editor.deleting || editor.draft.title.isBlank()) return
+        submit(false)
+    }
+
+    override fun onRetryChange(failureId: Long) {
+        val current = state.value
+        if (!active() || current.busy) return
+        if (!current.changeFailed || failureId != current.failureId) return
+        if (current.editor?.discard == true || current.editor?.deleting == true) return
+        if (current.deletionFailed && !current.uncertain) {
+            current.editor?.let(::onDeleteRequest)
+        } else if (current.editor != null || current.removal != null) {
+            submit(current.deletionFailed)
         }
     }
 
@@ -162,35 +224,86 @@ internal class ListsComponentDefault(
                 api.removeListAccounts(id, listOf(target))
                 model.copy(memberships = model.memberships - id)
             }
-            Change(updated, list)
+            Outcome.Applied(updated, list)
         }
     }
 
     override fun onMembers(id: String) {
-        state.value.availableList(id)?.let(::loadMembers)
+        if (active() && accountId == null) state.value.availableList(id)?.let(::loadMembers)
     }
 
     override fun onLoadMore() {
         val current = state.value
-        if (current.ready && current.hasMore) current.selected?.let(::loadMembers)
+        if (!active()) return
+        if (current.ready && current.removal == null && current.hasMore) {
+            current.selected?.let(::loadMembers)
+        }
     }
 
-    override fun onRemoveMember(accountId: String) {
+    override fun onRequestRemoval(listId: String, accountId: String) {
         val current = state.value
-        val list = current.selected ?: return
-        if (!current.ready || current.members.none { it.id == accountId }) return
-        change { model ->
-            api.removeListAccounts(list.id, listOf(accountId))
-            val updated = model.copy(
-                members = model.members.filterNot { it.id == accountId },
-                memberships = if (this.accountId == accountId) model.memberships - list.id else model.memberships,
+        if (!active() || this.accountId != null) return
+        if (!current.ready || current.selected?.id != listId) return
+        if (current.removal != null) return
+        if (accountId.isNotBlank() && current.members.any { it.id == accountId }) {
+            val pending = accountId in pendingChecks
+            state.value = current.copy(
+                removal = Removal(listId, accountId), changeFailed = pending,
+                uncertain = pending, failureId = if (pending) current.failureId + 1 else current.failureId,
             )
-            Change(updated, list)
+        }
+    }
+
+    override fun onCancelRemoval(removal: Removal) {
+        val current = state.value
+        if (active() && current.removal === removal && !current.busy) state.value = current.clearChange()
+    }
+
+    override fun onConfirmRemoval(removal: Removal) {
+        val current = state.value
+        if (!active() || !current.ready) return
+        if (current.changeFailed || current.removal !== removal) return
+        if (current.selected?.id == removal.listId && current.members.any { it.id == removal.accountId }) submit(false)
+    }
+
+    private fun Model.clearChange() = copy(
+        editor = null, removal = null, changeFailed = false, deletionFailed = false, uncertain = false,
+        managing = managing && lists.isNotEmpty(),
+    )
+
+    private fun submit(delete: Boolean) {
+        val current = state.value
+        state.value = current.copy(busy = true, changeFailed = false, editor = current.editor?.copy(deleting = delete))
+        scope.launch {
+            val result = execute { changes.submit(current, delete) }
+            ensureActive()
+            if (!active()) return@launch
+            val outcome = result.getOrElse { error ->
+                if ((error as? TackleException)?.action == TackleException.Action.LOGOUT) {
+                    onError(error)
+                    return@launch
+                }
+                Outcome.Failed(current, true)
+            }
+            current.removal?.let {
+                if (outcome is Outcome.Failed && outcome.uncertain) pendingChecks += it.accountId
+                else pendingChecks -= it.accountId
+            }
+            when (outcome) {
+                is Outcome.Applied -> {
+                    state.value = outcome.model.clearChange().copy(revision = current.revision + 1)
+                    onChanged(outcome.id, outcome.affectsHome)
+                }
+                is Outcome.Failed -> state.value = outcome.model.copy(
+                    editor = current.editor?.copy(deleting = false), changeFailed = true,
+                    deletionFailed = delete, uncertain = outcome.uncertain, failureId = current.failureId + 1,
+                )
+            }
         }
     }
 
     private val Model.ready get() = !loading && !busy && !failed
-    private val Model.atRoot get() = ready && selected == null && capabilities?.lists == true
+    private val Model.atRoot get() = ready && editor == null && selected == null && capabilities?.lists == true
 
     private fun Model.availableList(id: String): MastodonList? =
         if (atRoot) lists.firstOrNull { it.id == id } else null
@@ -199,6 +312,7 @@ internal class ListsComponentDefault(
         next = null
         cursors.clear()
         seenMembers.clear()
+        pendingChecks.clear()
     }
 
     private fun loadLists() {
@@ -208,14 +322,16 @@ internal class ListsComponentDefault(
         val current = Model(
             loading = false,
             accountHandle = state.value.accountHandle,
+            localDomain = session.host.substringAfter("://").substringBefore('/'),
             following = state.value.following,
             revision = state.value.revision,
             failureId = state.value.failureId,
             managing = state.value.managing,
         )
         load(current, request = {
-            val capabilities = ListCapabilities.from(checkNotNull(instance()))
-            val model = current.copy(capabilities = capabilities)
+            val server = checkNotNull(instance())
+            val capabilities = ListCapabilities.from(server)
+            val model = current.copy(capabilities = capabilities, localDomain = server.domain.ifBlank { current.localDomain })
             if (capabilities.lists) {
                 check(session.current())
                 val lists = api.getLists().distinctBy { it.id }
@@ -236,6 +352,7 @@ internal class ListsComponentDefault(
         load(current, request = {
             val metadata = if (cursor == null) api.getList(list.id) else list
             check(metadata.id == list.id)
+            check(session.current())
             metadata to api.getListAccounts(list.id, cursor)
         }) { (metadata, page) ->
             next = page.nextMaxId?.takeIf { it.isNotBlank() && cursors.add(it) }
@@ -253,21 +370,17 @@ internal class ListsComponentDefault(
         if (!canUseSession()) return
         state.value = current.copy(loading = true)
         read = scope.launch {
-            val result = execute(catalog = current.selected == null, block = request)
+            val result = execute(block = request)
             ensureActive()
             if (!canUseSession()) return@launch
             state.value = result.fold(apply) { current.copy(failed = true, failureId = current.failureId + 1) }
             val error = result.exceptionOrNull() ?: return@launch
             val logout = (error as? TackleException)?.action == TackleException.Action.LOGOUT
-            if (canUseSession() && (current.selected != null || logout)) onError(error)
+            if (canUseSession() && logout) onError(error)
         }
     }
 
-    private class Change(val model: Model, val id: String, val affectsHome: Boolean) {
-        constructor(model: Model, list: MastodonList) : this(model, list.id, list.exclusive == true)
-    }
-
-    private fun change(operation: suspend (Model) -> Change) {
+    private fun change(operation: suspend (Model) -> Outcome.Applied) {
         if (!canUseSession()) return
         val current = state.value
         state.value = current.copy(busy = true, changeFailed = false)
@@ -289,13 +402,12 @@ internal class ListsComponentDefault(
         }
     }
 
-    private suspend fun <T> execute(catalog: Boolean = false, block: suspend () -> T): Result<T> {
-        val context = if (catalog) session else EmptyCoroutineContext
-        return withContext(dispatchers.io + context) {
+    private suspend fun <T> execute(block: suspend () -> T): Result<T> {
+        return withContext(dispatchers.io + session) {
             runCatching {
                 check(session.current())
                 block()
-            }.onFailure { if (it is CancellationException) throw it }
+            }.onFailure { if (it is CancellationException) ensureActive() }
         }
     }
 }

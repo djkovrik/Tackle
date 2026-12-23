@@ -1,0 +1,19 @@
+<resources>
+    <string name="list_editor_create">Создать</string>
+    <string name="list_editor_name">Название</string>
+    <string name="list_editor_required">Введите название</string>
+    <string name="list_editor_replies">Ответы</string>
+    <string name="list_editor_collapsed">Свёрнуто</string>
+    <string name="list_editor_expanded">Развёрнуто</string>
+    <string name="list_editor_exclusive">Скрыть посты участников из главной ленты</string>
+    <string name="list_editor_saving">Сохраняем…</string>
+    <string name="list_editor_deleting">Удаляем…</string>
+    <string name="list_editor_failed">Не удалось сохранить список. Правки остались в форме.</string>
+    <string name="list_editor_delete_failed">Не удалось удалить список.</string>
+    <string name="list_editor_uncertain">Возможно, сервер уже применил изменения. Сверьтесь с каталогом списков перед повторной отправкой.</string>
+    <string name="list_editor_verify">Проверить список</string>
+    <string name="list_editor_checking">Проверяем список…</string>
+    <string name="list_editor_discard_title">Выйти без сохранения?</string>
+    <string name="list_editor_discard_note">Все изменения будут потеряны.</string>
+    <string name="list_editor_discard">Выйти без сохранения</string>
+</resources>

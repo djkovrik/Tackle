@@ -28,4 +28,5 @@
     <string name="lists_reply_none">Не показывать ответы</string>
     <string name="lists_exclusive">Скрыть публикации участников из главной ленты</string>
     <string name="lists_hidden">Скрыты из главной ленты</string>
+    <string name="window_close_list">Изменения списка будут потеряны.</string>
 </resources>

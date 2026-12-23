@@ -19,12 +19,10 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,32 +40,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
-import com.sedsoftware.tackle.compose.ui.reactions.Identity
 import com.sedsoftware.tackle.compose.ui.reactions.Retry
 import com.sedsoftware.tackle.domain.model.MastodonList
 import com.sedsoftware.tackle.root.ListsComponent
 import com.sedsoftware.tackle.root.ListsComponent.Model
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_back
-import tackle.shared.compose.generated.resources.editor_close
 import tackle.shared.compose.generated.resources.lists_account_hint
 import tackle.shared.compose.generated.resources.lists_change_failed
 import tackle.shared.compose.generated.resources.lists_failed
 import tackle.shared.compose.generated.resources.lists_follow_hint
 import tackle.shared.compose.generated.resources.lists_hidden
-import tackle.shared.compose.generated.resources.lists_members_empty
-import tackle.shared.compose.generated.resources.lists_members_failed
-import tackle.shared.compose.generated.resources.lists_members_hint
-import tackle.shared.compose.generated.resources.lists_members_title
 import tackle.shared.compose.generated.resources.lists_membership
 import tackle.shared.compose.generated.resources.lists_open
 import tackle.shared.compose.generated.resources.lists_profile_empty
-import tackle.shared.compose.generated.resources.lists_remove
 import tackle.shared.compose.generated.resources.lists_title
 import tackle.shared.compose.generated.resources.lists_unsupported
-import tackle.shared.compose.generated.resources.reactions_load_more
 import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
@@ -77,14 +66,17 @@ internal fun ListsContent(component: ListsComponent) {
     val state = rememberLazyListState()
     val rows = rememberListRows()
     val back = remember { FocusRequester() }
-    if (selected == null && model.accountHandle == null) {
+    if (selected != null) {
+        key(selected.id) { Members(component, model, selected, back) }
+        return
+    }
+    if (model.accountHandle == null) {
         ListsCatalog(component, model, state, rows, back)
         return
     }
     TackleScreenTemplate(
         navigationModifier = Modifier.testTag("lists-back").focusRequester(back),
-        titleString = selected?.let { stringResource(Res.string.lists_members_title, it.title) }
-            ?: stringResource(Res.string.lists_title),
+        titleString = stringResource(Res.string.lists_title),
         navigationIcon = Res.drawable.editor_back,
         navigationDescription = stringResource(Res.string.status_content_description_back),
         onNavigationClick = component::onBack,
@@ -94,7 +86,6 @@ internal fun ListsContent(component: ListsComponent) {
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (model.changeFailed) ChangeError()
                 when {
-                    selected != null -> Members(component, model)
                     model.loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(20.dp))
                     model.failed -> key(model.failureId) {
                         Retry(stringResource(Res.string.lists_failed), { component.onRetryRead(model.failureId) })
@@ -166,7 +157,7 @@ private fun ListRow(
                 )
             }
             Row(
-                modifier = rowFocus(list.id).weight(1f)
+                modifier = rowFocus(list.id).testTag("lists-open-${list.id}").weight(1f)
                     .clickable(enabled = !model.busy, role = Role.Button, onClickLabel = open, onClick = onOpen)
                     .heightIn(min = 56.dp).padding(vertical = 12.dp, horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -182,41 +173,6 @@ private fun ListRow(
                     }
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Members(component: ListsComponent, model: Model) {
-    LazyColumn(horizontalAlignment = Alignment.CenterHorizontally, contentPadding = PaddingValues(vertical = 12.dp)) {
-        item {
-            Text(
-                stringResource(Res.string.lists_members_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            )
-        }
-        items(model.members, key = { it.id }) { account ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Identity(account, Modifier.weight(1f).padding(vertical = 12.dp))
-                IconButton(
-                    onClick = { component.onRemoveMember(account.id) },
-                    enabled = !model.busy && !model.loading && !model.failed,
-                ) {
-                    Icon(painterResource(Res.drawable.editor_close), stringResource(Res.string.lists_remove, account.acct))
-                }
-            }
-        }
-        item {
-            when {
-                model.loading -> CircularProgressIndicator(Modifier.padding(16.dp))
-                model.failed -> Retry(stringResource(Res.string.lists_members_failed), component::onRetry, enabled = !model.busy)
-                model.hasMore -> TextButton(onClick = component::onLoadMore, enabled = !model.busy) {
-                    Text(stringResource(Res.string.reactions_load_more))
-                }
-                model.members.isEmpty() -> Text(stringResource(Res.string.lists_members_empty))
             }
         }
     }

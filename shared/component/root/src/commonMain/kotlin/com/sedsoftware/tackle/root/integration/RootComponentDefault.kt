@@ -397,6 +397,7 @@ class RootComponentDefault internal constructor(
         is Child.Auth, is Child.Editor, is Child.Edit -> true
         is Child.Moderation -> component.model.value.report != null
         is Child.Collections -> component.model.value.draft != null
+        is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null }
         else -> false
     }
 
@@ -680,8 +681,9 @@ class RootComponentDefault internal constructor(
         Child.Lists(
             ListsComponentDefault(
                 componentContext, dispatchers, actions.api, actions.instance,
-                config.accountId, config.handle, config.following,
+                ListOrigin(config.accountId, config.handle, config.following),
                 session = session.listRequest(config.accountId),
+                isCurrentRoute = { stack.active.configuration == config },
                 sessionRevision = session.sessionRevision,
                 close = { if (stack.active.configuration == config) childNavigation.pop() },
                 open = { list ->

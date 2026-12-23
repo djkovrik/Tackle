@@ -28,4 +28,5 @@
     <string name="lists_reply_none">No replies</string>
     <string name="lists_exclusive">Hide members’ posts from Home</string>
     <string name="lists_hidden">Hidden from Home</string>
+    <string name="window_close_list">List changes will be lost.</string>
 </resources>
