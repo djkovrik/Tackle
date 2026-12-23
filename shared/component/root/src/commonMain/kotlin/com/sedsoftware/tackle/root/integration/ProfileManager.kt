@@ -19,13 +19,10 @@ internal class ProfileManager(private val api: AuthorizedApi, private val curren
         return account.also { require(it.id.isNotBlank()) }
     }
 
-    suspend fun endorse(address: String, existing: List<Account>): Account {
-        val account = resolve(address, allowLocalSearch = true)
-        if (existing.none { it.id == account.id }) api.setEndorsed(account.id, true)
-        return account
+    suspend fun setEndorsed(id: String, endorsed: Boolean) {
+        check(current())
+        api.setEndorsed(id, endorsed)
     }
-
-    suspend fun unendorse(id: String) = api.setEndorsed(id, false)
 
     private companion object {
         const val NOT_FOUND = 404

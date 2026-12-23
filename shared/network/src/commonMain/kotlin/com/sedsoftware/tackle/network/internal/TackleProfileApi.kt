@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.network.internal
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.FeaturedTag
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -20,6 +21,7 @@ import com.sedsoftware.tackle.network.response.FeaturedTagResponse
 import com.sedsoftware.tackle.network.response.ProfileLockResponse
 import com.sedsoftware.tackle.network.response.StatusTagResponse
 import com.sedsoftware.tackle.network.response.UserPreferencesResponse
+import io.ktor.client.call.body
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -126,6 +128,22 @@ internal abstract class TackleProfileApi(
             responseMapper = { Unit },
         )
 
+    // Reconciliation needs a complete page and an unambiguous way to continue.
+    override suspend fun getEndorsements(maxId: String?): AccountPage =
+        executeRequest(
+            requestUrl = "${requestHost()}/api/v1/endorsements",
+            requestMethod = HttpMethod.Get,
+            authenticated = true,
+            responseMapper = { response ->
+                if (response.status != HttpStatusCode.OK) throw SerializationException("Incomplete endorsement page")
+                val accounts = json.decodeFromString<List<AccountResponse>>(response.body())
+                if (accounts.any { it.id.isBlank() || it.acct.isBlank() }) throw SerializationException("Invalid endorsement")
+                AccountPage(items = accounts.map(AccountMapper::map), nextMaxId = response.headers.verifiedNextMaxId())
+            },
+        ) {
+            maxId?.let { cursor -> url { parameters.append("max_id", cursor) } }
+        }
+
     override suspend fun setEndorsed(id: String, endorsed: Boolean) {
         try {
             postEndorsement(id, endorsed, if (endorsed) "endorse" else "unendorse")
@@ -136,15 +154,18 @@ internal abstract class TackleProfileApi(
     }
 
     private suspend fun postEndorsement(id: String, endorsed: Boolean, action: String) =
-        doRequest<EndorsementResponse, Unit>(
-            requestUrl = "$instanceUrl/api/v1/accounts",
+        executeRequest<Unit>(
+            requestUrl = "${requestHost()}/api/v1/accounts",
             requestMethod = HttpMethod.Post,
             authenticated = true,
-            responseMapper = {
-                if (it.endorsed != endorsed) throw SerializationException("Unexpected endorsement state")
+            responseMapper = { response ->
+                val receipt = json.decodeFromString<EndorsementResponse>(response.body())
+                if (response.status != HttpStatusCode.OK || receipt.id != id || receipt.endorsed != endorsed) {
+                    throw SerializationException("Unexpected endorsement state")
+                }
             },
         ) {
-            url { appendPathSegments(id, action) }
+            url { appendPathSegments(id, action, encodeSlash = true) }
         }
 
     override suspend fun getAccountFeaturedTags(id: String): List<FeaturedTag> =
@@ -158,39 +179,62 @@ internal abstract class TackleProfileApi(
         }
 
     override suspend fun getFeaturedTags(): List<FeaturedTag> =
-        doRequest<List<FeaturedTagResponse>, List<FeaturedTag>>(
-            requestUrl = "$instanceUrl/api/v1/featured_tags",
+        executeRequest(
+            requestUrl = "${requestHost()}/api/v1/featured_tags",
             requestMethod = HttpMethod.Get,
             authenticated = true,
-            responseMapper = { tags -> tags.map { FeaturedTag(it.id, it.name) } },
+            responseMapper = { response ->
+                if (response.status != HttpStatusCode.OK || response.headers.verifiedNextMaxId() != null) {
+                    throw SerializationException("Incomplete featured tags")
+                }
+                val tags = json.decodeFromString<List<FeaturedTagResponse>>(response.body())
+                tags.map { it.managementTag() }
+            },
         )
+
+    private fun FeaturedTagResponse.managementTag(): FeaturedTag {
+        val malformed = name.any { it.isWhitespace() || it == '#' }
+        if (id.isBlank() || name.isBlank() || malformed) {
+            throw SerializationException("Invalid featured tag")
+        }
+        return FeaturedTag(id, name)
+    }
 
     override suspend fun getFeaturedTagSuggestions(): List<String> =
         doRequest<List<StatusTagResponse>, List<String>>(
-            requestUrl = "$instanceUrl/api/v1/featured_tags/suggestions",
+            requestUrl = "${requestHost()}/api/v1/featured_tags/suggestions",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { tags -> tags.map { it.name } },
         )
 
     override suspend fun addFeaturedTag(name: String): FeaturedTag =
-        doRequest<FeaturedTagResponse, FeaturedTag>(
-            requestUrl = "$instanceUrl/api/v1/featured_tags",
+        executeRequest(
+            requestUrl = "${requestHost()}/api/v1/featured_tags",
             requestMethod = HttpMethod.Post,
             authenticated = true,
-            responseMapper = { FeaturedTag(it.id, it.name) },
+            responseMapper = { response ->
+                val tag = json.decodeFromString<FeaturedTagResponse>(response.body())
+                val completed = response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created
+                if (!completed || !tag.name.equals(name, ignoreCase = true)) throw SerializationException("Unexpected featured tag")
+                tag.managementTag()
+            },
         ) {
             setBody(FormDataContent(parametersOf("name", name)))
         }
 
     override suspend fun removeFeaturedTag(id: String) =
-        executeRequest(
-            requestUrl = "$instanceUrl/api/v1/featured_tags",
+        executeRequest<Unit>(
+            requestUrl = "${requestHost()}/api/v1/featured_tags",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
-            responseMapper = { Unit },
+            responseMapper = { response ->
+                if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.NoContent) {
+                    throw SerializationException("Unconfirmed featured tag removal")
+                }
+            },
         ) {
-            url { appendPathSegments(id) }
+            url { appendPathSegments(id, encodeSlash = true) }
         }
 
     private fun supportsProfile(version: Int?): Boolean = version != null && version >= PROFILE_API_VERSION

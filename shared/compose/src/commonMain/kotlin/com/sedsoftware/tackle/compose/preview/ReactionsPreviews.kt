@@ -243,14 +243,19 @@ private fun PreviewProfileEndorsementsError() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewProfileEndorsementsChangeError() = ScreenPreview {
-    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, changeFailed = true)
+    val model = ReactionsComponent.Model(
+        section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false,
+        adding = true, draft = "@sam@example.org", changeFailed = true, failedAddition = "sam@example.org",
+    )
     ReactionsContent(ReactionsComponentPreview(model))
 }
 
 @Preview
 @Composable
 private fun PreviewProfileEndorsementsSaving() = ScreenPreview {
-    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, busy = true)
+    val model = ReactionsComponent.Model(
+        section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, busy = true, adding = true,
+    )
     ReactionsContent(ReactionsComponentPreview(model))
 }
 

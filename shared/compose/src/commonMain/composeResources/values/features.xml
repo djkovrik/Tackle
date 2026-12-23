@@ -1,0 +1,17 @@
+<resources>
+    <string name="feature_open_address">Add by address</string>
+    <string name="feature_open_tag">Add hashtag</string>
+    <string name="feature_hint">People can find your posts through these hashtags on your profile.</string>
+    <string name="feature_invalid">Enter one hashtag without spaces or extra # signs.</string>
+    <string name="feature_duplicate">This hashtag is already on your profile.</string>
+    <string name="feature_suggest">Add #%1$s</string>
+    <string name="feature_unrecommend">Stop recommending %1$s</string>
+    <string name="feature_remove_address">Stop recommending this account?</string>
+    <string name="feature_address_detail">%1$s will no longer appear in your profile recommendations. You’ll still follow this account.</string>
+    <string name="feature_remove_tag">Remove #%1$s from your profile?</string>
+    <string name="feature_tag_detail">Your posts with this hashtag will stay where they are.</string>
+    <string name="feature_remove">Remove</string>
+    <string name="feature_loading">Loading hashtags…</string>
+    <string name="feature_uncertain">The change couldn’t be confirmed. Retry to check the current list.</string>
+    <string name="feature_expired">Your account changed. Reopen this screen from your profile.</string>
+</resources>

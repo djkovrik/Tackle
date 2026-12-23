@@ -1,127 +1,165 @@
 package com.sedsoftware.tackle.compose.ui.reactions
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.ReactionsComponent
+import com.sedsoftware.tackle.root.ReactionsComponent.Model
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
-import tackle.shared.compose.generated.resources.editor_back
+import tackle.shared.compose.generated.resources.feature_expired
+import tackle.shared.compose.generated.resources.feature_unrecommend
 import tackle.shared.compose.generated.resources.profile_address
 import tackle.shared.compose.generated.resources.profile_endorsements
 import tackle.shared.compose.generated.resources.profile_endorsements_empty
 import tackle.shared.compose.generated.resources.profile_media
 import tackle.shared.compose.generated.resources.profile_pinned
 import tackle.shared.compose.generated.resources.profile_replies
-import tackle.shared.compose.generated.resources.reactions_error
 import tackle.shared.compose.generated.resources.reactions_followers
 import tackle.shared.compose.generated.resources.reactions_following
-import tackle.shared.compose.generated.resources.reactions_load_more
 import tackle.shared.compose.generated.resources.reactions_posts
-import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
 internal fun ReactionsContent(component: ReactionsComponent) {
     val model by component.model.subscribeAsState()
-    if (model.section != ProfileSection.ENDORSEMENTS) {
+    if (model.section == ProfileSection.ENDORSEMENTS) {
+        Endorsements(component, model)
+    } else {
         ReactionAccounts(component, model)
-        return
     }
-    val state = rememberLazyListState()
-    val draft = rememberFeatureDraft(model.successCount)
-    LaunchedEffect(model.changeFailed) {
-        if (model.changeFailed) state.scrollToItem(0)
-    }
-    TackleScreenTemplate(
-        titleResource = Res.string.profile_endorsements,
-        navigationIcon = Res.drawable.editor_back,
-        navigationDescription = stringResource(Res.string.status_content_description_back),
-        onNavigationClick = component::onBack,
+}
+
+@Composable
+private fun Endorsements(component: ReactionsComponent, model: Model) = MulberryTheme {
+    TackleScreenLayout(
+        modifier = Modifier.imePadding().featureBack(component::onBack),
+        topBar = { ReactionBar(Res.string.profile_endorsements, component::onBack, enabled = !model.busy) },
     ) {
-        LazyColumn(
-            state = state,
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            item {
-                FeatureInput(
-                    draft = draft,
-                    label = Res.string.profile_address,
-                    enabled = model.canChange,
-                    valid = draft.text.trim().removePrefix("@").isNotBlank(),
-                    busy = model.busy,
-                    failed = model.changeFailed,
-                    add = {
-                        draft.markAction(model.successCount)
-                        component.onAdd(it)
-                    },
-                    retry = component::onRetryChange,
-                )
-            }
-            items(model.accounts, key = { it.id }) { account ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Identity(
-                        account = account,
-                        modifier = Modifier.weight(1f)
-                            .clickable(role = Role.Button) { component.onAccountClick(account.id) }
-                            .padding(start = 20.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-                    )
-                    RemoveFeature("@${account.acct}", model.canChange) {
-                        draft.markAction()
-                        component.onRemove(account.id)
-                    }
-                }
-            }
-            item {
-                when {
-                    model.loading -> CircularProgressIndicator(Modifier.padding(16.dp))
-                    model.failed -> Retry(stringResource(Res.string.reactions_error), component::onRetry)
-                    model.hasMore -> TextButton(onClick = component::onLoadMore, enabled = !model.busy) {
-                        Text(stringResource(Res.string.reactions_load_more))
-                    }
-                    model.accounts.isEmpty() -> Text(
-                        text = stringResource(Res.string.profile_endorsements_empty),
-                        modifier = Modifier.padding(20.dp),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
+        if (model.expired) {
+            Text(stringResource(Res.string.feature_expired), Modifier.padding(16.dp))
+        } else {
+            EndorsementList(component, model)
         }
     }
+}
+
+@Composable
+private fun EndorsementList(component: ReactionsComponent, model: Model) {
+    val draft = remember { FeatureDraft() }
+    val state = rememberLazyListState()
+    var previous by remember { mutableStateOf(model) }
+    LaunchedEffect(model) {
+        val before = previous
+        previous = model
+        draft.focusRetry = model.changeFailed && before.failureCount != model.failureCount
+        if (before.removalId != null && model.removalId == null) {
+            val index = before.accounts.indexOfFirst { it.id == before.removalId }.coerceAtMost(model.accounts.lastIndex)
+            draft.focusId = model.accounts.getOrNull(index)?.id
+            draft.focusEditor = draft.focusId == null
+            if (index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.key == draft.focusId }) state.scrollToItem(index + 1)
+        } else if (model.adding != before.adding) {
+            draft.focusEditor = true
+            state.scrollToItem(0)
+        }
+    }
+    AccountList(
+        component, model, state,
+        header = { EndorsementInput(component, model, draft) },
+        empty = Res.string.profile_endorsements_empty,
+        remove = { account ->
+            val label = stringResource(Res.string.feature_unrecommend, account.address(model.localDomain))
+            val focus = rememberFeatureFocus(draft, account.id)
+            IconButton(
+                onClick = { component.onRemove(account.id, model) },
+                enabled = model.canChange && model.failedAddition == null,
+                modifier = Modifier.padding(end = 8.dp).focusRequester(focus).semantics { contentDescription = label },
+            ) {
+                AtlasGlyph(AtlasIcon.LIST_REMOVE)
+            }
+        },
+    )
+    model.accounts.firstOrNull { it.id == model.removalId }?.let { account ->
+        FeatureRemovalDialog(
+            FeatureRemoval(
+                account.address(model.localDomain), false, model.busy, model.changeFailed, model.checking, model.failureCount,
+            ),
+            { component.onCancelRemove(model) },
+        ) {
+            if (model.changeFailed) component.onRetryChange(model) else component.onConfirmRemove(account.id, model)
+        }
+    }
+}
+
+private fun Account.address(domain: String): String =
+    if ('@' in acct || domain.isBlank()) "@$acct" else "@$acct@$domain"
+
+@Composable
+private fun EndorsementInput(component: ReactionsComponent, model: Model, draft: FeatureDraft) {
+    val text = model.draft
+    val address = text.trim().removePrefix("@")
+    val invalidDomain = address.startsWith('@') || address.endsWith('@') || address.count { it == '@' } > 1
+    val invalid = address.isBlank() || address.any { it.isWhitespace() } || invalidDomain
+    val failed = model.changeFailed && model.failedAddition != null
+    FeatureInput(
+        draft = draft,
+        state = FeatureInputState(
+            text = text,
+            tag = false,
+            adding = model.adding,
+            enabled = model.canChange,
+            busy = model.busy,
+            submitting = model.busy && model.removalId == null,
+            failureCount = model.failureCount,
+            failed = failed,
+            checking = model.checking,
+            validation = if (invalid) Res.string.profile_address else null,
+        ),
+        open = component::onOpenAdd,
+        cancel = { component.onCancelAdd(model) },
+        edit = { component.onEditDraft(it, model) },
+        submit = {
+            if (component.model.value === model) {
+                if (failed) component.onRetryChange(model) else component.onAdd(text, model)
+            }
+        },
+    )
 }
 
 @Composable

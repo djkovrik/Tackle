@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.root.integration
 
 import assertk.assertThat
 import assertk.assertions.isEmpty
+import assertk.assertions.isNull
 import assertk.assertions.isEqualTo
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.destroy
@@ -76,8 +77,28 @@ class FeaturedTagsComponentTest : ComponentTest<FeaturedTagsComponent>() {
         component.onAdd(" #Books ")
         everySuspend { api.getFeaturedTagSuggestions() } returns listOf("books", "#Music", "music", "")
         component.onRetry()
-        assertThat(component.model.value).isEqualTo(Model(listOf(books), listOf("Music"), loading = false, successCount = 1))
+        val expected = Model(listOf(books), listOf("Music"), loading = false, successCount = 1)
+        assertThat(component.model.value).isEqualTo(expected)
         verifySuspend(exactly(1)) { api.getFeaturedTags() }
+    }
+
+    @Test
+    fun finalSigmaAndMedialSigmaShareAnUncertainWrite() = runTest {
+        val tag = FeaturedTag("87", "ΟΣ")
+        everySuspend { api.getFeaturedTags() } returns emptyList()
+        everySuspend { api.getFeaturedTagSuggestions() } returns listOf("ΟΣ", "οσ")
+        everySuspend { api.addFeaturedTag("ΟΣ") } throws failure
+        setUp()
+        assertThat(component.model.value.suggestions).isEqualTo(listOf("ΟΣ"))
+        component.onOpenAdd()
+        component.onEditDraft("ΟΣ")
+        component.onAdd("ΟΣ")
+        everySuspend { api.getFeaturedTags() } returns listOf(tag)
+        component.onEditDraft("οσ")
+        component.onAdd("οσ")
+        assertThat(component.model.value.tags).isEqualTo(listOf(tag))
+        verifySuspend(exactly(1)) { api.addFeaturedTag(any()) }
+        verifySuspend(exactly(2)) { api.getFeaturedTags() }
     }
 
     @Test
@@ -87,24 +108,66 @@ class FeaturedTagsComponentTest : ComponentTest<FeaturedTagsComponent>() {
         everySuspend { api.addFeaturedTag("Music") } throws failure
         everySuspend { api.removeFeaturedTag(books.id) } throws failure
         setUp()
-        listOf(" ", "#", "two words", "##tag", "#BOOKS").forEach(component::onAdd)
+        listOf(" ", "#", "# Books", "two words", "##tag", "#BOOKS").forEach { component.onAdd(it) }
         component.onRemove("missing")
         verifySuspend(exactly(0)) { api.addFeaturedTag(any()) }
         verifySuspend(exactly(0)) { api.removeFeaturedTag(any()) }
-        component.onAdd(component.model.value.suggestions.single())
-        assertThat(component.model.value).isEqualTo(Model(listOf(books), listOf("Music"), loading = false, changeFailed = true))
+        component.onSuggestion(component.model.value.suggestions.single())
+        assertThat(component.model.value.failedAddition).isEqualTo("Music")
+        assertThat(component.model.value.checking).isEqualTo(true)
+        assertThat(component.model.value.tags).isEqualTo(listOf(books))
         everySuspend { api.addFeaturedTag("Music") } returns music
         repeat(2) { component.onRetryChange() }
         val added = Model(listOf(books, music), loading = false, successCount = 1)
         assertThat(component.model.value).isEqualTo(added)
         component.onRemove(books.id)
-        assertThat(component.model.value).isEqualTo(added.copy(changeFailed = true))
+        val dialog = component.model.value
+        component.onBack()
+        component.onRemove(books.id)
+        component.onConfirmRemove(books.id, dialog)
+        component.onConfirmRemove(music.id)
+        verifySuspend(exactly(0)) { api.removeFeaturedTag(any()) }
+        component.onConfirmRemove(books.id)
+        val failed = added.copy(changeFailed = true, removalId = books.id, checking = true, failureCount = 1)
+        assertThat(component.model.value).isEqualTo(failed)
         everySuspend { api.removeFeaturedTag(books.id) } returns Unit
-        repeat(2) { component.onRetryChange() }
+        everySuspend { api.getFeaturedTags() } returns listOf(books, music)
+        val stale = component.model.value
+        component.onRetryChange()
+        component.onRetryChange(stale)
+        verifySuspend(exactly(1)) { api.removeFeaturedTag(books.id) }
+        assertThat(component.model.value.checking).isEqualTo(false)
+        component.onRetryChange()
         assertThat(component.model.value).isEqualTo(Model(listOf(music), listOf("books"), loading = false, successCount = 2))
         assertThat(errors).isEqualTo(listOf(failure, failure))
         verifySuspend(exactly(2)) { api.addFeaturedTag("Music") }
-        verifySuspend(exactly(2)) { api.removeFeaturedTag(books.id) }
+        // The verification before the explicit retry consumed the first invocation.
+        verifySuspend(exactly(1)) { api.removeFeaturedTag(books.id) }
+    }
+
+    @Test
+    fun lostRemovalAndFailedManagementReadKeepExactTargetUntilConfirmedAbsent() = runTest {
+        val tag = FeaturedTag("87", "Coffee")
+        everySuspend { api.getFeaturedTags() } returns listOf(books, tag)
+        everySuspend { api.getFeaturedTagSuggestions() } returns listOf("Coffee")
+        everySuspend { api.removeFeaturedTag(tag.id) } throws failure
+        setUp()
+        component.onOpenAdd()
+        component.onRemove(tag.id)
+        component.onConfirmRemove(tag.id)
+        everySuspend { api.getFeaturedTags() } throws TackleException.RemoteServerException(null, 404, null)
+        component.onRetryChange()
+        assertThat(component.model.value.tags).isEqualTo(listOf(books, tag))
+        assertThat(component.model.value.removalId).isEqualTo(tag.id)
+        everySuspend { api.getFeaturedTags() } returns listOf(books)
+        component.onRetryChange()
+        component.onRetryChange()
+        assertThat(component.model.value.removalId).isNull()
+        assertThat(component.model.value.adding).isEqualTo(true)
+        assertThat(component.model.value.tags).isEqualTo(listOf(books))
+        assertThat(component.model.value.suggestions).isEqualTo(listOf("Coffee"))
+        verifySuspend(exactly(1)) { api.removeFeaturedTag(any()) }
+        verifySuspend(exactly(3)) { api.getFeaturedTags() }
     }
 
     @Test

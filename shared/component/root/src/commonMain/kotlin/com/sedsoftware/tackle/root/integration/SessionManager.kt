@@ -34,17 +34,32 @@ internal class SessionManager(
 
     private var quotes: QuotesSession? = null
     private var membershipChecks = mutableSetOf<Pair<String, String>>()
+    private var uncertainEndorsements = mutableSetOf<String>()
     private var checksCurrent: () -> Boolean = { false }
 
     // Collection children can be dismissed and rebuilt before a missing receipt is reconciled.
-    fun pendingMemberships(): MutableSet<Pair<String, String>> {
+    private fun refreshChecks() {
         if (!checksCurrent()) {
             val revision = sessionRevision?.value
             val active = currentSessionCheck()
             checksCurrent = { active() && sessionRevision?.value == revision }
             membershipChecks = mutableSetOf()
+            uncertainEndorsements = mutableSetOf()
         }
+    }
+
+    fun pendingMemberships(): MutableSet<Pair<String, String>> {
+        refreshChecks()
         return membershipChecks
+    }
+
+    fun management(owner: String = settings.ownId): ProfileManagement {
+        refreshChecks()
+        val current = currentSessionCheck()
+        return ProfileManagement(
+            profileRequest { current() && owner.isNotBlank() && owner == settings.ownId },
+            sessionRevision, settings.domainShort, owner, uncertainEndorsements,
+        )
     }
 
     fun quotesSession(): QuotesSession {
@@ -100,6 +115,7 @@ internal class SessionManager(
         closeQuotes()
         checksCurrent = { false }
         membershipChecks = mutableSetOf()
+        uncertainEndorsements = mutableSetOf()
         onSessionEnded(settings)
         settings.token = ""
         settings.vapidPublicKey = ""

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
@@ -64,6 +65,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.root.ReactionsComponent
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
@@ -78,21 +80,22 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 @Composable
 internal fun ReactionAccounts(component: ReactionsComponent, model: ReactionsComponent.Model) = MulberryTheme {
     val title = model.section?.title() ?: if (model.reblogs) Res.string.reactions_boosts else Res.string.reactions_favourites
-    val back = stringResource(Res.string.status_content_description_back)
-    TackleScreenLayout(
-        topBar = {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(end = TackleSpacing.screenEdge),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = component::onBack, modifier = Modifier.semantics { contentDescription = back }) {
-                    AtlasGlyph(AtlasIcon.EDITOR_BACK)
-                }
-                Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            }
-        },
-    ) {
+    TackleScreenLayout(topBar = { ReactionBar(title, component::onBack) }) {
         AccountList(component, model)
+    }
+}
+
+@Composable
+internal fun ReactionBar(title: StringResource, back: () -> Unit, enabled: Boolean = true) {
+    val label = stringResource(Res.string.status_content_description_back)
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(end = TackleSpacing.screenEdge),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = back, enabled = enabled, modifier = Modifier.semantics { contentDescription = label }) {
+            AtlasGlyph(AtlasIcon.EDITOR_BACK)
+        }
+        Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     }
 }
 
@@ -104,8 +107,14 @@ internal object PreserveRowOffset : BringIntoViewSpec {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AccountList(component: ReactionsComponent, model: ReactionsComponent.Model) {
-    val state = rememberLazyListState()
+internal fun AccountList(
+    component: ReactionsComponent,
+    model: ReactionsComponent.Model,
+    state: LazyListState = rememberLazyListState(),
+    empty: StringResource = Res.string.reactions_empty,
+    header: (@Composable () -> Unit)? = null,
+    remove: (@Composable (Account) -> Unit)? = null,
+) {
     val target = model.returnRow
     val complete = !model.loading && !model.hasMore && !model.failed
     val index = target?.let { row -> model.accounts.indexOfFirst { it.id == row.id } }
@@ -113,7 +122,7 @@ private fun AccountList(component: ReactionsComponent, model: ReactionsComponent
     if (target != null && index != null && index >= 0) {
         LaunchedEffect(target, index) {
             // Keep the selected account at its original viewport coordinate, including a partial first row.
-            state.scrollToItem(index, -target.offsetPx)
+            state.scrollToItem(if (header == null) index else index + 1, -target.offsetPx)
             positioned = true
         }
     } else if (target != null && complete) {
@@ -125,8 +134,9 @@ private fun AccountList(component: ReactionsComponent, model: ReactionsComponent
             state = state,
             modifier = Modifier.fillMaxSize().testTag("reactions.list"),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (model.accounts.isEmpty()) Arrangement.Center else Arrangement.Top,
+            verticalArrangement = if (header == null && model.accounts.isEmpty()) Arrangement.Center else Arrangement.Top,
         ) {
+            if (header != null) item { header() }
             items(model.accounts, key = { it.id }) { account ->
                 val focus = remember { FocusRequester() }
                 if (positioned && target != null && target.id == account.id) {
@@ -137,18 +147,21 @@ private fun AccountList(component: ReactionsComponent, model: ReactionsComponent
                         }
                     }
                 }
-                AccountRow(account, modifier = Modifier.focusRequester(focus)) {
-                    val row = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == account.id }
-                    component.onAccountClick(account.id, row?.offset ?: 0)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AccountRow(account, !model.busy, Modifier.weight(1f).focusRequester(focus)) {
+                        val row = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == account.id }
+                        component.onAccountClick(account.id, row?.offset ?: 0)
+                    }
+                    remove?.invoke(account)
                 }
             }
-            item { AccountFooter(component, model) }
+            item { AccountFooter(component, model, empty) }
         }
     }
 }
 
 @Composable
-private fun AccountFooter(component: ReactionsComponent, model: ReactionsComponent.Model) {
+private fun AccountFooter(component: ReactionsComponent, model: ReactionsComponent.Model, empty: StringResource) {
     when {
         model.loading -> Box(Modifier.heightIn(min = TackleSpacing.minimumTarget), contentAlignment = Alignment.Center) {
             MulberryLoading(stringResource(Res.string.reactions_loading), StatePlacement.Embedded)
@@ -159,8 +172,9 @@ private fun AccountFooter(component: ReactionsComponent, model: ReactionsCompone
         )
         model.hasMore -> MulberryButton(
             stringResource(Res.string.reactions_load_more), component::onLoadMore, priority = ButtonPriority.Text,
+            enabled = !model.busy,
         )
-        model.accounts.isEmpty() -> Text(stringResource(Res.string.reactions_empty), Modifier.padding(TackleSpacing.screenEdge))
+        model.accounts.isEmpty() -> Text(stringResource(empty), Modifier.padding(TackleSpacing.screenEdge))
     }
 }
 

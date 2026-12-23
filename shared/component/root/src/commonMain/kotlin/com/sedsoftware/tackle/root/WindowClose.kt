@@ -73,12 +73,25 @@ class WindowClose internal constructor(
         val forms = mutableSetOf<Form>()
         var saving = false
 
+        private fun collectManagement(busy: Boolean, draft: String) {
+            if (busy) saving = true
+            if (draft.isNotEmpty()) forms += Form.Profile
+        }
+
         fun collect(root: Value<ChildStack<*, RootComponent.Child>>) {
             for (entry in watch(root).items) {
                 when (val route = entry.instance) {
                     is RootComponent.Child.Main -> collectTabs(route.component)
                     is RootComponent.Child.AccountProfile -> collectDetail(route.component)
                     is RootComponent.Child.Lists -> collectLists(route.component)
+                    is RootComponent.Child.FeaturedTags -> {
+                        val model = watch(route.component.model)
+                        collectManagement(model.busy, model.draft)
+                    }
+                    is RootComponent.Child.Reactions -> {
+                        val model = watch(route.component.model)
+                        collectManagement(model.busy, model.draft)
+                    }
                     is RootComponent.Child.Collections -> {
                         val component = route.component
                         if (component.model.value.discardRequest != null) component.onKeepEditing()

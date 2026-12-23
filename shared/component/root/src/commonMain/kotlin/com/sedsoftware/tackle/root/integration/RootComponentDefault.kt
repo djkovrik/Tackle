@@ -74,6 +74,7 @@ import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentDefault
 import com.sedsoftware.tackle.root.HistoryComponent
 import com.sedsoftware.tackle.root.ListsComponent
+import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.WindowClose
 import com.sedsoftware.tackle.root.RootComponent.Child
@@ -426,6 +427,8 @@ class RootComponentDefault internal constructor(
             is Child.Edit -> child.component.onBack()
             is Child.Editor -> child.component.onBackButtonClick()
             is Child.AccountProfile -> child.component.onBack()
+            is Child.FeaturedTags -> child.component.onBack()
+            is Child.Reactions -> child.component.onBack()
             is Child.Lists -> child.component.onBack()
             is Child.Collections -> child.component.onClose()
             is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()
@@ -494,7 +497,9 @@ class RootComponentDefault internal constructor(
             )
 
             Config.FeaturedTags -> Child.FeaturedTags(
-                FeaturedTagsComponentDefault(componentContext, dispatchers, actions.api, ::onBack) {
+                FeaturedTagsComponentDefault(
+                    componentContext, dispatchers, actions.api, { childNavigation.pop() }, session.management(),
+                ) {
                     output(ComponentOutput.Common.ErrorCaught(it))
                 }
             )
@@ -733,29 +738,23 @@ class RootComponentDefault internal constructor(
         childNavigation.pushNew(target)
     }
 
-    private fun reactions(config: Config.Reactions, context: ComponentContext, output: (ComponentOutput) -> Unit) =
-        ReactionsComponentDefault(
+    private fun reactions(config: Config.Reactions, context: ComponentContext, output: (ComponentOutput) -> Unit): ReactionsComponent {
+        val access = if (config.section == ProfileSection.ENDORSEMENTS) session.management(config.id) else ProfileManagement()
+        return ReactionsComponentDefault(
             componentContext = context,
             dispatchers = dispatchers,
             reblogs = config.reblogs,
             section = config.section,
-            profiles = ProfileManager(actions.api),
-            load = { cursor ->
-                when (config.section) {
-                    ProfileSection.ENDORSEMENTS -> actions.api.getEndorsements(cursor)
-                    ProfileSection.FOLLOWERS -> actions.api.accountConnections(config.id, true, cursor)
-                    ProfileSection.FOLLOWING -> actions.api.accountConnections(config.id, false, cursor)
-                    null -> if (config.reblogs) actions.api.getRebloggedBy(config.id, cursor)
-                        else actions.api.getFavouritedBy(config.id, cursor)
-                    else -> error("Expected an account list")
-                }
-            },
+            profiles = ProfileManager(actions.api, access::current),
+            access = access,
+            load = { cursor -> actions.api.reactionPage(config, cursor) },
             openAccount = { id ->
                 if (stack.active.configuration == config) openProfile(id)
             },
-            close = ::onBack,
+            close = { childNavigation.pop() },
             onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
         )
+    }
 
     private fun signOut(revoke: Boolean) {
         push.clear()
@@ -1319,6 +1318,8 @@ private class EditorOpening(
 private fun Child.deferPush(): Boolean = when (this) {
     is Child.Auth, is Child.Editor, is Child.Edit -> true
     is Child.AccountProfile -> component.model.value.let { it.dirtyNote || (it.detail != null && it.relationshipBusy) }
+    is Child.FeaturedTags -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
+    is Child.Reactions -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
     is Child.Moderation -> component.model.value.report != null
     is Child.Collections -> component.model.value.draft != null
     is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null || it.pendingMembership != null }
@@ -1343,4 +1344,14 @@ private suspend fun AuthorizedApi.loadProfile(config: Config.AccountProfile, cur
         getAccount(config.id).also { require(it.id == config.id) }
     } else {
         ProfileManager(this, current).resolve(config.address)
+    }
+
+private suspend fun AuthorizedApi.reactionPage(config: Config.Reactions, cursor: String?) =
+    when (config.section) {
+        ProfileSection.ENDORSEMENTS -> getEndorsements(cursor)
+        ProfileSection.FOLLOWERS -> accountConnections(config.id, true, cursor)
+        ProfileSection.FOLLOWING -> accountConnections(config.id, false, cursor)
+        null -> if (config.reblogs) getRebloggedBy(config.id, cursor)
+            else getFavouritedBy(config.id, cursor)
+        else -> error("Expected an account list")
     }

@@ -1,0 +1,17 @@
+<resources>
+    <string name="feature_open_address">Добавить по адресу</string>
+    <string name="feature_open_tag">Добавить тег</string>
+    <string name="feature_hint">По этим тегам в вашем профиле можно найти ваши посты.</string>
+    <string name="feature_invalid">Введите один тег без пробелов и знака # внутри.</string>
+    <string name="feature_duplicate">Этот тег уже есть в профиле.</string>
+    <string name="feature_suggest">Добавить #%1$s</string>
+    <string name="feature_unrecommend">Убрать %1$s из рекомендаций</string>
+    <string name="feature_remove_address">Убрать из рекомендаций?</string>
+    <string name="feature_address_detail">Аккаунт %1$s исчезнет из рекомендаций в вашем профиле. Подписка сохранится.</string>
+    <string name="feature_remove_tag">Убрать #%1$s из профиля?</string>
+    <string name="feature_tag_detail">Посты с этим тегом останутся на месте.</string>
+    <string name="feature_remove">Убрать</string>
+    <string name="feature_loading">Загружаем теги…</string>
+    <string name="feature_uncertain">Изменение не подтверждено. Нажмите «Повторить», чтобы проверить список.</string>
+    <string name="feature_expired">Аккаунт изменился. Откройте экран заново из профиля.</string>
+</resources>

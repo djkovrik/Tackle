@@ -19,18 +19,29 @@ class ReactionsComponentPreview(model: ReactionsComponent.Model) : ReactionsComp
     override fun onLoadMore() = Unit
     override fun onAccountClick(id: String, rowOffsetPx: Int?) = Unit
     override fun onRowRestored(row: ReactionsComponent.ReturnRow) = Unit
-    override fun onAdd(address: String) = Unit
-    override fun onRemove(id: String) = Unit
-    override fun onRetryChange() = Unit
+    override fun onAdd(address: String, source: ReactionsComponent.Model) = Unit
+    override fun onRemove(id: String, source: ReactionsComponent.Model) = Unit
+    override fun onRetryChange(source: ReactionsComponent.Model) = Unit
+    override fun onOpenAdd() = Unit
+    override fun onCancelAdd(source: ReactionsComponent.Model) = Unit
+    override fun onEditDraft(text: String, source: ReactionsComponent.Model) = Unit
+    override fun onCancelRemove(source: ReactionsComponent.Model) = Unit
+    override fun onConfirmRemove(id: String, source: ReactionsComponent.Model) = Unit
 }
 
 class FeaturedTagsComponentPreview(model: FeaturedTagsComponent.Model) : FeaturedTagsComponent {
     override val model: Value<FeaturedTagsComponent.Model> = MutableValue(model)
     override fun onBack() = Unit
     override fun onRetry() = Unit
-    override fun onAdd(name: String) = Unit
-    override fun onRemove(id: String) = Unit
-    override fun onRetryChange() = Unit
+    override fun onAdd(name: String, source: FeaturedTagsComponent.Model) = Unit
+    override fun onRemove(id: String, source: FeaturedTagsComponent.Model) = Unit
+    override fun onRetryChange(source: FeaturedTagsComponent.Model) = Unit
+    override fun onOpenAdd() = Unit
+    override fun onCancelAdd(source: FeaturedTagsComponent.Model) = Unit
+    override fun onEditDraft(text: String, source: FeaturedTagsComponent.Model) = Unit
+    override fun onCancelRemove(source: FeaturedTagsComponent.Model) = Unit
+    override fun onConfirmRemove(id: String, source: FeaturedTagsComponent.Model) = Unit
+    override fun onSuggestion(name: String, source: FeaturedTagsComponent.Model) = Unit
 }
 
 class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : AccountProfileComponent {

@@ -405,7 +405,7 @@
     <string name="featured_change_error">Не удалось сохранить изменение</string>
     <string name="featured_follow">Можно рекомендовать только тех, на кого вы подписаны.</string>
     <string name="featured_add">Добавить</string>
-    <string name="featured_remove">Убрать %1$s из рекомендаций</string>
+    <string name="featured_remove">Убрать %1$s из профиля</string>
     <string name="profile_endorsements_empty">Вы пока никого не рекомендуете</string>
     <string name="profile_close">Закрыть</string>
     <string name="profile_display">Отображаемое имя</string>

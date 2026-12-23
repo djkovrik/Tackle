@@ -200,7 +200,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun search(bundle: SearchRequestBundle): Search =
         doRequest<SearchResponse, Search>(
-            requestUrl = "$instanceUrl/api/v2/search",
+            requestUrl = "${requestHost()}/api/v2/search",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = SearchMapper::map,
@@ -348,9 +348,6 @@ internal class TackleAuthorizedApi(
     override suspend fun getFollowRequests(maxId: String?): AccountPage =
         getAccountPage(maxId, "follow_requests")
 
-    override suspend fun getEndorsements(maxId: String?): AccountPage =
-        getAccountPage(maxId, "endorsements")
-
     private suspend fun getAccountPage(maxId: String?, resource: String, vararg segments: String): AccountPage =
         doRequestWithHeaders<List<AccountResponse>, AccountPage>(
             requestUrl = "${if (resource == "lists") mediaHost() else instanceUrl}/api/v1/$resource",
@@ -378,7 +375,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun lookupAccount(acct: String): Account =
         doRequest<AccountResponse, Account>(
-            requestUrl = "$instanceUrl/api/v1/accounts/lookup",
+            requestUrl = "${requestHost()}/api/v1/accounts/lookup",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = AccountMapper::map,

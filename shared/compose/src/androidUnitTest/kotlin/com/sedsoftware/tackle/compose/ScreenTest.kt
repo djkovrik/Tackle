@@ -24,6 +24,8 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateFeaturedTagsRu160", "CandidateFeaturedInputRu160", "CandidateFeaturedRemovalRu160",
+                "CandidateEndorsementsRu160", "CandidateEndorsementInputRu160", "CandidateEndorsementRemovalRu160",
                 "CandidateProfileAvatarRu160", "CandidateProfilePhotoErrorRu160",
                 "CandidateProfileFieldsRu160", "CandidateProfileFieldAddRu160",
                 "CandidateProfileDiscoveryUnknownRu160", "CandidateProfileDiscoveryOnRu160", "CandidateProfileDiscoveryUnavailableRu160",
@@ -112,6 +114,9 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "FeaturedTags", "FeaturedTagsEmpty", "FeaturedTagsChangeError", "FeaturedTagsError", "FeaturedTagsSaving",
+            "FeaturedTagsSuggestionsError", "ProfileEndorsements", "ProfileEndorsementsChangeError", "ProfileEndorsementsEmpty",
+            "ProfileEndorsementsError", "ProfileEndorsementsSaving",
             "AccountProfile", "AccountProfileCollections", "AccountProfileFeaturedTags", "AccountProfileError",
             "ProfileRequestSent", "ProfileFollowSettings", "ProfileFollowError", "ProfileMoved", "ProfileLookupError",
             "Lists", "ListsEmpty", "ListsError", "ListsEditor", "ListsMembers", "ListsMembership",
@@ -161,6 +166,10 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateFeaturedTagsRu160", "CandidateFeaturedInputRu160", "CandidateFeaturedRemovalRu160",
+            "CandidateFeaturedTagsEn160", "CandidateFeaturedInputEn160", "CandidateFeaturedRemovalEn160",
+            "CandidateEndorsementsRu160", "CandidateEndorsementInputRu160", "CandidateEndorsementRemovalRu160",
+            "CandidateEndorsementsEn160", "CandidateEndorsementInputEn160", "CandidateEndorsementRemovalEn160",
             "CandidateProfileLinks", "CandidateProfileLinksRu160", "CandidateProfileLinksEn160",
             "CandidateProfileReaders", "CandidateProfileTagsRu160",
             "CandidateProfileAvatarRu160", "CandidateProfileHeaderEn160",
