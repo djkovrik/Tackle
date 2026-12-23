@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose
 
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
@@ -429,11 +430,14 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithText("Follow").performClick()
         onNodeWithText("Unfollow").assertIsDisplayed()
         onNodeWithContentDescription("Close screen").performClick()
-        onNodeWithText("Who to follow").performClick()
+        onNodeWithText("People").performClick()
+        onNodeWithText("Who to follow").assertIsSelected()
         onNodeWithContentDescription("Hide suggestion for @alex@example.org").performClick()
         onNodeWithText("Nothing to show yet").assertIsDisplayed()
         onNode(hasText("Directory") and hasClickAction()).performClick()
+        onNodeWithTag("directory.filters").performClick()
         onNodeWithText("Local only").performClick()
+        onNodeWithText("Apply").performClick()
         onNodeWithText("@alex@example.org").performClick()
         onNodeWithText("Account safety").assertIsDisplayed()
     }
@@ -515,6 +519,8 @@ abstract class NavigationTestSession {
         "getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit,
         "getAvailableLocales" to editorLocales,
     )
+
+    protected open fun discoveryApi(default: DiscoveryApi): DiscoveryApi = default
 
     protected fun createHomeRoot(
         lifecycle: LifecycleRegistry,
@@ -615,7 +621,7 @@ abstract class NavigationTestSession {
         )
         return RootComponentDefault(
             DefaultComponentContext(lifecycle, stateKeeper = keeper), DefaultStoreFactory(), publicApi, authorizedApi(api),
-            discovery, collections, fake(), testDatabase(instance), settings, testTools(), dispatchers,
+            discoveryApi(discovery), collections, fake(), testDatabase(instance), settings, testTools(), dispatchers,
         )
     }
 

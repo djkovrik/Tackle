@@ -26,6 +26,35 @@ import kotlin.test.Test
 
 class DiscoveryFlowTest {
     @Test
+    fun directoryAppliesOneAtomicRequestAndRetriesTheSameParameters() {
+        val calls = runFixture("[]", null, "[]") { context, api, dispatcher ->
+            val component = DiscoveryComponentDefault(
+                context, api.discovery, { null }, DiscoveryComponent.Section.Directory(), dispatcher,
+            ) {}
+            component.model.awaitIdle { it.busy }
+            component.onOpenFilters()
+            checkNotNull(component.editor.value).run {
+                local(true)
+                reset()
+                cancel()
+            }
+            component.onOpenFilters()
+            checkNotNull(component.editor.value).run {
+                local(true)
+                active(false)
+                applyFilters()
+            }
+            val failed = component.model.awaitIdle { it.busy }
+            assertThat(failed.feedback).isEqualTo(DiscoveryComponent.Feedback.LOAD_FAILED)
+            assertThat(failed.filterCount).isEqualTo(2)
+            component.onRetry()
+            assertThat(component.model.awaitIdle { it.busy }.feedback).isEqualTo(null)
+        }
+        val path = "GET /api/v1/directory?offset=0&limit=20&local="
+        assertThat(calls).isEqualTo(listOf("${path}false&order=active", "${path}true&order=new", "${path}true&order=new"))
+    }
+
+    @Test
     fun tagFollowRetriesAfterServerFailureWithoutLosingTheLoadedTag() {
         val tag = """{"name":"kotlin","url":"https://example.org/tags/kotlin","history":[],"following":false}"""
         val calls = runFixture(tag, null, tag.replace("false", "true")) { context, api, dispatcher ->

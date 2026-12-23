@@ -1,14 +1,19 @@
 package com.sedsoftware.tackle.discover.discovery.integration
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.HashTag
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.discover.discovery.DirectoryEditor
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Model
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
 
 class DiscoveryComponentPreview(initial: Model = Model()) : DiscoveryComponent {
+    override val editor: StateFlow<DirectoryEditor?> = MutableStateFlow(null)
+    override fun onOpenFilters() = Unit
     override val model: Value<Model> = MutableValue(initial)
     override fun onSection(section: Section) = Unit
     override fun invalidateResults() = Unit

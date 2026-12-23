@@ -98,7 +98,7 @@ internal fun ReactionAccounts(component: ReactionsComponent, model: ReactionsCom
 
 // Restoring a clipped row must not automatically scroll it into full view on focus.
 @OptIn(ExperimentalFoundationApi::class)
-private object PreserveRowOffset : BringIntoViewSpec {
+internal object PreserveRowOffset : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
 }
 
@@ -165,7 +165,7 @@ private fun AccountFooter(component: ReactionsComponent, model: ReactionsCompone
 }
 
 @Composable
-private fun AccountRow(account: Account, modifier: Modifier = Modifier, open: () -> Unit) {
+internal fun AccountRow(account: Account, modifier: Modifier = Modifier, open: () -> Unit) {
     val name = account.displayName.ifBlank { account.username }
     var focused by remember { mutableStateOf(false) }
     val ring = if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, TackleShapes.control) else Modifier

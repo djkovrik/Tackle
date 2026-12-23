@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.discover.discovery
 
+import kotlinx.coroutines.flow.StateFlow
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.HashTag
@@ -25,7 +26,7 @@ interface DiscoveryComponent : DiscoveryUpdates {
         data class Link(val url: String) : Section
     }
 
-    enum class Feedback { LOAD_FAILED, SAVE_FAILED, LINK_UNAVAILABLE }
+    enum class Feedback { LOAD_FAILED, SAVE_FAILED, LINK_UNAVAILABLE, PEOPLE_UNAVAILABLE }
 
     data class Model(
         val section: Section = Section.Tags,
@@ -38,8 +39,16 @@ interface DiscoveryComponent : DiscoveryUpdates {
         val busy: Boolean = false,
         val hasMore: Boolean = false,
         val feedback: Feedback? = null,
-    )
+        val initialDirectory: Section.Directory = Section.Directory(),
+        val directory: Section.Directory = section as? Section.Directory ?: initialDirectory,
+        val people: Section = if (section is Section.Directory) section else Section.Suggestions,
+    ) {
+        val filterCount: Int
+            get() = listOf(directory.local != initialDirectory.local, directory.active != initialDirectory.active).count { it }
+    }
 
+    val editor: StateFlow<DirectoryEditor?>
+    fun onOpenFilters()
     val model: Value<Model>
     fun onSection(section: Section)
     fun onRefresh()

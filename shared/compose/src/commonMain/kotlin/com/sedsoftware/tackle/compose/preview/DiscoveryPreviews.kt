@@ -1,6 +1,14 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.ui.discover.DirectoryForm
 import com.sedsoftware.tackle.compose.ui.discover.FollowedTagsContent
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
@@ -100,3 +108,79 @@ private fun PreviewDiscoveryTagRetry() = ScreenPreview {
         tag = DiscoveryComponentPreview(Model(Section.Tag(tag.name), tag = tag, feedback = Feedback.SAVE_FAILED)),
     )
 }
+
+@Composable
+private fun NarrowExplore(content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth.toFloat() / NARROW_WIDTH, LARGE_FONT)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun NarrowDirectory() = NarrowExplore {
+    DiscoveryPreview(Model(Section.Directory(local = true, active = false), accounts = readers, hasMore = true))
+}
+
+@Composable
+private fun NarrowFilters() = NarrowExplore {
+    SheetPreview {
+        MulberryTheme {
+            DirectoryForm(Section.Directory(local = true, active = false), {}, {}, {}, {}, {})
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateExploreEn160() = NarrowExplore { DiscoveryPreview(Model(tags = discoveryTags)) }
+
+@Preview
+@Composable
+private fun PreviewCandidateExploreRu160() = NarrowExplore { DiscoveryPreview(Model(tags = discoveryTags)) }
+
+@Preview
+@Composable
+private fun PreviewCandidateDirectoryEn160() = NarrowDirectory()
+
+@Preview
+@Composable
+private fun PreviewCandidateDirectoryRu160() = NarrowDirectory()
+
+@Preview
+@Composable
+private fun PreviewCandidateDirectoryFiltersEn160() = NarrowFilters()
+
+@Preview
+@Composable
+private fun PreviewCandidateDirectoryFiltersRu160() = NarrowFilters()
+
+@Preview
+@Composable
+private fun PreviewCandidateDirectoryLoading() = DiscoveryPreview(Model(Section.Directory(), busy = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateDirectoryUnavailable() = DiscoveryPreview(Model(Section.Directory(), feedback = Feedback.PEOPLE_UNAVAILABLE))
+
+@Preview
+@Composable
+private fun PreviewCandidateDirectoryRetry() = DiscoveryPreview(Model(Section.Directory(), feedback = Feedback.LOAD_FAILED))
+
+@Preview
+@Composable
+private fun PreviewCandidateDirectoryPageRetry() = DiscoveryPreview(
+    Model(Section.Directory(local = true), accounts = readers.take(2), hasMore = true, feedback = Feedback.LOAD_FAILED)
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateSuggestionsEmpty() = DiscoveryPreview(Model(Section.Suggestions))
+
+@Preview
+@Composable
+private fun PreviewCandidateSuggestions() = DiscoveryPreview(Model(Section.Suggestions, accounts = readers))
+
+private const val NARROW_WIDTH = 320
+private const val LARGE_FONT = 1.6f

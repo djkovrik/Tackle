@@ -1,0 +1,15 @@
+<resources>
+    <string name="explore_search">Search</string>
+    <string name="explore_tags">Tags</string>
+    <string name="explore_posts">Posts</string>
+    <string name="explore_people">People</string>
+    <string name="explore_filters">Directory settings</string>
+    <string name="explore_summary">Directory settings. %1$s. %2$s. Changed: %3$d</string>
+    <string name="explore_order">Sort by</string>
+    <string name="explore_servers">Servers</string>
+    <string name="explore_all">All servers</string>
+    <string name="explore_reset">Reset</string>
+    <string name="explore_apply">Apply</string>
+    <string name="explore_loading">Loading…</string>
+    <string name="explore_unsupported">This server does not support this section.</string>
+</resources>

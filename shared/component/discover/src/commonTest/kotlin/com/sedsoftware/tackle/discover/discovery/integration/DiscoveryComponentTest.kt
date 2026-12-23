@@ -7,7 +7,10 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.backhandler.BackDispatcher
+import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.essenty.lifecycle.resume
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Feedback
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
@@ -47,12 +50,13 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
     private val link = PreviewCard(url, "Article", "", PreviewCardType.LINK, emptyList(), "", "", "", 0, 0, "", "", "")
     private val offline = TackleException.NetworkException(IllegalStateException("Offline"))
     private val api = mock<DiscoveryApi>()
+    private val back = BackDispatcher()
     private var version: Int? = 1
     private var versionError: Throwable? = null
     private val state get() = component.model.value
 
     override fun createComponent(): DiscoveryComponent = DiscoveryComponentDefault(
-        componentContext = DefaultComponentContext(lifecycle),
+        componentContext = DefaultComponentContext(lifecycle, backHandler = back),
         api = api,
         mastodonApiVersion = { versionError?.let { throw it } ?: version },
         dispatcher = testDispatchers.main,
@@ -70,6 +74,137 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
     fun after() {
         lifecycle.destroy()
         tearDown()
+    }
+
+    @Test
+    fun interruptedDirectoryAppendResumesAtTheSameCursor() = runTest {
+        val late = CompletableDeferred<Unit>()
+        val rows = List(40) { account.copy(id = it.toString()) }
+        everySuspend { api.getDirectory(0, 20, false, true) } returns rows.take(20)
+        everySuspend { api.getDirectory(20, 20, false, true) } returns rows.drop(20)
+        everySuspend { api.getDirectory(40, 20, false, true) } calls {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { late.await() }
+            listOf(account.copy(id = "stale"))
+        }
+        everySuspend { api.getSuggestions(20) } returns emptyList()
+        component.onSection(state.directory)
+        component.onLoadMore()
+        component.onLoadMore()
+        assertThat(state.busy).isTrue()
+        component.onSection(Section.Tags)
+        component.onSection(Section.Suggestions)
+        component.onSection(state.directory)
+        assertThat(state.busy).isFalse()
+        assertThat(state.accounts).isEqualTo(rows)
+        everySuspend { api.getDirectory(40, 20, false, true) } returns listOf(account.copy(id = "new"))
+        component.onLoadMore()
+        late.complete(Unit)
+        assertThat(state.accounts.last().id).isEqualTo("new")
+        verifySuspend(exactly(1)) { api.getDirectory(0, 20, false, true) }
+        verifySuspend(exactly(2)) { api.getDirectory(40, 20, false, true) }
+    }
+
+    @Test
+    fun peopleRememberBothPagesAndApplyOnlyChangedPairs() = runTest {
+        everySuspend { api.getSuggestions(20) } returns listOf(account)
+        everySuspend { api.getDirectory(0, 20, false, true) } returns emptyList()
+        everySuspend { api.getDirectory(0, 20, true, false) } returns listOf(account.copy(id = "local"))
+        component.onSection(state.people)
+        assertThat(state.section).isEqualTo(Section.Suggestions)
+        component.onSection(state.directory)
+        component.onOpenFilters()
+        val old = checkNotNull(component.editor.value)
+        old.local(true)
+        old.active(false)
+        old.reset()
+        assertThat(old.draft.value).isEqualTo(Section.Directory())
+        old.local(true)
+        assertThat(back.back()).isTrue()
+        assertThat(component.editor.value).isNull()
+        assertThat(state.filterCount).isEqualTo(0)
+        component.onOpenFilters()
+        val edit = checkNotNull(component.editor.value)
+        old.applyFilters()
+        old.cancel()
+        assertThat(component.editor.value).isEqualTo(edit)
+        edit.local(true)
+        edit.active(false)
+        verifySuspend(exactly(1)) { api.getDirectory(0, 20, false, true) }
+        edit.applyFilters()
+        edit.applyFilters()
+        assertThat(state.filterCount).isEqualTo(2)
+        assertThat(state.accounts.single().id).isEqualTo("local")
+        component.onOpenFilters()
+        checkNotNull(component.editor.value).applyFilters()
+        component.onSection(Section.Tags)
+        component.onSection(state.people)
+        assertThat(state.section).isEqualTo(Section.Directory(true, false))
+        component.onSection(Section.Suggestions)
+        assertThat(state.accounts.single()).isEqualTo(account)
+        component.onSection(state.directory)
+        assertThat(state.accounts.single().id).isEqualTo("local")
+        component.onOpenFilters()
+        checkNotNull(component.editor.value).run { reset(); cancel() }
+        assertThat(state.filterCount).isEqualTo(2)
+        verifySuspend(exactly(1)) { api.getDirectory(0, 20, true, false) }
+        verifySuspend(exactly(0)) { api.getDirectory(0, 20, false, true) }
+        component.onOpenFilters()
+        checkNotNull(component.editor.value).run { reset(); applyFilters() }
+        assertThat(state.filterCount).isEqualTo(0)
+        assertThat(state.accounts).isEmpty()
+        verifySuspend(exactly(1)) { api.getDirectory(0, 20, false, true) }
+    }
+
+    @Test
+    fun initialOverridesAndDestroyedEditorsAreSessionLocal() = runTest {
+        val initial = Section.Directory(true, false)
+        everySuspend { api.getDirectory(0, 20, true, false) } returns listOf(account)
+        everySuspend { api.getDirectory(0, 20, false, false) } returns emptyList()
+        val other = LifecycleRegistry()
+        val second = DiscoveryComponentDefault(DefaultComponentContext(other), api, { 1 }, initial, testDispatchers.main) {}
+        other.resume()
+        assertThat(second.model.value.filterCount).isEqualTo(0)
+        second.onOpenFilters()
+        checkNotNull(second.editor.value).run { local(false); applyFilters() }
+        assertThat(second.model.value.filterCount).isEqualTo(1)
+        second.onOpenFilters()
+        val pending = checkNotNull(second.editor.value)
+        pending.reset()
+        assertThat(pending.draft.value).isEqualTo(initial)
+        other.destroy()
+        pending.applyFilters()
+        assertThat(second.editor.value).isNull()
+        assertThat(state.people).isEqualTo(Section.Suggestions)
+        assertThat(state.directory).isEqualTo(Section.Directory())
+        verifySuspend(exactly(1)) { api.getDirectory(0, 20, true, false) }
+    }
+
+    @Test
+    fun supersededReadCannotReplaceRetryOrUnsupportedPeopleState() = runTest {
+        val slow = CompletableDeferred<List<com.sedsoftware.tackle.domain.model.Account>>()
+        everySuspend { api.getDirectory(0, 20, false, true) } calls { slow.await() }
+        everySuspend { api.getDirectory(0, 20, true, true) } throws offline
+        everySuspend { api.getSuggestions(20) } throws TackleException.RemoteServerException(null, 404, null)
+        component.onSection(state.directory)
+        assertThat(state.busy).isTrue()
+        component.onOpenFilters()
+        checkNotNull(component.editor.value).run { local(true); applyFilters() }
+        assertThat(state.feedback).isEqualTo(Feedback.LOAD_FAILED)
+        component.onSection(Section.Suggestions)
+        component.onRetry()
+        assertThat(state.feedback).isEqualTo(Feedback.PEOPLE_UNAVAILABLE)
+        component.onSection(state.directory)
+        component.onRetry()
+        slow.complete(listOf(account))
+        assertThat(state.feedback).isEqualTo(Feedback.LOAD_FAILED)
+        assertThat(state.accounts).isEmpty()
+        everySuspend { api.getDirectory(0, 20, true, true) } returns emptyList()
+        component.onRetry()
+        assertThat(state.feedback).isNull()
+        assertThat(state.accounts).isEmpty()
+        assertThat(state.filterCount).isEqualTo(1)
+        verifySuspend(exactly(1)) { api.getSuggestions(20) }
+        verifySuspend(exactly(3)) { api.getDirectory(0, 20, true, true) }
     }
 
     @Test

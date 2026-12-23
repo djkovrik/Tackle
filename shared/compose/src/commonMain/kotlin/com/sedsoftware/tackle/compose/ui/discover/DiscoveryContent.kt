@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,10 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,11 +26,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
 import com.sedsoftware.tackle.compose.ui.explore.SearchPost
-import com.sedsoftware.tackle.compose.ui.reactions.Identity
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Feedback
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Model
@@ -53,61 +47,51 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
-import tackle.shared.compose.generated.resources.discovery_active
 import tackle.shared.compose.generated.resources.discovery_back_links
-import tackle.shared.compose.generated.resources.discovery_directory
 import tackle.shared.compose.generated.resources.discovery_empty
 import tackle.shared.compose.generated.resources.discovery_empty_followed
 import tackle.shared.compose.generated.resources.discovery_followed_tags
-import tackle.shared.compose.generated.resources.discovery_hide
 import tackle.shared.compose.generated.resources.discovery_history
 import tackle.shared.compose.generated.resources.discovery_link_error
 import tackle.shared.compose.generated.resources.discovery_link_posts
-import tackle.shared.compose.generated.resources.discovery_links
 import tackle.shared.compose.generated.resources.discovery_links_disabled
 import tackle.shared.compose.generated.resources.discovery_load_error
-import tackle.shared.compose.generated.resources.discovery_local
 import tackle.shared.compose.generated.resources.discovery_no_history
-import tackle.shared.compose.generated.resources.discovery_recent
 import tackle.shared.compose.generated.resources.discovery_save_error
-import tackle.shared.compose.generated.resources.discovery_suggestions
 import tackle.shared.compose.generated.resources.discovery_tag_error
-import tackle.shared.compose.generated.resources.discovery_trending
 import tackle.shared.compose.generated.resources.editor_back
+import tackle.shared.compose.generated.resources.explore_unsupported
 import tackle.shared.compose.generated.resources.reactions_load_more
-import tackle.shared.compose.generated.resources.reactions_posts
 import tackle.shared.compose.generated.resources.scheduled_refresh
-import tackle.shared.compose.generated.resources.search_hashtags
 import tackle.shared.compose.generated.resources.social_follow
 import tackle.shared.compose.generated.resources.social_unfollow
 import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
-internal fun DiscoveryContent(component: DiscoveryComponent, modifier: Modifier = Modifier) {
+internal fun DiscoveryContent(component: DiscoveryComponent, pages: SaveableStateHolder) {
     val model by component.model.subscribeAsState()
-    Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            when (val section = model.section) {
-                is Section.Link -> {
-                    TextButton(onClick = component::onCloseLink) { Text(stringResource(Res.string.discovery_back_links)) }
-                    Text(section.url, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                else -> {
-                    val title = when (section) {
-                        is Section.Directory -> Res.string.discovery_directory
-                        Section.Suggestions -> Res.string.discovery_suggestions
-                        else -> Res.string.discovery_trending
-                    }
-                    Text(
-                        stringResource(title),
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+    Column(Modifier.fillMaxSize()) {
+        val section = model.section
+        if (section is Section.Link) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = component::onCloseLink) { Text(stringResource(Res.string.discovery_back_links)) }
+                Text(section.url, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Refresh(component, model)
+        } else {
+            DiscoveryNavigation(component, model)
         }
-        DiscoveryList(component, model)
+        val pageKey = when (section) {
+            is Section.Directory -> "directory"
+            is Section.Link -> "link"
+            else -> section.toString()
+        }
+        pages.SaveableStateProvider(pageKey) {
+            if (section == model.people) {
+                key(section) { PeopleList(component, model) }
+            } else {
+                DiscoveryList(component, model, Modifier.padding(horizontal = 16.dp))
+            }
+        }
     }
 }
 
@@ -173,6 +157,7 @@ private fun FeedbackRow(component: DiscoveryComponent, model: Model) {
                 Res.string.discovery_load_error
             }
             Feedback.SAVE_FAILED -> Res.string.discovery_save_error
+            Feedback.PEOPLE_UNAVAILABLE -> Res.string.explore_unsupported
             Feedback.LINK_UNAVAILABLE -> Res.string.discovery_link_error
             null -> return@Column
         }
@@ -190,49 +175,6 @@ private fun FeedbackRow(component: DiscoveryComponent, model: Model) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Sections(component: DiscoveryComponent, model: Model) {
-    Column {
-        val directory = model.section as? Section.Directory
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                Section.Tags to Res.string.search_hashtags,
-                Section.Posts to Res.string.reactions_posts,
-                Section.Links to Res.string.discovery_links,
-                (directory ?: Section.Directory()) to Res.string.discovery_directory,
-                Section.Suggestions to Res.string.discovery_suggestions,
-            ).forEach { (section, label) ->
-                FilterChip(
-                    selected = section == model.section,
-                    enabled = !model.busy,
-                    onClick = { component.onSection(section) },
-                    label = { Text(stringResource(label)) },
-                )
-            }
-        }
-        if (directory != null) {
-            HorizontalDivider()
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = directory.local,
-                    enabled = !model.busy,
-                    onClick = { component.onSection(directory.copy(local = !directory.local)) },
-                    label = { Text(stringResource(Res.string.discovery_local)) },
-                )
-                listOf(true to Res.string.discovery_active, false to Res.string.discovery_recent).forEach { (active, label) ->
-                    FilterChip(
-                        selected = directory.active == active,
-                        enabled = !model.busy,
-                        onClick = { component.onSection(directory.copy(active = active)) },
-                        label = { Text(stringResource(label)) },
-                    )
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun DiscoveryList(component: DiscoveryComponent, model: Model, modifier: Modifier = Modifier) {
     Column(modifier) {
@@ -242,9 +184,6 @@ private fun DiscoveryList(component: DiscoveryComponent, model: Model, modifier:
         val finished = !model.busy && !model.hasMore && model.feedback == null
         val empty = model.accounts.isEmpty() && model.statuses.isEmpty() && model.tags.isEmpty() && model.links.isEmpty()
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
-            if (model.section !is Section.Link && model.section != Section.FollowedTags) {
-                item { Sections(component, model) }
-            }
             if (empty && finished) item {
                 val message = when (model.section) {
                     Section.FollowedTags -> Res.string.discovery_empty_followed
@@ -259,21 +198,6 @@ private fun DiscoveryList(component: DiscoveryComponent, model: Model, modifier:
                 ) {
                     Text("#${tag.name}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
                     if (tag.history.isNotEmpty()) TagHistory(tag)
-                }
-                HorizontalDivider()
-            }
-            items(model.accounts, key = { it.id }) { account ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Identity(
-                        account,
-                        Modifier.weight(1f).clickable(role = Role.Button) { component.onAccountClick(account.id) }
-                            .padding(vertical = 10.dp),
-                    )
-                    if (model.section == Section.Suggestions) {
-                        IconButton(onClick = { component.onDismissSuggestion(account.id) }, enabled = !model.busy) {
-                            Icon(Icons.Default.Close, stringResource(Res.string.discovery_hide, account.acct))
-                        }
-                    }
                 }
                 HorizontalDivider()
             }

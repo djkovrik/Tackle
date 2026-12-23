@@ -43,7 +43,12 @@ class ExploreTabComponentDefault(
     )
 
     init {
-        val subscription = search.model.subscribe { if (it.query.isNotBlank()) discovery.onCloseLink() }
+        val subscription = search.model.subscribe {
+            if (it.query.isNotBlank()) {
+                discovery.editor.value?.cancel()
+                discovery.onCloseLink()
+            }
+        }
         lifecycle.doOnDestroy { subscription.cancel() }
     }
 }
