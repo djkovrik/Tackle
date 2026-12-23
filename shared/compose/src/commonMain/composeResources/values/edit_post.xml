@@ -1,0 +1,11 @@
+<resources>
+    <string name="edit_loading">Loading original post…</string>
+    <string name="edit_add_warning">Add content warning</string>
+    <string name="edit_discard_title">Leave without saving?</string>
+    <string name="edit_discard_note">Your unsaved changes will be lost.</string>
+    <string name="edit_discard">Leave without saving</string>
+    <string name="edit_unavailable">This post has changed or can no longer be edited. You can copy your changes before leaving.</string>
+    <string name="edit_media_summary">Attachments (%1$d) · unchanged</string>
+    <string name="edit_poll_summary">Poll · unchanged</string>
+    <string name="window_close_edit">Your changes to the published post will be lost.</string>
+</resources>

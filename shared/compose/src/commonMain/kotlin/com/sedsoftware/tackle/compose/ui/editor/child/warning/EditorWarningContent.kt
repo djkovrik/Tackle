@@ -37,21 +37,23 @@ internal fun EditorWarningContent(
     text: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
+    inputFocus: FocusRequester? = null,
     onTextInput: (String) -> Unit = {},
     onTextClear: () -> Unit = {},
 ) {
     val label = stringResource(Res.string.editor_warning_hint)
     val clear = stringResource(Res.string.editor_warning_clear)
-    val focus = remember { FocusRequester() }
+    val focus = inputFocus ?: remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth(), TackleShapes.media, colors.warningContainer, colors.onWarningContainer) {
         Column(Modifier.padding(start = 8.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.tackleActionSize()) {
                 AtlasGlyph(AtlasIcon.EDITOR_ALERT)
                 Text(label, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.labelLarge)
-                if (text.isNotEmpty()) {
+                if (text.isNotEmpty() || inputFocus != null) {
                     IconButton(
-                        enabled = enabled,
+                        enabled = enabled && !readOnly,
                         onClick = {
                             focus.requestFocus()
                             onTextClear()
@@ -64,6 +66,7 @@ internal fun EditorWarningContent(
                 value = text,
                 onValueChange = onTextInput,
                 enabled = enabled,
+                readOnly = readOnly,
                 maxLines = 4,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 cursorBrush = SolidColor(colors.onWarningContainer),

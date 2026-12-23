@@ -1,0 +1,11 @@
+<resources>
+    <string name="edit_loading">Загрузка исходного поста…</string>
+    <string name="edit_add_warning">Добавить предупреждение</string>
+    <string name="edit_discard_title">Выйти без сохранения?</string>
+    <string name="edit_discard_note">Несохранённые правки будут потеряны.</string>
+    <string name="edit_discard">Выйти без сохранения</string>
+    <string name="edit_unavailable">Пост изменился или больше недоступен для правки. Перед выходом можно скопировать свои изменения.</string>
+    <string name="edit_media_summary">Вложения (%1$d) · без изменений</string>
+    <string name="edit_poll_summary">Опрос · без изменений</string>
+    <string name="window_close_edit">Изменения опубликованного поста не сохранятся.</string>
+</resources>

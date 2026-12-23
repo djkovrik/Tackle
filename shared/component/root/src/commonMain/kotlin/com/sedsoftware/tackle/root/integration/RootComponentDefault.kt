@@ -746,7 +746,7 @@ class RootComponentDefault internal constructor(
 
     private fun onUpdated(status: Status) {
         if ((stack.active.configuration as? Config.Edit)?.id != status.id) return
-        updateRows(status)
+        updateRows(status, fromEdit = true)
         childNavigation.pop()
     }
 
@@ -792,8 +792,19 @@ class RootComponentDefault internal constructor(
         stack.active.closeViewer(id)
     }
 
-    private fun updateRows(status: Status) {
+    private fun checkEdit(id: String, status: Status? = null) {
+        stack.value.items.forEach { entry ->
+            if ((entry.configuration as? Config.Edit)?.id == id) {
+                (entry.instance as? Child.Edit)?.component?.onSourceChanged(status)
+            }
+        }
+    }
+
+    private fun updateRows(status: Status) = updateRows(status, fromEdit = false)
+
+    private fun updateRows(status: Status, fromEdit: Boolean) {
         val id = (status.reblog ?: status).id
+        if (!fromEdit) checkEdit(id, status.reblog ?: status)
         editors.checkSource(id, status.reblog ?: status)
         if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
         invalidateMedia(id)
@@ -826,6 +837,7 @@ class RootComponentDefault internal constructor(
     }
 
     internal fun onDeleted(id: String) {
+        checkEdit(id)
         editors.checkSource(id)
         if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
         session.onDeleted(id)
@@ -902,6 +914,13 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private fun openEdit(post: Status) {
+        if (post.account.id.isBlank() || post.account.id != actions.ownId()) return
+        if (post.id.isNotBlank() && post.reblog == null && stack.active.instance !is Child.Edit) {
+            childNavigation.pushNew(Config.Edit(post.id))
+        }
+    }
+
     private fun onStatusOutput(output: ComponentOutput.SingleStatus) {
         when (output) {
             is ComponentOutput.SingleStatus.CollectionRequested -> openCollections(actions.ownId(), output.id)
@@ -912,9 +931,7 @@ class RootComponentDefault internal constructor(
                 }
             }
 
-            is ComponentOutput.SingleStatus.EditRequested -> {
-                if (stack.active.instance !is Child.Edit) childNavigation.pushNew(Config.Edit(output.status.id))
-            }
+            is ComponentOutput.SingleStatus.EditRequested -> openEdit(output.status)
 
             is ComponentOutput.SingleStatus.QuoteCalled -> {
                 editors.open(Config.Editor(quote = output.target))
@@ -1142,9 +1159,12 @@ private fun ComponentContext.routeOutput(
         val description = event is ComponentOutput.SingleStatus.AlternateTextClicked
         val media = event is ComponentOutput.SingleStatus.ViewImage || event is ComponentOutput.SingleStatus.ViewVideo
         val composing = event is ComponentOutput.SingleStatus.QuoteCalled || event is ComponentOutput.SingleStatus.ReplyCalled
-        val protected = history || description || media || composing
+        val edit = event is ComponentOutput.SingleStatus.EditRequested ||
+            (config is Config.Edit && event != ComponentOutput.StatusEditor.BackButtonClicked)
+        val protected = history || description || media || composing || edit
         if (protected && !current()) return@output
-        if ((protected || event is ComponentOutput.ProfileTab) && active() != config) return@output
+        val requiresActive = protected || config is Config.Edit || event is ComponentOutput.ProfileTab
+        if (requiresActive && active() != config) return@output
         val statusId = config.mediaSource()
         if (event is ComponentOutput.SingleStatus.AlternateTextClicked && statusId != null) {
             dispatch(event.copy(statusId = statusId))

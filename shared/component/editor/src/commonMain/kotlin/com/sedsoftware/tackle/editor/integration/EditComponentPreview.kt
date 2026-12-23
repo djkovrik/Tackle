@@ -12,5 +12,7 @@ class EditComponentPreview(model: Model) : EditComponent {
     override fun onSensitiveChanged(sensitive: Boolean) = Unit
     override fun onSave() = Unit
     override fun onRetry() = Unit
+    override fun onDiscard() = Unit
+    override fun onKeepEditing() = Unit
     override fun onBack() = Unit
 }

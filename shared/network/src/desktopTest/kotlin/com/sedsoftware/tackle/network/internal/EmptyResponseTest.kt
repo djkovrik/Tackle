@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.Json
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
+import com.sedsoftware.tackle.domain.model.StatusUpdate
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.api.PostRequest
 import kotlinx.coroutines.CompletableDeferred
@@ -200,6 +201,27 @@ class EmptyResponseTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun editSourceAndWriteStayBoundToOriginalPostAndSession() = runTest {
+        val edit = StatusUpdate("Revision", "", false, emptyList())
+        val requests = withApi(Response(HTTP_FORBIDDEN), Response(HTTP_FORBIDDEN)) { host ->
+            val api = TackleAuthorizedApi({ "$host/replacement" }, { "replacement" })
+            var current = true
+            withContext(PostRequest("42", host, "original") { current }) {
+                assertFailsWith<IllegalStateException> { api.getStatusSource("43") }
+                assertFailsWith<IllegalStateException> { api.updateStatus("43", edit) }
+                assertFailsWith<TackleException.RemoteServerException> { api.getStatusSource("42") }
+                assertFailsWith<TackleException.RemoteServerException> { api.updateStatus("42", edit) }
+                current = false
+                assertFailsWith<IllegalStateException> { api.getStatusSource("42") }
+                assertFailsWith<IllegalStateException> { api.updateStatus("42", edit) }
+            }
+        }
+        assertThat(requests).isEqualTo(
+            listOf("GET /api/v1/statuses/42/source Bearer original", "PUT /api/v1/statuses/42 Bearer original")
+        )
     }
 
     @Test

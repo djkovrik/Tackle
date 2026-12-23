@@ -52,6 +52,9 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.ScheduledStatusParams
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
+import com.sedsoftware.tackle.domain.api.PostRequest
+import com.sedsoftware.tackle.domain.api.TackleDatabase
+import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusContext
 import com.sedsoftware.tackle.domain.model.StatusEdit
 import com.sedsoftware.tackle.domain.model.StatusSource
@@ -61,6 +64,7 @@ import com.sedsoftware.tackle.root.gateway.EditComponentApi
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
+import com.sedsoftware.tackle.editor.EditComponent
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.integration.MainComponentPreview
@@ -95,6 +99,7 @@ import kotlin.test.Test
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
@@ -465,42 +470,41 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     }
 
     @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    private fun editCases() = EditCases(component, authorized, settings, systemBack, mainOutput) { threadOutput(it) }
+
     @Test
-    fun editingFromThreadKeepsRejectedDraftAndAppliesSuccessfulResponseToBothParents() = runTest {
-        val main = (component.childStack.active.instance as RootComponent.Child.Main).component
-        val post = ReplyFixtures.status
-        settings.ownId = post.account.id
-        everySuspend { authorized.getStatus(post.id) } returns post
-        everySuspend { authorized.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
-        everySuspend { authorized.getStatusSource(post.id) } throws TackleException.RemoteServerException(null, 503, null)
-        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(post.id))
-        val thread = component.childStack.active.instance as RootComponent.Child.Thread
-        repeat(2) { threadOutput(ComponentOutput.SingleStatus.EditRequested(post)) }
-        val edit = (component.childStack.active.instance as RootComponent.Child.Edit).component
-        assertThat(edit.model.value.loadFailed).isEqualTo(true)
-        everySuspend { authorized.getStatusSource(post.id) } returns StatusSource(post.id, "@jo original", "Warning")
-        edit.onRetry()
-        assertThat(edit.model.value.text).isEqualTo("@jo original")
-        assertThat(edit.model.value.spoilerText).isEqualTo("Warning")
-        assertThat(edit.model.value.canSave).isEqualTo(false)
-        edit.onTextChanged("New text")
-        edit.onSpoilerChanged("")
-        edit.onSensitiveChanged(true)
-        val update = StatusUpdate("New text", "", true, emptyList(), language = post.language)
-        everySuspend { authorized.updateStatus(post.id, update) } throws TackleException.RemoteServerException(null, 422, null)
-        edit.onSave()
-        assertThat(edit.model.value.saveFailed).isEqualTo(true)
-        assertThat(edit.model.value.text).isEqualTo("New text")
-        assertThat(edit.model.value.canSave).isEqualTo(true)
-        val saved = post.copy(content = "<p>New text</p>", contentAsPlainText = "New text", sensitive = true)
-        every { main.updateStatus(saved) } returns Unit
-        everySuspend { authorized.updateStatus(post.id, update) } returns saved
-        edit.onSave()
-        assertThat(component.childStack.active.instance).isEqualTo(thread)
-        assertThat(thread.component.items.value.items).isEqualTo(listOf(saved))
-        verify(exactly(1)) { main.updateStatus(saved) }
-        verifySuspend(exactly(2)) { authorized.updateStatus(post.id, update) }
-    }
+    fun editingFromThreadKeepsRejectedDraftAndAppliesSuccessfulResponseToBothParents() =
+        editCases().editingFromThreadKeepsRejectedDraftAndAppliesSuccessfulResponseToBothParents()
+
+    @Test
+    fun editingWithMediaProtectsDraftOnSystemBackAndWindowClose() =
+        editCases().editingWithMediaProtectsDraftOnSystemBackAndWindowClose()
+
+    @Test
+    fun unauthorizedEditWriteClosesTheCurrentSession() = editCases().unauthorizedWrite(replaceToken = false)
+
+    @Test
+    fun unauthorizedEditWriteCannotCloseTheReplacementSession() = editCases().unauthorizedWrite(replaceToken = true)
+
+    @Test
+    fun tokenReplacementDuringSourceCheckCannotWriteOrLogOutNewSession() =
+        editCases().tokenReplacementDuringSourceCheckCannotWriteOrLogOutNewSession()
+
+    @Test
+    fun serverChangeWithSameAccountIdBlocksReadsAndWrites() =
+        editCases().serverChangeWithSameAccountIdBlocksReadsAndWrites()
+
+    @Test
+    fun oldWriteCompletionCannotPopOrUpdateRowsInANewSession() =
+        editCases().oldWriteCompletionCannotPopOrUpdateRowsInANewSession()
+
+    @Test
+    fun foreignOrStaleEditRequestsDoNotReadTheSource() =
+        editCases().foreignOrStaleEditRequestsDoNotReadTheSource()
+
+    @Test
+    fun deletionWhileEditingBlocksSubmissionOfTheDraft() =
+        editCases().deletionWhileEditingBlocksSubmissionOfTheDraft()
 
     @Test
     fun favouritesKeepRowsOnAppendFailureAndStopAtRepeatedCursor() = runTest {
@@ -734,7 +738,12 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         dispatchers = testDispatchers,
         session = testSession(settings, oauth, sessions),
         actions = StatusDependencies(DefaultStoreFactory(), authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
-            val api = EditComponentApi(authorized, settings, mock())
+            val limits = Instance.Config.Statuses(maxCharacters = 64)
+            val instance = Instance(domain = settings.domainShort, config = Instance.Config(statuses = limits))
+            val database = mock<TackleDatabase> {
+                everySuspend { getCachedInstanceInfo() } returns flowOf(instance)
+            }
+            val api = EditComponentApi(authorized, settings, database)
             EditComponentDefault(context, DefaultStoreFactory(), api, id, testDispatchers, output)
         },
         authComponent = { _, output -> authOutput = output; mock<AuthComponent>() },
@@ -1562,4 +1571,194 @@ private fun RootComponent.checkNestedReply(
     val original = (childStack.active.instance as RootComponent.Child.Thread).component
     assertThat(original.model.value.statusId).isEqualTo(outer.id)
     assertThat(original.items.value.items).isEqualTo(listOf(outer, parent, answer))
+}
+
+@OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+private class EditCases(
+    private val component: RootComponent,
+    private val authorized: AuthorizedApi,
+    private val settings: SessionSettings,
+    private val systemBack: BackDispatcher,
+    private val mainOutput: (ComponentOutput) -> Unit,
+    private val threadOutput: (ComponentOutput) -> Unit,
+) {
+    fun editingFromThreadKeepsRejectedDraftAndAppliesSuccessfulResponseToBothParents() = runTest {
+        val main = (component.childStack.active.instance as RootComponent.Child.Main).component
+        val post = ownPost()
+        everySuspend { authorized.getStatus(post.id) } returns post
+        everySuspend { authorized.getStatusContext(post.id) } returns StatusContext(emptyList(), emptyList())
+        everySuspend { authorized.getStatusSource(post.id) } throws TackleException.RemoteServerException(null, 503, null)
+        mainOutput(ComponentOutput.SingleStatus.ThreadRequested(post.id))
+        val thread = component.childStack.active.instance as RootComponent.Child.Thread
+        repeat(2) { threadOutput(ComponentOutput.SingleStatus.EditRequested(post)) }
+        val edit = (component.childStack.active.instance as RootComponent.Child.Edit).component
+        assertThat(edit.model.value.loadFailed).isEqualTo(true)
+        everySuspend { authorized.getStatusSource(post.id) } returns StatusSource(post.id, "@jo original", "Warning")
+        edit.onRetry()
+        assertThat(edit.model.value.text).isEqualTo("@jo original")
+        assertThat(edit.model.value.spoilerText).isEqualTo("Warning")
+        assertThat(edit.model.value.canSave).isEqualTo(false)
+        edit.onTextChanged("New text")
+        edit.onSpoilerChanged("")
+        edit.onSensitiveChanged(true)
+        val update = StatusUpdate("New text", "", true, emptyList(), language = post.language)
+        everySuspend { authorized.updateStatus(post.id, update) } throws TackleException.RemoteServerException(null, 422, null)
+        edit.onSave()
+        assertThat(edit.model.value.saveFailed).isEqualTo(true)
+        assertThat(edit.model.value.text).isEqualTo("New text")
+        assertThat(edit.model.value.canSave).isEqualTo(true)
+        val saved = post.copy(content = "<p>New text</p>", contentAsPlainText = "New text", sensitive = true)
+        every { main.updateStatus(saved) } returns Unit
+        val pending = CompletableDeferred<Status>()
+        everySuspend { authorized.updateStatus(post.id, update) } calls { pending.await() }
+        val tabs = MainComponentPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview()))
+        every { main.childStack } returns tabs.childStack
+        repeat(4) { edit.onSave() }
+        component.onBack()
+        assertThat(edit.model.value.saving).isEqualTo(true)
+        component.windowClose.request { error("Write in progress") }
+        assertThat(component.windowClose.prompt.value).isEqualTo(WindowClose.Prompt.Saving)
+        pending.complete(saved)
+        assertThat(component.windowClose.prompt.value).isEqualTo(WindowClose.Prompt.Idle)
+        assertThat(component.childStack.active.instance).isEqualTo(thread)
+        assertThat(thread.component.items.value.items).isEqualTo(listOf(saved))
+        verify(exactly(1)) { main.updateStatus(saved) }
+        verifySuspend(exactly(2)) { authorized.updateStatus(post.id, update) }
+    }
+
+    fun editingWithMediaProtectsDraftOnSystemBackAndWindowClose() = runTest {
+        val main = component.childStack.active.instance as RootComponent.Child.Main
+        val tabs = MainComponentPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview()))
+        val mainComponent = main.component
+        every { mainComponent.childStack } returns tabs.childStack
+        val photo = MediaAttachment("photo", MediaAttachmentType.IMAGE, "", "", "", "ALT", "", null)
+        val edit = openEdit(ownPost().copy(mediaAttachments = listOf(photo)))
+        assertThat(edit.model.value.media).isEqualTo(listOf(photo))
+        edit.onTextChanged("")
+        assertThat(edit.model.value.canSave).isEqualTo(true)
+        assertThat(systemBack.back()).isEqualTo(true)
+        assertThat(edit.model.value.confirmingDiscard).isEqualTo(true)
+        val window = component.windowClose
+        window.request { error("The draft must remain open") }
+        val decision = window.prompt.value as WindowClose.Prompt.Confirm
+        assertThat(decision.forms).isEqualTo(setOf(WindowClose.Form.Edit))
+        assertThat(edit.model.value.confirmingDiscard).isEqualTo(false)
+        decision.stay()
+        decision.discard()
+        assertThat(edit.model.value.text).isEqualTo("")
+        component.onBack()
+        edit.onDiscard()
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+        val next = openEdit(ownPost())
+        edit.onBack()
+        edit.onDiscard()
+        edit.onSave()
+        assertThat((component.childStack.active.instance as RootComponent.Child.Edit).component).isEqualTo(next)
+        verifySuspend(exactly(0)) { authorized.updateStatus(any(), any()) }
+    }
+
+    fun unauthorizedWrite(replaceToken: Boolean) = runTest {
+        val post = ownPost()
+        val edit = openEdit(post)
+        val pending = CompletableDeferred<Status>()
+        everySuspend { authorized.updateStatus(post.id, any()) } calls { pending.await() }
+        edit.onTextChanged("My revision")
+        edit.onSave()
+        assertThat(edit.model.value.saving).isEqualTo(true)
+        if (replaceToken) settings.token = "replacement"
+        pending.completeExceptionally(TackleException.RemoteServerException(null, 401, null))
+        if (replaceToken) {
+            assertThat(settings.token).isEqualTo("replacement")
+            assertThat(edit.model.value.unavailable).isEqualTo(true)
+        } else {
+            component.assertSignedOut(settings)
+        }
+        verifySuspend(exactly(1)) { authorized.updateStatus(post.id, any()) }
+    }
+
+    fun tokenReplacementDuringSourceCheckCannotWriteOrLogOutNewSession() = runTest {
+        val post = ownPost()
+        val edit = openEdit(post)
+        edit.onSensitiveChanged(true)
+        val pending = CompletableDeferred<StatusSource>()
+        everySuspend { authorized.getStatusSource(post.id) } calls { pending.await() }
+        edit.onSave()
+        assertThat(edit.model.value.saving).isEqualTo(true)
+        settings.token = "replacement"
+        pending.completeExceptionally(TackleException.RemoteServerException(null, 401, null))
+        assertThat(settings.token).isEqualTo("replacement")
+        assertThat(edit.model.value.unavailable).isEqualTo(true)
+        edit.onSave()
+        verifySuspend(exactly(0)) { authorized.updateStatus(any(), any()) }
+    }
+
+    fun serverChangeWithSameAccountIdBlocksReadsAndWrites() = runTest {
+        val post = ownPost()
+        val edit = openEdit(post)
+        edit.onTextChanged("Revision")
+        settings.domainNormalized = "https://other.example"
+        edit.onSave()
+        assertThat(edit.model.value.unavailable).isEqualTo(true)
+        verifySuspend(exactly(0)) { authorized.updateStatus(any(), any()) }
+        verifySuspend(exactly(1)) { authorized.getStatus(post.id) }
+    }
+
+    fun oldWriteCompletionCannotPopOrUpdateRowsInANewSession() = runTest {
+        val main = (component.childStack.active.instance as RootComponent.Child.Main).component
+        val post = ownPost()
+        val edit = openEdit(post)
+        val pending = CompletableDeferred<Status>()
+        val captured = CompletableDeferred<PostRequest>()
+        val update = StatusUpdate("Source", "Warning", true, emptyList(), language = post.language)
+        everySuspend { authorized.updateStatus(post.id, update) } calls {
+            captured.complete(requireNotNull(kotlin.coroutines.coroutineContext[PostRequest]))
+            pending.await()
+        }
+        edit.onSensitiveChanged(true)
+        repeat(3) { edit.onSave() }
+        assertThat(captured.isCompleted).isEqualTo(true)
+        val request = captured.await()
+        assertThat(request.host).isEqualTo(settings.domainNormalized)
+        assertThat(request.token).isEqualTo(settings.token)
+        assertThat(request.current()).isEqualTo(true)
+        settings.token = "replacement"
+        assertThat(request.current()).isEqualTo(false)
+        pending.complete(post.copy(sensitive = true))
+        assertThat((component.childStack.active.instance as RootComponent.Child.Edit).component).isEqualTo(edit)
+        assertThat(edit.model.value.unavailable).isEqualTo(true)
+        verify(exactly(0)) { main.updateStatus(any()) }
+        verifySuspend(exactly(1)) { authorized.updateStatus(post.id, update) }
+    }
+
+    fun foreignOrStaleEditRequestsDoNotReadTheSource() = runTest {
+        val main = component.childStack.active.instance
+        mainOutput(ComponentOutput.SingleStatus.EditRequested(ReplyFixtures.status))
+        settings.token = "replacement"
+        mainOutput(ComponentOutput.SingleStatus.EditRequested(ownPost()))
+        assertThat(component.childStack.active.instance).isEqualTo(main)
+        verifySuspend(exactly(0)) { authorized.getStatus(any()) }
+        verifySuspend(exactly(0)) { authorized.getStatusSource(any()) }
+    }
+
+    fun deletionWhileEditingBlocksSubmissionOfTheDraft() = runTest {
+        val post = ownPost()
+        val edit = openEdit(post)
+        edit.onTextChanged("My revision")
+        mainOutput(ComponentOutput.SingleStatus.Deleted(post.id))
+        assertThat(edit.model.value.unavailable).isEqualTo(true)
+        assertThat(edit.model.value.canSave).isEqualTo(false)
+        edit.onSave()
+        verifySuspend(exactly(0)) { authorized.updateStatus(any(), any()) }
+    }
+
+    private fun ownPost(): Status = ReplyFixtures.status.let { it.copy(account = it.account.copy(id = settings.ownId)) }
+
+    private fun openEdit(post: Status): EditComponent {
+        everySuspend { authorized.getStatus(post.id) } returns post
+        everySuspend { authorized.getStatusSource(post.id) } returns StatusSource(post.id, "Source", "Warning")
+        mainOutput(ComponentOutput.SingleStatus.EditRequested(post))
+        val edit = (component.childStack.active.instance as RootComponent.Child.Edit).component
+        assertThat(edit.model.value.remaining).isEqualTo(51)
+        return edit
+    }
 }

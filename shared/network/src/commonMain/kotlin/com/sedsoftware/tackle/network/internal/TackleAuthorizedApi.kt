@@ -447,7 +447,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getStatusSource(id: String): StatusSource =
         doRequest<StatusSourceResponse, StatusSource>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { StatusSource(it.id, it.text, it.spoilerText) },
@@ -457,7 +457,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun updateStatus(id: String, edit: StatusUpdate): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Put,
             authenticated = true,
             responseMapper = StatusMapper::map,

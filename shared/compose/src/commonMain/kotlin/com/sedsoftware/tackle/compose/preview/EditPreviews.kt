@@ -1,6 +1,8 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -8,29 +10,36 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.sedsoftware.tackle.compose.ui.editor.EditContent
 import com.sedsoftware.tackle.compose.designsystem.control.MenuHandle
 import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
 import com.sedsoftware.tackle.compose.designsystem.control.MenuRows
 import com.sedsoftware.tackle.compose.designsystem.control.MenuWidth
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.ui.editor.EditContent
+import com.sedsoftware.tackle.compose.ui.editor.EditDiscardDecision
 import com.sedsoftware.tackle.compose.ui.status.DeletePrompt
-import com.sedsoftware.tackle.compose.ui.status.postCommands
-import com.sedsoftware.tackle.main.model.menuGroups
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
+import com.sedsoftware.tackle.compose.ui.status.postCommands
 import com.sedsoftware.tackle.editor.EditComponent.Model
 import com.sedsoftware.tackle.editor.integration.EditComponentPreview
 import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.main.model.menuGroups
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 private val editDraft = Model(
     text = "Yes! I cycled there this morning. The new bridge is open to pedestrians and bikes.",
     loading = false,
     canSave = true,
+    dirty = true,
+    remaining = 418,
+    limit = 500,
 )
 
 @Preview
@@ -48,6 +57,7 @@ private fun PreviewEditPoll() = ScreenPreview {
     val poll = editDraft.copy(
         text = "Which route should we take on Sunday?",
         spoilerText = "Weekend plans",
+        remaining = 450,
         pollOptions = listOf("Riverside path", "Forest trail"),
     )
     EditContent(EditComponentPreview(poll))
@@ -59,6 +69,8 @@ private fun PreviewEditPollLocked() = ScreenPreview {
     val poll = editDraft.copy(
         text = "Which route should we take on Sunday?",
         pollOptions = listOf("Riverside path", "Forest trail"),
+        remaining = 463,
+        dirty = false,
         pollLocked = true,
         canSave = false,
     )
@@ -87,6 +99,72 @@ private fun PreviewEditSaveError() = ScreenPreview {
 @Composable
 private fun PreviewEditSaving() = ScreenPreview {
     EditContent(EditComponentPreview(editDraft.copy(saving = true, canSave = false)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateEditText() = ScreenPreview {
+    EditContent(EditComponentPreview(editDraft.copy(canSave = false, dirty = false)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateEditLimit() = ScreenPreview {
+    EditContent(EditComponentPreview(editDraft.copy(remaining = -1, limit = editDraft.text.length - 1, canSave = false)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateEditUnavailable() = ScreenPreview {
+    EditContent(EditComponentPreview(editDraft.copy(unavailable = true, canSave = false)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateEditMediaRu160() = NarrowEdit(
+    editDraft.copy(
+        text = "На закате открыли новый мост.",
+        media = StatusPreviewStubs.statusWithImageAttachments.mediaAttachments.take(2).mapIndexed { index, image ->
+            image.copy(id = index.toString(), description = if (index == 0) "Вид с моста на реку" else "Велодорожка у набережной")
+        },
+        remaining = 471,
+    ),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateEditPollEn160() = NarrowEdit(
+    editDraft.copy(
+        text = "Where should we ride?",
+        spoilerText = "Weekend plans",
+        pollOptions = listOf("The riverside path", "The old lighthouse"),
+        remaining = 466,
+    ),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateEditDiscardRu160() = NarrowEdit(
+    editDraft.copy(text = "Мост открыли для пешеходов и велосипедистов.", remaining = 456),
+    discard = true,
+)
+
+@Suppress("MagicNumber")
+@Composable
+private fun NarrowEdit(model: Model, discard: Boolean = false) = ScreenPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth.toFloat() / 320, 1.6f)) {
+            EditContent(EditComponentPreview(model), initiallyExpanded = true)
+            if (discard) MulberryTheme {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    EditDiscardDecision({}, {})
+                }
+            }
+        }
+    }
 }
 
 @Preview

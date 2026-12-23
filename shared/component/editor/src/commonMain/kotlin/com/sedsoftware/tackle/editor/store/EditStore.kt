@@ -13,6 +13,10 @@ internal interface EditStore : Store<Intent, State, Label> {
         data class Text(val value: String) : Intent
         data class Spoiler(val value: String) : Intent
         data class Sensitive(val value: Boolean) : Intent
+        data class SourceChanged(val status: Status?) : Intent
+        data object ConfirmExit : Intent
+        data object Stay : Intent
+        data object ConsumeSaved : Intent
         data object Save : Intent
         data object Retry : Intent
     }
@@ -22,11 +26,16 @@ internal interface EditStore : Store<Intent, State, Label> {
         val original: StatusUpdate? = null,
         val loading: Boolean = true,
         val saving: Boolean = false,
+        val pendingSaved: Status? = null,
         val failed: Boolean = false,
         val pollLocked: Boolean = false,
+        val unavailable: Boolean = false,
+        val discardRequest: Any? = null,
     ) {
+        val dirty: Boolean get() = draft != null && draft.update != original
+        val editable: Boolean get() = !saving && !pollLocked && !unavailable && discardRequest == null
         val canSave: Boolean
-            get() = !saving && !pollLocked && draft != null && draft.update != original && with(draft.update) {
+            get() = editable && dirty && draft != null && (draft.remaining ?: -1) >= 0 && with(draft.update) {
                 text.isNotBlank() || mediaIds.isNotEmpty() || poll != null
             }
     }

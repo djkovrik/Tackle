@@ -7,7 +7,11 @@ import com.sedsoftware.tackle.editor.store.EditorStore.State
 // Selection endpoints stay in the original UTF-16 coordinate space used by Compose.
 internal fun State.remaining(text: String = statusText, warning: String = spoilerText): Int {
     if (statusCharactersLimit < 0) return -1
-    val reserved = instanceInfo.config.statuses.charactersReservedPerUrl.takeIf { it > 0 } ?: URL_WEIGHT
+    return remainingCharacters(text, warning, statusCharactersLimit, instanceInfo.config.statuses.charactersReservedPerUrl)
+}
+
+internal fun remainingCharacters(text: String, warning: String, limit: Int, reservedPerUrl: Int): Int {
+    val reserved = reservedPerUrl.takeIf { it > 0 } ?: URL_WEIGHT
     var links = 0
     val stripped = text.serverStrip()
     val body = if ("://" in stripped) {
@@ -29,7 +33,7 @@ internal fun State.remaining(text: String = statusText, warning: String = spoile
         body
     }
     val total = graphemes(warning.serverStrip() + counted).toLong() + links.toLong() * (reserved - 1)
-    return statusCharactersLimit - total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    return limit - total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 }
 
 // A closing parenthesis belongs to a balanced path, but not to prose wrapped around the link.
