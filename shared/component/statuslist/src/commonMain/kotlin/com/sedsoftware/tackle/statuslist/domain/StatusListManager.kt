@@ -21,12 +21,16 @@ internal class StatusListManager(
     private val api: StatusComponentGateways.Api,
 ) {
 
-    private val tagSession = (api as? StatusSessionOwner)?.statusSession.takeIf { timeline is Timeline.HashTag }
+    private val resourceId = when (timeline) {
+        is Timeline.HashTag -> timeline.hashtag
+        is Timeline.List -> timeline.listId
+        else -> null
+    }
+    private val session = (api as? StatusSessionOwner)?.statusSession.takeIf { resourceId != null }
 
-    fun pageContext() = (timeline as? Timeline.HashTag)?.let { tagSession?.requestContext(it.hashtag) }
-        ?: kotlin.coroutines.EmptyCoroutineContext
+    fun pageContext() = resourceId?.let { session?.requestContext(it) } ?: kotlin.coroutines.EmptyCoroutineContext
 
-    fun isCurrent(): Boolean = tagSession?.isCurrent() != false
+    fun isCurrent(): Boolean = session?.isCurrent() != false
 
     private val markerLock = Mutex()
     private var confirmedId: String? = null

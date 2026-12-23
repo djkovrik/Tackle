@@ -48,6 +48,7 @@ import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
 import com.sedsoftware.tackle.domain.model.Instance
@@ -259,7 +260,11 @@ internal class AccountPosts(private val settings: TackleSettings) : () -> Status
             val host = settings.domainNormalized
             val account = settings.ownId
             val token = settings.token
-            matches = { settings.domainNormalized == host && settings.ownId == account && settings.token == token }
+            val revisions = (settings as? SessionRevisionSource)?.sessionRevision
+            val epoch = revisions?.value
+            matches = {
+                revisions?.value == epoch && settings.domainNormalized == host && settings.ownId == account && settings.token == token
+            }
             session.close()
             session = StatusSession(matches, host, token) { removed(it) }
         }
@@ -511,7 +516,7 @@ class RootComponentDefault internal constructor(
             is Config.Lists -> lists(config, componentContext, output)
 
             is Config.ListTimeline -> Child.ViewTimeline(
-                timelineComponent(componentContext, Timeline.List(config.id), ::onBack, output),
+                timelineComponent(componentContext, Timeline.List(config.id), listBack(config, componentContext), output),
                 title = config.title,
             )
 
@@ -529,6 +534,10 @@ class RootComponentDefault internal constructor(
                 timelineComponent(componentContext, Timeline.Account(config.id, config.section, config.tagged), ::onBack, output)
             )
         }
+    }
+
+    private fun listBack(origin: Config.ListTimeline, context: ComponentContext): () -> Unit = {
+        if (context.lifecycle.state != Lifecycle.State.DESTROYED && stack.active.configuration == origin) onBack()
     }
 
     private fun openThreadFrom(origin: Config): (String) -> Unit = { id ->
@@ -644,7 +653,7 @@ class RootComponentDefault internal constructor(
                 supportsCollections = { CollectionsComponent.supported(apiVersion()) },
                 openCollections = { id -> if (stack.active.configuration == config) openCollections(id) },
                 onLists = { account, following ->
-                    if (stack.active.configuration == config) {
+                    if (sameSession() && stack.active.configuration == config && account.id != actions.ownId()) {
                         childNavigation.pushNew(Config.Lists(stack.value.items.size, account.id, account.acct, following))
                     }
                 },
@@ -672,6 +681,8 @@ class RootComponentDefault internal constructor(
             ListsComponentDefault(
                 componentContext, dispatchers, actions.api, actions.instance,
                 config.accountId, config.handle, config.following,
+                session = session.listRequest(config.accountId),
+                sessionRevision = session.sessionRevision,
                 close = { if (stack.active.configuration == config) childNavigation.pop() },
                 open = { list ->
                     if (stack.active.configuration == config) {
@@ -781,14 +792,7 @@ class RootComponentDefault internal constructor(
 
     private fun refreshAfterSafetyChange() {
         stack.value.backStack.forEach { entry ->
-            when (val child = entry.instance) {
-                is Child.Main -> child.component.refreshAfterSafetyChange()
-                is Child.Inbox -> child.component.refreshAfterSafetyChange()
-                is Child.Quotes -> child.component.refreshAfterSafetyChange()
-                is Child.Thread -> child.component.refreshAfterSafetyChange()
-                is Child.ViewTimeline -> child.component.refreshAfterSafetyChange()
-                else -> Unit
-            }
+            entry.instance.refreshAfterSafetyChange()
         }
     }
 
@@ -1152,6 +1156,11 @@ private fun ComponentContext.observeMedia(config: Config, active: () -> Config, 
     lifecycle.doOnDestroy { cancel() }
 }
 
+// Retained lists can still propagate updates and deletions while another destination is active.
+private fun ComponentOutput.opensFromList(config: Config): Boolean =
+    config is Config.ListTimeline && this is ComponentOutput.SingleStatus &&
+        this !is ComponentOutput.SingleStatus.Updated && this !is ComponentOutput.SingleStatus.Deleted
+
 private fun ComponentContext.routeOutput(
     config: Config,
     current: () -> Boolean,
@@ -1166,9 +1175,10 @@ private fun ComponentContext.routeOutput(
         val composing = event is ComponentOutput.SingleStatus.QuoteCalled || event is ComponentOutput.SingleStatus.ReplyCalled
         val edit = event is ComponentOutput.SingleStatus.EditRequested ||
             (config is Config.Edit && event != ComponentOutput.StatusEditor.BackButtonClicked)
+        val lists = event == ComponentOutput.HomeTab.ListsRequested || config is Config.ListTimeline
         val protected = history || description || media || composing || edit
-        if (protected && !current()) return@output
-        val requiresActive = protected || config is Config.Edit || event is ComponentOutput.ProfileTab
+        if ((protected || lists) && !current()) return@output
+        val requiresActive = protected || config is Config.Edit || event is ComponentOutput.ProfileTab || event.opensFromList(config)
         if (requiresActive && active() != config) return@output
         val statusId = config.mediaSource()
         if (event is ComponentOutput.SingleStatus.AlternateTextClicked && statusId != null) {
@@ -1234,5 +1244,16 @@ private class EditorOpening(
     fun cancel() {
         openingEditor?.cancel()
         openingQuote = null
+    }
+}
+
+private fun Child.refreshAfterSafetyChange() {
+    when (this) {
+        is Child.Main -> component.refreshAfterSafetyChange()
+        is Child.Inbox -> component.refreshAfterSafetyChange()
+        is Child.Quotes -> component.refreshAfterSafetyChange()
+        is Child.Thread -> component.refreshAfterSafetyChange()
+        is Child.ViewTimeline -> component.refreshAfterSafetyChange()
+        else -> Unit
     }
 }

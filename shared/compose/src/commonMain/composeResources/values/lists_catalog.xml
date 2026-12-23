@@ -1,0 +1,6 @@
+<resources>
+    <string name="lists_manage">Manage</string>
+    <string name="lists_done">Done</string>
+    <string name="lists_edit_action">Edit</string>
+    <string name="lists_hidden_posts">Posts hidden from Home</string>
+</resources>

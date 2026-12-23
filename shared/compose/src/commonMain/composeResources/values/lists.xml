@@ -1,5 +1,6 @@
 <resources>
     <string name="lists_title">Lists</string>
+    <string name="list_timeline_type">List</string>
     <string name="lists_new">New list</string>
     <string name="lists_edit">Edit list</string>
     <string name="lists_edit_named">Edit %1$s</string>

@@ -1,6 +1,12 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.ui.lists.ListEditor
 import com.sedsoftware.tackle.compose.ui.lists.ListsContent
 import com.sedsoftware.tackle.domain.model.Instance
@@ -54,3 +60,44 @@ private fun PreviewListsMembers() = ListsPreview(catalog.copy(selected = cycling
 private fun PreviewListsEditor() = SheetPreview {
     ListEditor(ListsComponentPreview(catalog), catalog, cycling) {}
 }
+
+@Preview
+@Composable
+private fun PreviewCandidateListsManage() = ListsPreview(catalog.copy(managing = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateListsUnsupported() = ListsPreview(Model(loading = false))
+
+@Preview
+@Composable
+private fun PreviewCandidateListsLoading() = ListsPreview(Model())
+
+private const val LIST_WIDTH = 320
+private const val LIST_FONT_SCALE = 1.6f
+
+@Composable
+private fun NarrowLists(title: String, managing: Boolean) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = Density(constraints.maxWidth.toFloat() / LIST_WIDTH, LIST_FONT_SCALE)
+        CompositionLocalProvider(LocalDensity provides density) {
+            ListsPreview(catalog.copy(managing = managing, lists = listOf(cycling.copy(title = title)) + catalog.lists.drop(1)))
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateListsEn160() = NarrowLists("City walks along canals and historical streets", false)
+
+@Preview
+@Composable
+private fun PreviewCandidateListsRu160() = NarrowLists("Городские прогулки по набережным и переулкам Санкт-Петербурга", false)
+
+@Preview
+@Composable
+private fun PreviewCandidateListsManageEn160() = NarrowLists("CommunityCyclingNorthWest", true)
+
+@Preview
+@Composable
+private fun PreviewCandidateListsManageRu160() = NarrowLists("ОбщественныйТранспортСевероЗапада", true)

@@ -24,6 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateListsRu160", "CandidateListsManageRu160", "CandidateListTimelineRu160",
                 "CandidateCollectionPickerRu160",
                 "CandidateCollectionEditorRu160", "CandidateCollectionKeyboardRu160", "CandidateCollectionDiscardRu160",
                 "CandidateCollectionsRu160", "CandidateCollectionManageRu160",
@@ -94,6 +95,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "Lists", "ListsEmpty", "ListsError",
             "Collections", "CollectionsEditor", "CollectionsRequest", "CollectionsRevoke", "CollectionsUnsupported",
             "ScheduledDetails", "ScheduledInvalidTime", "ScheduledGone", "ScheduledLoadError", "ScheduledSaveError",
             "ScheduledConfirmDelete", "ScheduledConfirmAfterError",
@@ -140,6 +142,9 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateListsManage", "CandidateListsUnsupported", "CandidateListsLoading",
+            "CandidateListsEn160", "CandidateListsRu160", "CandidateListsManageEn160", "CandidateListsManageRu160",
+            "CandidateListTimelineEn160", "CandidateListTimelineRu160", "CandidateListTimelineShortEn160", "CandidateListTimelineRetry",
             "CandidateCollectionAddDialog", "CandidateCollectionDenied", "CandidateCollectionLookupError",
             "CandidateCollectionSendError", "CandidateCollectionCheckMember", "CandidateCollectionPickerPaused",
             "CandidateCollectionPickerEn160", "CandidateCollectionPickerRu160",

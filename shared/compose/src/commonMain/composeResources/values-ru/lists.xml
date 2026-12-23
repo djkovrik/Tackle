@@ -1,5 +1,6 @@
 <resources>
     <string name="lists_title">Списки</string>
+    <string name="list_timeline_type">Список</string>
     <string name="lists_new">Новый список</string>
     <string name="lists_edit">Изменить список</string>
     <string name="lists_edit_named">Изменить список «%1$s»</string>

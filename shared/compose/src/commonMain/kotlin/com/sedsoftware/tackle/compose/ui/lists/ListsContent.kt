@@ -5,14 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Checkbox
@@ -26,11 +27,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +44,6 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
 import com.sedsoftware.tackle.compose.ui.reactions.Identity
 import com.sedsoftware.tackle.compose.ui.reactions.Retry
-import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.domain.model.MastodonList
 import com.sedsoftware.tackle.root.ListsComponent
 import com.sedsoftware.tackle.root.ListsComponent.Model
@@ -50,21 +52,16 @@ import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.editor_close
-import tackle.shared.compose.generated.resources.editor_edit
 import tackle.shared.compose.generated.resources.lists_account_hint
 import tackle.shared.compose.generated.resources.lists_change_failed
-import tackle.shared.compose.generated.resources.lists_edit_named
-import tackle.shared.compose.generated.resources.lists_empty
 import tackle.shared.compose.generated.resources.lists_failed
 import tackle.shared.compose.generated.resources.lists_follow_hint
 import tackle.shared.compose.generated.resources.lists_hidden
-import tackle.shared.compose.generated.resources.lists_members
 import tackle.shared.compose.generated.resources.lists_members_empty
 import tackle.shared.compose.generated.resources.lists_members_failed
 import tackle.shared.compose.generated.resources.lists_members_hint
 import tackle.shared.compose.generated.resources.lists_members_title
 import tackle.shared.compose.generated.resources.lists_membership
-import tackle.shared.compose.generated.resources.lists_new
 import tackle.shared.compose.generated.resources.lists_open
 import tackle.shared.compose.generated.resources.lists_profile_empty
 import tackle.shared.compose.generated.resources.lists_remove
@@ -77,7 +74,15 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 internal fun ListsContent(component: ListsComponent) {
     val model by component.model.subscribeAsState()
     val selected = model.selected
+    val state = rememberLazyListState()
+    val rows = rememberListRows()
+    val back = remember { FocusRequester() }
+    if (selected == null && model.accountHandle == null) {
+        ListsCatalog(component, model, state, rows, back)
+        return
+    }
     TackleScreenTemplate(
+        navigationModifier = Modifier.testTag("lists-back").focusRequester(back),
         titleString = selected?.let { stringResource(Res.string.lists_members_title, it.title) }
             ?: stringResource(Res.string.lists_title),
         navigationIcon = Res.drawable.editor_back,
@@ -91,8 +96,15 @@ internal fun ListsContent(component: ListsComponent) {
                 when {
                     selected != null -> Members(component, model)
                     model.loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(20.dp))
-                    model.failed -> Retry(stringResource(Res.string.lists_failed), component::onRetry)
-                    model.capabilities?.lists == true -> ListPicker(component, model)
+                    model.failed -> key(model.failureId) {
+                        Retry(stringResource(Res.string.lists_failed), { component.onRetryRead(model.failureId) })
+                    }
+                    model.capabilities?.lists == true -> rows.Restore(state, model.lists, 1, back) { modifier ->
+                        ListPicker(component, model, state, modifier) { id ->
+                            rows.capture(state, id)
+                            component.onOpen(id)
+                        }
+                    }
                     else -> Text(stringResource(Res.string.lists_unsupported))
                 }
             }
@@ -101,11 +113,16 @@ internal fun ListsContent(component: ListsComponent) {
 }
 
 @Composable
-private fun ListPicker(component: ListsComponent, model: Model) {
-    var creating by rememberSaveable(model.revision) { mutableStateOf(false) }
-    var editingId by rememberSaveable(model.revision) { mutableStateOf<String?>(null) }
-    val editing = model.lists.firstOrNull { it.id == editingId }
+private fun ListPicker(
+    component: ListsComponent,
+    model: Model,
+    state: LazyListState,
+    modifierFor: @Composable (String) -> Modifier,
+    open: (String) -> Unit,
+) {
     LazyColumn(
+        modifier = Modifier.testTag("lists-rows"),
+        state = state,
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(vertical = 12.dp),
     ) {
@@ -119,30 +136,22 @@ private fun ListPicker(component: ListsComponent, model: Model) {
             }
         }
         if (model.lists.isEmpty()) item {
-            Text(stringResource(if (model.accountHandle == null) Res.string.lists_empty else Res.string.lists_profile_empty))
-        }
-        if (model.accountHandle == null) item {
-            TackleButton(
-                text = stringResource(Res.string.lists_new),
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !model.busy,
-                onClick = { creating = true },
-            )
+            Text(stringResource(Res.string.lists_profile_empty))
         }
         items(model.lists, key = { it.id }) { list ->
-            ListRow(component, model, list) { editingId = list.id }
-        }
-    }
-    if (creating || editing != null) {
-        ListEditorSheet(component, model, editing) {
-            creating = false
-            editingId = null
+            ListRow(component, model, list, { open(list.id) }, modifierFor)
         }
     }
 }
 
 @Composable
-private fun ListRow(component: ListsComponent, model: Model, list: MastodonList, edit: () -> Unit) {
+private fun ListRow(
+    component: ListsComponent,
+    model: Model,
+    list: MastodonList,
+    onOpen: () -> Unit,
+    rowFocus: @Composable (String) -> Modifier,
+) {
     val open = stringResource(Res.string.lists_open)
     OutlinedCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -157,8 +166,8 @@ private fun ListRow(component: ListsComponent, model: Model, list: MastodonList,
                 )
             }
             Row(
-                modifier = Modifier.weight(1f)
-                    .clickable(enabled = !model.busy, role = Role.Button, onClickLabel = open) { component.onOpen(list.id) }
+                modifier = rowFocus(list.id).weight(1f)
+                    .clickable(enabled = !model.busy, role = Role.Button, onClickLabel = open, onClick = onOpen)
                     .heightIn(min = 56.dp).padding(vertical = 12.dp, horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -173,17 +182,6 @@ private fun ListRow(component: ListsComponent, model: Model, list: MastodonList,
                     }
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-            }
-        }
-        if (model.accountHandle == null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { component.onMembers(list.id) }, enabled = !model.busy) {
-                    Text(stringResource(Res.string.lists_members))
-                }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = edit, enabled = !model.busy) {
-                    Icon(painterResource(Res.drawable.editor_edit), stringResource(Res.string.lists_edit_named, list.title))
-                }
             }
         }
     }

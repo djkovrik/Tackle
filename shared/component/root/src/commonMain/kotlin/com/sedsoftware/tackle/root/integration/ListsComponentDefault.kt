@@ -5,7 +5,9 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.subscribe
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.ListsApi
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.ListCapabilities
@@ -18,8 +20,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 internal class ListsComponentDefault(
     componentContext: ComponentContext,
@@ -29,6 +34,8 @@ internal class ListsComponentDefault(
     private val accountId: String?,
     accountHandle: String?,
     following: Boolean,
+    private val session: PostRequest,
+    sessionRevision: StateFlow<Long>? = null,
     private val close: () -> Unit,
     private val open: (MastodonList) -> Unit,
     private val onError: (Throwable) -> Unit,
@@ -46,11 +53,11 @@ internal class ListsComponentDefault(
 
     init {
         val back = BackCallback { onBack() }
-        val subscription = state.subscribe { back.isEnabled = it.selected != null || it.busy }
+        val subscription = state.subscribe { back.isEnabled = it.selected != null || it.busy || it.managing }
         backHandler.register(back)
         lifecycle.subscribe(
             onResume = {
-                if (invalidated) loadLists()
+                if (canUseSession() && invalidated) loadLists()
             },
             onDestroy = {
                 subscription.cancel()
@@ -58,7 +65,18 @@ internal class ListsComponentDefault(
                 scope.cancel()
             },
         )
+        if (sessionRevision != null) scope.launch {
+            sessionRevision.collect { canUseSession() }
+        }
         loadLists()
+    }
+
+    private fun canUseSession(): Boolean {
+        if (!scope.isActive) return false
+        if (session.current()) return true
+        scope.cancel()
+        state.value = Model(loading = false)
+        return false
     }
 
     override fun onInvalidate() {
@@ -66,8 +84,13 @@ internal class ListsComponentDefault(
     }
 
     override fun onBack() {
+        if (lifecycle.state == com.arkivanov.essenty.lifecycle.Lifecycle.State.DESTROYED) return
         val current = state.value
         if (current.busy) return
+        if (current.selected == null && current.managing) {
+            state.value = current.copy(managing = false)
+            return
+        }
         read?.cancel()
         if (current.selected == null) {
             close()
@@ -80,6 +103,19 @@ internal class ListsComponentDefault(
         }
     }
 
+    override fun onToggleManage() {
+        val current = state.value
+        if (accountId != null || !canUseSession()) return
+        if (current.atRoot && current.lists.isNotEmpty()) {
+            state.value = current.copy(managing = !current.managing)
+        }
+    }
+
+    override fun onRetryRead(failureId: Long) {
+        val current = state.value
+        if (current.selected == null && current.failureId == failureId) onRetry()
+    }
+
     override fun onRetry() {
         val current = state.value
         if (!current.failed || current.loading || current.busy) return
@@ -87,7 +123,7 @@ internal class ListsComponentDefault(
     }
 
     override fun onOpen(id: String) {
-        state.value.availableList(id)?.let(open)
+        if (canUseSession()) state.value.availableList(id)?.let(open)
     }
 
     override fun onSave(id: String?, params: ParamsList) {
@@ -174,16 +210,22 @@ internal class ListsComponentDefault(
             accountHandle = state.value.accountHandle,
             following = state.value.following,
             revision = state.value.revision,
+            failureId = state.value.failureId,
+            managing = state.value.managing,
         )
         load(current, request = {
             val capabilities = ListCapabilities.from(checkNotNull(instance()))
             val model = current.copy(capabilities = capabilities)
             if (capabilities.lists) {
+                check(session.current())
                 val lists = api.getLists().distinctBy { it.id }
-                val memberships = accountId?.let { api.getAccountLists(it) }.orEmpty().map { it.id }.toSet()
-                model.copy(lists = lists, memberships = memberships)
+                val memberships = accountId?.let {
+                    check(session.current())
+                    api.getAccountLists(it)
+                }.orEmpty().map { it.id }.toSet()
+                model.copy(lists = lists, memberships = memberships, managing = current.managing && lists.isNotEmpty())
             } else {
-                model
+                model.copy(managing = false)
             }
         }) { it }
     }
@@ -208,12 +250,16 @@ internal class ListsComponentDefault(
     }
 
     private fun <T> load(current: Model, request: suspend () -> T, apply: (T) -> Model) {
+        if (!canUseSession()) return
         state.value = current.copy(loading = true)
         read = scope.launch {
-            val result = execute(request)
+            val result = execute(catalog = current.selected == null, block = request)
             ensureActive()
-            state.value = result.fold(apply) { current.copy(failed = true) }
-            result.exceptionOrNull()?.let(onError)
+            if (!canUseSession()) return@launch
+            state.value = result.fold(apply) { current.copy(failed = true, failureId = current.failureId + 1) }
+            val error = result.exceptionOrNull() ?: return@launch
+            val logout = (error as? TackleException)?.action == TackleException.Action.LOGOUT
+            if (canUseSession() && (current.selected != null || logout)) onError(error)
         }
     }
 
@@ -222,22 +268,34 @@ internal class ListsComponentDefault(
     }
 
     private fun change(operation: suspend (Model) -> Change) {
+        if (!canUseSession()) return
         val current = state.value
         state.value = current.copy(busy = true, changeFailed = false)
         scope.launch {
             val result = execute { operation(current) }
             ensureActive()
+            if (!canUseSession()) return@launch
             val change = result.getOrElse {
                 state.value = current.copy(changeFailed = true)
                 onError(it)
                 return@launch
             }
-            state.value = change.model.copy(revision = current.revision + 1, changeFailed = false)
+            state.value = change.model.copy(
+                revision = current.revision + 1,
+                changeFailed = false,
+                managing = current.managing && change.model.lists.isNotEmpty(),
+            )
             onChanged(change.id, change.affectsHome)
         }
     }
 
-    private suspend fun <T> execute(block: suspend () -> T): Result<T> = withContext(dispatchers.io) {
-        runCatching { block() }.onFailure { if (it is CancellationException) throw it }
+    private suspend fun <T> execute(catalog: Boolean = false, block: suspend () -> T): Result<T> {
+        val context = if (catalog) session else EmptyCoroutineContext
+        return withContext(dispatchers.io + context) {
+            runCatching {
+                check(session.current())
+                block()
+            }.onFailure { if (it is CancellationException) throw it }
+        }
     }
 }

@@ -19,7 +19,7 @@ internal abstract class TackleListsApi(
 
     override suspend fun getLists(): List<MastodonList> =
         doRequest<List<MastodonListResponse>, List<MastodonList>>(
-            requestUrl = "$instanceUrl/api/v1/lists",
+            requestUrl = "${mediaHost()}/api/v1/lists",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { lists -> lists.map(MastodonListMapper::map) },
@@ -27,7 +27,7 @@ internal abstract class TackleListsApi(
 
     override suspend fun getAccountLists(accountId: String): List<MastodonList> =
         doRequest<List<MastodonListResponse>, List<MastodonList>>(
-            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestUrl = "${mediaHost()}/api/v1/accounts",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { lists -> lists.map(MastodonListMapper::map) },

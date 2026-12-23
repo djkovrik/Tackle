@@ -48,7 +48,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.tabIndicator
 @Composable
 internal fun MulberryEmpty(
     title: String,
-    description: String,
+    description: String?,
     placement: StatePlacement,
     modifier: Modifier = Modifier,
     headingModifier: Modifier = Modifier,
@@ -73,7 +73,7 @@ internal fun MulberryFailure(
 @Composable
 private fun StateContent(
     title: String,
-    description: String,
+    description: String?,
     placement: StatePlacement,
     action: MessageAction?,
     failure: Boolean,
@@ -105,7 +105,7 @@ private fun StateContent(
                 textAlign = align,
             )
         }
-        Text(
+        if (description != null) Text(
             description,
             modifier = (if (screen) Modifier.widthIn(max = 280.dp) else Modifier)
                 .semantics { if (failure) liveRegion = LiveRegionMode.Polite },

@@ -156,6 +156,7 @@ class SafetyNavigationTest : NavigationTestSession() {
     @Test
     fun listsOpenMembersAndAnEmptyTimelineFromHome() = withSession {
         openHomeSection("Lists")
+        onNodeWithText("Manage").performClick()
         onNodeWithText("Members").performClick()
         onNodeWithContentDescription("Remove @alex@example.org").performClick()
         onNodeWithText("No members yet").assertIsDisplayed()
@@ -168,11 +169,12 @@ class SafetyNavigationTest : NavigationTestSession() {
     @Test
     fun listEditorCreatesRenamesAndConfirmsDeletion() = withSession {
         openHomeSection("Lists")
-        onNodeWithText("New list").performClick()
+        onNodeWithContentDescription("New list").performClick()
         onNodeWithText("List name").performTextInput("Nature")
         onNodeWithText("No replies").performScrollTo().performClick()
         onNodeWithText("Hide members’ posts from Home").performScrollTo().performClick()
         onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("Manage").performClick()
         onNodeWithContentDescription("Edit Nature").performScrollTo().performClick()
         onNode(hasSetTextAction()).performTextReplacement("Birds")
         onNodeWithText("Save").performScrollTo().performClick()

@@ -10,6 +10,8 @@ interface ListsComponent {
     val model: Value<Model>
     fun onBack()
     fun onInvalidate()
+    fun onToggleManage()
+    fun onRetryRead(failureId: Long)
     fun onRetry()
     fun onSave(id: String?, params: ParamsList)
     fun onDelete(id: String)
@@ -33,5 +35,7 @@ interface ListsComponent {
         val selected: MastodonList? = null,
         val members: List<Account> = emptyList(),
         val hasMore: Boolean = false,
+        val managing: Boolean = false,
+        val failureId: Long = 0,
     )
 }

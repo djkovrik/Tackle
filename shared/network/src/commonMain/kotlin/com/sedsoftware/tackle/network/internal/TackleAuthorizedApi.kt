@@ -703,13 +703,13 @@ internal class TackleAuthorizedApi(
         limit: Int?,
     ): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/timelines/list",
+            requestUrl = "${mediaHost()}/api/v1/timelines/list",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ::mapStatusPage,
         ) {
             url {
-                appendPathSegments(listId)
+                appendPathSegments(listId, encodeSlash = true)
 
                 with(parameters) {
                     maxId?.let { append("max_id", it) }

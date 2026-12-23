@@ -9,6 +9,7 @@ import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
@@ -42,12 +43,24 @@ import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 @OptIn(ExperimentalDecomposeApi::class)
 class ListsNavigationTest : ComponentTest<RootComponent>() {
+    private val settings = object : com.sedsoftware.tackle.domain.api.TackleSettings by SessionSettings(),
+        com.sedsoftware.tackle.domain.api.SessionRevisionSource {
+        override val sessionRevision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+        override var token = "first"
+            set(value) {
+                if (field == value) return
+                field = value
+                sessionRevision.value++
+            }
+    }
     private val api = mock<AuthorizedApi>()
     private val server = mock<UnauthorizedApi>()
     private val database = mock<TackleDatabase>()
@@ -170,6 +183,193 @@ class ListsNavigationTest : ComponentTest<RootComponent>() {
         assertThat(lists).isEqualTo(chooser)
         chooser.onBack()
         assertThat(home).isEqualTo(origin)
+    }
+
+    @Test
+    fun managingSurvivesMembersAndTimelineUntilDoneOrBackWithoutReloadingCatalog() {
+        everySuspend { api.getList(friends.id) } returns friends
+        everySuspend { api.getListAccounts(friends.id, null) } returns AccountPage(emptyList(), null)
+        everySuspend { api.getListTimeline(work.id, null, null, null, 25) } returns StatusPage(emptyList(), null)
+        home.onListsClick()
+        val catalog = lists
+        catalog.onToggleManage()
+        assertThat(catalog.model.value.managing).isEqualTo(true)
+        catalog.onMembers(friends.id)
+        component.onBack()
+        assertThat(lists.model.value.managing).isEqualTo(true)
+        catalog.onOpen(work.id)
+        component.onBack()
+        assertThat(lists.model.value.managing).isEqualTo(true)
+        catalog.onToggleManage()
+        assertThat(lists.model.value.managing).isEqualTo(false)
+        catalog.onToggleManage()
+        component.onBack()
+        assertThat(lists.model.value.managing).isEqualTo(false)
+        verifySuspend(exactly(1)) { api.getLists() }
+    }
+
+    @Test
+    fun ordinaryCatalogFailureStaysInlineAndUnauthorizedRetryStillExpiresTheSession() = runTest {
+        val messages = mutableListOf<TackleException>()
+        backgroundScope.launch(testDispatchers.main) {
+            component.errorMessages.collect { messages += it }
+        }
+        everySuspend { api.getLists() } throws offline
+        home.onListsClick()
+        assertThat(lists.model.value.failed).isEqualTo(true)
+        assertThat(messages).isEmpty()
+        everySuspend { api.getLists() } throws TackleException.RemoteServerException(null, 401, null)
+        lists.onRetryRead(lists.model.value.failureId)
+        assertThat(settings.token).isEqualTo("")
+        assertThat(active is RootComponent.Child.Auth).isEqualTo(true)
+    }
+
+    @Test
+    fun inactiveTimelineCannotOpenThreadOrPopTheActiveProfile() {
+        everySuspend { api.getListTimeline(work.id, null, null, null, 25) } returns StatusPage(listOf(post), null)
+        home.onListsClick()
+        lists.onOpen(work.id)
+        val timeline = (active as RootComponent.Child.ViewTimeline).component
+        stubAuthor(following = true)
+        val row = timeline.items[post]
+        row.onAuthorClick()
+        val profile = active as RootComponent.Child.AccountProfile
+        row.onStatusClick()
+        timeline.onBack()
+        assertThat(active).isEqualTo(profile)
+        component.onBack()
+        assertThat((active as RootComponent.Child.ViewTimeline).component).isEqualTo(timeline)
+    }
+
+    @Test
+    fun staleRetryAfterImmediateSecondFailureCannotRepeatCatalogOrTimelineRead() {
+        everySuspend { api.getLists() } throws offline
+        home.onListsClick()
+        val catalog = lists
+        val first = catalog.model.value.failureId
+        repeat(2) { catalog.onRetryRead(first) }
+        verifySuspend(exactly(2)) { api.getLists() }
+        everySuspend { api.getLists() } returns listOf(work)
+        catalog.onRetryRead(catalog.model.value.failureId)
+        everySuspend { api.getListTimeline(work.id, null, null, null, 25) } throws offline
+        catalog.onOpen(work.id)
+        val timeline = (active as RootComponent.Child.ViewTimeline).component
+        val failed = checkNotNull(timeline.model.value.readFailureId)
+        repeat(2) { timeline.onRetryRead(failed) }
+        timeline.onLoadMoreRequest()
+        verifySuspend(exactly(2)) { api.getListTimeline(work.id, null, null, null, 25) }
+        everySuspend { api.getListTimeline(work.id, null, null, null, 25) } returns StatusPage(listOf(post), null)
+        timeline.onRetryRead(checkNotNull(timeline.model.value.readFailureId))
+        assertThat(timeline.items.value.items).isEqualTo(listOf(post))
+    }
+
+    @Test
+    fun profileOpensExactListEvenWithDuplicateTitlesAndNoFollowOrMembershipWrite() {
+        val profile = openProfile(following = false)
+        val title = "Городские прогулки  и встречи"
+        everySuspend { api.getLists() } returns listOf(friends.copy(title = title), work.copy(title = title))
+        everySuspend { api.getAccountLists(account.id) } returns listOf(friends)
+        everySuspend { api.getListTimeline(work.id, null, null, null, 25) } returns StatusPage(emptyList(), null)
+        profile.onListsClick()
+        val picker = lists
+        picker.onToggleManage()
+        assertThat(picker.model.value.managing).isEqualTo(false)
+        repeat(2) { picker.onOpen(work.id) }
+        val timeline = active as RootComponent.Child.ViewTimeline
+        assertThat(timeline.title).isEqualTo(title)
+        assertThat(timeline.component.model.value.timeline).isEqualTo(Timeline.List(work.id))
+        timeline.component.onBack()
+        assertThat(lists).isEqualTo(picker)
+        assertThat(lists.model.value.memberships).isEqualTo(setOf(friends.id))
+        verifySuspend(exactly(1)) { api.getListTimeline(work.id, null, null, null, 25) }
+        verifySuspend(exactly(0)) { api.addListAccounts(any(), any()) }
+        verifySuspend(exactly(0)) { api.removeListAccounts(any(), any()) }
+    }
+
+    @Test
+    fun changedOwnerStopsLateCatalogBeforeTheProfileMembershipRequest() {
+        val pending = CompletableDeferred<List<MastodonList>>()
+        everySuspend { api.getLists() } calls { pending.await() }
+        openProfile(following = true).onListsClick()
+        settings.ownId = "replacement"
+        pending.complete(listOf(work))
+        lists.onOpen(work.id)
+        assertThat(lists.model.value.lists).isEmpty()
+        assertThat(lists.model.value.accountHandle).isNull()
+        verifySuspend(exactly(0)) { api.getAccountLists(any()) }
+    }
+
+    @Test
+    fun replacedTokenRejectsLateTimelinePageAndPreventsOpeningFromTheRetainedCatalog() {
+        val pending = CompletableDeferred<StatusPage>()
+        everySuspend { api.getListTimeline(work.id, null, null, null, 25) } calls { pending.await() }
+        home.onListsClick()
+        val catalog = lists
+        catalog.onOpen(work.id)
+        val timeline = (active as RootComponent.Child.ViewTimeline).component
+        settings.token = "replacement"
+        pending.complete(StatusPage(listOf(post), null))
+        assertThat(timeline.items.value.items).isEmpty()
+        timeline.onBack()
+        catalog.onOpen(work.id)
+        assertThat(lists.model.value.lists).isEmpty()
+        verifySuspend(exactly(1)) { api.getListTimeline(work.id, null, null, null, 25) }
+    }
+
+    @Test
+    fun reusingCredentialsCannotReviveOldSuccess() = roundTripToken(false)
+
+    @Test
+    fun reusingCredentialsCannotReviveOldUnauthorized() = roundTripToken(true)
+
+    private fun roundTripToken(unauthorized: Boolean) {
+        val pending = CompletableDeferred<StatusPage>()
+        everySuspend { api.getListTimeline(work.id, null, null, null, 25) } calls { pending.await() }
+        home.onListsClick()
+        lists.onOpen(work.id)
+        val screen = active as RootComponent.Child.ViewTimeline
+        val original = settings.token
+        settings.token = "temporary"
+        settings.token = original
+        if (unauthorized) pending.completeExceptionally(TackleException.RemoteServerException(null, 401, null))
+        else pending.complete(StatusPage(listOf(post), null))
+        assertThat(screen.component.items.value.items).isEmpty()
+        assertThat(screen.component.model.value.failed).isEqualTo(false)
+        assertThat(active).isEqualTo(screen)
+        assertThat(settings.token).isEqualTo(original)
+    }
+
+    @Test
+    fun oldBackCannotCloseReopenedCatalog() {
+        home.onListsClick()
+        val previous = lists
+        previous.onBack()
+        home.onListsClick()
+        val current = lists
+        previous.onBack()
+        assertThat(lists).isEqualTo(current)
+    }
+
+    @Test
+    fun deniedCatalogDoesNotExposeRowsOrLogOut() {
+        everySuspend { api.getLists() } throws TackleException.RemoteServerException(null, 403, null)
+        home.onListsClick()
+        assertThat(lists.model.value.lists).isEmpty()
+        assertThat(settings.token).isEqualTo("first")
+    }
+
+    @Test
+    fun lateUnauthorizedTimelineDoesNotLogOutReplacementSession() {
+        val pending = CompletableDeferred<StatusPage>()
+        everySuspend { api.getListTimeline(work.id, null, null, null, 25) } calls { pending.await() }
+        home.onListsClick()
+        lists.onOpen(work.id)
+        val screen = active as RootComponent.Child.ViewTimeline
+        settings.token = "replacement"
+        pending.completeExceptionally(TackleException.RemoteServerException(null, 401, null))
+        assertThat(active).isEqualTo(screen)
+        assertThat(screen.component.model.value.failed).isEqualTo(false)
+        assertThat(settings.token).isEqualTo("replacement")
     }
 
     @Test
@@ -376,7 +576,7 @@ class ListsNavigationTest : ComponentTest<RootComponent>() {
         collectionsApi = mock(),
         oauthApi = mock(),
         database = database,
-        settings = SessionSettings(),
+        settings = settings,
         platformTools = tools,
         dispatchers = testDispatchers,
     )

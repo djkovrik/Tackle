@@ -9,6 +9,8 @@ class ListsComponentPreview(model: ListsComponent.Model) : ListsComponent {
     override val model: Value<ListsComponent.Model> = MutableValue(model)
     override fun onBack() = Unit
     override fun onInvalidate() = Unit
+    override fun onToggleManage() = Unit
+    override fun onRetryRead(failureId: Long) = Unit
     override fun onRetry() = Unit
     override fun onSave(id: String?, params: ParamsList) = Unit
     override fun onDelete(id: String) = Unit

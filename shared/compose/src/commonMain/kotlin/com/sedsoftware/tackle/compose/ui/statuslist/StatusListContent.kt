@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.sedsoftware.tackle.compose.ui.home.HomeViewport
@@ -198,7 +199,11 @@ internal fun StatusListContent(
                         FeedFooter(model, component, showRefreshMessage)
                     }
                 }
-                if (homeViewport == null) row() else Column(homeViewport.track(status.id)) { row() }
+                when {
+                    homeViewport != null -> Column(homeViewport.track(status.id)) { row() }
+                    model.timeline is Timeline.List -> Column(Modifier.testTag("list.post.${status.id}")) { row() }
+                    else -> row()
+                }
             }
         }
 
@@ -269,10 +274,10 @@ private fun FeedPlaceholder(
         model.initialProgressVisible || model.loadMoreKey != null ->
             MulberryLoading(stringResource(Res.string.feed_loading), StatePlacement.Screen, modifier)
         model.emptyPlaceholderVisible -> MulberryEmpty(
-            stringResource(Res.string.feed_empty_title),
-            stringResource(model.timeline.emptyMessage()),
-            StatePlacement.Screen,
-            modifier,
+            title = stringResource(if (model.timeline is Timeline.List) model.timeline.emptyMessage() else Res.string.feed_empty_title),
+            description = if (model.timeline is Timeline.List) null else stringResource(model.timeline.emptyMessage()),
+            placement = StatePlacement.Screen,
+            modifier = modifier,
             headingModifier = focus.modifier(focusable = true),
             action = if (model.timeline == Timeline.Home && onFindPeople != null) {
                 MessageAction(stringResource(Res.string.feed_find_people), onFindPeople)

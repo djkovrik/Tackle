@@ -464,3 +464,31 @@ private fun PreviewListTimelineEmpty() = ScreenPreview {
         title = "Photography",
     )
 }
+
+@Preview
+@Composable
+private fun PreviewCandidateListTimelineRetry() = ScreenPreview {
+    StatusWrappedListContent(StatusListComponentPreview(timeline = Timeline.List("7"), failed = true), title = "Photography")
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateListTimelineRu160() = NarrowListTimeline("Велопрогулки выходного дня по городу и области")
+
+@Preview
+@Composable
+private fun PreviewCandidateListTimelineEn160() = NarrowListTimeline("Weekend rides in and around the city")
+
+@Preview
+@Composable
+private fun PreviewCandidateListTimelineShortEn160() = NarrowListTimeline("Art")
+
+@Composable
+private fun NarrowListTimeline(title: String) = ScreenPreview {
+    BoxWithConstraints {
+        val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
+        CompositionLocalProvider(LocalDensity provides density) {
+            StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.List("7")), title = title)
+        }
+    }
+}

@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.root.integration
 
 import com.sedsoftware.tackle.domain.api.OAuthApi
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.quotes.domain.QuotesSession
@@ -52,11 +53,22 @@ internal class SessionManager(
 
     fun ready() = onSessionReady(settings)
 
+    fun listRequest(accountId: String?): PostRequest {
+        val revision = sessionRevision?.value
+        val active = currentSessionCheck()
+        return PostRequest(accountId.orEmpty(), settings.domainNormalized, settings.token) {
+            active() && revision == sessionRevision?.value
+        }
+    }
+
     fun currentSessionCheck(): () -> Boolean {
         val domain = settings.domainNormalized
         val owner = settings.ownId
         val token = settings.token
-        return { domain == settings.domainNormalized && owner == settings.ownId && token == settings.token }
+        val revision = sessionRevision?.value
+        return {
+            revision == sessionRevision?.value && domain == settings.domainNormalized && owner == settings.ownId && token == settings.token
+        }
     }
 
     // Capture the old credentials before Auth can start a new session on another server.
