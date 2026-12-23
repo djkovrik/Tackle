@@ -218,11 +218,23 @@ private fun SectionLabel(label: StringResource, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OwnerActions(component: CollectionsComponent, model: Model, selected: AccountCollection, hidden: Boolean) {
-    var adding by rememberSaveable { mutableStateOf(model.candidate != null || model.address.isNotBlank()) }
+    val trigger = remember { FocusRequester() }
+    var restore by remember { mutableStateOf(false) }
+    LaunchedEffect(model.pickerInstance) {
+        if (model.pickerInstance != null) {
+            restore = true
+        } else if (restore && !hidden && model.available) {
+            withFrameNanos { }
+            trigger.requestFocus()
+            restore = false
+        }
+    }
     Column {
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            if (!hidden && !adding) MulberryButton(
-                stringResource(Res.string.collections_add), { adding = true },
+            if (!hidden) MulberryButton(
+                stringResource(Res.string.collections_add),
+                { if (component.model.value === model) component.onOpenPicker() },
+                Modifier.focusRequester(trigger).testTag("collections.add"),
                 size = ButtonSize.Compact, priority = ButtonPriority.Text, enabled = !model.busy, icon = AtlasIcon.EDITOR_ADD,
             )
             MulberryButton(
@@ -239,7 +251,6 @@ private fun OwnerActions(component: CollectionsComponent, model: Model, selected
                 model.busy, action = { if (component.model.value == model) component.onDelete() },
             )
         }
-        if (!hidden && adding) Box(Modifier.padding(horizontal = 16.dp)) { AccountPicker(component, model, selected) }
     }
 }
 

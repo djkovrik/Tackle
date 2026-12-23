@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -72,41 +71,31 @@ import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.onWarningContainer
 import com.sedsoftware.tackle.compose.designsystem.theme.warningContainer
-import com.sedsoftware.tackle.compose.ui.reactions.Identity
 import com.sedsoftware.tackle.compose.ui.reactions.PreserveRowOffset
 import com.sedsoftware.tackle.compose.ui.reactions.Retry
-import com.sedsoftware.tackle.compose.widget.TackleButton
-import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent.Feedback
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent.Model
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent.Section
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.CollectionDraft
-import com.sedsoftware.tackle.domain.model.FeatureApproval
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.collections_add
-import tackle.shared.compose.generated.resources.collections_address
+import tackle.shared.compose.generated.resources.collections_added
+import tackle.shared.compose.generated.resources.collections_requested
 import tackle.shared.compose.generated.resources.collections_create
-import tackle.shared.compose.generated.resources.collections_denied
 import tackle.shared.compose.generated.resources.collections_done
-import tackle.shared.compose.generated.resources.collections_duplicate
 import tackle.shared.compose.generated.resources.collections_edit_title
 import tackle.shared.compose.generated.resources.collections_empty
 import tackle.shared.compose.generated.resources.collections_empty_featured
 import tackle.shared.compose.generated.resources.collections_featured
-import tackle.shared.compose.generated.resources.collections_full
 import tackle.shared.compose.generated.resources.collections_invalid
 import tackle.shared.compose.generated.resources.collections_load_failed
-import tackle.shared.compose.generated.resources.collections_lookup
 import tackle.shared.compose.generated.resources.collections_lookup_failed
 import tackle.shared.compose.generated.resources.collections_manage
-import tackle.shared.compose.generated.resources.collections_manual
 import tackle.shared.compose.generated.resources.collections_mine
 import tackle.shared.compose.generated.resources.collections_new
 import tackle.shared.compose.generated.resources.collections_paused
-import tackle.shared.compose.generated.resources.collections_request
 import tackle.shared.compose.generated.resources.collections_save_failed
 import tackle.shared.compose.generated.resources.collections_saved
 import tackle.shared.compose.generated.resources.collections_sensitive
@@ -136,6 +125,9 @@ internal fun CollectionsContent(component: CollectionsComponent, onAccount: (Str
                     true
                 } else false
             }
+            if (model.pickerInstance != null && model.pickerAllowed) key(model.pickerInstance) {
+                AccountPicker(component, model)
+            }
             TackleScreenLayout(screen, topBar = { CollectionsBar(component, model, backFocus) }) {
                 Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
@@ -143,7 +135,7 @@ internal fun CollectionsContent(component: CollectionsComponent, onAccount: (Str
                         val draft = model.draft
                         when {
                             draft != null -> Editor(component, model, draft, backFocus)
-                            model.inputPaused -> CollectionInput(component, model)
+                            model.inputPaused && model.pickerInstance == null -> CollectionInput(component, model)
                             selected != null -> key(selected.id) {
                                 CollectionDetail(component, model, selected, members, onAccount)
                             }
@@ -162,7 +154,7 @@ internal fun CollectionsContent(component: CollectionsComponent, onAccount: (Str
                             !model.busy -> Text(stringResource(Res.string.collections_unsupported), Modifier.padding(16.dp))
                         }
                     }
-                    if (model.draft == null) {
+                    if (model.draft == null && model.pickerInstance == null) {
                         if (model.busy) MulberryLoading(stringResource(Res.string.explore_loading), StatePlacement.Embedded)
                         FeedbackMessage(model.feedback)
                     }
@@ -356,41 +348,15 @@ private fun FeedbackMessage(feedback: Feedback?) {
         Feedback.LOOKUP_FAILED -> Res.string.collections_lookup_failed
         Feedback.SAVE_FAILED -> Res.string.collections_save_failed
         Feedback.INVALID_DRAFT -> Res.string.collections_invalid
+        Feedback.ADDED -> Res.string.collections_added
+        Feedback.REQUESTED -> Res.string.collections_requested
         Feedback.SAVED -> Res.string.collections_saved
         else -> return
     }
+    val success = feedback in setOf(Feedback.SAVED, Feedback.ADDED, Feedback.REQUESTED)
     Text(
         stringResource(message),
-        color = if (feedback == Feedback.SAVED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        color = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(vertical = 8.dp),
     )
-}
-
-@Composable
-internal fun AccountPicker(component: CollectionsComponent, model: Model, selected: AccountCollection) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TackleTextField(
-            model.address, component::onAddressChange, Modifier.fillMaxWidth(), enabled = !model.busy,
-            singleLine = true, label = { Text(stringResource(Res.string.collections_address)) },
-        )
-        TextButton({ component.onLookup(model.address) }, enabled = !model.busy && model.address.trim().removePrefix("@").isNotBlank()) {
-            Text(stringResource(Res.string.collections_lookup))
-        }
-        model.candidate?.let { account ->
-            Identity(account, Modifier.fillMaxWidth())
-            val manual = account.featureApproval == FeatureApproval.MANUAL
-            val message = when {
-                account.featureApproval == FeatureApproval.DENIED -> Res.string.collections_denied
-                selected.items.any { it.accountId == account.id } -> Res.string.collections_duplicate
-                !model.canAdd -> Res.string.collections_full
-                manual -> Res.string.collections_manual
-                else -> null
-            }
-            if (message != null) Text(stringResource(message))
-            if (model.canAdd) TackleButton(
-                stringResource(if (manual) Res.string.collections_request else Res.string.collections_add),
-                onClick = component::onAdd, enabled = !model.busy,
-            )
-        }
-    }
 }

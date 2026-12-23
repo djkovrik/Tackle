@@ -16,6 +16,19 @@ internal class SessionManager(
 ) {
     val sessionRevision = (settings as? SessionRevisionSource)?.sessionRevision
     private var quotes: QuotesSession? = null
+    private var membershipChecks = mutableSetOf<Pair<String, String>>()
+    private var checksCurrent: () -> Boolean = { false }
+
+    // Collection children can be dismissed and rebuilt before a missing receipt is reconciled.
+    fun pendingMemberships(): MutableSet<Pair<String, String>> {
+        if (!checksCurrent()) {
+            val revision = sessionRevision?.value
+            val active = currentSessionCheck()
+            checksCurrent = { active() && sessionRevision?.value == revision }
+            membershipChecks = mutableSetOf()
+        }
+        return membershipChecks
+    }
 
     fun quotesSession(): QuotesSession {
         quotes?.takeIf { it.current() }?.let { return it }
@@ -54,6 +67,8 @@ internal class SessionManager(
         val secret = settings.clientSecret
 
         closeQuotes()
+        checksCurrent = { false }
+        membershipChecks = mutableSetOf()
         onSessionEnded(settings)
         settings.token = ""
         settings.vapidPublicKey = ""

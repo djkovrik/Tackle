@@ -459,10 +459,10 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithText("Create").performClick()
         onNodeWithText("Manage").performClick()
         onNodeWithText("Add account").performScrollTo().performClick()
-        onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
-        onNodeWithText("Find account").performScrollTo().performClick()
+        onNodeWithTag("picker.address").performScrollTo().performTextInput("alex@example.org")
+        onNodeWithTag("picker.search").performScrollTo().performClick()
         onNodeWithText("This account has not granted permission to be featured.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Add account").assertDoesNotExist()
+        onNodeWithTag("picker.action").assertDoesNotExist()
     }
 }
 

@@ -42,6 +42,7 @@ class CollectionsComponentDefault(
     private val onChanged: (String, AccountCollection?) -> Unit = { _, _ -> },
     private val sessionActive: () -> Boolean = { true },
     private val sessionRevision: StateFlow<Long>? = null,
+    private val uncertain: MutableSet<Pair<String, String>> = mutableSetOf(),
 ) : CollectionsComponent, ComponentContext by componentContext {
     private val manager = CollectionsManager(api, profileId, lookupAccount)
     private val scope = CoroutineScope(dispatcher)
@@ -101,18 +102,22 @@ class CollectionsComponentDefault(
         if (blocked.isEmpty()) return this
         val hideDetail = selected?.accountId in blocked || collections.any { it.id == detailId && it.accountId in blocked }
         val hideCandidate = candidate?.id in blocked
+        val hiddenPlaces = selected?.items.orEmpty().count { it.accountId in blocked && it.state in ACTIVE_MEMBERS }
         val visible = collections.filterNot { it.accountId in blocked }.map { it.withoutBlockedAccounts() }
         return copy(
             collections = visible,
             nextOffset = if (profileId in blocked) null else nextOffset,
             selected = if (hideDetail) null else selected?.withoutBlockedAccounts(),
             detailId = if (hideDetail) null else detailId,
+            blockedPlaces = if (hideDetail) 0 else blockedPlaces + hiddenPlaces,
             draft = if (hideDetail) null else draft,
             discardRequest = if (hideDetail) null else discardRequest,
             managing = managing && !hideDetail,
             revealed = revealed && !hideDetail,
-            candidate = candidate?.takeUnless { hideCandidate },
-            address = if (hideCandidate) "" else address,
+            pickerInstance = if (hideDetail) null else pickerInstance,
+            checkingMembership = checkingMembership && !hideDetail && !hideCandidate,
+            candidate = candidate?.takeUnless { hideCandidate || hideDetail },
+            address = if (hideCandidate || hideDetail) "" else address,
         )
     }
 
@@ -141,14 +146,14 @@ class CollectionsComponentDefault(
     override fun onToggleManage() {
         val current = state.value
         if (!canUseSession() || !current.available) return
-        if (current.busy || current.draft != null) return
+        if (current.busy || current.draft != null || current.pickerInstance != null) return
         if (current.ownCollection) state.value = current.copy(managing = !current.managing)
     }
 
     override fun onReveal() {
         val current = state.value
         if (!canUseSession() || !current.available) return
-        if (current.busy || current.draft != null) return
+        if (current.busy || current.draft != null || current.pickerInstance != null) return
         if (current.selected?.sensitive == true) state.value = current.copy(revealed = true)
     }
 
@@ -156,6 +161,17 @@ class CollectionsComponentDefault(
         if (!scope.isActive) return
         canUseSession()
         val current = state.value
+        if (current.pickerInstance != null) {
+            if (!current.busy || current.searching) {
+                reading?.cancel()
+                state.value = current.closePicker()
+            }
+            return
+        }
+        closeContent(current)
+    }
+
+    private fun closeContent(current: Model) {
         if (current.discardRequest != null) return onKeepEditing()
         if (current.busy && (reading == null || current.draft != null)) return
         reading?.cancel()
@@ -193,6 +209,8 @@ class CollectionsComponentDefault(
             request(Feedback.LOAD_FAILED) {
                 if (it.draft != null) it.copy(feedback = Feedback.RESUMED) else it
             }
+        } else if (current.checkingMembership) {
+            reconcileMembership(current)
         } else if (current.unconfirmed != null && current.draft != null) {
             request(Feedback.LOAD_FAILED, editorWrite = true) { manager.reconcileCreation(it, current.unconfirmed) }
         } else if (current.feedback == Feedback.LOAD_FAILED) {
@@ -203,7 +221,7 @@ class CollectionsComponentDefault(
     private fun load(start: Model = state.value) {
         request(Feedback.LOAD_FAILED, start) { current ->
             val id = current.detailId
-            if (id == null) manager.load(current) else current.withDetail(manager.detail(id))
+            if (id == null) manager.load(current) else current.copy(blockedPlaces = 0).withDetail(manager.detail(id))
         }
     }
 
@@ -217,12 +235,27 @@ class CollectionsComponentDefault(
         }
     }
 
+    override fun onOpenPicker() {
+        val current = state.value
+        if (canUseSession() && current.pickerAllowed && current.canEdit) {
+            state.value = current.copy(pickerInstance = Any(), feedback = null)
+        }
+    }
+
+    private fun Model.closePicker(result: Feedback? = null) = copy(
+        pickerInstance = null, address = "", candidate = null, checkingMembership = false,
+        feedback = result, busy = false, searching = false,
+    )
+
     override fun onAddressChange(address: String) {
         val current = state.value
-        if (!canUseSession() || current.draft != null) return
-        if (current.available && current.ownCollection && !current.busy) {
-            state.value = current.copy(address = address, candidate = null, feedback = null)
-        }
+        if (!canUseSession() || current.pickerInstance == null || !current.available) return
+        if (address == current.address || (current.busy && !current.searching)) return
+        if (current.searching) reading?.cancel()
+        state.value = current.copy(
+            address = address, candidate = null, feedback = null, busy = false,
+            checkingMembership = false, searching = false,
+        )
     }
 
     private fun acceptDraft(draft: CollectionDraft): Boolean {
@@ -258,6 +291,7 @@ class CollectionsComponentDefault(
     }
 
     override fun onDelete() {
+        if (state.value.pickerInstance != null) return
         val selected = state.value.owned() ?: return
         request(notifyChange = true) { current ->
             manager.delete(selected.id)
@@ -266,28 +300,73 @@ class CollectionsComponentDefault(
     }
 
     override fun onLookup(handle: String) {
-        if (state.value.owned() == null) return
+        val model = state.value
         val address = handle.trim().removePrefix("@")
-        request(Feedback.LOOKUP_FAILED, state.value.copy(candidate = null, address = handle)) { current ->
-            if (address.isBlank()) return@request current
+        if (!model.pickerAllowed || model.pickerInstance == null) return
+        if (model.address != handle || address.isBlank()) return
+        request(Feedback.LOOKUP_FAILED, model.copy(candidate = null, checkingMembership = false)) { current ->
             val found = manager.lookup(address)
-            if (found.id in blocked) current.copy(feedback = Feedback.LOOKUP_FAILED) else current.copy(candidate = found)
+            if (found.id in blocked) current.copy(feedback = Feedback.LOOKUP_FAILED)
+            else {
+                val absent = current.selected?.items.orEmpty().none { it.accountId == found.id }
+                val needsCheck = absent && (checkNotNull(current.detailId) to found.id) in uncertain
+                current.copy(candidate = found, checkingMembership = needsCheck)
+            }
         }
     }
 
     override fun onAdd() {
         val current = state.value
         if (!current.canAdd) return
-        request {
-            val updated = manager.add(checkNotNull(current.selected), checkNotNull(current.candidate))
-            it.withDetail(updated).copy(candidate = null, address = "", feedback = Feedback.SAVED)
+        val selected = checkNotNull(current.selected)
+        val account = checkNotNull(current.candidate)
+        val key = selected.id to account.id
+        request(notifyChange = true) {
+            if (account.id in blocked) return@request it.copy(candidate = null, feedback = Feedback.LOOKUP_FAILED)
+            if (!uncertain.add(key)) return@request it.copy(checkingMembership = true)
+            val updated = try {
+                manager.add(selected, account)
+            } catch (error: TackleException.RemoteServerException) {
+                if ((error.code ?: 0) in REJECTED_SUBMISSIONS) uncertain -= key
+                throw error
+            }
+            // A retained copy without this new item must check the server before another POST.
+            it.membershipSaved(updated, account.id)
+        }
+    }
+
+    private fun Model.membershipSaved(updated: AccountCollection, accountId: String): Model {
+        val item = updated.items.single { it.accountId == accountId }
+        return withDetail(updated).closePicker(if (item.state == "pending") Feedback.REQUESTED else Feedback.ADDED)
+    }
+
+    private fun reconcileMembership(current: Model) {
+        val account = current.candidate ?: return
+        val id = current.detailId ?: return
+        request(Feedback.LOAD_FAILED, notifyChange = true) { model ->
+            val updated = manager.detail(id)
+            check(updated.accountId == model.viewerId)
+            check(updated.items.none { it.state in ACTIVE_MEMBERS && it.accountId.isNullOrBlank() })
+            val fresh = model.copy(blockedPlaces = 0)
+            val matches = updated.items.filter { it.accountId == account.id }
+            val result = when {
+                updated.sensitive && !model.revealed -> fresh.withDetail(updated).closePicker()
+                matches.isEmpty() -> fresh.withDetail(updated).copy(checkingMembership = false)
+                else -> {
+                    val item = matches.single()
+                    check(item.id.isNotBlank() && (item.state == "pending" || item.state == "accepted"))
+                    fresh.membershipSaved(updated, account.id)
+                }
+            }
+            if (matches.isEmpty()) uncertain -= id to account.id
+            result
         }
     }
 
     override fun onRemove(itemId: String) {
         val current = state.value
         val selected = current.owned() ?: return
-        if (!current.managing || current.draft != null) return
+        if (!current.managing || current.draft != null || current.pickerInstance != null) return
         if (selected.sensitive && !current.revealed) return
         if (itemId.isNotBlank() && selected.items.singleOrNull { it.id == itemId } != null) {
             remove(selected, itemId, revoke = false)
@@ -304,6 +383,7 @@ class CollectionsComponentDefault(
     private fun remove(selected: AccountCollection, itemId: String, revoke: Boolean) {
         request { current ->
             val updated = manager.remove(selected, itemId, revoke)
+            selected.items.singleOrNull { it.id == itemId }?.accountId?.let { uncertain -= selected.id to it }
             if (current.section == Section.FEATURED && current.membership?.id == itemId) {
                 current.dropDetail()
             } else {
@@ -344,7 +424,10 @@ class CollectionsComponentDefault(
         if (!start.available && failure != Feedback.LOAD_FAILED) return
         // Invalidate callbacks from the previous attempt even if a synchronous retry fails identically.
         val revision = if (editorWrite) start.editorRevision + 1 else start.editorRevision
-        val current = start.copy(feedback = null, editorRevision = revision)
+        val current = start.copy(
+            feedback = null, editorRevision = revision,
+            pickerAttempt = if (start.pickerInstance == null) start.pickerAttempt else start.pickerAttempt + 1,
+        )
         val job = scope.launch(start = CoroutineStart.LAZY) {
             if (!canUseSession()) return@launch
             var confirmed = current
@@ -358,7 +441,7 @@ class CollectionsComponentDefault(
                     attemptedCreate = editorWrite && notifyChange && confirmed.detailId == null
                     operation(confirmed)
                 } else if (current.draft != null || current.address.isNotBlank()) {
-                    current.copy(available = false, candidate = null)
+                    current.copy(available = false, candidate = null, checkingMembership = false)
                 } else {
                     Model(false, current.viewerId, current.ownProfile, detailId = initialCollectionId)
                 }
@@ -374,22 +457,32 @@ class CollectionsComponentDefault(
             val visible = updated.withoutBlocked()
             state.value = visible
             if (!canUseSession()) return@launch
-            if (notifyChange && visible.feedback == Feedback.SAVED) notifySaved(current, visible)
+            if (notifyChange) notifySaved(current, visible)
         }
         // A synchronous observer can close a read as soon as it sees the busy state.
-        reading = job.takeIf { failure == Feedback.LOAD_FAILED }
-        state.value = current.copy(busy = true)
+        beginRequest(job, current, failure)
+    }
+
+    private fun beginRequest(job: Job, current: Model, failure: Feedback) {
+        reading = job.takeIf { failure == Feedback.LOAD_FAILED || failure == Feedback.LOOKUP_FAILED }
+        state.value = current.copy(
+            busy = true, searching = failure == Feedback.LOOKUP_FAILED,
+            addingMember = current.pickerInstance != null && failure == Feedback.SAVE_FAILED,
+        )
         job.start()
     }
 
     private fun failedRequest(model: Model, feedback: Feedback, error: Throwable, create: Boolean): Model =
-        if (create && error !is TackleException.RemoteServerException) {
+        if (model.candidate != null && (model.detailId.orEmpty() to model.candidate.id) in uncertain) {
+            model.copy(checkingMembership = true, feedback = feedback)
+        } else if (create && error !is TackleException.RemoteServerException) {
             model.copy(unconfirmed = model.draft)
         } else {
             model.copy(feedback = feedback)
         }
 
     private fun notifySaved(current: Model, visible: Model) {
+        if (visible.feedback !in setOf(Feedback.SAVED, Feedback.ADDED, Feedback.REQUESTED)) return
         val id = visible.selected?.id ?: checkNotNull(current.detailId)
         onChanged(id, visible.selected)
         if (initialCollectionId != null && visible.detailId == null && canUseSession()) {
@@ -398,3 +491,6 @@ class CollectionsComponentDefault(
         }
     }
 }
+
+private val ACTIVE_MEMBERS = setOf("accepted", "pending")
+private val REJECTED_SUBMISSIONS = setOf(400, 401, 403, 404, 422, 429)

@@ -81,7 +81,7 @@ class WindowClose internal constructor(
                         val component = route.component
                         if (component.model.value.discardRequest != null) component.onKeepEditing()
                         val model = watch(component.model)
-                        if (model.draft != null && model.busy) saving = true
+                        if (model.addingMember || (model.draft != null && model.busy)) saving = true
                         if (model.dirty) forms += Form.Collection
                     }
                     is RootComponent.Child.Edit -> {

@@ -592,6 +592,7 @@ class RootComponentDefault internal constructor(
         val component = CollectionsComponentDefault(
             componentContext = context,
             api = actions.collections,
+            uncertain = session.pendingMemberships(),
             sessionActive = sameSession,
             sessionRevision = session.sessionRevision,
             viewerId = actions.ownId(),

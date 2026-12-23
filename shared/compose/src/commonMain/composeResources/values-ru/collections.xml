@@ -30,7 +30,7 @@
     <string name="collections_request">Отправить запрос</string>
     <string name="collections_denied">Этот аккаунт не дал разрешения на добавление в коллекции.</string>
     <string name="collections_duplicate">Этот аккаунт уже в коллекции.</string>
-    <string name="collections_full">В коллекцию можно добавить до 25 аккаунтов.</string>
+    <string name="collections_full">Заняты все 25 мест. Запросы, которые ждут согласия, тоже занимают место.</string>
     <string name="collections_pending">Ожидает одобрения</string>
     <string name="collections_rejected">Запрос отклонён</string>
     <string name="collections_revoked">Согласие отозвано</string>
@@ -66,4 +66,15 @@
     <string name="collections_uncertain">Не удалось подтвердить создание. Проверьте список коллекций перед повторной отправкой.</string>
     <string name="collections_possible">В списке есть коллекция с таким названием. Проверьте её перед повторным созданием.</string>
     <string name="collections_verify">Проверить коллекции</string>
+    <string name="collections_hint">Введите точный адрес в формате @имя@сервер.</string>
+    <string name="collections_direct">Добавить</string>
+    <string name="collections_added">Аккаунт добавлен</string>
+    <string name="collections_requested">Запрос отправлен</string>
+    <string name="collections_retry_lookup">Повторить поиск</string>
+    <string name="collections_retry_send">Повторить отправку</string>
+    <string name="collections_member_uncertain">Возможно, сервер уже принял запрос. Проверьте состав коллекции перед повторной отправкой.</string>
+    <string name="collections_check_member">Проверить состав</string>
+    <string name="collections_sending_request">Отправляем запрос…</string>
+    <string name="collections_adding">Добавляем аккаунт…</string>
+    <string name="collections_looking_up">Ищем аккаунт…</string>
 </resources>

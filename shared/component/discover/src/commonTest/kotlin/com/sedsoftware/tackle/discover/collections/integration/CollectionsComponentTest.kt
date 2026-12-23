@@ -36,25 +36,25 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
-class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
-    private val first = AccountCollection("first", "me", "Favourites")
-    private val second = first.copy(id = "second", name = "Art")
-    private val draft = CollectionDraft(second.name, discoverable = true)
-    private val failure = IllegalStateException("Offline")
-    private val errors = mutableListOf<Throwable>()
-    private val changes = mutableListOf<Pair<String, AccountCollection?>>()
-    private var dismissed = false
-    private var capabilityEnabled = true
-    private var sessionActive = true
-    private var candidate = account()
-    private val api: CollectionsApi = mock {
+abstract class CollectionsComponentFixture : ComponentTest<CollectionsComponent>() {
+    protected val first = AccountCollection("first", "me", "Favourites")
+    protected val second = first.copy(id = "second", name = "Art")
+    protected val draft = CollectionDraft(second.name, discoverable = true)
+    protected val failure = IllegalStateException("Offline")
+    protected val errors = mutableListOf<Throwable>()
+    protected val changes = mutableListOf<Pair<String, AccountCollection?>>()
+    protected var dismissed = false
+    protected var capabilityEnabled = true
+    protected var sessionActive = true
+    protected var candidate = account()
+    protected val api: CollectionsApi = mock {
         everySuspend { getCollections("me", 0) } returns CollectionsPage(listOf(first), 7)
         everySuspend { getCollection(first.id) } returns first
     }
 
     override fun createComponent(): CollectionsComponent = create()
 
-    private fun create(
+    protected fun create(
         version: Int? = 10,
         profile: String = "me",
         detail: String? = null,
@@ -74,6 +74,13 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         sessionActive = { sessionActive },
     )
 
+    protected fun CollectionsComponent.search(address: String) {
+        if (!model.value.managing) onToggleManage()
+        if (model.value.pickerInstance == null) onOpenPicker()
+        onAddressChange(address)
+        onLookup(address)
+    }
+
     @BeforeTest
     fun before() = setUp()
 
@@ -83,6 +90,19 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         tearDown()
     }
 
+    private fun account(): Account {
+        val now = LocalDateTime.parse("2026-01-01T00:00:00")
+        return Account(
+            id = "alex-id", username = "alex", acct = "alex", displayName = "Alex", note = "", url = "https://social.example/@alex", uri = "",
+            avatar = "", avatarStatic = "", header = "", headerStatic = "", locked = false, fields = emptyList(),
+            emojis = emptyList(), bot = false, group = false, discoverable = true, noIndex = false, moved = null,
+            suspended = false, limited = false, createdAt = now, lastStatusAt = now.date, statusesCount = 0,
+            followersCount = 0, followingCount = 0, source = null, role = null,
+        )
+    }
+}
+
+class CollectionsComponentTest : CollectionsComponentFixture() {
     @Test
     fun unsupportedInstanceRejectsProfileAndDirectEntryWithoutRequests() = runTest {
         for (version in listOf(null, 9)) {
@@ -219,6 +239,23 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
     }
 
     @Test
+    fun localAddressRequiresAValidProfileHost() = runTest {
+        with(component) {
+            onOpen(first.id)
+            onToggleManage()
+            candidate = candidate.copy(url = "")
+            search("alex")
+            assertThat(model.value.candidate).isNull()
+            candidate = candidate.copy(url = "not a URL")
+            search("alex")
+            assertThat(model.value.candidate).isNull()
+            candidate = candidate.copy(url = "https://social.example/@alex")
+            search("alex")
+            assertThat(model.value.candidate?.acct).isEqualTo("alex@social.example")
+        }
+    }
+
+    @Test
     fun createEditDeleteUseServerMetadataAndRetryWritesOnlyOnExplicitAction() = runTest {
         val renamed = CollectionDraft("New name", "Updated", sensitive = true)
         val updated = second.copy(name = renamed.name, description = renamed.description, sensitive = true)
@@ -260,27 +297,26 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
     fun missingCapabilityKeepsEditorAndAddressUntilExplicitResubmission() = runTest {
         with(component) {
             onOpen(first.id)
-            onAddressChange("alex")
             onEdit(draft)
             capabilityEnabled = false
             onUpdate(draft)
             assertThat(model.value.inputPaused).isTrue()
             assertThat(model.value.draft).isEqualTo(draft)
-            assertThat(model.value.address).isEqualTo("alex")
+            assertThat(model.value.address).isEmpty()
             onRetry()
             assertThat(model.value.available).isFalse()
             capabilityEnabled = true
             onRetry()
             assertThat(model.value.available).isTrue()
             assertThat(model.value.draft).isEqualTo(draft)
-            assertThat(model.value.address).isEqualTo("alex")
+            assertThat(model.value.address).isEmpty()
             assertThat(changes).isEmpty()
             verifySuspend(exactly(0)) { api.updateCollection(any(), any()) }
             everySuspend { api.updateCollection(first.id, draft) } returns first.copy(name = draft.name)
             onUpdate(draft)
             assertThat(changes.single().first).isEqualTo(first.id)
             capabilityEnabled = false
-            onLookup("alex")
+            search("alex")
             assertThat(model.value.address).isEqualTo("alex")
             assertThat(model.value.inputPaused).isTrue()
         }
@@ -295,15 +331,17 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         everySuspend { api.getCollection(first.id) } returns original
         with(component) {
             onOpen(first.id)
-            onLookup(candidate.acct)
+            search(candidate.acct)
             onAccountBlocked(candidate.id)
             assertThat(model.value.candidate).isNull()
             assertThat(model.value.selected).isEqualTo(first)
             assertThat(model.value.collections).isEqualTo(listOf(first))
             onClose()
+            onClose()
+            onClose()
             onOpen(first.id)
             assertThat(model.value.selected).isEqualTo(first)
-            onLookup(candidate.acct)
+            search(candidate.acct)
             assertThat(model.value.candidate).isNull()
             assertThat(model.value.feedback).isEqualTo(Feedback.LOOKUP_FAILED)
         }
@@ -339,11 +377,11 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
             assertThat(model.value.draft).isNull()
             assertThat(dismissed).isFalse()
             onOpen(first.id)
-            onAddressChange("alex")
-            onLookup(model.value.address)
-            assertThat(model.value.candidate).isEqualTo(candidate)
+            search("alex")
+            assertThat(model.value.candidate).isEqualTo(candidate.copy(acct = "alex@social.example"))
             onAddressChange("different")
             assertThat(model.value.candidate).isNull()
+            onClose()
             onEdit(draft)
             onClose()
             onDiscard()
@@ -389,33 +427,33 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         everySuspend { api.removeCollectionItem(first.id, pending.id) } returns Unit
         with(component) {
             onOpen(first.id)
-            onLookup("@alex")
+            search("@alex")
             assertThat(model.value.canAdd).isFalse()
             onAdd()
             verifySuspend(exactly(0)) { api.addCollectionItem(any(), any()) }
             candidate = candidate.copy(featureApproval = FeatureApproval.MANUAL)
-            onLookup("@alex")
+            search("@alex")
             assertThat(model.value.canAdd).isTrue()
             onAdd()
             assertThat(model.value.selected?.items).isEqualTo(listOf(pending))
-            assertThat(model.value.selected?.accounts).isEqualTo(listOf(candidate))
-            onLookup("@alex")
+            assertThat(model.value.selected?.accounts).isEqualTo(listOf(candidate.copy(acct = "alex@social.example")))
+            search("@alex")
             onAdd()
             verifySuspend(exactly(1)) { api.addCollectionItem(any(), any()) }
-            onToggleManage()
+            onClose()
             onRemove(candidate.id)
             assertThat(model.value.selected?.items).isEqualTo(listOf(pending))
             onRemove(pending.id)
             assertThat(model.value.selected).isEqualTo(first)
             candidate = candidate.copy(featureApproval = FeatureApproval.AUTOMATIC)
-            onLookup("@alex")
-            onLookup("@missing")
+            search("@alex")
+            search("@missing")
             assertThat(model.value.candidate).isNull()
             assertThat(model.value.feedback).isEqualTo(Feedback.LOOKUP_FAILED)
             onAdd()
             val accepted = pending.copy(state = "accepted")
             everySuspend { api.addCollectionItem(first.id, candidate.id) } returns accepted
-            onLookup("@alex")
+            search("@alex")
             onAdd()
             assertThat(model.value.selected?.items).isEqualTo(listOf(accepted))
         }
@@ -433,7 +471,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
             assertThat(model.value.selected).isEqualTo(other)
             onUpdate(draft)
             onDelete()
-            onLookup("@alex")
+            search("@alex")
             onRemove("foreign")
             onRevoke()
             assertThat(model.value.selected).isEqualTo(other)
@@ -445,7 +483,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         everySuspend { api.getCollection(first.id) } returns full
         candidate = candidate.copy(featureApproval = FeatureApproval.AUTOMATIC)
         component.onOpen(first.id)
-        component.onLookup("@alex")
+        component.search("@alex")
         component.onAdd()
         verifySuspend(exactly(0)) { api.addCollectionItem(any(), any()) }
     }
@@ -457,7 +495,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         everySuspend { api.getCollection(first.id) } returns first.copy(items = active + inactive)
         candidate = candidate.copy(featureApproval = FeatureApproval.AUTOMATIC)
         component.onOpen(first.id)
-        component.onLookup("@alex")
+        component.search("@alex")
         assertThat(component.model.value.canAdd).isTrue()
     }
 
@@ -619,14 +657,30 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         verifySuspend(exactly(1)) { api.removeCollectionItem(first.id, item.id) }
     }
 
-    private fun account(): Account {
-        val now = LocalDateTime.parse("2026-01-01T00:00:00")
-        return Account(
-            id = "alex-id", username = "alex", acct = "alex", displayName = "Alex", note = "", url = "", uri = "",
-            avatar = "", avatarStatic = "", header = "", headerStatic = "", locked = false, fields = emptyList(),
-            emojis = emptyList(), bot = false, group = false, discoverable = true, noIndex = false, moved = null,
-            suspended = false, limited = false, createdAt = now, lastStatusAt = now.date, statusesCount = 0,
-            followersCount = 0, followingCount = 0, source = null, role = null,
-        )
+    @Test
+    fun hiddenAndUnmanagedCollectionsRejectPickerAndStaleActions() = runTest {
+        everySuspend { api.getCollection(first.id) } returns first.copy(sensitive = true)
+        with(component) {
+            onOpen(first.id)
+            search("@alex")
+            assertThat(model.value.pickerInstance).isNull()
+            onReveal()
+            onToggleManage()
+            onOpenPicker()
+            assertThat(model.value.pickerInstance).isNull()
+            candidate = candidate.copy(featureApproval = FeatureApproval.AUTOMATIC)
+            search("@alex")
+            onEdit(draft)
+            assertThat(model.value.draft).isNull()
+            onAddressChange("new")
+            onLookup("@alex")
+            onAdd()
+            assertThat(model.value.candidate).isNull()
+            search("@alex")
+            onAccountBlocked(candidate.id)
+            onAdd()
+            assertThat(model.value.candidate).isNull()
+            verifySuspend(exactly(0)) { api.addCollectionItem(any(), any()) }
+        }
     }
 }

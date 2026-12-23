@@ -24,6 +24,7 @@ class CollectionsComponentPreview(initial: Model) : CollectionsComponent {
     override fun onCreate(draft: CollectionDraft) = Unit
     override fun onUpdate(draft: CollectionDraft) = Unit
     override fun onDelete() = Unit
+    override fun onOpenPicker() = Unit
     override fun onLookup(handle: String) = Unit
     override fun onAdd() = Unit
     override fun onRemove(itemId: String) = Unit

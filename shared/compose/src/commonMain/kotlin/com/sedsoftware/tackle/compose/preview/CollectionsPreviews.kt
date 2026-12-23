@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,6 +16,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.ui.discover.CollectionPickerForm
 import com.sedsoftware.tackle.compose.ui.discover.CollectionDiscard
 import com.sedsoftware.tackle.compose.ui.discover.CollectionsContent
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent.Feedback
@@ -72,11 +76,79 @@ private fun PreviewCollectionsEditor() = CollectionPreview(
 
 @Preview
 @Composable
-private fun PreviewCollectionsRequest() = CollectionPreview(
-    collectionDetail.copy(
-        managing = true, address = readers.last().acct, candidate = readers.last().copy(featureApproval = FeatureApproval.MANUAL),
+private fun PreviewCollectionsRequest() = PickerPreview()
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionAddDialog() = PickerPreview(FeatureApproval.AUTOMATIC, dialog = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionDenied() = PickerPreview(FeatureApproval.DENIED)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionLookupError() = PickerPreview(feedback = Feedback.LOOKUP_FAILED)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionSendError() = PickerPreview(feedback = Feedback.SAVE_FAILED)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionCheckMember() = PickerPreview(check = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionPickerPaused() = PickerPreview(paused = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionPickerEn160() = PickerPreview(narrow = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionPickerRu160() = PickerPreview(narrow = true)
+
+@Composable
+private fun PickerPreview(
+    permission: FeatureApproval = FeatureApproval.MANUAL,
+    dialog: Boolean = false,
+    feedback: Feedback? = null,
+    check: Boolean = false,
+    paused: Boolean = false,
+    narrow: Boolean = false,
+) = ScreenPreview {
+    val owner = collectionDetail.copy(managing = true)
+    val person = readers.last().copy(
+        featureApproval = permission,
+        acct = if (narrow) "mira.sokolova@photographers.community.social" else readers.last().acct,
     )
-)
+    val form = owner.copy(
+        available = !paused, pickerInstance = Unit, address = "@${person.acct}",
+        candidate = person.takeUnless { paused || feedback == Feedback.LOOKUP_FAILED },
+        feedback = feedback, checkingMembership = check,
+    )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = if (narrow) {
+            Density(constraints.maxWidth.toFloat() / COLLECTION_WIDTH, COLLECTION_FONT_SCALE)
+        } else LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides density) {
+            CollectionsContent(CollectionsComponentPreview(owner), onAccount = {})
+            MulberryTheme {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
+                    contentAlignment = if (dialog) Alignment.Center else Alignment.BottomCenter,
+                ) {
+                    Surface(
+                        if (dialog) Modifier.padding(16.dp) else Modifier,
+                        shape = if (dialog) MaterialTheme.shapes.extraLarge else TackleShapes.sheet,
+                    ) { CollectionPickerForm(CollectionsComponentPreview(form), form) }
+                }
+            }
+        }
+    }
+}
 
 @Preview
 @Composable

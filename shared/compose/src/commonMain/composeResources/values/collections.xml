@@ -30,7 +30,7 @@
     <string name="collections_request">Send request</string>
     <string name="collections_denied">This account has not granted permission to be featured.</string>
     <string name="collections_duplicate">This account is already in the collection.</string>
-    <string name="collections_full">A collection can feature up to 25 accounts.</string>
+    <string name="collections_full">All 25 places are taken. Pending requests also count.</string>
     <string name="collections_pending">Awaiting approval</string>
     <string name="collections_rejected">Request declined</string>
     <string name="collections_revoked">Consent withdrawn</string>
@@ -66,4 +66,15 @@
     <string name="collections_uncertain">Creation could not be confirmed. Check your collections before creating again.</string>
     <string name="collections_possible">A collection with this name already exists. Check it in your list before creating again.</string>
     <string name="collections_verify">Check collections</string>
+    <string name="collections_hint">Enter the exact address, e.g. @name@server.</string>
+    <string name="collections_direct">Add</string>
+    <string name="collections_added">Account added</string>
+    <string name="collections_requested">Request sent</string>
+    <string name="collections_retry_lookup">Retry search</string>
+    <string name="collections_retry_send">Retry submission</string>
+    <string name="collections_member_uncertain">The server may have received this submission. Check membership before trying again.</string>
+    <string name="collections_check_member">Check membership</string>
+    <string name="collections_sending_request">Sending request…</string>
+    <string name="collections_adding">Adding account…</string>
+    <string name="collections_looking_up">Finding account…</string>
 </resources>

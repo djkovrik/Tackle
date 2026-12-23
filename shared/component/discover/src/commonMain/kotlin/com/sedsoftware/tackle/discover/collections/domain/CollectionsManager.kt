@@ -7,6 +7,7 @@ import com.sedsoftware.tackle.domain.api.CollectionsApi
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.CollectionDraft
+import com.sedsoftware.tackle.utils.extension.webDestination
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -67,13 +68,22 @@ internal class CollectionsManager(
 
     suspend fun delete(id: String) = api.deleteCollection(id)
 
-    suspend fun lookup(address: String): Account = lookupAccount(address).also { check(it.id.isNotBlank()) }
+    suspend fun lookup(address: String): Account {
+        val account = lookupAccount(address)
+        check(account.id.isNotBlank() && account.acct.isNotBlank())
+        val host = webDestination(account.url)?.host
+        val full = if ('@' in account.acct) account.acct else "${account.acct}@${checkNotNull(host)}"
+        check(full.substringBefore('@').isNotBlank() && full.substringAfter('@').isNotBlank())
+        check(address.equals(account.acct, ignoreCase = true) || address.equals(full, ignoreCase = true))
+        return account.copy(acct = full)
+    }
 
     suspend fun add(selected: AccountCollection, account: Account): AccountCollection {
         val item = api.addCollectionItem(selected.id, account.id)
         check(item.id.isNotBlank() && item.accountId == account.id && selected.items.none { it.id == item.id })
+        check(item.state == "accepted" || item.state == "pending")
         return selected.copy(
-            items = selected.items + item,
+            items = listOf(item) + selected.items,
             accounts = (selected.accounts + account).distinctBy { it.id },
         )
     }
