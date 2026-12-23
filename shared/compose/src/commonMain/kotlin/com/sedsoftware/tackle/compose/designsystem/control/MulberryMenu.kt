@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,7 @@ internal class MenuCommand(
     val label: String,
     val icon: AtlasIcon,
     val destructive: Boolean = false,
+    val checked: Boolean? = null,
     val onClick: () -> Unit,
 )
 
@@ -222,6 +224,7 @@ internal fun MenuRows(
                 val color = if (command.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                 Row(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus[index])
+                        .then(if (command.checked == null) Modifier else Modifier.semantics { selected = command.checked })
                         .onPreviewKeyEvent { event -> handleMenuKey(event, focus, index, dismiss) }
                         .clickable(role = Role.Button) { choose(command) }.tackleActionSize()
                         .padding(horizontal = inset, vertical = 8.dp),
@@ -233,8 +236,11 @@ internal fun MenuRows(
                     }
                     Text(
                         command.label, color = color, style = MaterialTheme.typography.bodyLarge,
-                        modifier = if (toolbar) Modifier.weight(1f) else Modifier,
+                        modifier = if (toolbar || command.checked != null) Modifier.weight(1f) else Modifier,
                     )
+                    if (command.checked == true) {
+                        AtlasGlyph(AtlasIcon.ATTACHMENT_DONE, Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
+                    }
                     trailing(command)
                 }
             }

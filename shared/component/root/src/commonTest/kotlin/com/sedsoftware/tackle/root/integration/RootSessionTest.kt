@@ -289,8 +289,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         everySuspend { authorized.deleteStatus(post.id, true) } returns Unit
         mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
         val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
-        profile.component.onSectionClick(ProfileSection.POSTS)
-        val timeline = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        val timeline = requireNotNull(profile.component.model.value.feed)
         timeline.items[post].let { row ->
             row.onMenuActionClick(StatusContextAction.DELETE)
             row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
@@ -375,19 +374,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     fun featuredTagsOpenFromProfileAndReturnToMain() = component.checkOwnTags(authorized, mainOutput)
 
     @Test
-    fun endorsementsRetryAndReturnFromProfileWithBothPages() = runTest {
-        val main = component.childStack.active.instance
-        everySuspend { authorized.getEndorsements(null) } throws TackleException.RemoteServerException(null, 503, null)
-        mainOutput(ComponentOutput.ProfileTab.EndorsementsRequested)
-        val list = component.childStack.active.instance as RootComponent.Child.Reactions
-        assertThat(list.component.model.value.section).isEqualTo(ProfileSection.ENDORSEMENTS)
-        assertThat(list.component.model.value.failed).isEqualTo(true)
-        component.checkEndorsementsRetry(authorized, list)
-        list.component.onBack()
-        assertThat(component.childStack.active.instance).isEqualTo(main)
-        verifySuspend(exactly(2)) { authorized.getEndorsements(null) }
-        verifySuspend(exactly(1)) { authorized.getEndorsements("007") }
-    }
+    fun endorsementsRetryAndReturnFromProfileWithBothPages() = component.checkEndorsements(authorized, mainOutput)
 
     @Test
     fun followersKeepPagesAcrossRetryAndNestedNavigationAndStopAtRepeatedCursor() = runTest {
@@ -558,6 +545,10 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     @Test
     fun profileFailuresStayInlineAndCurrentUnauthorizedRetryEndsTheSession() =
         checkPublicProfileFailures(component, authorized, mainOutput, settings, oauth)
+
+    @Test
+    fun unauthorizedHiddenSectionStillExpiresItsOwnSession() =
+        checkHiddenUnauthorized(component, authorized, mainOutput, settings)
 
     @Test
     fun unauthorizedReactionRequestClearsSession() = runTest {
@@ -981,7 +972,11 @@ private fun RootComponent.checkMissingTags(authorized: AuthorizedApi, mainOutput
 private fun RootComponent.checkOwnProfile(authorized: AuthorizedApi, ownId: String, mainOutput: (ComponentOutput) -> Unit) {
     val main = childStack.active.instance
     val own = ReplyFixtures.status.account.copy(id = ownId)
-    val post = ReplyFixtures.status.copy(account = own)
+    val post = ReplyFixtures.status.copy(account = own, pinned = true)
+    val sections = listOf(ProfileSection.POSTS, ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED)
+    sections.forEach { section ->
+        everySuspend { authorized.accountStatuses(own.id, section, any()) } returns StatusPage(listOf(post), null)
+    }
     everySuspend { authorized.getAccount(own.id) } returns own
     mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
     val profile = childStack.active.instance as RootComponent.Child.AccountProfile
@@ -994,23 +989,22 @@ private fun RootComponent.checkOwnProfile(authorized: AuthorizedApi, ownId: Stri
     verifySuspend(exactly(0)) { authorized.getAccountFeaturedTags(any()) }
     verifySuspend(exactly(0)) { authorized.follow(any(), any()) }
     verifySuspend(exactly(0)) { authorized.setAccountNote(any(), any()) }
-    val sections = listOf(ProfileSection.POSTS, ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED)
     sections.forEach { section ->
-        everySuspend { authorized.accountStatuses(own.id, section, any()) } returns StatusPage(listOf(post), null)
         profile.component.onSectionClick(section)
-        val timeline = childStack.active.instance as RootComponent.Child.ViewTimeline
-        assertThat(timeline.component.model.value.timeline).isEqualTo(Timeline.Account(own.id, section))
-        assertThat(timeline.component.items.value.items).isEqualTo(listOf(post))
+        val timeline = requireNotNull(profile.component.model.value.feed)
+        assertThat(timeline.model.value.timeline).isEqualTo(Timeline.Account(own.id, section))
+        assertThat(timeline.items.value.items).isEqualTo(listOf(post))
+        assertThat(childStack.active.instance).isEqualTo(profile)
         if (section == ProfileSection.POSTS) {
-            timeline.component.items[post].onAuthorClick()
+            timeline.items[post].onAuthorClick()
             val author = childStack.active.instance as RootComponent.Child.AccountProfile
             assertThat(author.component.model.value.account).isEqualTo(own)
             author.component.onBack()
-            assertThat(childStack.active.instance).isEqualTo(timeline)
+            assertThat(childStack.active.instance).isEqualTo(profile)
+            assertThat(profile.component.model.value.feed).isEqualTo(timeline)
         }
-        timeline.component.onBack()
-        assertThat(childStack.active.instance).isEqualTo(profile)
-        verifySuspend(exactly(1)) { authorized.accountStatuses(own.id, section, any()) }
+        val expected = if (section == ProfileSection.POSTS) 2 else 1
+        verifySuspend(exactly(expected)) { authorized.accountStatuses(own.id, section, any()) }
     }
     profile.component.onBack()
     assertThat(childStack.active.instance).isEqualTo(main)
@@ -1350,6 +1344,7 @@ private fun checkWindowClose(component: RootComponent, mainOutput: (ComponentOut
 }
 
 private fun stubSession(authorized: AuthorizedApi) {
+    everySuspend { authorized.accountStatuses(any(), any(), any()) } returns StatusPage(emptyList(), null)
     everySuspend { authorized.getRelationships(any()) } calls { (ids: List<String>) -> ids.map { Relationship(it) } }
     everySuspend { authorized.getFamiliarFollowers(any()) } returns emptyList()
     everySuspend { authorized.getAccountFeaturedTags(any()) } returns emptyList()
@@ -1898,4 +1893,38 @@ private fun checkPublicProfileFailures(
     component.assertSignedOut(settings)
     verifySuspend(exactly(1)) { authorized.getFamiliarFollowers(author.id) }
     verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
+}
+
+
+private fun checkHiddenUnauthorized(
+    component: RootComponent,
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+    settings: SessionSettings,
+) = runTest {
+    val author = ReplyFixtures.status.account.copy(id = settings.ownId)
+    val media = CompletableDeferred<StatusPage>()
+    everySuspend { authorized.getAccount(author.id) } returns author
+    everySuspend { authorized.accountStatuses(author.id, ProfileSection.MEDIA, any()) } calls { media.await() }
+    mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
+    val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+    profile.onSectionClick(ProfileSection.MEDIA)
+    profile.onSectionClick(ProfileSection.POSTS)
+    media.completeExceptionally(TackleException.RemoteServerException(null, 401, null))
+    component.assertSignedOut(settings)
+}
+
+
+private fun RootComponent.checkEndorsements(authorized: AuthorizedApi, mainOutput: (ComponentOutput) -> Unit) = runTest {
+    val main = childStack.active.instance
+    everySuspend { authorized.getEndorsements(null) } throws TackleException.RemoteServerException(null, 503, null)
+    mainOutput(ComponentOutput.ProfileTab.EndorsementsRequested)
+    val list = childStack.active.instance as RootComponent.Child.Reactions
+    assertThat(list.component.model.value.section).isEqualTo(ProfileSection.ENDORSEMENTS)
+    assertThat(list.component.model.value.failed).isEqualTo(true)
+    checkEndorsementsRetry(authorized, list)
+    list.component.onBack()
+    assertThat(childStack.active.instance).isEqualTo(main)
+    verifySuspend(exactly(2)) { authorized.getEndorsements(null) }
+    verifySuspend(exactly(1)) { authorized.getEndorsements("007") }
 }

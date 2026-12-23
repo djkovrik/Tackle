@@ -594,6 +594,7 @@ abstract class NavigationTestSession {
             "getPreferences" to UserPreferences(expandSpoilers = true, expandMedia = "show_all"),
             "lookupAccount" to other,
             "getAccount" to other,
+            "accountStatuses" to StatusPage(emptyList(), null),
             "getStatus" to post,
             "getStatusContext" to StatusContext(emptyList(), emptyList()),
             "getRelationships" to listOf(Relationship(other.id, following = true)),

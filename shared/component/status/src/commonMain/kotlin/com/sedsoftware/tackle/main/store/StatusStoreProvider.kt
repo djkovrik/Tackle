@@ -46,6 +46,17 @@ internal class StatusStoreProvider(
 ) {
     private val polls = manager.polls
 
+    private suspend fun <T> sessionCall(call: suspend () -> T): T {
+        val session = manager.session
+        val request = session.requestContext((status.reblog ?: status).id)
+        val result = withContext(ioContext + request) {
+            if (!session.isCurrent()) throw kotlinx.coroutines.CancellationException("Expired status session")
+            call()
+        }
+        if (!session.isCurrent()) throw kotlinx.coroutines.CancellationException("Expired status session")
+        return result
+    }
+
     @StoreCreate
     fun create(autoInit: Boolean = true): StatusStore =
         object : StatusStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
@@ -107,7 +118,7 @@ internal class StatusStoreProvider(
                         val post = targetStatus
 
                         unwrap(
-                            result = withContext(ioContext) {
+                            result = sessionCall {
                                 manager.buildContextActions(post, isOwn, snapshot.translationDisplayed, snapshot.menuVisible)
                             },
                             onSuccess = {
@@ -160,7 +171,7 @@ internal class StatusStoreProvider(
                         val revision = state().pollRevision
                         dispatch(Msg.TranslationRequested)
                         unwrap(
-                            result = withContext(ioContext) { manager.translate(post, cached) },
+                            result = sessionCall { manager.translate(post, cached) },
                             onSuccess = { translation: Translation ->
                                 if (revision == state().pollRevision) {
                                     dispatch(Msg.StatusTranslated(translation))
@@ -184,12 +195,12 @@ internal class StatusStoreProvider(
                 onIntent<Intent.OnFavouriteClicked> { forward(Action.ChangeSaved.FAVOURITE) }
                 onIntent<Intent.OnBookmarkClicked> { forward(Action.ChangeSaved.BOOKMARK) }
                 onAction<Action.ChangeSaved> { action ->
-                    if (!pending.add(action.intent)) return@onAction
+                    if (!manager.session.isCurrent() || !pending.add(action.intent)) return@onAction
                     val original = targetStatus
                     dispatch(Msg.MenuVisibilityChanged(false))
                     dispatch(action.optimisticChange(original))
                     launch {
-                        val result = withContext(ioContext) {
+                        val result = sessionCall {
                             when (action) {
                                 Action.ChangeSaved.FAVOURITE -> manager.favourite(original.id, !original.favourited)
                                 Action.ChangeSaved.BOOKMARK -> manager.bookmark(original.id, !original.bookmarked)
@@ -212,7 +223,7 @@ internal class StatusStoreProvider(
                 }
 
                 onIntent<Intent.OnReblogClicked> { intent ->
-                    if (!pending.add(intent)) return@onIntent
+                    if (!manager.session.isCurrent() || !pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.reblogged
@@ -223,7 +234,7 @@ internal class StatusStoreProvider(
                         dispatch(Msg.StatusReblogged(newValue, newCounter))
 
                         unwrap(
-                            result = withContext(ioContext) { manager.boost(statusId, newValue) },
+                            result = sessionCall { manager.boost(statusId, newValue) },
                             onSuccess = {
                                 val original = it.reblog ?: it
                                 dispatch(Msg.StatusReblogged(original.reblogged, original.reblogsCount))
@@ -241,7 +252,7 @@ internal class StatusStoreProvider(
                 }
 
                 onIntent<Intent.OnPinClicked> { intent ->
-                    if (!pending.add(intent)) return@onIntent
+                    if (!manager.session.isCurrent() || !pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.pinned
@@ -250,7 +261,7 @@ internal class StatusStoreProvider(
                         dispatch(Msg.StatusPinned(newValue))
 
                         unwrap(
-                            result = withContext(ioContext) { manager.pin(statusId, newValue) },
+                            result = sessionCall { manager.pin(statusId, newValue) },
                             onSuccess = {
                                 dispatch(Msg.StatusPinned(it.pinned))
                                 confirmedChange = true
@@ -267,7 +278,7 @@ internal class StatusStoreProvider(
                 }
 
                 onIntent<Intent.OnMuteClicked> { intent ->
-                    if (!pending.add(intent)) return@onIntent
+                    if (!manager.session.isCurrent() || !pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.muted
@@ -276,7 +287,7 @@ internal class StatusStoreProvider(
                         dispatch(Msg.StatusMuted(newValue))
 
                         unwrap(
-                            result = withContext(ioContext) { manager.mute(statusId, newValue) },
+                            result = sessionCall { manager.mute(statusId, newValue) },
                             onSuccess = {
                                 dispatch(Msg.StatusMuted(it.muted))
                                 confirmedChange = true
@@ -327,6 +338,7 @@ internal class StatusStoreProvider(
                 onIntent<Intent.OnRefreshPollClicked> { forward(Action.UpdatePoll(vote = false)) }
                 onIntent<Intent.OnVoteClicked> { forward(Action.UpdatePoll(vote = true)) }
                 onAction<Action.UpdatePoll> { action ->
+                    if (!manager.session.isCurrent()) return@onAction
                     val current = targetStatus.poll ?: return@onAction
                     if (state().pollInProgress || current.id.isBlank()) return@onAction
                     if (action.vote && !current.canSubmit) return@onAction
@@ -338,7 +350,7 @@ internal class StatusStoreProvider(
                         var ambiguous = action.vote
                         var received: Poll? = null
                         val result = try {
-                            withContext(ioContext) {
+                            sessionCall {
                                 if (action.vote) manager.vote(current) else manager.refreshPoll(current)
                             }.also {
                                 ensureActive()

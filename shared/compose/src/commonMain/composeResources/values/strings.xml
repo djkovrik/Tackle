@@ -133,9 +133,14 @@
     <string name="public_profile_posts">Posts</string>
     <string name="profile_new">Open new profile</string>
     <string name="profile_moved">This account moved to @%1$s</string>
+    <string name="profile_section_posts">No posts without replies yet</string>
+    <string name="profile_section_replies">No posts or replies yet</string>
+    <string name="profile_section_media">No posts with media yet</string>
+    <string name="profile_section_pinned">No pinned posts</string>
+    <string name="profile_section_failure">Couldn’t load %1$s</string>
     <string name="profile_replies">Posts and replies</string>
     <string name="profile_media">Media</string>
-    <string name="profile_pinned">Pinned posts</string>
+    <string name="profile_pinned">Pinned</string>
     <string name="profile_no_posts">No posts to show</string>
     <string name="profile_posts_error">Couldn’t load posts</string>
     <string name="profile_logout">Log out</string>

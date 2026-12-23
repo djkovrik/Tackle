@@ -130,9 +130,14 @@
     <string name="public_profile_posts">Посты</string>
     <string name="profile_new">Открыть новый профиль</string>
     <string name="profile_moved">Аккаунт переехал на @%1$s</string>
-    <string name="profile_replies">Публикации и ответы</string>
+    <string name="profile_section_posts">Пока нет постов без ответов</string>
+    <string name="profile_section_replies">Пока нет постов и ответов</string>
+    <string name="profile_section_media">Пока нет постов с медиа</string>
+    <string name="profile_section_pinned">Нет закреплённых постов</string>
+    <string name="profile_section_failure">Не удалось загрузить раздел «%1$s»</string>
+    <string name="profile_replies">Посты и ответы</string>
     <string name="profile_media">Медиа</string>
-    <string name="profile_pinned">Закреплённые публикации</string>
+    <string name="profile_pinned">Закреплённые</string>
     <string name="profile_no_posts">Нет публикаций для показа</string>
     <string name="profile_posts_error">Не удалось загрузить публикации</string>
     <string name="profile_logout">Выйти</string>

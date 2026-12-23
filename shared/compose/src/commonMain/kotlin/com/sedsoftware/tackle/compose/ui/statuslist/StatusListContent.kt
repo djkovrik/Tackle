@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.runtime.CompositionLocalProvider
-import com.sedsoftware.tackle.compose.ui.alternatetext.LocalMediaList
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,8 +17,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,14 +35,15 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.ExperimentalDecomposeApi
-import com.sedsoftware.tackle.compose.ui.home.HomeViewport
 import com.arkivanov.decompose.extensions.compose.lazyitems.ChildItemsLifecycleController
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.items.ChildItems
+import com.arkivanov.decompose.router.items.Items.ActiveLifecycleState
+import com.arkivanov.decompose.router.items.setActiveItems
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
-import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MessageKind
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryEmpty
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryFailure
@@ -51,6 +53,8 @@ import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
 import com.sedsoftware.tackle.compose.designsystem.theme.LocalMulberryScheme
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
+import com.sedsoftware.tackle.compose.ui.alternatetext.LocalMediaList
+import com.sedsoftware.tackle.compose.ui.home.HomeViewport
 import com.sedsoftware.tackle.compose.ui.status.PostDeletionFocus
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
@@ -96,6 +100,18 @@ private fun Timeline.emptyMessage() = when (this) {
 
 private const val POSITION_SETTLE_MS = 500L
 
+internal class FeedHeader(
+    val overview: @Composable () -> Unit,
+    val selector: @Composable () -> Unit,
+    val origin: (String) -> Modifier,
+    val placeholder: @Composable (StatusListComponent.Model, Modifier) -> Unit,
+) {
+    companion object {
+        const val SELECTOR = 1
+        const val ROWS = 2
+    }
+}
+
 @Composable
 internal fun StatusListContent(
     component: StatusListComponent,
@@ -106,44 +122,19 @@ internal fun StatusListContent(
     onFindPeople: (() -> Unit)? = null,
     localPosition: State<Boolean>? = null,
     homeViewport: HomeViewport? = null,
+    header: FeedHeader? = null,
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
     val focus = remember(component) { PostDeletionFocus(model.lastDeletedId) }
-    focus.Track(childItems.items, model.lastDeletedId, lazyListState)
+    focus.Track(childItems.items, model.lastDeletedId, lazyListState, if (header == null) 0 else FeedHeader.ROWS)
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
     val refreshing = model.initialProgressVisible && childItems.items.isNotEmpty()
     val failureId = model.readFailureId
     val colors = LocalMulberryScheme.current
     val showRefreshMessage = model.refreshFailed && failureId != null && refreshMessageVisible(failureId)
 
-    if (model.timeline == Timeline.Home) {
-        val target = model.restoreId
-        val index = if (target == null) -1 else childItems.items.indexOfFirst { it.id == target }
-        LaunchedEffect(component, target, index, model.hasMarker, localPosition) {
-            if (target != null) {
-                // Decompose can publish the model before its child items.
-                if (index >= 0) {
-                    lazyListState.scrollToItem(index)
-                    component.onRestored()
-                }
-            } else {
-                snapshotFlow {
-                    val id = if (lazyListState.isScrollInProgress) null
-                    else lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
-                    id to (localPosition?.value == true)
-                }
-                    // A short list can clamp scrollToItem to a newer row. Do not advance on layout alone.
-                    .dropWhile { it.first == null }
-                    .drop(if (model.hasMarker) 1 else 0)
-                    .collectLatest { (id, local) ->
-                        if (id == null || local) return@collectLatest
-                        delay(POSITION_SETTLE_MS)
-                        if (localPosition?.value != true) component.onPositionChanged(id)
-                    }
-            }
-        }
-    }
+    if (model.timeline == Timeline.Home) HomeMarker(component, model, childItems, lazyListState, localPosition)
 
     LaunchedEffect(component, model.loadMoreKey, model.lastItemId) {
         if (model.loadMoreKey == null) return@LaunchedEffect
@@ -176,12 +167,19 @@ internal fun StatusListContent(
             contentPadding = contentPadding,
             state = lazyListState,
         ) {
+            if (header != null) {
+                item { header.overview() }
+                stickyHeader { header.selector() }
+                if (childItems.items.isEmpty()) item {
+                    header.placeholder(model, focus.modifier(focusable = true))
+                }
+            }
             itemsIndexed(items = childItems.items, key = { _, status: Status -> status.id }) { index: Int, status: Status ->
                 val row: @Composable () -> Unit = {
                     CompositionLocalProvider(LocalMediaList provides lazyListState) {
                         StatusContent(
                             component = component.items[status],
-                            modifier = focus.modifier(status.id),
+                            modifier = focus.modifier(status.id).then(header?.origin?.invoke(status.id) ?: Modifier),
                         )
                     }
 
@@ -200,6 +198,7 @@ internal fun StatusListContent(
                     }
                 }
                 when {
+                    header != null -> Column(Modifier.testTag("public.post.${status.id}")) { row() }
                     homeViewport != null -> Column(homeViewport.track(status.id)) { row() }
                     model.timeline is Timeline.List -> Column(Modifier.testTag("list.post.${status.id}")) { row() }
                     else -> row()
@@ -207,7 +206,7 @@ internal fun StatusListContent(
             }
         }
 
-        if (childItems.items.isEmpty()) {
+        if (header == null && childItems.items.isEmpty()) {
             FeedPlaceholder(model, component, onFindPeople, focus, Modifier.padding(contentPadding))
         } else if (showRefreshMessage) {
             MulberryTheme {
@@ -221,13 +220,41 @@ internal fun StatusListContent(
         }
     }
 
-    ChildItemsLifecycleController(
-        items = component.items,
-        lazyListState = lazyListState,
-        forwardPreloadCount = 1,
-        backwardPreloadCount = 1,
-        itemIndexConverter = { it },
-    )
+    if (header != null) {
+        EmbeddedRows(component, childItems.items, lazyListState)
+    } else {
+        ChildItemsLifecycleController(
+            items = component.items,
+            lazyListState = lazyListState,
+            forwardPreloadCount = 1,
+            backwardPreloadCount = 1,
+            itemIndexConverter = { it },
+        )
+    }
+}
+
+// The sticky selector is always in visibleItemsInfo. Using its index as the start of
+// Decompose's visible range would keep every row above the reading point resumed.
+@Composable
+private fun EmbeddedRows(component: StatusListComponent, rows: List<Status>, state: LazyListState) {
+    val visible by remember(state) {
+        derivedStateOf {
+            val first = state.firstVisibleItemIndex - FeedHeader.ROWS
+            val last = (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) - FeedHeader.ROWS
+            first..last
+        }
+    }
+    DisposableEffect(component, rows, visible) {
+        component.items.setActiveItems {
+            buildMap {
+                for (index in visible.first - 1..visible.last + 1) {
+                    val row = rows.getOrNull(index) ?: continue
+                    put(row, if (index in visible) ActiveLifecycleState.RESUMED else ActiveLifecycleState.CREATED)
+                }
+            }
+        }
+        onDispose { }
+    }
 }
 
 @Composable
@@ -358,5 +385,40 @@ private fun StatusListContentLoadMorePreview() {
                 loadMoreProgressVisible = true,
             )
         )
+    }
+}
+
+@Composable
+private fun HomeMarker(
+    component: StatusListComponent,
+    model: StatusListComponent.Model,
+    childItems: ChildItems<Status, StatusComponent>,
+    lazyListState: LazyListState,
+    localPosition: State<Boolean>?,
+) {
+    val target = model.restoreId
+    val index = if (target == null) -1 else childItems.items.indexOfFirst { it.id == target }
+    LaunchedEffect(component, target, index, model.hasMarker, localPosition) {
+        if (target != null) {
+            // Decompose can publish the model before its child items.
+            if (index >= 0) {
+                lazyListState.scrollToItem(index)
+                component.onRestored()
+            }
+        } else {
+            snapshotFlow {
+                val id = if (lazyListState.isScrollInProgress) null
+                else lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String
+                id to (localPosition?.value == true)
+            }
+                // A short list can clamp scrollToItem to a newer row. Do not advance on layout alone.
+                .dropWhile { it.first == null }
+                .drop(if (model.hasMarker) 1 else 0)
+                .collectLatest { (id, local) ->
+                    if (id == null || local) return@collectLatest
+                    delay(POSITION_SETTLE_MS)
+                    if (localPosition?.value != true) component.onPositionChanged(id)
+                }
+        }
     }
 }

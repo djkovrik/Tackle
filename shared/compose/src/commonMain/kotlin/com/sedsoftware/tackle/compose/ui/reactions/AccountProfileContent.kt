@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,8 +57,8 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.MenuCommand
-import com.sedsoftware.tackle.compose.designsystem.control.MulberryMenu
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryMenu
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.icon.SparkIllustration
@@ -129,27 +131,39 @@ private fun ProfileBar(component: AccountProfileComponent, model: AccountProfile
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ProfileBody(component: AccountProfileComponent, model: AccountProfileComponent.Model, account: Account) {
-    val scroll = rememberScrollState()
+    val holder = rememberSaveableStateHolder()
+    holder.SaveableStateProvider(model.section.name) {
+        ProfileFeed(component, model) { scroll -> ProfileOverview(component, model, account, scroll) }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun ProfileOverview(
+    component: AccountProfileComponent,
+    model: AccountProfileComponent.Model,
+    account: Account,
+    scroll: LazyListState,
+) {
     val focus = remember(component) { FocusRequester() }
     val returning = model.movedReturnPx
     if (returning != null) {
         LaunchedEffect(component, returning) {
-            scroll.scrollTo(returning)
+            scroll.scrollToItem(0, returning)
             if (!focus.requestFocus(FocusDirection.Enter)) {
                 withFrameNanos { }
                 focus.requestFocus(FocusDirection.Enter)
             }
             withFrameNanos { }
-            scroll.scrollTo(returning)
+            scroll.scrollToItem(0, returning)
             component.onMovedRestored()
         }
     }
     val reveal = if (returning != null) PreserveRowOffset else LocalBringIntoViewSpec.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides reveal) {
-        Column(Modifier.fillMaxSize().testTag("public.scroll").verticalScroll(scroll)) {
+        Column(Modifier.fillMaxWidth()) {
             ProfileIdentity(account, model.coverFailed, component::onCoverFailed) {
                 model.relationship?.let {
                     FollowControl(component, it, account, !model.relationshipBusy && !model.relationshipFailed)
@@ -160,7 +174,9 @@ private fun ProfileBody(component: AccountProfileComponent, model: AccountProfil
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 model.destination?.let { target ->
-                    MovedRow(target, Modifier.focusRequester(focus)) { component.onMovedClick(scroll.value, model.visit) }
+                    MovedRow(target, Modifier.focusRequester(focus)) {
+                        component.onMovedClick(scroll.firstVisibleItemScrollOffset, model.visit)
+                    }
                 }
                 if (model.relationshipBusy || model.relationshipFailed) {
                     key(model.visit, model.relationshipAttempt) {
@@ -169,10 +185,8 @@ private fun ProfileBody(component: AccountProfileComponent, model: AccountProfil
                 }
                 if (model.bio.isNotBlank()) Text(model.bio, style = MaterialTheme.typography.bodyLarge)
                 if (model.featuredTags.isNotEmpty()) ProfileFeaturedTags(model.featuredTags, component::onFeaturedTagClick)
-                ProfileCounts(account, component::onSectionClick)
+                ProfileCounts(account) { component.onSectionClick(it, model) }
                 RelationshipActions(component, model)
-                HorizontalDivider()
-                ProfileSections(component::onSectionClick)
             }
         }
     }

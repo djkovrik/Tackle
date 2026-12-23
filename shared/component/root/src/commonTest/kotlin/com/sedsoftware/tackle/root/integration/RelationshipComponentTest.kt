@@ -51,8 +51,8 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         relationships = RelationshipManager(api),
         address = account.acct,
         load = { account },
-        openAccount = { _, _ -> },
         openSection = { _, _ -> },
+        feedHost = ProfileFeedHost({ _, _, _ -> mock() }, { _, _ -> }, {}),
         close = {},
         onError = { errors.add(it) },
     )

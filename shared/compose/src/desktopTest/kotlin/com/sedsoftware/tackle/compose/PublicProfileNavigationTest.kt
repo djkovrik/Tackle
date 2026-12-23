@@ -91,7 +91,7 @@ class PublicProfileNavigationTest : PostCommandsFixture() {
         onNodeWithText("Cyclist").assertExists()
         onNodeWithText("@alex@example.org").assertExists()
         onNodeWithText("Books & bikes").assertExists()
-        onNodeWithText(if (ru) "Медиа" else "Media").assertExists()
+        onNodeWithTag("public.scroll").assertIsDisplayed()
         onNodeWithTag("public.POSTS").assertHeightIsAtLeast(48.dp)
         onNodeWithContentDescription(if (ru) "Посты, 1284" else "Posts, 1284").assertExists()
         onNodeWithText("private", substring = true).assertDoesNotExist()

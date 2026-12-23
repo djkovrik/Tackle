@@ -644,6 +644,9 @@ class RootComponentDefault internal constructor(
                 address = config.address,
                 isCurrentRoute = { stack.active.configuration === config },
                 sessionCurrent = sameSession,
+                feedHost = ProfileFeedHost(
+                    { context, timeline, send -> timelineComponent(context, timeline, {}, send) }, ::openProfile, output,
+                ),
                 ownId = actions.ownId(),
                 relationships = RelationshipManager(actions.api),
                 featuredTags = { id ->
@@ -666,14 +669,7 @@ class RootComponentDefault internal constructor(
                     }
                 },
                 onSafety = { account -> openSafety(config, account.id, account.acct) },
-                load = {
-                    if (config.id.isNotBlank()) {
-                        actions.api.getAccount(config.id).also { require(it.id == config.id) }
-                    } else {
-                        ProfileManager(actions.api, sameSession).resolve(config.address)
-                    }
-                },
-                openAccount = { id, handle -> openProfile(id, handle) },
+                load = { actions.api.loadProfile(config, sameSession) },
                 openSection = { id, section ->
                     if (stack.active.configuration == config) openSection(id, section)
                 },
@@ -729,7 +725,7 @@ class RootComponentDefault internal constructor(
         val target = when (section) {
             ProfileSection.FOLLOWERS, ProfileSection.FOLLOWING, ProfileSection.ENDORSEMENTS ->
                 Config.Reactions(id, false, section, depth)
-            else -> Config.AccountTimeline(id, section, depth)
+            else -> return
         }
         childNavigation.pushNew(target)
     }
@@ -1137,6 +1133,7 @@ private fun Child.updateRow(status: Status) {
         is Child.Inbox -> component.updateStatus(status)
         is Child.Quotes -> component.updateStatus(status.reblog ?: status)
         is Child.Thread -> component.updateStatus(status)
+        is Child.AccountProfile -> component.retainedFeeds.forEach { it.updateStatus(status) }
         is Child.ViewTimeline -> component.updateStatus(status)
         else -> Unit
     }
@@ -1147,6 +1144,7 @@ private fun Child.removeRow(id: String) {
         is Child.Main -> component.removeStatus(id)
         is Child.Inbox -> component.removeStatus(id)
         is Child.Thread -> component.removeStatus(id)
+        is Child.AccountProfile -> component.retainedFeeds.forEach { it.removeStatus(id) }
         is Child.ViewTimeline -> component.removeStatus(id)
         else -> Unit
     }
@@ -1282,7 +1280,16 @@ private fun Child.refreshAfterSafetyChange() {
         is Child.Inbox -> component.refreshAfterSafetyChange()
         is Child.Quotes -> component.refreshAfterSafetyChange()
         is Child.Thread -> component.refreshAfterSafetyChange()
+        is Child.AccountProfile -> component.retainedFeeds.forEach { it.refreshAfterSafetyChange() }
         is Child.ViewTimeline -> component.refreshAfterSafetyChange()
         else -> Unit
     }
 }
+
+
+private suspend fun AuthorizedApi.loadProfile(config: Config.AccountProfile, current: () -> Boolean) =
+    if (config.id.isNotBlank()) {
+        getAccount(config.id).also { require(it.id == config.id) }
+    } else {
+        ProfileManager(this, current).resolve(config.address)
+    }

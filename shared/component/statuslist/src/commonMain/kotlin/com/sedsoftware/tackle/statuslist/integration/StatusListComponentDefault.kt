@@ -9,10 +9,11 @@ import com.arkivanov.decompose.router.items.childItems
 import com.arkivanov.decompose.router.items.setItems
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
-import com.arkivanov.mvikotlin.extensions.coroutines.labels
+import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
 import com.arkivanov.mvikotlin.extensions.coroutines.states
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException
@@ -58,16 +59,26 @@ class StatusListComponentDefault(
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,
                 timeline = timeline,
-            ).create()
+                ownId = if (timeline is Timeline.Account) settings.ownUserId else null,
+            ).create(autoInit = timeline !is Timeline.Account)
         }
 
     private val navigation: ItemsNavigation<Status> = ItemsNavigation<Status>()
 
+    override val items: LazyChildItems<Status, StatusComponent> =
+        childItems(
+            source = navigation,
+            serializer = null,
+            initialItems = { Items(items = store.state.items) },
+            childFactory = ::createChild,
+        )
+
     init {
         val scope = CoroutineScope(dispatchers.main)
 
+        val labels = store.labelsChannel(scope)
         scope.launch {
-            store.labels.collect { label ->
+            for (label in labels) {
                 when (label) {
                     is Label.ErrorCaught -> {
                         // Feed and marker errors have local recovery. Root still owns session expiry.
@@ -89,6 +100,9 @@ class StatusListComponentDefault(
                 }
         }
 
+        // Subscribe before bootstrap so an immediate account-page 401 reaches Root too.
+        if (timeline is Timeline.Account) store.init()
+
         lifecycle.doOnDestroy {
             scope.cancel()
         }
@@ -96,13 +110,9 @@ class StatusListComponentDefault(
 
     override val model: Value<Model> = store.asValue().map(::stateToModel)
 
-    override val items: LazyChildItems<Status, StatusComponent> =
-        childItems(
-            source = navigation,
-            serializer = null,
-            initialItems = { Items(items = store.state.items) },
-            childFactory = ::createChild,
-        )
+    private var threadOrigin: Pair<String, Int>? = null
+
+    override fun takeThreadOrigin(): Pair<String, Int>? = threadOrigin.also { threadOrigin = null }
 
     override fun onBack() {
         onBackClicked()
@@ -179,7 +189,11 @@ class StatusListComponentDefault(
             api = api,
             tools = tools,
             dispatchers = dispatchers,
-            output = { onStatusComponentOutput(it, status.id) },
+            output = { event ->
+                if (timeline !is Timeline.Account || ctx.lifecycle.state != Lifecycle.State.DESTROYED) {
+                    onStatusComponentOutput(event, status.id)
+                }
+            },
             settings = settings,
             mediaSource = { removed ->
                 val observation = items.subscribe { if (status !in it.items) removed() }
@@ -196,6 +210,9 @@ class StatusListComponentDefault(
     internal fun onStatusComponentOutput(statusOutput: ComponentOutput, rowId: String? = null) {
         if (statusOutput is ComponentOutput.SingleStatus.Deleted) {
             store.accept(StatusListStore.Intent.StatusDeleted(statusOutput.statusId, rowId))
+        }
+        if (timeline is Timeline.Account && rowId != null && statusOutput is ComponentOutput.SingleStatus.ThreadRequested) {
+            threadOrigin = rowId to store.state.items.indexOfFirst { it.id == rowId }
         }
         output(statusOutput)
     }

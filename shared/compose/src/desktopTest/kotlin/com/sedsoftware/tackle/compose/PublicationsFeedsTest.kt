@@ -50,6 +50,10 @@ class PublicationsFeedsTest : NavigationTestSession() {
             pagination: ParamsPagination,
             tagged: String?,
         ): StatusPage {
+            if (tagged == null) {
+                assertEquals(ProfileSection.POSTS, section)
+                return StatusPage(emptyList(), null)
+            }
             assertEquals("cycling", tagged)
             return page("Tagged", 120)
         }

@@ -5,9 +5,12 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
+import com.sedsoftware.tackle.statuslist.StatusListComponent
 
 interface AccountProfileComponent : ProfileRelationshipActions {
     val model: Value<Model>
+    val retainedFeeds: Collection<StatusListComponent>
+
     fun onCoverFailed(url: String)
     fun onBack()
     fun onRetry(source: Model = model.value)
@@ -19,10 +22,15 @@ interface AccountProfileComponent : ProfileRelationshipActions {
     fun onFeaturedTagClick(tag: String)
     fun onListsClick()
     fun onSafetyClick()
-    fun onSectionClick(section: ProfileSection)
+    fun onSectionClick(section: ProfileSection, source: Model = model.value)
+    fun isCurrentSection(source: Model): Boolean
 
     data class Model(
         val account: Account? = null,
+        val section: ProfileSection = ProfileSection.POSTS,
+        val postsMode: ProfileSection = ProfileSection.POSTS,
+        val selection: Int = 0,
+        val feed: StatusListComponent? = null,
         val bio: String = "",
         val loading: Boolean = true,
         val failed: Boolean = false,

@@ -118,6 +118,7 @@ abstract class ListNavigationFixture : ComponentTest<RootComponent>() {
 
     protected fun stubAuthor(following: Boolean) {
         everySuspend { api.getAccount(account.id) } returns account
+        everySuspend { api.accountStatuses(account.id, any(), any()) } returns StatusPage(emptyList(), null)
         everySuspend { api.getRelationships(listOf(account.id)) } returns listOf(Relationship(account.id, following = following))
         everySuspend { api.getFamiliarFollowers(account.id) } returns emptyList()
     }

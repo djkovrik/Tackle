@@ -131,6 +131,7 @@ class StatusComponentDefault(
     }
 
     override fun onStatusAction(action: StatusAction) {
+        if (!manager.session.isCurrent()) return
         when (action) {
             StatusAction.FAVOURITE -> store.accept(StatusStore.Intent.OnFavouriteClicked)
             StatusAction.REBLOG -> store.accept(StatusStore.Intent.OnReblogClicked)
@@ -140,6 +141,7 @@ class StatusComponentDefault(
     }
 
     override fun onMenuActionClick(action: StatusContextAction) {
+        if (!manager.session.isCurrent()) return
         if (lifecycle.state == Lifecycle.State.DESTROYED) return
         val available = action in model.value.menuActions
         onMenuRequest(false)
@@ -210,6 +212,7 @@ class StatusComponentDefault(
     }
 
     override fun onVoteClick() {
+        if (!manager.session.isCurrent()) return
         store.accept(StatusStore.Intent.OnVoteClicked)
     }
 

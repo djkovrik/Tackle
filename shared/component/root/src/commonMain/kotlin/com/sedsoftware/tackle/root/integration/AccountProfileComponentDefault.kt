@@ -1,16 +1,22 @@
 package com.sedsoftware.tackle.root.integration
 
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.arkivanov.decompose.childContext
+import com.arkivanov.decompose.router.items.setActiveItems
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.lifecycle.subscribe
+import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
+import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.AccountProfileComponent.Model
+import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.utils.StringUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,8 +31,8 @@ internal class AccountProfileComponentDefault(
     private val address: String,
     private val ownId: String,
     private val relationships: RelationshipManager,
-    private val openAccount: (String, String) -> Unit,
     private val openSection: (String, ProfileSection) -> Unit,
+    private val feedHost: ProfileFeedHost,
     private val featuredTags: suspend (String) -> List<String> = { emptyList() },
     private val openTag: (String, String) -> Unit = { _, _ -> },
     private val supportsCollections: suspend () -> Boolean = { false },
@@ -43,6 +49,9 @@ internal class AccountProfileComponentDefault(
     private val scope = CoroutineScope(dispatchers.main)
     private val state = MutableValue(Model(address = address))
     override val model: Value<Model> = state
+
+    private val feeds = mutableMapOf<ProfileSection, StatusListComponent>()
+    override val retainedFeeds: Collection<StatusListComponent> get() = feeds.values
 
     private var movedScroll: Int? = null
     private var retryChange: (() -> Unit)? = null
@@ -98,16 +107,48 @@ internal class AccountProfileComponentDefault(
         val target = state.value.destination ?: return
         if (!active() || movedScroll != null || visit != state.value.visit) return
         movedScroll = scrollPx
-        openAccount(target.id, target.acct)
+        feedHost.open(target.id, target.acct)
     }
 
     override fun onMovedRestored() {
         if (active()) state.value = state.value.copy(movedReturnPx = null)
     }
 
-    override fun onSectionClick(section: ProfileSection) {
-        if (!active()) return
-        state.value.account?.let { openSection(it.id, section) }
+    override fun isCurrentSection(source: Model): Boolean {
+        val current = state.value
+        return active() && source.visit == current.visit && source.selection == current.selection && source.feed === current.feed
+    }
+
+    @OptIn(ExperimentalDecomposeApi::class)
+    override fun onSectionClick(section: ProfileSection, source: Model) {
+        if (!isCurrentSection(source)) return
+        val current = state.value
+        val id = current.account?.id ?: return
+        when (section) {
+            ProfileSection.FOLLOWERS, ProfileSection.FOLLOWING -> openSection(id, section)
+            ProfileSection.ENDORSEMENTS -> Unit
+            else -> {
+                // Stop off-screen row actions and media, but keep the page store and its in-flight read.
+                if (section != current.section) current.feed?.items?.setActiveItems { emptyMap() }
+                val posts = section == ProfileSection.POSTS || section == ProfileSection.REPLIES
+                state.value = current.copy(
+                    section = section, postsMode = if (posts) section else current.postsMode,
+                    selection = current.selection + 1, feed = feed(id, section),
+                )
+            }
+        }
+    }
+
+    private fun feed(id: String, section: ProfileSection): StatusListComponent = feeds.getOrPut(section) {
+        feedHost.create(childContext("Profile feed ${section.name}"), Timeline.Account(id, section)) { event ->
+            val shared = event is ComponentOutput.SingleStatus.Updated || event is ComponentOutput.SingleStatus.Deleted ||
+                event is ComponentOutput.Common.ErrorCaught
+            val visible = state.value.section == section && isCurrentRoute()
+            val valid = scope.isActive && sessionCurrent()
+            if (valid && (shared || visible)) {
+                feedHost.output(event)
+            }
+        }
     }
 
     override fun onRetry(source: Model) {
@@ -162,7 +203,7 @@ internal class AccountProfileComponentDefault(
 
     override fun onFamiliarClick(id: String) {
         if (!active()) return
-        state.value.familiarFollowers.firstOrNull { it.id == id }?.let { openAccount(id, it.acct) }
+        state.value.familiarFollowers.firstOrNull { it.id == id }?.let { feedHost.open(id, it.acct) }
     }
 
     override fun onRetryChange() {
@@ -183,10 +224,15 @@ internal class AccountProfileComponentDefault(
                     canModerate = ownId.isNotBlank() && account.id.isNotBlank() && account.id != ownId,
                 )
             }
-            state.value = result.getOrElse { error ->
+            val loaded = result.getOrElse { error ->
                 onError(error)
                 Model(loading = false, failed = true, address = address)
-            }.copy(visit = state.value.visit, fullAttempt = state.value.fullAttempt)
+            }
+            state.value = loaded.copy(
+                visit = state.value.visit,
+                fullAttempt = state.value.fullAttempt,
+                feed = loaded.account?.let { feed(it.id, ProfileSection.POSTS) },
+            )
             loadSocial()
             val id = state.value.account?.takeIf { it.showFeatured }?.id
             if (!id.isNullOrBlank() && ownId.isNotBlank() && id != ownId) {
@@ -289,5 +335,19 @@ internal class AccountProfileComponentDefault(
 
     private fun ensureSession() {
         if (!scope.isActive || !sessionCurrent()) throw CancellationException("Profile session ended")
+    }
+}
+
+internal class ProfileFeedHost(
+    val create: (ComponentContext, Timeline.Account, (ComponentOutput) -> Unit) -> StatusListComponent,
+    val open: (String, String) -> Unit,
+    private val dispatch: (ComponentOutput) -> Unit,
+) {
+    fun output(event: ComponentOutput) {
+        when (event) {
+            is ComponentOutput.SingleStatus.AuthorRequested -> open(event.accountId, "")
+            is ComponentOutput.SingleStatus.MentionClicked -> open("", event.mention.removePrefix("@"))
+            else -> dispatch(event)
+        }
     }
 }

@@ -26,7 +26,7 @@ internal class PostDeletionFocus(initialDeletion: String?) {
     }
 
     @Composable
-    fun Track(rows: List<Status>, deletedId: String?, state: LazyListState? = null) {
+    fun Track(rows: List<Status>, deletedId: String?, state: LazyListState? = null, headerCount: Int = 0) {
         SideEffect {
             // The model can precede Decompose's new child list.
             if (deletedId != null && deletedId != consumed && rows.none { it.id == deletedId }) {
@@ -53,7 +53,7 @@ internal class PostDeletionFocus(initialDeletion: String?) {
             if (state == null || destination.requested) return@LaunchedEffect
             val index = rows.indexOfFirst { it.id == destination.id }
             if (index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.key == destination.id }) {
-                state.scrollToItem(index)
+                state.scrollToItem(index + headerCount)
             }
         }
     }

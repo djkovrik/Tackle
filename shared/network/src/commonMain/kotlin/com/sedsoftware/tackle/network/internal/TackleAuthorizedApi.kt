@@ -393,7 +393,7 @@ internal class TackleAuthorizedApi(
         tagged: String?,
     ): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestUrl = "${requestHost()}/api/v1/accounts",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ::mapStatusPage,
@@ -419,7 +419,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getPoll(id: String): Poll =
         doRequest<PollResponse, Poll>(
-            requestUrl = "$instanceUrl/api/v1/polls",
+            requestUrl = "${requestHost()}/api/v1/polls",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = PollMapper::map,
@@ -429,7 +429,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getTranslationLanguages(): Map<String, List<String>> =
         doRequest<Map<String, List<String>>, Map<String, List<String>>>(
-            requestUrl = "$instanceUrl/api/v1/instance/translation_languages",
+            requestUrl = "${requestHost()}/api/v1/instance/translation_languages",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { it },
@@ -508,7 +508,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun translateStatus(id: String, lang: String, mentions: Map<String, String>): Translation =
         doRequest<TranslationResponse, Translation>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/translate",
+            requestUrl = "${postUrl(id)}/$id/translate",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = { TranslationMapper.map(it, mentions) },
@@ -524,7 +524,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun favouriteStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/favourite",
+            requestUrl = "${postUrl(id)}/$id/favourite",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -532,7 +532,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unfavouriteStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unfavourite",
+            requestUrl = "${postUrl(id)}/$id/unfavourite",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -540,7 +540,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun boostStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/reblog",
+            requestUrl = "${postUrl(id)}/$id/reblog",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -548,7 +548,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unboostStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unreblog",
+            requestUrl = "${postUrl(id)}/$id/unreblog",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -556,7 +556,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun bookmarkStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/bookmark",
+            requestUrl = "${postUrl(id)}/$id/bookmark",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -564,7 +564,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unbookmarkStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unbookmark",
+            requestUrl = "${postUrl(id)}/$id/unbookmark",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -572,7 +572,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun pinStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/pin",
+            requestUrl = "${postUrl(id)}/$id/pin",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -580,7 +580,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unpinStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unpin",
+            requestUrl = "${postUrl(id)}/$id/unpin",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -588,7 +588,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun muteStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/mute",
+            requestUrl = "${postUrl(id)}/$id/mute",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -596,7 +596,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unmuteStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unmute",
+            requestUrl = "${postUrl(id)}/$id/unmute",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -604,7 +604,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun votePoll(id: String, choices: List<Int>): Poll =
         doRequest<PollResponse, Poll>(
-            requestUrl = "$instanceUrl/api/v1/polls/$id/votes",
+            requestUrl = "${requestHost()}/api/v1/polls/$id/votes",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = PollMapper::map,

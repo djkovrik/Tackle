@@ -31,6 +31,7 @@ internal class StatusListStoreProvider(
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
     private val timeline: Timeline,
+    ownId: String? = null,
 ) {
 
     @StoreCreate
@@ -214,8 +215,13 @@ internal class StatusListStoreProvider(
         return timeline == Timeline.Home && ready && items.any { it.id == id }
     }
 
+    // Other accounts may omit the pinned flag. Only our own profile can change membership locally.
+    private val pinnedProfile = (timeline as? Timeline.Account)?.takeIf {
+        it.id == ownId && it.section == com.sedsoftware.tackle.domain.model.type.ProfileSection.PINNED
+    }
+
     private fun List<Status>.withMembership(status: Status): List<Status> {
-        val collection = timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
+        val collection = pinnedProfile != null || timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
         val updated = withUpdatedStatus(status)
         if (!collection || !belongs(status)) return updated
         return if (none { it.id == status.id || it.reblog?.id == status.id }) {
@@ -230,7 +236,7 @@ internal class StatusListStoreProvider(
         val saved = when (timeline) {
             Timeline.Favourites -> status.favourited
             Timeline.Bookmarks -> status.bookmarked
-            else -> true
+            else -> pinnedProfile?.let { row.account.id == it.id && row.pinned } ?: true
         }
         return saved && !row.isHiddenIn(timeline.filterContext)
     }

@@ -3,19 +3,21 @@ package com.sedsoftware.tackle.network.internal
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sun.net.httpserver.HttpServer
 import io.ktor.http.headersOf
-import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
 import java.io.File
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 
 class TimelineApiTest {
 
@@ -97,6 +99,40 @@ class TimelineApiTest {
         }
     }
 
+    @Test
+    fun rowActionsUseTheOriginalServerAndTokenAndRejectAnExpiredSession() = runTest {
+        val fixture = File("src/commonTest/resources/responses/api_v1_timelines_home.json").readText()
+        val body = Json.parseToJsonElement(fixture).jsonArray.first().toString().encodeToByteArray()
+        val requests = ConcurrentLinkedQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val auth = exchange.requestHeaders.getFirst("Authorization")
+            requests.add("${exchange.requestMethod} ${exchange.requestURI.path} $auth")
+            exchange.responseHeaders.set("Content-Type", "application/json")
+            exchange.sendResponseHeaders(HTTP_OK, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val api = TackleAuthorizedApi({ error("replacement origin") }, { error("replacement token") })
+            val host = "http://127.0.0.1:${server.address.port}"
+            var current = true
+            withContext(PostRequest("003", host, "original") { current }) {
+                api.favouriteStatus("003")
+                api.bookmarkStatus("003")
+                api.boostStatus("003")
+                api.pinStatus("003")
+                api.muteStatus("003")
+                current = false
+                kotlin.test.assertFailsWith<IllegalStateException> { api.unbookmarkStatus("003") }
+            }
+            val paths = listOf("favourite", "bookmark", "reblog", "pin", "mute")
+            assertThat(requests.toList()).isEqualTo(paths.map { "POST /api/v1/statuses/003/$it Bearer original" })
+        } finally {
+            server.stop(0)
+        }
+    }
+
     private suspend fun checkPagination(
         path: String,
         filters: List<String> = emptyList(),
@@ -121,13 +157,21 @@ class TimelineApiTest {
         }
         server.start()
         try {
-            val api = TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" })
-            val first = api.load(null)
+            val host = "http://127.0.0.1:${server.address.port}"
+            val account = path.startsWith("accounts/")
+            val api = TackleAuthorizedApi(
+                { if (account) error("Must use the captured origin") else host },
+                { if (account) error("Must use the captured token") else "token" },
+            )
+            suspend fun read(cursor: String?) = if (account) {
+                withContext(PostRequest("003", host, "token") { true }) { api.load(cursor) }
+            } else api.load(cursor)
+            val first = read(null)
             assertThat(first.items.single().id).isEqualTo("114675588373872069")
             assertThat(first.nextMaxId).isEqualTo("007")
             assertThat(first.prevMinId).isEqualTo("123")
 
-            val second = api.load(first.nextMaxId)
+            val second = read(first.nextMaxId)
             assertThat(second.items.single().id).isEqualTo("114661298611318729")
             assertThat(second.nextMaxId).isNull()
             val prefix = "GET /api/v1/$path Bearer token"

@@ -11,6 +11,9 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import com.sedsoftware.tackle.compose.ui.reactions.initial
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,6 +51,9 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ReactionsNavigationTest : PostCommandsFixture() {
+    // The inline post also contains its author's address. Check the profile header.
+    private fun profileAddress(id: Int) = hasText("@user$id") and !hasAnyAncestor(hasTestTag("public.post.91"))
+
     private val remote = "alex@a-very-long-foreign-server-name-for-cycling.community.example.org"
     private val people = (10..65).map { id ->
         other.account.copy(
@@ -119,7 +125,7 @@ class ReactionsNavigationTest : PostCommandsFixture() {
                 val top = row.requestFocus().assertIsFocused().getUnclippedBoundsInRoot().top
                 assertEquals(before - 17.dp, top)
                 row.key(Key.Enter)
-                onNodeWithText("@user25").assertIsDisplayed()
+                onNode(profileAddress(25)).assertIsDisplayed()
                 runOnIdle {
                     val profile = root.childStack.value.active.instance as RootComponent.Child.AccountProfile
                     assertEquals("25", profile.component.model.value.account?.id)
@@ -143,7 +149,7 @@ class ReactionsNavigationTest : PostCommandsFixture() {
             val row = onNodeWithTag("reactions.row.25")
             val top = row.requestFocus().getUnclippedBoundsInRoot().top
             row.key(Key.Enter)
-            onNodeWithText("Posts").performScrollTo().performClick()
+            onNodeWithTag("public.POSTS").performScrollTo().performClick()
             val alt = onNodeWithText("ALT").performScrollTo()
             val readingPoint = alt.getUnclippedBoundsInRoot().top
             alt.performClick()
@@ -151,8 +157,6 @@ class ReactionsNavigationTest : PostCommandsFixture() {
             runOnIdle { root.onBack() }
             assertEquals(readingPoint, alt.assertIsFocused().getUnclippedBoundsInRoot().top)
             runOnIdle { root.onBack() }
-            onNodeWithText("Posts").assertExists()
-            onNodeWithContentDescription("Close screen").performClick()
             assertEquals(top, row.assertIsFocused().getUnclippedBoundsInRoot().top)
             onNodeWithContentDescription("Close screen").performClick()
             trigger().assertIsDisplayed()
@@ -203,7 +207,7 @@ class ReactionsNavigationTest : PostCommandsFixture() {
             val row = onNodeWithTag("reactions.row.23")
             val top = row.assertIsDisplayed().getUnclippedBoundsInRoot().top
             row.performClick()
-            onNodeWithText("@user23").assertIsDisplayed()
+            onNode(profileAddress(23)).assertIsDisplayed()
             runOnIdle {
                 append.complete(AccountPage(people.drop(49), "next"))
                 root.onBack()
@@ -261,7 +265,7 @@ class ReactionsNavigationTest : PostCommandsFixture() {
                 val before = edge.getUnclippedBoundsInRoot()
                 assertTrue(before.top < viewport.top || before.bottom > viewport.bottom)
                 edge.performTouchInput { click() }
-                onNodeWithText("@user$id").assertIsDisplayed()
+                onNode(profileAddress(id)).assertIsDisplayed()
                 onNodeWithContentDescription("Close screen").performClick()
                 waitForIdle()
                 assertEquals(before, edge.assertIsFocused().getUnclippedBoundsInRoot())

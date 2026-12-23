@@ -33,6 +33,13 @@ abstract class AlertsHttpSession : NavigationTestSession() {
 
     protected data class Reply(val json: String, val code: Int = HTTP_OK, val link: String? = null)
 
+    override fun testSettings(
+        instance: com.sedsoftware.tackle.domain.model.Instance,
+        own: com.sedsoftware.tackle.domain.model.Account,
+    ) = object : com.sedsoftware.tackle.domain.api.TackleSettings by super.testSettings(instance, own) {
+        override var domainNormalized = "http://127.0.0.1:${server.address.port}"
+    }
+
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi {
         val network = NetworkModule(object : NetworkModuleDependencies {
             override val authFlowFactory: CodeAuthFlowFactory get() = error("Already signed in")

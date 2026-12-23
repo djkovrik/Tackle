@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -180,23 +179,6 @@ internal fun ProfileFeaturedTags(tags: List<String>, open: (String) -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tags.forEach { tag ->
                 SuggestionChip(onClick = { open(tag) }, label = { Text("#$tag") })
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ProfileSections(open: (ProfileSection) -> Unit) {
-    Column {
-        listOf(ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED).forEach { section ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { open(section) }
-                    .heightIn(min = 56.dp).padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(section.title()), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
-                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

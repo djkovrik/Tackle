@@ -4,9 +4,12 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
+import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.FeaturedTagsComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
+import com.sedsoftware.tackle.statuslist.StatusListComponent
+import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 
 class ReactionsComponentPreview(model: ReactionsComponent.Model) : ReactionsComponent {
     override val model: Value<ReactionsComponent.Model> = MutableValue(model)
@@ -45,8 +48,13 @@ class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : Acc
     override fun onFeaturedTagClick(tag: String) = Unit
     override fun onListsClick() = Unit
     override fun onSafetyClick() = Unit
-    override fun onSectionClick(section: ProfileSection) = Unit
-    override val model: Value<AccountProfileComponent.Model> = MutableValue(model)
+    override fun onSectionClick(section: ProfileSection, source: AccountProfileComponent.Model) = Unit
+    override fun isCurrentSection(source: AccountProfileComponent.Model) = true
+    private val feed = model.feed ?: model.account?.let {
+        StatusListComponentPreview(timeline = Timeline.Account(it.id, model.section), emptyPlaceholderVisible = true)
+    }
+    override val retainedFeeds: Collection<StatusListComponent> = listOfNotNull(feed)
+    override val model: Value<AccountProfileComponent.Model> = MutableValue(model.copy(feed = feed))
     override fun onBack() = Unit
     override fun onCoverFailed(url: String) = Unit
     override fun onRetry(source: AccountProfileComponent.Model) = Unit

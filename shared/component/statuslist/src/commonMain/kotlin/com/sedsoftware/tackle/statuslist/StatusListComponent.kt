@@ -14,6 +14,8 @@ interface StatusListComponent {
 
     val items: LazyChildItems<Status, StatusComponent>
 
+    fun takeThreadOrigin(): Pair<String, Int>? = null
+
     fun onBack()
     fun onRetry()
     fun onRetryPosition()
