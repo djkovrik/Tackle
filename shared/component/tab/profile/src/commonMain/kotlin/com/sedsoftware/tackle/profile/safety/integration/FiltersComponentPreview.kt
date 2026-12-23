@@ -7,6 +7,7 @@ import com.sedsoftware.tackle.profile.safety.FiltersComponent.Model
 
 class FiltersComponentPreview(state: Model = Model()) : FiltersComponent {
     override val model = MutableValue(state)
+    override fun canNavigate() = true
     override fun onReload() = Unit
     override fun onOpen(id: String) = Unit
     override fun onEdit(draft: Draft) = Unit

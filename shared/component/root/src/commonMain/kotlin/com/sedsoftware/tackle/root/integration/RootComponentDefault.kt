@@ -481,6 +481,8 @@ class RootComponentDefault internal constructor(
                 FiltersComponentDefault(
                     componentContext, actions.api, { actions.instance()?.config?.mastodonApiVersion }, dispatchers.main,
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                    session = session.profileRequest(session.currentSessionCheck()),
+                    revisions = session.sessionRevision,
                     onChanged = ::refreshAfterSafetyChange,
                 )
             )

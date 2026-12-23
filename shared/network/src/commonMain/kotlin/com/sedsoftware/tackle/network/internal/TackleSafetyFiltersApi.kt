@@ -20,12 +20,11 @@ internal abstract class TackleSafetyFiltersApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
 ) : BaseApi(domainProvider, tokenProvider), SafetyFiltersApi {
-    private val filtersUrl: String
-        get() = "$instanceUrl/api/v2/filters"
+    private suspend fun filtersUrl() = "${requestHost()}/api/v2/filters"
 
     override suspend fun getFilters(): List<Filter> =
         doRequest<List<FilterResponse>, List<Filter>>(
-            requestUrl = filtersUrl,
+            requestUrl = filtersUrl(),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { filters -> filters.map(FilterResultMapper::mapResponse) },
@@ -33,7 +32,7 @@ internal abstract class TackleSafetyFiltersApi(
 
     override suspend fun getFilter(id: String): Filter =
         doRequest<FilterResponse, Filter>(
-            requestUrl = filtersUrl,
+            requestUrl = filtersUrl(),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = FilterResultMapper::mapResponse,
@@ -47,7 +46,7 @@ internal abstract class TackleSafetyFiltersApi(
 
     private suspend fun saveFilter(id: String?, update: FilterUpdate): Filter =
         doRequest<FilterResponse, Filter>(
-            requestUrl = filtersUrl,
+            requestUrl = filtersUrl(),
             requestMethod = if (id == null) HttpMethod.Post else HttpMethod.Put,
             authenticated = true,
             responseMapper = FilterResultMapper::mapResponse,
@@ -73,7 +72,7 @@ internal abstract class TackleSafetyFiltersApi(
 
     private suspend fun saveKeyword(method: HttpMethod, keyword: String, wholeWord: Boolean, vararg path: String): FilterKeyword =
         doRequest<FilterKeywordResponse, FilterKeyword>(
-            requestUrl = filtersUrl,
+            requestUrl = filtersUrl(),
             requestMethod = method,
             authenticated = true,
             responseMapper = FilterResultMapper::mapKeyword,
@@ -90,7 +89,7 @@ internal abstract class TackleSafetyFiltersApi(
 
     override suspend fun addFilterStatus(filterId: String, statusId: String): FilterStatus =
         doRequest<FilterStatusResponse, FilterStatus>(
-            requestUrl = filtersUrl,
+            requestUrl = filtersUrl(),
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = FilterResultMapper::mapStatus,
@@ -103,7 +102,7 @@ internal abstract class TackleSafetyFiltersApi(
 
     private suspend fun remove(vararg path: String) =
         executeRequest(
-            requestUrl = filtersUrl,
+            requestUrl = filtersUrl(),
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },

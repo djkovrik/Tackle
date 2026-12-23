@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.network.internal
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.AccountReport
 import com.sedsoftware.tackle.domain.model.DomainPage
 import com.sedsoftware.tackle.domain.model.FilterKeyword
@@ -14,6 +15,7 @@ import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.io.File
@@ -27,6 +29,23 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class SafetyApiTest {
+
+    @Test
+    fun filterReadsAndRemovalUseTheCapturedOriginAndToken() = runTest {
+        val group = """{"id":"007","title":"Match","context":["home"],"filter_action":"warn","expires_at":null}"""
+        val calls = requests(Reply("[$group]"), Reply(group), Reply(""), scoped = true) {
+            val item = getFilters().single()
+            assertThat(getFilter(item.id)).isEqualTo(item)
+            deleteFilterStatus("003")
+        }
+        assertThat(calls).isEqualTo(
+            listOf(
+                "GET /api/v2/filters Bearer captured []",
+                "GET /api/v2/filters/007 Bearer captured []",
+                "DELETE /api/v2/filters/statuses/003 Bearer captured []",
+            )
+        )
+    }
 
     @Test
     fun filterGroupPreservesOrClearsExpiryAndSendsRepeatedContexts() = runTest {
@@ -182,7 +201,11 @@ class SafetyApiTest {
 
     private data class Reply(val body: String, val next: String? = null, val code: Int = HTTP_OK)
 
-    private suspend fun requests(vararg replies: Reply, block: suspend TackleAuthorizedApi.() -> Unit): List<String> {
+    private suspend fun requests(
+        vararg replies: Reply,
+        scoped: Boolean = false,
+        block: suspend TackleAuthorizedApi.() -> Unit,
+    ): List<String> {
         val queue = ConcurrentLinkedQueue(replies.toList())
         val calls = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -200,7 +223,14 @@ class SafetyApiTest {
         }
         server.start()
         try {
-            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            val host = "http://127.0.0.1:${server.address.port}"
+            if (scoped) {
+                withContext(PostRequest("filters", host, "captured") { true }) {
+                    TackleAuthorizedApi({ error("Late host lookup") }, { error("Late token lookup") }).block()
+                }
+            } else {
+                TackleAuthorizedApi({ host }, { "token" }).block()
+            }
             assertThat(calls.size).isEqualTo(replies.size)
             return calls.toList()
         } finally {

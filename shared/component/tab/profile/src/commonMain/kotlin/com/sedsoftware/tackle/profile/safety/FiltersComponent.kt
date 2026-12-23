@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.type.FilterContext
 interface FiltersComponent {
     val model: Value<Model>
 
+    fun canNavigate(): Boolean
     fun onReload()
     fun onOpen(id: String)
     fun onEdit(draft: Draft)
@@ -28,6 +29,10 @@ interface FiltersComponent {
         val busy: Boolean = false,
         val failed: Boolean = false,
         val confirmDiscard: Boolean = false,
+        val failedOpenId: String? = null,
+        val expiredSession: Boolean = false,
+        // Identical consecutive failures still need distinct retry callbacks and focus.
+        val requestNumber: Long = 0,
     ) {
         val selected: Filter? get() = filters.firstOrNull { it.id == selectedId }
         val atRoot: Boolean get() = selectedId == null && draft == null

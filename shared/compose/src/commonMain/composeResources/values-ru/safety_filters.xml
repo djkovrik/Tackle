@@ -34,4 +34,18 @@
     <string name="filters_duplicate">Уже добавлено в фильтр</string>
     <string name="filters_none">Правил пока нет. Добавьте слово или пост, чтобы фильтр начал работать.</string>
     <string name="filters_summary">Слова · %1$d   Посты · %2$d</string>
+    <string name="filters_open_failed">Не удалось открыть «%1$s».</string>
+    <string name="filters_menu">Действия с фильтром</string>
+    <string name="filters_words">Слова (%1$d)</string>
+    <string name="filters_posts">Посты (%1$d)</string>
+    <string name="filters_expired">Истёк</string>
+    <string name="filters_no_rules">Нет правил</string>
+    <string name="filters_no_words">Слов пока нет</string>
+    <string name="filters_no_posts">Постов пока нет</string>
+    <string name="filters_remove_rule">Убрать «%1$s» из фильтра</string>
+    <string name="filters_remove_word">Убрать «%1$s» из фильтра?</string>
+    <string name="filters_remove_post">Убрать пост %1$s из фильтра? Сам пост останется на сервере.</string>
+    <string name="filters_delete_all">Удалить фильтр «%1$s» и все его правила? Он больше не будет влиять на показ постов.</string>
+    <string name="filters_session">Сеанс изменился. Откройте фильтры заново.</string>
+    <string name="filters_loading">Загрузка фильтров…</string>
 </resources>

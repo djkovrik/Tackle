@@ -24,6 +24,8 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateFilterCatalogRu160", "CandidateFilterOpenRetryRu160", "CandidateFilterPostsRu160",
+                "CandidateFilterWordsRu160", "CandidateFilterNoRulesRu160", "CandidateFilterListRetryRu160",
                 "CandidateFeaturedTagsRu160", "CandidateFeaturedInputRu160", "CandidateFeaturedRemovalRu160",
                 "CandidateEndorsementsRu160", "CandidateEndorsementInputRu160", "CandidateEndorsementRemovalRu160",
                 "CandidateProfileAvatarRu160", "CandidateProfilePhotoErrorRu160",
@@ -114,6 +116,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "Filters", "FilterRules",
             "FeaturedTags", "FeaturedTagsEmpty", "FeaturedTagsChangeError", "FeaturedTagsError", "FeaturedTagsSaving",
             "FeaturedTagsSuggestionsError", "ProfileEndorsements", "ProfileEndorsementsChangeError", "ProfileEndorsementsEmpty",
             "ProfileEndorsementsError", "ProfileEndorsementsSaving",
@@ -166,6 +169,10 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateFilterCatalogRu160", "CandidateFilterOpenRetryRu160", "CandidateFilterPostsRu160",
+            "CandidateFilterWordsRu160", "CandidateFilterNoRulesRu160", "CandidateFilterListRetryRu160",
+            "CandidateFilterCatalogEn160", "CandidateFilterOpenRetryEn160", "CandidateFilterPostsEn160",
+            "CandidateFilterWordsEn160", "CandidateFilterNoRulesEn160", "CandidateFilterListRetryEn160",
             "CandidateFeaturedTagsRu160", "CandidateFeaturedInputRu160", "CandidateFeaturedRemovalRu160",
             "CandidateFeaturedTagsEn160", "CandidateFeaturedInputEn160", "CandidateFeaturedRemovalEn160",
             "CandidateEndorsementsRu160", "CandidateEndorsementInputRu160", "CandidateEndorsementRemovalRu160",

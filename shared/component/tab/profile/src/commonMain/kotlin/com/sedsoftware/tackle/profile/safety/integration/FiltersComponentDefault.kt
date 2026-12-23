@@ -4,19 +4,24 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackCallback
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.api.SafetyFiltersApi
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.profile.safety.FiltersComponent
 import com.sedsoftware.tackle.profile.safety.FiltersComponent.Draft
 import com.sedsoftware.tackle.profile.safety.FiltersComponent.Model
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class FiltersComponentDefault(
@@ -25,9 +30,11 @@ class FiltersComponentDefault(
     private val apiVersion: suspend () -> Int?,
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val onError: (Throwable) -> Unit = {},
+    private val session: PostRequest? = null,
+    revisions: StateFlow<Long>? = null,
     private val onChanged: () -> Unit,
 ) : FiltersComponent, ComponentContext by componentContext {
-    private val scope = CoroutineScope(dispatcher)
+    private val scope = CoroutineScope(dispatcher + (session ?: EmptyCoroutineContext))
     private val state = MutableValue(Model())
     override val model: Value<Model> = state
 
@@ -39,28 +46,46 @@ class FiltersComponentDefault(
             subscription.cancel()
             backHandler.unregister(back)
             scope.cancel()
+            state.value = Model(expiredSession = true)
+        }
+        if (revisions != null) scope.launch {
+            revisions.collect {
+                if (!sessionActive()) {
+                    state.value = Model(expiredSession = true)
+                    scope.cancel()
+                }
+            }
         }
         onReload()
     }
 
+    private fun sessionActive() = scope.isActive && session?.current?.invoke() != false
+
+    override fun canNavigate() = lifecycle.state == Lifecycle.State.RESUMED
+
     override fun onReload() {
         if (state.value.atRoot) request {
             val version = runCatching { apiVersion() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            if (!sessionActive()) throw CancellationException()
             it.copy(filters = api.getFilters(), supportsBlur = (version ?: 0) >= BLUR_VERSION)
         }
     }
 
     override fun onOpen(id: String) {
         if (state.value.atRoot && state.value.filters.any { it.id == id }) {
-            request { it.select(api.getFilter(id)) }
+            request(openId = id) { model ->
+                val filter = api.getFilter(id)
+                check(filter.id == id)
+                model.select(filter)
+            }
         }
     }
 
     override fun onEdit(draft: Draft) {
         val current = state.value
-        if (current.busy || current.confirmDiscard) return
+        if (!sessionActive() || current.busy || current.confirmDiscard) return
         if (draft !is Draft.Group && current.selected == null) return
-        state.value = current.copy(draft = draft, failed = false)
+        state.value = current.copy(draft = draft, failed = false, failedOpenId = null)
     }
 
     override fun onSave() {
@@ -125,17 +150,17 @@ class FiltersComponentDefault(
 
     override fun onBack() {
         val current = state.value
-        if (current.busy) return
+        if (!sessionActive() || current.busy) return
         state.value = when {
             current.confirmDiscard -> current.copy(confirmDiscard = false)
             current.draft != null -> current.copy(confirmDiscard = true)
-            else -> current.copy(selectedId = null, failed = false)
+            else -> current.copy(selectedId = null, failed = false, failedOpenId = null)
         }
     }
 
     override fun onDiscard(discard: Boolean) {
         val current = state.value
-        if (current.confirmDiscard) {
+        if (sessionActive() && current.confirmDiscard) {
             state.value = current.copy(confirmDiscard = false, draft = if (discard) null else current.draft, failed = false)
         }
     }
@@ -145,14 +170,17 @@ class FiltersComponentDefault(
         return copy(filters = updated, selectedId = filter.id, draft = null)
     }
 
-    private fun request(write: Boolean = false, operation: suspend (Model) -> Model) {
-        val current = state.value
-        if (current.busy) return
-        state.value = current.copy(busy = true, failed = false)
+    private fun request(write: Boolean = false, openId: String? = null, operation: suspend (Model) -> Model) {
+        val previous = state.value
+        if (!sessionActive() || previous.busy) return
+        val start = previous.copy(failed = false, failedOpenId = null, requestNumber = previous.requestNumber + 1)
+        state.value = start.copy(busy = true)
         scope.launch {
-            val result = runCatching { operation(current) }.onFailure { if (it is CancellationException) throw it }
+            if (!sessionActive()) return@launch
+            val result = runCatching { operation(start) }.onFailure { if (it is CancellationException) throw it }
             ensureActive()
-            state.value = result.getOrNull()?.copy(failed = false) ?: current.copy(failed = true)
+            if (!sessionActive()) return@launch
+            state.value = result.getOrNull() ?: start.copy(failed = true, failedOpenId = openId)
             val failure = result.exceptionOrNull() as? TackleException
             if (failure?.action == TackleException.Action.LOGOUT) onError(failure)
             if (write && result.isSuccess) onChanged()

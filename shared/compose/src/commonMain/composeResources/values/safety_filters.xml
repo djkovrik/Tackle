@@ -34,4 +34,18 @@
     <string name="filters_duplicate">Already in this filter</string>
     <string name="filters_none">No rules yet. Add a keyword or post to start filtering.</string>
     <string name="filters_summary">Keywords · %1$d   Posts · %2$d</string>
+    <string name="filters_open_failed">Could not open “%1$s”.</string>
+    <string name="filters_menu">Filter actions</string>
+    <string name="filters_words">Keywords (%1$d)</string>
+    <string name="filters_posts">Posts (%1$d)</string>
+    <string name="filters_expired">Expired</string>
+    <string name="filters_no_rules">No rules</string>
+    <string name="filters_no_words">No keywords yet</string>
+    <string name="filters_no_posts">No posts yet</string>
+    <string name="filters_remove_rule">Remove “%1$s” from this filter</string>
+    <string name="filters_remove_word">Remove “%1$s” from this filter?</string>
+    <string name="filters_remove_post">Remove post %1$s from this filter? The post will stay on the server.</string>
+    <string name="filters_delete_all">Delete “%1$s” and all its rules? Matching posts will no longer be filtered by it.</string>
+    <string name="filters_session">Session changed. Reopen filters.</string>
+    <string name="filters_loading">Loading filters…</string>
 </resources>

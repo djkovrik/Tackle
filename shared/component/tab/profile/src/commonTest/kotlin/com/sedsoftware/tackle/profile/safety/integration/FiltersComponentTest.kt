@@ -91,6 +91,25 @@ class FiltersComponentTest : ComponentTest<FiltersComponent>() {
     }
 
     @Test
+    fun unexpectedDetailIdCannotReplaceAnotherCatalogEntry() = runTest {
+        val other = filter.copy(id = "01")
+        everySuspend { api.getFilters() } returns listOf(other, filter)
+        everySuspend { api.getFilter("01") } returns filter
+        setUp()
+        component.onOpen("01")
+        assertThat(model.failedOpenId).isEqualTo("01")
+        assertThat(model.selected).isEqualTo(null)
+        assertThat(model.filters).isEqualTo(listOf(other, filter))
+        everySuspend { api.getFilter("01") } returns other
+        component.onOpen("01")
+        assertThat(model.selected).isEqualTo(other)
+        assertThat(model.failedOpenId).isEqualTo(null)
+        verifySuspend(exactly(1)) { api.getFilters() }
+        verifySuspend(exactly(2)) { api.getFilter("01") }
+        assertThat(changes).isEqualTo(0)
+    }
+
+    @Test
     fun createsBlurFilterOnApiFiveAndRetainsFailedDraftForRetry() = runTest {
         version = 5
         val contexts = listOf(FilterContext.PUBLIC, FilterContext.THREAD)
