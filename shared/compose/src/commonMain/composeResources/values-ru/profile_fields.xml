@@ -1,0 +1,12 @@
+<resources>
+    <string name="profile_field_count">%1$d из %2$d</string>
+    <string name="profile_field_over">Теперь сервер разрешает до %1$d полей. Прежние поля можно изменить или убрать.</string>
+    <string name="profile_field_empty">Добавьте ссылку на сайт, город или другую информацию о себе.</string>
+    <string name="profile_field_unnamed">Без названия</string>
+    <string name="profile_field_blank">Без значения</string>
+    <string name="profile_field_name">Название</string>
+    <string name="profile_field_value">Значение</string>
+    <string name="profile_field_collapse">Свернуть</string>
+    <string name="profile_field_removed">Поле убрано</string>
+    <string name="profile_field_undo">Отменить</string>
+</resources>

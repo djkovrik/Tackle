@@ -37,6 +37,8 @@ interface ProfileEditorComponent {
         val checkingReceipt: Boolean = false,
         // Also distinguishes two identical errors when a synchronous retry fails.
         val attempt: Long = 0,
+        // Keep local row identities through writes and retries until a new snapshot arrives.
+        val snapshotId: Long = 0,
         // Indices belong to a particular arrangement, even if remove + add restores the size.
         val fieldRevision: Long = 0,
         val refreshing: Boolean = false,

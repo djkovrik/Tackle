@@ -24,6 +24,8 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateProfileAvatarRu160", "CandidateProfilePhotoErrorRu160",
+                "CandidateProfileFieldsRu160", "CandidateProfileFieldAddRu160",
                 "CandidateProfileEditorReloadRu160", "CandidateProfileEditorWriteRu160",
                 "CandidateProfileLinksRu160", "CandidateProfileTagsRu160",
                 "CandidateNoteHiddenRu160", "CandidateNoteSheetRu160",
@@ -160,6 +162,10 @@ class ScreenTest(
         private val candidates = migrated + setOf(
             "CandidateProfileLinks", "CandidateProfileLinksRu160", "CandidateProfileLinksEn160",
             "CandidateProfileReaders", "CandidateProfileTagsRu160",
+            "CandidateProfileAvatarRu160", "CandidateProfileHeaderEn160",
+            "CandidateProfilePhotoErrorRu160", "CandidateProfilePhotoDeleteEn160",
+            "CandidateProfileFieldsEmpty", "CandidateProfileFieldsOverLimit", "CandidateProfileFieldAddRu160",
+            "CandidateProfileFieldsRu160", "CandidateProfileFieldsEn160",
             "CandidateProfileEditorSaving", "CandidateProfileEditorReading",
             "CandidateProfileEditorReloadRu160", "CandidateProfileEditorReloadEn160",
             "CandidateProfileEditorWriteRu160", "CandidateProfileEditorWriteEn160",

@@ -30,9 +30,11 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.extension
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.path
-import io.github.vinceglb.filekit.readBytes
+import io.github.vinceglb.filekit.source
 import io.github.vinceglb.filekit.size
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.io.buffered
+import kotlinx.io.readByteArray
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
@@ -96,7 +98,11 @@ internal class ProfileEditorComponentDefault(
         accept(Intent.Upload(Change.Upload(image) { file.wrapProfileImage() }))
 }
 
-internal fun PlatformFile.wrapProfileImage(): PlatformFileWrapper {
+// Local memory budget for a preview and its immutable upload payload.
+// Do not trust a provider's size hint: the file may have changed since selection.
+const val PROFILE_IMAGE_BYTES = 16L * 1024 * 1024
+
+fun PlatformFile.wrapProfileImage(): PlatformFileWrapper {
     val bytes = size()
     return PlatformFileWrapper(
         name = name,
@@ -105,6 +111,11 @@ internal fun PlatformFile.wrapProfileImage(): PlatformFileWrapper {
         mimeType = FileUtils.getMimeTypeByExtension(extension.lowercase()),
         size = bytes.orZero(),
         sizeLabel = bytes.toHumanReadableSize(),
-        readBytes = this::readBytes,
+        readBytes = {
+            source().buffered().use { input ->
+                require(!input.request(PROFILE_IMAGE_BYTES + 1))
+                input.readByteArray()
+            }
+        },
     )
 }

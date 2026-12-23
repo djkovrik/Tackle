@@ -1,0 +1,12 @@
+<resources>
+    <string name="profile_field_count">%1$d of %2$d</string>
+    <string name="profile_field_over">The server now allows up to %1$d fields. You can edit or remove existing fields.</string>
+    <string name="profile_field_empty">Add a website, your city or another detail about yourself.</string>
+    <string name="profile_field_unnamed">No name</string>
+    <string name="profile_field_blank">No value</string>
+    <string name="profile_field_name">Name</string>
+    <string name="profile_field_value">Value</string>
+    <string name="profile_field_collapse">Collapse</string>
+    <string name="profile_field_removed">Field removed</string>
+    <string name="profile_field_undo">Undo</string>
+</resources>

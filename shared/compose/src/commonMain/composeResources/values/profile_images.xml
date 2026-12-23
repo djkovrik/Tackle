@@ -1,0 +1,14 @@
+<resources>
+    <string name="profile_photo_choose">Choose image</string>
+    <string name="profile_photo_invalid">Could not read this image. Choose another file.</string>
+    <string name="profile_photo_upload">This image will appear on your profile immediately.</string>
+    <string name="profile_photo_removal">This image will disappear from your profile immediately.</string>
+    <string name="profile_photo_add">Add</string>
+    <string name="profile_photo_replace">Replace</string>
+    <string name="profile_avatar_add">Add avatar?</string>
+    <string name="profile_avatar_replace">Replace avatar?</string>
+    <string name="profile_avatar_delete">Delete avatar?</string>
+    <string name="profile_cover_add">Add cover?</string>
+    <string name="profile_cover_replace">Replace cover?</string>
+    <string name="profile_cover_delete">Delete cover?</string>
+</resources>

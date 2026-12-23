@@ -85,6 +85,7 @@ internal interface ProfileEditorStore : Store<Intent, State, Throwable> {
             model = Model(
                 open = true,
                 profile = snapshot.profile,
+                snapshotId = model.attempt,
                 canDelete = snapshot.canDelete,
                 supportsCollections = snapshot.supportsCollections,
                 maxFields = snapshot.maxFields ?: ProfileEditorComponent.DEFAULT_MAX_FIELDS,

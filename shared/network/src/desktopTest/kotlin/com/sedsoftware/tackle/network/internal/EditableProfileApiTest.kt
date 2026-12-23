@@ -51,6 +51,26 @@ class EditableProfileApiTest {
     }
 
     @Test
+    fun fourOrderedFieldsTransmitOnlyIndexedNamesAndValues() = runTest {
+        val fields = listOf(
+            ProfileField("Site", "https://example.org/новый/"), ProfileField("Bike", "Road"),
+            ProfileField("Site", "West & East"), ProfileField("Route", "Hills"),
+        )
+        for (version in listOf(PROFILE_VERSION, null)) {
+            val calls = replay(listOf(HTTP_OK to "{}")) { api ->
+                api.updateProfile(version, ProfileUpdate(fields = fields))
+            }
+            val expected = buildMap {
+                fields.forEachIndexed { index, field ->
+                    put("fields_attributes[$index][name]", field.name)
+                    put("fields_attributes[$index][value]", field.value)
+                }
+            }
+            assertThat(calls.single().form()).isEqualTo(expected)
+        }
+    }
+
+    @Test
     fun bioOnlyPatchNeverReplaysThePreviousName() = runTest {
         for (version in listOf(PROFILE_VERSION, null)) {
             val calls = replay(listOf(HTTP_OK to "{}")) { api ->
