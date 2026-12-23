@@ -8,13 +8,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -52,21 +49,22 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class ProfileLinksNavigationTest : PostCommandsFixture() {
-    private var author = other.account.copy(note = "", headerStatic = "", avatarStatic = "", showFeatured = true)
-    private val first = author.copy(id = "007", displayName = "Jo", acct = "jo@one.example")
-    private val second = first.copy(id = "7", displayName = "Mira")
-    private val third = first.copy(id = "A-7", displayName = "Lee")
-    private var people = listOf(author, first, first.copy(displayName = "Duplicate"),
+abstract class ProfileLinksFixture : PostCommandsFixture() {
+    protected var author = other.account.copy(note = "", headerStatic = "", avatarStatic = "", showFeatured = true)
+    protected val first = author.copy(id = "007", displayName = "Jo", acct = "jo@one.example")
+    protected val second = first.copy(id = "7", displayName = "Mira")
+    protected val third = first.copy(id = "A-7", displayName = "Lee")
+    protected var people = listOf(author, first, first.copy(displayName = "Duplicate"),
         author.copy(id = " "), first.copy(id = " 007 "), second, third, author)
-    private var profileRows = emptyList<com.sedsoftware.tackle.domain.model.Status>()
-    private var follows = false
-    private var tags = listOf(FeaturedTag("009", "Café"))
-    private var pendingTags: CompletableDeferred<List<FeaturedTag>>? = null
-    private var pendingPeople: CompletableDeferred<List<Account>>? = null
-    private val tagReads = mutableListOf<String>()
-    private val pages = mutableListOf<Timeline.Account>()
-    private val blocks = mutableListOf<String>()
+    protected var profileRows = emptyList<com.sedsoftware.tackle.domain.model.Status>()
+    protected var follows = false
+    protected var tags = listOf(FeaturedTag("009", "Café"))
+    protected var pendingTags: CompletableDeferred<List<FeaturedTag>>? = null
+    protected var pendingPeople: CompletableDeferred<List<Account>>? = null
+    protected val tagReads = mutableListOf<String>()
+    protected val pages = mutableListOf<Timeline.Account>()
+    protected var loseBlockReceipt = false
+    protected val blocks = mutableListOf<String>()
 
     init {
         rows = listOf(other)
@@ -105,6 +103,7 @@ class ProfileLinksNavigationTest : PostCommandsFixture() {
         override suspend fun setAccountBlocked(id: String, blocked: Boolean): SafetyRelationship {
             check(blocked)
             blocks += id
+            check(!loseBlockReceipt)
             return getSafetyRelationship(id)
         }
 
@@ -119,8 +118,10 @@ class ProfileLinksNavigationTest : PostCommandsFixture() {
         }
     }
 
-    private fun RootComponent.profile() = assertIs<Child.AccountProfile>(childStack.value.active.instance).component
+    protected fun RootComponent.profile() = assertIs<Child.AccountProfile>(childStack.value.active.instance).component
+}
 
+class ProfileLinksNavigationTest : ProfileLinksFixture() {
     @Test
     fun readersKeepServerOrderAndOpaqueIdsAndReturnToTheSelectedRow() = mounted { root ->
         onNodeWithText("Alex").performClick()
@@ -149,7 +150,15 @@ class ProfileLinksNavigationTest : PostCommandsFixture() {
     }
 
     @Test
-    fun aConfirmedBlockSurvivesAnOldServerListAndOneReaderOpensDirectly() {
+    fun aConfirmedBlockSurvivesAnOldServerListAndOneReaderOpensDirectly() = verifyBlockedReader()
+
+    @Test
+    fun reopeningSafetyReconcilesLostBlockBeforeReturningToStaleReaders() {
+        loseBlockReceipt = true
+        verifyBlockedReader()
+    }
+
+    private fun verifyBlockedReader() {
         val images = mutableListOf<String>()
         val missing = "https://profile.invalid/avatars/original/missing.png?version=3"
         val avatar = "https://profile.invalid/007.png"
@@ -162,9 +171,15 @@ class ProfileLinksNavigationTest : PostCommandsFixture() {
             onNodeWithTag("reactions.row.007").performClick()
             onNodeWithContentDescription("Profile actions").performClick()
             onNodeWithText("Account safety").performClick()
-            onNodeWithText("Block account").performClick()
-            onNode(hasText("Block account") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
-            onNodeWithText("Unblock account").assertIsDisplayed()
+            onNodeWithTag("moderation-BLOCK").performScrollTo().performClick()
+            onNodeWithTag("moderation-confirm").performClick()
+            if (loseBlockReceipt) {
+                onNodeWithTag("moderation-check").assertExists()
+                runOnIdle { root.onBack() }
+                onNodeWithContentDescription("Profile actions").performClick()
+                onNodeWithText("Account safety").performClick()
+            }
+            onNodeWithTag("moderation-UNBLOCK").performScrollTo().assertIsDisplayed()
             assertTrue(avatar in images && missing !in images)
             images.clear()
             assertEquals(listOf("007"), blocks)
@@ -190,7 +205,9 @@ class ProfileLinksNavigationTest : PostCommandsFixture() {
             assertEquals(listOf("7"), root.profile().model.value.familiarFollowers.map { it.id })
         }
     }
+}
 
+class ProfileLinksRefreshTest : ProfileLinksFixture() {
     @Test
     fun refreshedServerListAfterMuteDoesNotLeaveAPhantomReader() {
         people = listOf(first, first, author)
@@ -199,8 +216,8 @@ class ProfileLinksNavigationTest : PostCommandsFixture() {
             onNodeWithTag("public.readers").performClick()
             onNodeWithContentDescription("Profile actions").performClick()
             onNodeWithText("Account safety").performClick()
-            onNodeWithText("Mute posts and notifications").performClick()
-            onNodeWithText("Posts and notifications are muted.").assertIsDisplayed()
+            onNodeWithTag("moderation-MUTE_WITH_NOTIFICATIONS").performScrollTo().performClick()
+            onNodeWithTag("moderation-MUTE_WITH_NOTIFICATIONS").assertIsSelected()
             runOnIdle { root.onBack() }
             runOnIdle { root.onBack() }
             onNodeWithTag("public.readers").assertDoesNotExist()

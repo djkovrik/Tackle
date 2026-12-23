@@ -10,6 +10,8 @@ import com.sedsoftware.tackle.profile.safety.ModerationComponent.Section
 
 class ModerationComponentPreview(state: Model = Model()) : ModerationComponent {
     override val model = MutableValue(state)
+    override fun onConfirm(confirmation: ModerationComponent.Confirmation) = Unit
+    override fun onCancel(confirmation: ModerationComponent.Confirmation) = Unit
     override fun onSection(section: Section) = Unit
     override fun onLoadMore() = Unit
     override fun onRetry() = Unit

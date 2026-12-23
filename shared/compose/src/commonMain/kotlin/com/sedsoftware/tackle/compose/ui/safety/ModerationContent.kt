@@ -21,16 +21,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,35 +43,19 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.TackleScreenTemplate
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.profile.safety.ModerationComponent
-import com.sedsoftware.tackle.profile.safety.ModerationComponent.Action
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Feedback
-import com.sedsoftware.tackle.profile.safety.ModerationComponent.Model
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Reason
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Report
-import com.sedsoftware.tackle.profile.safety.ModerationComponent.Section
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_cancel
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_back
-import tackle.shared.compose.generated.resources.moderation_account
-import tackle.shared.compose.generated.resources.moderation_block
-import tackle.shared.compose.generated.resources.moderation_block_domain
-import tackle.shared.compose.generated.resources.moderation_blocked
 import tackle.shared.compose.generated.resources.moderation_comment
-import tackle.shared.compose.generated.resources.moderation_confirm_block
-import tackle.shared.compose.generated.resources.moderation_confirm_domain
 import tackle.shared.compose.generated.resources.moderation_confirm_send
-import tackle.shared.compose.generated.resources.moderation_domains
-import tackle.shared.compose.generated.resources.moderation_empty
-import tackle.shared.compose.generated.resources.moderation_load_error
-import tackle.shared.compose.generated.resources.moderation_mute
-import tackle.shared.compose.generated.resources.moderation_mute_all
-import tackle.shared.compose.generated.resources.moderation_mute_all_state
-import tackle.shared.compose.generated.resources.moderation_mute_state
-import tackle.shared.compose.generated.resources.moderation_muted
 import tackle.shared.compose.generated.resources.moderation_initial_post
+import tackle.shared.compose.generated.resources.moderation_load_error
 import tackle.shared.compose.generated.resources.moderation_no_posts
 import tackle.shared.compose.generated.resources.moderation_other
 import tackle.shared.compose.generated.resources.moderation_posts
@@ -88,10 +69,6 @@ import tackle.shared.compose.generated.resources.moderation_send
 import tackle.shared.compose.generated.resources.moderation_send_error
 import tackle.shared.compose.generated.resources.moderation_sent
 import tackle.shared.compose.generated.resources.moderation_spam
-import tackle.shared.compose.generated.resources.moderation_title
-import tackle.shared.compose.generated.resources.moderation_unblock
-import tackle.shared.compose.generated.resources.moderation_unblock_domain
-import tackle.shared.compose.generated.resources.moderation_unmute
 import tackle.shared.compose.generated.resources.moderation_violation
 import tackle.shared.compose.generated.resources.reactions_load_more
 import tackle.shared.compose.generated.resources.status_content_description_back
@@ -100,46 +77,37 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 internal fun ModerationContent(component: ModerationComponent, onBack: () -> Unit) {
     val model by component.model.subscribeAsState()
     val report = model.report
-    val title = when {
-        report != null -> Res.string.moderation_report
-        model.handle == null -> Res.string.moderation_title
-        else -> Res.string.moderation_account
+    if (model.expiredSession || report == null) {
+        Restrictions(component, model, onBack)
+        return
     }
     TackleScreenTemplate(
-        titleResource = title,
+        titleResource = Res.string.moderation_report,
         navigationIcon = Res.drawable.editor_back,
         navigationDescription = stringResource(Res.string.status_content_description_back),
-        onNavigationClick = { if (report != null) component.onCloseReport() else if (!model.busy) onBack() },
+        onNavigationClick = component::onCloseReport,
     ) {
         Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
                 if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 ModerationFeedback(model.feedback, component::onRetry)
-                if (model.needsRelationship) ModerationFeedback(Feedback.LOAD_FAILED, component::onRetry)
-                key(model.section, report != null) {
-                    LazyColumn(
-                        contentPadding = PaddingValues(vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        model.handle?.let { item { Text("@$it", style = MaterialTheme.typography.titleMedium) } }
-                        when {
-                            report != null -> reportForm(component, report, !model.busy)
-                            model.handle == null -> moderationLists(component, model)
-                            else -> item { ModerationActions(component, model) }
+                LazyColumn(
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item { Text("@${model.handle}", style = MaterialTheme.typography.titleMedium) }
+                    reportForm(component, report, !model.busy)
+                    if (model.hasMore && model.feedback != Feedback.LOAD_FAILED) item {
+                        TextButton(component::onLoadMore, enabled = !model.busy) {
+                            Text(stringResource(Res.string.reactions_load_more))
                         }
-                        if (model.hasMore && model.feedback != Feedback.LOAD_FAILED) item {
-                            TextButton(component::onLoadMore, enabled = !model.busy) {
-                                Text(stringResource(Res.string.reactions_load_more))
-                            }
-                        }
-                        if (report != null) item {
-                            ConfirmButton(
-                                Res.string.moderation_send,
-                                stringResource(Res.string.moderation_confirm_send, "@${model.handle}"),
-                                report.valid && !model.busy,
-                                component::onSend,
-                            )
-                        }
+                    }
+                    item {
+                        ConfirmButton(
+                            stringResource(Res.string.moderation_confirm_send, "@${model.handle}"),
+                            report.valid && !model.busy,
+                            component::onSend,
+                        )
                     }
                 }
             }
@@ -165,78 +133,6 @@ private fun ModerationFeedback(feedback: Feedback?, retry: () -> Unit) {
             color = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         )
         if (feedback == Feedback.LOAD_FAILED) TextButton(retry) { Text(stringResource(Res.string.common_retry)) }
-    }
-}
-
-private fun LazyListScope.moderationLists(component: ModerationComponent, model: Model) {
-    item {
-        Column(Modifier.selectableGroup()) {
-            Section.entries.forEach { section ->
-                val title = when (section) {
-                    Section.MUTED -> Res.string.moderation_muted
-                    Section.BLOCKED -> Res.string.moderation_blocked
-                    Section.DOMAINS -> Res.string.moderation_domains
-                }
-                Choice(title, model.section == section, !model.busy) { component.onSection(section) }
-            }
-        }
-        HorizontalDivider()
-    }
-    if (model.entries.isEmpty() && !model.busy && model.feedback != Feedback.LOAD_FAILED) {
-        item { Text(stringResource(Res.string.moderation_empty)) }
-    }
-    items(model.entries, key = { it.id }) { entry ->
-        val undo = when (model.section) {
-            Section.MUTED -> Res.string.moderation_unmute
-            Section.BLOCKED -> Res.string.moderation_unblock
-            Section.DOMAINS -> Res.string.moderation_unblock_domain
-        }
-        Text(entry.label, style = MaterialTheme.typography.titleSmall)
-        TextButton({ component.onUndo(entry) }, enabled = !model.busy) { Text(stringResource(undo)) }
-        HorizontalDivider()
-    }
-}
-
-@Composable
-private fun ModerationActions(component: ModerationComponent, model: Model) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        model.relationship?.let { flags ->
-            if (flags.muting) {
-                val status = if (flags.mutingNotifications) Res.string.moderation_mute_all_state else Res.string.moderation_mute_state
-                Text(stringResource(status))
-                ActionButton(Res.string.moderation_unmute, !model.busy) { component.onAction(Action.UNMUTE) }
-            }
-            if (!flags.muting || flags.mutingNotifications) {
-                ActionButton(Res.string.moderation_mute, !model.busy) { component.onAction(Action.MUTE) }
-            }
-            if (!flags.muting || !flags.mutingNotifications) {
-                ActionButton(Res.string.moderation_mute_all, !model.busy) { component.onAction(Action.MUTE_WITH_NOTIFICATIONS) }
-            }
-            HorizontalDivider()
-            if (flags.blocking) {
-                ActionButton(Res.string.moderation_unblock, !model.busy) { component.onAction(Action.UNBLOCK) }
-            } else {
-                ConfirmButton(
-                    Res.string.moderation_block,
-                    stringResource(Res.string.moderation_confirm_block, "@${model.handle}"),
-                    !model.busy,
-                ) { component.onAction(Action.BLOCK) }
-            }
-            model.domain?.let { domain ->
-                Text(domain, style = MaterialTheme.typography.titleSmall)
-                if (flags.domainBlocking) {
-                    ActionButton(Res.string.moderation_unblock_domain, !model.busy) { component.onAction(Action.UNBLOCK_DOMAIN) }
-                } else {
-                    ConfirmButton(
-                        Res.string.moderation_block_domain,
-                        stringResource(Res.string.moderation_confirm_domain, domain),
-                        !model.busy,
-                    ) { component.onAction(Action.BLOCK_DOMAIN) }
-                }
-            }
-            HorizontalDivider()
-        }
-        ActionButton(Res.string.moderation_report, !model.busy && model.feedback != Feedback.SENT, component::onOpenReport)
     }
 }
 
@@ -310,19 +206,10 @@ private fun CheckRow(label: String, checked: Boolean, enabled: Boolean, toggle: 
 }
 
 @Composable
-private fun ActionButton(label: StringResource, enabled: Boolean, click: () -> Unit) {
-    OutlinedButton(click, modifier = Modifier.fillMaxWidth(), enabled = enabled) { Text(stringResource(label)) }
-}
-
-@Composable
-private fun ConfirmButton(label: StringResource, message: String, enabled: Boolean, confirm: () -> Unit) {
+private fun ConfirmButton(message: String, enabled: Boolean, confirm: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val title = stringResource(label)
-    if (label == Res.string.moderation_send) {
-        Button({ open = true }, Modifier.fillMaxWidth(), enabled = enabled) { Text(title) }
-    } else {
-        ActionButton(label, enabled) { open = true }
-    }
+    val title = stringResource(Res.string.moderation_send)
+    Button({ open = true }, Modifier.fillMaxWidth(), enabled = enabled) { Text(title) }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(title) },

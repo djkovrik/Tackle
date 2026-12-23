@@ -432,10 +432,7 @@ class RootComponentDefault internal constructor(
             is Child.Lists -> child.component.onBack()
             is Child.Collections -> child.component.onClose()
             is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()
-            is Child.Moderation -> {
-                val model = child.component.model.value
-                if (model.report != null) child.component.onCloseReport() else if (!model.busy) childNavigation.pop()
-            }
+            is Child.Moderation -> child.back { childNavigation.pop() }
             else -> childNavigation.pop()
         }
     }
@@ -492,6 +489,9 @@ class RootComponentDefault internal constructor(
                     componentContext, actions.api, config.accountId, config.handle, dispatchers.main,
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                     initialPostId = config.postId,
+                    pendingModeration = session.pendingModeration(),
+                    session = session.profileRequest(session.currentSessionCheck()),
+                    revisions = session.sessionRevision,
                     onAccountBlocked = ::onAccountBlocked,
                     onAccountUnblocked = session::onAccountUnblocked,
                     onChanged = ::refreshAfterSafetyChange,
@@ -1317,12 +1317,21 @@ private class EditorOpening(
     }
 }
 
+private fun Child.Moderation.back(pop: () -> Unit) {
+    val model = component.model.value
+    when {
+        model.confirmation != null -> component.onCancel(requireNotNull(model.confirmation))
+        model.report != null -> component.onCloseReport()
+        !model.busy -> pop()
+    }
+}
+
 private fun Child.deferPush(): Boolean = when (this) {
     is Child.Auth, is Child.Editor, is Child.Edit -> true
     is Child.AccountProfile -> component.model.value.let { it.dirtyNote || (it.detail != null && it.relationshipBusy) }
     is Child.FeaturedTags -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
     is Child.Reactions -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
-    is Child.Moderation -> component.model.value.report != null
+    is Child.Moderation -> component.model.value.deferNavigation
     is Child.Collections -> component.model.value.draft != null
     is Child.Filters -> component.model.value.draft != null
     is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null || it.pendingMembership != null }

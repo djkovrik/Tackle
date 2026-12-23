@@ -1128,6 +1128,7 @@ private fun RootComponent.checkAccountMuteCanBeReversedFromOwnSafetyList(
     every { main.onAccountBlocked(other.id) } returns Unit
     everySuspend { authorized.setAccountBlocked(other.id, true) } returns flags.copy(blocking = true)
     account.onAction(ModerationComponent.Action.BLOCK)
+    account.onConfirm(checkNotNull(account.model.value.confirmation))
     verify(exactly(1)) { main.onAccountBlocked(other.id) }
     onBack()
     profile.onBack()
@@ -1136,6 +1137,7 @@ private fun RootComponent.checkAccountMuteCanBeReversedFromOwnSafetyList(
     mainOutput(ComponentOutput.ProfileTab.ModerationRequested)
     val lists = (childStack.active.instance as RootComponent.Child.Moderation).component
     lists.onUndo(lists.model.value.entries.single())
+    lists.onConfirm(checkNotNull(lists.model.value.confirmation))
     assertThat(lists.model.value.entries.isEmpty()).isEqualTo(true)
     verify(exactly(3)) { main.refreshAfterSafetyChange() }
 }
@@ -1408,6 +1410,7 @@ private fun checkBlockedAuthor(
     profile.onSafetyClick()
     val safety = (component.childStack.active.instance as RootComponent.Child.Moderation).component
     safety.onAction(ModerationComponent.Action.BLOCK)
+    safety.onConfirm(checkNotNull(safety.model.value.confirmation))
     repeat(3) { component.onBack() }
     assertThat(list.model.value.statuses.isEmpty()).isEqualTo(true)
     list.onStatusClick(quoting.id)

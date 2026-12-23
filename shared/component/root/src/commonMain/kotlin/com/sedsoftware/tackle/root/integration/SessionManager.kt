@@ -4,6 +4,7 @@ import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.profile.safety.ModerationComponent.Confirmation
 import com.sedsoftware.tackle.quotes.domain.QuotesSession
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -33,6 +34,7 @@ internal class SessionManager(
     }
 
     private var quotes: QuotesSession? = null
+    private var moderationChecks = mutableMapOf<String, Confirmation>()
     private var membershipChecks = mutableSetOf<Pair<String, String>>()
     private var uncertainEndorsements = mutableSetOf<String>()
     private var checksCurrent: () -> Boolean = { false }
@@ -43,9 +45,15 @@ internal class SessionManager(
             val revision = sessionRevision?.value
             val active = currentSessionCheck()
             checksCurrent = { active() && sessionRevision?.value == revision }
+            moderationChecks = mutableMapOf()
             membershipChecks = mutableSetOf()
             uncertainEndorsements = mutableSetOf()
         }
+    }
+
+    fun pendingModeration(): MutableMap<String, Confirmation> {
+        refreshChecks()
+        return moderationChecks
     }
 
     fun pendingMemberships(): MutableSet<Pair<String, String>> {

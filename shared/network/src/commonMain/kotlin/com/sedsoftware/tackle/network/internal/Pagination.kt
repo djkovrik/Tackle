@@ -19,7 +19,8 @@ internal fun Headers.prevMinId(): String? = cursor("prev", "min_id")
 internal fun Headers.verifiedNextMaxId(): String? {
     val links = linksFor("next")
     if (links.isEmpty()) return null
-    return links.singleOrNull()?.cursor("max_id") ?: throw SerializationException("Invalid next page")
+    val next = links.singleOrNull()?.cursor("max_id", unique = true)
+    return next?.takeUnless { id -> id.any(Char::isWhitespace) } ?: throw SerializationException("Invalid next page")
 }
 
 private fun Headers.cursor(relation: String, parameter: String): String? =
@@ -34,11 +35,12 @@ private fun Headers.linksFor(relation: String): List<HeaderValue> =
             value?.split(' ')?.any { it.equals(relation, ignoreCase = true) } == true
         }
 
-private fun HeaderValue.cursor(parameter: String): String? {
+private fun HeaderValue.cursor(parameter: String, unique: Boolean = false): String? {
     if (!value.startsWith('<') || !value.endsWith('>')) return null
 
     // Keep requests on the configured instance even if the server returns a different origin.
-    return runCatching { Url(value.removeSurrounding("<", ">")).parameters[parameter] }
+    return runCatching { val values = Url(value.removeSurrounding("<", ">")).parameters.getAll(parameter)
+        if (unique) values?.singleOrNull() else values?.firstOrNull() }
         .getOrNull()
         ?.takeIf { it.isNotBlank() }
 }

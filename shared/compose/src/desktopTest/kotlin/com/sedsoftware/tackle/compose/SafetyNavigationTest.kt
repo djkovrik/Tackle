@@ -1,8 +1,6 @@
 package com.sedsoftware.tackle.compose
 
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.isDialog
 import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.CollectionsApi
@@ -104,7 +102,7 @@ class SafetyNavigationTest : NavigationTestSession() {
         mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
         onNodeWithContentDescription("Close screen").performClick()
         onNodeWithText("Mutes and blocks").performScrollTo().performClick()
-        onNodeWithText("Blocked accounts").performClick()
+        onNodeWithTag("moderation-BLOCKED").performClick()
         onNodeWithText("@alex@example.org").assertIsDisplayed()
     }
 
@@ -115,9 +113,9 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithText("Find profile").performScrollTo().performClick()
         onNodeWithContentDescription("Profile actions").performClick()
         onNodeWithText("Account safety").performClick()
-        onNodeWithText("Mute posts and notifications").performClick()
-        onNodeWithText("Posts and notifications are muted.").assertIsDisplayed()
-        onNodeWithText("Report account").performScrollTo().performClick()
+        onNodeWithTag("moderation-MUTE_WITH_NOTIFICATIONS").performScrollTo().performClick()
+        onNodeWithTag("moderation-MUTE_WITH_NOTIFICATIONS").assertIsSelected()
+        onNodeWithTag("moderation-report").performScrollTo().performClick()
         onNodeWithText("Spam").performClick()
         onNodeWithText("Send report").performScrollTo().performClick()
         onNodeWithText("Send your report about @alex@example.org and the selected posts to your server moderators?").assertIsDisplayed()
@@ -412,10 +410,10 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithText("@alex@example.org").performScrollTo().performClick()
         onNodeWithContentDescription("Profile actions").performClick()
         onNodeWithText("Account safety").performClick()
-        onNodeWithText("Block account").performClick()
-        onNode(hasText("Block account") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
-        onNodeWithText("Unblock account").assertIsDisplayed()
-        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithTag("moderation-BLOCK").performScrollTo().performClick()
+        onNodeWithTag("moderation-confirm").performClick()
+        onNodeWithTag("moderation-UNBLOCK").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("moderation-back").performClick()
         mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
         onNodeWithContentDescription("Close screen").performClick()
         onNodeWithText("Weekend rides").assertIsDisplayed()

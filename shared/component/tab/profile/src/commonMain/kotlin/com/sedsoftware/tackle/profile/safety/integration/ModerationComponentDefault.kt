@@ -4,11 +4,14 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackCallback
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.api.SafetyModerationApi
 import com.sedsoftware.tackle.profile.safety.ModerationComponent
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Action
+import com.sedsoftware.tackle.profile.safety.ModerationComponent.Confirmation
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Entry
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Feedback
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Model
@@ -16,12 +19,14 @@ import com.sedsoftware.tackle.profile.safety.ModerationComponent.Reason
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Report
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Section
 import com.sedsoftware.tackle.profile.safety.domain.ModerationManager
-import kotlinx.coroutines.CancellationException
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class ModerationComponentDefault(
@@ -34,10 +39,13 @@ class ModerationComponentDefault(
     initialPostId: String? = null,
     private val onAccountUnblocked: (String) -> Unit = {},
     private val onAccountBlocked: (String) -> Unit = {},
+    private val session: PostRequest? = null,
+    revisions: StateFlow<Long>? = null,
+    private val pendingModeration: MutableMap<String, Confirmation> = mutableMapOf(),
     private val onChanged: () -> Unit,
 ) : ModerationComponent, ComponentContext by componentContext {
     private val manager = ModerationManager(api)
-    private val scope = CoroutineScope(dispatcher)
+    private val scope = CoroutineScope(dispatcher + (session ?: EmptyCoroutineContext))
     private val state = MutableValue(
         Model(
             handle = handle?.removePrefix("@"),
@@ -51,30 +59,62 @@ class ModerationComponentDefault(
     override val model: Value<Model> = state
 
     init {
-        val back = BackCallback { onCloseReport() }
-        val subscription = model.subscribe { back.isEnabled = it.report != null || it.busy }
+        val back = BackCallback {
+            state.value.confirmation?.let(::onCancel) ?: onCloseReport()
+        }
+        val subscription = model.subscribe { back.isEnabled = it.confirmation != null || it.report != null || it.busy }
         backHandler.register(back)
         lifecycle.doOnDestroy {
             subscription.cancel()
             backHandler.unregister(back)
-            scope.cancel()
+            expire()
         }
-        load()
+        if (revisions != null) scope.launch {
+            revisions.collect { if (!sessionActive()) expire() }
+        }
+        val pending = accountId?.let(pendingModeration::get)
+        if (pending != null && state.value.report == null) reconcile(pending) else load()
     }
 
+    // Even an identical retry failure must replace the previous Compose callbacks.
+    private fun publish(model: Model) {
+        state.value = model.copy(revision = state.value.revision + 1)
+    }
+
+    private fun expire() {
+        scope.cancel()
+        publish(Model(expiredSession = true))
+    }
+
+    private fun sessionActive() = scope.isActive && session?.current?.invoke() != false
+
+    override val canNavigate: Boolean get() = lifecycle.state == Lifecycle.State.RESUMED
+
+    override fun accepts(source: Model): Boolean =
+        state.value === source && canNavigate && sessionActive()
+
+    private fun ready(current: Model = state.value) =
+        accepts(current) && !current.busy && current.confirmation == null && current.uncertain == null
+
     override fun onSection(section: Section) {
-        if (accountId != null || state.value.busy || section == state.value.section) return
-        state.value = Model(section = section)
+        if (!ready() || accountId != null || section == state.value.section) return
+        publish(Model(section = section))
         load()
     }
 
     override fun onLoadMore() {
-        if (state.value.hasMore) load(next)
+        if (ready() && state.value.hasMore) load(next)
     }
 
     override fun onRetry() {
-        if (state.value.feedback == Feedback.LOAD_FAILED) load(next)
-        if (state.value.needsRelationship) refreshAfterReport()
+        val current = state.value
+        if (!accepts(current) || current.busy || current.confirmation != null) return
+        val pending = current.uncertain
+        when {
+            pending != null -> reconcile(pending)
+            current.needsRelationship -> refreshAfterReport()
+            current.feedback == Feedback.LOAD_FAILED -> load(next)
+        }
     }
 
     private fun refreshAfterReport() {
@@ -106,39 +146,90 @@ class ModerationComponentDefault(
     }
 
     override fun onUndo(entry: Entry) {
-        if (entry !in state.value.entries) return
-        val blocked = state.value.section == Section.BLOCKED
-        request(Feedback.SAVE_FAILED, onSuccess = {
-            if (blocked) onAccountUnblocked(entry.id)
-        }) { current ->
-            manager.undo(current.section, entry.id)
-            current.copy(entries = current.entries - entry, feedback = Feedback.SAVED)
+        val current = state.value
+        if (!ready(current) || accountId != null || current.entries.none { it === entry }) return
+        val action = when (current.section) {
+            Section.MUTED -> Action.UNMUTE
+            Section.BLOCKED -> Action.UNBLOCK
+            Section.DOMAINS -> Action.UNBLOCK_DOMAIN
         }
+        publish(current.copy(confirmation = Confirmation(action, entry.label, entry)))
     }
 
     override fun onAction(action: Action) {
-        val relationship = state.value.relationship ?: return
-        if (state.value.report != null) return
-        request(Feedback.SAVE_FAILED, onSuccess = {
-            if (action == Action.BLOCK) onAccountBlocked(relationship.id)
-            if (action == Action.UNBLOCK) onAccountUnblocked(relationship.id)
-        }) { current ->
-            val updated = manager.change(relationship, current.domain, action)
-            current.copy(relationship = updated, feedback = Feedback.SAVED)
+        val current = state.value
+        val relationship = current.relationship ?: return
+        if (!ready(current) || current.report != null || manager.matches(relationship, action)) return
+        val target = when (action) {
+            Action.BLOCK_DOMAIN, Action.UNBLOCK_DOMAIN -> current.domain
+            else -> current.handle?.let { "@$it" }
+        } ?: return
+        val change = Confirmation(action, target)
+        when (action) {
+            Action.MUTE, Action.MUTE_WITH_NOTIFICATIONS -> write(change)
+            else -> publish(current.copy(confirmation = change))
         }
     }
 
+    override fun onCancel(confirmation: Confirmation) {
+        val current = state.value
+        if (accepts(current) && current.confirmation === confirmation) publish(current.copy(confirmation = null))
+    }
+
+    override fun onConfirm(confirmation: Confirmation) {
+        val current = state.value
+        if (accepts(current) && current.confirmation === confirmation) write(confirmation)
+    }
+
+    private fun write(change: Confirmation) {
+        if (accountId != null) pendingModeration[accountId] = change
+        request(Feedback.SAVE_FAILED, change) { current ->
+            val entry = change.entry
+            if (entry != null) {
+                manager.undo(current.section, entry.id)
+                current.copy(entries = current.entries - entry, feedback = Feedback.SAVED)
+            } else {
+                val updated = manager.change(checkNotNull(current.relationship), current.domain, change.action)
+                current.copy(relationship = updated, feedback = Feedback.SAVED)
+            }
+        }
+    }
+
+    private fun reconcile(change: Confirmation) {
+        request(Feedback.SAVE_FAILED, change) { current ->
+            val entry = change.entry
+            val checked = current.copy(uncertain = null)
+            if (entry != null) {
+                if (manager.removed(current.section, entry.id)) {
+                    checked.copy(entries = current.entries - entry, feedback = Feedback.SAVED)
+                } else checked
+            } else {
+                val actual = manager.relationship(checkNotNull(accountId))
+                val feedback = Feedback.SAVED.takeIf { manager.matches(actual, change.action) }
+                checked.copy(relationship = actual, feedback = feedback)
+            }
+        }
+    }
+
+    private fun changed(change: Confirmation) {
+        val id = change.entry?.id ?: checkNotNull(accountId)
+        if (change.action == Action.BLOCK) onAccountBlocked(id)
+        if (change.action == Action.UNBLOCK) onAccountUnblocked(id)
+        onChanged()
+    }
+
     override fun onOpenReport() {
-        if (accountId == null || state.value.busy || state.value.report != null) return
-        state.value = state.value.copy(report = Report())
+        if (!ready() || accountId == null) return
+        if (state.value.reportSent || state.value.report != null) return
+        publish(state.value.copy(report = Report()))
         load()
     }
 
     override fun onCloseReport() {
         val current = state.value
-        if (current.busy || current.report == null) return
-        state.value = current.copy(report = null, hasMore = false, feedback = null)
-        if (current.relationship == null) load()
+        if (!ready(current) || current.report == null) return
+        publish(current.copy(report = null, hasMore = false, feedback = null))
+        if (current.relationship == null) accountId?.let(pendingModeration::get)?.let(::reconcile) ?: load()
     }
 
     override fun onReason(reason: Reason) = edit { copy(reason = reason, ruleIds = emptySet()) }
@@ -153,36 +244,47 @@ class ModerationComponentDefault(
 
     private fun edit(change: Report.() -> Report) {
         val current = state.value
-        if (!current.busy) state.value = current.copy(report = current.report?.change())
+        if (ready(current)) publish(current.copy(report = current.report?.change()))
     }
 
     override fun onSend() {
         val report = state.value.report ?: return
-        if (!report.valid || accountId == null) return
+        if (!ready() || !report.valid || accountId == null) return
         request(Feedback.SEND_FAILED, onSuccess = ::refreshAfterReport) { current ->
             manager.send(accountId, report)
-            current.copy(report = null, hasMore = false, feedback = Feedback.SENT)
+            current.copy(report = null, hasMore = false, feedback = Feedback.SENT, reportSent = true)
         }
     }
 
     private fun request(
         failure: Feedback,
+        change: Confirmation? = null,
         onSuccess: () -> Unit = {},
         operation: suspend (Model) -> Model,
     ) {
-        val current = state.value
-        if (current.busy) return
-        state.value = current.copy(busy = true, feedback = current.feedback?.takeIf { current.needsRelationship })
+        val current = state.value.copy(confirmation = null)
+        if (current.busy || !sessionActive()) return
+        publish(current.copy(busy = true, feedback = current.feedback?.takeIf { current.needsRelationship }))
         scope.launch {
+            if (!sessionActive()) return@launch expire()
             val result = runCatching { operation(current.copy(feedback = null)) }
+            // A cancelled child request may have reached the server. Only discard
+            // the result silently when this component itself has been cancelled.
             ensureActive()
-            state.value = result.getOrElse {
-                if (it is CancellationException) throw it
+            if (!sessionActive()) return@launch expire()
+            val outcome = result.getOrElse {
                 if (it is TackleException && it.action == TackleException.Action.LOGOUT) onError(it)
-                current.copy(feedback = failure)
+                current.copy(feedback = failure, uncertain = change)
             }
-            if (result.isSuccess) onSuccess()
-            if (result.getOrNull()?.feedback == Feedback.SAVED) onChanged()
+            if (!sessionActive()) return@launch
+            if (result.isSuccess && change != null && pendingModeration[accountId] === change) {
+                pendingModeration.remove(accountId)
+            }
+            publish(outcome)
+            if (result.isSuccess && sessionActive()) {
+                if (change != null && outcome.feedback == Feedback.SAVED) changed(change)
+                onSuccess()
+            }
         }
     }
 }

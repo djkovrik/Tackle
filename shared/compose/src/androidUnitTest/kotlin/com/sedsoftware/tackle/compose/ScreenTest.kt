@@ -24,6 +24,9 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateSafetyMutedRu160", "CandidateSafetyPageRetryRu160", "CandidateSafetyLoadErrorRu160",
+                "CandidateSafetyUnknownRu160", "CandidateSafetyBlockedRu160", "CandidateSafetyBlockAccountRu160",
+                "CandidateSafetyBlockDomainRu160", "CandidateSafetyUnmuteRu160", "CandidateSafetyCheckRu160",
                 "CandidateFilterNewRu160", "CandidateFilterTimedRu160", "CandidateFilterDurationRu160",
                 "CandidateFilterKeywordRu160", "CandidateFilterPostLinkRu160", "CandidateFilterDialogRu160",
                 "CandidateFilterCatalogRu160", "CandidateFilterOpenRetryRu160", "CandidateFilterPostsRu160",
@@ -118,6 +121,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "SafetyAccount", "SafetyLists",
             "Filters", "FilterRules", "FilterEditor", "FilterKeywordError", "FilterPost",
             "FeaturedTags", "FeaturedTagsEmpty", "FeaturedTagsChangeError", "FeaturedTagsError", "FeaturedTagsSaving",
             "FeaturedTagsSuggestionsError", "ProfileEndorsements", "ProfileEndorsementsChangeError", "ProfileEndorsementsEmpty",
@@ -171,6 +175,13 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateSafetyLocal", "CandidateSafetyEmpty", "CandidateSafetyMutedRu160",
+            "CandidateSafetyMutedEn160", "CandidateSafetyPageRetryRu160", "CandidateSafetyPageRetryEn160",
+            "CandidateSafetyLoadErrorRu160", "CandidateSafetyLoadErrorEn160", "CandidateSafetyUnknownRu160",
+            "CandidateSafetyUnknownEn160", "CandidateSafetyBlockedRu160", "CandidateSafetyBlockedEn160",
+            "CandidateSafetyBlockAccountRu160", "CandidateSafetyBlockAccountEn160", "CandidateSafetyBlockDomainRu160",
+            "CandidateSafetyBlockDomainEn160", "CandidateSafetyUnmuteRu160", "CandidateSafetyUnmuteEn160",
+            "CandidateSafetyCheckRu160", "CandidateSafetyCheckEn160",
             "CandidateFilterNewRu160", "CandidateFilterTimedRu160", "CandidateFilterDurationRu160",
             "CandidateFilterKeywordRu160", "CandidateFilterPostLinkRu160", "CandidateFilterDialogRu160",
             "CandidateFilterNewEn160", "CandidateFilterTimedEn160", "CandidateFilterDurationEn160",

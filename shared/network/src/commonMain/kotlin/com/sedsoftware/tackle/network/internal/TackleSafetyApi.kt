@@ -14,9 +14,11 @@ import com.sedsoftware.tackle.network.response.AccountResponse
 import com.sedsoftware.tackle.network.response.RuleItemResponse
 import com.sedsoftware.tackle.network.response.SafetyRelationshipResponse
 import com.sedsoftware.tackle.network.response.StatusResponse
+import io.ktor.client.call.body
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.appendPathSegments
 import io.ktor.http.parametersOf
@@ -29,7 +31,7 @@ internal open class TackleSafetyApi(
 
     override suspend fun getSafetyRelationship(id: String): SafetyRelationship =
         doRequest<List<SafetyRelationshipResponse>, SafetyRelationship>(
-            requestUrl = "$instanceUrl/api/v1/accounts/relationships",
+            requestUrl = "${requestHost()}/api/v1/accounts/relationships",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { rows -> rows.singleOrNull().relationship(id) },
@@ -47,7 +49,7 @@ internal open class TackleSafetyApi(
 
     private suspend fun changeRelationship(id: String, action: String, form: Parameters? = null): SafetyRelationship =
         doRequest<SafetyRelationshipResponse, SafetyRelationship>(
-            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestUrl = "${requestHost()}/api/v1/accounts",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = { it.relationship(id) },
@@ -63,7 +65,7 @@ internal open class TackleSafetyApi(
 
     override suspend fun setDomainBlocked(domain: String, blocked: Boolean) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/domain_blocks",
+            requestUrl = "${requestHost()}/api/v1/domain_blocks",
             requestMethod = if (blocked) HttpMethod.Post else HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },
@@ -76,28 +78,38 @@ internal open class TackleSafetyApi(
     override suspend fun getBlocks(maxId: String?): AccountPage = accountPage("blocks", maxId)
 
     private suspend fun accountPage(path: String, maxId: String?): AccountPage =
-        doRequestWithHeaders<List<AccountResponse>, AccountPage>(
-            requestUrl = "$instanceUrl/api/v1/$path",
+        executeRequest(
+            requestUrl = "${requestHost()}/api/v1/$path",
             requestMethod = HttpMethod.Get,
             authenticated = true,
-            responseMapper = { rows, headers -> AccountPage(rows.map(AccountMapper::map), headers.nextMaxId()) },
+            responseMapper = { response ->
+                if (response.status != HttpStatusCode.OK) throw SerializationException("Incomplete account page")
+                val rows = json.decodeFromString<List<AccountResponse>>(response.body())
+                if (rows.any { it.id.isBlank() || it.acct.isBlank() }) throw SerializationException("Invalid account")
+                AccountPage(rows.map(AccountMapper::map), response.headers.verifiedNextMaxId())
+            },
         ) {
             url { maxId?.let { parameters.append("max_id", it) } }
         }
 
     override suspend fun getDomainBlocks(maxId: String?): DomainPage =
-        doRequestWithHeaders<List<String>, DomainPage>(
-            requestUrl = "$instanceUrl/api/v1/domain_blocks",
+        executeRequest(
+            requestUrl = "${requestHost()}/api/v1/domain_blocks",
             requestMethod = HttpMethod.Get,
             authenticated = true,
-            responseMapper = { rows, headers -> DomainPage(rows, headers.nextMaxId()) },
+            responseMapper = { response ->
+                if (response.status != HttpStatusCode.OK) throw SerializationException("Incomplete domain page")
+                val rows = json.decodeFromString<List<String>>(response.body())
+                if (rows.any { it.isBlank() }) throw SerializationException("Invalid domain")
+                DomainPage(rows, response.headers.verifiedNextMaxId())
+            },
         ) {
             url { maxId?.let { parameters.append("max_id", it) } }
         }
 
     override suspend fun getRules(): List<Rule> =
         doRequest<List<RuleItemResponse>, List<Rule>>(
-            requestUrl = "$instanceUrl/api/v1/instance/rules",
+            requestUrl = "${requestHost()}/api/v1/instance/rules",
             requestMethod = HttpMethod.Get,
             authenticated = false,
             responseMapper = { rules -> rules.map(RuleMapper::map) },
@@ -105,7 +117,7 @@ internal open class TackleSafetyApi(
 
     override suspend fun reportStatuses(id: String, maxId: String?): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestUrl = "${requestHost()}/api/v1/accounts",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { rows, headers -> StatusPage(StatusListMapper.map(rows), headers.nextMaxId()) },
@@ -119,7 +131,7 @@ internal open class TackleSafetyApi(
 
     override suspend fun reportAccount(report: AccountReport) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/reports",
+            requestUrl = "${requestHost()}/api/v1/reports",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = { Unit },

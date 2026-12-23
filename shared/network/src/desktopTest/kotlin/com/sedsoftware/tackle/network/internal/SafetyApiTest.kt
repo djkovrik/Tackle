@@ -135,6 +135,71 @@ class SafetyApiTest {
     }
 
     @Test
+    fun incompleteFlagsAndWrongAccountReceiptsNeverImplyAnUnmutedAccount() = runTest {
+        val incomplete = """{"id":"008","blocking":false,"muting":true,"domain_blocking":false}"""
+        val other = """{"id":"8","blocking":false,"muting":false,"muting_notifications":false,"domain_blocking":false}"""
+        val calls = requests(Reply("[]"), Reply("[$incomplete]"), Reply(incomplete), Reply(other)) {
+            assertFailsWith<TackleException.SerializationException> { getSafetyRelationship("008") }
+            assertFailsWith<TackleException.SerializationException> { getSafetyRelationship("008") }
+            assertFailsWith<TackleException.SerializationException> { muteAccount("008", false) }
+            assertFailsWith<TackleException.SerializationException> { unmuteAccount("008") }
+        }
+        assertThat(calls).isEqualTo(
+            listOf(
+                "GET /api/v1/accounts/relationships?id[]=008 Bearer token []",
+                "GET /api/v1/accounts/relationships?id[]=008 Bearer token []",
+                "POST /api/v1/accounts/008/mute Bearer token [notifications=false]",
+                "POST /api/v1/accounts/008/unmute Bearer token []",
+            )
+        )
+    }
+
+    @Test
+    fun moderationUsesCapturedSessionForReadsAndWritesAndRejectsStaleChanges() = runTest {
+        val off = """{"id":"008","blocking":false,"muting":false,"muting_notifications":false,"domain_blocking":false}"""
+        val silent = """{"id":"008","blocking":false,"muting":true,"muting_notifications":true,"domain_blocking":false}"""
+        var current = true
+        val calls = requests(
+            Reply("[$off]"), Reply(silent), Reply("{}"), Reply("[]"), Reply("[]"), Reply("""["public.example"]"""),
+            scoped = true,
+            current = { current },
+        ) {
+            val id = getSafetyRelationship("008").id
+            assertThat(muteAccount(id, true)).isEqualTo(SafetyRelationship("008", false, true, true, false))
+            setDomainBlocked("public.example", true)
+            getMutes(null)
+            getBlocks(null)
+            assertThat(getDomainBlocks(null).items.single()).isEqualTo("public.example")
+            current = false
+            assertFailsWith<IllegalStateException> { setAccountBlocked(id, true) }
+            assertFailsWith<IllegalStateException> { setDomainBlocked("public.example", false) }
+            assertFailsWith<IllegalStateException> { getSafetyRelationship(id) }
+        }
+        assertThat(calls).isEqualTo(
+            listOf(
+                "GET /api/v1/accounts/relationships?id[]=008 Bearer captured []",
+                "POST /api/v1/accounts/008/mute Bearer captured [notifications=true]",
+                "POST /api/v1/domain_blocks Bearer captured [domain=public.example]",
+                "GET /api/v1/mutes Bearer captured []",
+                "GET /api/v1/blocks Bearer captured []",
+                "GET /api/v1/domain_blocks Bearer captured []",
+            )
+        )
+    }
+
+    @Test
+    fun incompleteOrAmbiguousModerationPagesNeverProveAbsence() = runTest {
+        val blank = Reply("[]", next = "")
+        val duplicate = Reply("[]", next = "123&max_id=456")
+        val partial = Reply("[]", code = 206)
+        val invalid = listOf(blank, duplicate, partial)
+        requests(blank, duplicate, partial, blank, duplicate, partial) {
+            invalid.forEach { assertFailsWith<TackleException.SerializationException> { getBlocks(null) } }
+            invalid.forEach { assertFailsWith<TackleException.SerializationException> { getDomainBlocks(null) } }
+        }
+    }
+
+    @Test
     fun listsUseLinkCursorsAndDomainReversalCarriesTheSameDomain() = runTest {
         val account = File("src/commonTest/resources/responses/api_v1_accounts_verify_credentials.json").readText()
         val first = Reply("[$account]", next = "009")
@@ -204,6 +269,7 @@ class SafetyApiTest {
     private suspend fun requests(
         vararg replies: Reply,
         scoped: Boolean = false,
+        current: () -> Boolean = { true },
         block: suspend TackleAuthorizedApi.() -> Unit,
     ): List<String> {
         val queue = ConcurrentLinkedQueue(replies.toList())
@@ -225,7 +291,7 @@ class SafetyApiTest {
         try {
             val host = "http://127.0.0.1:${server.address.port}"
             if (scoped) {
-                withContext(PostRequest("filters", host, "captured") { true }) {
+                withContext(PostRequest("safety", host, "captured", current)) {
                     TackleAuthorizedApi({ error("Late host lookup") }, { error("Late token lookup") }).block()
                 }
             } else {
