@@ -8,7 +8,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,6 +35,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalTestApi::class)
 class InboxNavigationTest : NavigationTestSession() {
     override val savedPreferences = UserPreferences(visibility = StatusVisibility.PUBLIC)
+    private val unread = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Unread")
     private val alex = StatusPreviewStubs.status.account.copy(id = "2", acct = "alex@remote.example", avatar = "", avatarStatic = "")
     private val post = StatusPreviewStubs.status.copy(
         id = "82", account = alex, visibility = StatusVisibility.DIRECT,
@@ -104,16 +105,18 @@ class InboxNavigationTest : NavigationTestSession() {
     @Test
     fun readAndRemoveUseConversationIdButThreadUsesLastStatusId() = withSession {
         openHomeSection("Inbox")
-        onNodeWithText("Unread").assertIsDisplayed()
+        onNodeWithTag("inbox-open-17").assertIsDisplayed().assert(unread)
+        onNodeWithTag("inbox-menu-17").performClick()
         onNodeWithText("Mark as read").performClick()
-        waitUntil { onAllNodesWithText("Unread").fetchSemanticsNodes().isEmpty() }
-        onNodeWithText("Unread").assertDoesNotExist()
+        waitUntil { onAllNodes(unread).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("inbox-open-17").assert(!unread)
         assertEquals(listOf("17"), reads)
-        onNodeWithText("@alex@remote.example").performClick()
+        onNodeWithTag("inbox-open-17").performClick()
         onNodeWithText("Selected post").assertIsDisplayed()
         assertEquals(listOf("82"), opened)
         assertEquals(listOf("82"), contexts)
         onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithTag("inbox-menu-17").performClick()
         onNodeWithText("Remove from inbox").performClick()
         assertTrue(removed.isEmpty())
         onNodeWithText("Remove").performClick()
@@ -130,10 +133,11 @@ class InboxNavigationTest : NavigationTestSession() {
         openHomeSection("Inbox")
         onNodeWithText("Retry").performClick()
         onNodeWithText("Last post unavailable").assertIsDisplayed()
-        onNodeWithText("@alex@remote.example").assertHasNoClickAction()
+        onNodeWithTag("inbox-open-17").assertHasNoClickAction()
+        onNodeWithTag("inbox-menu-17").performClick()
         onNodeWithText("Mark as read").performClick()
-        waitUntil { onAllNodesWithText("Unread").fetchSemanticsNodes().isEmpty() }
-        onNodeWithText("Unread").assertDoesNotExist()
+        waitUntil { onAllNodes(unread).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("inbox-open-17").assert(!unread)
         assertEquals(listOf("17"), reads)
         assertTrue(opened.isEmpty())
     }
@@ -142,7 +146,7 @@ class InboxNavigationTest : NavigationTestSession() {
     fun newMessageKeepsTheDraftAndRetriesTheSameDirectSubmission() = withSession {
         failFirstSend = true
         openHomeSection("Inbox")
-        onNodeWithText("New message").performClick()
+        onNodeWithContentDescription("New message").performClick()
         onNodeWithText("Direct").assertIsDisplayed()
         onNode(hasSetTextAction()).performTextInput("Meet at noon")
         onNodeWithContentDescription("Send").assertIsNotEnabled()
@@ -167,7 +171,7 @@ class InboxNavigationTest : NavigationTestSession() {
     @Test
     fun threadReplyAddressesTheSenderAndStaysDirect() = withSession {
         openHomeSection("Inbox")
-        onNodeWithText("@alex@remote.example").performClick()
+        onNodeWithTag("inbox-open-17").performClick()
         // The reply button shows the selected post's reply count.
         onNodeWithContentDescription("Reply")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, post.repliesCount.toString()))

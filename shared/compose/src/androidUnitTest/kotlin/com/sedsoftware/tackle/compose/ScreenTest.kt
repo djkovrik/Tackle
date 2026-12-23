@@ -24,6 +24,16 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateInboxGroupRu160",
+                "CandidateInboxProtectedRu160",
+                "CandidateInboxFilteredRu160",
+                "CandidateInboxPendingRu160",
+                "CandidateInboxReadRu160",
+                "CandidateInboxPageRetryRu160",
+                "CandidateInboxLoadErrorRu160",
+                "CandidateInboxEmptyRu160",
+                "CandidateInboxRemoveRu160",
+                "CandidateInboxLoadingRu160",
                 "CandidatePushSetupRu160",
                 "CandidatePushActiveRu160",
                 "CandidatePushPermissionRu160",
@@ -190,6 +200,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "Inbox", "InboxEmpty", "InboxError", "InboxPageError", "InboxRemove",
             "PushSetup", "PushActive", "PushBlocked", "PushRationale", "PushUnavailable",
             "Preferences", "PreferencesBusy", "PreferencesErrors", "PreferencesCleared",
             "SafetyAccount", "SafetyLists", "SafetyReport",
@@ -246,6 +257,16 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateInboxGroupRu160", "CandidateInboxGroupEn160",
+            "CandidateInboxProtectedRu160", "CandidateInboxProtectedEn160",
+            "CandidateInboxFilteredRu160", "CandidateInboxFilteredEn160",
+            "CandidateInboxPendingRu160", "CandidateInboxPendingEn160",
+            "CandidateInboxReadRu160", "CandidateInboxReadEn160",
+            "CandidateInboxPageRetryRu160", "CandidateInboxPageRetryEn160",
+            "CandidateInboxLoadErrorRu160", "CandidateInboxLoadErrorEn160",
+            "CandidateInboxEmptyRu160", "CandidateInboxEmptyEn160",
+            "CandidateInboxRemoveRu160", "CandidateInboxRemoveEn160",
+            "CandidateInboxLoadingRu160", "CandidateInboxLoadingEn160",
             "CandidatePushSetupRu160", "CandidatePushSetupEn160",
             "CandidatePushActiveRu160", "CandidatePushActiveEn160",
             "CandidatePushPermissionRu160", "CandidatePushPermissionEn160",

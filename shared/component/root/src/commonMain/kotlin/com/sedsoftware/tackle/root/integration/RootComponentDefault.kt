@@ -583,6 +583,10 @@ class RootComponentDefault internal constructor(
                 componentContext, actions.storeFactory, actions.api,
                 onBack = ::onBack,
                 openThread = openThreadFrom(Config.Inbox),
+                session = session.profileRequest(session.currentSessionCheck()),
+                sessionRevision = session.sessionRevision,
+                blockedReaders = session.blockedReaders(),
+                isCurrent = { stack.active.configuration == Config.Inbox },
                 compose = { if (stack.active.configuration == Config.Inbox) editors.open(Config.Editor(direct = true)) },
                 output = output,
                 dispatchers = dispatchers,
@@ -793,14 +797,7 @@ class RootComponentDefault internal constructor(
     private fun onAccountBlocked(accountId: String) {
         session.blockedReaders().add(accountId)
         session.quotesSession().block(accountId)
-        stack.value.backStack.forEach { entry ->
-            when (val child = entry.instance) {
-                is Child.Main -> child.component.onAccountBlocked(accountId)
-                is Child.Collections -> child.component.onAccountBlocked(accountId)
-                is Child.AccountProfile -> child.component.onReaderBlocksChanged()
-                else -> Unit
-            }
-        }
+        stack.value.backStack.forEach { it.instance.accountBlocked(accountId) }
     }
 
     private fun refreshAfterSafetyChange() {
@@ -1379,6 +1376,16 @@ private fun Child.deferPush(): Boolean = when (this) {
     is Child.Filters -> component.model.value.draft != null
     is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null || it.pendingMembership != null }
     else -> false
+}
+
+private fun Child.accountBlocked(accountId: String) {
+    when (this) {
+        is Child.Main -> component.onAccountBlocked(accountId)
+        is Child.Collections -> component.onAccountBlocked(accountId)
+        is Child.Inbox -> component.onAccountBlocked(accountId)
+        is Child.AccountProfile -> component.onReaderBlocksChanged()
+        else -> Unit
+    }
 }
 
 private fun Child.refreshAfterSafetyChange() {
