@@ -695,6 +695,9 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     fun pushTapReturnsToExistingMainOnlyForCurrentInstallation() = component.checkPushTap(mainOutput)
 
     @Test
+    fun pushTapWaitsForProfileDiscardAndRechecksInstallation() = component.checkProfileTap()
+
+    @Test
     fun pushTapWaitsForEditorAndRechecksInstallationOnReturn() = component.checkEditorTap(mainOutput) { editorOutput(it) }
 
     @Test
@@ -1268,6 +1271,7 @@ private fun testMain(
     output: (ComponentOutput) -> Unit,
 ): RootComponent.Child.Main = RootComponent.Child.Main(
     mock<MainComponent> {
+        every { childStack } returns MainComponentPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview())).childStack
         every { openPushNotifications() } returns Unit
         every { removeStatus(ReplyFixtures.status.id) } returns Unit
         every { updateStatus(ReplyFixtures.status) } returns Unit
@@ -1287,6 +1291,27 @@ private fun RootComponent.checkPushTap(mainOutput: (ComponentOutput) -> Unit) {
     openPushNotifications { true }
     assertThat(childStack.value.items.single().instance).isEqualTo(main)
     verify(exactly(1)) { main.component.openPushNotifications() }
+}
+
+private fun RootComponent.checkProfileTap() {
+    val main = (childStack.active.instance as RootComponent.Child.Main).component
+    val state = ProfileEditorComponent.Model(open = true, dirty = true)
+    val profile = ProfileTabComponentPreview(editorState = state)
+    val tabs = MainComponentPreview(MainComponent.Child.ProfileTab(profile))
+    every { main.childStack } returns tabs.childStack
+    var current = true
+    openPushNotifications { current }
+    profile.editor.model.value = state.copy(confirmDiscard = true)
+    verify(exactly(0)) { main.openPushNotifications() }
+    current = false
+    profile.editor.model.value = ProfileEditorComponent.Model()
+    verify(exactly(0)) { main.openPushNotifications() }
+    profile.editor.model.value = state.copy(saving = true)
+    openPushNotifications { true }
+    profile.editor.model.value = state.copy(dirty = false, failed = true, refreshFailed = true)
+    verify(exactly(0)) { main.openPushNotifications() }
+    profile.editor.model.value = ProfileEditorComponent.Model()
+    verify(exactly(1)) { main.openPushNotifications() }
 }
 
 private fun RootComponent.checkEditorTap(mainOutput: (ComponentOutput) -> Unit, editorOutput: (ComponentOutput) -> Unit) {

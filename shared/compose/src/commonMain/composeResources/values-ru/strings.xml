@@ -432,6 +432,9 @@
     <string name="profile_loading">Загрузка профиля…</string>
     <string name="profile_failed">Не удалось обновить профиль.</string>
     <string name="profile_load_failed">Не удалось загрузить профиль.</string>
+    <string name="profile_reload">Загрузить снова</string>
+    <string name="profile_immediate">Снимки сохраняются отдельно.</string>
+    <string name="profile_unconfirmed">Не удалось подтвердить сохранение. Загрузите профиль для проверки.</string>
     <string name="profile_refresh">Изменения сохранены. Не удалось загрузить профиль.</string>
     <string name="profile_saved">Изменения сохранены</string>
 

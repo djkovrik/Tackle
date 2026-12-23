@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.main.gateway
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.PostRequest
+import com.sedsoftware.tackle.domain.api.SessionAvatarCache
 import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleSettings
@@ -31,11 +32,18 @@ internal class ProfileComponentApi(
 
     override suspend fun supportsCollections(): Boolean = CollectionsComponent.supported(apiVersion())
 
-    override suspend fun loadEditor(): ProfileApi.Snapshot {
+    override suspend fun loadEditor(): ProfileApi.Snapshot = withContext(profileSession) {
         val server = instance()
+        ensureCurrent()
         val profile = api.getEditableProfile(server?.config?.mastodonApiVersion)
-        settings.ownAvatar = profile.avatarStatic
-        return ProfileApi.Snapshot(
+        ensureCurrent()
+        if (settings is SessionAvatarCache && revision != null) {
+            settings.cacheAvatar(revision, profile.avatarStatic)
+        } else {
+            settings.ownAvatar = profile.avatarStatic
+        }
+        ensureCurrent()
+        ProfileApi.Snapshot(
             profile = profile,
             canDelete = server?.supportsImageDeletion() == true,
             maxFields = server?.config?.accounts?.maxProfileFields,
@@ -43,28 +51,38 @@ internal class ProfileComponentApi(
         )
     }
 
-    override suspend fun update(update: ProfileUpdate) = api.updateProfile(apiVersion(), update)
-
-    override suspend fun upload(image: ProfileImage, file: PlatformFileWrapper) =
-        api.uploadProfileImage(apiVersion(), image, file)
-
-    override suspend fun delete(image: ProfileImage) = api.deleteProfileImage(image)
-
-    private val approvalSession = PostRequest(owner, server, token, ::current)
-
-    override suspend fun loadApproval(): Boolean = withContext(approvalSession) {
-        api.getProfileLocked(approvalVersion())
+    override suspend fun update(update: ProfileUpdate) = withContext(profileSession) {
+        api.updateProfile(profileVersion(), update)
     }
 
-    override suspend fun saveApproval(locked: Boolean): Boolean = withContext(approvalSession) {
-        api.updateProfileLocked(approvalVersion(), locked)
+    override suspend fun upload(image: ProfileImage, file: PlatformFileWrapper) = withContext(profileSession) {
+        api.uploadProfileImage(profileVersion(), image, file)
+    }
+
+    override suspend fun delete(image: ProfileImage) = withContext(profileSession) {
+        ensureCurrent()
+        api.deleteProfileImage(image)
+    }
+
+    private val profileSession = PostRequest(owner, server, token, ::current)
+
+    override suspend fun loadApproval(): Boolean = withContext(profileSession) {
+        api.getProfileLocked(profileVersion())
+    }
+
+    override suspend fun saveApproval(locked: Boolean): Boolean = withContext(profileSession) {
+        api.updateProfileLocked(profileVersion(), locked)
     }
 
     // Reading the instance cache may suspend across a change of credentials.
-    private suspend fun approvalVersion(): Int? {
+    private suspend fun profileVersion(): Int? {
         val version = apiVersion()
-        if (!current()) throw CancellationException("Profile session ended")
+        ensureCurrent()
         return version
+    }
+
+    private fun ensureCurrent() {
+        if (!current()) throw CancellationException("Profile session ended")
     }
 
     private suspend fun apiVersion(): Int? = instance()?.config?.mastodonApiVersion

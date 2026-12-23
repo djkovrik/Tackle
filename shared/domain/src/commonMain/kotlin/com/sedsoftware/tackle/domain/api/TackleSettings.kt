@@ -8,6 +8,11 @@ interface SessionRevisionSource {
     val sessionRevision: StateFlow<Long>
 }
 
+/** Compare the revision and publish the avatar in the same critical section as identity changes. */
+interface SessionAvatarCache : SessionRevisionSource {
+    fun cacheAvatar(revision: Long, url: String)
+}
+
 interface TackleSettings {
     var domainNormalized: String
     var domainShort: String

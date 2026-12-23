@@ -1,7 +1,7 @@
 package com.sedsoftware.tackle.settings.internal
 
 import com.russhwolf.settings.Settings
-import com.sedsoftware.tackle.domain.api.SessionRevisionSource
+import com.sedsoftware.tackle.domain.api.SessionAvatarCache
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,11 +14,11 @@ import okio.ByteString.Companion.encodeUtf8
 
 internal class TackleSettingsInternal(
     private val settings: Settings,
-) : TackleSettings, SessionRevisionSource {
+) : TackleSettings, SessionAvatarCache {
     private val revision = MutableStateFlow(0L)
     override val sessionRevision = revision.asStateFlow()
 
-    private fun setIdentity(key: String, value: String) {
+    private fun setIdentity(key: String, value: String) = withIdentityLock {
         val previous = settings.getValue(key, "")
         settings.setValue(key, value)
         if (previous != value) revision.update { it + 1 }
@@ -73,10 +73,14 @@ internal class TackleSettingsInternal(
             setIdentity(PREF_KEY_TOKEN, value)
         }
 
+    override fun cacheAvatar(revision: Long, url: String) = withIdentityLock {
+        if (sessionRevision.value == revision) settings.setValue(PREF_KEY_AVATAR, url)
+    }
+
     override var ownAvatar: String
         get() = settings.getValue(PREF_KEY_AVATAR, "")
         set(value) {
-            settings.setValue(PREF_KEY_AVATAR, value)
+            withIdentityLock { settings.setValue(PREF_KEY_AVATAR, value) }
         }
 
     override var ownUsername: String

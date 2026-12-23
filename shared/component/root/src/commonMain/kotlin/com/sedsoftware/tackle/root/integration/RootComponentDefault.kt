@@ -10,7 +10,9 @@ import com.sedsoftware.tackle.discover.collections.integration.CollectionsCompon
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.quotes.integration.QuotesComponentDefault
 import com.sedsoftware.tackle.root.gateway.QuotesApi
+import com.arkivanov.decompose.Cancellation
 import com.arkivanov.decompose.ComponentContext
+import com.sedsoftware.tackle.main.MainComponent
 import com.arkivanov.decompose.childContext
 import com.sedsoftware.tackle.profile.preferences.integration.PreferencesComponentDefault
 import com.sedsoftware.tackle.root.gateway.PreferencesAdapter
@@ -376,7 +378,7 @@ class RootComponentDefault internal constructor(
     override val errorMessages: Flow<TackleException>
         get() = exceptionHandler.messaging
 
-    private var pendingPush: (() -> Boolean)? = null
+    private val push = DeferredProfilePush { stack.active.instance as? Child.Main }
 
     init {
         // Keep a tap in memory while Auth verifies credentials or a form holds unsaved changes.
@@ -387,22 +389,24 @@ class RootComponentDefault internal constructor(
                 descriptions.dismiss()
             }
             previous = state.active.instance
-            val main = state.active.instance as? Child.Main
-            if (main != null && pendingPush != null) {
-                val current = pendingPush
-                pendingPush = null
-                if (current?.invoke() == true) main.component.openPushNotifications()
-            }
+            if (state.active.instance is Child.Main) push.resumePush()
         }
-        lifecycle.doOnDestroy { subscription.cancel() }
+        lifecycle.doOnDestroy {
+            subscription.cancel()
+            push.clear()
+        }
     }
 
     override fun openPushNotifications(isCurrent: () -> Boolean) {
+        val sameSession = session.currentSessionCheck()
+        val current = { sameSession() && isCurrent() }
+        val mainChild = stack.value.items.firstNotNullOfOrNull { it.instance as? Child.Main }
         if (stack.value.items.any { it.instance.deferPush() }) {
-            val sameSession = session.currentSessionCheck()
-            pendingPush = { sameSession() && isCurrent() }
+            push.pendingPush = current
+        } else if (mainChild != null && push.deferForProfile(mainChild, current)) {
+            return
         } else if (isCurrent()) {
-            pendingPush = null
+            push.clear()
             editors.cancel()
             descriptions.dismiss()
             historyNavigation.dismiss()
@@ -754,7 +758,7 @@ class RootComponentDefault internal constructor(
         )
 
     private fun signOut(revoke: Boolean) {
-        pendingPush = null
+        push.clear()
         editors.cancel()
         val revokeToken = session.clear(revoke)
         descriptions.dismiss()
@@ -1098,6 +1102,43 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config
+    }
+}
+
+private class DeferredProfilePush(private val activeMain: () -> Child.Main?) {
+    private var profilePushWatch: Cancellation? = null
+    var pendingPush: (() -> Boolean)? = null
+
+    fun clear() {
+        pendingPush = null
+        profilePushWatch?.cancel()
+        profilePushWatch = null
+    }
+
+    fun resumePush() {
+        val current = pendingPush ?: return
+        val main = activeMain() ?: return
+        if (deferForProfile(main, current)) return
+        pendingPush = null
+        if (current()) main.component.openPushNotifications()
+    }
+
+    // Profile is a tab, so closing its editor does not change the Root stack.
+    fun deferForProfile(main: Child.Main, current: () -> Boolean): Boolean {
+        val tabs = main.component.childStack.value.items
+        val profile = tabs.firstNotNullOfOrNull { it.instance as? MainComponent.Child.ProfileTab } ?: return false
+        val model = profile.component.editor.model
+        if (!model.value.open) return false
+        pendingPush = current
+        profilePushWatch?.cancel()
+        profilePushWatch = model.subscribe {
+            if (!it.open) {
+                profilePushWatch?.cancel()
+                profilePushWatch = null
+                resumePush()
+            }
+        }
+        return true
     }
 }
 

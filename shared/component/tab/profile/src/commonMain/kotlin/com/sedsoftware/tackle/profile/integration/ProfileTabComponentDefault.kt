@@ -50,9 +50,11 @@ class ProfileTabComponentDefault(
         if (canInteract()) output(event)
     }
 
-    override val editor: ProfileEditorComponent = ProfileEditorComponentDefault(
-        childContext(key = "Profile editor"), storeFactory, api, dispatchers, output,
+    private val profileEditor = ProfileEditorComponentDefault(
+        childContext(key = "Profile editor"), storeFactory, api, dispatchers, output, current,
     )
+
+    override val editor: ProfileEditorComponent = profileEditor
 
     private val store: ApprovalStore = instanceKeeper.getStore {
         ApprovalStoreProvider(storeFactory, ProfileManager(api), dispatchers, current).create()
@@ -67,6 +69,7 @@ class ProfileTabComponentDefault(
             revisions.collect {
                 if (!current()) {
                     valid.value = false
+                    profileEditor.invalidate()
                     collectionsAvailable.value = false
                 }
             }

@@ -9,6 +9,7 @@ import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
@@ -41,9 +42,11 @@ internal class ProfileEditorComponentDefault(
     api: ProfileApi,
     dispatchers: TackleDispatchers,
     output: (ComponentOutput) -> Unit,
+    private val current: () -> Boolean,
 ) : ProfileEditorComponent, ComponentContext by componentContext {
+    private var destroyed = false
     private val store: ProfileEditorStore = instanceKeeper.getStore {
-        ProfileEditorStoreProvider(storeFactory, ProfileEditorManager(api), dispatchers).create()
+        ProfileEditorStoreProvider(storeFactory, ProfileEditorManager(api), dispatchers, current).create()
     }
 
     override val model: Value<Model> = store.asValue().map { it.model }
@@ -55,29 +58,42 @@ internal class ProfileEditorComponentDefault(
         val scope = CoroutineScope(dispatchers.main)
         val labels = store.labelsChannel(scope)
         scope.launch {
-            for (error in labels) output(ComponentOutput.Common.ErrorCaught(error))
+            for (error in labels) {
+                if (current() && (error as? TackleException)?.action == TackleException.Action.LOGOUT) {
+                    output(ComponentOutput.Common.ErrorCaught(error))
+                }
+            }
         }
         lifecycle.doOnDestroy {
+            destroyed = true
             subscription.cancel()
             backHandler.unregister(back)
             scope.cancel()
         }
     }
 
-    override fun onOpen() = store.accept(Intent.Open)
-    override fun onClose() = store.accept(Intent.Close)
-    override fun onDiscard() = store.accept(Intent.Discard)
-    override fun onKeepEditing() = store.accept(Intent.KeepEditing)
-    override fun onChange(profile: EditableProfile) = store.accept(Intent.Edit(profile))
-    override fun onSave() = store.accept(Intent.Save)
-    override fun onRetry() = store.accept(Intent.Retry)
-    override fun onDelete(image: ProfileImage) = store.accept(Intent.Delete(image))
+    fun invalidate() {
+        if (!destroyed) store.accept(Intent.Invalidate)
+    }
+
+    private fun accept(intent: Intent) {
+        if (!destroyed && current()) store.accept(intent)
+    }
+
+    override fun onOpen() = accept(Intent.Open)
+    override fun onClose() = accept(Intent.Close)
+    override fun onDiscard() = accept(Intent.Discard)
+    override fun onKeepEditing() = accept(Intent.KeepEditing)
+    override fun onChange(profile: EditableProfile) = accept(Intent.Edit(profile))
+    override fun onSave() = accept(Intent.Save)
+    override fun onRetry() = accept(Intent.Retry)
+    override fun onDelete(image: ProfileImage) = accept(Intent.Delete(image))
 
     override fun onUploadWrapped(image: ProfileImage, file: PlatformFileWrapper) =
-        store.accept(Intent.Upload(Change.Upload(image) { file }))
+        accept(Intent.Upload(Change.Upload(image) { file }))
 
     override fun onUpload(image: ProfileImage, file: PlatformFile) =
-        store.accept(Intent.Upload(Change.Upload(image) { file.wrapProfileImage() }))
+        accept(Intent.Upload(Change.Upload(image) { file.wrapProfileImage() }))
 }
 
 internal fun PlatformFile.wrapProfileImage(): PlatformFileWrapper {

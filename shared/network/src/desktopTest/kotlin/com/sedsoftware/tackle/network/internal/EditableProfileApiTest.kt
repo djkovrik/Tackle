@@ -51,6 +51,18 @@ class EditableProfileApiTest {
     }
 
     @Test
+    fun bioOnlyPatchNeverReplaysThePreviousName() = runTest {
+        for (version in listOf(PROFILE_VERSION, null)) {
+            val calls = replay(listOf(HTTP_OK to "{}")) { api ->
+                api.updateProfile(version, ProfileUpdate(note = "Only this changed"))
+            }
+            val path = if (version == null) "accounts/update_credentials" else "profile"
+            assertThat(calls.single().route).isEqualTo("PATCH /api/v1/$path")
+            assertThat(calls.single().form()).isEqualTo(mapOf("note" to "Only this changed"))
+        }
+    }
+
+    @Test
     fun absentDiscoveryAndPlaceholderImagesAndExplicitClears() = runTest {
         val modern = """{"display_name":"","note":"","fields":[],"avatar":null,"header":null,
             "avatar_static":"https://example.org/avatars/original/missing.png?123"}"""

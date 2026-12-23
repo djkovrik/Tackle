@@ -435,6 +435,9 @@
     <string name="profile_loading">Loading profile…</string>
     <string name="profile_failed">Couldn’t update your profile.</string>
     <string name="profile_load_failed">Couldn’t load your profile.</string>
+    <string name="profile_reload">Reload again</string>
+    <string name="profile_immediate">Images are saved separately.</string>
+    <string name="profile_unconfirmed">Couldn’t confirm the save. Reload to check.</string>
     <string name="profile_refresh">Changes saved. Couldn’t reload your profile.</string>
     <string name="profile_saved">Changes saved</string>
 
