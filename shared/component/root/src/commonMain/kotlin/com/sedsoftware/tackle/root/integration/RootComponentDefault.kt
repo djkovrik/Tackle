@@ -587,14 +587,13 @@ class RootComponentDefault internal constructor(
         }
     }, sessionActive = session.currentSessionCheck(), output = output)
 
-    private fun collections(
-        config: Config.Collections,
-        context: ComponentContext,
-        output: (ComponentOutput) -> Unit,
-    ): Child.Collections = Child.Collections(
-        component = CollectionsComponentDefault(
+    private fun collections(config: Config.Collections, context: ComponentContext, output: (ComponentOutput) -> Unit): Child.Collections {
+        val sameSession = session.currentSessionCheck()
+        val component = CollectionsComponentDefault(
             componentContext = context,
             api = actions.collections,
+            sessionActive = sameSession,
+            sessionRevision = session.sessionRevision,
             viewerId = actions.ownId(),
             mastodonApiVersion = ::apiVersion,
             lookupAccount = { ProfileManager(actions.api).resolve(it, allowLocalSearch = true) },
@@ -608,9 +607,13 @@ class RootComponentDefault internal constructor(
                     (entry.instance as? Child.Main)?.component?.onCollectionChanged(id, collection)
                 }
             },
-        ),
-        onAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
-    )
+        )
+        return Child.Collections(component) { id ->
+            val current = component.model.value
+            val visible = !current.busy && current.selected != null
+            if (visible && sameSession() && stack.active.configuration == config) openProfile(id)
+        }
+    }
 
     private fun openCollections(profileId: String, collectionId: String? = null) {
         childNavigation.pushNew(Config.Collections(profileId, collectionId, stack.value.items.size))

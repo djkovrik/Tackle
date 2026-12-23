@@ -1,10 +1,10 @@
 <resources>
     <string name="collections_title">Collections</string>
-    <string name="collections_mine">My collections</string>
+    <string name="collections_mine">Mine</string>
     <string name="collections_featured">Featuring me</string>
     <string name="collections_new">New collection</string>
-    <string name="collections_edit">Edit collection</string>
-    <string name="collections_delete">Delete collection</string>
+    <string name="collections_edit">Edit</string>
+    <string name="collections_delete">Delete</string>
     <string name="collections_confirm_delete">Permanently delete “%1$s”?</string>
     <string name="collections_name">Name (up to 40 characters)</string>
     <string name="collections_description">Description (up to 100 characters)</string>
@@ -36,7 +36,12 @@
     <string name="collections_revoked">Consent withdrawn</string>
     <string name="collections_unknown">Account unavailable</string>
     <string name="collections_remove">Remove</string>
-    <string name="collections_confirm_remove">Remove %1$s from this collection?</string>
-    <string name="collections_reveal">Show sensitive content</string>
+    <string name="collections_confirm_remove">Remove %1$s from “%2$s”?</string>
+    <string name="collections_reveal">Show description and members</string>
     <string name="collections_paused">Collections are unavailable. Your input is still here. Retry to check server support before saving.</string>
+    <string name="collections_create">Create collection</string>
+    <string name="collections_manage">Manage</string>
+    <string name="collections_done">Done</string>
+    <string name="collections_owner">Owner</string>
+    <string name="collections_members">Members</string>
 </resources>

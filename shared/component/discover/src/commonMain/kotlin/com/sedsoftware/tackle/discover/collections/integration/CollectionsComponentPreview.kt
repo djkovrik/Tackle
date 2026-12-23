@@ -13,6 +13,8 @@ class CollectionsComponentPreview(initial: Model) : CollectionsComponent {
     override fun onSection(section: Section) = Unit
     override fun onLoadMore() = Unit
     override fun onOpen(id: String) = Unit
+    override fun onToggleManage() = Unit
+    override fun onReveal() = Unit
     override fun onClose() = Unit
     override fun onRetry() = Unit
     override fun onEdit(draft: CollectionDraft) = Unit

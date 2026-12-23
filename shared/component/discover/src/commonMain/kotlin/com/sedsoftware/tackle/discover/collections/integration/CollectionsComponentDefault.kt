@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackCallback
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent.Feedback
@@ -17,9 +18,13 @@ import com.sedsoftware.tackle.domain.model.CollectionDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class CollectionsComponentDefault(
@@ -34,11 +39,15 @@ class CollectionsComponentDefault(
     private val profileId: String = viewerId,
     private val initialCollectionId: String? = null,
     private val onChanged: (String, AccountCollection?) -> Unit = { _, _ -> },
+    private val sessionActive: () -> Boolean = { true },
+    private val sessionRevision: StateFlow<Long>? = null,
 ) : CollectionsComponent, ComponentContext by componentContext {
     private val manager = CollectionsManager(api, profileId, lookupAccount)
     private val scope = CoroutineScope(dispatcher)
     private val blocked = mutableSetOf<String>()
     private var reading: Job? = null
+    private val initialRevision = sessionRevision?.value
+    private var expired = false
     private val state = MutableValue(
         Model(
             available = false,
@@ -52,15 +61,33 @@ class CollectionsComponentDefault(
     init {
         val back = BackCallback { onClose() }
         val subscription = model.subscribe {
-            back.isEnabled = it.draft != null || (it.detailId != null && initialCollectionId == null) || it.busy
+            val fromCatalog = it.detailId != null && initialCollectionId == null
+            back.isEnabled = it.managing || it.draft != null || fromCatalog || it.busy
         }
         backHandler.register(back)
+        lifecycle.subscribe(object : Lifecycle.Callbacks {
+            override fun onResume() {
+                canUseSession()
+            }
+        })
         lifecycle.doOnDestroy {
             subscription.cancel()
             backHandler.unregister(back)
             scope.cancel()
         }
+        if (sessionRevision != null) scope.launch {
+            sessionRevision.collect { canUseSession() }
+        }
         load()
+    }
+
+    private fun canUseSession(): Boolean {
+        if (!scope.isActive) return false
+        if (!expired && initialRevision == sessionRevision?.value && sessionActive()) return true
+        expired = true
+        scope.coroutineContext.cancelChildren()
+        state.value = Model(available = false, viewerId = "", ownProfile = false)
+        return false
     }
 
     override fun onAccountBlocked(accountId: String) {
@@ -79,6 +106,8 @@ class CollectionsComponentDefault(
             nextOffset = if (profileId in blocked) null else nextOffset,
             selected = if (hideDetail) null else selected?.withoutBlockedAccounts(),
             detailId = if (hideDetail) null else detailId,
+            managing = managing && !hideDetail,
+            revealed = revealed && !hideDetail,
             candidate = candidate?.takeUnless { hideCandidate },
             address = if (hideCandidate) "" else address,
         )
@@ -104,16 +133,37 @@ class CollectionsComponentDefault(
         if (current.detailId == null && current.collections.any { it.id == id }) load(current.copy(detailId = id))
     }
 
-    override fun onClose() {
+    override fun onToggleManage() {
         val current = state.value
-        if (current.busy && reading?.isActive != true) return
+        if (!canUseSession() || !current.available) return
+        if (current.busy || current.draft != null) return
+        if (current.ownCollection) state.value = current.copy(managing = !current.managing)
+    }
+
+    override fun onReveal() {
+        val current = state.value
+        if (!canUseSession() || !current.available) return
+        if (current.busy || current.draft != null) return
+        if (current.selected?.sensitive == true) state.value = current.copy(revealed = true)
+    }
+
+    override fun onClose() {
+        if (!scope.isActive) return
+        canUseSession()
+        val current = state.value
+        if (current.busy && reading == null) return
         reading?.cancel()
         if (current.draft != null) {
             state.value = current.copy(draft = null, feedback = null, busy = false)
+        } else if (current.managing) {
+            state.value = current.copy(managing = false, busy = false)
         } else if (current.detailId == null || initialCollectionId != null) {
+            scope.cancel()
             onDismiss()
         } else {
-            state.value = current.copy(detailId = null, selected = null, candidate = null, address = "", feedback = null, busy = false)
+            state.value = current.copy(
+                detailId = null, selected = null, candidate = null, address = "", feedback = null, busy = false, revealed = false,
+            )
         }
     }
 
@@ -136,8 +186,9 @@ class CollectionsComponentDefault(
 
     override fun onEdit(draft: CollectionDraft) {
         val current = state.value
-        if (!current.available || current.busy) return
+        if (!canUseSession() || !current.available || current.busy) return
         val creating = current.ownProfile && current.detailId == null && current.section == Section.PROFILE
+        if (current.selected?.sensitive == true && !current.revealed) return
         if (creating || current.ownCollection) {
             state.value = current.copy(draft = draft, feedback = null)
         }
@@ -145,6 +196,7 @@ class CollectionsComponentDefault(
 
     override fun onAddressChange(address: String) {
         val current = state.value
+        if (!canUseSession()) return
         if (current.available && current.ownCollection && !current.busy) {
             state.value = current.copy(address = address, candidate = null, feedback = null)
         }
@@ -203,11 +255,17 @@ class CollectionsComponentDefault(
     }
 
     override fun onRemove(itemId: String) {
-        val selected = state.value.owned() ?: return
-        if (selected.items.any { it.id == itemId }) remove(selected, itemId, revoke = false)
+        val current = state.value
+        val selected = current.owned() ?: return
+        if (!current.managing || current.draft != null) return
+        if (selected.sensitive && !current.revealed) return
+        if (itemId.isNotBlank() && selected.items.singleOrNull { it.id == itemId } != null) {
+            remove(selected, itemId, revoke = false)
+        }
     }
 
     override fun onRevoke() {
+        if (!state.value.canRevoke) return
         val selected = state.value.selected ?: return
         val membership = state.value.membership ?: return
         remove(selected, membership.id, revoke = true)
@@ -228,6 +286,7 @@ class CollectionsComponentDefault(
 
     private fun Model.withDetail(updated: AccountCollection): Model = copy(
         selected = updated,
+        revealed = revealed && selected?.id == updated.id && updated.sensitive,
         collections = collections.map { if (it.id == updated.id) updated else it },
     )
 
@@ -236,6 +295,8 @@ class CollectionsComponentDefault(
         nextOffset = if (section == Section.FEATURED) nextOffset else nextOffset?.minus(1),
         detailId = null,
         selected = null,
+        managing = false,
+        revealed = false,
         candidate = null,
         address = "",
         feedback = Feedback.SAVED,
@@ -247,14 +308,16 @@ class CollectionsComponentDefault(
         notifyChange: Boolean = false,
         operation: suspend (Model) -> Model,
     ) {
-        if (start.busy || (!start.available && failure != Feedback.LOAD_FAILED)) return
+        if (!canUseSession() || start.busy) return
+        if (!start.available && failure != Feedback.LOAD_FAILED) return
         val current = start.copy(feedback = null)
-        state.value = current.copy(busy = true)
-        val job = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            if (!canUseSession()) return@launch
             var confirmed = current
             val result = runCatching {
                 val supported = CollectionsComponent.supported(mastodonApiVersion())
                 ensureActive()
+                if (!canUseSession()) return@launch
                 if (supported) {
                     confirmed = current.copy(available = true)
                     operation(confirmed)
@@ -265,20 +328,28 @@ class CollectionsComponentDefault(
                 }
             }
             ensureActive()
+            if (!canUseSession()) return@launch
             val updated = result.getOrElse {
                 if (it is CancellationException) throw it
                 state.value = confirmed.copy(feedback = failure).withoutBlocked()
-                onError(it)
+                if (canUseSession()) onError(it)
                 return@launch
             }
             val visible = updated.withoutBlocked()
             state.value = visible
+            if (!canUseSession()) return@launch
             if (notifyChange && visible.feedback == Feedback.SAVED) {
                 val id = visible.selected?.id ?: checkNotNull(current.detailId)
                 onChanged(id, visible.selected)
+                if (initialCollectionId != null && updated.detailId == null && canUseSession()) {
+                    scope.cancel()
+                    onDismiss()
+                }
             }
-            if (initialCollectionId != null && updated.detailId == null && updated.feedback == Feedback.SAVED) onDismiss()
         }
+        // A synchronous observer can close a read as soon as it sees the busy state.
         reading = job.takeIf { failure == Feedback.LOAD_FAILED }
+        state.value = current.copy(busy = true)
+        job.start()
     }
 }

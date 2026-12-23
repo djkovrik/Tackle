@@ -28,7 +28,9 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -43,6 +45,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
     private val changes = mutableListOf<Pair<String, AccountCollection?>>()
     private var dismissed = false
     private var capabilityEnabled = true
+    private var sessionActive = true
     private var candidate = account()
     private val api: CollectionsApi = mock {
         everySuspend { getCollections("me", 0) } returns CollectionsPage(listOf(first), 7)
@@ -68,6 +71,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         profileId = profile,
         initialCollectionId = detail,
         onChanged = { id, value -> changes += id to value },
+        sessionActive = { sessionActive },
     )
 
     @BeforeTest
@@ -344,6 +348,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
             onLookup("@alex")
             onAdd()
             verifySuspend(exactly(1)) { api.addCollectionItem(any(), any()) }
+            onToggleManage()
             onRemove(candidate.id)
             assertThat(model.value.selected?.items).isEqualTo(listOf(pending))
             onRemove(pending.id)
@@ -449,6 +454,114 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
         }
         verifySuspend(exactly(1)) { api.getCollections(any(), any()) }
         verifySuspend(exactly(1)) { api.deleteCollection(first.id) }
+    }
+
+    @Test
+    fun manageIsIndependentOfRevealAndBackUnwindsOneLevelAtATime() = runTest {
+        val own = first.copy(sensitive = true, items = listOf(CollectionItem("own-item", "me", "accepted")))
+        everySuspend { api.getCollection(first.id) } returns own
+        with(component) {
+            onOpen(first.id)
+            assertThat(model.value.canRevoke).isFalse()
+            onRevoke()
+            onToggleManage()
+            assertThat(model.value.managing).isTrue()
+            assertThat(model.value.revealed).isFalse()
+            onReveal()
+            onEdit(draft)
+            onClose()
+            assertThat(model.value.managing).isTrue()
+            onClose()
+            assertThat(model.value.managing).isFalse()
+            assertThat(model.value.revealed).isTrue()
+            onClose()
+            onOpen(first.id)
+            assertThat(model.value.revealed).isFalse()
+            assertThat(model.value.managing).isFalse()
+        }
+        verifySuspend(exactly(0)) { api.revokeCollectionItem(any(), any()) }
+    }
+
+    @Test
+    fun pendingMembershipAndDuplicateAcceptancesGrantNoRights() = runTest {
+        val item = CollectionItem("mine", "me", "accepted")
+        val duplicate = item.copy(id = "other-item")
+        for (items in listOf(listOf(item.copy(state = "pending")), listOf(item, duplicate))) {
+            everySuspend { api.getCollection(first.id) } returns first.copy(accountId = "other", items = items)
+            with(create(detail = first.id)) {
+                onToggleManage()
+                assertThat(model.value.managing).isFalse()
+                assertThat(model.value.canRevoke).isFalse()
+                onRevoke()
+                onRemove(item.id)
+            }
+        }
+        verifySuspend(exactly(0)) { api.revokeCollectionItem(any(), any()) }
+        verifySuspend(exactly(0)) { api.removeCollectionItem(any(), any()) }
+    }
+
+    @Test
+    fun canceledDetailCannotReplaceNewSelectionOrItsPrivacyState() = runTest {
+        val late = CompletableDeferred<AccountCollection>()
+        val other = second.copy(sensitive = true, accountId = "other")
+        everySuspend { api.getCollections("me", 7) } returns CollectionsPage(listOf(other), null)
+        everySuspend { api.getCollection(first.id) } calls { withContext(NonCancellable) { late.await() } }
+        everySuspend { api.getCollection(other.id) } returns other
+        with(component) {
+            onLoadMore()
+            onOpen(first.id)
+            onClose()
+            onOpen(other.id)
+            late.complete(first)
+            assertThat(model.value.selected).isEqualTo(other)
+            assertThat(model.value.revealed).isFalse()
+            assertThat(model.value.ownCollection).isFalse()
+            assertThat(errors).isEmpty()
+        }
+    }
+
+    @Test
+    fun sessionReplacementDuringCapabilityReadPreventsWrite() = runTest {
+        val pending = CompletableDeferred<Int>()
+        var checkingWrite = false
+        with(create(detail = first.id, capability = { if (checkingWrite) pending.await() else 10 })) {
+            checkingWrite = true
+            onToggleManage()
+            onDelete()
+            sessionActive = false
+            pending.complete(10)
+            assertThat(model.value.selected).isNull()
+            assertThat(model.value.managing).isFalse()
+            assertThat(dismissed).isFalse()
+            assertThat(changes).isEmpty()
+        }
+        verifySuspend(exactly(0)) { api.deleteCollection(any()) }
+    }
+
+    @Test
+    fun lateRemovalFailureAfterSessionReplacementClearsPrivateDataWithoutReportingIt() = runTest {
+        val item = CollectionItem("member-item", candidate.id, "accepted")
+        val pending = CompletableDeferred<Unit>()
+        everySuspend { api.getCollection(first.id) } returns first.copy(sensitive = true, items = listOf(item))
+        everySuspend { api.removeCollectionItem(first.id, item.id) } calls { pending.await() }
+        with(component) {
+            onOpen(first.id)
+            onReveal()
+            onToggleManage()
+            onRemove(item.id)
+            onRemove(item.id)
+            onClose()
+            assertThat(model.value.busy).isTrue()
+            sessionActive = false
+            pending.completeExceptionally(failure)
+            assertThat(model.value.collections).isEmpty()
+            assertThat(model.value.selected).isNull()
+            assertThat(model.value.revealed).isFalse()
+            assertThat(model.value.managing).isFalse()
+            assertThat(errors).isEmpty()
+            assertThat(dismissed).isFalse()
+        }
+        verifySuspend(exactly(1)) { api.removeCollectionItem(first.id, item.id) }
     }
 
     private fun account(): Account {

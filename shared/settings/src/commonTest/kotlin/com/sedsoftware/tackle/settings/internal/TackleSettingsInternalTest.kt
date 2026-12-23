@@ -23,6 +23,22 @@ class TackleSettingsInternalTest {
     )
 
     @Test
+    fun identityChangesInvalidateEvenAfterSwitchingBack() {
+        settings.domainNormalized = server
+        settings.ownId = "me"
+        settings.token = "first"
+        val revision = settings.sessionRevision.value
+        settings.token = "first"
+        settings.ownUsername = "renamed"
+        assertThat(settings.sessionRevision.value).isEqualTo(revision)
+        settings.token = "second"
+        settings.token = "first"
+        settings.ownId = "other"
+        settings.domainNormalized = "https://other.example"
+        assertThat(settings.sessionRevision.value).isEqualTo(revision + 4)
+    }
+
+    @Test
     fun scopedLegacyLanguageFollowsApiOriginPortAndExactAccount() {
         val origin = "https://Api.Social.Example:8443"
         val suffix = "${origin.length}:${origin}Alice".encodeUtf8().sha256().hex()

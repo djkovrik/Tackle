@@ -75,6 +75,32 @@ class DiscoveryFlowTest {
     }
 
     @Test
+    fun ownerRemovalRequiresRevealAndManagementAndDeletesOnlyTheItem() {
+        val detail = """
+            {"collection":{"id":"71","account_id":"82","name":"Friends","discoverable":true,"sensitive":true,
+            "items":[{"id":"13","account_id":"24","state":"accepted"},{"id":"15","account_id":"26","state":"accepted"}]}}
+        """.trimIndent()
+        val calls = runFixture(detail, "{}") { context, api, dispatcher ->
+            val component = CollectionsComponentDefault(
+                context, api.collections, "82", { COLLECTIONS_VERSION }, { error("Unexpected lookup") },
+                dispatcher, onError = { throw it }, onDismiss = {}, initialCollectionId = "71",
+            )
+            component.model.awaitIdle { it.busy }
+            component.onToggleManage()
+            component.onRemove("13")
+            component.onReveal()
+            component.onToggleManage()
+            component.onRemove("13")
+            component.onToggleManage()
+            component.onRemove("26")
+            component.onRemove("15")
+            val result = component.model.awaitIdle { it.busy }
+            assertThat(result.selected?.items?.single()?.id).isEqualTo("13")
+        }
+        assertThat(calls).isEqualTo(listOf("GET /api/v1/collections/71", "DELETE /api/v1/collections/71/items/15"))
+    }
+
+    @Test
     fun collectionOpenedByIdRevokesTheSignedInMembersItemOnly() {
         val detail = """
             {"collection":{"id":"7","account_id":"8","name":"Friends","discoverable":true,"sensitive":false,

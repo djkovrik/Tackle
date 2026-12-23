@@ -1,6 +1,12 @@
 package com.sedsoftware.tackle.domain.api
 
 import com.sedsoftware.tackle.domain.model.UserPreferences
+import kotlinx.coroutines.flow.StateFlow
+
+/** Invalidates private views without publishing credentials. */
+interface SessionRevisionSource {
+    val sessionRevision: StateFlow<Long>
+}
 
 interface TackleSettings {
     var domainNormalized: String

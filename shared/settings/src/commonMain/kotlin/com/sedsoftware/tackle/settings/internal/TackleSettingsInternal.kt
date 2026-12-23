@@ -1,8 +1,12 @@
 package com.sedsoftware.tackle.settings.internal
 
 import com.russhwolf.settings.Settings
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.UserPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -10,7 +14,15 @@ import okio.ByteString.Companion.encodeUtf8
 
 internal class TackleSettingsInternal(
     private val settings: Settings,
-) : TackleSettings {
+) : TackleSettings, SessionRevisionSource {
+    private val revision = MutableStateFlow(0L)
+    override val sessionRevision = revision.asStateFlow()
+
+    private fun setIdentity(key: String, value: String) {
+        val previous = settings.getValue(key, "")
+        settings.setValue(key, value)
+        if (previous != value) revision.update { it + 1 }
+    }
 
     init {
         restoreAccountPreferences()
@@ -19,7 +31,7 @@ internal class TackleSettingsInternal(
     override var domainNormalized: String
         get() = settings.getValue(PREF_KEY_DOMAIN, "")
         set(value) {
-            settings.setValue(PREF_KEY_DOMAIN, value)
+            setIdentity(PREF_KEY_DOMAIN, value)
         }
 
     override var domainShort: String
@@ -58,7 +70,7 @@ internal class TackleSettingsInternal(
     override var token: String
         get() = settings.getValue(PREF_KEY_TOKEN, "")
         set(value) {
-            settings.setValue(PREF_KEY_TOKEN, value)
+            setIdentity(PREF_KEY_TOKEN, value)
         }
 
     override var ownAvatar: String
@@ -76,7 +88,7 @@ internal class TackleSettingsInternal(
     override var ownId: String
         get() = settings.getValue(PREF_KEY_OWN_ID, "")
         set(value) {
-            settings.setValue(PREF_KEY_OWN_ID, value)
+            setIdentity(PREF_KEY_OWN_ID, value)
             restoreAccountPreferences()
         }
 

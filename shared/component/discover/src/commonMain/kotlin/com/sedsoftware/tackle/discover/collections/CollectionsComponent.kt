@@ -32,13 +32,16 @@ interface CollectionsComponent : CollectionEditor {
         val candidate: Account? = null,
         val busy: Boolean = false,
         val feedback: Feedback? = null,
+        val managing: Boolean = false,
+        val revealed: Boolean = false,
     ) {
         val inputPaused: Boolean get() = !available && (draft != null || selected != null)
         val hasMore: Boolean get() = nextOffset != null && detailId == null
-        val ownCollection: Boolean get() = selected?.accountId == viewerId
+        val ownCollection: Boolean get() = viewerId.isNotBlank() && selected?.accountId == viewerId
         val membership: CollectionItem?
             get() = selected?.items?.singleOrNull { it.accountId == viewerId && it.state == "accepted" }
-        val canRevoke: Boolean get() = membership != null
+                ?.takeIf { it.id.isNotBlank() }
+        val canRevoke: Boolean get() = available && !ownCollection && viewerId.isNotBlank() && membership != null
         val canAdd: Boolean
             get() = available && ownCollection && candidate != null && candidate.allowed() &&
                 selected != null && selected.items.count { it.state == "pending" || it.state == "accepted" } < MAX_MEMBERS &&
@@ -53,6 +56,8 @@ interface CollectionsComponent : CollectionEditor {
     fun onSection(section: Section)
     fun onLoadMore()
     fun onOpen(id: String)
+    fun onToggleManage()
+    fun onReveal()
     fun onClose()
     fun onRetry()
     fun onDelete()

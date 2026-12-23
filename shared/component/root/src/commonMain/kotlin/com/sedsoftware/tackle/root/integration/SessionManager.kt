@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.root.integration
 
 import com.sedsoftware.tackle.domain.api.OAuthApi
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.quotes.domain.QuotesSession
 import kotlinx.coroutines.withTimeoutOrNull
@@ -13,6 +14,7 @@ internal class SessionManager(
     private val onSessionReady: (TackleSettings) -> Unit = {},
     private val onSessionEnded: (TackleSettings) -> Unit = {},
 ) {
+    val sessionRevision = (settings as? SessionRevisionSource)?.sessionRevision
     private var quotes: QuotesSession? = null
 
     fun quotesSession(): QuotesSession {

@@ -1,10 +1,10 @@
 <resources>
     <string name="collections_title">Коллекции</string>
-    <string name="collections_mine">Мои коллекции</string>
+    <string name="collections_mine">Мои</string>
     <string name="collections_featured">Со мной</string>
     <string name="collections_new">Новая коллекция</string>
-    <string name="collections_edit">Изменить коллекцию</string>
-    <string name="collections_delete">Удалить коллекцию</string>
+    <string name="collections_edit">Изменить</string>
+    <string name="collections_delete">Удалить</string>
     <string name="collections_confirm_delete">Удалить коллекцию «%1$s» навсегда?</string>
     <string name="collections_name">Название (до 40 символов)</string>
     <string name="collections_description">Описание (до 100 символов)</string>
@@ -36,7 +36,12 @@
     <string name="collections_revoked">Согласие отозвано</string>
     <string name="collections_unknown">Аккаунт недоступен</string>
     <string name="collections_remove">Убрать</string>
-    <string name="collections_confirm_remove">Убрать %1$s из этой коллекции?</string>
-    <string name="collections_reveal">Показать деликатный контент</string>
+    <string name="collections_confirm_remove">Убрать %1$s из коллекции «%2$s»?</string>
+    <string name="collections_reveal">Показать описание и состав</string>
     <string name="collections_paused">Коллекции недоступны. Введённые данные сохранены на этом экране. Повторите проверку поддержки перед отправкой.</string>
+    <string name="collections_create">Создать коллекцию</string>
+    <string name="collections_manage">Управлять</string>
+    <string name="collections_done">Готово</string>
+    <string name="collections_owner">Владелец</string>
+    <string name="collections_members">Участники</string>
 </resources>

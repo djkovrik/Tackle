@@ -165,13 +165,17 @@ private fun AccountFooter(component: ReactionsComponent, model: ReactionsCompone
 }
 
 @Composable
-internal fun AccountRow(account: Account, modifier: Modifier = Modifier, open: () -> Unit) {
+internal fun AccountRow(account: Account, modifier: Modifier = Modifier, open: () -> Unit) =
+    AccountRow(account, true, modifier, open)
+
+@Composable
+internal fun AccountRow(account: Account, enabled: Boolean, modifier: Modifier = Modifier, open: () -> Unit) {
     val name = account.displayName.ifBlank { account.username }
     var focused by remember { mutableStateOf(false) }
     val ring = if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, TackleShapes.control) else Modifier
     Box(
         modifier.fillMaxWidth().testTag("reactions.row.${account.id}").onFocusChanged { focused = it.isFocused }
-            .focusProperties { canFocus = true }.clickable(role = Role.Button, onClick = open).then(ring),
+            .focusProperties { canFocus = enabled }.clickable(enabled = enabled, role = Role.Button, onClick = open).then(ring),
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = TackleSpacing.screenEdge, vertical = 8.dp),

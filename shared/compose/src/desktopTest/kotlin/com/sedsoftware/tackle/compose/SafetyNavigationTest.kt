@@ -448,7 +448,7 @@ class DiscoveryNavigationTest : NavigationTestSession() {
     fun profileCollectionFormSurvivesInvalidInputAndMissingConsentBlocksAdding() = withSession(version = 10) {
         onNodeWithContentDescription("Profile").performClick()
         onNodeWithText("Collections").performScrollTo().performClick()
-        onNodeWithText("New collection").performClick()
+        onNodeWithContentDescription("Create collection").performClick()
         val label = "Name (up to 40 characters)"
         val tooLong = "a".repeat(41)
         onNodeWithText(label).performTextInput(tooLong)
@@ -456,7 +456,9 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithText("Enter a name and check the length of both fields.").assertIsDisplayed()
         onNodeWithText(tooLong).performTextReplacement("Friends")
         onNodeWithText("Save").performScrollTo().performClick()
-        onNodeWithText("Account address").performTextInput("alex@example.org")
+        onNodeWithText("Manage").performClick()
+        onNodeWithText("Add account").performScrollTo().performClick()
+        onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
         onNodeWithText("Find account").performScrollTo().performClick()
         onNodeWithText("This account has not granted permission to be featured.").performScrollTo().assertIsDisplayed()
         onNodeWithText("Add account").assertDoesNotExist()
@@ -470,6 +472,7 @@ abstract class NavigationTestSession {
     protected open fun cachedInstances(instance: Instance): kotlinx.coroutines.flow.Flow<Instance> = flowOf(instance)
     protected open val savedPreferences = UserPreferences()
     protected open val mainDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined
+    protected open fun collectionsApi(default: CollectionsApi): CollectionsApi = default
     protected open fun authorizedApi(default: AuthorizedApi): AuthorizedApi = default
 
     protected fun withSession(
@@ -623,7 +626,7 @@ abstract class NavigationTestSession {
         )
         return RootComponentDefault(
             DefaultComponentContext(lifecycle, stateKeeper = keeper), DefaultStoreFactory(), publicApi, authorizedApi(api),
-            discoveryApi(discovery), collections, fake(), testDatabase(instance), settings, testTools(), dispatchers,
+            discoveryApi(discovery), collectionsApi(collections), fake(), testDatabase(instance), settings, testTools(), dispatchers,
         )
     }
 

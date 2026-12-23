@@ -24,6 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateCollectionsRu160", "CandidateCollectionManageRu160",
                 "CandidateDiscoveryActionsRu160", "CandidateDiscoveryHiddenRu160", "CandidateDiscoveryPostsRu160",
                 "CandidateTagLongRu160", "CandidateFollowedRu160",
                 "CandidateSearchRu160", "CandidateExploreRu160", "CandidateDirectoryRu160", "CandidateDirectoryFiltersRu160",
@@ -91,6 +92,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "Collections", "CollectionsEditor", "CollectionsRequest", "CollectionsRevoke", "CollectionsUnsupported",
             "ScheduledDetails", "ScheduledInvalidTime", "ScheduledGone", "ScheduledLoadError", "ScheduledSaveError",
             "ScheduledConfirmDelete", "ScheduledConfirmAfterError",
             "ScheduledPosts", "ScheduledEmpty", "ScheduledError", "ScheduledPageError",
@@ -136,6 +138,9 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateCollectionsEmpty", "CandidateCollectionsFeatured", "CandidateCollectionsPageRetry",
+            "CandidateCollectionsOwner", "CandidateCollectionsHidden", "CandidateCollectionsManage", "CandidateCollectionsGuest",
+            "CandidateCollectionsEn160", "CandidateCollectionsRu160", "CandidateCollectionManageEn160", "CandidateCollectionManageRu160",
             "CandidateDiscoveryActionsRu160", "CandidateDiscoveryActionsEn160", "CandidateDiscoveryUnsupported",
             "CandidateDiscoveryHiddenRu160", "CandidateDiscoveryPostsEn160", "CandidateDiscoveryPostsRu160",
             "CandidateDiscoveryExpired", "CandidateDiscoveryPageRetry",
