@@ -94,7 +94,8 @@ class ModerationComponentDefault(
         state.value === source && canNavigate && sessionActive()
 
     private fun ready(current: Model = state.value) =
-        accepts(current) && !current.busy && current.confirmation == null && current.uncertain == null
+        accepts(current) && !current.busy && current.confirmation == null &&
+            current.uncertain == null && current.report?.discarding != true
 
     override fun onSection(section: Section) {
         if (!ready() || accountId != null || section == state.value.section) return
@@ -103,12 +104,15 @@ class ModerationComponentDefault(
     }
 
     override fun onLoadMore() {
-        if (ready() && state.value.hasMore) load(next)
+        val current = state.value
+        if (!ready(current) || !current.hasMore) return
+        if (current.report == null || current.feedback != Feedback.LOAD_FAILED) load(next)
     }
 
     override fun onRetry() {
         val current = state.value
-        if (!accepts(current) || current.busy || current.confirmation != null) return
+        if (!accepts(current) || current.busy) return
+        if (current.confirmation != null || current.report?.discarding == true) return
         val pending = current.uncertain
         when {
             pending != null -> reconcile(pending)
@@ -221,18 +225,40 @@ class ModerationComponentDefault(
     override fun onOpenReport() {
         if (!ready() || accountId == null) return
         if (state.value.reportSent || state.value.report != null) return
-        publish(state.value.copy(report = Report()))
+        publish(state.value.copy(report = Report(), reportId = state.value.reportId + 1))
         load()
     }
 
     override fun onCloseReport() {
         val current = state.value
-        if (!ready(current) || current.report == null) return
+        val draft = current.report ?: return
+        if (!accepts(current) || current.busy) return
+        if (draft.dirty) publish(current.copy(report = draft.copy(discarding = !draft.discarding)))
+        else closeReport(current)
+    }
+
+    override fun onDiscardReport(source: Report) {
+        val current = state.value
+        if (!accepts(current) || current.busy) return
+        if (current.report === source && source.discarding) closeReport(current)
+    }
+
+    private fun closeReport(current: Model) {
         publish(current.copy(report = null, hasMore = false, feedback = null))
         if (current.relationship == null) accountId?.let(pendingModeration::get)?.let(::reconcile) ?: load()
     }
 
-    override fun onReason(reason: Reason) = edit { copy(reason = reason, ruleIds = emptySet()) }
+    override fun onTogglePosts() = edit { copy(postsOpen = !postsOpen) }
+
+    override fun onExpandPost(id: String) = edit {
+        if (postsOpen && posts.any { it.id == id }) copy(expanded = expanded.toggle(id)) else this
+    }
+
+    override fun onReason(reason: Reason) = edit {
+        if (this.reason == reason || (reason == Reason.VIOLATION && rules.isEmpty())) this
+        else copy(reason = reason, ruleIds = emptySet())
+    }
+
     override fun onComment(comment: String) = edit { copy(comment = comment) }
     override fun onRule(id: String) = edit {
         if (reason == Reason.VIOLATION && rules.any { it.id == id }) copy(ruleIds = ruleIds.toggle(id)) else this
@@ -244,7 +270,8 @@ class ModerationComponentDefault(
 
     private fun edit(change: Report.() -> Report) {
         val current = state.value
-        if (ready(current)) publish(current.copy(report = current.report?.change()))
+        val draft = current.report ?: return
+        if (ready(current)) publish(current.copy(report = draft.change()))
     }
 
     override fun onSend() {
@@ -264,7 +291,8 @@ class ModerationComponentDefault(
     ) {
         val current = state.value.copy(confirmation = null)
         if (current.busy || !sessionActive()) return
-        publish(current.copy(busy = true, feedback = current.feedback?.takeIf { current.needsRelationship }))
+        val feedback = current.feedback?.takeIf { current.needsRelationship }
+        publish(current.copy(busy = true, sendingReport = failure == Feedback.SEND_FAILED, feedback = feedback))
         scope.launch {
             if (!sessionActive()) return@launch expire()
             val result = runCatching { operation(current.copy(feedback = null)) }

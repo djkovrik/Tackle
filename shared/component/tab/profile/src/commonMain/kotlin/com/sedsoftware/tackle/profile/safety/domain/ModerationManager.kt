@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.profile.safety.domain
 
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.api.SafetyModerationApi
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AccountReport
@@ -84,14 +85,18 @@ internal class ModerationManager(private val api: SafetyModerationApi) {
 
     suspend fun evidence(id: String, draft: Report, cursor: String?): Page<Report> {
         val rules = if (cursor == null) api.getRules() else draft.rules
+        currentCoroutineContext().ensureActive()
+        check(currentCoroutineContext()[PostRequest]?.current?.invoke() != false)
         val page = api.reportStatuses(id, cursor)
         val posts = page.items.filter {
-            it.account.id == id && it.reblog == null && it.activeFilters(FilterContext.ACCOUNT).isEmpty()
+            it.id.isNotBlank() && it.account.id == id && it.reblog == null && it.activeFilters(FilterContext.ACCOUNT).isEmpty()
         }.map {
             val summary = it.spoilerText.ifBlank { it.contentAsPlainText }.ifBlank { "#${it.id}" }
             Entry(it.id, "${it.createdAtPretty}\n$summary")
         }
-        return Page(draft.copy(rules = rules, posts = (draft.posts + posts).distinctBy { it.id }), page.nextMaxId)
+        // Keep the first position but replace stale descriptions, including newly added warnings.
+        val latest = (draft.posts + posts).associateBy { it.id }.values.toList()
+        return Page(draft.copy(rules = rules, posts = latest), page.nextMaxId)
     }
 
     suspend fun send(id: String, draft: Report) = api.reportAccount(

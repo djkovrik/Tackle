@@ -117,7 +117,7 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithTag("moderation-MUTE_WITH_NOTIFICATIONS").assertIsSelected()
         onNodeWithTag("moderation-report").performScrollTo().performClick()
         onNodeWithText("Spam").performClick()
-        onNodeWithText("Send report").performScrollTo().performClick()
+        onNodeWithText("Send report").performClick()
         onNodeWithText("Send your report about @alex@example.org and the selected posts to your server moderators?").assertIsDisplayed()
     }
 
@@ -128,7 +128,10 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithText("Show").performClick()
         onNodeWithContentDescription("Post actions").performClick()
         onNodeWithText("Report post").performScrollTo().performClick()
-        onNodeWithText("Original post #42").performScrollTo().assertIsSelected()
+        onNodeWithTag("report-list").performScrollToIndex(1)
+        onNodeWithTag("report-posts").performClick()
+        onNodeWithTag("report-list").performScrollToIndex(2)
+        onNodeWithText("Original post #42").performScrollTo().assertIsOn()
     }
 
     @Test

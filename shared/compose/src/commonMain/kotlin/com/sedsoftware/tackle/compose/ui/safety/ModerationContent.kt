@@ -3,74 +3,76 @@ package com.sedsoftware.tackle.compose.ui.safety
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
+import com.sedsoftware.tackle.compose.ui.reactions.featureBack
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.profile.safety.ModerationComponent
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Feedback
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Reason
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Report
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_cancel
-import tackle.shared.compose.generated.resources.common_retry
-import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.moderation_comment
 import tackle.shared.compose.generated.resources.moderation_confirm_send
-import tackle.shared.compose.generated.resources.moderation_initial_post
-import tackle.shared.compose.generated.resources.moderation_load_error
-import tackle.shared.compose.generated.resources.moderation_no_posts
 import tackle.shared.compose.generated.resources.moderation_other
-import tackle.shared.compose.generated.resources.moderation_posts
 import tackle.shared.compose.generated.resources.moderation_reason
-import tackle.shared.compose.generated.resources.moderation_report
 import tackle.shared.compose.generated.resources.moderation_required
 import tackle.shared.compose.generated.resources.moderation_rules
-import tackle.shared.compose.generated.resources.moderation_save_error
-import tackle.shared.compose.generated.resources.moderation_saved
 import tackle.shared.compose.generated.resources.moderation_send
 import tackle.shared.compose.generated.resources.moderation_send_error
-import tackle.shared.compose.generated.resources.moderation_sent
 import tackle.shared.compose.generated.resources.moderation_spam
 import tackle.shared.compose.generated.resources.moderation_violation
-import tackle.shared.compose.generated.resources.reactions_load_more
+import tackle.shared.compose.generated.resources.profile_discard
+import tackle.shared.compose.generated.resources.profile_discard_action
+import tackle.shared.compose.generated.resources.report_recipient
+import tackle.shared.compose.generated.resources.report_title
 import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
@@ -81,142 +83,160 @@ internal fun ModerationContent(component: ModerationComponent, onBack: () -> Uni
         Restrictions(component, model, onBack)
         return
     }
-    TackleScreenTemplate(
-        titleResource = Res.string.moderation_report,
-        navigationIcon = Res.drawable.editor_back,
-        navigationDescription = stringResource(Res.string.status_content_description_back),
-        onNavigationClick = component::onCloseReport,
-    ) {
-        Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
-                if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                ModerationFeedback(model.feedback, component::onRetry)
-                LazyColumn(
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item { Text("@${model.handle}", style = MaterialTheme.typography.titleMedium) }
-                    reportForm(component, report, !model.busy)
-                    if (model.hasMore && model.feedback != Feedback.LOAD_FAILED) item {
-                        TextButton(component::onLoadMore, enabled = !model.busy) {
-                            Text(stringResource(Res.string.reactions_load_more))
-                        }
-                    }
-                    item {
-                        ConfirmButton(
-                            stringResource(Res.string.moderation_confirm_send, "@${model.handle}"),
-                            report.valid && !model.busy,
-                            component::onSend,
-                        )
-                    }
-                }
-            }
-        }
+    key(component) {
+        val events = remember(model) { ModerationEvents(component, model) }
+        DisposableEffect(events) { onDispose { events.mounted = false } }
+        ReportScreen(events, report)
     }
 }
 
 @Composable
-private fun ModerationFeedback(feedback: Feedback?, retry: () -> Unit) {
-    val message = when (feedback) {
-        null -> return
-        Feedback.SAVED -> Res.string.moderation_saved
-        Feedback.SENT -> Res.string.moderation_sent
-        Feedback.LOAD_FAILED -> Res.string.moderation_load_error
-        Feedback.SAVE_FAILED -> Res.string.moderation_save_error
-        Feedback.SEND_FAILED -> Res.string.moderation_send_error
+internal fun ReportScreen(events: ModerationEvents, report: Report, firstItem: Int = 0) = MulberryTheme {
+    val back = { events.perform { onCloseReport() } }
+    TackleScreenLayout(
+        modifier = Modifier.featureBack(back),
+        topBar = {
+            val description = stringResource(Res.string.status_content_description_back)
+            Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(back, Modifier.testTag("report-back").semantics { contentDescription = description }) {
+                    AtlasGlyph(AtlasIcon.EDITOR_BACK)
+                }
+                Text(
+                    stringResource(Res.string.report_title), Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        },
+    ) {
+        Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                HorizontalDivider()
+                if (events.model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                val list = rememberLazyListState(firstItem)
+                val focus = remember { EvidenceFocus() }
+                val posts = remember(report.posts, report.initialPostId) { report.evidence }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("report-list"), state = list) {
+                    reportForm(events, report, focus)
+                    if (report.postsOpen) evidenceRows(events, report, posts, focus)
+                }
+                RestoreEvidenceFocus(events, posts, focus, list)
+                if (events.model.feedback == Feedback.SEND_FAILED) {
+                    Text(
+                        stringResource(Res.string.moderation_send_error),
+                        Modifier.padding(horizontal = TackleSpacing.screenEdge).semantics { liveRegion = LiveRegionMode.Polite },
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                HorizontalDivider()
+                ConfirmButton(events, report.valid && events.enabled && !report.discarding)
+            }
+        }
     }
-    val success = feedback == Feedback.SAVED || feedback == Feedback.SENT
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(message),
-            Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            color = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-        )
-        if (feedback == Feedback.LOAD_FAILED) TextButton(retry) { Text(stringResource(Res.string.common_retry)) }
-    }
+    if (report.discarding) DiscardReport(back) { events.perform { onDiscardReport(report) } }
 }
 
-private fun LazyListScope.reportForm(component: ModerationComponent, report: Report, enabled: Boolean) {
-    item {
-        Text(stringResource(Res.string.moderation_reason), style = MaterialTheme.typography.titleSmall)
-        Column(Modifier.selectableGroup()) {
-            Choice(Res.string.moderation_spam, report.reason == Reason.SPAM, enabled) { component.onReason(Reason.SPAM) }
-            if (report.rules.isNotEmpty()) {
-                Choice(Res.string.moderation_violation, report.reason == Reason.VIOLATION, enabled) { component.onReason(Reason.VIOLATION) }
+private fun LazyListScope.reportForm(events: ModerationEvents, report: Report, focus: EvidenceFocus) {
+    item("form") {
+        Column(Modifier.padding(horizontal = TackleSpacing.screenEdge), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "@${events.model.handle}", Modifier.padding(top = 16.dp).testTag("report-handle"),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                stringResource(Res.string.report_recipient), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HorizontalDivider()
+            ReportReasons(events, report)
+            HorizontalDivider()
+            val label = if (report.reason == Reason.OTHER) Res.string.moderation_required else Res.string.moderation_comment
+            val description = stringResource(label)
+            Text(description, style = MaterialTheme.typography.titleSmall)
+            TackleTextField(
+                value = report.comment,
+                onValueChange = events::comment,
+                minLines = 2,
+                maxLines = 5,
+                enabled = events.enabled,
+                shape = TackleShapes.control,
+                modifier = Modifier.fillMaxWidth().testTag("report-comment").semantics { contentDescription = description },
+            )
+            HorizontalDivider()
+        }
+    }
+    item("posts") { EvidenceToggle(events, report, focus) }
+}
+
+@Composable
+private fun ReportReasons(events: ModerationEvents, report: Report) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(stringResource(Res.string.moderation_reason), style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.selectableGroup()) {
+        for (reason in Reason.entries) {
+            if (reason == Reason.VIOLATION && report.rules.isEmpty()) continue
+            val label = when (reason) {
+                Reason.SPAM -> Res.string.moderation_spam
+                Reason.VIOLATION -> Res.string.moderation_violation
+                Reason.OTHER -> Res.string.moderation_other
             }
-            Choice(Res.string.moderation_other, report.reason == Reason.OTHER, enabled) { component.onReason(Reason.OTHER) }
-        }
-    }
-    if (report.reason == Reason.VIOLATION) {
-        item { Text(stringResource(Res.string.moderation_rules), style = MaterialTheme.typography.titleSmall) }
-        items(report.rules) { rule ->
-            CheckRow(rule.text, rule.id in report.ruleIds, enabled) { component.onRule(rule.id) }
-        }
-    }
-    item {
-        val label = if (report.reason == Reason.OTHER) Res.string.moderation_required else Res.string.moderation_comment
-        TackleTextField(
-            value = report.comment,
-            onValueChange = component::onComment,
-            label = { Text(stringResource(label)) },
-            minLines = 2,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-    item {
-        Text(stringResource(Res.string.moderation_posts), style = MaterialTheme.typography.titleSmall)
-        if (report.posts.isEmpty() && report.initialPostId == null && enabled) {
-            Text(stringResource(Res.string.moderation_no_posts))
-        }
-        report.initialPostId?.let { id ->
-            FilterChip(
-                selected = id in report.postIds,
-                onClick = { component.onPost(id) },
-                enabled = enabled,
-                label = { Text(stringResource(Res.string.moderation_initial_post, id)) },
+            MulberryChoice(
+                stringResource(label), ChoiceKind.Radio, report.reason == reason,
+                { events.perform { onReason(reason) } }, Modifier.testTag("report-$reason"), enabled = events.enabled,
             )
         }
     }
-    items(report.posts.filterNot { it.id == report.initialPostId }, key = { it.id }) { post ->
-        CheckRow(post.label, post.id in report.postIds, enabled) { component.onPost(post.id) }
+    if (report.reason == Reason.VIOLATION) {
+        HorizontalDivider()
+        Text(stringResource(Res.string.moderation_rules), style = MaterialTheme.typography.titleSmall)
+        report.rules.forEach { rule ->
+            MulberryChoice(
+                rule.text, ChoiceKind.Checkbox, rule.id in report.ruleIds,
+                { events.perform { onRule(rule.id) } }, Modifier.testTag("report-rule-${rule.id}"), enabled = events.enabled,
+            )
+        }
     }
 }
 
 @Composable
-private fun Choice(label: StringResource, selected: Boolean, enabled: Boolean, choose: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, enabled, Role.RadioButton) { if (!selected) choose() },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected, onClick = null, enabled = enabled)
-        Text(stringResource(label), Modifier.padding(start = 12.dp))
-    }
+private fun DiscardReport(cancel: () -> Unit, discard: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = cancel,
+        title = { Text(stringResource(Res.string.profile_discard)) },
+        dismissButton = {
+            val focus = remember { FocusRequester() }
+            TextButton(cancel, Modifier.focusRequester(focus).testTag("report-keep").featureBack(cancel)) {
+                Text(stringResource(Res.string.common_cancel))
+            }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        },
+        confirmButton = {
+            TextButton(discard, Modifier.testTag("report-discard").featureBack(cancel)) {
+                Text(stringResource(Res.string.profile_discard_action))
+            }
+        },
+    )
 }
 
 @Composable
-private fun CheckRow(label: String, checked: Boolean, enabled: Boolean, toggle: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, enabled, Role.Checkbox) { toggle() },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked, onCheckedChange = null, enabled = enabled)
-        Text(label, Modifier.padding(start = 12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun ConfirmButton(message: String, enabled: Boolean, confirm: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
+private fun ConfirmButton(events: ModerationEvents, enabled: Boolean) {
+    var open by remember(events) { mutableStateOf(false) }
     val title = stringResource(Res.string.moderation_send)
-    Button({ open = true }, Modifier.fillMaxWidth(), enabled = enabled) { Text(title) }
+    MulberryButton(
+        title, { events.perform { open = true } },
+        Modifier.padding(horizontal = TackleSpacing.screenEdge, vertical = 8.dp).fillMaxWidth().testTag("report-send"),
+        enabled = enabled,
+    )
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(title) },
-        text = { Text(message) },
+        text = { Text(stringResource(Res.string.moderation_confirm_send, "@${events.model.handle}")) },
         dismissButton = { TextButton({ open = false }) { Text(stringResource(Res.string.common_cancel)) } },
         confirmButton = {
-            TextButton({ open = false; confirm() }, enabled = enabled) { Text(title) }
+            TextButton({
+                if (open) {
+                    open = false
+                    events.perform { onSend() }
+                }
+            }, enabled = enabled) { Text(title) }
         },
     )
 }

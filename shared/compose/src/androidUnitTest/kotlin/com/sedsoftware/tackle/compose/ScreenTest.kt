@@ -24,6 +24,8 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateReportFormRu160", "CandidateReportEvidenceRu160", "CandidateReportOpenRu160",
+                "CandidateReportEmptyRu160", "CandidateReportRetryRu160",
                 "CandidateSafetyMutedRu160", "CandidateSafetyPageRetryRu160", "CandidateSafetyLoadErrorRu160",
                 "CandidateSafetyUnknownRu160", "CandidateSafetyBlockedRu160", "CandidateSafetyBlockAccountRu160",
                 "CandidateSafetyBlockDomainRu160", "CandidateSafetyUnmuteRu160", "CandidateSafetyCheckRu160",
@@ -121,7 +123,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
-            "SafetyAccount", "SafetyLists",
+            "SafetyAccount", "SafetyLists", "SafetyReport",
             "Filters", "FilterRules", "FilterEditor", "FilterKeywordError", "FilterPost",
             "FeaturedTags", "FeaturedTagsEmpty", "FeaturedTagsChangeError", "FeaturedTagsError", "FeaturedTagsSaving",
             "FeaturedTagsSuggestionsError", "ProfileEndorsements", "ProfileEndorsementsChangeError", "ProfileEndorsementsEmpty",
@@ -175,6 +177,11 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateReportProfile", "CandidateReportFromPost", "CandidateReportExpanded",
+            "CandidateReportRemoved", "CandidateReportNoOthers", "CandidateReportFormRu160",
+            "CandidateReportFormEn160", "CandidateReportEvidenceRu160", "CandidateReportEvidenceEn160",
+            "CandidateReportOpenRu160", "CandidateReportOpenEn160", "CandidateReportEmptyRu160",
+            "CandidateReportEmptyEn160", "CandidateReportRetryRu160", "CandidateReportRetryEn160",
             "CandidateSafetyLocal", "CandidateSafetyEmpty", "CandidateSafetyMutedRu160",
             "CandidateSafetyMutedEn160", "CandidateSafetyPageRetryRu160", "CandidateSafetyPageRetryEn160",
             "CandidateSafetyLoadErrorRu160", "CandidateSafetyLoadErrorEn160", "CandidateSafetyUnknownRu160",

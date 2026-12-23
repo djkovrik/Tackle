@@ -18,7 +18,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -28,11 +28,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -416,7 +418,10 @@ class PostCommandsTest : PostCommandsFixture() {
             first.assertIsFocused().assertIsDisplayed().key(Key.Escape)
             menu.assertIsFocused().performClick()
             report.performScrollTo().performClick()
-            onNodeWithText("Original post #40").performScrollTo().assertIsSelected()
+            onNodeWithTag("report-list").performScrollToIndex(1)
+            onNodeWithTag("report-posts").performClick()
+            onNodeWithTag("report-list").performScrollToIndex(2)
+            onNodeWithText("Original post #40").performScrollTo().assertIsOn()
             runOnIdle {
                 assertTrue(calls.isEmpty())
                 assertTrue(reports.isEmpty())

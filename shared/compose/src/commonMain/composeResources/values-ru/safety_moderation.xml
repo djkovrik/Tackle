@@ -15,8 +15,8 @@
     <string name="moderation_violation">Нарушение правил сервера</string>
     <string name="moderation_other">Другая причина</string>
     <string name="moderation_comment">Подробности (необязательно)</string>
-    <string name="moderation_required">Опишите причину</string>
-    <string name="moderation_rules">Выберите нарушенные правила</string>
+    <string name="moderation_required">Опишите причину (обязательно)</string>
+    <string name="moderation_rules">Выберите хотя бы одно нарушенное правило</string>
     <string name="moderation_posts">Приложить посты (необязательно)</string>
     <string name="moderation_no_posts">Нет доступных постов.</string>
     <string name="moderation_send">Отправить жалобу</string>
@@ -50,4 +50,16 @@
     <string name="moderation_session">Сеанс изменился. Откройте экран заново.</string>
     <string name="moderation_undo_label">%1$s — %2$s</string>
     <string name="moderation_loading">Загрузка ограничений…</string>
+    <string name="report_title">Жалоба</string>
+    <string name="report_recipient">Жалобу получат модераторы вашего сервера.</string>
+    <string name="report_count">Выбрано постов: %1$d</string>
+    <string name="report_original_selected">%1$s · Исходный пост выбран</string>
+    <string name="report_more">Ещё</string>
+    <string name="report_less">Скрыть</string>
+    <string name="report_expand">Раскрыть пост за %1$s</string>
+    <string name="report_collapse">Свернуть пост за %1$s</string>
+    <string name="report_no_other">Других доступных постов нет.</string>
+    <string name="report_loading">Загрузка постов…</string>
+    <string name="report_page_error">Не удалось загрузить остальные посты.</string>
+    <string name="window_close_report">Неотправленная жалоба будет потеряна.</string>
 </resources>

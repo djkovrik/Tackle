@@ -15,7 +15,7 @@ class WindowClose internal constructor(
     lifecycle: Lifecycle,
     private val stack: Value<ChildStack<*, RootComponent.Child>>,
 ) {
-    enum class Form { Profile, Editor, EditorWithAttachments, Edit, Collection, ListChanges, FilterChanges, PrivateNote }
+    enum class Form { Profile, Editor, EditorWithAttachments, Edit, Collection, ListChanges, FilterChanges, PrivateNote, Report }
 
     sealed interface Prompt {
         data object Idle : Prompt
@@ -78,6 +78,22 @@ class WindowClose internal constructor(
             if (draft.isNotEmpty()) forms += Form.Profile
         }
 
+        private fun collectCollection(route: RootComponent.Child.Collections) {
+            val component = route.component
+            if (component.model.value.discardRequest != null) component.onKeepEditing()
+            val model = watch(component.model)
+            if (model.addingMember || (model.draft != null && model.busy)) saving = true
+            if (model.dirty) forms += Form.Collection
+        }
+
+        private fun collectReport(route: RootComponent.Child.Moderation) {
+            val moderation = route.component
+            if (moderation.model.value.report?.discarding == true) moderation.onCloseReport()
+            val model = watch(moderation.model)
+            if (model.sendingReport) saving = true
+            if (model.report?.dirty == true) forms += Form.Report
+        }
+
         private fun collectFilter(route: RootComponent.Child.Filters) {
             val filters = route.component
             if (filters.model.value.confirmDiscard) filters.onDiscard(false)
@@ -90,6 +106,7 @@ class WindowClose internal constructor(
             for (entry in watch(root).items) {
                 when (val route = entry.instance) {
                     is RootComponent.Child.Main -> collectTabs(route.component)
+                    is RootComponent.Child.Moderation -> collectReport(route)
                     is RootComponent.Child.Filters -> collectFilter(route)
                     is RootComponent.Child.AccountProfile -> collectDetail(route.component)
                     is RootComponent.Child.Lists -> collectLists(route.component)
@@ -101,13 +118,7 @@ class WindowClose internal constructor(
                         val model = watch(route.component.model)
                         collectManagement(model.busy, model.draft)
                     }
-                    is RootComponent.Child.Collections -> {
-                        val component = route.component
-                        if (component.model.value.discardRequest != null) component.onKeepEditing()
-                        val model = watch(component.model)
-                        if (model.addingMember || (model.draft != null && model.busy)) saving = true
-                        if (model.dirty) forms += Form.Collection
-                    }
+                    is RootComponent.Child.Collections -> collectCollection(route)
                     is RootComponent.Child.Edit -> {
                         val edit = route.component
                         if (edit.model.value.confirmingDiscard) edit.onKeepEditing()

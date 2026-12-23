@@ -94,6 +94,13 @@ internal class ModerationEvents(private val component: ModerationComponent, val 
     var mounted = true
     val enabled get() = !model.busy && model.uncertain == null && model.confirmation == null
 
+    // An IME can send several replacements before the next composition.
+    fun comment(value: String) {
+        val current = component.model.value
+        if (!mounted || current.reportId != model.reportId || current.report == null) return
+        if (component.accepts(current)) component.onComment(value)
+    }
+
     fun perform(action: ModerationComponent.() -> Unit) {
         if (mounted && component.accepts(model) && !model.busy) component.action()
     }

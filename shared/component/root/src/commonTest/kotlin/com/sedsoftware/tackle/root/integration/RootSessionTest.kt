@@ -894,6 +894,9 @@ private fun RootComponent.checkReportTap(authorized: AuthorizedApi, mainOutput: 
     assertThat(childStack.active.instance).isEqualTo(moderation)
     assertThat(moderation.component.model.value.report?.comment).isEqualTo("Draft comment")
     onBack()
+    val draft = requireNotNull(moderation.component.model.value.report)
+    assertThat(draft.discarding).isEqualTo(true)
+    moderation.component.onDiscardReport(draft)
     verify(exactly(0)) { main.component.openPushNotifications() }
     onBack()
     verify(exactly(1)) { main.component.openPushNotifications() }
