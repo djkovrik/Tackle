@@ -13,6 +13,8 @@ import com.sedsoftware.tackle.domain.api.AlertsApi
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.Alert
 import com.sedsoftware.tackle.domain.model.AlertPage
+import com.sedsoftware.tackle.domain.model.AlertRequest
+import com.sedsoftware.tackle.domain.model.AlertRequestPage
 import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.main.StatusComponentGateways
@@ -20,12 +22,14 @@ import com.sedsoftware.tackle.notifications.Instances
 import com.sedsoftware.tackle.notifications.NotificationsApi
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent
 import com.sedsoftware.tackle.utils.test.ComponentTest
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -71,6 +75,44 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
         assertThat(component.section.value).isEqualTo(NotificationsTabComponent.Section.FOLLOW)
         assertThat(component.model.value.items).isEqualTo(listOf(follow))
         verifySuspend(exactly(0)) { alerts.alertRequests(null) }
+    }
+
+    @Test
+    fun leavingNotificationRequestsInvalidatesConfirmationAndHiddenRowCallbacks() {
+        val row = AlertRequest("request-09", account, 8)
+        everySuspend { alerts.alertRequests(null) } returns AlertRequestPage(listOf(row), null)
+        component.onSectionClick(NotificationsTabComponent.Section.REQUESTS)
+        val queue = component.alertRequests
+        queue.onDecision(row.id, false)
+        val stale = checkNotNull(queue.model.value.confirmation)
+        component.onSectionClick(NotificationsTabComponent.Section.ALERTS)
+        queue.onDecision(row.id, true)
+        queue.onAccountClick(account.id)
+        component.onSectionClick(NotificationsTabComponent.Section.REQUESTS)
+        queue.onConfirm(stale)
+        assertThat(queue.model.value.confirmation).isEqualTo(null)
+        assertThat(queue.model.value.items).isEqualTo(listOf(row))
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
+        verifySuspend(exactly(1)) { alerts.alertRequests(null) }
+        verifySuspend(exactly(0)) { alerts.respondToAlertRequest(row.id, true) }
+        verifySuspend(exactly(0)) { alerts.respondToAlertRequest(row.id, false) }
+    }
+
+    @Test
+    fun hiddenQueueStillDiscardsPendingDetailsAfterSafetyChange() {
+        val row = AlertRequest("request-10", account, 3)
+        val pending = CompletableDeferred<AlertRequest>()
+        everySuspend { alerts.alertRequests(null) } returns AlertRequestPage(listOf(row), null)
+        everySuspend { alerts.alertRequest(row.id) } calls { pending.await() }
+        component.onSectionClick(NotificationsTabComponent.Section.REQUESTS)
+        val queue = component.alertRequests
+        queue.onDetailsClick(row.id)
+        component.onSectionClick(NotificationsTabComponent.Section.ALERTS)
+        queue.onDetailsDismiss()
+        pending.complete(row)
+        component.onSectionClick(NotificationsTabComponent.Section.REQUESTS)
+        assertThat(queue.model.value.detail).isEqualTo(null)
+        assertThat(queue.model.value.loading).isEqualTo(false)
     }
 
     @Test

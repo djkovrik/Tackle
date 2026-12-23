@@ -51,7 +51,6 @@ class NotificationsTabComponentDefault(
     override val model: Value<Model> = store.asValue().map { it.model }
 
     private var destroyed = false
-    private val back = BackCallback(isEnabled = false) { onSectionClick(Section.ALERTS) }
     private val currentSection = MutableValue(Section.ALERTS)
     override val section: Value<Section> = currentSection
     override val alerts: AlertsComponent = AlertsComponentDefault(
@@ -60,10 +59,17 @@ class NotificationsTabComponentDefault(
     )
     override val alertRequests: AlertRequestsComponent = AlertRequestsComponentDefault(
         childContext("Notification requests"), storeFactory, alertsApi, dispatchers, session, alerts::refresh, output, owner,
+        queueVisible = { currentSection.value == Section.REQUESTS && lifecycle.state == Lifecycle.State.RESUMED },
     )
+
+    private val back = BackCallback(isEnabled = false) {
+        val prompt = alertRequests.model.value.confirmation
+        if (prompt != null) alertRequests.onCancel(prompt) else onSectionClick(Section.ALERTS)
+    }
 
     override fun onSectionClick(section: Section) {
         if (!active() || section == currentSection.value) return
+        alertRequests.model.value.confirmation?.let(alertRequests::onCancel)
         back.isEnabled = section != Section.ALERTS
         currentSection.value = section
         when (section) {

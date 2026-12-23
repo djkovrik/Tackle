@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -65,13 +66,17 @@ internal class AlertReturn(private var target: List<String>?) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AlertReturnScope(content: @Composable (AlertReturn) -> Unit) {
+internal fun AlertReturnScope(
+    afterFocus: suspend () -> Unit = {},
+    content: @Composable (AlertReturn) -> Unit,
+) {
     val navigation = rememberSaveable(
         saver = listSaver<AlertReturn, String>(
             save = { it.origin.orEmpty() },
             restore = { AlertReturn(it) },
         ),
     ) { AlertReturn(null) }
+    val restorePosition by rememberUpdatedState(afterFocus)
     var restoring by remember { mutableStateOf(navigation.returning) }
     val policy = if (restoring) PreserveRowOffset else LocalBringIntoViewSpec.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides policy) { content(navigation) }
@@ -79,6 +84,7 @@ internal fun AlertReturnScope(content: @Composable (AlertReturn) -> Unit) {
     LaunchedEffect(navigation) {
         if (restoring) {
             navigation.restore(focus)
+            restorePosition()
             restoring = false
         }
     }

@@ -4,6 +4,7 @@ import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.domain.model.AlertRequest
 
+@Suppress("TooManyFunctions")
 interface AlertRequestsComponent {
     val model: Value<Model>
 
@@ -17,10 +18,16 @@ interface AlertRequestsComponent {
     fun onAccountClick(id: String)
     fun onDetailsClick(id: String)
     fun onDetailsDismiss()
+    fun onSelectMode(enabled: Boolean)
+    fun onConfirm(confirmation: Confirmation)
+    fun onCancel(confirmation: Confirmation)
     fun onToggle(id: String)
     fun onDecision(id: String, accept: Boolean)
     fun onBatchDecision(accept: Boolean)
     fun onAccountBlocked(id: String)
+
+    // Each prompt has a unique identity even if the same IDs are selected again.
+    class Confirmation(val ids: List<String>, val accept: Boolean, val batch: Boolean)
 
     data class Model(
         val items: List<AlertRequest> = emptyList(),
@@ -37,5 +44,11 @@ interface AlertRequestsComponent {
         val accepted: Boolean? = null,
         val merging: Boolean = false,
         val mergePending: Boolean = false,
+        val selecting: Boolean = selected.isNotEmpty(),
+        val confirmation: Confirmation? = null,
+        val reconcile: Boolean = false,
+        val revision: Long = 0L,
+        val pageFailed: Boolean = false,
+        val decisionCount: Int = 0,
     )
 }

@@ -147,10 +147,22 @@ internal class AlertRequestsComponentTest : ComponentTest<AlertRequestsComponent
         everySuspend { api.respondToAlertRequest(first.id, false) } throws failure
         component.onRefresh()
         component.onDecision(first.id, false)
+        val cancelled = checkNotNull(model.confirmation)
+        component.onCancel(cancelled)
+        component.onConfirm(cancelled)
+        verifySuspend(exactly(0)) { api.respondToAlertRequest(first.id, false) }
+        component.onDecision(first.id, false)
+        component.onConfirm(checkNotNull(model.confirmation))
+        assertThat(model.reconcile).isTrue()
+        component.onDecision(first.id, false)
+        assertThat(model.confirmation).isNull()
+        component.onRetry()
+        assertThat(model.reconcile).isFalse()
         assertThat(model.items).isEqualTo(listOf(first, second))
         assertThat(refreshes).isEqualTo(0)
         everySuspend { api.respondToAlertRequest(first.id, false) } returns Unit
         component.onDecision(first.id, false)
+        component.onConfirm(checkNotNull(model.confirmation))
         component.onDecision(first.id, false)
         assertThat(model.accepted).isEqualTo(false)
         assertThat(refreshes).isEqualTo(1)
@@ -161,6 +173,11 @@ internal class AlertRequestsComponentTest : ComponentTest<AlertRequestsComponent
         assertThat(model.selected.isEmpty()).isTrue()
         component.onToggle(second.id)
         component.onBatchDecision(false)
+        val prompt = checkNotNull(model.confirmation)
+        component.onConfirm(prompt)
+        component.onConfirm(prompt)
+        component.onSelectMode(false)
+        component.onRefresh()
         component.onBatchDecision(false)
         assertThat(model.loading).isTrue()
         post.complete(Unit)
@@ -169,6 +186,33 @@ internal class AlertRequestsComponentTest : ComponentTest<AlertRequestsComponent
         verifySuspend(exactly(2)) { api.respondToAlertRequest(first.id, false) }
         verifySuspend(exactly(1)) { api.respondToAlertRequests(listOf(second.id), false) }
         verifySuspend(exactly(0)) { api.alertRequestsMerged() }
+    }
+
+    @Test
+    fun refreshKeepsLaterSelectionsAndDropsDisappearedIdsOnlyAfterAllPagesArrive() = runTest {
+        val later = second.copy(id = "opaque/000", account = second.account.copy(id = "later-account"))
+        everySuspend { api.alertRequests("007") } returns AlertRequestPage(listOf(second, later), null)
+        component.onOpen()
+        component.onLoadMore()
+        component.onSelectMode(true)
+        listOf(later, first, second).forEach { component.onToggle(it.id) }
+        everySuspend { api.alertRequests(null) } returns AlertRequestPage(listOf(second), "new-cursor")
+        everySuspend { api.alertRequests("new-cursor") } throws failure
+        component.onRefresh()
+        assertThat(model.items).isEqualTo(listOf(first, second, later))
+        assertThat(model.selected.toList()).isEqualTo(listOf(later.id, first.id, second.id))
+        everySuspend { api.alertRequests("new-cursor") } returns AlertRequestPage(listOf(later), null)
+        component.onRetry()
+        assertThat(model.selected.toList()).isEqualTo(listOf(later.id, second.id))
+        component.onBatchDecision(false)
+        val prompt = checkNotNull(model.confirmation)
+        component.onAccountBlocked(later.account.id)
+        component.onConfirm(prompt)
+        assertThat(model.confirmation).isNull()
+        assertThat(model.selected).isEqualTo(setOf(second.id))
+        component.onSelectMode(false)
+        assertThat(model.selected.isEmpty()).isTrue()
+        verifySuspend(exactly(0)) { api.respondToAlertRequests(prompt.ids, false) }
     }
 
     @Test

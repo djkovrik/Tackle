@@ -4,6 +4,7 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
+import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Confirmation
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
 
 class AlertRequestsComponentPreview(initial: Model = Model()) : AlertRequestsComponent {
@@ -19,6 +20,9 @@ class AlertRequestsComponentPreview(initial: Model = Model()) : AlertRequestsCom
     override fun onAccountClick(id: String) = Unit
     override fun onDetailsClick(id: String) = Unit
     override fun onDetailsDismiss() = Unit
+    override fun onSelectMode(enabled: Boolean) = Unit
+    override fun onConfirm(confirmation: Confirmation) = Unit
+    override fun onCancel(confirmation: Confirmation) = Unit
     override fun onToggle(id: String) = Unit
     override fun onDecision(id: String, accept: Boolean) = Unit
     override fun onBatchDecision(accept: Boolean) = Unit

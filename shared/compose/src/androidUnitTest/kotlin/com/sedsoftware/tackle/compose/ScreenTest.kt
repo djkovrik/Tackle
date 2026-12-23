@@ -24,6 +24,14 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateRequestQueueRu160",
+                "CandidateRequestSelectedRu160",
+                "CandidateRequestRejectRu160",
+                "CandidateRequestBulkAcceptRu160",
+                "CandidateRequestBulkRejectRu160",
+                "CandidateRequestReconcileRu160",
+                "CandidateRequestPageRetryRu160",
+                "CandidateRequestPendingRu160",
                 "CandidateAlertRowsMixedRu160",
                 "CandidateAlertRowsParticipantsRu160",
                 "CandidateAlertRowsMissingRu160",
@@ -193,6 +201,14 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateRequestQueueRu160", "CandidateRequestQueueEn160",
+            "CandidateRequestSelectedRu160", "CandidateRequestSelectedEn160",
+            "CandidateRequestRejectRu160", "CandidateRequestRejectEn160",
+            "CandidateRequestBulkAcceptRu160", "CandidateRequestBulkAcceptEn160",
+            "CandidateRequestBulkRejectRu160", "CandidateRequestBulkRejectEn160",
+            "CandidateRequestReconcileRu160", "CandidateRequestReconcileEn160",
+            "CandidateRequestPageRetryRu160", "CandidateRequestPageRetryEn160",
+            "CandidateRequestPendingRu160", "CandidateRequestPendingEn160",
             "CandidateAlertRowsMixedRu160", "CandidateAlertRowsMixedEn160",
             "CandidateAlertRowsParticipantsRu160", "CandidateAlertRowsParticipantsEn160",
             "CandidateAlertRowsMissingRu160", "CandidateAlertRowsMissingEn160",

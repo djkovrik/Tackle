@@ -8,6 +8,7 @@ import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.domain.model.AlertRequest
+import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Confirmation
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager.Page
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager.Preview
@@ -34,26 +35,41 @@ internal class AlertRequestsStoreProvider(
             executorFactory = coroutineExecutorFactory(dispatchers.main) {
                 var mergeJob: Job? = null
                 var detailsJob: Job? = null
+                onIntent<Intent.Leave> { dispatch(Msg.Leave) }
                 onIntent<Intent.Load> { intent ->
                     val current = state()
-                    val skip = intent.append && (!current.model.hasMore || current.model.failed)
+                    val skip = intent.append && (!current.model.hasMore || current.model.failed || current.model.reconcile)
                     if (!current.model.loading && !skip) forward(Action.Page(if (intent.append) current.nextMaxId else null))
                 }
                 onIntent<Intent.Retry> {
-                    if (!state().model.loading && state().model.failed) forward(Action.Page(state().nextMaxId))
+                    val current = state()
+                    if (!current.model.loading && (current.model.failed || current.model.reconcile)) {
+                        forward(Action.Page(if (current.model.reconcile) null else current.nextMaxId))
+                    }
                 }
                 onAction<Action.Page> { page ->
                     if (!manager.isCurrent()) return@onAction
+                    val depth = if (page.cursor == null) state().consumed.size + 1 else 1
+                    val uncertain = state().uncertain
+                    val required = if (page.cursor == null) state().model.selected + uncertain?.ids.orEmpty() else emptySet()
                     dispatch(Msg.Loading(page.cursor))
                     launch {
-                        val result = withContext(dispatchers.io + manager.request) { manager.load(page.cursor) }
+                        val result = withContext(dispatchers.io + manager.request) {
+                            manager.load(page.cursor, depth, required)
+                        }
                         ensureActive()
                         if (!manager.isCurrent()) return@launch
                         unwrap(
                             result = result,
-                            onSuccess = { dispatch(Msg.Loaded(it)) },
+                            onSuccess = { response ->
+                                val merge = uncertain?.accept == true && uncertain.ids.any { id ->
+                                    response.items.none { it.request.id == id }
+                                }
+                                dispatch(Msg.Loaded(response, merge))
+                                if (merge) forward(Action.Merge)
+                            },
                             onError = {
-                                val unsupported = page.cursor == null && it.unsupported()
+                                val unsupported = page.cursor == null && state().model.items.isEmpty() && it.unsupported()
                                 dispatch(Msg.Failed(unsupported))
                                 if (!unsupported) publish(Label.Error(it))
                             },
@@ -78,6 +94,9 @@ internal class AlertRequestsStoreProvider(
                             },
                         )
                     }
+                }
+                onIntent<Intent.SelectMode> {
+                    if (state().interactive && state().model.items.isNotEmpty()) dispatch(Msg.SelectMode(it.enabled))
                 }
                 onIntent<Intent.Toggle> {
                     if (state().actionable(it.id)) dispatch(Msg.Toggle(it.id))
@@ -108,23 +127,35 @@ internal class AlertRequestsStoreProvider(
                     }
                 }
                 onIntent<Intent.Respond> { intent ->
-                    val ids = intent.id?.let { listOf(it) } ?: state().model.selected.toList()
-                    if (ids.isEmpty() || !ids.all(state()::actionable) || !manager.isCurrent()) return@onIntent
+                    if (!manager.isCurrent()) return@onIntent
+                    val prompt = state().decision(intent) ?: return@onIntent
+                    if (prompt.batch || !prompt.accept) dispatch(Msg.Prompt(prompt)) else forward(Action.Write(prompt))
+                }
+                onIntent<Intent.Cancel> {
+                    if (state().model.confirmation === it.prompt) dispatch(Msg.Prompt(null))
+                }
+                onIntent<Intent.Confirm> {
+                    if (state().model.confirmation === it.prompt) forward(Action.Write(it.prompt))
+                }
+                onAction<Action.Write> { action ->
+                    val prompt = action.prompt
+                    if (!manager.isCurrent()) return@onAction
                     dispatch(Msg.Busy)
                     launch {
                         val result = withContext(dispatchers.io + manager.request) {
-                            manager.respond(ids, intent.id == null, intent.accept)
+                            manager.respond(prompt.ids, prompt.batch, prompt.accept)
                         }
                         ensureActive()
                         if (!manager.isCurrent()) return@launch
                         unwrap(
                             result = result,
                             onSuccess = {
-                                dispatch(Msg.Handled(ids.toSet(), intent.accept))
-                                if (intent.accept) forward(Action.Merge) else publish(Label.RefreshFeed)
+                                dispatch(Msg.Handled(prompt.ids.toSet(), prompt.accept))
+                                if (prompt.accept) forward(Action.Merge) else publish(Label.RefreshFeed)
                             },
                             onError = {
-                                dispatch(Msg.Unchanged)
+                                // A failed receipt may follow a partial or completed server write.
+                                dispatch(Msg.Uncertain(prompt))
                                 publish(Label.Error(it))
                             },
                         )
@@ -147,26 +178,34 @@ internal class AlertRequestsStoreProvider(
                 when (msg) {
                     is Msg.Loading -> copy(
                         opened = true,
-                        model = model.copy(loading = true, failed = false, unsupported = false, detail = null),
+                        model = model.copy(loading = true, failed = false, pageFailed = false, unsupported = false, confirmation = null),
                         nextMaxId = msg.cursor,
                         blocked = if (msg.cursor == null) emptySet() else blocked,
                     )
-                    is Msg.Loaded -> loaded(msg.page)
+                    Msg.Leave -> copy(model = model.copy(confirmation = null, revision = model.revision + 1))
+                    is Msg.Loaded -> loaded(msg.page, msg.merge)
                     is Msg.Failed -> if (msg.unsupported) {
                         copy(model = model.copy(
                             loading = false, unsupported = true, items = emptyList(), selected = emptySet(), hasMore = false,
+                            selecting = false, reconcile = false, detail = null,
                         ))
                     } else {
-                        copy(model = model.copy(loading = false, failed = true))
+                        copy(model = model.copy(loading = false, failed = true, pageFailed = nextMaxId != null))
                     }
                     Msg.PolicyLoading -> copy(model = model.copy(policyLoading = true, policyFailed = false, policyUnsupported = false))
                     is Msg.PolicyLoaded -> copy(model = model.copy(policyLoading = false, policy = msg.policy))
                     is Msg.PolicyFailed -> copy(
                         model = model.copy(policyLoading = false, policyFailed = !msg.unsupported, policyUnsupported = msg.unsupported),
                     )
+                    is Msg.SelectMode -> copy(model = model.copy(
+                        selecting = msg.enabled,
+                        revision = model.revision + 1,
+                        selected = if (msg.enabled) model.selected else emptySet(),
+                    ))
+                    is Msg.Prompt -> copy(model = model.copy(confirmation = msg.prompt))
                     is Msg.Toggle -> {
                         val selected = if (msg.id in model.selected) model.selected - msg.id else model.selected + msg.id
-                        copy(model = model.copy(selected = selected))
+                        copy(model = model.copy(selected = selected, selecting = true))
                     }
                     is Msg.Blocked -> {
                         val ids = model.items.filter { it.account.id == msg.accountId }.map { it.id }.toSet()
@@ -175,11 +214,16 @@ internal class AlertRequestsStoreProvider(
                             model = model.copy(
                                 items = model.items.filterNot { it.id in ids },
                                 selected = model.selected - ids,
+                                selecting = model.selecting && ids.size < model.items.size,
+                                confirmation = model.confirmation?.takeUnless { it.ids.any(ids::contains) },
                                 detail = model.detail?.takeUnless { it.id in ids },
                             ),
                         )
                     }
-                    Msg.Busy -> copy(model = model.copy(loading = true))
+                    Msg.Busy -> copy(model = model.copy(loading = true, confirmation = null))
+                    is Msg.Uncertain -> copy(uncertain = msg.prompt, model = model.copy(
+                        loading = false, reconcile = true, accepted = null, decisionCount = 0, failed = false, pageFailed = false,
+                    ))
                     Msg.Unchanged -> copy(model = model.copy(loading = false))
                     is Msg.Details -> details(msg.preview)
                     Msg.Dismiss -> copy(model = model.copy(detail = null))
@@ -187,10 +231,12 @@ internal class AlertRequestsStoreProvider(
                         handled = handled + msg.ids,
                         model = model.copy(
                             loading = false,
-                            detail = null,
+                            detail = model.detail?.takeUnless { it.id in msg.ids },
                             items = model.items.filterNot { it.id in msg.ids },
                             selected = model.selected - msg.ids,
                             accepted = msg.accept,
+                            decisionCount = msg.ids.size,
+                            selecting = false,
                             merging = msg.accept || model.merging,
                             mergePending = !msg.accept && model.mergePending,
                         ),
@@ -218,8 +264,8 @@ internal class AlertRequestsStoreProvider(
     private fun AlertRequest.redact(restricted: Set<String>): AlertRequest =
         if (id in restricted) copy(lastStatus = null) else this
 
-    private fun State.loaded(page: Page): State {
-        val cursors = if (nextMaxId == null) emptySet() else consumed + nextMaxId
+    private fun State.loaded(page: Page, merge: Boolean): State {
+        val cursors = if (nextMaxId == null) page.consumed else consumed + page.consumed
         val next = page.nextMaxId?.takeUnless { it.isBlank() || it in cursors }
         val previous = if (nextMaxId == null) emptyList() else model.items
         val restricted = (if (nextMaxId == null) emptySet() else suppressed) + page.items.filter { it.suppressed }.map { it.request.id }
@@ -227,8 +273,14 @@ internal class AlertRequestsStoreProvider(
         val rows = (previous + incoming).distinctBy { it.id }.map { it.redact(restricted) }
         return copy(
             suppressed = restricted,
+            uncertain = null,
             model = model.copy(
+                merging = merge || model.merging,
                 items = rows,
+                detail = model.detail?.takeIf { nextMaxId != null }?.redact(restricted),
+                revision = model.revision + 1,
+                reconcile = false,
+                selecting = model.selecting && rows.isNotEmpty(),
                 selected = model.selected.intersect(rows.map { it.id }.toSet()),
                 loading = false,
                 hasMore = next != null,
@@ -242,17 +294,22 @@ internal class AlertRequestsStoreProvider(
 
     private sealed interface Action {
         data class Page(val cursor: String?) : Action
+        data class Write(val prompt: Confirmation) : Action
         data object Merge : Action
     }
 
     private sealed interface Msg {
         data class Loading(val cursor: String?) : Msg
-        data class Loaded(val page: Page) : Msg
+        data object Leave : Msg
+        data class Loaded(val page: Page, val merge: Boolean) : Msg
         data class Failed(val unsupported: Boolean) : Msg
         data object PolicyLoading : Msg
         data class PolicyLoaded(val policy: AlertPolicy) : Msg
         data class PolicyFailed(val unsupported: Boolean) : Msg
         data class Toggle(val id: String) : Msg
+        data class SelectMode(val enabled: Boolean) : Msg
+        data class Prompt(val prompt: Confirmation?) : Msg
+        data class Uncertain(val prompt: Confirmation) : Msg
         data class Blocked(val accountId: String) : Msg
         data object Busy : Msg
         data object Unchanged : Msg

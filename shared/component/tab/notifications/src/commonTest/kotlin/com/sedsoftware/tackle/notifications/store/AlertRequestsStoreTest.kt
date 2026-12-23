@@ -82,7 +82,7 @@ internal class AlertRequestsStoreTest : StoreTest<Intent, State, Label>() {
         assertThat(store.state.model.merging).isFalse()
         batch.forEach { store.accept(Intent.Toggle(it)) }
         store.accept(Intent.Respond(null, true))
-        store.accept(Intent.Respond(null, true))
+        store.accept(Intent.Confirm(checkNotNull(store.state.model.confirmation)))
         assertThat(store.state.model.selected.isEmpty()).isTrue()
         assertThat(store.state.model.items.isEmpty()).isTrue()
         assertThat(labels.size).isEqualTo(1)
@@ -100,11 +100,13 @@ internal class AlertRequestsStoreTest : StoreTest<Intent, State, Label>() {
         everySuspend { api.respondToAlertRequest(third.id, false) } returns Unit
         store.accept(Intent.Respond(first.id, true))
         store.accept(Intent.Respond(second.id, false))
+        store.accept(Intent.Confirm(checkNotNull(store.state.model.confirmation)))
         assertThat(store.state.model.merging).isTrue()
         dispatchers.io.scheduler.advanceUntilIdle()
         assertThat(store.state.model.merging).isFalse()
         assertThat(store.state.model.mergePending).isTrue()
         store.accept(Intent.Respond(third.id, false))
+        store.accept(Intent.Confirm(checkNotNull(store.state.model.confirmation)))
         assertThat(store.state.model.mergePending).isTrue()
         assertThat(store.state.model.accepted).isEqualTo(false)
         assertThat(store.state.model.items.isEmpty()).isTrue()
@@ -119,6 +121,7 @@ internal class AlertRequestsStoreTest : StoreTest<Intent, State, Label>() {
         store.accept(Intent.Respond(first.id, true))
         batch.forEach { store.accept(Intent.Toggle(it)) }
         store.accept(Intent.Respond(null, true))
+        store.accept(Intent.Confirm(checkNotNull(store.state.model.confirmation)))
         assertThat(store.state.model.items.isEmpty()).isTrue()
         assertThat(labels.isEmpty()).isTrue()
         dispatchers.io.scheduler.advanceUntilIdle()
@@ -137,6 +140,7 @@ internal class AlertRequestsStoreTest : StoreTest<Intent, State, Label>() {
         everySuspend { api.alertRequestsMerged() } throws IllegalStateException("offline")
         batch.forEach { store.accept(Intent.Toggle(it)) }
         store.accept(Intent.Respond(null, true))
+        store.accept(Intent.Confirm(checkNotNull(store.state.model.confirmation)))
         assertThat(store.state.model.mergePending).isTrue()
         assertThat(store.state.model.accepted).isEqualTo(true)
         store.accept(Intent.Retry)
@@ -144,6 +148,63 @@ internal class AlertRequestsStoreTest : StoreTest<Intent, State, Label>() {
         assertThat(store.state.model.items.isEmpty()).isTrue()
         assertThat(labels.isEmpty()).isTrue()
         verifySuspend(exactly(1)) { api.respondToAlertRequests(batch, true) }
+    }
+
+    @Test
+    fun onlyTheLivePromptCanWriteAndNewReadsInvalidateItEvenForTheSameRows() = runTest {
+        batch.reversed().forEach { store.accept(Intent.Toggle(it)) }
+        store.accept(Intent.Respond(null, false))
+        val cancelled = checkNotNull(store.state.model.confirmation)
+        store.accept(Intent.Cancel(cancelled))
+        store.accept(Intent.Respond(null, false))
+        val stale = checkNotNull(store.state.model.confirmation)
+        store.accept(Intent.Confirm(cancelled))
+        store.accept(Intent.Load())
+        store.accept(Intent.Confirm(stale))
+        assertThat(store.state.model.confirmation).isNull()
+        assertThat(store.state.model.selected.toList()).isEqualTo(batch.reversed())
+        store.accept(Intent.Respond(null, false))
+        val current = checkNotNull(store.state.model.confirmation)
+        store.accept(Intent.Cancel(stale))
+        store.accept(Intent.Toggle(first.id))
+        assertThat(current.ids).isEqualTo(batch.reversed())
+        assertThat(current.accept).isFalse()
+        verifySuspend(exactly(0)) { api.respondToAlertRequests(batch.reversed(), false) }
+        everySuspend { api.respondToAlertRequests(batch.reversed(), false) } returns Unit
+        store.accept(Intent.Confirm(current))
+        store.accept(Intent.Confirm(current))
+        assertThat(store.state.model.items).isEqualTo(listOf(first))
+        assertThat(store.state.model.decisionCount).isEqualTo(2)
+        assertThat(store.state.model.selecting).isFalse()
+        verifySuspend(exactly(1)) { api.respondToAlertRequests(batch.reversed(), false) }
+    }
+
+    @Test
+    fun partialWriteAndFailedReconciliationPreserveRowsUntilFreshRead() = runTest {
+        batch.forEach { store.accept(Intent.Toggle(it)) }
+        everySuspend { api.respondToAlertRequests(batch, true) } throws IllegalStateException("lost receipt")
+        store.accept(Intent.Respond(null, true))
+        val prompt = checkNotNull(store.state.model.confirmation)
+        store.accept(Intent.Confirm(prompt))
+        store.accept(Intent.Load(append = true))
+        store.accept(Intent.Respond(null, true))
+        assertThat(store.state.model.confirmation).isNull()
+        assertThat(store.state.model.reconcile).isTrue()
+        everySuspend { api.alertRequests(null) } throws IllegalStateException("offline")
+        store.accept(Intent.Retry)
+        assertThat(store.state.model.failed).isTrue()
+        assertThat(store.state.model.reconcile).isTrue()
+        assertThat(store.state.model.items).isEqualTo(page.items)
+        assertThat(store.state.model.selected.toList()).isEqualTo(batch)
+        everySuspend { api.alertRequests(null) } returns AlertRequestPage(listOf(third, first), null)
+        store.accept(Intent.Retry)
+        store.accept(Intent.Confirm(prompt))
+        assertThat(store.state.model.selected).isEqualTo(setOf(third.id))
+        assertThat(store.state.model.reconcile).isFalse()
+        assertThat(store.state.model.accepted).isNull()
+        verifySuspend(exactly(0)) { api.alertRequests("007") }
+        verifySuspend(exactly(1)) { api.respondToAlertRequests(batch, true) }
+        verifySuspend(exactly(0)) { api.respondToAlertRequests(listOf(third.id), true) }
     }
 
     @Test

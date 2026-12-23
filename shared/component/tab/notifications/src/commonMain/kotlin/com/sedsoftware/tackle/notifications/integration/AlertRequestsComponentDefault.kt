@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.doOnDestroy
+import com.arkivanov.essenty.lifecycle.subscribe
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
@@ -13,6 +14,7 @@ import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.main.domain.StatusSession
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
+import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Confirmation
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager
 import com.sedsoftware.tackle.notifications.store.AlertRequestsStore
@@ -33,6 +35,7 @@ class AlertRequestsComponentDefault(
     refreshFeed: () -> Unit,
     private val output: (ComponentOutput) -> Unit,
     owner: StatusSession? = null,
+    private val queueVisible: () -> Boolean = { true },
 ) : AlertRequestsComponent, ComponentContext by componentContext {
     private val store: AlertRequestsStore = instanceKeeper.getStore {
         AlertRequestsStoreProvider(storeFactory, AlertRequestsManager(api, owner, session), dispatchers).create()
@@ -52,6 +55,7 @@ class AlertRequestsComponentDefault(
                 }
             }
         }
+        lifecycle.subscribe(onPause = { store.accept(Intent.Leave) })
         lifecycle.doOnDestroy {
             destroyed = true
             scope.cancel()
@@ -61,7 +65,12 @@ class AlertRequestsComponentDefault(
     private var destroyed = false
 
     private fun submit(intent: Intent) {
-        if (!destroyed && store.isCurrent()) store.accept(intent)
+        if (destroyed || !store.isCurrent()) return
+        when (intent) {
+            // Safety changes can invalidate a preview while the queue is hidden.
+            is Intent.Policy, is Intent.Blocked, is Intent.Cancel, Intent.Dismiss -> store.accept(intent)
+            else -> if (queueVisible()) store.accept(intent)
+        }
     }
 
     override fun onOpen() {
@@ -79,13 +88,18 @@ class AlertRequestsComponentDefault(
     override fun onPolicyRefresh() = submit(Intent.Policy())
     override fun onSavePolicy(policy: AlertPolicy) = submit(Intent.Policy(policy))
     override fun onAccountClick(id: String) {
-        if (!destroyed && store.isCurrent() && model.value.items.any { it.account.id == id }) {
+        if (destroyed || !store.isCurrent() || !queueVisible()) return
+        val current = model.value
+        if (current.confirmation == null && current.items.any { it.account.id == id }) {
             output(ComponentOutput.SingleStatus.AuthorRequested(id))
         }
     }
 
     override fun onDetailsClick(id: String) = submit(Intent.Details(id))
     override fun onDetailsDismiss() = submit(Intent.Dismiss)
+    override fun onSelectMode(enabled: Boolean) = submit(Intent.SelectMode(enabled))
+    override fun onConfirm(confirmation: Confirmation) = submit(Intent.Confirm(confirmation))
+    override fun onCancel(confirmation: Confirmation) = submit(Intent.Cancel(confirmation))
     override fun onToggle(id: String) = submit(Intent.Toggle(id))
     override fun onDecision(id: String, accept: Boolean) = submit(Intent.Respond(id, accept))
     override fun onBatchDecision(accept: Boolean) = submit(Intent.Respond(null, accept))

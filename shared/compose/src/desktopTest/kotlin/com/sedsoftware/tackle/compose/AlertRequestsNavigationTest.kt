@@ -48,9 +48,11 @@ class AlertRequestsNavigationTest : AlertsHttpSession() {
             click("alerts-feed-tab")
             awaitTag("alerts-row-round-1")
             choose("alerts-queues", "Notification requests")
+            click("alerts-select-mode")
             click("alerts-select-2")
             click("alerts-select-3")
             click("alerts-accept-selected")
+            click("alerts-confirm")
             val expectedLoads = 3
             waitUntil(timeoutMillis = timeoutMs) { calls.count { it == feed } == expectedLoads }
             click("alerts-feed-tab")
@@ -106,10 +108,13 @@ class AlertRequestsNavigationTest : AlertsHttpSession() {
             click("alerts-feed-tab")
             choose("alerts-queues", "Notification requests")
             click("alerts-dismiss-request-1")
+            click("alerts-confirm")
             awaitCall("POST $requests/1/dismiss")
+            click("alerts-select-mode")
             click("alerts-select-2")
             click("alerts-select-3")
             click("alerts-dismiss-selected")
+            click("alerts-confirm")
             awaitCall("POST $requests/dismiss id[]=2&id[]=3")
             assertTrue(calls.none { it == merged || it.contains("/follow_requests") })
         }
