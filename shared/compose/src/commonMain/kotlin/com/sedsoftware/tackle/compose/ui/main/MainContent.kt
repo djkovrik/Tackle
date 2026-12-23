@@ -55,7 +55,7 @@ private fun ChildrenContent(
             is MainComponent.Child.ExploreTab -> ExploreTabContent(component = child.component)
             is MainComponent.Child.PublicationsTab -> PublicationsTabContent(component = child.component)
             is MainComponent.Child.NotificationsTab -> NotificationsTabContent(component = child.component)
-            is MainComponent.Child.ProfileTab -> ProfileTabContent(component = child.component)
+            is MainComponent.Child.ProfileTab -> ProfileTabContent(component = child.component, requests = child.followRequests)
         }
     }
 }

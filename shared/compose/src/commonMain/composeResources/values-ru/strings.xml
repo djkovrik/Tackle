@@ -443,6 +443,16 @@
 
     <string name="requests_title">Заявки на подписку</string>
     <string name="requests_incoming">Входящие</string>
+    <string name="requests_from_notifications">Из уведомлений</string>
+    <string name="requests_accept_label">Принять заявку на подписку от %1$s</string>
+    <string name="requests_reject_label">Отклонить заявку на подписку от %1$s</string>
+    <string name="requests_confirm_reject">Отклонить заявку на подписку от %1$s?</string>
+    <string name="requests_sending">Отправляем решение…</string>
+    <string name="requests_checking">Проверяем статус заявки…</string>
+    <string name="requests_decision_error">Не удалось отправить решение. Повторите действие.</string>
+    <string name="requests_unknown">Статус заявки неизвестен</string>
+    <string name="requests_uncertain">Не удалось подтвердить результат. Перед повтором проверьте заявку.</string>
+    <string name="requests_check_status">Проверить статус заявки</string>
     <string name="requests_accept">Принять</string>
     <string name="requests_reject">Отклонить</string>
     <string name="requests_accepted">Заявка принята</string>

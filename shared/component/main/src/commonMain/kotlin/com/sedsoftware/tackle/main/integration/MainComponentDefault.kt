@@ -4,6 +4,7 @@ import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import kotlinx.coroutines.flow.firstOrNull
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.active
@@ -32,6 +33,8 @@ import com.sedsoftware.tackle.main.gateway.StatusComponentSettings
 import com.sedsoftware.tackle.main.gateway.StatusComponentTools
 import com.sedsoftware.tackle.main.model.MainScreenTab
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent
+import com.sedsoftware.tackle.notifications.ProfileFollowRequestsComponent
+import com.sedsoftware.tackle.notifications.integration.FollowRequestsComponentDefault
 import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponentDefault
 import com.sedsoftware.tackle.profile.ProfileTabComponent
 import com.sedsoftware.tackle.profile.integration.ProfileTabComponentDefault
@@ -50,6 +53,7 @@ class MainComponentDefault internal constructor(
     private val publicationsTabComponent: (ComponentContext, (ComponentOutput) -> Unit) -> PublicationsTabComponent,
     private val notificationsTabComponent: (ComponentContext, (ComponentOutput) -> Unit) -> NotificationsTabComponent,
     private val profileTabComponent: (ComponentContext, (ComponentOutput) -> Unit) -> ProfileTabComponent,
+    private val profileRequests: ((ComponentContext) -> ProfileFollowRequestsComponent)? = null,
 ) : MainComponent, ComponentContext by componentContext {
 
     constructor(
@@ -107,6 +111,8 @@ class MainComponentDefault internal constructor(
         },
         notificationsTabComponent = { childContext, componentOutput ->
             NotificationsTabComponentDefault(
+                queueContext = componentContext,
+                revisions = (settings as? com.sedsoftware.tackle.domain.api.SessionRevisionSource)?.sessionRevision,
                 api = NotificationsComponentApi(authorizedApi),
                 alertsApi = authorizedApi,
                 statusApi = StatusComponentApi(authorizedApi, database, statusSession),
@@ -117,6 +123,19 @@ class MainComponentDefault internal constructor(
                 componentContext = childContext,
                 storeFactory = storeFactory,
                 output = componentOutput,
+            )
+        },
+        profileRequests = { context ->
+            FollowRequestsComponentDefault(
+                componentContext = context.childContext("Follow requests"),
+                queueContext = componentContext,
+                revisions = (settings as? com.sedsoftware.tackle.domain.api.SessionRevisionSource)?.sessionRevision,
+                storeFactory = storeFactory,
+                api = NotificationsComponentApi(authorizedApi),
+                owner = statusSession,
+                session = { "${settings.domainNormalized}|${settings.ownId}|${settings.token}" },
+                dispatchers = dispatchers,
+                output = mainOutput,
             )
         },
         profileTabComponent = { childContext, componentOutput ->
@@ -175,7 +194,9 @@ class MainComponentDefault internal constructor(
     override fun onAccountBlocked(accountId: String) {
         explore?.search?.invalidateResults()
         explore?.discovery?.invalidateResults()
-        notifications?.onAccountBlocked(accountId)
+        notifications?.onAccountBlocked(accountId) ?: stack.value.items.firstNotNullOfOrNull {
+            (it.instance as? Child.ProfileTab)?.followRequests
+        }?.onAccountBlocked(accountId)
     }
 
     override fun reloadHomeAfterListChange() {
@@ -250,7 +271,9 @@ class MainComponentDefault internal constructor(
             is Config.ExploreTab -> Child.ExploreTab(exploreTabComponent(componentContext, mainComponentOutput))
             is Config.PublicationsTab -> Child.PublicationsTab(publicationsTabComponent(componentContext, mainComponentOutput))
             is Config.NotificationsTab -> Child.NotificationsTab(notificationsTabComponent(componentContext, mainComponentOutput))
-            is Config.ProfileTab -> Child.ProfileTab(profileTabComponent(componentContext, mainComponentOutput))
+            is Config.ProfileTab -> Child.ProfileTab(
+                profileTabComponent(componentContext, mainComponentOutput), profileRequests?.invoke(componentContext),
+            )
         }
 
     @Serializable

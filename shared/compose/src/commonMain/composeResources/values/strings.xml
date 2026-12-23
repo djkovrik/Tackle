@@ -446,6 +446,16 @@
 
     <string name="requests_title">Follow requests</string>
     <string name="requests_incoming">Incoming</string>
+    <string name="requests_from_notifications">From notifications</string>
+    <string name="requests_accept_label">Accept the follow request from %1$s</string>
+    <string name="requests_reject_label">Reject the follow request from %1$s</string>
+    <string name="requests_confirm_reject">Reject the follow request from %1$s?</string>
+    <string name="requests_sending">Sending decision…</string>
+    <string name="requests_checking">Checking request status…</string>
+    <string name="requests_decision_error">Couldn’t send your decision. Try again.</string>
+    <string name="requests_unknown">Request status unknown</string>
+    <string name="requests_uncertain">Couldn’t confirm your decision. Check the request before trying again.</string>
+    <string name="requests_check_status">Check request status</string>
     <string name="requests_accept">Accept</string>
     <string name="requests_reject">Reject</string>
     <string name="requests_accepted">Accepted</string>

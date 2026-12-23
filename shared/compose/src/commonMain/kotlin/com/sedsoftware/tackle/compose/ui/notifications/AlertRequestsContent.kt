@@ -339,7 +339,7 @@ private fun RequestFooter(model: Model, component: AlertRequestsComponent, queue
 internal fun RequestsHeading(title: StringResource, enabled: Boolean, back: () -> Unit, refresh: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AlertsBack(back)
-        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         TackleAppBarButton(
             Res.drawable.scheduled_refresh, Res.string.scheduled_refresh, Modifier.testTag("alerts-refresh"), enabled, refresh,
         )

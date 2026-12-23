@@ -3,7 +3,7 @@ package com.sedsoftware.tackle.notifications
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Account
 
-interface NotificationsTabComponent {
+interface NotificationsTabComponent : FollowRequestsComponent {
     enum class Section { ALERTS, REQUESTS, POLICY, FOLLOW }
 
     val alerts: AlertsComponent
@@ -11,7 +11,7 @@ interface NotificationsTabComponent {
     val section: Value<Section>
     fun onSectionClick(section: Section)
 
-    val model: Value<Model>
+    override val model: Value<Model>
     fun onSourceClick(notifications: Boolean)
     fun onAccountClick(id: String)
     fun onDecision(id: String, accept: Boolean)
@@ -19,6 +19,8 @@ interface NotificationsTabComponent {
     fun onRefresh()
     fun onLoadMore()
     fun onRetry()
+
+    class Confirmation(val id: String)
 
     data class Model(
         val items: List<Account> = emptyList(),
@@ -30,5 +32,9 @@ interface NotificationsTabComponent {
         val outcomes: Map<String, Boolean> = emptyMap(),
         val inactive: Set<String> = emptySet(),
         val unverified: Set<String> = emptySet(),
+        val revision: Long = 0,
+        val confirmation: Confirmation? = null,
+        val uncertainId: String? = null,
+        val failedId: String? = null,
     )
 }

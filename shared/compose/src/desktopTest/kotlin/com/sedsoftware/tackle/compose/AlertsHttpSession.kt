@@ -33,6 +33,7 @@ abstract class AlertsHttpSession : NavigationTestSession() {
     protected val timeoutMs = 10.seconds.inWholeMilliseconds
     private lateinit var server: HttpServer
     protected val calls = CopyOnWriteArrayList<String>()
+    protected open val networkRelationships = false
     protected val replies = mutableMapOf<String, () -> Reply>()
 
     protected data class Reply(val json: String, val code: Int = HTTP_OK, val link: String? = null)
@@ -53,7 +54,8 @@ abstract class AlertsHttpSession : NavigationTestSession() {
         return object : AuthorizedApi by network.authorized {
             override suspend fun verifyCredentials() = default.verifyCredentials()
             override suspend fun getPreferences() = default.getPreferences()
-            override suspend fun getRelationships(ids: List<String>) = default.getRelationships(ids)
+            override suspend fun getRelationships(ids: List<String>) =
+                if (networkRelationships) network.authorized.getRelationships(ids) else default.getRelationships(ids)
             override suspend fun getSafetyRelationship(id: String) = default.getSafetyRelationship(id)
             override suspend fun getFamiliarFollowers(id: String) = default.getFamiliarFollowers(id)
         }

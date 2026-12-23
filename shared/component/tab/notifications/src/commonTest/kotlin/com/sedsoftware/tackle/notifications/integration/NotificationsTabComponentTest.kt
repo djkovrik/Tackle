@@ -18,6 +18,7 @@ import com.sedsoftware.tackle.domain.model.AlertRequestPage
 import com.sedsoftware.tackle.domain.model.MarkerTimeline
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.main.StatusComponentGateways
+import com.sedsoftware.tackle.notifications.FollowAction
 import com.sedsoftware.tackle.notifications.Instances
 import com.sedsoftware.tackle.notifications.NotificationsApi
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent
@@ -128,16 +129,18 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
 
         val failure = IllegalStateException("offline")
         everySuspend { api.respondToFollowRequest(id, false) } throws failure
-        component.onDecision(id, false)
+        reject(id)
         assertThat(componentOutput.last()).isEqualTo(ComponentOutput.Common.ErrorCaught(failure))
         assertThat(component.model.value.outcomes.isEmpty()).isEqualTo(true)
-        everySuspend { api.respondToFollowRequest(id, false) } returns Relationship(id)
-        component.onDecision(id, false)
+        component.onRetry()
+        assertThat(component.model.value.failedId).isEqualTo(id)
+        everySuspend { api.respondToFollowRequest(id, false) } returns Relationship(id, requestedBy = false)
+        reject(id)
         assertThat(component.model.value.outcomes).isEqualTo(mapOf(id to false))
         component.onSourceClick(false)
         lifecycle.pause()
         lifecycle.resume()
-        verifySuspend(exactly(3)) { api.getFollowRequests(null) }
+        verifySuspend(exactly(2)) { api.getFollowRequests(null) }
         assertThat(component.model.value.items).isEqualTo(listOf(account))
         assertThat(component.model.value.outcomes).isEqualTo(mapOf(id to false))
     }
@@ -164,10 +167,10 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
         val later = account.copy(id = "later")
         everySuspend { api.getFollowRequests(null) } returns AccountPage(listOf(account), "next")
         everySuspend { api.getFollowRequests("next") } returns AccountPage(listOf(later), "more")
-        everySuspend { api.respondToFollowRequest(account.id, false) } returns Relationship(account.id)
+        everySuspend { api.respondToFollowRequest(account.id, false) } returns Relationship(account.id, requestedBy = false)
         component.onRefresh()
         component.onLoadMore()
-        component.onDecision(account.id, false)
+        reject(account.id)
         component.onAccountClick(later.id)
         lifecycle.pause()
         component.onAccountBlocked(later.id)
@@ -197,6 +200,9 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
         everySuspend { api.respondToFollowRequest(later.id, true) } throws TackleException.RemoteServerException(null, 404, null)
         repeat(2) { component.onDecision(later.id, true) }
         verifySuspend(exactly(1)) { api.respondToFollowRequest(later.id, true) }
+        assertThat(component.model.value.uncertainId).isEqualTo(later.id)
+        everySuspend { api.getRelationships(listOf(later.id)) } returns listOf(Relationship(later.id, requestedBy = false))
+        component.onRetry()
         assertThat(component.model.value.inactive).isEqualTo(setOf(later.id))
     }
 
@@ -216,5 +222,32 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
         component.onSourceClick(true)
         assertThat(component.model.value.items).isEqualTo(listOf(account))
         assertThat(component.model.value.outcomes).isEqualTo(mapOf(id to true))
+    }
+
+    @Test
+    fun leavingAndReopeningInvalidatesEveryCapturedFollowAction() {
+        everySuspend { api.getFollowRequests(null) } returns AccountPage(listOf(account), null)
+        component.onRefresh()
+        val first = component.model.value.revision
+        component.onDecision(account.id, false)
+        val prompt = component.model.value
+        component.onSectionClick(NotificationsTabComponent.Section.ALERTS)
+        component.onDecision(account.id, true)
+        component.onSectionClick(NotificationsTabComponent.Section.FOLLOW)
+        component.onFollow(first, FollowAction.Profile(account.id))
+        component.onFollow(first, FollowAction.Decide(account.id, true))
+        component.onFollow(first, FollowAction.Source(true))
+        component.onFollow(prompt.revision, FollowAction.Confirm(checkNotNull(prompt.confirmation)))
+        assertThat(component.model.value.confirmation).isEqualTo(null)
+        assertThat(component.model.value.notifications).isEqualTo(false)
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
+        verifySuspend(exactly(0)) { api.respondToFollowRequest(account.id, true) }
+        verifySuspend(exactly(0)) { api.respondToFollowRequest(account.id, false) }
+    }
+
+    private fun reject(id: String) {
+        component.onDecision(id, false)
+        val prompt = component.model.value
+        component.onFollow(prompt.revision, FollowAction.Confirm(checkNotNull(prompt.confirmation)))
     }
 }

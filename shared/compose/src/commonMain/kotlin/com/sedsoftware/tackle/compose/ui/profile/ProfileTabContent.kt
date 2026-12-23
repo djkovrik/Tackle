@@ -60,6 +60,8 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tabIndicator
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
+import com.sedsoftware.tackle.compose.ui.notifications.FollowRequestsContent
+import com.sedsoftware.tackle.notifications.ProfileFollowRequestsComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -80,10 +82,15 @@ import tackle.shared.compose.generated.resources.profile_lookup
 import tackle.shared.compose.generated.resources.profile_my
 import tackle.shared.compose.generated.resources.profile_privacy_group
 import tackle.shared.compose.generated.resources.profile_search_group
+import tackle.shared.compose.generated.resources.requests_title
 import tackle.shared.compose.generated.resources.search_back
 
 @Composable
-internal fun ProfileTabContent(component: ProfileTabComponent, modifier: Modifier = Modifier) {
+internal fun ProfileTabContent(
+    component: ProfileTabComponent,
+    modifier: Modifier = Modifier,
+    requests: ProfileFollowRequestsComponent? = null,
+) {
     val valid by component.sessionValid.subscribeAsState()
     if (!valid) return
     val editor by component.editor.model.subscribeAsState()
@@ -91,8 +98,12 @@ internal fun ProfileTabContent(component: ProfileTabComponent, modifier: Modifie
         val state = rememberSaveableStateHolder()
         if (editor.open) {
             ProfileEditorContent(component.editor, editor, modifier)
+        } else if (requests != null && requests.open.subscribeAsState().value) {
+            Column(modifier.fillMaxSize()) { FollowRequestsContent(requests) }
         } else {
-            state.SaveableStateProvider("profile") { ProfileContent(component, modifier) }
+            state.SaveableStateProvider("profile") {
+                ProfileContent(component, modifier, openRequests = requests?.let { it::onOpen })
+            }
         }
     }
 }
@@ -105,6 +116,7 @@ internal fun ProfileContent(
     modifier: Modifier = Modifier,
     initialPage: ProfilePage = ProfilePage.Home,
     initialScroll: Int = 0,
+    openRequests: (() -> Unit)? = null,
 ) {
     val source = rememberSaveable { mutableStateOf("") }
     val scroll = rememberScrollState(initialScroll)
@@ -137,7 +149,7 @@ internal fun ProfileContent(
                 ProfileHeader(page, ::back)
                 when (page) {
                     ProfilePage.Home -> ProfileMenu(
-                        component, scroll, source.value, { source.value = it }, { lookup = true }, { confirming = true },
+                        component, scroll, source.value, { source.value = it }, { lookup = true }, { confirming = true }, openRequests,
                     )
                     ProfilePage.Lookup -> ProfileLookup(component, address, { address = it }, { lookup })
                     ProfilePage.Logout -> ProfileLogout(component, ::back, { confirming })
@@ -178,6 +190,7 @@ private fun ProfileMenu(
     select: (String) -> Unit,
     lookup: () -> Unit,
     logout: () -> Unit,
+    openRequests: (() -> Unit)?,
 ) {
     val collections by component.supportsCollections.subscribeAsState()
     var active by remember { mutableStateOf(true) }
@@ -206,6 +219,7 @@ private fun ProfileMenu(
         Item("lookup", Res.string.profile_lookup, lookup)
         GroupTitle(Res.string.profile_privacy_group)
         FollowApproval(component)
+        if (openRequests != null) Item("followRequests", Res.string.requests_title, openRequests)
         Item("filters", Res.string.filters_title, component::onFiltersClick)
         Item("moderation", Res.string.moderation_title, component::onModerationClick)
         HorizontalDivider(Modifier.padding(horizontal = TackleSpacing.screenEdge, vertical = 6.dp))
