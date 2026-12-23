@@ -13,14 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -64,7 +62,6 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.ui.editor.content.offsetLabel
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.scheduled.ScheduledComponent
-import com.sedsoftware.tackle.utils.DateTimeUtils
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -74,12 +71,10 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.home_menu_scheduled
-import tackle.shared.compose.generated.resources.home_scheduled_posts
 import tackle.shared.compose.generated.resources.queue_days
 import tackle.shared.compose.generated.resources.queue_loading
 import tackle.shared.compose.generated.resources.queue_months
@@ -91,7 +86,6 @@ import tackle.shared.compose.generated.resources.scheduled_empty
 import tackle.shared.compose.generated.resources.scheduled_error
 import tackle.shared.compose.generated.resources.scheduled_hint
 import tackle.shared.compose.generated.resources.scheduled_local
-import tackle.shared.compose.generated.resources.scheduled_media
 import tackle.shared.compose.generated.resources.scheduled_refresh
 import tackle.shared.compose.generated.resources.status_content_description_back
 
@@ -116,7 +110,7 @@ internal fun ScheduledContent(
     }
     val active = details.child?.instance
     if (active != null) {
-        ScheduledDetailsContent(active, modifier)
+        ScheduledDetailsContent(active, modifier, fixedNow, fixedZone)
         return
     }
     var now by remember { mutableStateOf(fixedNow ?: Clock.System.now()) }
@@ -325,33 +319,6 @@ private fun QueueState(
         empty -> MulberryEmpty(
             stringResource(Res.string.scheduled_empty), stringResource(Res.string.scheduled_hint),
             StatePlacement.Screen, icon = AtlasIcon.EDITOR_SCHEDULED,
-        )
-    }
-}
-
-@Composable
-internal fun ScheduledRow(post: ScheduledStatus, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(Res.drawable.home_scheduled_posts),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                DateTimeUtils.prettify(post.scheduledAt),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        val summary = post.params.spoilerText.ifBlank { post.params.text }
-        Text(
-            text = summary.ifBlank { stringResource(Res.string.scheduled_media) },
-            style = MaterialTheme.typography.bodyLarge,
         )
     }
 }

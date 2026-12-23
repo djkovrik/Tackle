@@ -243,8 +243,14 @@
     <string name="scheduled_open">View scheduled post</string>
     <string name="scheduled_details">Scheduled post</string>
     <string name="scheduled_reschedule">Reschedule</string>
-    <string name="scheduled_delete">Delete scheduled post</string>
-    <string name="scheduled_confirm">Delete this post? It will no longer be published.</string>
+    <string name="scheduled_delete">Cancel publication</string>
+    <string name="scheduled_confirm">Cancel publication?</string>
+    <string name="details_consequence">This post will be removed from the queue and won’t be published.</string>
+    <string name="details_remove">Delete post</string>
+    <string name="details_edit">Edit</string>
+    <string name="scheduled_details_loading">Loading scheduled post</string>
+    <string name="details_saving">Rescheduling…</string>
+    <string name="details_deleting">Deleting post…</string>
     <string name="scheduled_keep">Keep post</string>
     <string name="scheduled_gone">This post is no longer scheduled. It may have been published or deleted.</string>
     <string name="scheduled_load_error">Couldn’t load this post</string>

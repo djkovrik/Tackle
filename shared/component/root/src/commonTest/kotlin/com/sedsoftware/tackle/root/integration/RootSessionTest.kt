@@ -80,6 +80,7 @@ import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
 import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentSettings
 import com.sedsoftware.tackle.root.gateway.ThreadComponentApi
+import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Panel
 import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
 import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
@@ -102,7 +103,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -663,13 +663,18 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         val details = requireNotNull(queue.details.value.child).instance
         assertThat(details.model.value.status).isEqualTo(status)
         everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(emptyList(), null)
-        details.onDelete()
+        details.onMenu()
+        details.onCancelPost(details.model.value.panel as Panel.Menu)
+        details.onDelete(details.model.value.panel as Panel.Confirm)
         assertThat(queue.details.value.child).isNull()
         assertThat(queue.model.value.items).isEqualTo(emptyList())
         verifySuspend(exactly(1)) { authorized.deleteScheduledStatus("42") }
         queue.onBack()
         assertThat(component.childStack.active.instance).hasClass(RootComponent.Child.Main::class)
     }
+
+    @Test
+    fun scheduledConfirmationsCannotCrossVisitsOrSessions() = queueCases().scheduledConfirmationsCannotCrossVisitsOrSessions()
 
     @Test
     fun rescheduleSendsUtcAndShowsFreshServerQueue() = runTest {
@@ -685,7 +690,8 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         val fresh = listOf(changed, original.copy(id = "43"))
         everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(fresh, null)
         val details = requireNotNull(queue.details.value.child).instance
-        details.onReschedule(Instant.parse("2090-01-02T00:00:00Z").toEpochMilliseconds(), 14, 30)
+        details.onEdit()
+        details.onReschedule(details.model.value.panel as Panel.Picker, changed.scheduledAt)
         assertThat(queue.details.value.child).isNull()
         assertThat(queue.model.value.items).isEqualTo(fresh)
         verifySuspend(exactly(1)) { authorized.updateScheduledStatus("42", utc) }
@@ -1782,6 +1788,42 @@ private class QueueCases(
     private val mainOutput: (ComponentOutput) -> Unit,
     private val editorOutput: (ComponentOutput) -> Unit,
 ) {
+    fun scheduledConfirmationsCannotCrossVisitsOrSessions() = runTest {
+        val post = ScheduledStatus("42", LocalDateTime(2090, 1, 1, 12, 0), ScheduledStatusParams("Private"))
+        everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(listOf(post), "next")
+        everySuspend { authorized.getScheduledStatus(post.id) } returns post
+        mainOutput(ComponentOutput.HomeTab.ScheduledStatusesRequested)
+        val queue = (component.childStack.active.instance as RootComponent.Child.Scheduled).component
+        queue.onOpen(post.id)
+        val first = requireNotNull(queue.details.value.child).instance
+        first.onEdit()
+        val picker = first.model.value.panel as Panel.Picker
+        component.onBack()
+        first.onMenu()
+        first.onCancelPost(first.model.value.panel as Panel.Menu)
+        val old = first.model.value.panel as Panel.Confirm
+        component.onBack()
+        component.onBack()
+        queue.onOpen(post.id)
+        val current = requireNotNull(queue.details.value.child).instance
+        current.onMenu()
+        current.onCancelPost(current.model.value.panel as Panel.Menu)
+        val confirmation = current.model.value.panel as Panel.Confirm
+        first.onDelete(old)
+        first.onReschedule(picker, post.scheduledAt)
+        current.onDelete(old)
+        current.onReschedule(picker, post.scheduledAt)
+        assertThat(current.model.value.panel).isEqualTo(confirmation)
+        settings.token = "replacement"
+        current.onDelete(confirmation)
+        assertThat(current.model.value.gone).isEqualTo(true)
+        component.onBack()
+        assertThat(queue.model.value.items).isEqualTo(emptyList())
+        verifySuspend(exactly(0)) { authorized.deleteScheduledStatus(post.id) }
+        verifySuspend(exactly(0)) { authorized.updateScheduledStatus(post.id, any()) }
+        verifySuspend(exactly(1)) { authorized.getScheduledStatuses(null) }
+    }
+
     fun scheduledSeedAndAppendStayInTheSameQueueAfterBack() = runTest {
         val created = ScheduledStatus("42", LocalDateTime(2090, 1, 2, 0, 0), ScheduledStatusParams("Created"))
         val first = created.copy(id = "1", scheduledAt = LocalDateTime(2090, 1, 1, 23, 59))

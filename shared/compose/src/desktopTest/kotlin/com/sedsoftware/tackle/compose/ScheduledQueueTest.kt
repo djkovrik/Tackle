@@ -30,6 +30,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.ScheduledStatusParams
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.root.RootComponent
+import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Panel
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -223,7 +224,9 @@ class ScheduledQueueTest : PostCommandsFixture() {
         onNodeWithTag("queue.row.27").performClick()
         runOnIdle {
             val details = requireNotNull(queue.details.value.child).instance
-            details.onDelete()
+            details.onMenu()
+            details.onCancelPost(details.model.value.panel as Panel.Menu)
+            details.onDelete(details.model.value.panel as Panel.Confirm)
             root.onBack()
             assertSame(details, queue.details.value.child?.instance)
             first = ScheduledStatusPage(posts, null)

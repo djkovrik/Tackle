@@ -8,13 +8,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.ui.scheduled.ScheduledContent
-import com.sedsoftware.tackle.compose.ui.scheduled.ScheduledDetailsContent
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.ScheduledStatusParams
 import com.sedsoftware.tackle.domain.model.ScheduledStatusPoll
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.scheduled.ScheduledComponent.Model
-import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent
+import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Draft
+import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Model as DetailsModel
+import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Panel
 import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentPreview
 import com.sedsoftware.tackle.scheduled.integration.ScheduledDetailsComponentPreview
 import kotlinx.datetime.Instant
@@ -115,40 +116,79 @@ private fun PreviewCandidateScheduledRu160() {
     ScheduledPreview(Model(items = listOf(warning, text)), narrow = true)
 }
 
+private val detailsZone = TimeZone.of("+03:00")
+private val retryDraft = Draft(LocalDateTime.parse("2027-01-19T00:20"), detailsZone)
+private val latePost = posts.first().copy(scheduledAt = LocalDateTime.parse("2027-01-18T23:40"))
+
 @Composable
-private fun DetailsPreview(model: ScheduledDetailsComponent.Model) = ScreenPreview {
-    ScheduledContent(ScheduledComponentPreview(Model(items = posts), ScheduledDetailsComponentPreview(model)))
+private fun DetailsPreview(model: DetailsModel, narrow: Boolean = false) = ScreenPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = if (narrow) Density(constraints.maxWidth.toFloat() / 320, 1.6f) else LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides density) {
+            ScheduledContent(
+                ScheduledComponentPreview(Model(items = posts), ScheduledDetailsComponentPreview(model)),
+                fixedNow = Instant.parse("2027-01-18T05:00:00Z"),
+                fixedZone = detailsZone,
+            )
+        }
+    }
 }
 
 @Preview
 @Composable
-private fun PreviewScheduledDetails() = DetailsPreview(ScheduledDetailsComponent.Model(status = posts.first()))
+private fun PreviewScheduledDetails() = DetailsPreview(DetailsModel(status = queuePosts[2]))
 
 @Preview
 @Composable
-private fun PreviewScheduledInvalidTime() = DetailsPreview(ScheduledDetailsComponent.Model(status = posts.first(), invalidTime = true))
+private fun PreviewScheduledInvalidTime() = DetailsPreview(DetailsModel(status = posts.first(), invalidTime = true))
 
 @Preview
 @Composable
-private fun PreviewScheduledGone() = DetailsPreview(ScheduledDetailsComponent.Model(gone = true))
+private fun PreviewScheduledGone() = DetailsPreview(DetailsModel(gone = true))
 
 @Preview
 @Composable
-private fun PreviewScheduledLoadError() = DetailsPreview(ScheduledDetailsComponent.Model(failed = true))
+private fun PreviewScheduledLoadError() = DetailsPreview(DetailsModel(failed = true))
 
 @Preview
 @Composable
-private fun PreviewScheduledSaveError() = DetailsPreview(ScheduledDetailsComponent.Model(status = posts.first(), failed = true))
+private fun PreviewScheduledSaveError() = DetailsPreview(DetailsModel(status = latePost, failed = true, draft = retryDraft))
 
 @Preview
 @Composable
-private fun PreviewScheduledConfirmDelete() = ScreenPreview {
-    ScheduledDetailsContent(ScheduledDetailsComponentPreview(ScheduledDetailsComponent.Model(status = posts.first())), confirming = true)
-}
+private fun PreviewScheduledConfirmDelete() = DetailsPreview(DetailsModel(status = posts.first(), panel = Panel.Confirm()))
 
 @Preview
 @Composable
-private fun PreviewScheduledConfirmAfterError() = ScreenPreview {
-    val model = ScheduledDetailsComponent.Model(status = posts.first(), failed = true)
-    ScheduledDetailsContent(ScheduledDetailsComponentPreview(model), confirming = true)
-}
+private fun PreviewScheduledConfirmAfterError() = DetailsPreview(
+    DetailsModel(status = posts.first(), failed = true, deleting = true, panel = Panel.Confirm()),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateScheduledDetailsLoading() = DetailsPreview(DetailsModel(loading = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateScheduledDetailsSaving() = DetailsPreview(DetailsModel(status = latePost, draft = retryDraft, saving = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateScheduledDetailsRetry() = DetailsPreview(
+    DetailsModel(status = latePost, failed = true, draft = retryDraft, panel = Panel.Picker(detailsZone)),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateScheduledDetailsRu160() = DetailsPreview(
+    DetailsModel(
+        status = latePost.copy(params = ScheduledStatusParams("Скрытый текст", spoilerText = "Спойлеры к финалу сезона")),
+    ),
+    narrow = true,
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateScheduledDetailsEn160() = DetailsPreview(
+    DetailsModel(status = latePost, panel = Panel.Confirm()), narrow = true,
+)

@@ -13,6 +13,7 @@ import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.ScheduledStatusParams
 import com.sedsoftware.tackle.scheduled.ScheduledApi
 import com.sedsoftware.tackle.scheduled.ScheduledComponent
+import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Panel
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -78,7 +79,9 @@ class ScheduledComponentTest : ComponentTest<ScheduledComponent>() {
         assertThat(details.model.value.status).isEqualTo(row)
 
         everySuspend { api.getScheduledStatuses(null) } returns ScheduledStatusPage(emptyList(), null)
-        details.onDelete()
+        details.onMenu()
+        details.onCancelPost(details.model.value.panel as Panel.Menu)
+        details.onDelete(details.model.value.panel as Panel.Confirm)
         assertThat(component.details.value.child).isEqualTo(null)
         assertThat(component.model.value.items.isEmpty()).isTrue()
         verifySuspend(exactly(1)) { api.getScheduledStatus(row.id) }

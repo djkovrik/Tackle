@@ -128,7 +128,7 @@ private fun Summary(post: ScheduledStatus, shown: Boolean, toggle: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QueueMetadata(post: ScheduledStatus, count: Int, hidden: Boolean) {
+internal fun QueueMetadata(post: ScheduledStatus, count: Int, hidden: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (post.params.spoilerText.isNotBlank()) Tag(AtlasIcon.EDITOR_ALERT, stringResource(Res.string.editor_warning_hint))
         if (count > 0) Tag(AtlasIcon.EDITOR_ATTACHMENT, stringResource(Res.string.queue_files, count))
