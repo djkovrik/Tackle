@@ -15,6 +15,7 @@ import com.sedsoftware.tackle.notifications.store.AlertsStore.Intent
 import com.sedsoftware.tackle.notifications.store.AlertsStore.Label
 import com.sedsoftware.tackle.notifications.store.AlertsStore.State
 import com.sedsoftware.tackle.utils.extension.unwrap
+import com.sedsoftware.tackle.notifications.AlertsComponent.ParticipantPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -173,7 +174,7 @@ internal class AlertsStoreProvider(
                 }
                 onIntent<Intent.MoreAccounts> {
                     val key = state().detailsKey
-                    val cursor = state().accountsCursor
+                    val cursor = state().participantPage?.cursor
                     if (!state().loading && key != null && cursor != null) forward(Action.Accounts(key, cursor))
                 }
                 onAction<Action.Accounts> { action ->
@@ -273,16 +274,16 @@ internal class AlertsStoreProvider(
             loading = false,
             detailsKey = msg.row?.key,
             participants = msg.row?.accounts.orEmpty(),
-            accountsCursor = null,
+            participantPage = null,
         ).withRows(items.mapNotNull { if (it.key == msg.key) msg.row else it })
         is Msg.Accounts -> if (detailsKey == null) copy(loading = false) else copy(
             loading = false,
             participants = (if (msg.append) participants + msg.page.items else msg.page.items).distinctBy { it.id },
-            accountsCursor = msg.page.nextMaxId,
+            participantPage = msg.page.nextMaxId?.let(::ParticipantPage),
         )
     }
 
-    private fun State.collapse() = copy(detailsKey = null, participants = emptyList(), accountsCursor = null)
+    private fun State.collapse() = copy(detailsKey = null, participants = emptyList(), participantPage = null)
 
     private fun State.withRows(rows: List<Alert>): State {
         val base = if (detailsKey != null && rows.none { it.key == detailsKey }) collapse() else this

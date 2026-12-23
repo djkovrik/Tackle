@@ -209,7 +209,7 @@ private fun AlertActions(component: NotificationsTabComponent, model: Model, has
 }
 
 @Composable
-private fun AlertMenu(
+internal fun AlertMenu(
     label: String,
     groups: List<List<MenuCommand>>,
     focus: FocusRequester = remember { FocusRequester() },
@@ -246,21 +246,30 @@ private fun AlertMenu(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClearNotificationsPrompt(cancel: () -> Unit, confirm: () -> Unit) {
+    NotificationPrompt(
+        stringResource(Res.string.alerts_clear_title), stringResource(Res.string.alerts_clear),
+        stringResource(Res.string.alerts_clear_prompt), cancel, confirm,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun NotificationPrompt(title: String, action: String, body: String?, cancel: () -> Unit, confirm: () -> Unit) {
     val focus = remember { FocusRequester() }
     Surface(Modifier.widthIn(max = 432.dp).padding(16.dp).featureBack(cancel), shape = TackleShapes.media) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                stringResource(Res.string.alerts_clear_title), Modifier.semantics { heading() },
+                title, Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text(stringResource(Res.string.alerts_clear_prompt), style = MaterialTheme.typography.bodyMedium)
+            if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 MulberryButton(
                     stringResource(Res.string.common_cancel), cancel, Modifier.focusRequester(focus).testTag("alerts-cancel"),
                     priority = ButtonPriority.Text,
                 )
                 MulberryButton(
-                    stringResource(Res.string.alerts_clear), confirm, Modifier.testTag("alerts-confirm"),
+                    action, confirm, Modifier.testTag("alerts-confirm"),
                     priority = ButtonPriority.DestructiveText,
                 )
             }

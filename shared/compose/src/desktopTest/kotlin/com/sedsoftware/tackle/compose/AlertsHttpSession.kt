@@ -134,8 +134,8 @@ abstract class AlertsHttpSession : NavigationTestSession() {
         """.trimIndent()
     }
 
-    protected fun group(id: String, key: String, post: Int? = null, type: String = "mention"): String = """
-        {"group_key":"$key","notifications_count":1,"type":"$type","most_recent_notification_id":$id,
+    protected fun group(id: String, key: String, post: Int? = null, type: String = "mention", count: Int = 1): String = """
+        {"group_key":"$key","notifications_count":$count,"type":"$type","most_recent_notification_id":$id,
          "latest_page_notification_at":"2024-01-03T11:12:13.000Z","sample_account_ids":["2"],"status_id":$post}
     """.trimIndent()
 

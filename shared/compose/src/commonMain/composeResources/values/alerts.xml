@@ -57,4 +57,19 @@
     <string name="alerts_filter">Filter</string>
     <string name="alerts_drop">Drop</string>
     <string name="alerts_save">Save rules</string>
+    <string name="alert_row_missing">No participant information</string>
+    <string name="alert_row_show_post">Show post</string>
+    <string name="alert_row_hide_post">Collapse post</string>
+    <string name="alert_row_menu">Notification menu · %1$s</string>
+    <string name="alert_row_favourites">Favourites</string>
+    <string name="alert_row_mention">%1$s mentioned you</string>
+    <string name="alert_row_status">%1$s posted</string>
+    <string name="alert_row_reblog">%1$s boosted your post</string>
+    <string name="alert_row_follow">%1$s followed you</string>
+    <string name="alert_row_request">%1$s requested to follow you</string>
+    <string name="alert_row_favourite">%1$s favourited your post</string>
+    <string name="alert_row_update">%1$s edited a post</string>
+    <string name="alert_row_quote">%1$s quoted your post</string>
+    <string name="alert_row_signup">%1$s joined</string>
+    <string name="alert_row_added">%1$s added you to a collection</string>
 </resources>

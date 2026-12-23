@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.requestFocus
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
@@ -39,9 +40,36 @@ class AlertsNavigationTest : AlertsHttpSession() {
     private fun marker(id: String) = Reply("""{"notifications":{"last_read_id":"$id","version":1}}""")
 
     @Test
+    fun dismissGroupRequiresFreshConsentAfterCancellationAndFailure() {
+        val dismiss = "POST /api/v2/notifications/$key/dismiss"
+        replies[route] = { Reply(groups(listOf(group(newest, key, count = 8)))) }
+        replies[dismiss] = {
+            if (calls.count { it == dismiss } == 1) Reply("""{"error":"Offline"}""", HTTP_UNAVAILABLE) else Reply("{}")
+        }
+        withAlerts {
+            awaitTag("alerts-row-$key")
+            choose("alerts-dismiss-$key", "Dismiss")
+            onNodeWithText("Dismiss this entire group of notifications?").assertIsDisplayed()
+            click("alerts-cancel")
+            assertTrue(dismiss !in calls)
+            choose("alerts-dismiss-$key", "Dismiss")
+            click("alerts-confirm")
+            awaitCall(dismiss)
+            awaitTag("alerts-dismiss-$key")
+            onNodeWithTag("alerts-row-$key").assertIsDisplayed()
+            choose("alerts-dismiss-$key", "Dismiss")
+            assertEquals(1, calls.count { it == dismiss })
+            click("alerts-confirm")
+            awaitCall(dismiss, 2)
+            waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasText("No notifications here yet.")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(listOf(dismiss, dismiss), calls.filter { it.startsWith("POST") })
+        }
+    }
+
+    @Test
     fun linkRestoresAnchorThenConflictRetryThreadAndDismissUseDifferentIds() {
         val cursor = "007"
-        val ids = 70 downTo 60
+        val ids = 86 downTo 42
         val older = groups(ids.map { group("\"$it\"", "older-$it", it) }, ids.map { status(it) })
         replies[route] = { Reply(first, link = """<https://example.org/?max_id=00%37>; rel="next"""") }
         replies["$route?max_id=$cursor"] = { Reply(older) }
@@ -64,12 +92,13 @@ class AlertsNavigationTest : AlertsHttpSession() {
             val markers = calls.filter { it == read || it.startsWith("POST /api/v1/markers") }
             assertEquals(listOf(read, read, write + newest, read, write + newest), markers)
             assertTrue("GET /api/v1/markers?timeline[]=home" in calls)
-            onNodeWithText("Post $postId", substring = true).performClick()
+            click("alerts-preview-$key")
+            onNodeWithTag("alerts-thread-$key").requestFocus().performKeyInput { pressKey(Key.Enter) }
             awaitCall("GET /api/v1/statuses/$postId/context")
             waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasText("Selected post")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithContentDescription("Close screen").performClick()
             onNodeWithTag("alerts-feed").performScrollToIndex(0)
-            click("alerts-dismiss-$key")
+            choose("alerts-dismiss-$key", "Dismiss")
             click("alerts-confirm")
             awaitCall("POST /api/v2/notifications/$key/dismiss")
             onNodeWithTag("alerts-feed").performScrollToIndex(ids.count() - 1)
@@ -92,6 +121,8 @@ class AlertsNavigationTest : AlertsHttpSession() {
             onNodeWithTag("alerts-details-hidden").assertDoesNotExist()
             onNodeWithText("Post 12", substring = true, useUnmergedTree = true).assertDoesNotExist()
             onNodeWithText("Post 22", substring = true, useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithText("Post 13", substring = true, useUnmergedTree = true).assertDoesNotExist()
+            click("alerts-preview-warning")
             onNodeWithText("Rule warn").assertIsDisplayed()
             onNodeWithText("Post 13", substring = true, useUnmergedTree = true).assertDoesNotExist()
             onNodeWithText("Show").performClick()
@@ -111,11 +142,54 @@ class AlertsNavigationTest : AlertsHttpSession() {
             awaitTag("alerts-row-$newest")
             assertTrue(route in calls)
             assertTrue("GET /api/v1/notifications" in calls)
+            click("alerts-preview-$newest")
             onNodeWithText("Post 34", substring = true).assertIsDisplayed()
             onNodeWithText("Rule blur").performScrollTo().assertIsDisplayed()
             onNodeWithContentDescription("Photo 34", useUnmergedTree = true).assertDoesNotExist()
             onNodeWithText("Show").performClick()
             onNodeWithContentDescription("Photo 34", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun legacyEventsForSamePostStaySeparateAndFetchOnlyTheChosenIndividual() {
+        val legacy = "GET /api/v1/notifications"
+        val item = """{"id":"$newest","type":"favourite","account":${account()},"status":${status(61)}}"""
+        val second = item.replace(newest, previous)
+        replies[route] = { Reply("{}", HTTP_NOT_FOUND) }
+        replies[legacy] = { Reply("[$item,$second]") }
+        replies["$legacy/$previous"] = { Reply(second) }
+        withAlerts {
+            awaitTag("alerts-details-$newest")
+            click("alerts-details-$previous")
+            awaitTag("alerts-participant-2")
+            click("alerts-preview-$newest")
+            onNodeWithTag("alerts-thread-$newest").assertExists()
+            onNodeWithTag("alerts-thread-$previous").assertDoesNotExist()
+            onNodeWithTag("alerts-participant-2").assertIsDisplayed()
+            assertTrue("$legacy/$previous" in calls)
+            assertTrue("$legacy/$newest" !in calls && calls.none { it.endsWith("/accounts") })
+        }
+    }
+
+    @Test
+    fun absentSampleAndMissingStatusDoNotDiscloseUnrelatedAccountsOrPostTargets() {
+        val missing = group("83", "gone", 819, "reblog", count = 42)
+        val payload = groups(listOf(missing), listOf(status(902))).replace("[${account()}]", "[${account(7)}]")
+        replies[route] = { Reply(payload) }
+        replies["$route/gone"] = { Reply(payload) }
+        replies["$route/gone/accounts"] = { Reply("[]") }
+        withAlerts {
+            click("alerts-details-gone")
+            awaitCall("$route/gone/accounts")
+            onNodeWithText("· 42", substring = true).assertIsDisplayed()
+            onNodeWithText("Actor", substring = true, useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithText("Post 902", substring = true, useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithTag("alerts-actor-7").assertDoesNotExist()
+            onNodeWithTag("alerts-participant-7").assertDoesNotExist()
+            onNodeWithTag("alerts-preview-gone").assertDoesNotExist()
+            onNodeWithTag("alerts-thread-gone").assertDoesNotExist()
+            assertTrue(calls.none { it.startsWith("GET /api/v1/statuses/") || it.startsWith("GET /api/v1/accounts/") })
         }
     }
 
@@ -146,16 +220,23 @@ class AlertsNavigationTest : AlertsHttpSession() {
 
     @Test
     fun participantsUseTheirOwnPaginationAndOpenTheSelectedProfile() {
-        replies[route] = { Reply(first) }
-        replies["$route/$key"] = { Reply(first) }
+        val grouped = groups(listOf(group(newest, key, postId, "favourite", count = 8234)), listOf(status(postId)))
+        replies[route] = { Reply(grouped) }
+        replies["$route/$key"] = { Reply(grouped) }
         replies["$route/$key/accounts"] = { Reply("[${account(3)}]", link = """<https://example.org/?max_id=04>; rel="next"""") }
         replies["$route/$key/accounts?max_id=04"] = { Reply("[${account(2)}]") }
         replies["GET /api/v1/accounts/2"] = { Reply(account(2)) }
         replies["GET /api/v1/accounts/2/statuses"] = { Reply("[]") }
         withAlerts {
+            awaitTag("alerts-details-$key")
+            onNodeWithText("· 8234", substring = true).assertIsDisplayed()
             click("alerts-details-$key")
             awaitTag("alerts-participant-3")
+            onNodeWithText("11:12:13 UTC", substring = true).assertIsDisplayed()
             click("alerts-more-accounts")
+            awaitTag("alerts-participant-2")
+            onNodeWithText("· 8234", substring = true).assertIsDisplayed()
+            onNodeWithTag("alerts-thread-$key").assertDoesNotExist()
             click("alerts-participant-2")
             awaitCall("GET /api/v1/accounts/2")
             waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasContentDescription("Profile actions")).fetchSemanticsNodes().isNotEmpty() }

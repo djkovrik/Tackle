@@ -82,6 +82,11 @@ class AlertsToolbarNavigationTest : PostCommandsFixture() {
             )
         }
 
+        override suspend fun alert(key: String, grouped: Boolean): Alert {
+            trace += "details $key"
+            return Alert(key, "99", "follow", listOf(other.account))
+        }
+
         override suspend fun unreadAlerts(grouped: Boolean): Int {
             trace += "unread"
             return delayedCount?.await() ?: 2
@@ -227,6 +232,22 @@ class AlertsToolbarNavigationTest : PostCommandsFixture() {
             onNodeWithTag("alerts-unread").assertDoesNotExist()
             assertEquals(listOf("feed null null", "read", "unread"), trace)
         }
+    }
+
+    @Test
+    fun actorAndEventCallbacksCannotOpenAnythingAfterSessionRevisionChanges() = mounted { root ->
+        open()
+        val actor = onNodeWithTag("alerts-actor-2").action()
+        val details = onNodeWithTag("alerts-details-key-99").action()
+        val main = root.childStack.value.active.instance
+        runOnIdle {
+            cycleAccount()
+            actor()
+            details()
+        }
+        waitForIdle()
+        assertTrue(root.childStack.value.active.instance === main)
+        assertEquals(listOf("feed null null", "read", "unread"), trace)
     }
 
     @Test

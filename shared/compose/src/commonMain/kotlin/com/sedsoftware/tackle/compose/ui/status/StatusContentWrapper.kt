@@ -52,6 +52,7 @@ internal fun StatusContentWrapper(
     onSpoilerExpandedChange: (Boolean) -> Unit,
     onDeleteDecision: (StatusComponent.DeleteConfirmation, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    authorModifier: Modifier = Modifier,
     onReplyClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
     onFavouriteClick: () -> Unit = {},
@@ -66,7 +67,7 @@ internal fun StatusContentWrapper(
         modifier.padding(horizontal = TackleSpacing.screenEdge, vertical = TackleSpacing.postVertical).fillMaxWidth(),
     ) {
         StatusTopLabels(model.rebloggedBy, model.status.pinned)
-        AuthorHeader(model.status, onAuthorClick, onHistoryClick)
+        AuthorHeader(model.status, onAuthorClick, onHistoryClick, authorModifier)
         StatusReplyLabel(model.status, expanded)
 
         if (model.status.spoilerText.isNotEmpty()) {
@@ -102,13 +103,18 @@ private fun StatusMetadata(status: Status) {
 }
 
 @Composable
-private fun AuthorHeader(status: Status, onAuthorClick: () -> Unit, onHistoryClick: () -> Unit) {
+private fun AuthorHeader(
+    status: Status,
+    onAuthorClick: () -> Unit,
+    onHistoryClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val account = status.account
     val colors = MaterialTheme.colorScheme
     val date = remember(status.createdAtShort) { status.createdAtShort.getSimplifiedDate() }
     val time = if (date.first == -1) stringResource(Res.string.common_time_now) else "${date.first}${stringResource(date.second)}"
     Row(
-        Modifier.fillMaxWidth().padding(bottom = TackleSpacing.postBlock)
+        modifier.fillMaxWidth().padding(bottom = TackleSpacing.postBlock)
             .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.status_open_profile), onClick = onAuthorClick)
             .tackleActionSize(),
         verticalAlignment = Alignment.CenterVertically,

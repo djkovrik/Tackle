@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sedsoftware.tackle.compose.custom.LoadingDotsText
+import com.sedsoftware.tackle.compose.ui.status.PostLinks
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.utils.TackleRegex
 import org.jetbrains.compose.resources.stringResource
@@ -38,6 +39,7 @@ import tackle.shared.compose.generated.resources.status_translating
 @Composable
 internal fun StatusText(
     model: StatusComponent.Model,
+    links: PostLinks,
     modifier: Modifier = Modifier,
     onPlainTextClick: (() -> Unit)? = null,
     onHashTagClick: (String) -> Unit = {},
@@ -60,11 +62,11 @@ internal fun StatusText(
         }
     }
     val accent = MaterialTheme.colorScheme.primary
-    val text = remember(body, inline, accent, onHashTagClick, onMentionClick, onUrlClick) {
-        postText(body, inline.keys, accent) { link ->
+    val text = remember(body, inline, accent, onHashTagClick, onMentionClick, onUrlClick, links) {
+        postText(body, inline.keys, accent) { link, index ->
             when {
                 link.startsWith("#") -> onHashTagClick(link)
-                link.startsWith("@") -> onMentionClick(link)
+                link.startsWith("@") -> links.mention?.invoke(link, index) ?: onMentionClick(link)
                 else -> onUrlClick(link)
             }
         }
@@ -74,7 +76,7 @@ internal fun StatusText(
         // Native text links own focus and taps. The post handles taps outside their ranges.
         BasicText(
             text = text,
-            modifier = Modifier.fillMaxWidth().then(
+            modifier = links.text.fillMaxWidth().then(
                 if (onPlainTextClick == null) Modifier else Modifier.pointerInput(onPlainTextClick) {
                     detectTapGestures { onPlainTextClick() }
                 }
@@ -102,7 +104,7 @@ internal fun StatusText(
     }
 }
 
-private fun postText(body: String, emojis: Set<String>, accent: Color, onClick: (String) -> Unit) = buildAnnotatedString {
+private fun postText(body: String, emojis: Set<String>, accent: Color, onClick: (String, Int) -> Unit) = buildAnnotatedString {
     val styles = TextLinkStyles(
         style = SpanStyle(color = accent, fontWeight = FontWeight.SemiBold),
         focusedStyle = SpanStyle(textDecoration = TextDecoration.Underline),
@@ -111,6 +113,7 @@ private fun postText(body: String, emojis: Set<String>, accent: Color, onClick: 
     val tags = TackleRegex.editorTags.findAll(body)
     val icons = TackleRegex.emoji.findAll(body).filter { it.value in emojis }
     var offset = 0
+    var linkIndex = 0
     for (match in (links + tags + icons).sortedBy { it.range.first }) {
         // A remote mention can contain a host, and a URL can contain a tag.
         if (match.range.first < offset) continue
@@ -119,7 +122,8 @@ private fun postText(body: String, emojis: Set<String>, accent: Color, onClick: 
         if (value in emojis) {
             appendInlineContent(value, value)
         } else {
-            withLink(LinkAnnotation.Clickable(value, styles) { onClick(value) }) { append(value) }
+            val index = linkIndex++
+            withLink(LinkAnnotation.Clickable(value, styles) { onClick(value, index) }) { append(value) }
         }
         offset = match.range.last + 1
     }

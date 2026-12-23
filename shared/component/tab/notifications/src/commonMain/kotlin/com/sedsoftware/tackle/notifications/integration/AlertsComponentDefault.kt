@@ -89,7 +89,8 @@ class AlertsComponentDefault(
             hasMore = state.nextMaxId != null,
             detailsKey = state.detailsKey,
             participants = state.participants,
-            hasMoreAccounts = state.accountsCursor != null,
+            hasMoreAccounts = state.participantPage != null,
+            participantPage = state.participantPage,
             restoreKey = state.restoreKey,
             canMarkRead = state.markTarget != null,
             positionFailed = state.restoreFailed || (state.type == null && state.failedPosition != null),
@@ -123,6 +124,7 @@ class AlertsComponentDefault(
     )
 
     private fun active() = !destroyed && manager.isCurrent()
+    override fun isCurrent(alert: Alert): Boolean = active() && alert in store.state.items
 
     override fun onAccountClick(id: String) {
         val state = store.state

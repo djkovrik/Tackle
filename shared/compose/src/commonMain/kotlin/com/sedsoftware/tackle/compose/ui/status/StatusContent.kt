@@ -61,6 +61,7 @@ import tackle.shared.compose.generated.resources.thread_open
 internal fun StatusContent(
     component: StatusComponent,
     modifier: Modifier = Modifier,
+    links: PostLinks = DefaultPostLinks,
     inlinedContent: @Composable (String) -> Unit = {
         Box(
             contentAlignment = Alignment.Center,
@@ -84,7 +85,7 @@ internal fun StatusContent(
     }
     if (model.hidden) return
     MulberryTheme {
-        StatusPost(component, model, modifier, inlinedContent)
+        StatusPost(component, model, links, modifier, inlinedContent)
     }
 }
 
@@ -92,11 +93,12 @@ internal fun StatusContent(
 private fun StatusPost(
     component: StatusComponent,
     model: StatusComponent.Model,
+    links: PostLinks,
     modifier: Modifier = Modifier,
     inlinedContent: @Composable (String) -> Unit,
 ) {
     if (model.postWarnings.isEmpty()) {
-        StatusBody(component, model, modifier, inlinedContent)
+        StatusBody(component, model, links, modifier, inlinedContent)
     } else {
         Column(modifier) {
             FilterWarning(
@@ -106,7 +108,7 @@ private fun StatusPost(
                 onToggle = { component.onFilterToggle(FilterAction.WARN) },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-            if (model.postVisible) StatusBody(component, model, Modifier, inlinedContent)
+            if (model.postVisible) StatusBody(component, model, links, Modifier, inlinedContent)
         }
     }
 }
@@ -140,15 +142,17 @@ private fun FilterWarning(
 private fun StatusBody(
     component: StatusComponent,
     model: StatusComponent.Model,
+    links: PostLinks,
     modifier: Modifier = Modifier,
     inlinedContent: @Composable (String) -> Unit,
 ) {
     StatusContentWrapper(
         model = model,
-        modifier = if (model.extendedInfo) modifier else modifier.clickable(
+        modifier = if (model.extendedInfo) modifier else modifier.then(links.body).clickable(
             onClickLabel = stringResource(Res.string.thread_open),
             onClick = { component.onStatusClick() },
         ),
+        authorModifier = links.author,
         onAuthorClick = component::onAuthorClick,
         onSpoilerExpandedChange = component::onSpoilerExpandedChange,
         onHistoryClick = component::onHistoryClick,
@@ -163,6 +167,7 @@ private fun StatusBody(
 
         if (model.status.content.isNotEmpty() || !model.translation?.content.isNullOrEmpty()) {
             StatusText(
+                links = links,
                 model = model,
                 onPlainTextClick = if (model.extendedInfo) null else ({ component.onStatusClick() }),
                 onHashTagClick = { component.onHashTagClick(it.removePrefix("#")) },
@@ -192,7 +197,7 @@ private fun StatusBody(
         }
 
         model.status.quote?.let { quote ->
-            StatusQuoteCard(quote = quote, onOpen = { component.onStatusClick(quoted = true) })
+            StatusQuoteCard(quote = quote, onOpen = { component.onStatusClick(quoted = true) }, modifier = links.quote)
         }
 
         model.status.card?.let { card ->

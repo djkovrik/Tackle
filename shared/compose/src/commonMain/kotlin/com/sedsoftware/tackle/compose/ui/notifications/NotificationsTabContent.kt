@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,7 +65,9 @@ internal fun NotificationsTabContent(component: NotificationsTabComponent, modif
     val model by component.alerts.model.subscribeAsState()
     val rows by component.alerts.items.subscribeAsState()
     // Keep the keyed LazyListState alive while another section owns the viewport.
-    val feed = key(model.type) { rememberLazyListState() }
+    val feed = key(model.type) {
+        rememberSaveable(saver = alertPosition(rows.items)) { LazyListState() }
+    }
     val sections = rememberSaveableStateHolder()
     var previous by remember { mutableStateOf(Section.ALERTS) }
     val back = { component.onSectionClick(Section.ALERTS) }
@@ -75,8 +78,8 @@ internal fun NotificationsTabContent(component: NotificationsTabComponent, modif
                 Section.ALERTS -> {
                     MulberryTheme {
                         AlertsToolbar(component, model, rows.items.isNotEmpty(), previous)
+                        AlertsContent(component.alerts, feed)
                     }
-                    AlertsContent(component.alerts, feed)
                 }
                 Section.REQUESTS -> AlertRequestsContent(component.alertRequests, back)
                 Section.POLICY -> AlertPolicyContent(component.alertRequests, back)

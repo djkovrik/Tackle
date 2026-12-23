@@ -57,4 +57,19 @@
     <string name="alerts_filter">В запросы</string>
     <string name="alerts_drop">Отклонять</string>
     <string name="alerts_save">Сохранить правила</string>
+    <string name="alert_row_missing">Нет данных об участниках</string>
+    <string name="alert_row_show_post">Показать пост</string>
+    <string name="alert_row_hide_post">Свернуть пост</string>
+    <string name="alert_row_menu">Меню уведомления · %1$s</string>
+    <string name="alert_row_favourites">В избранном</string>
+    <string name="alert_row_mention">%1$s упоминает вас</string>
+    <string name="alert_row_status">%1$s публикует пост</string>
+    <string name="alert_row_reblog">%1$s делится вашим постом</string>
+    <string name="alert_row_follow">%1$s подписывается на вас</string>
+    <string name="alert_row_request">%1$s хочет подписаться на вас</string>
+    <string name="alert_row_favourite">%1$s добавляет ваш пост в избранное</string>
+    <string name="alert_row_update">%1$s меняет пост</string>
+    <string name="alert_row_quote">%1$s цитирует ваш пост</string>
+    <string name="alert_row_signup">%1$s регистрируется на сервере</string>
+    <string name="alert_row_added">%1$s добавляет вас в коллекцию</string>
 </resources>

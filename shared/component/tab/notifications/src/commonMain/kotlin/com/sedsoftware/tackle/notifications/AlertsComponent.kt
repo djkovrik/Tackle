@@ -14,6 +14,7 @@ interface AlertsComponent {
     val model: Value<Model>
     val items: LazyChildItems<Alert, Row>
 
+    fun isCurrent(alert: Alert): Boolean = alert in items.value.items
     fun refresh()
     fun onRetry()
     fun onLoadMore()
@@ -31,6 +32,8 @@ interface AlertsComponent {
     fun updateStatus(status: Status)
     fun removeStatus(id: String)
 
+    class ParticipantPage internal constructor(internal val cursor: String)
+
     data class Row(val status: StatusComponent?)
 
     data class Model(
@@ -42,6 +45,7 @@ interface AlertsComponent {
         val detailsKey: String? = null,
         val participants: List<Account> = emptyList(),
         val hasMoreAccounts: Boolean = false,
+        val participantPage: ParticipantPage? = null,
         val restoreKey: String? = null,
         val positionFailed: Boolean = false,
         val canMarkRead: Boolean = !loading && type == null && restoreKey == null,
