@@ -120,10 +120,13 @@ class MainComponentDefault internal constructor(
             )
         },
         profileTabComponent = { childContext, componentOutput ->
+            val gateway = ProfileComponentApi(authorizedApi, database, settings)
             ProfileTabComponentDefault(
+                current = gateway::current,
+                revisions = gateway.revisions,
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = ProfileComponentApi(authorizedApi, database, settings),
+                api = gateway,
                 dispatchers = dispatchers,
                 accountLabel = "@${settings.ownUsername}@${settings.domainShort}",
                 output = componentOutput,

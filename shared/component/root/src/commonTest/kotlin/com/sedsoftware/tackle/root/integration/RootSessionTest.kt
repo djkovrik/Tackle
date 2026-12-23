@@ -282,8 +282,7 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     @Test
     fun deletingLastProfilePostClearsTimelineAndHome() = runTest {
         val main = (component.childStack.active.instance as RootComponent.Child.Main).component
-        val post = ReplyFixtures.status
-        settings.ownId = post.account.id
+        val post = ReplyFixtures.status.copy(account = ReplyFixtures.status.account.copy(id = settings.ownId))
         every { main.removeStatus(post.id) } returns Unit
         everySuspend { authorized.getAccount(settings.ownId) } returns post.account
         everySuspend { authorized.accountStatuses(settings.ownId, ProfileSection.POSTS, any()) } returns StatusPage(listOf(post), null)

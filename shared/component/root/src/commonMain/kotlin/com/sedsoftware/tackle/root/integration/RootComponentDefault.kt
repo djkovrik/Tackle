@@ -642,6 +642,7 @@ class RootComponentDefault internal constructor(
                 componentContext = componentContext,
                 dispatchers = dispatchers,
                 address = config.address,
+                sessionCurrent = sameSession,
                 ownId = actions.ownId(),
                 relationships = RelationshipManager(actions.api),
                 featuredTags = { id ->
@@ -666,7 +667,7 @@ class RootComponentDefault internal constructor(
                 onSafety = { account -> openSafety(config, account.id, account.acct) },
                 load = {
                     if (config.address.isEmpty()) actions.api.getAccount(config.id)
-                    else ProfileManager(actions.api).resolve(config.address)
+                    else ProfileManager(actions.api, sameSession).resolve(config.address)
                 },
                 openAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
                 openSection = { id, section ->
@@ -756,13 +757,14 @@ class RootComponentDefault internal constructor(
         historyNavigation.dismiss()
         childNavigation.replaceAll(Config.Auth)
         if (revokeToken != null) {
+            val signedOut = session.currentSessionCheck()
             scope.launch {
                 try {
                     revokeToken()
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (_: Exception) {
-                    exceptionHandler.consume(TackleException.TokenRevocationFailed, scope)
+                    if (signedOut()) exceptionHandler.consume(TackleException.TokenRevocationFailed, scope)
                 }
             }
         }
@@ -1193,7 +1195,9 @@ private fun ComponentContext.routeOutput(
             (config is Config.Edit && event != ComponentOutput.StatusEditor.BackButtonClicked)
         val lists = event == ComponentOutput.HomeTab.ListsRequested || config is Config.ListTimeline
         val protected = history || description || media || composing || edit
-        if ((protected || lists) && !current()) return@output
+        val account = config is Config.AccountProfile || event is ComponentOutput.ProfileTab
+        val scoped = protected || lists || account
+        if (scoped && !current()) return@output
         val requiresActive = protected || config is Config.Edit || event is ComponentOutput.ProfileTab || event.opensFromList(config)
         if (requiresActive && active() != config) return@output
         val statusId = config.mediaSource()

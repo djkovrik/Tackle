@@ -36,7 +36,10 @@ internal abstract class BaseApi(
     }
 
     // Processing polls and cleanup must never use a replacement account's origin.
-    protected suspend fun mediaHost(): String {
+    protected suspend fun mediaHost(): String = requestHost()
+
+    // Resolve the origin and Authorization header from the same immutable request context.
+    protected suspend fun requestHost(): String {
         val request = coroutineContext[PostRequest] ?: return instanceUrl
         check(request.current())
         return request.host

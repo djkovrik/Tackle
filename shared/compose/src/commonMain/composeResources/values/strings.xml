@@ -111,7 +111,11 @@
     <string name="main_tab_publications">Publications</string>
     <string name="main_tab_notifications">Notifications</string>
     <string name="main_tab_profile">Profile</string>
-    <string name="profile_my">View my profile</string>
+    <string name="profile_about_group">On your profile</string>
+    <string name="profile_search_group">Search and follows</string>
+    <string name="profile_privacy_group">Privacy</string>
+    <string name="profile_lookup">Find by address</string>
+    <string name="profile_my">Open profile</string>
     <string name="profile_approval">Manually approve new followers</string>
     <string name="profile_approval_loading">Loading setting…</string>
     <string name="profile_approval_load_error">Couldn’t load this setting.</string>
@@ -119,7 +123,7 @@
     <string name="profile_approval_enable_error">Couldn’t turn on manual approval.</string>
     <string name="profile_address">Account address</string>
     <string name="profile_find">Find profile</string>
-    <string name="profile_invalid">Enter an address like @user@example.org</string>
+    <string name="profile_invalid">Enter a username or an address like @user@example.org</string>
     <string name="profile_new">Open new profile</string>
     <string name="profile_moved">This account moved to @%1$s</string>
     <string name="profile_replies">Posts and replies</string>
@@ -380,6 +384,7 @@
     <string name="history_sensitive">Sensitive content</string>
     <string name="history_close">Close</string>
     <string name="history_empty">No versions available.</string>
+    <string name="profile_edit_tab">Edit profile</string>
     <string name="profile_edit">Edit profile</string>
     <string name="profile_endorsements">People I recommend</string>
     <string name="profile_featured_tags">Featured hashtags</string>

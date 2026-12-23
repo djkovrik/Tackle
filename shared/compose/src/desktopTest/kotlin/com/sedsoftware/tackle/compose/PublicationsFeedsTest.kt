@@ -77,6 +77,7 @@ class PublicationsFeedsTest : NavigationTestSession() {
     @Test
     fun authorTagReturnsFromThreadToTheSamePartialRow() = withSession {
         onNodeWithContentDescription("Profile").performClick()
+        onNodeWithText("Find by address").performScrollTo().performClick()
         onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
         onNodeWithText("Find profile").performScrollTo().performClick()
         onNodeWithText("#cycling").performScrollTo().performClick()

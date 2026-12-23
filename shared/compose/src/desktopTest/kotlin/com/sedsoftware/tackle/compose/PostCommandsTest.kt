@@ -204,10 +204,11 @@ abstract class PostCommandsFixture : NavigationTestSession() {
         dark: Boolean = false,
         version: Int = 7,
         wrap: @Composable (@Composable () -> Unit) -> Unit = { it() },
+        width: Float = if (sheet) 320f else 480f,
         block: ComposeUiTest.(RootComponent) -> Unit,
     ) {
         val previous = Locale.getDefault()
-        val size = if (sheet) Size(320f, 640f) else Size(480f, 1200f)
+        val size = Size(width, if (sheet) 640f else 1200f)
         val density = Density(1f, if (sheet) 1.6f else 1f)
         val presentation = if (sheet) MenuPresentation.Sheet else MenuPresentation.Dropdown
         try {

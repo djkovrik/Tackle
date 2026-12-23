@@ -352,14 +352,37 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         everySuspend { authorizedApi.updateProfileLocked(null, false) } throws saveFailure
         profile.onApprovalChange(false)
         assertThat(profile.approval.value).isEqualTo(Approval(locked = true, failed = true))
-        assertThat(componentOutput).isEqualTo(
-            listOf(ComponentOutput.Common.ErrorCaught(loadFailure), ComponentOutput.Common.ErrorCaught(saveFailure))
+        // Coroutine stack recovery can wrap exceptions at the request context boundary.
+        val failures = componentOutput.map { (it as ComponentOutput.Common.ErrorCaught).throwable }
+        assertThat(failures.map { it::class to it.message }).isEqualTo(
+            listOf(loadFailure, saveFailure).map { it::class to it.message }
         )
         everySuspend { authorizedApi.updateProfileLocked(null, false) } returns false
         profile.onApprovalRetry()
         profile.onApprovalRetry()
         assertThat(profile.approval.value).isEqualTo(Approval(locked = false))
         verifySuspend(exactly(2)) { authorizedApi.updateProfileLocked(null, false) }
+    }
+
+    @Test
+    fun capturedActionsCannotLeaveTheCurrentTabOrWriteAfterAnAccountSwitch() {
+        val profile = component.openProfile()
+        component.onTabClick(MainScreenTab.HOME)
+        profile.onLogoutClick()
+        profile.onProfileClick()
+        assertThat(profile.onAddressSubmit("alex")).isEqualTo(false)
+        component.openProfile()
+        val pending = CompletableDeferred<Instance>()
+        everySuspend { database.getCachedInstanceInfo() } returns flow { emit(pending.await()) }
+        profile.onApprovalChange(true)
+        every { settings.ownId } returns "replacement"
+        pending.complete(instance)
+        profile.onApprovalRetry()
+        profile.onFollowedTagsClick()
+        profile.onLogoutClick()
+        verifySuspend(exactly(0)) { authorizedApi.updateProfileLocked(any(), any()) }
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
+        assertThat(profile.approval.value.locked).isEqualTo(false)
     }
 
     @Test

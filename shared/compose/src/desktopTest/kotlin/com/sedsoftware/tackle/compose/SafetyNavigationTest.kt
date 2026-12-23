@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.compose
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
+import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.CollectionsApi
 import com.sedsoftware.tackle.domain.model.Account
@@ -109,6 +110,7 @@ class SafetyNavigationTest : NavigationTestSession() {
 
     @Test
     fun lookingUpAnAccountOffersMuteAndReport() = withProfile {
+        onNodeWithText("Find by address").performScrollTo().performClick()
         onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
         onNodeWithText("Find profile").performScrollTo().performClick()
         onNodeWithText("Account safety").performClick()
@@ -191,6 +193,7 @@ class SafetyNavigationTest : NavigationTestSession() {
 
     @Test
     fun followedProfileCanJoinAndLeaveAList() = withProfile {
+        onNodeWithText("Find by address").performScrollTo().performClick()
         onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
         onNodeWithText("Find profile").performScrollTo().performClick()
         onNodeWithText("Lists").performScrollTo().performClick()
@@ -474,6 +477,9 @@ class DiscoveryNavigationTest : NavigationTestSession() {
 
 @OptIn(ExperimentalTestApi::class)
 abstract class NavigationTestSession {
+    protected lateinit var systemBack: BackDispatcher
+        private set
+
     protected data class Credentials(val id: String, val token: String, val username: String)
     protected open val credentials = Credentials(id = "1", token = "test", username = "me")
     protected open fun cachedInstances(instance: Instance): kotlinx.coroutines.flow.Flow<Instance> = flowOf(instance)
@@ -519,6 +525,8 @@ abstract class NavigationTestSession {
 
     protected open val editorEmojis: List<com.sedsoftware.tackle.domain.model.CustomEmoji> = emptyList()
 
+    protected open fun oauth(api: com.sedsoftware.tackle.domain.api.OAuthApi) = api
+
     private fun testDatabase(instance: Instance): TackleDatabase = fake(
         "getCachedInstanceInfo" to cachedInstances(instance), "cacheInstanceInfo" to Unit,
         "observeEmojis" to flowOf(editorEmojis.groupBy { it.category }), "insertEmojis" to Unit,
@@ -540,6 +548,10 @@ abstract class NavigationTestSession {
         version: Int = HOME_API_VERSION,
     ): RootComponentDefault = createRoot(lifecycle, false, null, IntRange.EMPTY, null, version, keeper)
 
+    private fun ownAccount() = StatusPreviewStubs.status.account.copy(
+        id = credentials.id, acct = credentials.username, avatar = "", avatarStatic = "",
+    )
+
     private fun createRoot(
         lifecycle: LifecycleRegistry,
         library: Boolean,
@@ -549,9 +561,7 @@ abstract class NavigationTestSession {
         version: Int?,
         keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
     ): RootComponentDefault {
-        val own = StatusPreviewStubs.status.account.copy(
-            id = credentials.id, acct = credentials.username, avatar = "", avatarStatic = "",
-        )
+        val own = ownAccount()
         val config = Instance.Config(mastodonApiVersion = version, statuses = Instance.Config.Statuses(maxCharacters = 500))
         val instance = Instance("example.org", config = config)
         val settings = testSettings(instance, own)
@@ -631,9 +641,11 @@ abstract class NavigationTestSession {
             "getCollections" to CollectionsPage(listOf(mine), null),
             "createCollection" to AccountCollection("9", own.id, "Friends"),
         )
+        systemBack = BackDispatcher()
         return RootComponentDefault(
-            DefaultComponentContext(lifecycle, stateKeeper = keeper), DefaultStoreFactory(), publicApi, authorizedApi(api),
-            discoveryApi(discovery), collectionsApi(collections), fake(), testDatabase(instance), settings, testTools(), dispatchers,
+            DefaultComponentContext(lifecycle, stateKeeper = keeper, backHandler = systemBack),
+            DefaultStoreFactory(), publicApi, authorizedApi(api),
+            discoveryApi(discovery), collectionsApi(collections), oauth(fake()), testDatabase(instance), settings, testTools(), dispatchers,
         )
     }
 

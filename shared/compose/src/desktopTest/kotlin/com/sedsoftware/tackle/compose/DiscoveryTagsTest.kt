@@ -211,7 +211,7 @@ class DiscoveryTagsTest : PostCommandsFixture() {
             day.copy(uses = if (index == 0) Long.MAX_VALUE.toString() else "0")
         }))
         onNodeWithContentDescription(if (ru) "Профиль" else "Profile").performClick()
-        onNodeWithText(if (ru) "Мои подписки на теги" else "Followed hashtags").performScrollTo().performClick()
+        onNodeWithText(if (ru) "Подписки на теги" else "Followed hashtags").performScrollTo().performClick()
         val title = onNodeWithText("#$name", useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
         val total = onNodeWithText("9 223 372 036 854 775 807", useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(title.right - title.left >= 100.dp && title.right < total.left)

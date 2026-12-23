@@ -4,7 +4,9 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
+import com.arkivanov.essenty.lifecycle.subscribe
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
@@ -21,6 +23,7 @@ import com.sedsoftware.tackle.utils.extension.asValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,14 +36,26 @@ class ProfileTabComponentDefault(
     dispatchers: TackleDispatchers,
     override val accountLabel: String,
     private val output: (ComponentOutput) -> Unit,
+    private val current: () -> Boolean = { true },
+    revisions: StateFlow<Long>? = null,
 ) : ProfileTabComponent, ComponentContext by componentContext {
+
+    private val valid = MutableValue(current())
+    override val sessionValid: Value<Boolean> = valid
+
+    override fun canInteract(): Boolean =
+        lifecycle.state == Lifecycle.State.RESUMED && valid.value && current()
+
+    private fun navigate(event: ComponentOutput.ProfileTab) {
+        if (canInteract()) output(event)
+    }
 
     override val editor: ProfileEditorComponent = ProfileEditorComponentDefault(
         childContext(key = "Profile editor"), storeFactory, api, dispatchers, output,
     )
 
     private val store: ApprovalStore = instanceKeeper.getStore {
-        ApprovalStoreProvider(storeFactory, ProfileManager(api), dispatchers).create()
+        ApprovalStoreProvider(storeFactory, ProfileManager(api), dispatchers, current).create()
     }
 
     private val collectionsAvailable = MutableValue(false)
@@ -48,16 +63,29 @@ class ProfileTabComponentDefault(
 
     init {
         val scope = CoroutineScope(dispatchers.main)
-        scope.launch {
-            collectionsAvailable.value = withContext(dispatchers.io) {
-                runCatching { api.supportsCollections() }
-                    .onFailure { if (it is CancellationException) throw it }
-                    .getOrDefault(false)
+        if (revisions != null) scope.launch {
+            revisions.collect {
+                if (!current()) {
+                    valid.value = false
+                    collectionsAvailable.value = false
+                }
             }
         }
+        var lookup: kotlinx.coroutines.Job? = null
+        lifecycle.subscribe(onResume = {
+            lookup?.cancel()
+            if (current()) lookup = scope.launch {
+                val supported = withContext(dispatchers.io) {
+                    runCatching { api.supportsCollections() }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .getOrDefault(false)
+                }
+                if (current()) collectionsAvailable.value = supported
+            }
+        })
         val labels = store.labelsChannel(scope)
         scope.launch {
-            for (error in labels) output(ComponentOutput.Common.ErrorCaught(error))
+            for (error in labels) if (current()) output(ComponentOutput.Common.ErrorCaught(error))
         }
         lifecycle.doOnDestroy { scope.cancel() }
         store.init()
@@ -65,35 +93,39 @@ class ProfileTabComponentDefault(
 
     override val approval: Value<Approval> = store.asValue()
 
-    override fun onApprovalChange(locked: Boolean) = store.accept(ApprovalStore.Intent.Change(locked))
-
-    override fun onApprovalRetry() = store.accept(ApprovalStore.Intent.Retry)
-
-    override fun onProfileClick() = output(ComponentOutput.ProfileTab.OwnProfileRequested)
-
-    override fun onEndorsementsClick() = output(ComponentOutput.ProfileTab.EndorsementsRequested)
-
-    override fun onFeaturedTagsClick() = output(ComponentOutput.ProfileTab.FeaturedTagsRequested)
-
-    override fun onFollowedTagsClick() = output(ComponentOutput.ProfileTab.FollowedTagsRequested)
-
-    override fun onCollectionsClick() {
-        if (supportsCollections.value) output(ComponentOutput.ProfileTab.CollectionsRequested)
+    override fun onApprovalChange(locked: Boolean) {
+        if (canInteract()) store.accept(ApprovalStore.Intent.Change(locked))
     }
 
-    override fun onPreferencesClick() = output(ComponentOutput.ProfileTab.PreferencesRequested)
-    override fun onFiltersClick() = output(ComponentOutput.ProfileTab.FiltersRequested)
+    override fun onApprovalRetry() {
+        if (canInteract()) store.accept(ApprovalStore.Intent.Retry)
+    }
 
-    override fun onModerationClick() = output(ComponentOutput.ProfileTab.ModerationRequested)
+    override fun onProfileClick() = navigate(ComponentOutput.ProfileTab.OwnProfileRequested)
+
+    override fun onEndorsementsClick() = navigate(ComponentOutput.ProfileTab.EndorsementsRequested)
+
+    override fun onFeaturedTagsClick() = navigate(ComponentOutput.ProfileTab.FeaturedTagsRequested)
+
+    override fun onFollowedTagsClick() = navigate(ComponentOutput.ProfileTab.FollowedTagsRequested)
+
+    override fun onCollectionsClick() {
+        if (supportsCollections.value) navigate(ComponentOutput.ProfileTab.CollectionsRequested)
+    }
+
+    override fun onPreferencesClick() = navigate(ComponentOutput.ProfileTab.PreferencesRequested)
+    override fun onFiltersClick() = navigate(ComponentOutput.ProfileTab.FiltersRequested)
+
+    override fun onModerationClick() = navigate(ComponentOutput.ProfileTab.ModerationRequested)
 
     override fun onAddressSubmit(address: String): Boolean {
         val acct = address.trim().removePrefix("@")
-        if (!accountAddress.matches(acct)) return false
-        output(ComponentOutput.ProfileTab.AddressRequested(acct))
+        if (!canInteract() || !accountAddress.matches(acct)) return false
+        navigate(ComponentOutput.ProfileTab.AddressRequested(acct))
         return true
     }
 
     override fun onLogoutClick() {
-        output(ComponentOutput.ProfileTab.LogoutRequested)
+        navigate(ComponentOutput.ProfileTab.LogoutRequested)
     }
 }

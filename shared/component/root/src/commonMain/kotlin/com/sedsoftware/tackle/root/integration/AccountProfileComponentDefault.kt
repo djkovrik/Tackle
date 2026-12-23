@@ -37,6 +37,7 @@ internal class AccountProfileComponentDefault(
     private val load: suspend () -> Account,
     private val close: () -> Unit,
     private val onError: (Throwable) -> Unit,
+    private val sessionCurrent: () -> Boolean = { true },
 ) : AccountProfileComponent, ComponentContext by componentContext {
     private val scope = CoroutineScope(dispatchers.main)
     private val state = MutableValue(Model(address = address))
@@ -129,12 +130,14 @@ internal class AccountProfileComponentDefault(
             val result = request {
                 val account = load()
                 Model(
+                    address = address,
                     account = account,
                     bio = StringUtils.decodeHtml(account.note),
                     loading = false,
                     canModerate = ownId.isNotBlank() && account.id.isNotBlank() && account.id != ownId,
                 )
             }
+            if (!sessionCurrent()) return@launch
             state.value = result.getOrElse { error ->
                 onError(error)
                 Model(loading = false, failed = true, address = address)
@@ -225,6 +228,9 @@ internal class AccountProfileComponentDefault(
     }
 
     private suspend fun <T> request(block: suspend () -> T): Result<T> = withContext(dispatchers.io) {
-        runCatching { block() }.onFailure { if (it is CancellationException) throw it }
+        runCatching {
+            if (!sessionCurrent()) throw CancellationException("Profile session ended")
+            block().also { if (!sessionCurrent()) throw CancellationException("Profile session ended") }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 }

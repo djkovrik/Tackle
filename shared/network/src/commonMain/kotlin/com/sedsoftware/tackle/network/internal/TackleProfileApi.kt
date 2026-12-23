@@ -195,11 +195,11 @@ internal abstract class TackleProfileApi(
 
     private fun supportsProfile(version: Int?): Boolean = version != null && version >= PROFILE_API_VERSION
 
-    private fun profileUrl(version: Int?, legacyMethod: String): String =
+    private suspend fun profileUrl(version: Int?, legacyMethod: String): String =
         if (supportsProfile(version)) {
-            "$instanceUrl/api/v1/profile"
+            "${requestHost()}/api/v1/profile"
         } else {
-            "$instanceUrl/api/v1/accounts/$legacyMethod"
+            "${requestHost()}/api/v1/accounts/$legacyMethod"
         }
 
     private companion object {

@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.custom.navigation.BottomNavigationBar
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.profile.ProfileContent
+import com.sedsoftware.tackle.compose.ui.profile.ProfilePage
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
@@ -321,7 +322,7 @@ private fun PreviewFollowRequestNotifications() {
 
 @Preview
 @Composable
-private fun PreviewProfileTab() = ApprovalPreview(Approval(locked = false))
+private fun PreviewProfileTab() = MainTabPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview()))
 
 @Preview
 @Composable
@@ -344,14 +345,18 @@ private fun PreviewProfileApprovalSaving() = ApprovalPreview(Approval(locked = f
 private fun PreviewProfileApprovalLoading() = ApprovalPreview(Approval(busy = true))
 
 @Composable
-private fun ApprovalPreview(state: Approval) =
-    MainTabPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview(approvalState = state)))
+private fun ApprovalPreview(state: Approval) = ScreenPreview {
+    Column {
+        ProfileContent(ProfileTabComponentPreview(approvalState = state), Modifier.weight(1f), initialScroll = Int.MAX_VALUE)
+        BottomNavigationBar(activeTab = MainScreenTab.PROFILE)
+    }
+}
 
 @Preview
 @Composable
 private fun PreviewProfileLogout() = ScreenPreview {
     Column {
-        ProfileContent(ProfileTabComponentPreview(), confirming = true, onConfirmationChange = {}, modifier = Modifier.weight(1f))
+        ProfileContent(ProfileTabComponentPreview(), Modifier.weight(1f), initialPage = ProfilePage.Logout)
         BottomNavigationBar(activeTab = MainScreenTab.PROFILE)
     }
 }
@@ -489,6 +494,48 @@ private fun NarrowListTimeline(title: String) = ScreenPreview {
         val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
         CompositionLocalProvider(LocalDensity provides density) {
             StatusWrappedListContent(StatusListComponentPreview(statuses, timeline = Timeline.List("7")), title = title)
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileTabRu160() = NarrowProfile(ProfilePage.Home, collections = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileTabEn160() = NarrowProfile(ProfilePage.Home)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLookupRu160() = NarrowProfile(ProfilePage.Lookup)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLookupEn160() = NarrowProfile(ProfilePage.Lookup)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLogoutRu160() = NarrowProfile(ProfilePage.Logout)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileApprovalEn160() = NarrowProfile(ProfilePage.Home, failed = true)
+
+@Composable
+private fun NarrowProfile(page: ProfilePage, collections: Boolean = false, failed: Boolean = false) = ScreenPreview {
+    BoxWithConstraints {
+        val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
+        CompositionLocalProvider(LocalDensity provides density) {
+            val profile = ProfileTabComponentPreview(
+                accountLabel = "@alexander_with_a_long_username@community.mastodon.example.org",
+                collectionsAvailable = collections,
+                approvalState = Approval(locked = false, failed = failed),
+            )
+            Column {
+                ProfileContent(profile, Modifier.weight(1f), page, if (failed) Int.MAX_VALUE else 0)
+                BottomNavigationBar(activeTab = MainScreenTab.PROFILE)
+            }
         }
     }
 }
