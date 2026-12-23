@@ -24,6 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidatePublicMovedRu160", "CandidatePublicErrorRu160", "CandidatePublicPartialRu160",
                 "CandidateProfileTabRu160", "CandidateProfileLookupRu160", "CandidateProfileLogoutRu160",
                 "CandidateListEditorRu160", "CandidateListEditorKeyboardRu160", "CandidateMembersRu160",
                 "CandidatePickerRu160", "CandidatePickerPendingRu160", "CandidatePickerCheckRu160",
@@ -99,6 +100,8 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "AccountProfile", "AccountProfileCollections", "AccountProfileFeaturedTags", "AccountProfileError",
+            "ProfileRequestSent", "ProfileFollowSettings", "ProfileFollowError", "ProfileMoved", "ProfileLookupError",
             "Lists", "ListsEmpty", "ListsError", "ListsEditor", "ListsMembers", "ListsMembership",
             "Collections", "CollectionsEditor", "CollectionsRequest", "CollectionsRevoke", "CollectionsUnsupported",
             "ScheduledDetails", "ScheduledInvalidTime", "ScheduledGone", "ScheduledLoadError", "ScheduledSaveError",
@@ -146,6 +149,9 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidatePublicSkeleton", "CandidatePublicCover", "CandidatePublicPartial", "CandidatePublicLoading",
+            "CandidatePublicMovedRu160", "CandidatePublicMovedEn160", "CandidatePublicErrorRu160", "CandidatePublicErrorEn160",
+            "CandidatePublicPartialRu160", "CandidatePublicPartialEn160",
             "CandidateProfileTabRu160", "CandidateProfileTabEn160", "CandidateProfileLookupRu160",
             "CandidateProfileLookupEn160", "CandidateProfileLogoutRu160", "CandidateProfileApprovalEn160",
             "CandidatePickerDialog", "CandidatePickerEmpty", "CandidatePickerLoading", "CandidatePickerReadError",

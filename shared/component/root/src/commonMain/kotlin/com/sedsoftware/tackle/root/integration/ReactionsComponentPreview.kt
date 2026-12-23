@@ -37,7 +37,10 @@ class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : Acc
     override fun onSaveNote(note: String) = Unit
     override fun onFamiliarClick(id: String) = Unit
     override fun onRetryChange() = Unit
-    override fun onMovedClick() = Unit
+    override fun onRetryRelationship(source: AccountProfileComponent.Model) = Unit
+    override fun onRetryFamiliar(source: AccountProfileComponent.Model) = Unit
+    override fun onMovedClick(scrollPx: Int, visit: Int) = Unit
+    override fun onMovedRestored() = Unit
     override fun onCollectionsClick() = Unit
     override fun onFeaturedTagClick(tag: String) = Unit
     override fun onListsClick() = Unit
@@ -45,5 +48,6 @@ class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : Acc
     override fun onSectionClick(section: ProfileSection) = Unit
     override val model: Value<AccountProfileComponent.Model> = MutableValue(model)
     override fun onBack() = Unit
-    override fun onRetry() = Unit
+    override fun onCoverFailed(url: String) = Unit
+    override fun onRetry(source: AccountProfileComponent.Model) = Unit
 }

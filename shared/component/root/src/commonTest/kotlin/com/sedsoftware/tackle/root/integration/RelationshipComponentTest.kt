@@ -51,7 +51,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         relationships = RelationshipManager(api),
         address = account.acct,
         load = { account },
-        openAccount = {},
+        openAccount = { _, _ -> },
         openSection = { _, _ -> },
         close = {},
         onError = { errors.add(it) },
@@ -218,7 +218,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         component.onFollow()
         verifySuspend(exactly(0)) { api.follow(any(), any()) }
         everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial)
-        component.onRetry()
+        component.onRetryRelationship()
         assertThat(model.relationshipFailed).isEqualTo(false)
         assertThat(model.relationship).isEqualTo(initial)
         verifySuspend(exactly(1)) { api.getFamiliarFollowers(id) }
@@ -234,7 +234,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         assertThat(model.familiarFailed).isEqualTo(true)
         component.onSaveNote("new")
         everySuspend { api.getFamiliarFollowers(id) } returns listOf(account, familiar, familiar, account.copy(id = ""))
-        component.onRetry()
+        component.onRetryFamiliar()
         assertThat(model.familiarFailed).isEqualTo(false)
         assertThat(model.familiarFollowers).isEqualTo(listOf(familiar))
         assertThat(model.relationship).isEqualTo(updated)
@@ -260,7 +260,8 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         val following = initial.copy(following = true)
         everySuspend { api.getRelationships(listOf(id)) } returns listOf(following)
         everySuspend { api.getFamiliarFollowers(id) } returns emptyList()
-        component.onRetry()
+        component.onRetryRelationship()
+        component.onRetryFamiliar()
         component.onRetryChange()
         assertThat(model.relationship).isEqualTo(following)
         assertThat(model.familiarFollowers).isEmpty()

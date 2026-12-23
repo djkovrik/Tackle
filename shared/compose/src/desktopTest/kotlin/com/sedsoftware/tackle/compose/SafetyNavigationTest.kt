@@ -113,6 +113,7 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithText("Find by address").performScrollTo().performClick()
         onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
         onNodeWithText("Find profile").performScrollTo().performClick()
+        onNodeWithContentDescription("Profile actions").performClick()
         onNodeWithText("Account safety").performClick()
         onNodeWithText("Mute posts and notifications").performClick()
         onNodeWithText("Posts and notifications are muted.").assertIsDisplayed()
@@ -196,6 +197,7 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithText("Find by address").performScrollTo().performClick()
         onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
         onNodeWithText("Find profile").performScrollTo().performClick()
+        onNodeWithContentDescription("Profile actions").performClick()
         onNodeWithText("Lists").performScrollTo().performClick()
         val membership = onNodeWithContentDescription("Membership in Friends")
         membership.assertIsOff().performClick()
@@ -306,7 +308,7 @@ class ExploreNavigationTest : NavigationTestSession() {
             assertEquals(emptyList(), requests)
             onNodeWithContentDescription("Search").performClick()
             onNodeWithText("@alex@example.org").performClick()
-            onNodeWithText("Account safety").assertIsDisplayed()
+            onNodeWithContentDescription("Profile actions").assertIsDisplayed()
             onNodeWithContentDescription("Close screen").performClick()
             onNodeWithText("@alex@example.org").assertIsDisplayed()
             assertEquals(listOf(SearchRequestBundle(alex.acct, resolve = true, limit = 20)), requests)
@@ -408,6 +410,7 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithText("Collections").performScrollTo().performClick()
         onNodeWithText("Weekend rides").performClick()
         onNodeWithText("@alex@example.org").performScrollTo().performClick()
+        onNodeWithContentDescription("Profile actions").performClick()
         onNodeWithText("Account safety").performClick()
         onNodeWithText("Block account").performClick()
         onNode(hasText("Block account") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
@@ -451,7 +454,7 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithText("Local only").performClick()
         onNodeWithText("Apply").performClick()
         onNodeWithText("@alex@example.org").performClick()
-        onNodeWithText("Account safety").assertIsDisplayed()
+        onNodeWithContentDescription("Profile actions").assertIsDisplayed()
     }
 
     @Test

@@ -372,6 +372,7 @@ class ListManagementNavigationTest : PostCommandsFixture() {
         rows = listOf(other)
         mounted { root ->
             onNodeWithText("Alex").performClick()
+            onNodeWithContentDescription("Profile actions").performClick()
             onNodeWithText("Lists").performScrollTo().performClick()
             onNodeWithTag("lists-open-042").assertIsDisplayed()
             onNodeWithTag("lists-manage").assertDoesNotExist()

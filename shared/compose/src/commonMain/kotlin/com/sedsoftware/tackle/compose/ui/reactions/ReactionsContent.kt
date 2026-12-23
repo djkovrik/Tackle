@@ -16,11 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -42,32 +39,24 @@ import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
-import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
-import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.lists_title
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_back
-import tackle.shared.compose.generated.resources.main_tab_profile
-import tackle.shared.compose.generated.resources.moderation_account
-import tackle.shared.compose.generated.resources.profile_collections
+import tackle.shared.compose.generated.resources.profile_address
+import tackle.shared.compose.generated.resources.profile_endorsements
+import tackle.shared.compose.generated.resources.profile_endorsements_empty
 import tackle.shared.compose.generated.resources.profile_featured_tags
-import tackle.shared.compose.generated.resources.profile_moved
-import tackle.shared.compose.generated.resources.profile_new
-import tackle.shared.compose.generated.resources.profile_replies
 import tackle.shared.compose.generated.resources.profile_media
 import tackle.shared.compose.generated.resources.profile_pinned
+import tackle.shared.compose.generated.resources.profile_replies
 import tackle.shared.compose.generated.resources.reactions_error
 import tackle.shared.compose.generated.resources.reactions_followers
-import tackle.shared.compose.generated.resources.profile_endorsements
-import tackle.shared.compose.generated.resources.profile_address
-import tackle.shared.compose.generated.resources.profile_endorsements_empty
 import tackle.shared.compose.generated.resources.reactions_following
 import tackle.shared.compose.generated.resources.reactions_load_more
 import tackle.shared.compose.generated.resources.reactions_posts
-import tackle.shared.compose.generated.resources.reactions_profile_error
 import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
@@ -141,75 +130,6 @@ internal fun ReactionsContent(component: ReactionsComponent) {
 }
 
 @Composable
-internal fun AccountProfileContent(component: AccountProfileComponent) {
-    val model by component.model.subscribeAsState()
-    TackleScreenTemplate(
-        titleResource = Res.string.main_tab_profile,
-        actions = {
-            if (model.canModerate) {
-                TextButton(onClick = component::onSafetyClick, enabled = !model.relationshipBusy) {
-                    Text(stringResource(Res.string.moderation_account))
-                }
-            }
-        },
-        navigationIcon = Res.drawable.editor_back,
-        navigationDescription = stringResource(Res.string.status_content_description_back),
-        onNavigationClick = component::onBack,
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val account = model.account
-            when {
-                model.loading || model.failed || account == null -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                ) {
-                    if (model.address.isNotBlank()) Text("@${model.address.removePrefix("@")}")
-                    if (model.loading) CircularProgressIndicator()
-                    else Retry(stringResource(Res.string.reactions_profile_error), component::onRetry)
-                }
-                else -> Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    Identity(account, expanded = true)
-                    if (model.canOpenCollections) {
-                        TextButton(onClick = component::onCollectionsClick) {
-                            Text(stringResource(Res.string.profile_collections))
-                        }
-                    }
-                    if (model.canModerate) {
-                        TextButton(onClick = component::onListsClick, enabled = model.canOpenLists) {
-                            Text(stringResource(Res.string.lists_title))
-                        }
-                    }
-                    RelationshipActions(component, model, account)
-                    account.moved?.takeIf { it.id.isNotBlank() && it.id != account.id }?.let { target ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
-                                .padding(16.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.profile_moved, target.acct),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                            TextButton(onClick = component::onMovedClick) { Text(stringResource(Res.string.profile_new)) }
-                        }
-                    }
-                    if (model.bio.isNotBlank()) Text(model.bio, style = MaterialTheme.typography.bodyLarge)
-                    if (model.featuredTags.isNotEmpty()) {
-                        ProfileFeaturedTags(model.featuredTags, component::onFeaturedTagClick)
-                    }
-                    HorizontalDivider()
-                    ProfileSections(account, component::onSectionClick)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun Identity(account: Account, modifier: Modifier = Modifier, expanded: Boolean = false) {
     Row(
         modifier = modifier,
@@ -254,7 +174,7 @@ internal fun Identity(account: Account, modifier: Modifier = Modifier, expanded:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProfileFeaturedTags(tags: List<String>, open: (String) -> Unit) {
+internal fun ProfileFeaturedTags(tags: List<String>, open: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.profile_featured_tags), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -266,17 +186,9 @@ private fun ProfileFeaturedTags(tags: List<String>, open: (String) -> Unit) {
 }
 
 @Composable
-private fun ProfileSections(account: Account, open: (ProfileSection) -> Unit) {
+internal fun ProfileSections(open: (ProfileSection) -> Unit) {
     Column {
-        ProfileSection.entries.forEach { section ->
-            if (section == ProfileSection.ENDORSEMENTS) return@forEach
-            if (section == ProfileSection.FOLLOWING) HorizontalDivider()
-            val count = when (section) {
-                ProfileSection.POSTS -> account.statusesCount
-                ProfileSection.FOLLOWERS -> account.followersCount
-                ProfileSection.FOLLOWING -> account.followingCount
-                else -> null
-            }
+        listOf(ProfileSection.REPLIES, ProfileSection.MEDIA, ProfileSection.PINNED).forEach { section ->
             Row(
                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { open(section) }
                     .heightIn(min = 56.dp).padding(vertical = 8.dp),
@@ -284,7 +196,6 @@ private fun ProfileSections(account: Account, open: (ProfileSection) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(section.title()), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
-                if (count != null) Text(count.toString(), style = MaterialTheme.typography.titleMedium)
                 Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

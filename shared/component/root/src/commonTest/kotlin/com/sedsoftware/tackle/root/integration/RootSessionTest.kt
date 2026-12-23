@@ -556,6 +556,10 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     }
 
     @Test
+    fun profileFailuresStayInlineAndCurrentUnauthorizedRetryEndsTheSession() =
+        checkPublicProfileFailures(component, authorized, mainOutput, settings, oauth)
+
+    @Test
     fun unauthorizedReactionRequestClearsSession() = runTest {
         everySuspend { authorized.getFavouritedBy("42", null) } throws TackleException.RemoteServerException(null, 401, null)
         mainOutput(ComponentOutput.SingleStatus.ReactionsRequested("42", reblogs = false))
@@ -1865,4 +1869,33 @@ private class QueueCases(
         verifySuspend(exactly(1)) { authorized.getScheduledStatuses(null) }
         verifySuspend(exactly(1)) { authorized.getScheduledStatuses("next") }
     }
+}
+
+
+private fun checkPublicProfileFailures(
+    component: RootComponent,
+    authorized: AuthorizedApi,
+    mainOutput: (ComponentOutput) -> Unit,
+    settings: SessionSettings,
+    oauth: OAuthApi,
+) = runTest {
+    val message = async(start = CoroutineStart.UNDISPATCHED) { component.errorMessages.first() }
+    val failure = TackleException.RemoteServerException(null, 503, null)
+    val author = ReplyFixtures.status.account.copy(id = "83", showFeatured = false)
+    everySuspend { authorized.getAccount(author.id) } throws failure
+    mainOutput(ComponentOutput.SingleStatus.AuthorRequested(author.id))
+    val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+    assertThat(profile.model.value.failed).isEqualTo(true)
+    everySuspend { authorized.getAccount(author.id) } returns author
+    everySuspend { authorized.getRelationships(listOf(author.id)) } throws failure
+    everySuspend { authorized.getFamiliarFollowers(author.id) } throws failure
+    profile.onRetry()
+    assertThat(profile.model.value.relationshipFailed && profile.model.value.familiarFailed).isEqualTo(true)
+    assertThat(message.isCompleted).isEqualTo(false)
+    message.cancel()
+    everySuspend { authorized.getRelationships(listOf(author.id)) } throws TackleException.RemoteServerException(null, 401, null)
+    profile.onRetryRelationship()
+    component.assertSignedOut(settings)
+    verifySuspend(exactly(1)) { authorized.getFamiliarFollowers(author.id) }
+    verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
 }

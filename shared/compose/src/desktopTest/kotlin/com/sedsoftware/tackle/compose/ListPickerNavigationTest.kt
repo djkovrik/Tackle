@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -84,6 +85,7 @@ class ListPickerNavigationTest : PostCommandsFixture() {
 
     private fun ComposeUiTest.enter(ru: Boolean) {
         onNodeWithText("Alex").performClick()
+        onNodeWithContentDescription(if (ru) "Действия профиля" else "Profile actions").performClick()
         onNodeWithText(if (ru) "Списки" else "Lists").performScrollTo().performClick()
         onNodeWithText("@alex@example.org").assertIsDisplayed()
     }
@@ -111,6 +113,7 @@ class ListPickerNavigationTest : PostCommandsFixture() {
             val toggle = onNodeWithTag("lists-toggle-$id")
             val retained = toggle.action()
             nestedProfile()
+            onNodeWithContentDescription("Profile actions").performClick()
             onNodeWithText("Lists").performScrollTo().performClick()
             toggle.assertIsDisplayed()
             runOnIdle { failCheck = true }
@@ -258,6 +261,7 @@ class ListPickerNavigationTest : PostCommandsFixture() {
                 assertEquals(List(2) { other.account.id }, checks)
                 assertTrue(social.isEmpty())
             }
+            onNodeWithContentDescription(if (ru) "Действия профиля" else "Profile actions").performClick()
             onNodeWithText(if (ru) "Списки" else "Lists").performScrollTo().performClick()
             onNodeWithTag("lists-toggle-042").assertIsOff().performClick().assertIsOn()
             runOnIdle {

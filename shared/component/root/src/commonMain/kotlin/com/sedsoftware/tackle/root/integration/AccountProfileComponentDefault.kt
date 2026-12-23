@@ -25,7 +25,7 @@ internal class AccountProfileComponentDefault(
     private val address: String,
     private val ownId: String,
     private val relationships: RelationshipManager,
-    private val openAccount: (String) -> Unit,
+    private val openAccount: (String, String) -> Unit,
     private val openSection: (String, ProfileSection) -> Unit,
     private val featuredTags: suspend (String) -> List<String> = { emptyList() },
     private val openTag: (String, String) -> Unit = { _, _ -> },
@@ -37,20 +37,28 @@ internal class AccountProfileComponentDefault(
     private val load: suspend () -> Account,
     private val close: () -> Unit,
     private val onError: (Throwable) -> Unit,
+    private val isCurrentRoute: () -> Boolean = { true },
     private val sessionCurrent: () -> Boolean = { true },
 ) : AccountProfileComponent, ComponentContext by componentContext {
     private val scope = CoroutineScope(dispatchers.main)
     private val state = MutableValue(Model(address = address))
     override val model: Value<Model> = state
 
+    private var movedScroll: Int? = null
     private var retryChange: (() -> Unit)? = null
+
+    private fun active() = scope.isActive && sessionCurrent() && isCurrentRoute()
 
     init {
         var paused = false
         lifecycle.subscribe(
             onPause = { paused = true },
             onResume = {
-                if (paused) loadSocial()
+                if (paused && sessionCurrent()) {
+                    state.value = state.value.copy(visit = state.value.visit + 1, movedReturnPx = movedScroll)
+                    movedScroll = null
+                    loadSocial()
+                }
                 paused = false
             },
             onDestroy = { scope.cancel() },
@@ -58,43 +66,79 @@ internal class AccountProfileComponentDefault(
         refresh()
     }
 
-    override fun onBack() = close()
+    override fun onBack() {
+        if (scope.isActive && isCurrentRoute()) close()
+    }
 
     override fun onCollectionsClick() {
+        if (!active()) return
         val current = state.value
         if (current.canOpenCollections) current.account?.let { openCollections(it.id) }
     }
 
     override fun onFeaturedTagClick(tag: String) {
+        if (!active()) return
         val current = state.value
         if (tag in current.featuredTags) current.account?.let { openTag(it.id, tag) }
     }
 
     override fun onListsClick() {
+        if (!active()) return
         val current = state.value
-        if (scope.isActive && current.canOpenLists) current.account?.let { onLists(it, current.relationship?.following == true) }
+        if (current.canOpenLists) current.account?.let { onLists(it, current.relationship?.following == true) }
     }
 
     override fun onSafetyClick() {
+        if (!active()) return
         val current = state.value
         if (current.canModerate && !current.relationshipBusy) current.account?.let(onSafety)
     }
 
-    override fun onMovedClick() {
-        val account = state.value.account ?: return
-        account.moved?.id?.takeIf { it.isNotBlank() && it != account.id }?.let(openAccount)
+    override fun onMovedClick(scrollPx: Int, visit: Int) {
+        val target = state.value.destination ?: return
+        if (!active() || movedScroll != null || visit != state.value.visit) return
+        movedScroll = scrollPx
+        openAccount(target.id, target.acct)
+    }
+
+    override fun onMovedRestored() {
+        if (active()) state.value = state.value.copy(movedReturnPx = null)
     }
 
     override fun onSectionClick(section: ProfileSection) {
+        if (!active()) return
         state.value.account?.let { openSection(it.id, section) }
     }
 
-    override fun onRetry() {
-        if (state.value.failed) refresh() else loadSocial(onlyFailed = true)
+    override fun onRetry(source: Model) {
+        val current = state.value
+        if (source.visit != current.visit || source.fullAttempt != current.fullAttempt) return
+        if (active() && current.failed && current.account == null) refresh()
+    }
+
+    override fun onCoverFailed(url: String) {
+        val current = state.value
+        if (scope.isActive && sessionCurrent() && current.account?.headerStatic == url) {
+            state.value = current.copy(coverFailed = true)
+        }
+    }
+
+    override fun onRetryRelationship(source: Model) {
+        val current = state.value
+        if (source.visit != current.visit || source.relationshipAttempt != current.relationshipAttempt) return
+        if (active() && current.relationshipFailed && !current.relationshipBusy) current.account?.let { loadRelationship(it.id) }
+    }
+
+    override fun onRetryFamiliar(source: Model) {
+        val current = state.value
+        if (source.visit != current.visit || source.familiarAttempt != current.familiarAttempt) return
+        if (active() && current.familiarFailed && !current.familiarBusy) current.account?.let { loadFamiliar(it.id) }
     }
 
     override fun onFollow() {
         val relation = state.value.relationship ?: return
+        val account = state.value.account ?: return
+        if (account.moved != null || account.suspended) return
         if (!relation.following && !relation.requested) change { relationships.follow(it) }
     }
 
@@ -117,15 +161,17 @@ internal class AccountProfileComponentDefault(
     }
 
     override fun onFamiliarClick(id: String) {
-        if (state.value.familiarFollowers.any { it.id == id }) openAccount(id)
+        if (!active()) return
+        state.value.familiarFollowers.firstOrNull { it.id == id }?.let { openAccount(id, it.acct) }
     }
 
     override fun onRetryChange() {
+        if (!active()) return
         retryChange?.invoke()
     }
 
     private fun refresh() {
-        state.value = Model(address = address)
+        state.value = Model(address = address, visit = state.value.visit, fullAttempt = state.value.fullAttempt + 1)
         scope.launch {
             val result = request {
                 val account = load()
@@ -137,36 +183,37 @@ internal class AccountProfileComponentDefault(
                     canModerate = ownId.isNotBlank() && account.id.isNotBlank() && account.id != ownId,
                 )
             }
-            if (!sessionCurrent()) return@launch
             state.value = result.getOrElse { error ->
                 onError(error)
                 Model(loading = false, failed = true, address = address)
-            }
+            }.copy(visit = state.value.visit, fullAttempt = state.value.fullAttempt)
             loadSocial()
             val id = state.value.account?.takeIf { it.showFeatured }?.id
             if (!id.isNullOrBlank() && ownId.isNotBlank() && id != ownId) {
                 scope.launch {
-                    val tags = request { featuredTags(id) }.getOrDefault(emptyList())
+                    val tags = request { featuredTags(id) }.onFailure(onError).getOrDefault(emptyList())
                     state.value = state.value.copy(featuredTags = tags)
                 }
             }
             if (!state.value.account?.id.isNullOrBlank()) {
-                val available = request { supportsCollections() }.getOrDefault(false)
+                val available = request { supportsCollections() }.onFailure(onError).getOrDefault(false)
                 state.value = state.value.copy(canOpenCollections = available)
             }
         }
     }
 
-    private fun loadSocial(onlyFailed: Boolean = false) {
+    private fun loadSocial() {
         val current = state.value
         val id = current.account?.id ?: return
         if (id.isBlank() || id == ownId || ownId.isBlank()) return
-        if (!current.relationshipBusy && (!onlyFailed || current.relationshipFailed)) loadRelationship(id)
-        if (!current.familiarBusy && (!onlyFailed || current.familiarFailed)) loadFamiliar(id)
+        if (!current.relationshipBusy) loadRelationship(id)
+        if (!current.familiarBusy) loadFamiliar(id)
     }
 
     private fun loadRelationship(id: String) {
-        state.value = state.value.copy(relationshipBusy = true, relationshipFailed = false)
+        state.value = state.value.copy(
+            relationshipBusy = true, relationshipFailed = false, relationshipAttempt = state.value.relationshipAttempt + 1,
+        )
         scope.launch {
             val result = request { relationships.load(id) }
             val current = state.value
@@ -190,7 +237,9 @@ internal class AccountProfileComponentDefault(
     }
 
     private fun loadFamiliar(id: String) {
-        state.value = state.value.copy(familiarBusy = true, familiarFailed = false)
+        state.value = state.value.copy(
+            familiarBusy = true, familiarFailed = false, familiarAttempt = state.value.familiarAttempt + 1,
+        )
         scope.launch {
             val result = request { relationships.familiar(id) }
             state.value = state.value.copy(
@@ -206,7 +255,7 @@ internal class AccountProfileComponentDefault(
         val current = state.value
         val account = current.account ?: return
         val before = current.relationship ?: return
-        if (current.relationshipBusy || current.relationshipFailed) return
+        if (!active() || current.relationshipBusy || current.relationshipFailed) return
         retryChange = null
         state.value = current.copy(relationshipBusy = true, changeFailed = false, editFailed = false)
         scope.launch {
@@ -227,10 +276,18 @@ internal class AccountProfileComponentDefault(
         }
     }
 
-    private suspend fun <T> request(block: suspend () -> T): Result<T> = withContext(dispatchers.io) {
-        runCatching {
-            if (!sessionCurrent()) throw CancellationException("Profile session ended")
-            block().also { if (!sessionCurrent()) throw CancellationException("Profile session ended") }
-        }.onFailure { if (it is CancellationException) throw it }
+    // Check again on the main dispatcher even when the request failed. An old 401
+    // must not end a newer session that happens to have the same credentials.
+    private suspend fun <T> request(block: suspend () -> T): Result<T> {
+        val result = withContext(dispatchers.io) {
+            ensureSession()
+            runCatching { block() }.onFailure { if (it is CancellationException) throw it }
+        }
+        ensureSession()
+        return result
+    }
+
+    private fun ensureSession() {
+        if (!scope.isActive || !sessionCurrent()) throw CancellationException("Profile session ended")
     }
 }

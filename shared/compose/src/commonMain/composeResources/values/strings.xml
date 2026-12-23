@@ -124,6 +124,13 @@
     <string name="profile_address">Account address</string>
     <string name="profile_find">Find profile</string>
     <string name="profile_invalid">Enter a username or an address like @user@example.org</string>
+    <string name="public_profile_actions">Profile actions</string>
+    <string name="public_profile_moved">Account moved</string>
+    <string name="public_profile_relationship_loading">Loading follow status…</string>
+    <string name="public_profile_familiar_loading">Loading familiar followers…</string>
+    <string name="public_profile_relationship_retry">Retry follow status</string>
+    <string name="public_profile_familiar_retry">Retry familiar followers</string>
+    <string name="public_profile_posts">Posts</string>
     <string name="profile_new">Open new profile</string>
     <string name="profile_moved">This account moved to @%1$s</string>
     <string name="profile_replies">Posts and replies</string>

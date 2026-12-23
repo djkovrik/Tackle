@@ -8,9 +8,13 @@ import com.sedsoftware.tackle.domain.model.type.ProfileSection
 
 interface AccountProfileComponent : ProfileRelationshipActions {
     val model: Value<Model>
+    fun onCoverFailed(url: String)
     fun onBack()
-    fun onRetry()
-    fun onMovedClick()
+    fun onRetry(source: Model = model.value)
+    fun onRetryRelationship(source: Model = model.value)
+    fun onRetryFamiliar(source: Model = model.value)
+    fun onMovedClick(scrollPx: Int = 0, visit: Int = model.value.visit)
+    fun onMovedRestored()
     fun onCollectionsClick()
     fun onFeaturedTagClick(tag: String)
     fun onListsClick()
@@ -34,9 +38,24 @@ interface AccountProfileComponent : ProfileRelationshipActions {
         val familiarFollowers: List<Account> = emptyList(),
         val familiarBusy: Boolean = false,
         val familiarFailed: Boolean = false,
+        // A callback from the previous visit must not navigate again after Back.
+        val visit: Int = 0,
+        val coverFailed: Boolean = false,
+        val fullAttempt: Int = 0,
+        val relationshipAttempt: Int = 0,
+        val familiarAttempt: Int = 0,
+        val movedReturnPx: Int? = null,
         val canOpenCollections: Boolean = false,
         val canModerate: Boolean = false,
     ) {
+        val destination: Account?
+            get() {
+                val origin = account ?: return null
+                return origin.moved?.takeIf { target ->
+                    target.id.isNotBlank() && target.id == target.id.trim() && target.id != origin.id
+                }
+            }
+
         val canOpenLists: Boolean get() = canModerate && !relationshipBusy && !relationshipFailed && relationship != null
     }
 

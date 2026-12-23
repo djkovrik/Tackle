@@ -57,6 +57,7 @@ import tackle.shared.compose.generated.resources.preview_sample
  *  onscreen.
  * @param colorFilter Optional [ColorFilter] to apply for the [AsyncImagePainter] when it is
  *  rendered onscreen.
+ * @param onImageError Optional owner fallback in place of the default broken image.
  * @param filterQuality Sampling algorithm applied to a bitmap when it is scaled and drawn into the
  *  destination.
  */
@@ -73,6 +74,7 @@ internal fun TackleImage(
     alpha: Float = DefaultAlpha,
     colorFilter: ColorFilter? = null,
     filterQuality: FilterQuality = DefaultFilterQuality,
+    onImageError: (() -> Unit)? = null,
 ) {
     val blurhash: String = imageParams?.blurhash.orEmpty()
     val imageRatio: Float = imageParams?.ratio ?: 1f
@@ -135,18 +137,22 @@ internal fun TackleImage(
                 }
 
                 is PainterState.Error -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(color = MaterialTheme.colorScheme.errorContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(resource = Res.drawable.editor_attachment_broken),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(size = 24.dp),
-                        )
+                    if (onImageError != null) {
+                        SideEffect(onImageError)
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(color = MaterialTheme.colorScheme.errorContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(resource = Res.drawable.editor_attachment_broken),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(size = 24.dp),
+                            )
+                        }
                     }
                 }
 

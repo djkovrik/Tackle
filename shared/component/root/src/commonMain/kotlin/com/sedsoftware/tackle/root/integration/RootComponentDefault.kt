@@ -642,6 +642,7 @@ class RootComponentDefault internal constructor(
                 componentContext = componentContext,
                 dispatchers = dispatchers,
                 address = config.address,
+                isCurrentRoute = { stack.active.configuration === config },
                 sessionCurrent = sameSession,
                 ownId = actions.ownId(),
                 relationships = RelationshipManager(actions.api),
@@ -666,15 +667,23 @@ class RootComponentDefault internal constructor(
                 },
                 onSafety = { account -> openSafety(config, account.id, account.acct) },
                 load = {
-                    if (config.address.isEmpty()) actions.api.getAccount(config.id)
-                    else ProfileManager(actions.api, sameSession).resolve(config.address)
+                    if (config.id.isNotBlank()) {
+                        actions.api.getAccount(config.id).also { require(it.id == config.id) }
+                    } else {
+                        ProfileManager(actions.api, sameSession).resolve(config.address)
+                    }
                 },
-                openAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
+                openAccount = { id, handle -> openProfile(id, handle) },
                 openSection = { id, section ->
                     if (stack.active.configuration == config) openSection(id, section)
                 },
                 close = ::onBack,
-                onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                onError = { error ->
+                    // Profile failures already have a local recovery action.
+                    if ((error as? TackleException)?.action == TackleException.Action.LOGOUT && sameSession()) {
+                        output(ComponentOutput.Common.ErrorCaught(error))
+                    }
+                },
             )
         )
     }

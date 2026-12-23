@@ -121,6 +121,13 @@
     <string name="profile_address">Адрес аккаунта</string>
     <string name="profile_find">Найти</string>
     <string name="profile_invalid">Введите имя или адрес вида @user@example.org</string>
+    <string name="public_profile_actions">Действия профиля</string>
+    <string name="public_profile_moved">Аккаунт переехал</string>
+    <string name="public_profile_relationship_loading">Загружаем статус подписки…</string>
+    <string name="public_profile_familiar_loading">Загружаем знакомых подписчиков…</string>
+    <string name="public_profile_relationship_retry">Повторить загрузку статуса подписки</string>
+    <string name="public_profile_familiar_retry">Повторить загрузку знакомых подписчиков</string>
+    <string name="public_profile_posts">Посты</string>
     <string name="profile_new">Открыть новый профиль</string>
     <string name="profile_moved">Аккаунт переехал на @%1$s</string>
     <string name="profile_replies">Публикации и ответы</string>

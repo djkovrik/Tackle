@@ -53,7 +53,7 @@ class FeaturedTagsNavigationTest : AlertsHttpSession() {
             assertTrue(calls.none { it.startsWith("GET /api/v1/timelines/tag/") })
 
             onNodeWithContentDescription("Close screen").performClick()
-            onNodeWithText("Account safety").assertIsDisplayed()
+            onNodeWithContentDescription("Profile actions").assertIsDisplayed()
             onNodeWithText("@user2@remote.example").performScrollTo().assertIsDisplayed()
             onNodeWithText("#Kotlin").performScrollTo().assertIsDisplayed()
             assertEquals(1, calls.count { it == profile })

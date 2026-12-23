@@ -118,7 +118,7 @@ class StatusLayoutTest : NavigationTestSession() {
     @Test
     fun originalAuthorAndInlineLinksOpenTheirOwnRoutesInsideABoost() = withSession {
         onNodeWithText("Original").performClick()
-        onNodeWithText("Account safety").assertIsDisplayed()
+        onNodeWithContentDescription("Profile actions").assertIsDisplayed()
         assertEquals(listOf("2"), requestedProfiles)
         onNodeWithContentDescription("Close screen").performClick()
         val rich = "$body @rider@remote.example"
@@ -132,7 +132,7 @@ class StatusLayoutTest : NavigationTestSession() {
                 onNodeWithText(word).assertIsDisplayed()
                 assertEquals(listOf("cycling"), requestedTags)
             } else {
-                onNodeWithText("Account safety").assertIsDisplayed()
+                onNodeWithContentDescription("Profile actions").assertIsDisplayed()
                 assertEquals(if (word == "@rider") listOf("2", "3") else listOf("2", "3", "6"), requestedProfiles)
             }
             onNodeWithText("Thread").assertDoesNotExist()

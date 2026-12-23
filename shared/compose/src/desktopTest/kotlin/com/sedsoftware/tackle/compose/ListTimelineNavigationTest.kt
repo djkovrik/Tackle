@@ -9,6 +9,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -127,6 +128,7 @@ class ListTimelineNavigationTest : PostCommandsFixture() {
         rows = listOf(other)
         mounted(sheet = true, locale = Locale.forLanguageTag("ru"), dark = true) { root ->
             onNodeWithText("Alex").performClick()
+            onNodeWithContentDescription("Действия профиля").performClick()
             onNodeWithText("Списки").performScrollTo().performClick()
             onNodeWithTag("lists-manage").assertDoesNotExist()
             val anchor = clip("lists-rows", 13, "lists-open-0012")

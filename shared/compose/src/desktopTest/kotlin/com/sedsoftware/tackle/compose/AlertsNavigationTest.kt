@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -157,7 +158,7 @@ class AlertsNavigationTest : AlertsHttpSession() {
             click("alerts-more-accounts")
             click("alerts-participant-2")
             awaitCall("GET /api/v1/accounts/2")
-            waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasText("Account safety")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasContentDescription("Profile actions")).fetchSemanticsNodes().isNotEmpty() }
             assertTrue("$route/$key" in calls)
             assertTrue("$route/$key/accounts?max_id=04" in calls)
         }

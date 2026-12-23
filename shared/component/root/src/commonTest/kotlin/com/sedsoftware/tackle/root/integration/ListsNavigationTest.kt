@@ -606,7 +606,7 @@ class ListsNavigationTest : ListNavigationFixture() {
         stubAuthor(following = true)
         everySuspend { api.getAccountLists(account.id) } returns emptyList()
         everySuspend { api.addListAccounts(friends.id, listOf(account.id)) } returns Unit
-        profile.onRetry()
+        profile.onRetryRelationship()
         profile.onListsClick()
         lists.onSetMembership(friends.id, true)
         assertThat(lists.model.value.memberships).isEqualTo(setOf(friends.id))

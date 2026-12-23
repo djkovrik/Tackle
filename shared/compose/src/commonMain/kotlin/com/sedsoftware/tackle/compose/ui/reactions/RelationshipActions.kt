@@ -6,13 +6,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.domain.model.Account
@@ -41,13 +43,11 @@ import tackle.shared.compose.generated.resources.profile_saved
 import tackle.shared.compose.generated.resources.social_cancel_request
 import tackle.shared.compose.generated.resources.social_details
 import tackle.shared.compose.generated.resources.social_familiar
-import tackle.shared.compose.generated.resources.social_familiar_error
 import tackle.shared.compose.generated.resources.social_follow
 import tackle.shared.compose.generated.resources.social_followed_by
 import tackle.shared.compose.generated.resources.social_following
 import tackle.shared.compose.generated.resources.social_language_hint
 import tackle.shared.compose.generated.resources.social_languages
-import tackle.shared.compose.generated.resources.social_load_error
 import tackle.shared.compose.generated.resources.social_note
 import tackle.shared.compose.generated.resources.social_notify
 import tackle.shared.compose.generated.resources.social_pending
@@ -59,20 +59,16 @@ import tackle.shared.compose.generated.resources.social_save_options
 import tackle.shared.compose.generated.resources.social_unfollow
 
 @Composable
-internal fun RelationshipActions(component: AccountProfileComponent, model: AccountProfileComponent.Model, account: Account) {
-    val hasRelationship = model.relationship != null || model.relationshipBusy || model.relationshipFailed
-    if (!hasRelationship && !model.familiarFailed && model.familiarFollowers.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        if (model.relationshipBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (model.relationshipFailed) Retry(stringResource(Res.string.social_load_error), component::onRetry)
+internal fun RelationshipActions(component: AccountProfileComponent, model: AccountProfileComponent.Model) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         model.relationship?.let { relationship ->
-            val enabled = !model.relationshipBusy && !model.relationshipFailed
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FollowControl(component, relationship, account, enabled)
-                RelationshipDetails(component, model, relationship, enabled)
+            RelationshipDetails(component, model, relationship, !model.relationshipBusy && !model.relationshipFailed)
+        }
+        if (model.familiarBusy || model.familiarFailed) {
+            key(model.visit, model.familiarAttempt) {
+                SocialState(model.familiarBusy, familiar = true, retry = { component.onRetryFamiliar(model) })
             }
         }
-        if (model.familiarFailed) Retry(stringResource(Res.string.social_familiar_error), component::onRetry)
         if (model.familiarFollowers.isNotEmpty()) {
             Column {
                 Text(stringResource(Res.string.social_familiar), style = MaterialTheme.typography.titleSmall)
@@ -85,7 +81,7 @@ internal fun RelationshipActions(component: AccountProfileComponent, model: Acco
 }
 
 @Composable
-private fun FollowControl(component: AccountProfileComponent, relationship: Relationship, account: Account, enabled: Boolean) {
+internal fun FollowControl(component: AccountProfileComponent, relationship: Relationship, account: Account, enabled: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (relationship.followedBy) {
             Text(stringResource(Res.string.social_followed_by), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -97,11 +93,11 @@ private fun FollowControl(component: AccountProfileComponent, relationship: Rela
                 Text(stringResource(status), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 ConfirmAction(action, enabled, component::onUnfollow)
             }
-            account.moved == null && !account.suspended -> TackleButton(
+            account.moved == null && !account.suspended -> MulberryButton(
                 text = stringResource(if (account.locked) Res.string.social_request else Res.string.social_follow),
                 enabled = enabled,
                 onClick = component::onFollow,
-                modifier = Modifier.fillMaxWidth(),
+                size = ButtonSize.Compact,
             )
         }
     }
@@ -111,7 +107,7 @@ private fun FollowControl(component: AccountProfileComponent, relationship: Rela
 private fun ConfirmAction(label: StringResource, enabled: Boolean, confirm: () -> Unit) {
     var confirming by rememberSaveable(label) { mutableStateOf(false) }
     if (confirming) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Column {
             TextButton(onClick = { confirming = false }) { Text(stringResource(Res.string.common_cancel)) }
             TackleButton(
                 text = stringResource(label),

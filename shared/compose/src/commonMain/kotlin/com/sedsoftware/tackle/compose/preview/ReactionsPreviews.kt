@@ -288,3 +288,80 @@ private fun PreviewStatusPollRefreshing() = ScreenPreview {
 private fun PreviewStatusPollResults() = ScreenPreview {
     StatusContent(StatusComponentPreview(status = routePoll(expired = true)))
 }
+
+private val publicAccount = readers.first().copy(headerStatic = "", header = "", statusesCount = 1284, followingCount = 0)
+private val publicPartial = AccountProfileComponent.Model(
+    account = publicAccount, loading = false, canModerate = true, relationshipFailed = true, familiarFailed = true,
+    bio = "Exploring the city by bike.",
+)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicSkeleton() = ScreenPreview {
+    AccountProfileContent(AccountProfileComponentPreview(AccountProfileComponent.Model()))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicCover() = ScreenPreview {
+    val account = publicAccount.copy(headerStatic = "https://profile.invalid/cover", avatarStatic = "https://profile.invalid/avatar")
+    val model = publicPartial.copy(
+        account = account, relationshipFailed = false, familiarFailed = false, relationship = Relationship(account.id),
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicPartial() = ScreenPreview {
+    AccountProfileContent(AccountProfileComponentPreview(publicPartial))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicLoading() = ScreenPreview {
+    val model = publicPartial.copy(relationshipFailed = false, familiarFailed = false, relationshipBusy = true, familiarBusy = true)
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+private val publicMoved = publicPartial.copy(
+    account = publicAccount.copy(moved = readers[2].copy(acct = "riverside@community-for-weekend-rides.example.org")),
+    relationshipFailed = false, familiarFailed = false,
+)
+private val publicError = AccountProfileComponent.Model(
+    loading = false, failed = true, address = "riverside@community-for-weekend-rides.example.org",
+)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicMovedRu160() = NarrowPublic(publicMoved.copy(bio = "Езжу по городу на велосипеде."))
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicMovedEn160() = NarrowPublic(publicMoved)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicPartialRu160() = NarrowPublic(publicPartial.copy(bio = "Езжу по городу на велосипеде."))
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicPartialEn160() = NarrowPublic(publicPartial)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicErrorRu160() = NarrowPublic(publicError)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicErrorEn160() = NarrowPublic(publicError)
+
+@Composable
+private fun NarrowPublic(model: AccountProfileComponent.Model) = ScreenPreview {
+    BoxWithConstraints {
+        val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
+        CompositionLocalProvider(LocalDensity provides density) {
+            AccountProfileContent(AccountProfileComponentPreview(model))
+        }
+    }
+}
