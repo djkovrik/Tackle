@@ -17,12 +17,11 @@ import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.RootContent
 import com.sedsoftware.tackle.compose.ui.notifications.LocalPushController
-import com.sedsoftware.tackle.compose.ui.notifications.PushController
-import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
+import com.sedsoftware.tackle.push.AndroidPushController
 import com.sedsoftware.tackle.push.CHANNEL
 import com.sedsoftware.tackle.push.PUSH_ID
 import com.sedsoftware.tackle.push.PUSH_TAP
-import com.sedsoftware.tackle.push.canRequest
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.RootComponentFactory
 import io.github.vinceglb.filekit.FileKit
@@ -42,43 +41,27 @@ class MainActivity : ComponentActivity() {
     private lateinit var root: RootComponent
     private val push get() = (application as TackleApp).push
     private val requestPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        updatePermission(requestFinished = true)
+        controller.updatePermission(requestFinished = true)
     }
     private val settings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        updatePermission()
+        controller.updatePermission()
     }
-    private val controller = object : PushController {
-        override val state get() = push.state
-        override fun refresh() {
-            updatePermission()
-            push.refresh()
-        }
-        override fun enable(code: String, alerts: Set<String>, policy: String) = push.enable(code, alerts, policy)
-        override fun update(alerts: Set<String>, policy: String) = push.update(alerts, policy)
-        override fun disable() = push.disable()
-        override fun permission() {
-            val displayed = state.value.permission
-            updatePermission()
-            if (Build.VERSION.SDK_INT >= 33 && displayed == state.value.permission && displayed.canRequest()) {
-                requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-
-        override fun openSettings() {
-            updatePermission()
-            openNotificationSettings(state.value.permission == PushPermissionAction.CHANNEL_SETTINGS)
-        }
+    private val controller: AndroidPushController by lazy {
+        AndroidPushController(
+            push = push,
+            showRationale = {
+                Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+            },
+            launchRequest = {
+                if (Build.VERSION.SDK_INT >= 33) requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            },
+            launchSettings = ::openNotificationSettings,
+        )
     }
 
     override fun onResume() {
         super.onResume()
-        updatePermission()
-    }
-
-    private fun updatePermission(requestFinished: Boolean = false) {
-        val rationale = Build.VERSION.SDK_INT >= 33 &&
-            shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-        push.permissionChanged(rationale, requestFinished)
+        controller.updatePermission()
     }
 
     private fun openNotificationSettings(channelBlocked: Boolean) {
@@ -135,10 +118,10 @@ class MainActivity : ComponentActivity() {
             authFlowFactory = BrowserFlowFactory(authFlowFactory),
             dispatchers = DefaultDispatchers,
             onSessionReady = {
-                push.refresh()
+                push.sessionReady(it as? SessionRevisionSource)
                 push.rotate()
             },
-            onSessionEnded = { push.disable() },
+            onSessionEnded = { push.sessionEnded() },
         )
 
         authFlowFactory.registerActivity(this)

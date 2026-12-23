@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -173,15 +174,21 @@ internal fun alertCommands(
 @Composable
 private fun AlertActions(component: NotificationsTabComponent, model: Model, hasRows: Boolean, focus: FocusRequester) {
     val push = LocalPushController.current
-    var settings by remember(push) { mutableStateOf(false) }
+    var settings by remember(push) { mutableStateOf<Any?>(null) }
+    var restore by remember { mutableStateOf(false) }
+    DisposableEffect(push) { onDispose { settings = null } }
     var prompt by remember(model.type, hasRows) { mutableStateOf<Any?>(null) }
     DisposableEffect(model.type, hasRows) { onDispose { prompt = null } }
     val label = stringResource(Res.string.alerts_menu)
     val openPush: (() -> Unit)? = push?.let { controller ->
-        {
-            controller.refresh()
-            settings = true
+        val expected = controller.state.collectAsState().value
+        val open: () -> Unit = {
+            if (settings == null) controller.dispatch(expected) {
+                controller.refresh()
+                settings = Any()
+            }
         }
+        open
     }
     val groups = alertCommands(component, model, hasRows, openPush) { prompt = Any() }
     AlertMenu(label, groups, focus) { open, expanded, trigger ->
@@ -190,8 +197,19 @@ private fun AlertActions(component: NotificationsTabComponent, model: Model, has
             Modifier.focusRequester(trigger).testTag("alerts-menu"), expanded, toolbar = true,
         )
     }
-    if (settings && push != null) Dialog(onDismissRequest = { settings = false }) {
-        PushSettings(push) { settings = false }
+    val visit = settings
+    if (visit != null && push != null) {
+        PushSettings(push, window = true) {
+            if (settings === visit) {
+                settings = null
+                restore = true
+            }
+        }
+    } else if (restore) {
+        LaunchedEffect(Unit) {
+            focus.requestFocus()
+            restore = false
+        }
     }
     val ticket = prompt
     if (ticket != null) {

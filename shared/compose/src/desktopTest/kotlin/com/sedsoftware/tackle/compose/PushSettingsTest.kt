@@ -67,22 +67,32 @@ class PushSettingsTest {
         onNodeWithTag("push-code").assertDoesNotExist()
         onNodeWithTag("push-permission").performClick()
         onNodeWithTag("push-submit").assertIsNotEnabled()
+        onNodeWithTag("push-types").performScrollTo().performClick()
         onNodeWithTag("push-poll").performScrollTo().performClick()
+        onNodeWithTag("push-done").performClick()
+        onNodeWithTag("push-source").performScrollTo().performClick()
         onNodeWithTag("push-followed").performScrollTo().performClick()
         onNodeWithTag("push-code").performScrollTo().performTextInput("fixture")
-        onNodeWithTag("push-submit").performScrollTo().assertIsEnabled().performClick()
+        onNodeWithTag("push-submit").assertIsEnabled().performClick()
         onNodeWithTag("push-code").assertDoesNotExist()
-        onNodeWithTag("push-submit").assertIsNotEnabled()
+        onNodeWithTag("push-submit").assertDoesNotExist()
+        onNodeWithTag("push-types").performScrollTo().performClick()
         onNodeWithTag("push-mention").performScrollTo().performClick()
-        onNodeWithTag("push-submit").performScrollTo().performClick()
+        onNodeWithTag("push-done").performClick()
+        onNodeWithTag("push-submit").performClick()
         runOnIdle {
             val current = controller.state.value
             assertEquals(setOf("poll", "follow", "reblog", "favourite"), current.alerts)
             assertEquals("followed", current.policy)
-            controller.state.value = current.copy(status = PushStatus.BLOCKED, busy = true)
+            controller.state.value = current.copy(
+                status = PushStatus.BLOCKED, busy = true, permission = PushPermissionAction.CHANNEL_SETTINGS,
+            )
         }
         onNodeWithTag("push-submit").assertDoesNotExist()
+        onNodeWithTag("push-disable").assertIsNotEnabled()
+        runOnIdle { controller.state.value = controller.state.value.copy(busy = false) }
         onNodeWithTag("push-disable").performScrollTo().performClick()
+        onNodeWithTag("push-confirm").performClick()
         runOnIdle { assertEquals(listOf("permission", "enable", "update", "disable"), controller.calls) }
     }
 
@@ -110,7 +120,11 @@ class PushSettingsTest {
                 onNodeWithTag("push-permission").performScrollTo().performClick()
                 onNodeWithTag("push-permission").assertDoesNotExist()
                 onNodeWithTag("push-settings").assertDoesNotExist()
-                onNodeWithTag("push-submit").assertIsNotEnabled()
+                if (status == PushStatus.BLOCKED) {
+                    onNodeWithTag("push-submit").assertDoesNotExist()
+                } else {
+                    onNodeWithTag("push-submit").assertIsNotEnabled()
+                }
                 runOnIdle { assertEquals(listOf("settings", "permission"), controller.calls) }
             }
         }
@@ -136,6 +150,7 @@ class PushSettingsTest {
                 runOnIdle { assertEquals(listOf("settings"), controller.calls) }
                 if (status == PushStatus.BLOCKED) {
                     onNodeWithTag("push-disable").performScrollTo().performClick()
+                    onNodeWithTag("push-confirm").performClick()
                     runOnIdle { assertEquals(listOf("settings", "disable"), controller.calls) }
                 } else {
                     onNodeWithTag("push-disable").assertDoesNotExist()
@@ -166,12 +181,12 @@ class PushSettingsTest {
         override fun enable(code: String, alerts: Set<String>, policy: String) {
             check(code == "fixture")
             calls += "enable"
-            state.value = PushState(PushStatus.ON, alerts, policy)
+            state.value = PushState(PushStatus.ON, alerts, policy, permission = PushPermissionAction.GRANTED)
         }
 
         override fun update(alerts: Set<String>, policy: String) {
             calls += "update"
-            state.value = PushState(PushStatus.ON, alerts, policy)
+            state.value = PushState(PushStatus.ON, alerts, policy, permission = PushPermissionAction.GRANTED)
         }
 
         override fun disable() {
