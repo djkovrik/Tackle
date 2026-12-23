@@ -7,6 +7,8 @@ import com.sedsoftware.tackle.domain.api.CollectionsApi
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.CollectionDraft
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal class CollectionsManager(
     private val api: CollectionsApi,
@@ -33,13 +35,25 @@ internal class CollectionsManager(
         )
     }
 
+    // A name match cannot identify the result of a lost POST. Never adopt it as a successful write.
+    suspend fun reconcileCreation(model: Model, sent: CollectionDraft): Model {
+        var page = model.copy(nextOffset = null, collections = emptyList())
+        var duplicate: Boolean
+        var remaining = MAX_RECONCILIATION_PAGES
+        do {
+            currentCoroutineContext().ensureActive()
+            check(remaining-- > 0)
+            page = load(page)
+            duplicate = page.collections.any { it.name.trim().equals(sent.name.trim(), ignoreCase = true) }
+        } while (!duplicate && page.nextOffset != null)
+        return page.copy(
+            collections = (page.collections + model.collections).distinctBy { it.id },
+            possibleDuplicate = duplicate,
+            unconfirmed = if (duplicate) sent else null,
+        )
+    }
+
     suspend fun detail(id: String): AccountCollection = api.getCollection(id).also { check(it.id == id) }
-
-    fun valid(draft: CollectionDraft): Boolean =
-        draft.name.isNotBlank() && draft.name.characterCount() <= CollectionsComponent.MAX_NAME &&
-            draft.description.characterCount() <= CollectionsComponent.MAX_DESCRIPTION
-
-    private fun String.characterCount(): Int = count { !it.isLowSurrogate() }
 
     suspend fun create(draft: CollectionDraft): AccountCollection =
         api.createCollection(draft).also { check(it.id.isNotBlank() && it.accountId == profileId) }
@@ -73,5 +87,17 @@ internal class CollectionsManager(
                 account.id == selected.accountId || remaining.any { it.accountId == account.id }
             },
         )
+    }
+
+    companion object {
+        private const val MAX_RECONCILIATION_PAGES = 50
+
+        fun valid(model: Model): Boolean = !model.draft?.name.isNullOrBlank() &&
+            model.nameLength <= CollectionsComponent.MAX_NAME && model.descriptionLength <= CollectionsComponent.MAX_DESCRIPTION
+
+        // Count a surrogate pair once. Combining marks and joiners are separate code points.
+        fun codePoints(text: String): Int = text.indices.count { index ->
+            index == 0 || !text[index].isLowSurrogate() || !text[index - 1].isHighSurrogate()
+        }
     }
 }

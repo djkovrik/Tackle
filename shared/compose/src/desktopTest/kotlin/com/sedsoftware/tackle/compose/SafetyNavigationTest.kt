@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.domain.model.CollectionsPage
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -449,13 +450,13 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithContentDescription("Profile").performClick()
         onNodeWithText("Collections").performScrollTo().performClick()
         onNodeWithContentDescription("Create collection").performClick()
-        val label = "Name (up to 40 characters)"
+        val name = onNodeWithTag("collection.name")
         val tooLong = "a".repeat(41)
-        onNodeWithText(label).performTextInput(tooLong)
-        onNodeWithText("Save").performScrollTo().performClick()
-        onNodeWithText("Enter a name and check the length of both fields.").assertIsDisplayed()
-        onNodeWithText(tooLong).performTextReplacement("Friends")
-        onNodeWithText("Save").performScrollTo().performClick()
+        name.performTextInput(tooLong)
+        onNodeWithText("Create").assertIsNotEnabled()
+        onNodeWithText("Remove extra characters").assertIsDisplayed()
+        name.performTextReplacement("Friends")
+        onNodeWithText("Create").performClick()
         onNodeWithText("Manage").performClick()
         onNodeWithText("Add account").performScrollTo().performClick()
         onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")

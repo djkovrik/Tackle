@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ internal fun MulberryChoice(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    supportingText: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -66,7 +68,10 @@ internal fun MulberryChoice(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (kind != ChoiceKind.Switch) ChoiceMark(kind, checked)
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (supportingText != null) Text(supportingText, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
         if (kind == ChoiceKind.Switch) ChoiceMark(kind, checked)
     }
 }

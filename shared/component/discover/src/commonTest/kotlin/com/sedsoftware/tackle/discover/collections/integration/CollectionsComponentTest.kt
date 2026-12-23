@@ -199,17 +199,41 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
     }
 
     @Test
+    fun lostCreationResponseChecksLaterPagesAndNeverAdoptsOrRepostsAPossibleMatch() = runTest {
+        everySuspend { api.createCollection(draft) } throws IllegalStateException("invalid successful response")
+        everySuspend { api.getCollections("me", 7) } returns CollectionsPage(listOf(second), null)
+        with(component) {
+            onEdit(draft)
+            onCreate(draft)
+            assertThat(model.value.unconfirmed).isEqualTo(draft)
+            onCreate(draft)
+            onRetry()
+            assertThat(model.value.possibleDuplicate).isTrue()
+            assertThat(model.value.selected).isNull()
+            assertThat(model.value.collections).isEqualTo(listOf(first, second))
+            assertThat(model.value.draft).isEqualTo(draft)
+            onCreate(draft)
+        }
+        verifySuspend(exactly(1)) { api.createCollection(draft) }
+        verifySuspend(exactly(1)) { api.getCollections("me", 7) }
+    }
+
+    @Test
     fun createEditDeleteUseServerMetadataAndRetryWritesOnlyOnExplicitAction() = runTest {
         val renamed = CollectionDraft("New name", "Updated", sensitive = true)
         val updated = second.copy(name = renamed.name, description = renamed.description, sensitive = true)
-        everySuspend { api.createCollection(draft) } throws failure
+        everySuspend { api.createCollection(draft) } throws com.sedsoftware.tackle.domain.TackleException.RemoteServerException(null, 422, null)
         everySuspend { api.updateCollection(second.id, renamed) } returns updated
         everySuspend { api.deleteCollection(second.id) } returns Unit
         with(component) {
-            onCreate(CollectionDraft(" "))
-            onCreate(CollectionDraft("x".repeat(41)))
-            onCreate(CollectionDraft("Sample", "x".repeat(101)))
-            assertThat(model.value.feedback).isEqualTo(Feedback.INVALID_DRAFT)
+            val invalid = listOf(CollectionDraft(" "), CollectionDraft("🚵".repeat(41)), CollectionDraft("Sample", "ж".repeat(101)))
+            invalid.forEach {
+                onEdit(it)
+                onCreate(it)
+                assertThat(model.value.feedback).isEqualTo(Feedback.INVALID_DRAFT)
+                assertThat(model.value.draft).isEqualTo(it)
+            }
+            onEdit(draft)
             verifySuspend(exactly(0)) { api.createCollection(any()) }
             onCreate(draft)
             assertThat(model.value.feedback).isEqualTo(Feedback.SAVE_FAILED)
@@ -219,6 +243,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
             onCreate(draft)
             assertThat(model.value.selected).isEqualTo(second)
             assertThat(model.value.nextOffset).isEqualTo(8)
+            onEdit(renamed)
             onUpdate(renamed)
             assertThat(model.value.selected).isEqualTo(updated)
             assertThat(model.value.collections).isEqualTo(listOf(updated, first))
@@ -309,6 +334,8 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
             onCreate(draft)
             assertThat(model.value.draft).isEqualTo(draft)
             onClose()
+            assertThat(model.value.dirty).isTrue()
+            onDiscard()
             assertThat(model.value.draft).isNull()
             assertThat(dismissed).isFalse()
             onOpen(first.id)
@@ -319,12 +346,39 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
             assertThat(model.value.candidate).isNull()
             onEdit(draft)
             onClose()
+            onDiscard()
             assertThat(model.value.selected).isEqualTo(first)
             onEdit(draft)
             everySuspend { api.updateCollection(first.id, draft) } returns first.copy(name = draft.name)
             onUpdate(draft)
             assertThat(model.value.draft).isNull()
             assertThat(model.value.selected?.name).isEqualTo(draft.name)
+        }
+    }
+
+    @Test
+    fun originalValuesCloseCleanlyButVisibilityAloneCanRequireDiscard() = runTest {
+        with(component) {
+            val blank = CollectionDraft("")
+            onEdit(blank)
+            onClose()
+            assertThat(model.value.draft).isNull()
+            onOpen(first.id)
+            val initial = CollectionDraft(first.name)
+            onEdit(initial.copy(discoverable = true))
+            onClose()
+            val prompt = model.value.discardRequest
+            assertThat(prompt != null).isTrue()
+            onEdit(initial)
+            onUpdate(initial.copy(discoverable = true))
+            assertThat(model.value.discardRequest).isEqualTo(prompt)
+            onClose()
+            assertThat(model.value.draft?.discoverable).isEqualTo(true)
+            onEdit(initial)
+            onClose()
+            assertThat(model.value.draft).isNull()
+            onUpdate(initial)
+            verifySuspend(exactly(0)) { api.updateCollection(any(), any()) }
         }
     }
 
@@ -470,6 +524,7 @@ class CollectionsComponentTest : ComponentTest<CollectionsComponent>() {
             onReveal()
             onEdit(draft)
             onClose()
+            onDiscard()
             assertThat(model.value.managing).isTrue()
             onClose()
             assertThat(model.value.managing).isFalse()

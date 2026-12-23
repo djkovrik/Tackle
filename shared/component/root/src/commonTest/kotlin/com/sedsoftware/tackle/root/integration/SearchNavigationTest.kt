@@ -224,6 +224,8 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
         assertThat(screen.component.model.value.draft).isEqualTo(draft)
         current = false
         component.onBack()
+        assertThat(screen.component.model.value.dirty).isEqualTo(true)
+        screen.component.onDiscard()
         component.onBack()
         assertThat(main.childStack.active.instance).hasClass(MainComponent.Child.ExploreTab::class)
     }
@@ -242,7 +244,10 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
         search.onQueryChanged(url)
         search.onSubmit()
         search.onCollectionClicked(card.id)
-        (active as RootComponent.Child.Collections).component.onUpdate(draft)
+        with((active as RootComponent.Child.Collections).component) {
+            onEdit(draft)
+            onUpdate(draft)
+        }
         component.onBack()
         assertThat(search.model.value.results.collections).isEqualTo(listOf(renamed))
         search.onCollectionClicked(card.id)

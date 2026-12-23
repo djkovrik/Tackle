@@ -14,6 +14,7 @@ import com.sedsoftware.tackle.discover.collections.domain.CollectionsManager
 import com.sedsoftware.tackle.domain.api.CollectionsApi
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountCollection
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.CollectionDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -106,6 +107,8 @@ class CollectionsComponentDefault(
             nextOffset = if (profileId in blocked) null else nextOffset,
             selected = if (hideDetail) null else selected?.withoutBlockedAccounts(),
             detailId = if (hideDetail) null else detailId,
+            draft = if (hideDetail) null else draft,
+            discardRequest = if (hideDetail) null else discardRequest,
             managing = managing && !hideDetail,
             revealed = revealed && !hideDetail,
             candidate = candidate?.takeUnless { hideCandidate },
@@ -120,17 +123,19 @@ class CollectionsComponentDefault(
 
     override fun onSection(section: Section) {
         val current = state.value
-        if (!current.ownProfile || current.detailId != null || current.section == section) return
+        if (current.draft != null || !current.ownProfile) return
+        if (current.detailId != null || current.section == section) return
         load(current.copy(section = section, collections = emptyList(), nextOffset = null))
     }
 
     override fun onLoadMore() {
-        if (state.value.hasMore) load()
+        if (state.value.draft == null && state.value.hasMore) load()
     }
 
     override fun onOpen(id: String) {
         val current = state.value
-        if (current.detailId == null && current.collections.any { it.id == id }) load(current.copy(detailId = id))
+        if (current.draft != null || current.detailId != null) return
+        if (current.collections.any { it.id == id }) load(current.copy(detailId = id))
     }
 
     override fun onToggleManage() {
@@ -151,10 +156,11 @@ class CollectionsComponentDefault(
         if (!scope.isActive) return
         canUseSession()
         val current = state.value
-        if (current.busy && reading == null) return
+        if (current.discardRequest != null) return onKeepEditing()
+        if (current.busy && (reading == null || current.draft != null)) return
         reading?.cancel()
         if (current.draft != null) {
-            state.value = current.copy(draft = null, feedback = null, busy = false)
+            state.value = if (current.dirty) current.copy(discardRequest = Any()) else current.closeEditor()
         } else if (current.managing) {
             state.value = current.copy(managing = false, busy = false)
         } else if (current.detailId == null || initialCollectionId != null) {
@@ -167,11 +173,28 @@ class CollectionsComponentDefault(
         }
     }
 
+    private fun Model.closeEditor() = copy(
+        draft = null, discardRequest = null, feedback = null, editorInstance = null,
+        unconfirmed = null, possibleDuplicate = false,
+    )
+
+    override fun onKeepEditing() {
+        if (canUseSession() && state.value.discardRequest != null) state.value = state.value.copy(discardRequest = null)
+    }
+
+    override fun onDiscard() {
+        if (canUseSession() && state.value.discardRequest != null) state.value = state.value.closeEditor()
+    }
+
     override fun onRetry() {
         val current = state.value
         if (current.inputPaused) {
             // Recheck availability without repeating the write or fetching another page.
-            request(Feedback.LOAD_FAILED) { it }
+            request(Feedback.LOAD_FAILED) {
+                if (it.draft != null) it.copy(feedback = Feedback.RESUMED) else it
+            }
+        } else if (current.unconfirmed != null && current.draft != null) {
+            request(Feedback.LOAD_FAILED, editorWrite = true) { manager.reconcileCreation(it, current.unconfirmed) }
         } else if (current.feedback == Feedback.LOAD_FAILED) {
             load()
         }
@@ -186,27 +209,34 @@ class CollectionsComponentDefault(
 
     override fun onEdit(draft: CollectionDraft) {
         val current = state.value
-        if (!canUseSession() || !current.available || current.busy) return
-        val creating = current.ownProfile && current.detailId == null && current.section == Section.PROFILE
-        if (current.selected?.sensitive == true && !current.revealed) return
-        if (creating || current.ownCollection) {
-            state.value = current.copy(draft = draft, feedback = null)
+        if (canUseSession() && current.canEdit) {
+            state.value = current.copy(
+                draft = draft, feedback = null, editorRevision = current.editorRevision + 1,
+                editorInstance = if (current.draft == null) Any() else current.editorInstance,
+            )
         }
     }
 
     override fun onAddressChange(address: String) {
         val current = state.value
-        if (!canUseSession()) return
+        if (!canUseSession() || current.draft != null) return
         if (current.available && current.ownCollection && !current.busy) {
             state.value = current.copy(address = address, candidate = null, feedback = null)
         }
     }
 
+    private fun acceptDraft(draft: CollectionDraft): Boolean {
+        val current = state.value
+        if (!canUseSession() || !current.canEdit || current.draft != draft) return false
+        val valid = current.validDraft
+        if (!valid) state.value = current.copy(feedback = Feedback.INVALID_DRAFT)
+        return valid
+    }
+
     override fun onCreate(draft: CollectionDraft) {
         val model = state.value
-        if (!model.ownProfile || model.detailId != null || model.section != Section.PROFILE) return
-        request(notifyChange = true, start = state.value.copy(draft = draft)) { current ->
-            if (!manager.valid(draft)) return@request current.copy(feedback = Feedback.INVALID_DRAFT)
+        if (model.detailId != null || !acceptDraft(draft)) return
+        request(notifyChange = true, editorWrite = true) { current ->
             val created = manager.create(draft)
             current.copy(
                 collections = listOf(created) + current.collections,
@@ -220,10 +250,10 @@ class CollectionsComponentDefault(
     }
 
     override fun onUpdate(draft: CollectionDraft) {
+        if (!acceptDraft(draft)) return
         val selected = state.value.owned() ?: return
-        request(notifyChange = true, start = state.value.copy(draft = draft)) { current ->
-            if (!manager.valid(draft)) return@request current.copy(feedback = Feedback.INVALID_DRAFT)
-            current.withDetail(manager.update(selected, draft)).copy(draft = null, feedback = Feedback.SAVED)
+        request(notifyChange = true, editorWrite = true) { current ->
+            current.withDetail(manager.update(selected, draft)).copy(draft = null, managing = false, feedback = Feedback.SAVED)
         }
     }
 
@@ -306,20 +336,26 @@ class CollectionsComponentDefault(
         failure: Feedback = Feedback.SAVE_FAILED,
         start: Model = state.value,
         notifyChange: Boolean = false,
+        editorWrite: Boolean = false,
         operation: suspend (Model) -> Model,
     ) {
-        if (!canUseSession() || start.busy) return
+        if (!canUseSession() || start.busy || start.discardRequest != null) return
+        if (start.draft != null && !editorWrite && !start.inputPaused) return
         if (!start.available && failure != Feedback.LOAD_FAILED) return
-        val current = start.copy(feedback = null)
+        // Invalidate callbacks from the previous attempt even if a synchronous retry fails identically.
+        val revision = if (editorWrite) start.editorRevision + 1 else start.editorRevision
+        val current = start.copy(feedback = null, editorRevision = revision)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             if (!canUseSession()) return@launch
             var confirmed = current
+            var attemptedCreate = false
             val result = runCatching {
                 val supported = CollectionsComponent.supported(mastodonApiVersion())
                 ensureActive()
                 if (!canUseSession()) return@launch
                 if (supported) {
                     confirmed = current.copy(available = true)
+                    attemptedCreate = editorWrite && notifyChange && confirmed.detailId == null
                     operation(confirmed)
                 } else if (current.draft != null || current.address.isNotBlank()) {
                     current.copy(available = false, candidate = null)
@@ -331,25 +367,34 @@ class CollectionsComponentDefault(
             if (!canUseSession()) return@launch
             val updated = result.getOrElse {
                 if (it is CancellationException) throw it
-                state.value = confirmed.copy(feedback = failure).withoutBlocked()
+                state.value = failedRequest(confirmed, failure, it, attemptedCreate).withoutBlocked()
                 if (canUseSession()) onError(it)
                 return@launch
             }
             val visible = updated.withoutBlocked()
             state.value = visible
             if (!canUseSession()) return@launch
-            if (notifyChange && visible.feedback == Feedback.SAVED) {
-                val id = visible.selected?.id ?: checkNotNull(current.detailId)
-                onChanged(id, visible.selected)
-                if (initialCollectionId != null && updated.detailId == null && canUseSession()) {
-                    scope.cancel()
-                    onDismiss()
-                }
-            }
+            if (notifyChange && visible.feedback == Feedback.SAVED) notifySaved(current, visible)
         }
         // A synchronous observer can close a read as soon as it sees the busy state.
         reading = job.takeIf { failure == Feedback.LOAD_FAILED }
         state.value = current.copy(busy = true)
         job.start()
+    }
+
+    private fun failedRequest(model: Model, feedback: Feedback, error: Throwable, create: Boolean): Model =
+        if (create && error !is TackleException.RemoteServerException) {
+            model.copy(unconfirmed = model.draft)
+        } else {
+            model.copy(feedback = feedback)
+        }
+
+    private fun notifySaved(current: Model, visible: Model) {
+        val id = visible.selected?.id ?: checkNotNull(current.detailId)
+        onChanged(id, visible.selected)
+        if (initialCollectionId != null && visible.detailId == null && canUseSession()) {
+            scope.cancel()
+            onDismiss()
+        }
     }
 }

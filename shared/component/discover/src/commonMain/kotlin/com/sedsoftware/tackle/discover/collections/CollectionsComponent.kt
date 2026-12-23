@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.discover.collections
 
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.discover.collections.domain.CollectionsManager
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.CollectionDraft
@@ -8,6 +9,8 @@ import com.sedsoftware.tackle.domain.model.CollectionItem
 import com.sedsoftware.tackle.domain.model.FeatureApproval
 
 interface CollectionEditor {
+    fun onDiscard()
+    fun onKeepEditing()
     fun onEdit(draft: CollectionDraft)
     fun onAddressChange(address: String)
     fun onCreate(draft: CollectionDraft)
@@ -16,7 +19,7 @@ interface CollectionEditor {
 
 interface CollectionsComponent : CollectionEditor {
     enum class Section { PROFILE, FEATURED }
-    enum class Feedback { LOAD_FAILED, LOOKUP_FAILED, SAVE_FAILED, INVALID_DRAFT, SAVED }
+    enum class Feedback { LOAD_FAILED, LOOKUP_FAILED, SAVE_FAILED, INVALID_DRAFT, RESUMED, SAVED }
 
     data class Model(
         val available: Boolean,
@@ -34,7 +37,25 @@ interface CollectionsComponent : CollectionEditor {
         val feedback: Feedback? = null,
         val managing: Boolean = false,
         val revealed: Boolean = false,
+        val discardRequest: Any? = null,
+        val editorRevision: Long = 0,
+        val editorInstance: Any? = null,
+        val unconfirmed: CollectionDraft? = null,
+        val possibleDuplicate: Boolean = false,
     ) {
+        val dirty: Boolean
+            get() = draft != null && draft != (selected?.let {
+                CollectionDraft(it.name, it.description, it.discoverable, it.sensitive)
+            } ?: CollectionDraft(""))
+        val canEdit: Boolean
+            get() = when {
+                !available || busy || discardRequest != null || viewerId.isBlank() -> false
+                detailId == null -> ownProfile && section == Section.PROFILE
+                else -> ownCollection && (selected?.sensitive != true || revealed)
+            }
+        val nameLength: Int = CollectionsManager.codePoints(draft?.name.orEmpty())
+        val descriptionLength: Int = CollectionsManager.codePoints(draft?.description.orEmpty())
+        val validDraft: Boolean get() = unconfirmed == null && CollectionsManager.valid(this)
         val inputPaused: Boolean get() = !available && (draft != null || selected != null)
         val hasMore: Boolean get() = nextOffset != null && detailId == null
         val ownCollection: Boolean get() = viewerId.isNotBlank() && selected?.accountId == viewerId

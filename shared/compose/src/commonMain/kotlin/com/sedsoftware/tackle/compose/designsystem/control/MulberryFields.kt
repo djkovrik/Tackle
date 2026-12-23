@@ -52,6 +52,7 @@ internal fun MulberryTextField(
     enabled: Boolean = true,
     readOnly: Boolean = false,
     errorMessage: String? = null,
+    showErrorText: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
@@ -63,7 +64,9 @@ internal fun MulberryTextField(
         readOnly = readOnly,
         label = { Text(label) },
         isError = errorMessage != null,
-        supportingText = errorMessage?.let { message -> @Composable { Text(message, style = MaterialTheme.typography.bodySmall) } },
+        supportingText = errorMessage?.takeIf { showErrorText }?.let { message ->
+            @Composable { Text(message, style = MaterialTheme.typography.bodySmall) }
+        },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge,
         keyboardOptions = keyboardOptions,
@@ -150,6 +153,8 @@ internal fun MulberryAboutField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     counter: String? = null,
+    readOnly: Boolean = false,
+    invalid: Boolean = false,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
@@ -159,6 +164,7 @@ internal fun MulberryAboutField(
         onValueChange = onValueChange,
         enabled = enabled,
         interactionSource = interactions,
+        readOnly = readOnly,
         minLines = 3,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
         cursorBrush = SolidColor(colors.primary),
@@ -169,7 +175,11 @@ internal fun MulberryAboutField(
                 text = label,
                 modifier = Modifier.padding(bottom = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (focused) colors.primary else colors.onSurfaceVariant,
+                color = when {
+                    invalid -> colors.error
+                    focused -> colors.primary
+                    else -> colors.onSurfaceVariant
+                },
                 textDecoration = if (focused) TextDecoration.Underline else TextDecoration.None,
             )
             Box(Modifier.fillMaxWidth().background(colors.secondaryContainer, TackleShapes.control).padding(16.dp, 12.dp)) {

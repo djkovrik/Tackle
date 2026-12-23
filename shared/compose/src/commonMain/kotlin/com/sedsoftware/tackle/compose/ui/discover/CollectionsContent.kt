@@ -22,9 +22,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +41,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -81,18 +84,15 @@ import com.sedsoftware.tackle.discover.collections.CollectionsComponent.Section
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.CollectionDraft
 import com.sedsoftware.tackle.domain.model.FeatureApproval
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.collections_add
 import tackle.shared.compose.generated.resources.collections_address
 import tackle.shared.compose.generated.resources.collections_create
 import tackle.shared.compose.generated.resources.collections_denied
-import tackle.shared.compose.generated.resources.collections_description
-import tackle.shared.compose.generated.resources.collections_discoverable
 import tackle.shared.compose.generated.resources.collections_done
 import tackle.shared.compose.generated.resources.collections_duplicate
-import tackle.shared.compose.generated.resources.collections_edit
+import tackle.shared.compose.generated.resources.collections_edit_title
 import tackle.shared.compose.generated.resources.collections_empty
 import tackle.shared.compose.generated.resources.collections_empty_featured
 import tackle.shared.compose.generated.resources.collections_featured
@@ -104,11 +104,9 @@ import tackle.shared.compose.generated.resources.collections_lookup_failed
 import tackle.shared.compose.generated.resources.collections_manage
 import tackle.shared.compose.generated.resources.collections_manual
 import tackle.shared.compose.generated.resources.collections_mine
-import tackle.shared.compose.generated.resources.collections_name
 import tackle.shared.compose.generated.resources.collections_new
 import tackle.shared.compose.generated.resources.collections_paused
 import tackle.shared.compose.generated.resources.collections_request
-import tackle.shared.compose.generated.resources.collections_save
 import tackle.shared.compose.generated.resources.collections_save_failed
 import tackle.shared.compose.generated.resources.collections_saved
 import tackle.shared.compose.generated.resources.collections_sensitive
@@ -132,12 +130,20 @@ internal fun CollectionsContent(component: CollectionsComponent, onAccount: (Str
         var origin by rememberSaveable { mutableStateOf<String?>(null) }
         val members = key(model.detailId) { rememberLazyListState() }
         MulberryTheme {
-            TackleScreenLayout(modifier, topBar = { CollectionsBar(component, model, backFocus) }) {
+            val screen = modifier.onPreviewKeyEvent {
+                if (model.draft != null && (it.key == Key.Escape || it.key == Key.Back)) {
+                    if (it.type == KeyEventType.KeyUp) component.onClose()
+                    true
+                } else false
+            }
+            TackleScreenLayout(screen, topBar = { CollectionsBar(component, model, backFocus) }) {
                 Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                         val selected = model.selected
+                        val draft = model.draft
                         when {
-                            model.inputPaused || model.draft != null -> CollectionInput(component, model)
+                            draft != null -> Editor(component, model, draft, backFocus)
+                            model.inputPaused -> CollectionInput(component, model)
                             selected != null -> key(selected.id) {
                                 CollectionDetail(component, model, selected, members, onAccount)
                             }
@@ -156,8 +162,10 @@ internal fun CollectionsContent(component: CollectionsComponent, onAccount: (Str
                             !model.busy -> Text(stringResource(Res.string.collections_unsupported), Modifier.padding(16.dp))
                         }
                     }
-                    if (model.busy) MulberryLoading(stringResource(Res.string.explore_loading), StatePlacement.Embedded)
-                    FeedbackMessage(model.feedback)
+                    if (model.draft == null) {
+                        if (model.busy) MulberryLoading(stringResource(Res.string.explore_loading), StatePlacement.Embedded)
+                        FeedbackMessage(model.feedback)
+                    }
                 }
             }
         }
@@ -169,7 +177,7 @@ private val Model.mine: Boolean get() = available && ownProfile && section == Se
 @Composable
 private fun CollectionsBar(component: CollectionsComponent, model: Model, backFocus: FocusRequester) {
     val title = when {
-        model.draft != null -> stringResource(if (model.selected == null) Res.string.collections_new else Res.string.collections_edit)
+        model.draft != null -> stringResource(if (model.selected == null) Res.string.collections_new else Res.string.collections_edit_title)
         else -> model.selected?.name ?: stringResource(Res.string.collections_title)
     }
     val back = stringResource(Res.string.status_content_description_back)
@@ -179,16 +187,21 @@ private fun CollectionsBar(component: CollectionsComponent, model: Model, backFo
             Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(component::onClose, Modifier.focusRequester(backFocus).size(48.dp).semantics { contentDescription = back }) {
+            IconButton(
+                component::onClose, Modifier.focusRequester(backFocus).size(48.dp).semantics { contentDescription = back },
+                enabled = model.draft == null || !model.busy,
+            ) {
                 AtlasGlyph(AtlasIcon.EDITOR_BACK)
             }
             Text(
                 title, Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = if (model.draft == null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                maxLines = if (model.draft == null) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
             )
+            if (model.draft != null) SaveCollection(component, model)
             if (model.draft == null && model.mine && model.collections.isNotEmpty()) {
                 IconButton(
-                    { component.onEdit(CollectionDraft("")) },
+                    { if (component.model.value == model) component.onEdit(CollectionDraft("")) },
                     Modifier.size(48.dp).semantics { contentDescription = create }, enabled = !model.busy,
                 ) { AtlasGlyph(AtlasIcon.EDITOR_ADD, tint = MaterialTheme.colorScheme.primary) }
             }
@@ -217,9 +230,7 @@ private fun CollectionInput(component: CollectionsComponent, model: Model) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
         item {
             if (model.inputPaused) Retry(stringResource(Res.string.collections_paused), component::onRetry, enabled = !model.busy)
-            val draft = model.draft
-            if (draft != null) Editor(component, model, draft)
-            else if (model.address.isNotBlank()) Text(model.address)
+            if (model.address.isNotBlank()) Text(model.address)
         }
     }
 }
@@ -277,7 +288,8 @@ private fun CollectionCatalog(
                 ) {
                     Text(stringResource(label))
                     if (model.mine) MulberryButton(
-                        stringResource(Res.string.collections_create), { component.onEdit(CollectionDraft("")) },
+                        stringResource(Res.string.collections_create),
+                        { if (component.model.value == model) component.onEdit(CollectionDraft("")) },
                         size = ButtonSize.Compact, priority = ButtonPriority.Text, icon = AtlasIcon.EDITOR_ADD,
                     )
                 }
@@ -380,39 +392,5 @@ internal fun AccountPicker(component: CollectionsComponent, model: Model, select
                 onClick = component::onAdd, enabled = !model.busy,
             )
         }
-    }
-}
-
-@Composable
-private fun Editor(component: CollectionsComponent, model: Model, draft: CollectionDraft) {
-    val disabled = model.busy || !model.available
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TackleTextField(
-            draft.name, { component.onEdit(draft.copy(name = it)) }, Modifier.fillMaxWidth(),
-            enabled = !disabled, singleLine = true, label = { Text(stringResource(Res.string.collections_name)) },
-        )
-        TackleTextField(
-            draft.description, { component.onEdit(draft.copy(description = it)) }, Modifier.fillMaxWidth(),
-            enabled = !disabled, minLines = 2, label = { Text(stringResource(Res.string.collections_description)) },
-        )
-        Flag(Res.string.collections_discoverable, draft.discoverable, disabled) { component.onEdit(draft.copy(discoverable = it)) }
-        if (!draft.discoverable) Text(stringResource(Res.string.collections_unlisted), style = MaterialTheme.typography.bodySmall)
-        Flag(Res.string.collections_sensitive, draft.sensitive, disabled) { component.onEdit(draft.copy(sensitive = it)) }
-        TackleButton(
-            stringResource(Res.string.collections_save), Modifier.fillMaxWidth(),
-            onClick = { if (model.selected == null) component.onCreate(draft) else component.onUpdate(draft) },
-            enabled = !disabled && draft.name.isNotBlank(),
-        )
-    }
-}
-
-@Composable
-private fun Flag(label: StringResource, checked: Boolean, busy: Boolean, change: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().toggleable(checked, !busy, Role.Checkbox, change).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked, onCheckedChange = null, enabled = !busy)
-        Text(stringResource(label), Modifier.padding(start = 12.dp))
     }
 }

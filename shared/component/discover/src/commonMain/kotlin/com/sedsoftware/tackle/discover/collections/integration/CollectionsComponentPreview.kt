@@ -16,6 +16,8 @@ class CollectionsComponentPreview(initial: Model) : CollectionsComponent {
     override fun onToggleManage() = Unit
     override fun onReveal() = Unit
     override fun onClose() = Unit
+    override fun onDiscard() = Unit
+    override fun onKeepEditing() = Unit
     override fun onRetry() = Unit
     override fun onEdit(draft: CollectionDraft) = Unit
     override fun onAddressChange(address: String) = Unit

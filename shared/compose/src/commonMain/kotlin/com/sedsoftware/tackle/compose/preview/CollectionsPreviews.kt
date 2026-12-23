@@ -1,12 +1,20 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.ui.discover.CollectionDiscard
 import com.sedsoftware.tackle.compose.ui.discover.CollectionsContent
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent.Feedback
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent.Model
@@ -59,7 +67,7 @@ private fun PreviewCollections() = CollectionPreview(library)
 @Preview
 @Composable
 private fun PreviewCollectionsEditor() = CollectionPreview(
-    collectionDetail.copy(draft = CollectionDraft(riders.name, riders.description), feedback = Feedback.SAVE_FAILED)
+    collectionDetail.copy(draft = CollectionDraft(riders.name, riders.description, sensitive = true), feedback = Feedback.SAVE_FAILED)
 )
 
 @Preview
@@ -149,3 +157,74 @@ private fun PreviewCandidateCollectionManageEn160() = NarrowCollection(managed)
 @Preview
 @Composable
 private fun PreviewCandidateCollectionManageRu160() = NarrowCollection(managed)
+
+private val newCollection = library.copy(draft = CollectionDraft(""))
+private val filledCollection = collectionDetail.copy(draft = CollectionDraft(riders.name, riders.description, discoverable = true))
+private val russianCollection = library.copy(draft = CollectionDraft("Велогород", "Маршруты для поездок на работу."))
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionNew() = CollectionPreview(newCollection)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionEdit() = CollectionPreview(filledCollection)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionLimits() = CollectionPreview(
+    library.copy(draft = CollectionDraft("City cycling 🚲 Routes for work and weekends", riders.description.repeat(3)))
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionPaused() = CollectionPreview(filledCollection.copy(available = false))
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionSaving() = CollectionPreview(filledCollection.copy(busy = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionEditorEn160() = NarrowCollection(filledCollection)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionEditorRu160() = NarrowCollection(russianCollection)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionKeyboardEn160() = CompactEditor(filledCollection)
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionKeyboardRu160() = CompactEditor(russianCollection)
+
+@Composable
+private fun CompactEditor(model: Model) = ScreenPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = Density(constraints.maxWidth.toFloat() / COLLECTION_WIDTH, COLLECTION_FONT_SCALE)
+        CompositionLocalProvider(LocalDensity provides density) {
+            Box(Modifier.height(388.dp)) {
+                CollectionsContent(CollectionsComponentPreview(model.copy(feedback = Feedback.RESUMED)), onAccount = {})
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateCollectionDiscardRu160() = ScreenPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = Density(constraints.maxWidth.toFloat() / COLLECTION_WIDTH, COLLECTION_FONT_SCALE)
+        CompositionLocalProvider(LocalDensity provides density) {
+            CollectionsContent(CollectionsComponentPreview(russianCollection), onAccount = {})
+            MulberryTheme {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
+                    contentAlignment = Alignment.BottomCenter,
+                ) { CollectionDiscard({}, {}) }
+            }
+        }
+    }
+}
