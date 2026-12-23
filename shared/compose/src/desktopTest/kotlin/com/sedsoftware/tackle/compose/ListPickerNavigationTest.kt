@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -40,18 +41,24 @@ class ListPickerNavigationTest : PostCommandsFixture() {
     private val social = mutableListOf<String>()
     private var nested = false
     private var failCheck = false
+    private var locked = true
     private var following = true
     private var pending: CompletableDeferred<Unit>? = null
     private var reject = false
+    private var receipt: CompletableDeferred<Unit>? = null
 
     override fun authorizedApi(default: AuthorizedApi) = object : AuthorizedApi by super.authorizedApi(default) {
-        override suspend fun getAccount(id: String) = other.account.copy(id = id, locked = true)
+        override suspend fun getAccount(id: String) = other.account.copy(id = id, locked = locked)
         override suspend fun getFamiliarFollowers(id: String) = emptyList<Account>()
         override suspend fun getRelationships(ids: List<String>) = ids.map {
             Relationship(it, following = following, requested = !following)
         }
 
-        override suspend fun unfollow(id: String) = Relationship(id).also { social += id; following = false }
+        override suspend fun unfollow(id: String) = Relationship(id).also {
+            social += id
+            following = false
+            receipt?.await()
+        }
         override suspend fun follow(id: String, options: FollowOptions?) = Relationship(id).also { social += id }
         override suspend fun getLists() = groups
 
@@ -85,6 +92,10 @@ class ListPickerNavigationTest : PostCommandsFixture() {
 
     private fun ComposeUiTest.enter(ru: Boolean) {
         onNodeWithText("Alex").performClick()
+        openLists(ru)
+    }
+
+    private fun ComposeUiTest.openLists(ru: Boolean) {
         onNodeWithContentDescription(if (ru) "Действия профиля" else "Profile actions").performClick()
         onNodeWithText(if (ru) "Списки" else "Lists").performScrollTo().performClick()
         onNodeWithText("@alex@example.org").assertIsDisplayed()
@@ -146,7 +157,14 @@ class ListPickerNavigationTest : PostCommandsFixture() {
     @Test
     fun nestedUnfollowRejectsCapturedRetryAfterFailedAdd() = nestedUnfollow(true)
 
-    private fun nestedUnfollow(failedAdd: Boolean) {
+    @Test
+    fun closingNestedProfileBeforeReceiptBlocksCapturedAdd() = nestedUnfollow(false, delayed = true)
+
+    @Test
+    fun closingNestedProfileBeforeReceiptBlocksCapturedRetry() = nestedUnfollow(true, delayed = true)
+
+    private fun nestedUnfollow(failedAdd: Boolean, delayed: Boolean = false) {
+        if (delayed) receipt = CompletableDeferred()
         rows = listOf(other)
         nested = true
         mounted { root ->
@@ -158,11 +176,16 @@ class ListPickerNavigationTest : PostCommandsFixture() {
                 onNodeWithTag("lists-retry-042").action()
             } else toggle.action()
             nestedProfile()
-            runOnIdle {
-                (root.childStack.value.active.instance as RootComponent.Child.AccountProfile).component.onUnfollow()
-            }
+            onNodeWithTag("follow.status").performScrollTo().performClick()
+            onNodeWithText("Unfollow").performClick()
+            onNodeWithTag("follow.confirm").performClick()
+            if (!delayed) onNodeWithTag("follow.status").assertTextContains("Request to follow")
             repeat(2) { runOnIdle { root.onBack() } }
             toggle.assertIsOff().assertIsNotEnabled()
+            runOnIdle {
+                old()
+                receipt?.complete(Unit)
+            }
             runOnIdle { old() }
             onNodeWithTag("lists-toggle-42").performClick().assertIsOff()
             onNodeWithTag("lists-open-042").performClick()
@@ -233,11 +256,19 @@ class ListPickerNavigationTest : PostCommandsFixture() {
     @Test
     fun narrowEnglishLightRequestAllowsReadingAndRemovalOnly() = remove(false, false)
 
+    @Test
+    fun unlockedRemoteRequestAlsoRequiresConfirmedFollowBeforeAdding() {
+        locked = false
+        remove(ru = false, dark = true)
+    }
+
     private fun remove(ru: Boolean, dark: Boolean) {
         rows = listOf(other)
         following = false
         mounted(sheet = true, locale = locale(ru), dark = dark) { root ->
-            enter(ru)
+            onNodeWithText("Alex").performClick()
+            onNodeWithTag("follow.status").assertTextContains(if (ru) "Заявка отправлена" else "Request sent")
+            openLists(ru)
             onNodeWithTag("lists-toggle-042").assertIsOff().assertIsNotEnabled()
             groups.forEach { list ->
                 val arrow = onNodeWithTag("lists-open-${list.id}")
@@ -261,8 +292,8 @@ class ListPickerNavigationTest : PostCommandsFixture() {
                 assertEquals(List(2) { other.account.id }, checks)
                 assertTrue(social.isEmpty())
             }
-            onNodeWithContentDescription(if (ru) "Действия профиля" else "Profile actions").performClick()
-            onNodeWithText(if (ru) "Списки" else "Lists").performScrollTo().performClick()
+            onNodeWithTag("follow.status").assertTextContains(if (ru) "Вы подписаны" else "Following")
+            openLists(ru)
             onNodeWithTag("lists-toggle-042").assertIsOff().performClick().assertIsOn()
             runOnIdle {
                 assertEquals(

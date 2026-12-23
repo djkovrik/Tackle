@@ -132,9 +132,14 @@ class ListMembershipTest : ListNavigationFixture() {
     }
 
     @Test
-    fun pendingPrivateRequestAllowsRemovalOnlyAndConfirmedFollowingUnlocksNextEntry() {
+    fun pendingPrivateRequestAllowsRemovalOnlyAndConfirmedFollowingUnlocksNextEntry() = pendingRequest(locked = true)
+
+    @Test
+    fun pendingRemoteRequestRequiresConfirmedFollowingToo() = pendingRequest(locked = false)
+
+    private fun pendingRequest(locked: Boolean) {
         stubAuthor(false)
-        everySuspend { api.getAccount(account.id) } returns account.copy(locked = true)
+        everySuspend { api.getAccount(account.id) } returns account.copy(locked = locked)
         everySuspend { api.getRelationships(listOf(account.id)) } returns listOf(Relationship(account.id, requested = true))
         everySuspend { api.getAccountLists(account.id) } returns listOf(work)
         everySuspend { api.removeListAccounts(work.id, listOf(account.id)) } returns Unit

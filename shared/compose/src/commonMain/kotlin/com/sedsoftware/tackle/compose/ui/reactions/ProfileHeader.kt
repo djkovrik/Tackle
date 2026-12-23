@@ -50,6 +50,7 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.social_followed_by
 import tackle.shared.compose.generated.resources.profile_new
 import tackle.shared.compose.generated.resources.public_profile_moved
 import tackle.shared.compose.generated.resources.public_profile_posts
@@ -68,6 +69,7 @@ internal fun ProfileIdentity(
     account: Account,
     failed: Boolean,
     onCoverError: (String) -> Unit,
+    followedBy: Boolean,
     action: @Composable () -> Unit,
 ) {
     val cover = account.headerStatic.profileImage("headers")
@@ -100,11 +102,19 @@ internal fun ProfileIdentity(
                 account.handle(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (followedBy) {
+                Text(
+                    stringResource(Res.string.social_followed_by),
+                    Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
-private fun Account.handle() = "@" + acct.ifBlank { username }.removePrefix("@")
+internal fun Account.handle() = "@" + acct.ifBlank { username }.removePrefix("@")
 
 @Composable
 private fun ProfileAvatar(account: Account, modifier: Modifier = Modifier) {

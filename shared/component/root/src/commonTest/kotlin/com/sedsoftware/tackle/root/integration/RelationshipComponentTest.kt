@@ -128,12 +128,16 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         everySuspend { api.follow(id, options) } returns saved
         everySuspend { api.unfollow(id) } returns initial
         setUp()
-        component.onFollowOptions(options)
+        component.onOpenOptions(model)
+        component.onEditOptions(options, model)
+        component.onSaveOptions(model)
         verifySuspend(exactly(0)) { api.follow(any(), any()) }
         component.onFollow()
         assertThat(model.relationship).isEqualTo(following)
         assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
-        component.onFollowOptions(options)
+        component.onOpenOptions(model)
+        component.onEditOptions(options, model)
+        component.onSaveOptions(model)
         assertThat(model.relationship).isEqualTo(saved)
         assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
         repeat(2) { component.onUnfollow() }
@@ -141,6 +145,103 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
         verifySuspend(exactly(1)) { api.unfollow(id) }
         assertThat(errors).isEmpty()
+    }
+
+    @Test
+    fun unverifiedSaveRetriesOnlyTheReadUntilConfirmed() = runTest {
+        val original = FollowOptions(reblogs = false, notify = true, languages = listOf("ru", "zz"))
+        val following = initial.copy(following = true, options = original)
+        val changed = original.copy(notify = false, languages = emptyList())
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(following)
+        everySuspend { api.follow(id, changed) } throws failure
+        setUp()
+        component.onOpenOptions(model)
+        val old = model
+        component.onEditOptions(changed, model)
+        everySuspend { api.getRelationships(listOf(id)) } throws failure
+        component.onSaveOptions(model)
+        val uncertain = model
+        assertThat(model.followSettings?.checking).isEqualTo(true)
+        assertThat(model.canOpenLists).isEqualTo(false)
+        component.onRetryChange()
+        component.onEditOptions(original, model)
+        component.onCloseOptions(old)
+        assertThat(model.followSettings?.draft).isEqualTo(changed)
+        val saved = following.copy(options = changed)
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(saved)
+        repeat(2) { component.onSaveOptions(uncertain) }
+        assertThat(model.followSettings).isNull()
+        assertThat(model.relationship).isEqualTo(saved)
+        verifySuspend(exactly(1)) { api.follow(any(), any()) }
+        verifySuspend(exactly(3)) { api.getRelationships(listOf(id)) }
+    }
+
+    @Test
+    fun changedDraftInvalidatesRetryEvenAfterRestoringTheSameValues() = runTest {
+        val following = initial.copy(following = true)
+        val draft = FollowOptions(notify = true, languages = listOf("zz"))
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(following)
+        everySuspend { api.follow(id, draft) } throws failure
+        setUp()
+        component.onOpenOptions(model)
+        component.onEditOptions(draft.copy(languages = listOf("bad")), model)
+        component.onSaveOptions(model)
+        verifySuspend(exactly(0)) { api.follow(any(), any()) }
+        component.onEditOptions(draft, model)
+        component.onSaveOptions(model)
+        val failed = model
+        assertThat(failed.followSettings?.failed).isEqualTo(true)
+        assertThat(failed.followSettings?.checking).isEqualTo(false)
+        component.onEditOptions(draft.copy(reblogs = false), model)
+        component.onEditOptions(draft, model)
+        component.onSaveOptions(failed)
+        component.onRetryChange()
+        assertThat(model.followSettings?.failed).isEqualTo(false)
+        verifySuspend(exactly(1)) { api.follow(id, draft) }
+        everySuspend { api.follow(id, draft) } returns following.copy(options = draft)
+        val edited = model
+        repeat(2) { component.onSaveOptions(edited) }
+        // The preceding verification consumed the first call. Only the fresh submit may write again.
+        verifySuspend(exactly(1)) { api.follow(id, draft) }
+        assertThat(model.relationship?.options).isEqualTo(draft)
+    }
+
+    @Test
+    fun lostWithdrawalReceiptAndStaleActionNeverRepeatAfterRead() = runTest {
+        val pending = initial.copy(requested = true, followedBy = true)
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(pending)
+        everySuspend { api.unfollow(id) } throws failure
+        setUp()
+        val before = model
+        component.onOpenOptions(before)
+        assertThat(model.followSettings).isNull()
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(followedBy = true))
+        component.onUnfollow(before)
+        component.onRetryChange()
+        assertThat(model.relationship?.requested).isEqualTo(false)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
+        everySuspend { api.follow(id, null) } returns pending
+        component.onFollow()
+        component.onUnfollow(before)
+        assertThat(model.relationship).isEqualTo(pending)
+        verifySuspend(exactly(1)) { api.unfollow(id) }
+    }
+
+    @Test
+    fun acceptedRequestRacingWithdrawalNeedsNewConsentAndDoesNotCountAsSaved() = runTest {
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(requested = true))
+        everySuspend { api.unfollow(id) } throws failure
+        setUp()
+        val pending = model
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(following = true))
+        component.onUnfollow(pending)
+        component.onRetryChange()
+        component.onUnfollow(pending)
+        assertThat(model.successCount).isEqualTo(0)
+        assertThat(model.followFailed).isEqualTo(false)
+        assertThat(model.relationship?.following).isEqualTo(true)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
+        verifySuspend(exactly(1)) { api.unfollow(id) }
     }
 
     @Test

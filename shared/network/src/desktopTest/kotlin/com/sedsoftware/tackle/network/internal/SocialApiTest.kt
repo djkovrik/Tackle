@@ -60,6 +60,22 @@ class SocialApiTest {
     }
 
     @Test
+    fun clearingUnknownLanguageSendsEmptyArrayAndBothCurrentSwitches() = runTest {
+        val original = confirmed.replace("""["ru","en"]""", """["ru","zz"]""")
+        val cleared = original.replace("""["ru","zz"]""", "[]").replace("""notifying":true""", """notifying":false""")
+        requests(
+            Reply("GET accounts/relationships?id[]=003", "[$original]"),
+            Reply("POST accounts/003/follow", cleared, body = """{"reblogs":false,"notify":false,"languages":[]}"""),
+            scoped = true,
+        ) {
+            val options = getRelationships(listOf("003")).single().options
+            assertThat(options.languages).isEqualTo(listOf("ru", "zz"))
+            val reset = options.copy(notify = false, languages = emptyList())
+            assertThat(follow("003", reset).options).isEqualTo(reset)
+        }
+    }
+
+    @Test
     fun noteAndRemoveFollowerUseTheTargetAccount() = runTest {
         requests(
             Reply("POST accounts/003/note", confirmed, body = "comment=private"),
@@ -115,7 +131,7 @@ class SocialApiTest {
         val code: Int = HTTP_OK,
     )
 
-    private suspend fun requests(vararg replies: Reply, block: suspend TackleAuthorizedApi.() -> Unit) {
+    private suspend fun requests(vararg replies: Reply, scoped: Boolean = false, block: suspend TackleAuthorizedApi.() -> Unit) {
         val queue = ConcurrentLinkedQueue(replies.toList())
         val calls = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -134,7 +150,15 @@ class SocialApiTest {
         }
         server.start()
         try {
-            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            val host = "http://127.0.0.1:${server.address.port}"
+            if (scoped) {
+                val api = TackleAuthorizedApi({ error("Mutable host") }, { error("Mutable token") })
+                kotlinx.coroutines.withContext(com.sedsoftware.tackle.domain.api.PostRequest("profile", host, "token") { true }) {
+                    api.block()
+                }
+            } else {
+                TackleAuthorizedApi({ host }, { "token" }).block()
+            }
             assertThat(calls.toList()).isEqualTo(replies.map { "${it.route} Bearer token [${it.body}]" })
         } finally {
             server.stop(0)

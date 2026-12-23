@@ -61,6 +61,9 @@ internal class SessionManager(
         }
     }
 
+    fun profileRequest(current: () -> Boolean) =
+        com.sedsoftware.tackle.domain.api.PostRequest("profile", settings.domainNormalized, settings.token, current)
+
     fun currentSessionCheck(): () -> Boolean {
         val domain = settings.domainNormalized
         val owner = settings.ownId

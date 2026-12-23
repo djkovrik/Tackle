@@ -1,0 +1,12 @@
+<resources>
+    <string name="follow_settings_title">Follow settings</string>
+    <string name="follow_settings_back">Back without changes</string>
+    <string name="follow_settings_reset">Reset to all languages</string>
+    <string name="follow_settings_unknown">Not in catalog</string>
+    <string name="follow_settings_failed">Couldn’t save follow settings.</string>
+    <string name="follow_settings_uncertain">Couldn’t verify whether your changes were saved.</string>
+    <string name="follow_settings_check">Check again</string>
+    <string name="follow_settings_discard_title">Leave without saving?</string>
+    <string name="follow_settings_continue">Keep editing</string>
+    <string name="follow_settings_discard">Leave without saving</string>
+</resources>

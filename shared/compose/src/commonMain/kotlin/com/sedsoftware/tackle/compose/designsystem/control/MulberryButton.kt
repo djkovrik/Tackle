@@ -56,6 +56,7 @@ internal fun MulberryButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     icon: AtlasIcon? = null,
+    trailingIcon: AtlasIcon? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val (background, foreground) = when (priority) {
@@ -100,7 +101,9 @@ internal fun MulberryButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) AtlasGlyph(icon, Modifier.padding(end = 8.dp).size(18.dp), foreground)
-            Text(text, color = foreground, textAlign = TextAlign.Center, style = style)
+            val label = if (trailingIcon != null) Modifier.weight(1f, fill = false) else Modifier
+            Text(text, label, color = foreground, textAlign = TextAlign.Center, style = style)
+            if (trailingIcon != null) AtlasGlyph(trailingIcon, Modifier.padding(start = 4.dp).size(18.dp), foreground)
         }
         if (loading) {
             RotatingProgress(

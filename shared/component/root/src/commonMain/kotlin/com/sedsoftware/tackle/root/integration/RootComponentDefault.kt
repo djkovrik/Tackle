@@ -51,6 +51,7 @@ import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
+import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.ReplyTarget
@@ -144,6 +145,7 @@ fun RootComponentDefault(
         componentContext = componentContext,
         dispatchers = dispatchers,
         session = SessionManager(settings, oauthApi, onSessionReady, ended),
+        locales = platformTools::getAvailableLocales,
         actions = statusDependencies(storeFactory, authorizedApi, settings, discoveryApi, collectionsApi, database, dispatchers),
         authComponent = { childContext, output ->
             AuthComponentDefault(
@@ -316,6 +318,7 @@ class RootComponentDefault internal constructor(
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
     private val timelineComponent: (ComponentContext, Timeline, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
     private val actions: StatusDependencies,
+    private val locales: () -> List<AppLocale> = { emptyList() },
 ) : RootComponent, ComponentContext by componentContext {
 
     private val scope: CoroutineScope = CoroutineScope(dispatchers.main)
@@ -648,7 +651,8 @@ class RootComponentDefault internal constructor(
                     { context, timeline, send -> timelineComponent(context, timeline, {}, send) }, ::openProfile, output,
                 ),
                 ownId = actions.ownId(),
-                relationships = RelationshipManager(actions.api),
+                relationships = RelationshipManager(actions.api, session.profileRequest(sameSession)),
+                locales = locales,
                 featuredTags = { id ->
                     if (sameSession()) actions.api.getAccountFeaturedTags(id).map { it.name }.filter(String::isNotBlank) else emptyList()
                 },

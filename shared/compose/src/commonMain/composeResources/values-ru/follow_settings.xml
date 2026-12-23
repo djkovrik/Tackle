@@ -1,0 +1,12 @@
+<resources>
+    <string name="follow_settings_title">Подписка</string>
+    <string name="follow_settings_back">Назад без изменений</string>
+    <string name="follow_settings_reset">Сбросить до всех языков</string>
+    <string name="follow_settings_unknown">Нет в справочнике</string>
+    <string name="follow_settings_failed">Не удалось сохранить настройки.</string>
+    <string name="follow_settings_uncertain">Не удалось проверить, сохранились ли изменения.</string>
+    <string name="follow_settings_check">Проверить ещё раз</string>
+    <string name="follow_settings_discard_title">Выйти без сохранения?</string>
+    <string name="follow_settings_continue">Продолжить правку</string>
+    <string name="follow_settings_discard">Выйти без сохранения</string>
+</resources>

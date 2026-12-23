@@ -24,6 +24,9 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateFollowPrivateRu160", "CandidateFollowActiveRu160", "CandidateFollowMenuRu160",
+                "CandidateFollowWithdrawRu160", "CandidateFollowSettingsRu160", "CandidateFollowFailedRu160",
+                "CandidateFollowLanguagesRu160", "CandidateFollowKeyboardRu160",
                 "CandidateSectionsRepliesRu160", "CandidateSectionsErrorRu160", "CandidateSectionsMenuRu160",
                 "CandidatePublicMovedRu160", "CandidatePublicErrorRu160", "CandidatePublicPartialRu160",
                 "CandidateProfileTabRu160", "CandidateProfileLookupRu160", "CandidateProfileLogoutRu160",
@@ -150,6 +153,12 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateFollowOpen", "CandidateFollowPrivateRu160", "CandidateFollowRemoteEn160",
+            "CandidateFollowActiveRu160", "CandidateFollowActiveEn160", "CandidateFollowMenuRu160",
+            "CandidateFollowDropdownEn160", "CandidateFollowWithdrawRu160", "CandidateFollowUnfollowEn160",
+            "CandidateFollowSettingsRu160", "CandidateFollowAllEn160", "CandidateFollowFailedRu160",
+            "CandidateFollowCheck", "CandidateFollowDiscardEn160", "CandidateFollowLanguagesRu160",
+            "CandidateFollowCodeEn160", "CandidateFollowKeyboardRu160", "CandidateFollowEmptyEn160",
             "CandidateSectionsPosts", "CandidateSectionsReplies", "CandidateSectionsMedia", "CandidateSectionsPinned",
             "CandidateSectionsMediaLoading", "CandidateSectionsPinnedEmpty", "CandidateSectionsPinnedError",
             "CandidateSectionsRepliesRu160", "CandidateSectionsRepliesEn160", "CandidateSectionsErrorRu160",

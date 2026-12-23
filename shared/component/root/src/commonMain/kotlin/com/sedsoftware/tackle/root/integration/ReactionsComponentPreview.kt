@@ -33,13 +33,16 @@ class FeaturedTagsComponentPreview(model: FeaturedTagsComponent.Model) : Feature
 }
 
 class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : AccountProfileComponent {
-    override fun onFollow() = Unit
-    override fun onUnfollow() = Unit
-    override fun onFollowOptions(options: FollowOptions) = Unit
+    override fun onFollow(source: AccountProfileComponent.Model) = Unit
+    override fun onUnfollow(source: AccountProfileComponent.Model) = Unit
+    override fun onRetryChange(source: AccountProfileComponent.Model) = Unit
+    override fun onOpenOptions(source: AccountProfileComponent.Model) = Unit
+    override fun onEditOptions(options: FollowOptions, source: AccountProfileComponent.Model) = Unit
+    override fun onSaveOptions(source: AccountProfileComponent.Model) = Unit
+    override fun onCloseOptions(source: AccountProfileComponent.Model) = Unit
     override fun onRemoveFollower() = Unit
     override fun onSaveNote(note: String) = Unit
     override fun onFamiliarClick(id: String) = Unit
-    override fun onRetryChange() = Unit
     override fun onRetryRelationship(source: AccountProfileComponent.Model) = Unit
     override fun onRetryFamiliar(source: AccountProfileComponent.Model) = Unit
     override fun onMovedClick(scrollPx: Int, visit: Int) = Unit

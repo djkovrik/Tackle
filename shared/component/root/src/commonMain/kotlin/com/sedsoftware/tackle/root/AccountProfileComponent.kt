@@ -2,13 +2,13 @@ package com.sedsoftware.tackle.root
 
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 
 interface AccountProfileComponent : ProfileRelationshipActions {
-    val model: Value<Model>
     val retainedFeeds: Collection<StatusListComponent>
 
     fun onCoverFailed(url: String)
@@ -38,6 +38,8 @@ interface AccountProfileComponent : ProfileRelationshipActions {
         val relationship: Relationship? = null,
         val relationshipBusy: Boolean = false,
         val relationshipFailed: Boolean = false,
+        val followSettings: FollowSettings? = null,
+        val followFailed: Boolean = false,
         val changeFailed: Boolean = false,
         // Edits are retried via the current draft, never via a generic button with a potentially stale value.
         val editFailed: Boolean = false,
@@ -64,11 +66,16 @@ interface AccountProfileComponent : ProfileRelationshipActions {
                 }
             }
 
-        val canOpenLists: Boolean get() = canModerate && !relationshipBusy && !relationshipFailed && relationship != null
+        val canOpenLists: Boolean
+            get() = canModerate && relationshipAvailable && followSettings == null
+
+        val relationshipAvailable: Boolean get() = !relationshipBusy && !relationshipFailed && relationship != null
     }
 
     companion object {
         private val languageCode = Regex("[a-zA-Z]{2}")
+
+        internal fun validCode(code: String) = languageCode.matches(code)
 
         /** An empty list removes the filter. Invalid input must never clear an existing filter. */
         fun parseLanguages(text: String): List<String>? {
@@ -81,11 +88,31 @@ interface AccountProfileComponent : ProfileRelationshipActions {
 }
 
 interface ProfileRelationshipActions {
-    fun onFollow()
-    fun onUnfollow()
-    fun onFollowOptions(options: FollowOptions)
+    val model: Value<AccountProfileComponent.Model>
+
+    fun onFollow(source: AccountProfileComponent.Model = model.value)
+    fun onUnfollow(source: AccountProfileComponent.Model = model.value)
+    fun onRetryChange(source: AccountProfileComponent.Model = model.value)
+    fun onOpenOptions(source: AccountProfileComponent.Model)
+    fun onEditOptions(options: FollowOptions, source: AccountProfileComponent.Model)
+    fun onSaveOptions(source: AccountProfileComponent.Model)
+    fun onCloseOptions(source: AccountProfileComponent.Model)
     fun onRemoveFollower()
     fun onSaveNote(note: String)
     fun onFamiliarClick(id: String)
-    fun onRetryChange()
 }
+
+data class FollowSettings(
+    val original: FollowOptions,
+    val draft: FollowOptions = original,
+    val failed: Boolean = false,
+    val checking: Boolean = false,
+    val locales: List<AppLocale> = emptyList(),
+) {
+    val dirty: Boolean get() = !original.equivalentTo(draft)
+    val valid: Boolean get() = draft.languages.all { AccountProfileComponent.validCode(it) }
+}
+
+internal fun FollowOptions.equivalentTo(other: FollowOptions): Boolean =
+    reblogs == other.reblogs && notify == other.notify &&
+        languages.map { it.lowercase() }.toSet() == other.languages.map { it.lowercase() }.toSet()

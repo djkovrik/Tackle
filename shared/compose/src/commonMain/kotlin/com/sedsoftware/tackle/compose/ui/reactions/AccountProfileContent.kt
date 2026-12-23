@@ -88,6 +88,7 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 @Composable
 internal fun AccountProfileContent(component: AccountProfileComponent) = MulberryTheme {
     val model = component.model.subscribeAsState().value
+    if (model.followSettings != null) FollowSettingsDialog(component, model)
     TackleScreenLayout(topBar = { ProfileBar(component, model) }) {
         val account = model.account
         when {
@@ -164,10 +165,8 @@ private fun ProfileOverview(
     val reveal = if (returning != null) PreserveRowOffset else LocalBringIntoViewSpec.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides reveal) {
         Column(Modifier.fillMaxWidth()) {
-            ProfileIdentity(account, model.coverFailed, component::onCoverFailed) {
-                model.relationship?.let {
-                    FollowControl(component, it, account, !model.relationshipBusy && !model.relationshipFailed)
-                }
+            ProfileIdentity(account, model.coverFailed, component::onCoverFailed, model.relationship?.followedBy == true) {
+                FollowControl(component, model)
             }
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = TackleSpacing.screenEdge, vertical = 8.dp),

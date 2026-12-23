@@ -5,7 +5,10 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 
-internal class RelationshipManager(private val api: AuthorizedApi) {
+internal class RelationshipManager(
+    private val api: AuthorizedApi,
+    val requestContext: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
+) {
     suspend fun load(id: String): Relationship = api.getRelationships(listOf(id)).single { it.id == id }
 
     suspend fun familiar(id: String): List<Account> = api.getFamiliarFollowers(id)
