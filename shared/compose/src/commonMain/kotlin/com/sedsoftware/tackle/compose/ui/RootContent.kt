@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.extensions.compose.experimental.stack.ChildStack
@@ -150,6 +151,12 @@ fun RootContent(
                         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                             // An outgoing child can remain composed through the exit animation.
                             if (it.instance !is Child.ViewVideo || it.instance === active) {
+                                if (active is Child.Lists && it.instance === active) {
+                                    val profile = stack.backStack.lastOrNull()?.instance as? Child.AccountProfile
+                                    if (profile != null && active.component.model.value.accountHandle != null) {
+                                        Box(Modifier.clearAndSetSemantics { }) { AccountProfileContent(profile.component) }
+                                    }
+                                }
                                 RootChild(it.instance, preferences, component::onBack, alternateTextDialog.child != null)
                             }
                         }

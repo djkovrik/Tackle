@@ -16,6 +16,7 @@ import com.sedsoftware.tackle.domain.model.params.ParamsList
 import com.sedsoftware.tackle.domain.model.type.ListRepliesPolicy
 import com.sedsoftware.tackle.root.ListsComponent
 import com.sedsoftware.tackle.root.ListsComponent.Editor
+import com.sedsoftware.tackle.root.ListsComponent.Membership
 import com.sedsoftware.tackle.root.ListsComponent.Model
 import com.sedsoftware.tackle.root.ListsComponent.Removal
 import com.sedsoftware.tackle.root.domain.ListChanges
@@ -44,6 +45,7 @@ internal class ListsComponentDefault(
     private val close: () -> Unit,
     private val open: (MastodonList) -> Unit,
     private val onError: (Throwable) -> Unit,
+    private val onUnverified: (String) -> Unit = {},
     private val onChanged: (id: String, affectsHome: Boolean) -> Unit = { _, _ -> },
 ) : ListsComponent, ComponentContext by componentContext {
     private val accountId = origin.accountId
@@ -87,6 +89,16 @@ internal class ListsComponentDefault(
         scope.cancel()
         state.value = Model(loading = false)
         return false
+    }
+
+    override fun onFollowingChanged(following: Boolean) {
+        if (!canUseSession() || accountId == null) return
+        val current = state.value
+        if (current.following == following) return
+        // The picker is underneath another profile. Never offer a stale retry after unfollow.
+        val failures = current.membershipFailures.filterValues { following || !it.add }
+        if (failures.size != current.membershipFailures.size) invalidated = true
+        state.value = current.copy(following = following, membershipFailures = failures, changeFailed = failures.isNotEmpty())
     }
 
     override fun onInvalidate() {
@@ -133,12 +145,17 @@ internal class ListsComponentDefault(
 
     override fun onRetry() {
         val current = state.value
-        if (!current.failed || current.loading || current.busy) return
+        if (!active() || !current.failed) return
+        if (current.loading || current.busy) return
         if (current.selected == null) loadLists() else loadMembers(current.selected)
     }
 
     override fun onOpen(id: String) {
-        if (active()) state.value.availableList(id)?.let(open)
+        if (!active()) return
+        val current = state.value
+        val list = current.availableList(id) ?: return
+        if (accountId != null) state.value = current.copy(pickerVisit = current.pickerVisit + 1)
+        open(list)
     }
 
     override fun onEdit(id: String?) {
@@ -211,20 +228,21 @@ internal class ListsComponentDefault(
         }
     }
 
-    override fun onSetMembership(id: String, member: Boolean) {
-        val target = accountId ?: return
-        val current = state.value
-        val list = current.availableList(id) ?: return
-        if (member == (id in current.memberships) || (member && !current.following)) return
-        change { model ->
-            val updated = if (member) {
-                api.addListAccounts(id, listOf(target))
-                model.copy(memberships = model.memberships + id)
-            } else {
-                api.removeListAccounts(id, listOf(target))
-                model.copy(memberships = model.memberships - id)
-            }
-            Outcome.Applied(updated, list)
+    override fun onSetMembership(id: String, member: Boolean, source: Model) {
+        val target = accountId?.takeIf { it.isNotBlank() } ?: return
+        if (!active() || state.value !== source || id in source.membershipFailures) return
+        val allowed = !member || source.following
+        if (id.isNotBlank() && allowed && member != (id in source.memberships)) {
+            source.availableList(id)?.let { submit(false, Membership(it, target, member)) }
+        }
+    }
+
+    override fun onRetryMembership(id: String, source: Model) {
+        if (!active() || state.value !== source) return
+        val change = source.membershipFailures[id] ?: return
+        val allowed = !change.add || source.following
+        if (source.availableList(id) == change.list && accountId == change.accountId && allowed) {
+            submit(false, change)
         }
     }
 
@@ -271,8 +289,8 @@ internal class ListsComponentDefault(
         managing = managing && lists.isNotEmpty(),
     )
 
-    private fun submit(delete: Boolean) {
-        val current = state.value
+    private fun submit(delete: Boolean, membership: Membership? = null) {
+        val current = state.value.copy(pendingMembership = membership, uncertain = membership?.uncertain ?: state.value.uncertain)
         state.value = current.copy(busy = true, changeFailed = false, editor = current.editor?.copy(deleting = delete))
         scope.launch {
             val result = execute { changes.submit(current, delete) }
@@ -289,6 +307,10 @@ internal class ListsComponentDefault(
                 if (outcome is Outcome.Failed && outcome.uncertain) pendingChecks += it.accountId
                 else pendingChecks -= it.accountId
             }
+            if (membership != null) {
+                finishMembership(current, membership, outcome)
+                return@launch
+            }
             when (outcome) {
                 is Outcome.Applied -> {
                     state.value = outcome.model.clearChange().copy(revision = current.revision + 1)
@@ -299,6 +321,25 @@ internal class ListsComponentDefault(
                     deletionFailed = delete, uncertain = outcome.uncertain, failureId = current.failureId + 1,
                 )
             }
+        }
+    }
+
+    private fun finishMembership(current: Model, change: Membership, outcome: Outcome) {
+        val id = change.list.id
+        val remaining = current.membershipFailures - id
+        if (outcome is Outcome.Failed && outcome.uncertain) onUnverified(change.accountId)
+        when (outcome) {
+            is Outcome.Applied -> {
+                state.value = outcome.model.copy(
+                    revision = current.revision + 1, pendingMembership = null, uncertain = false,
+                    membershipFailures = remaining, changeFailed = remaining.isNotEmpty(),
+                )
+                onChanged(id, outcome.affectsHome)
+            }
+            is Outcome.Failed -> state.value = current.copy(
+                pendingMembership = null, uncertain = false, changeFailed = true, failureId = current.failureId + 1,
+                membershipFailures = remaining + (id to change.copy(uncertain = outcome.uncertain)),
+            )
         }
     }
 
@@ -325,6 +366,7 @@ internal class ListsComponentDefault(
             localDomain = session.host.substringAfter("://").substringBefore('/'),
             following = state.value.following,
             revision = state.value.revision,
+            pickerVisit = state.value.pickerVisit,
             failureId = state.value.failureId,
             managing = state.value.managing,
         )
@@ -377,28 +419,6 @@ internal class ListsComponentDefault(
             val error = result.exceptionOrNull() ?: return@launch
             val logout = (error as? TackleException)?.action == TackleException.Action.LOGOUT
             if (canUseSession() && logout) onError(error)
-        }
-    }
-
-    private fun change(operation: suspend (Model) -> Outcome.Applied) {
-        if (!canUseSession()) return
-        val current = state.value
-        state.value = current.copy(busy = true, changeFailed = false)
-        scope.launch {
-            val result = execute { operation(current) }
-            ensureActive()
-            if (!canUseSession()) return@launch
-            val change = result.getOrElse {
-                state.value = current.copy(changeFailed = true)
-                onError(it)
-                return@launch
-            }
-            state.value = change.model.copy(
-                revision = current.revision + 1,
-                changeFailed = false,
-                managing = current.managing && change.model.lists.isNotEmpty(),
-            )
-            onChanged(change.id, change.affectsHome)
         }
     }
 

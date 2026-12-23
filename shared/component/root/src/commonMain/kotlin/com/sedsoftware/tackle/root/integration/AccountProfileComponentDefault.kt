@@ -15,6 +15,7 @@ import com.sedsoftware.tackle.utils.StringUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -30,6 +31,7 @@ internal class AccountProfileComponentDefault(
     private val openTag: (String, String) -> Unit = { _, _ -> },
     private val supportsCollections: suspend () -> Boolean = { false },
     private val openCollections: (String) -> Unit = {},
+    private val onFollowing: (String, Boolean) -> Unit = { _, _ -> },
     private val onLists: (Account, Boolean) -> Unit = { _, _ -> },
     private val onSafety: (Account) -> Unit,
     private val load: suspend () -> Account,
@@ -69,7 +71,7 @@ internal class AccountProfileComponentDefault(
 
     override fun onListsClick() {
         val current = state.value
-        if (current.canOpenLists) current.account?.let { onLists(it, current.relationship?.following == true) }
+        if (scope.isActive && current.canOpenLists) current.account?.let { onLists(it, current.relationship?.following == true) }
     }
 
     override fun onSafetyClick() {
@@ -168,6 +170,7 @@ internal class AccountProfileComponentDefault(
             val before = current.relationship
             val relation = result.getOrNull() ?: before
             val account = current.account
+            result.getOrNull()?.let { onFollowing(id, it.following) }
             if (before != relation) retryChange = null
             state.value = current.copy(
                 account = if (account != null && before != null && relation != null) {
@@ -211,6 +214,7 @@ internal class AccountProfileComponentDefault(
                 onError(it)
                 return@launch
             }
+            onFollowing(account.id, after.following)
             state.value = state.value.copy(
                 account = relationships.updateCounts(account, before, after),
                 relationship = after,

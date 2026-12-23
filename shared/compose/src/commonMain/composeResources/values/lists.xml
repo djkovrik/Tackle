@@ -29,4 +29,9 @@
     <string name="lists_exclusive">Hide members’ posts from Home</string>
     <string name="lists_hidden">Hidden from Home</string>
     <string name="window_close_list">List changes will be lost.</string>
+    <string name="picker_open">Open %1$s timeline</string>
+    <string name="picker_add_failed">Could not add the account to “%1$s”.</string>
+    <string name="picker_remove_failed">Could not remove the account from “%1$s”.</string>
+    <string name="picker_unknown">Could not verify membership in “%1$s”.</string>
+    <string name="picker_check">Check membership</string>
 </resources>

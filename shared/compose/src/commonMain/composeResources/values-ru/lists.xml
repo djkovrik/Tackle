@@ -29,4 +29,9 @@
     <string name="lists_exclusive">Скрыть публикации участников из главной ленты</string>
     <string name="lists_hidden">Скрыты из главной ленты</string>
     <string name="window_close_list">Изменения списка будут потеряны.</string>
+    <string name="picker_open">Открыть ленту «%1$s»</string>
+    <string name="picker_add_failed">Не удалось добавить аккаунт в список «%1$s».</string>
+    <string name="picker_remove_failed">Не удалось убрать аккаунт из списка «%1$s».</string>
+    <string name="picker_unknown">Не удалось проверить участие в списке «%1$s».</string>
+    <string name="picker_check">Проверить участие</string>
 </resources>

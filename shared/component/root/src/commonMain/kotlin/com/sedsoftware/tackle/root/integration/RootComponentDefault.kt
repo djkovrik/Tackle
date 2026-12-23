@@ -70,6 +70,7 @@ import com.sedsoftware.tackle.main.integration.MainComponentDefault
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentDefault
 import com.sedsoftware.tackle.root.HistoryComponent
+import com.sedsoftware.tackle.root.ListsComponent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.WindowClose
 import com.sedsoftware.tackle.root.RootComponent.Child
@@ -397,7 +398,7 @@ class RootComponentDefault internal constructor(
         is Child.Auth, is Child.Editor, is Child.Edit -> true
         is Child.Moderation -> component.model.value.report != null
         is Child.Collections -> component.model.value.draft != null
-        is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null }
+        is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null || it.pendingMembership != null }
         else -> false
     }
 
@@ -653,9 +654,13 @@ class RootComponentDefault internal constructor(
                 },
                 supportsCollections = { CollectionsComponent.supported(apiVersion()) },
                 openCollections = { id -> if (stack.active.configuration == config) openCollections(id) },
+                onFollowing = { id, following ->
+                    if (sameSession()) stack.value.retainedPickers(id) { it.onFollowingChanged(following) }
+                },
                 onLists = { account, following ->
                     if (sameSession() && stack.active.configuration == config && account.id != actions.ownId()) {
-                        childNavigation.pushNew(Config.Lists(stack.value.items.size, account.id, account.acct, following))
+                        val handle = account.acct.ifBlank { account.username }
+                        childNavigation.pushNew(Config.Lists(stack.value.items.size, account.id, handle, following))
                     }
                 },
                 onSafety = { account -> openSafety(config, account.id, account.acct) },
@@ -692,7 +697,8 @@ class RootComponentDefault internal constructor(
                     }
                 },
                 onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
-                onChanged = ::onListChanged,
+                onUnverified = { account -> stack.value.retainedPickers(account) { it.onInvalidate() } },
+                onChanged = { id, affectsHome -> stack.value.onListChanged(id, affectsHome) },
             )
         )
 
@@ -774,19 +780,6 @@ class RootComponentDefault internal constructor(
             when (val child = entry.instance) {
                 is Child.Main -> child.component.onAccountBlocked(accountId)
                 is Child.Collections -> child.component.onAccountBlocked(accountId)
-                else -> Unit
-            }
-        }
-    }
-
-    private fun onListChanged(id: String, affectsHome: Boolean) {
-        stack.value.backStack.forEach { entry ->
-            when (val child = entry.instance) {
-                is Child.Lists -> child.component.onInvalidate()
-                is Child.ViewTimeline -> if (child.component.model.value.timeline == Timeline.List(id)) {
-                    child.component.refreshAfterSafetyChange()
-                }
-                is Child.Main -> if (affectsHome) child.component.reloadHomeAfterListChange()
                 else -> Unit
             }
         }
@@ -1097,6 +1090,27 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config
+    }
+}
+
+private fun ChildStack<Config, Child>.onListChanged(id: String, affectsHome: Boolean) {
+    backStack.forEach { entry ->
+        when (val child = entry.instance) {
+            is Child.Lists -> child.component.onInvalidate()
+            is Child.ViewTimeline -> if (child.component.model.value.timeline == Timeline.List(id)) {
+                child.component.refreshAfterSafetyChange()
+            }
+            is Child.Main -> if (affectsHome) child.component.reloadHomeAfterListChange()
+            else -> Unit
+        }
+    }
+}
+
+private fun ChildStack<Config, Child>.retainedPickers(account: String, update: (ListsComponent) -> Unit) {
+    backStack.forEach { entry ->
+        if ((entry.configuration as? Config.Lists)?.accountId == account) {
+            (entry.instance as? Child.Lists)?.component?.let(update)
+        }
     }
 }
 

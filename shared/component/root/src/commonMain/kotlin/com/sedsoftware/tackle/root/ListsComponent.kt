@@ -17,8 +17,14 @@ interface ListEditorActions {
     fun onSubmit(editor: ListsComponent.Editor)
 }
 
-interface ListsComponent : ListEditorActions {
-    val model: Value<Model>
+interface ListPickerActions {
+    val model: Value<ListsComponent.Model>
+    fun onFollowingChanged(following: Boolean)
+    fun onSetMembership(id: String, member: Boolean, source: ListsComponent.Model = model.value)
+    fun onRetryMembership(id: String, source: ListsComponent.Model)
+}
+
+interface ListsComponent : ListEditorActions, ListPickerActions {
     fun onBack()
     fun onInvalidate()
     fun onToggleManage()
@@ -31,7 +37,7 @@ interface ListsComponent : ListEditorActions {
     fun onOpen(id: String)
     fun onMembers(id: String)
     fun onLoadMore()
-    fun onSetMembership(id: String, member: Boolean)
+    data class Membership(val list: MastodonList, val accountId: String, val add: Boolean, val uncertain: Boolean = false)
 
     data class Editor(
         val original: MastodonList?,
@@ -57,6 +63,9 @@ interface ListsComponent : ListEditorActions {
         val lists: List<MastodonList> = emptyList(),
         val accountHandle: String? = null,
         val following: Boolean = false,
+        val pendingMembership: Membership? = null,
+        val membershipFailures: Map<String, Membership> = emptyMap(),
+        val pickerVisit: Long = 0,
         val memberships: Set<String> = emptySet(),
         val selected: MastodonList? = null,
         val members: List<Account> = emptyList(),

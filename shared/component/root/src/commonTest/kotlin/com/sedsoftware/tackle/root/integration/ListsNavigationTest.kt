@@ -499,7 +499,8 @@ class ListsNavigationTest : ListNavigationFixture() {
         assertThat(screen.model.value.changeFailed).isEqualTo(true)
         assertThat(screen.model.value.memberships).isEqualTo(setOf(work.id))
         everySuspend { api.addListAccounts(friends.id, listOf(account.id)) } returns Unit
-        repeat(2) { screen.onSetMembership(friends.id, true) }
+        val failure = screen.model.value
+        repeat(2) { screen.onRetryMembership(friends.id, failure) }
         assertThat(screen.model.value.memberships).isEqualTo(setOf(friends.id, work.id))
         repeat(2) { screen.onSetMembership(work.id, false) }
         assertThat(screen.model.value.memberships).isEqualTo(setOf(friends.id))

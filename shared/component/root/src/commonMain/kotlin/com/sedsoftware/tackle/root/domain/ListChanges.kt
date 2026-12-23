@@ -5,6 +5,7 @@ import com.sedsoftware.tackle.domain.api.ListsApi
 import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.MastodonList
 import com.sedsoftware.tackle.domain.model.params.ParamsList
+import com.sedsoftware.tackle.root.ListsComponent.Membership
 import com.sedsoftware.tackle.root.ListsComponent.Model
 import com.sedsoftware.tackle.root.ListsComponent.Removal
 import kotlinx.coroutines.currentCoroutineContext
@@ -37,10 +38,19 @@ internal class ListChanges(private val api: ListsApi, private val session: PostR
     }
 
     private suspend fun write(model: Model, delete: Boolean): Outcome.Applied {
+        model.pendingMembership?.let {
+            if (it.add) api.addListAccounts(it.list.id, listOf(it.accountId))
+            else api.removeListAccounts(it.list.id, listOf(it.accountId))
+            return model.confirmed(it)
+        }
         model.removal?.let {
             api.removeListAccounts(it.listId, listOf(it.accountId))
             return model.removed(it)
         }
+        return writeEditor(model, delete)
+    }
+
+    private suspend fun writeEditor(model: Model, delete: Boolean): Outcome.Applied {
         val editor = checkNotNull(model.editor)
         val original = editor.original
         if (delete) {
@@ -59,6 +69,10 @@ internal class ListChanges(private val api: ListsApi, private val session: PostR
     }
 
     private suspend fun reconcile(model: Model, delete: Boolean): Outcome {
+        model.pendingMembership?.let {
+            val present = api.getAccountLists(it.accountId).any { list -> list.id == it.list.id }
+            return if (present == it.add) model.confirmed(it) else Outcome.Failed(model, false)
+        }
         model.removal?.let { target ->
             val present = api.getAccountLists(target.accountId).any { it.id == target.listId }
             return if (present) Outcome.Failed(model, false) else model.removed(target)
@@ -80,6 +94,11 @@ internal class ListChanges(private val api: ListsApi, private val session: PostR
                 if (sent.matches(actual)) model.saved(original, actual) else Outcome.Failed(model, false)
             }
         }
+    }
+
+    private fun Model.confirmed(change: Membership): Outcome.Applied {
+        val ids = if (change.add) memberships + change.list.id else memberships - change.list.id
+        return Outcome.Applied(copy(memberships = ids), change.list)
     }
 
     private fun ParamsList.trimmed() = copy(title = title.trim())

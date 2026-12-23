@@ -105,7 +105,7 @@ class WindowClose internal constructor(
 
         private fun collectLists(component: ListsComponent) {
             val current = component.model.value
-            if (current.editor == null && current.removal == null) return
+            if (current.editor == null && current.removal == null && current.pendingMembership == null) return
             current.editor?.takeIf { it.discard || it.deleting }?.let(component::onEditorCancel)
             current.removal?.takeUnless { current.busy }?.let(component::onCancelRemoval)
             val model = watch(component.model)

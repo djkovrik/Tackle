@@ -163,6 +163,25 @@ class ListsApiTest {
         }
     }
 
+    @Test
+    fun pickerUsesOnlyTheSelectedListAndOneOpaqueAccountId() = runTest {
+        val body = """{"account_ids":["00/2"]}"""
+        requests(
+            Reply("POST lists/00%2F1/accounts", """{"error":"Rejected"}""", body, code = HTTP_UNPROCESSABLE),
+            Reply("POST lists/00%2F1/accounts", "{}", body),
+            Reply("GET accounts/00%2F2/lists", "[]"),
+            Reply("DELETE lists/001/accounts", "{}", body),
+            captured = true,
+        ) {
+            val ids = listOf("00/2")
+            val rejection = assertFailsWith<TackleException.RemoteServerException> { addListAccounts("00/1", ids) }
+            assertThat(rejection.code).isEqualTo(HTTP_UNPROCESSABLE)
+            addListAccounts("00/1", ids)
+            getAccountLists(ids.single())
+            removeListAccounts("001", ids)
+        }
+    }
+
     private data class Reply(
         val route: String,
         val response: String,
@@ -216,3 +235,5 @@ class ListsApiTest {
         }
     }
 }
+
+private const val HTTP_UNPROCESSABLE = 422

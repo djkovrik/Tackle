@@ -25,6 +25,7 @@ class ScreenTest(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
                 "CandidateListEditorRu160", "CandidateListEditorKeyboardRu160", "CandidateMembersRu160",
+                "CandidatePickerRu160", "CandidatePickerPendingRu160", "CandidatePickerCheckRu160",
                 "CandidateMembersFailureRu160",
                 "CandidateListsRu160", "CandidateListsManageRu160", "CandidateListTimelineRu160",
                 "CandidateCollectionPickerRu160",
@@ -97,7 +98,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
-            "Lists", "ListsEmpty", "ListsError", "ListsEditor", "ListsMembers",
+            "Lists", "ListsEmpty", "ListsError", "ListsEditor", "ListsMembers", "ListsMembership",
             "Collections", "CollectionsEditor", "CollectionsRequest", "CollectionsRevoke", "CollectionsUnsupported",
             "ScheduledDetails", "ScheduledInvalidTime", "ScheduledGone", "ScheduledLoadError", "ScheduledSaveError",
             "ScheduledConfirmDelete", "ScheduledConfirmAfterError",
@@ -144,6 +145,9 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidatePickerDialog", "CandidatePickerEmpty", "CandidatePickerLoading", "CandidatePickerReadError",
+            "CandidatePickerEn160", "CandidatePickerRu160", "CandidatePickerPendingRu160",
+            "CandidatePickerFailureEn160", "CandidatePickerCheckRu160",
             "CandidateListEditorNew", "CandidateListEditorReplies", "CandidateListEditorTitleOnly",
             "CandidateListEditorBlank", "CandidateListEditorSaving", "CandidateListEditorError",
             "CandidateListEditorCheck", "CandidateListEditorEn160", "CandidateListEditorRu160",

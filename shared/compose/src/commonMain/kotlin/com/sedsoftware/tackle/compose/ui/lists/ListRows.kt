@@ -26,6 +26,7 @@ internal class ListRows {
     private var origin: String? = null
     private var index = 0
 
+    val returning: Boolean get() = origin != null
     var fromMembers = false
         private set
 
