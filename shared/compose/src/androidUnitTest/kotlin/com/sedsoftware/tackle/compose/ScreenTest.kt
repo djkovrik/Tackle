@@ -24,6 +24,11 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateAlertsFeedRu160",
+                "CandidateAlertsQueuesRu160",
+                "CandidateAlertsClearRu160",
+                "CandidateAlertsAllMenuRu160",
+                "CandidateAlertsFilteredMenuRu160",
                 "CandidatePreferencesAccountRu160", "CandidatePreferencesRetryRu160",
                 "CandidatePreferencesClearedRu160", "CandidatePreferencesConfirmRu160",
                 "CandidateReportConfirmRu160", "CandidateReportNoPostsRu160", "CandidateReportUnconfirmedRu160",
@@ -182,6 +187,18 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateAlertsFeedRu160",
+            "CandidateAlertsFeedEn160",
+            "CandidateAlertsQueuesRu160",
+            "CandidateAlertsQueuesEn160",
+            "CandidateAlertsClearRu160",
+            "CandidateAlertsClearEn160",
+            "CandidateAlertsAllMenuRu160",
+            "CandidateAlertsAllMenuEn160",
+            "CandidateAlertsFilteredMenuRu160",
+            "CandidateAlertsFilteredMenuEn160",
+            "CandidateAlertsZeroEn160",
+            "CandidateAlertsUnknownEn160",
             "CandidatePreferencesLoadFailed", "CandidatePreferencesCacheFailed", "CandidatePreferencesConfirm",
             "CandidatePreferencesAccountRu160", "CandidatePreferencesAccountEn160",
             "CandidatePreferencesRetryRu160", "CandidatePreferencesRetryEn160",

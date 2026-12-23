@@ -1,4 +1,8 @@
 <resources>
+    <string name="alerts_queues">Requests and follows</string>
+    <string name="alerts_type">Notification type</string>
+    <string name="alerts_menu">Notification menu</string>
+    <string name="alerts_clear_title">Clear all notifications?</string>
     <string name="alerts_feed">Feed</string>
     <string name="alerts_requests">Requests</string>
     <string name="alerts_policy">Rules</string>

@@ -49,7 +49,7 @@ internal abstract class TackleLibraryApi(
 
     override suspend fun getMarker(timeline: MarkerTimeline): Marker? =
         doRequest<Map<String, MarkerResponse>, Marker?>(
-            requestUrl = "$instanceUrl/api/v1/markers",
+            requestUrl = "${requestHost()}/api/v1/markers",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { markers -> markers[timeline.name.lowercase()]?.toMarker() },
@@ -59,7 +59,7 @@ internal abstract class TackleLibraryApi(
 
     override suspend fun saveMarker(timeline: MarkerTimeline, lastReadId: String): Marker =
         doRequest<Map<String, MarkerResponse>, Marker>(
-            requestUrl = "$instanceUrl/api/v1/markers",
+            requestUrl = "${requestHost()}/api/v1/markers",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = { markers ->

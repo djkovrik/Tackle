@@ -27,6 +27,8 @@ internal class AlertsStoreProvider(
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
 ) {
+    private val requestContext = ioContext + manager.request
+
     @StoreCreate
     fun create(autoInit: Boolean = true): AlertsStore =
         object : AlertsStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
@@ -37,6 +39,7 @@ internal class AlertsStoreProvider(
             executorFactory = coroutineExecutorFactory(mainContext) {
                 var readJob: Job? = null
                 var unreadJob: Job? = null
+                val saving = mutableSetOf<String>()
                 var mutating = false
                 var refreshPending = false
                 val visited = mutableSetOf<String>()
@@ -79,8 +82,9 @@ internal class AlertsStoreProvider(
                     val current = state()
                     dispatch(Msg.Loading(cursor))
                     readJob = launch {
-                        val result = withContext(ioContext) { manager.load(current.type, cursor, current.grouped) }
+                        val result = withContext(requestContext) { manager.load(current.type, cursor, current.grouped) }
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         unwrap(
                             result,
                             onSuccess = { page ->
@@ -103,8 +107,9 @@ internal class AlertsStoreProvider(
                     unreadJob?.cancel()
                     val grouped = state().grouped
                     unreadJob = launch {
-                        val result = withContext(ioContext) { manager.unread(grouped) }
+                        val result = withContext(requestContext) { manager.unread(grouped) }
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         dispatch(Msg.Unread(result.getOrNull()))
                         result.exceptionOrNull()?.let { publish(Label(it)) }
                     }
@@ -115,12 +120,15 @@ internal class AlertsStoreProvider(
                     if (state().canSave) state().items.firstOrNull { it.key == intent.key }?.let { forward(Action.Save(it.notificationId)) }
                 }
                 onIntent<Intent.MarkRead> {
-                    if (state().canSave) state().items.firstOrNull()?.let { forward(Action.Save(it.notificationId)) }
+                    state().markTarget?.let { forward(Action.Save(it)) }
                 }
                 onAction<Action.Save> { action ->
+                    if (!action.id.isMarkerId() || !saving.add(action.id)) return@onAction
                     launch {
-                        val result = withContext(ioContext) { manager.savePosition(action.id) }
+                        val result = withContext(requestContext) { manager.savePosition(action.id) }
+                        saving.remove(action.id)
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         unwrap(
                             result,
                             onSuccess = { changed ->
@@ -146,8 +154,9 @@ internal class AlertsStoreProvider(
                     accountsVisited.clear()
                     dispatch(Msg.Busy)
                     readJob = launch {
-                        val result = withContext(ioContext) { manager.details(action.row) }
+                        val result = withContext(requestContext) { manager.details(action.row) }
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         unwrap(
                             result,
                             onSuccess = { detail ->
@@ -170,8 +179,9 @@ internal class AlertsStoreProvider(
                 onAction<Action.Accounts> { action ->
                     dispatch(Msg.Busy)
                     readJob = launch {
-                        val result = withContext(ioContext) { manager.accounts(action.key, action.cursor) }
+                        val result = withContext(requestContext) { manager.accounts(action.key, action.cursor) }
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         unwrap(
                             result,
                             onSuccess = { page ->
@@ -191,14 +201,15 @@ internal class AlertsStoreProvider(
                     if (!state().loading) state().items.firstOrNull { it.key == intent.key }?.let { forward(Action.Remove(it)) }
                 }
                 onIntent<Intent.Clear> {
-                    if (!state().loading) forward(Action.Remove(null))
+                    if (!state().loading && !state().failed && state().items.isNotEmpty()) forward(Action.Remove(null))
                 }
                 onAction<Action.Remove> { action ->
                     mutating = true
                     dispatch(Msg.Busy)
                     launch {
-                        val result = withContext(ioContext) { manager.dismiss(action.row) }
+                        val result = withContext(requestContext) { manager.dismiss(action.row) }
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         mutating = false
                         unwrap(
                             result,
@@ -208,7 +219,9 @@ internal class AlertsStoreProvider(
                                 forward(Action.Unread)
                             },
                             onError = {
-                                dispatch(Msg.Idle)
+                                // A lost clear response may already have removed every type.
+                                // Refresh before offering another confirmation, never replay the POST.
+                                if (action.row == null) refreshPending = true else dispatch(Msg.Idle)
                                 publish(Label(it))
                             },
                         )
@@ -242,7 +255,7 @@ internal class AlertsStoreProvider(
     }
 
     private fun State.reduce(msg: Msg): State = when (msg) {
-        is Msg.Reset -> State(type = msg.type, grouped = grouped, failedPosition = failedPosition, loading = true)
+        is Msg.Reset -> State(type = msg.type, grouped = grouped, unread = unread, failedPosition = failedPosition, loading = true)
         is Msg.Loading -> copy(loading = true, failed = false, nextMaxId = msg.cursor)
         is Msg.Loaded -> loaded(msg)
         Msg.Failed -> copy(loading = false, failed = true)

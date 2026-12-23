@@ -6,17 +6,20 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import com.sedsoftware.tackle.compose.theme.TackleTheme
+import com.sedsoftware.tackle.compose.ui.notifications.LocalPushController
 import com.sedsoftware.tackle.compose.ui.notifications.NotificationsTabContent
 import com.sedsoftware.tackle.compose.ui.notifications.PushController
 import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
 import com.sedsoftware.tackle.compose.ui.notifications.PushSettings
 import com.sedsoftware.tackle.compose.ui.notifications.PushState
 import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
+import com.sedsoftware.tackle.notifications.NotificationsTabComponent.Section
 import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponentPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
@@ -28,10 +31,26 @@ class PushSettingsTest {
     fun noEntryWhenHostHasNoPush() = runComposeUiTest {
         setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
-                TackleTheme { NotificationsTabContent(NotificationsTabComponentPreview()) }
+                TackleTheme { NotificationsTabContent(NotificationsTabComponentPreview(initialSection = Section.ALERTS)) }
             }
         }
-        onNodeWithTag("push-open").assertDoesNotExist()
+        onNodeWithTag("alerts-menu").performClick()
+        onNodeWithText("Push notifications").assertDoesNotExist()
+    }
+
+    @Test
+    fun entryRefreshesAvailableControllerOnlyWhenChosen() = runComposeUiTest {
+        val controller = FakePushController()
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalPushController provides controller) {
+                TackleTheme { NotificationsTabContent(NotificationsTabComponentPreview(initialSection = Section.ALERTS)) }
+            }
+        }
+        onNodeWithTag("alerts-menu").performClick()
+        assertEquals(0, controller.refreshes)
+        onNodeWithText("Push notifications").performClick()
+        onNodeWithTag("push-close").performClick()
+        assertEquals(1, controller.refreshes)
     }
 
     @Test
@@ -129,7 +148,10 @@ class PushSettingsTest {
         override val state = MutableStateFlow(PushState(PushStatus.UNAVAILABLE))
         val calls = mutableListOf<String>()
 
-        override fun refresh() = Unit
+        var refreshes = 0
+        override fun refresh() {
+            refreshes++
+        }
 
         override fun permission() {
             calls += "permission"

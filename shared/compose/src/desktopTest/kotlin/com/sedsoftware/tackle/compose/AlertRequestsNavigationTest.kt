@@ -40,14 +40,14 @@ class AlertRequestsNavigationTest : AlertsHttpSession() {
         prepareDecisions()
         withAlerts {
             awaitTag("alerts-row-round-0")
-            click("alerts-request-tab")
+            choose("alerts-queues", "Notification requests")
             click("alerts-view-1")
             awaitCall("GET $requests/1")
             click("alerts-accept-1")
             waitUntil(timeoutMillis = timeoutMs) { calls.count { it == feed } == 2 }
             click("alerts-feed-tab")
             awaitTag("alerts-row-round-1")
-            click("alerts-request-tab")
+            choose("alerts-queues", "Notification requests")
             click("alerts-select-2")
             click("alerts-select-3")
             click("alerts-accept-selected")
@@ -72,14 +72,14 @@ class AlertRequestsNavigationTest : AlertsHttpSession() {
         replies[merged] = { Reply("""{"error":"Offline"}""", HTTP_UNAVAILABLE) }
         withAlerts {
             awaitTag("alerts-row-round-0")
-            click("alerts-request-tab")
+            choose("alerts-queues", "Notification requests")
             click("alerts-accept-1")
             val pending = "Accepted. Refresh your feed later to see the notifications."
             waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasText(pending)).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText(pending).assertIsDisplayed()
             onNodeWithTag("alerts-accept-1").assertDoesNotExist()
             click("alerts-feed-tab")
-            click("alerts-refresh")
+            choose("alerts-menu", "Refresh")
             waitUntil(timeoutMillis = timeoutMs) { calls.count { it == feed } == 2 }
             assertEquals(1, calls.count { it == "POST $requests/1/accept" })
         }
@@ -98,12 +98,13 @@ class AlertRequestsNavigationTest : AlertsHttpSession() {
         replies["POST $requests/dismiss"] = { Reply("{}") }
         withAlerts {
             awaitTag("alerts-row-round-0")
-            click("alerts-policy-tab")
+            choose("alerts-menu", "Rules")
             click("alerts-policy-notFollowing-FILTER")
             onNodeWithTag("alerts-save").performScrollTo()
             click("alerts-save")
             awaitCall("PATCH $policy for_not_following=filter")
-            click("alerts-request-tab")
+            click("alerts-feed-tab")
+            choose("alerts-queues", "Notification requests")
             click("alerts-dismiss-request-1")
             awaitCall("POST $requests/1/dismiss")
             click("alerts-select-2")
@@ -124,7 +125,7 @@ class AlertRequestsNavigationTest : AlertsHttpSession() {
         }
         replies["GET $requests"] = { Reply(rows.joinToString(prefix = "[", postfix = "]")) }
         withAlerts {
-            click("alerts-request-tab")
+            choose("alerts-queues", "Notification requests")
             awaitTag("alerts-view-1")
             actions.forEachIndexed { index, action ->
                 val id = index + 1

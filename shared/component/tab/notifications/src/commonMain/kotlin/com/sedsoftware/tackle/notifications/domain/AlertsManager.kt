@@ -10,17 +10,24 @@ import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.isHiddenIn
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.main.StatusComponentGateways
+import com.sedsoftware.tackle.main.domain.StatusSessionOwner
 import com.sedsoftware.tackle.main.model.withUpdatedStatus
 import com.sedsoftware.tackle.main.model.withoutDeletedStatuses
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.EmptyCoroutineContext
 
 internal class AlertsManager(
     private val api: AlertsApi,
     private val statusApi: StatusComponentGateways.Api,
 ) {
+    private val session = (statusApi as? StatusSessionOwner)?.statusSession
+    val request = session?.requestContext("notifications") ?: EmptyCoroutineContext
+
+    fun isCurrent(): Boolean = session?.isCurrent() != false
+
     private val markerLock = Mutex()
     private var confirmed: String? = null
 
@@ -49,6 +56,7 @@ internal class AlertsManager(
         while (cursor != null && rows.none(::reached) && visited.size < MAX_PAGES) {
             if (!visited.add(cursor)) break
             currentCoroutineContext().ensureActive()
+            check(isCurrent())
             val older = api.alerts(null, cursor, first.grouped).visible()
             older.items.filterTo(rows) { keys.add(it.key) }
             cursor = older.nextMaxId
@@ -58,6 +66,7 @@ internal class AlertsManager(
     }
 
     private suspend fun readMarker(): String? {
+        check(isCurrent())
         val latest = statusApi.getMarker(MarkerTimeline.NOTIFICATIONS)?.lastReadId
         if (latest != null && latest.newerThan(confirmed)) confirmed = latest
         return confirmed
@@ -71,6 +80,7 @@ internal class AlertsManager(
                 if (!id.newerThan(readMarker())) return@withLock true
                 try {
                     currentCoroutineContext().ensureActive()
+                    check(isCurrent())
                     confirmed = statusApi.saveMarker(MarkerTimeline.NOTIFICATIONS, id).lastReadId
                     return@withLock true
                 } catch (error: TackleException.RemoteServerException) {

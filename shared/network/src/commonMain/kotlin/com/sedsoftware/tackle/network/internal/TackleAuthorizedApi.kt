@@ -350,7 +350,7 @@ internal class TackleAuthorizedApi(
 
     private suspend fun getAccountPage(maxId: String?, resource: String, vararg segments: String): AccountPage =
         doRequestWithHeaders<List<AccountResponse>, AccountPage>(
-            requestUrl = "${if (resource == "lists") mediaHost() else instanceUrl}/api/v1/$resource",
+            requestUrl = "${requestHost()}/api/v1/$resource",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { accounts, headers ->

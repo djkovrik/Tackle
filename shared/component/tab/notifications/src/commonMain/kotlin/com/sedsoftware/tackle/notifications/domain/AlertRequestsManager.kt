@@ -5,16 +5,19 @@ import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.domain.model.AlertRequest
 import com.sedsoftware.tackle.domain.model.activeFilters
 import com.sedsoftware.tackle.domain.model.type.FilterContext
+import com.sedsoftware.tackle.main.domain.StatusSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal class AlertRequestsManager(
     private val api: AlertsApi,
+    private val boundary: StatusSession? = null,
     private val session: () -> String,
 ) {
+    val request = boundary?.requestContext("alert_requests") ?: kotlin.coroutines.EmptyCoroutineContext
     private val owner by lazy(session)
 
-    fun isCurrent(): Boolean = owner == session()
+    fun isCurrent(): Boolean = boundary?.isCurrent() != false && owner == session()
 
     data class Preview(val request: AlertRequest, val suppressed: Boolean)
     data class Page(val items: List<Preview>, val nextMaxId: String?)

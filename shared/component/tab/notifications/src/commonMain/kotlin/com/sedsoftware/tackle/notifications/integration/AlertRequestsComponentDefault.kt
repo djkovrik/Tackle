@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.AlertsApi
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.AlertPolicy
+import com.sedsoftware.tackle.main.domain.StatusSession
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager
@@ -31,9 +32,10 @@ class AlertRequestsComponentDefault(
     session: () -> String,
     refreshFeed: () -> Unit,
     private val output: (ComponentOutput) -> Unit,
+    owner: StatusSession? = null,
 ) : AlertRequestsComponent, ComponentContext by componentContext {
     private val store: AlertRequestsStore = instanceKeeper.getStore {
-        AlertRequestsStoreProvider(storeFactory, AlertRequestsManager(api, session), dispatchers).create()
+        AlertRequestsStoreProvider(storeFactory, AlertRequestsManager(api, owner, session), dispatchers).create()
     }
 
     override val model: Value<Model> = store.asValue().map { it.model }
@@ -50,31 +52,42 @@ class AlertRequestsComponentDefault(
                 }
             }
         }
-        lifecycle.doOnDestroy { scope.cancel() }
+        lifecycle.doOnDestroy {
+            destroyed = true
+            scope.cancel()
+        }
+    }
+
+    private var destroyed = false
+
+    private fun submit(intent: Intent) {
+        if (!destroyed && store.isCurrent()) store.accept(intent)
     }
 
     override fun onOpen() {
         if (!store.state.opened) onRefresh()
     }
 
-    override fun onRefresh() = store.accept(Intent.Load())
-    override fun onLoadMore() = store.accept(Intent.Load(append = true))
-    override fun onRetry() = store.accept(Intent.Retry)
+    override fun onRefresh() = submit(Intent.Load())
+    override fun onLoadMore() = submit(Intent.Load(append = true))
+    override fun onRetry() = submit(Intent.Retry)
     override fun onPolicyOpen() {
         val current = model.value
         if (current.policy == null && !current.policyFailed && !current.policyUnsupported) onPolicyRefresh()
     }
 
-    override fun onPolicyRefresh() = store.accept(Intent.Policy())
-    override fun onSavePolicy(policy: AlertPolicy) = store.accept(Intent.Policy(policy))
+    override fun onPolicyRefresh() = submit(Intent.Policy())
+    override fun onSavePolicy(policy: AlertPolicy) = submit(Intent.Policy(policy))
     override fun onAccountClick(id: String) {
-        if (store.isCurrent() && model.value.items.any { it.account.id == id }) output(ComponentOutput.SingleStatus.AuthorRequested(id))
+        if (!destroyed && store.isCurrent() && model.value.items.any { it.account.id == id }) {
+            output(ComponentOutput.SingleStatus.AuthorRequested(id))
+        }
     }
 
-    override fun onDetailsClick(id: String) = store.accept(Intent.Details(id))
-    override fun onDetailsDismiss() = store.accept(Intent.Dismiss)
-    override fun onToggle(id: String) = store.accept(Intent.Toggle(id))
-    override fun onDecision(id: String, accept: Boolean) = store.accept(Intent.Respond(id, accept))
-    override fun onBatchDecision(accept: Boolean) = store.accept(Intent.Respond(null, accept))
-    override fun onAccountBlocked(id: String) = store.accept(Intent.Blocked(id))
+    override fun onDetailsClick(id: String) = submit(Intent.Details(id))
+    override fun onDetailsDismiss() = submit(Intent.Dismiss)
+    override fun onToggle(id: String) = submit(Intent.Toggle(id))
+    override fun onDecision(id: String, accept: Boolean) = submit(Intent.Respond(id, accept))
+    override fun onBatchDecision(accept: Boolean) = submit(Intent.Respond(null, accept))
+    override fun onAccountBlocked(id: String) = submit(Intent.Blocked(id))
 }

@@ -89,7 +89,7 @@ internal abstract class TackleSocialApi(
 
     override suspend fun getFollowRequestNotifications(maxId: String?): AccountPage =
         doRequestWithHeaders<List<FollowNotificationResponse>, AccountPage>(
-            requestUrl = "$instanceUrl/api/v1/notifications",
+            requestUrl = "${requestHost()}/api/v1/notifications",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { notifications, headers ->

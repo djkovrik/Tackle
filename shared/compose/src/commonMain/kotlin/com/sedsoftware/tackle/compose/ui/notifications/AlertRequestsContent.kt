@@ -81,10 +81,10 @@ import tackle.shared.compose.generated.resources.requests_rejected
 import tackle.shared.compose.generated.resources.scheduled_refresh
 
 @Composable
-internal fun AlertRequestsContent(component: AlertRequestsComponent) {
+internal fun AlertRequestsContent(component: AlertRequestsComponent, back: () -> Unit) {
     val model by component.model.subscribeAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        RequestsHeading(Res.string.alerts_requests_title, !model.loading, component::onRefresh)
+        RequestsHeading(Res.string.alerts_requests_title, !model.loading, back, component::onRefresh)
         RequestOutcome(model)
         if (model.selected.isNotEmpty()) {
             FlowRow(
@@ -195,8 +195,9 @@ private fun Decisions(id: String?, enabled: Boolean, decide: (Boolean) -> Unit) 
 }
 
 @Composable
-private fun RequestsHeading(title: StringResource, enabled: Boolean, refresh: () -> Unit) {
+internal fun RequestsHeading(title: StringResource, enabled: Boolean, back: () -> Unit, refresh: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        AlertsBack(back)
         Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         TackleAppBarButton(
             Res.drawable.scheduled_refresh, Res.string.scheduled_refresh, Modifier.testTag("alerts-refresh"), enabled, refresh,
@@ -205,7 +206,7 @@ private fun RequestsHeading(title: StringResource, enabled: Boolean, refresh: ()
 }
 
 @Composable
-internal fun AlertPolicyContent(component: AlertRequestsComponent) {
+internal fun AlertPolicyContent(component: AlertRequestsComponent, back: () -> Unit) {
     val model by component.model.subscribeAsState()
     val policy = model.policy
     var draft by remember(policy) { mutableStateOf(policy) }
@@ -213,7 +214,7 @@ internal fun AlertPolicyContent(component: AlertRequestsComponent) {
         modifier = Modifier.fillMaxSize().testTag("alerts-policy").verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RequestsHeading(Res.string.alerts_policy_title, !model.policyLoading) {
+        RequestsHeading(Res.string.alerts_policy_title, !model.policyLoading, back) {
             draft = policy
             component.onPolicyRefresh()
         }

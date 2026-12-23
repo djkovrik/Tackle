@@ -46,8 +46,11 @@ internal class RequestsStoreProvider(
                     val cursor = if (load.append) state().nextMaxId else null
                     dispatch(Msg.Loading(load))
                     launch {
+                        val result = withContext(dispatchers.io + manager.request) { manager.load(load.notifications, cursor) }
+                        ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         unwrap(
-                            result = withContext(dispatchers.io) { manager.load(load.notifications, cursor) },
+                            result = result,
                             onSuccess = { dispatch(Msg.Loaded(it, cursor)) },
                             onError = {
                                 dispatch(Msg.Failed(load))
@@ -60,8 +63,9 @@ internal class RequestsStoreProvider(
                     if (!state().busy && state().actionable(intent.id)) {
                         dispatch(Msg.Responding(intent.id))
                         decisionJob = launch {
-                            val result = withContext(dispatchers.io) { manager.respond(intent.id, intent.accept) }
+                            val result = withContext(dispatchers.io + manager.request) { manager.respond(intent.id, intent.accept) }
                             ensureActive()
+                            if (!manager.isCurrent()) return@launch
                             unwrap(
                                 result = result,
                                 onSuccess = { dispatch(Msg.Handled(intent)) },

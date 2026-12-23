@@ -4,7 +4,6 @@ package com.sedsoftware.tackle.compose.ui.notifications
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,11 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +39,6 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.ui.reactions.Identity
 import com.sedsoftware.tackle.compose.ui.reactions.Retry
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
-import com.sedsoftware.tackle.compose.widget.TackleAppBarButton
 import com.sedsoftware.tackle.domain.model.Alert
 import com.sedsoftware.tackle.notifications.AlertsComponent
 import com.sedsoftware.tackle.notifications.AlertsComponent.Model
@@ -58,8 +53,6 @@ import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.alerts_added
 import tackle.shared.compose.generated.resources.alerts_all
-import tackle.shared.compose.generated.resources.alerts_clear
-import tackle.shared.compose.generated.resources.alerts_clear_prompt
 import tackle.shared.compose.generated.resources.alerts_collapse
 import tackle.shared.compose.generated.resources.alerts_collection
 import tackle.shared.compose.generated.resources.alerts_details
@@ -70,7 +63,6 @@ import tackle.shared.compose.generated.resources.alerts_empty
 import tackle.shared.compose.generated.resources.alerts_error
 import tackle.shared.compose.generated.resources.alerts_favourite
 import tackle.shared.compose.generated.resources.alerts_follow_type
-import tackle.shared.compose.generated.resources.alerts_mark
 import tackle.shared.compose.generated.resources.alerts_mention
 import tackle.shared.compose.generated.resources.alerts_open_follow
 import tackle.shared.compose.generated.resources.alerts_participants
@@ -82,17 +74,14 @@ import tackle.shared.compose.generated.resources.alerts_report
 import tackle.shared.compose.generated.resources.alerts_severed
 import tackle.shared.compose.generated.resources.alerts_sign_up
 import tackle.shared.compose.generated.resources.alerts_status
-import tackle.shared.compose.generated.resources.alerts_unread
 import tackle.shared.compose.generated.resources.alerts_update
 import tackle.shared.compose.generated.resources.alerts_warning
 import tackle.shared.compose.generated.resources.common_cancel
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.home_position_error
 import tackle.shared.compose.generated.resources.inbox_confirm
-import tackle.shared.compose.generated.resources.main_tab_notifications
 import tackle.shared.compose.generated.resources.reactions_load_more
 import tackle.shared.compose.generated.resources.requests_title
-import tackle.shared.compose.generated.resources.scheduled_refresh
 
 private const val POSITION_SETTLE_MS = 500L
 
@@ -117,13 +106,11 @@ internal val alertTypeLabels = mapOf(
 )
 
 @Composable
-internal fun AlertsContent(component: AlertsComponent) {
+internal fun AlertsContent(component: AlertsComponent, state: LazyListState) {
     val model by component.model.subscribeAsState()
     val children by component.items.subscribeAsState()
     val alerts = children.items
     key(model.type) {
-        val state = rememberLazyListState()
-        AlertsToolbar(component, model, alerts.isNotEmpty())
         if (model.positionFailed) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.home_position_error), Modifier.weight(1f))
@@ -178,60 +165,6 @@ private fun AlertPosition(component: AlertsComponent, state: LazyListState, targ
                     delay(POSITION_SETTLE_MS)
                     component.onPositionChanged(key)
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AlertsToolbar(component: AlertsComponent, model: Model, hasRows: Boolean) {
-    Column(Modifier.fillMaxWidth()) {
-        var clear by remember { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                model.unread?.let { stringResource(Res.string.alerts_unread, it) } ?: stringResource(Res.string.main_tab_notifications),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-            TackleAppBarButton(
-                Res.drawable.scheduled_refresh, Res.string.scheduled_refresh, Modifier.testTag("alerts-refresh"),
-                enabled = !model.loading, onClick = component::refresh,
-            )
-        }
-        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TypeSelector(component, model)
-            if (model.type == null && hasRows) {
-                TextButton(component::onMarkRead, Modifier.testTag("alerts-mark-read"), enabled = model.canMarkRead) {
-                    Text(stringResource(Res.string.alerts_mark))
-                }
-            }
-            TextButton({ clear = true }, Modifier.testTag("alerts-clear"), enabled = !model.loading && hasRows) {
-                Text(stringResource(Res.string.alerts_clear))
-            }
-        }
-        if (clear) {
-            ConfirmDismiss(stringResource(Res.string.alerts_clear_prompt), { clear = false }, component::onClear)
-        }
-    }
-}
-
-@Composable
-private fun TypeSelector(component: AlertsComponent, model: Model) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        TextButton({ expanded = true }, Modifier.testTag("alerts-types"), enabled = !model.loading) {
-            Text(stringResource(alertTypeLabels.getValue(model.type)) + " ▾")
-        }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            alertTypeLabels.forEach { (type, label) ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    modifier = Modifier.testTag("alerts-type-${type ?: "all"}"),
-                    onClick = {
-                        expanded = false
-                        component.onTypeClick(type)
-                    },
-                )
             }
         }
     }

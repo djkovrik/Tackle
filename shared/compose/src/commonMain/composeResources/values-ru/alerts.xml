@@ -1,4 +1,8 @@
 <resources>
+    <string name="alerts_queues">Запросы и заявки</string>
+    <string name="alerts_type">Тип уведомления</string>
+    <string name="alerts_menu">Меню уведомлений</string>
+    <string name="alerts_clear_title">Очистить всё?</string>
     <string name="alerts_feed">Лента</string>
     <string name="alerts_requests">Запросы</string>
     <string name="alerts_policy">Правила</string>

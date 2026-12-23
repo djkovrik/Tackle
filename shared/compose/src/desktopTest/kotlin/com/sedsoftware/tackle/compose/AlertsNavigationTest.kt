@@ -2,10 +2,10 @@
 
 package com.sedsoftware.tackle.compose
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import java.net.HttpURLConnection.HTTP_CONFLICT
@@ -126,17 +128,15 @@ class AlertsNavigationTest : AlertsHttpSession() {
         }
         withAlerts {
             awaitTag("alerts-row-$key")
-            click("alerts-types")
-            click("alerts-type-mention")
+            choose("alerts-types", "Mentions")
             awaitCall("$route?types[]=mention")
             awaitTag("alerts-row-$key")
             mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
-            click("alerts-types")
-            click("alerts-type-all")
+            choose("alerts-types", "All types")
             awaitTag("alerts-row-$key")
             mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
             assertTrue(calls.none { it.startsWith(write) })
-            click("alerts-mark-read")
+            choose("alerts-menu", "Mark all read")
             awaitTag("alerts-marker-retry")
             assertEquals(2, calls.count { it.startsWith(write) })
             click("alerts-marker-retry")
@@ -173,7 +173,7 @@ class AlertsNavigationTest : AlertsHttpSession() {
             awaitCall("GET /api/v1/follow_requests")
             onNodeWithText("Follow requests").assertIsDisplayed()
             click("alerts-feed-tab")
-            click("alerts-clear")
+            choose("alerts-menu", "Clear all")
             assertTrue(calls.none { it.contains("/clear") })
             click("alerts-confirm")
             awaitCall("POST /api/v1/notifications/clear")
@@ -197,10 +197,14 @@ class AlertsNavigationTest : AlertsHttpSession() {
         replies["POST /api/v1/markers"] = { Reply("""{"home":{"last_read_id":"52","version":2}}""") }
         withAlerts {
             awaitTag("alerts-marker-retry")
-            onNodeWithTag("alerts-mark-read").assertIsNotEnabled()
+            click("alerts-menu")
+            onNodeWithText("Mark all read").assertDoesNotExist()
+            onNodeWithText("Rules").performKeyInput { pressKey(Key.Escape) }
             click("alerts-marker-retry")
             awaitTag("alerts-row-item-38")
-            onNodeWithTag("alerts-mark-read").assertIsEnabled()
+            click("alerts-menu")
+            onNodeWithText("Mark all read").assertIsEnabled()
+            onNodeWithText("Rules").performKeyInput { pressKey(Key.Escape) }
             onNodeWithTag("alerts-row-item-38").assertIsDisplayed()
             onNodeWithTag("alerts-feed").performScrollToIndex(0)
             mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)

@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import org.jetbrains.compose.resources.StringResource
@@ -57,7 +56,6 @@ import tackle.shared.compose.generated.resources.push_follower
 import tackle.shared.compose.generated.resources.push_info
 import tackle.shared.compose.generated.resources.push_none
 import tackle.shared.compose.generated.resources.push_on
-import tackle.shared.compose.generated.resources.push_open
 import tackle.shared.compose.generated.resources.push_rationale
 import tackle.shared.compose.generated.resources.push_request_again
 import tackle.shared.compose.generated.resources.push_retry
@@ -76,25 +74,6 @@ private val policies = mapOf(
 )
 
 private val pushTypes = PushState.types.associateWith { alertTypeLabels.getValue(it) }
-
-@Composable
-internal fun PushSettingsButton(controller: PushController, modifier: Modifier = Modifier) {
-    var open by remember(controller) { mutableStateOf(false) }
-    TextButton(
-        modifier = modifier.testTag("push-open"),
-        onClick = {
-            controller.refresh()
-            open = true
-        },
-    ) {
-        Text(stringResource(Res.string.push_open))
-    }
-    if (open) {
-        Dialog(onDismissRequest = { open = false }) {
-            PushSettings(controller) { open = false }
-        }
-    }
-}
 
 @Composable
 internal fun PushSettings(controller: PushController, modifier: Modifier = Modifier, close: () -> Unit) {

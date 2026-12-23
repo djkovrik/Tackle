@@ -231,6 +231,57 @@ internal class AlertsStoreTest : StoreTest<Intent, State, Label>() {
     }
 
     @Test
+    fun unknownNeedsValidUnfilteredTargetAndZeroNeverMarks() = runTest {
+        everySuspend { api.unreadAlerts(true) } returns null
+        store.init()
+        assertThat(store.state.unread).isNull()
+        assertThat(store.state.markTarget).isEqualTo(recent.notificationId)
+        for (id in listOf("", "000", "group:opaque")) {
+            everySuspend { api.alerts(null, null, true) } returns page.copy(items = listOf(recent.copy(notificationId = id)))
+            store.accept(Intent.Refresh())
+            assertThat(store.state.markTarget).isNull()
+            store.accept(Intent.MarkRead)
+            store.accept(Intent.PositionChanged(recent.key))
+        }
+        everySuspend { api.alerts(null, null, true) } returns page.copy(items = emptyList())
+        store.accept(Intent.Refresh())
+        assertThat(store.state.markTarget).isNull()
+        everySuspend { api.alerts(null, null, true) } returns page
+        everySuspend { api.unreadAlerts(true) } returns 0
+        store.accept(Intent.Refresh())
+        store.accept(Intent.MarkRead)
+        everySuspend { api.alerts("mention", null, true) } returns page
+        everySuspend { api.unreadAlerts(true) } returns 2
+        store.accept(Intent.Filter("mention"))
+        store.accept(Intent.MarkRead)
+        assertThat(store.state.unread).isEqualTo(2)
+        verifySuspend(exactly(0)) { markers.saveMarker(any(), any()) }
+        val longId = "9".repeat(48)
+        everySuspend { markers.saveMarker(NOTIFICATIONS, longId) } returns Marker(longId, 1)
+        everySuspend { api.alerts(null, null, true) } returns page.copy(items = listOf(recent.copy(notificationId = longId)))
+        store.accept(Intent.Filter(null))
+        store.accept(Intent.PositionChanged(recent.key))
+        verifySuspend(exactly(1)) { markers.saveMarker(NOTIFICATIONS, longId) }
+    }
+
+    @Test
+    fun duplicateMarkAndLostResponseReadBackBeforeRetry() = runTest {
+        val pending = CompletableDeferred<Marker>()
+        everySuspend { markers.saveMarker(NOTIFICATIONS, recent.notificationId) } calls { pending.await() }
+        store.init()
+        store.accept(Intent.MarkRead)
+        store.accept(Intent.MarkRead)
+        pending.completeExceptionally(failure)
+        assertThat(store.state.failedPosition).isEqualTo(recent.notificationId)
+        everySuspend { markers.getMarker(NOTIFICATIONS) } returns Marker(recent.notificationId, 2)
+        store.accept(Intent.Retry)
+        assertThat(store.state.failedPosition).isNull()
+        verifySuspend(exactly(3)) { markers.getMarker(NOTIFICATIONS) }
+        verifySuspend(exactly(1)) { markers.saveMarker(NOTIFICATIONS, recent.notificationId) }
+        verifySuspend(exactly(0)) { markers.saveMarker(HOME, any()) }
+    }
+
+    @Test
     fun destructiveActionsPreserveRowsOnFailure() = runTest {
         everySuspend { api.dismissAlert(recent.key, true) } throws failure
         everySuspend { api.clearAlerts() } throws failure

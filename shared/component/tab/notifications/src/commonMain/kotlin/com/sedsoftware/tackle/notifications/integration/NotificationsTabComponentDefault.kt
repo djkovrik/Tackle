@@ -5,6 +5,7 @@ import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
+import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
@@ -14,6 +15,7 @@ import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.AlertsApi
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.main.StatusComponentGateways
+import com.sedsoftware.tackle.main.domain.StatusSessionOwner
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
 import com.sedsoftware.tackle.notifications.AlertsComponent
 import com.sedsoftware.tackle.notifications.NotificationsApi
@@ -41,12 +43,15 @@ class NotificationsTabComponentDefault(
     session: () -> String,
     private val output: (ComponentOutput) -> Unit,
 ) : NotificationsTabComponent, ComponentContext by componentContext {
+    private val owner = (statusApi as? StatusSessionOwner)?.statusSession
     private val store: RequestsStore = instanceKeeper.getStore {
-        RequestsStoreProvider(storeFactory, RequestsManager(api), dispatchers).create()
+        RequestsStoreProvider(storeFactory, RequestsManager(api, owner), dispatchers).create()
     }
 
     override val model: Value<Model> = store.asValue().map { it.model }
 
+    private var destroyed = false
+    private val back = BackCallback(isEnabled = false) { onSectionClick(Section.ALERTS) }
     private val currentSection = MutableValue(Section.ALERTS)
     override val section: Value<Section> = currentSection
     override val alerts: AlertsComponent = AlertsComponentDefault(
@@ -54,11 +59,12 @@ class NotificationsTabComponentDefault(
         openFollowRequests = { onSectionClick(Section.FOLLOW) },
     )
     override val alertRequests: AlertRequestsComponent = AlertRequestsComponentDefault(
-        childContext("Notification requests"), storeFactory, alertsApi, dispatchers, session, alerts::refresh, output,
+        childContext("Notification requests"), storeFactory, alertsApi, dispatchers, session, alerts::refresh, output, owner,
     )
 
     override fun onSectionClick(section: Section) {
-        if (section == currentSection.value) return
+        if (!active() || section == currentSection.value) return
+        back.isEnabled = section != Section.ALERTS
         currentSection.value = section
         when (section) {
             Section.ALERTS -> Unit // Keep pages and position when returning from another section.
@@ -74,9 +80,14 @@ class NotificationsTabComponentDefault(
         val scope = CoroutineScope(dispatchers.main)
         val labels = store.labelsChannel(scope)
         scope.launch {
-            for (error in labels) output(ComponentOutput.Common.ErrorCaught(error))
+            for (error in labels) if (active()) output(ComponentOutput.Common.ErrorCaught(error))
         }
-        lifecycle.doOnDestroy { scope.cancel() }
+        backHandler.register(back)
+        lifecycle.doOnDestroy {
+            destroyed = true
+            backHandler.unregister(back)
+            scope.cancel()
+        }
         lifecycle.subscribe(object : Lifecycle.Callbacks {
             override fun onResume() {
                 // Keep later pages and scroll position when returning from a requester's profile.
@@ -86,25 +97,31 @@ class NotificationsTabComponentDefault(
         })
     }
 
+    private fun active() = !destroyed && owner?.isCurrent() != false
+
+    private fun submit(intent: Intent) {
+        if (active()) store.accept(intent)
+    }
+
     override fun onSourceClick(notifications: Boolean) {
-        if (notifications != model.value.notifications) store.accept(Intent.Load(notifications))
+        if (notifications != model.value.notifications) submit(Intent.Load(notifications))
     }
 
     override fun onAccountClick(id: String) {
-        if (model.value.items.any { it.id == id }) {
+        if (active() && model.value.items.any { it.id == id }) {
             returningFromProfile = true
             output(ComponentOutput.SingleStatus.AuthorRequested(id))
         }
     }
 
-    override fun onDecision(id: String, accept: Boolean) = store.accept(Intent.Respond(id, accept))
+    override fun onDecision(id: String, accept: Boolean) = submit(Intent.Respond(id, accept))
 
     override fun onAccountBlocked(accountId: String) {
-        store.accept(Intent.AccountBlocked(accountId))
+        submit(Intent.AccountBlocked(accountId))
         alertRequests.onAccountBlocked(accountId)
     }
 
-    override fun onRefresh() = store.accept(Intent.Load(model.value.notifications))
-    override fun onLoadMore() = store.accept(Intent.Load(model.value.notifications, append = true))
-    override fun onRetry() = store.accept(Intent.Retry)
+    override fun onRefresh() = submit(Intent.Load(model.value.notifications))
+    override fun onLoadMore() = submit(Intent.Load(model.value.notifications, append = true))
+    override fun onRetry() = submit(Intent.Retry)
 }

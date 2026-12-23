@@ -46,7 +46,7 @@ internal class AlertRequestsStoreProvider(
                     if (!manager.isCurrent()) return@onAction
                     dispatch(Msg.Loading(page.cursor))
                     launch {
-                        val result = withContext(dispatchers.io) { manager.load(page.cursor) }
+                        val result = withContext(dispatchers.io + manager.request) { manager.load(page.cursor) }
                         ensureActive()
                         if (!manager.isCurrent()) return@launch
                         unwrap(
@@ -65,7 +65,7 @@ internal class AlertRequestsStoreProvider(
                     if (model.policyLoading || !manager.isCurrent()) return@onIntent
                     dispatch(Msg.PolicyLoading)
                     launch {
-                        val result = withContext(dispatchers.io) { manager.policy(intent.change) }
+                        val result = withContext(dispatchers.io + manager.request) { manager.policy(intent.change) }
                         ensureActive()
                         if (!manager.isCurrent()) return@launch
                         unwrap(
@@ -94,7 +94,7 @@ internal class AlertRequestsStoreProvider(
                     if (!state().actionable(intent.id) || !manager.isCurrent()) return@onIntent
                     dispatch(Msg.Busy)
                     detailsJob = launch {
-                        val result = withContext(dispatchers.io) { manager.details(intent.id) }
+                        val result = withContext(dispatchers.io + manager.request) { manager.details(intent.id) }
                         ensureActive()
                         if (!manager.isCurrent()) return@launch
                         unwrap(
@@ -112,7 +112,9 @@ internal class AlertRequestsStoreProvider(
                     if (ids.isEmpty() || !ids.all(state()::actionable) || !manager.isCurrent()) return@onIntent
                     dispatch(Msg.Busy)
                     launch {
-                        val result = withContext(dispatchers.io) { manager.respond(ids, intent.id == null, intent.accept) }
+                        val result = withContext(dispatchers.io + manager.request) {
+                            manager.respond(ids, intent.id == null, intent.accept)
+                        }
                         ensureActive()
                         if (!manager.isCurrent()) return@launch
                         unwrap(
@@ -132,7 +134,7 @@ internal class AlertRequestsStoreProvider(
                     // The endpoint covers all accepted requests for the session, even across overlapping decisions.
                     mergeJob?.cancel()
                     mergeJob = launch {
-                        val merged = withContext(dispatchers.io) { manager.awaitMerge() }
+                        val merged = withContext(dispatchers.io + manager.request) { manager.awaitMerge() }
                         ensureActive()
                         if (manager.isCurrent()) {
                             dispatch(Msg.MergeFinished(merged))
