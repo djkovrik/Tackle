@@ -21,7 +21,9 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -96,6 +98,39 @@ class ScheduledComponentTest : ComponentTest<ScheduledComponent>() {
         assertThat(component.details.value.child).isEqualTo(null)
         assertThat(component.model.value.items.isEmpty()).isTrue()
         assertThat(navigatedBack).isEqualTo(false)
+    }
+
+    @Test
+    fun staleBackDoesNotCloseASecondVisitToTheSameId() = runTest {
+        val row = ScheduledStatus("post", LocalDateTime(2028, 1, 1, 0, 0), ScheduledStatusParams("Hi"))
+        everySuspend { api.getScheduledStatuses(null) } returns ScheduledStatusPage(listOf(row), "next")
+        everySuspend { api.getScheduledStatus(row.id) } returns row
+        component.onRetry()
+        component.onOpen(row.id)
+        val old = requireNotNull(component.details.value.child).instance
+        old.onBack()
+        component.onOpen(row.id)
+        val current = requireNotNull(component.details.value.child).instance
+        old.onBack()
+        assertThat(component.details.value.child?.instance).isEqualTo(current)
+        assertThat(component.model.value.hasMore).isTrue()
+        verifySuspend(exactly(2)) { api.getScheduledStatuses(null) }
+    }
+
+    @Test
+    fun regroupAcrossMidnightAndOrderRepeatedWallTimesByInstant() {
+        val row = ScheduledStatus("a", LocalDateTime(2028, 1, 1, 0, 0), ScheduledStatusParams("Hi"))
+        val before = row.copy(scheduledInstant = Instant.parse("2028-01-01T20:59:00Z"))
+        val after = row.copy(id = "b", scheduledInstant = Instant.parse("2028-01-01T21:00:00Z"))
+        val model = ScheduledComponent.Model(items = listOf(after, before))
+        assertThat(model.days(TimeZone.UTC).size).isEqualTo(1)
+        val days = model.days(TimeZone.of("Europe/Moscow"))
+        assertThat(days.keys.map { it.toString() }).isEqualTo(listOf("2028-01-01", "2028-01-02"))
+        assertThat(days.values.flatten().map { it.scheduledAt.hour }).isEqualTo(listOf(23, 0))
+        val first = before.copy(scheduledInstant = Instant.parse("2026-10-25T00:55:00Z"))
+        val second = after.copy(scheduledInstant = Instant.parse("2026-10-25T01:05:00Z"))
+        val repeated = model.copy(items = listOf(second, first)).days(TimeZone.of("Europe/Berlin")).values.single()
+        assertThat(repeated.map { it.scheduledAt.minute }).isEqualTo(listOf(55, 5))
     }
 
     override fun createComponent(): ScheduledComponent =

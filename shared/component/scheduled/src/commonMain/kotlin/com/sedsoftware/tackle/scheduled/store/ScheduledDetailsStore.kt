@@ -24,7 +24,7 @@ internal interface ScheduledDetailsStore : Store<Intent, State, Label> {
     )
 
     sealed interface Label {
-        data object Saved : Label
+        data class Saved(val updated: ScheduledStatus?) : Label
         data class ErrorCaught(val exception: Throwable) : Label
     }
 }

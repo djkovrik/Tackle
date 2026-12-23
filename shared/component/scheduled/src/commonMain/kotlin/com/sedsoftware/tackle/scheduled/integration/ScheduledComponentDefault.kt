@@ -37,12 +37,14 @@ class ScheduledComponentDefault(
     initialStatus: ScheduledStatus? = null,
 ) : ScheduledComponent, ComponentContext by componentContext {
 
+    private var destroyed = false
     private val navigateBack = onBack
+    private val manager = ScheduledManager(api)
 
     private val store: ScheduledStore = instanceKeeper.getStore {
         ScheduledStoreProvider(
             storeFactory = storeFactory,
-            manager = ScheduledManager(api),
+            manager = manager,
             mainContext = dispatchers.main,
             ioContext = dispatchers.io,
             initialStatus = initialStatus,
@@ -59,7 +61,10 @@ class ScheduledComponentDefault(
                 }
             }
         }
-        lifecycle.doOnDestroy { scope.cancel() }
+        lifecycle.doOnDestroy {
+            destroyed = true
+            scope.cancel()
+        }
         store.init()
     }
 
@@ -82,40 +87,50 @@ class ScheduledComponentDefault(
             ScheduledDetailsComponentDefault(
                 componentContext = context,
                 storeFactory = storeFactory,
-                manager = ScheduledManager(api),
+                manager = manager,
                 id = id,
                 dispatchers = dispatchers,
                 output = output,
-                close = {
-                    navigation.dismiss()
-                    store.accept(ScheduledStore.Intent.Refresh)
-                },
+                close = { change -> closeDetails(id, change) },
             )
         },
     )
 
+    private fun closeDetails(id: String, change: ScheduledStore.Intent.Reconcile?) {
+        if (details.value.child?.configuration != id) return
+        navigation.dismiss()
+        if (manager.current()) change?.let(store::accept) else store.accept(ScheduledStore.Intent.Invalidate)
+    }
+
     override fun onOpen(id: String) {
-        if (details.value.child == null && model.value.items.any { it.id == id }) {
+        if (destroyed) return
+        if (!manager.current()) {
+            store.accept(ScheduledStore.Intent.Invalidate)
+        } else if (details.value.child == null && model.value.items.any { it.id == id }) {
             navigation.activate(id)
         }
     }
 
     override fun onRefresh() {
+        if (destroyed) return
         if (!model.value.loading && details.value.child == null) {
             store.accept(ScheduledStore.Intent.Refresh)
         }
     }
 
     override fun onBack() {
+        if (destroyed) return
         val child = details.value.child
         if (child != null) child.instance.onBack() else navigateBack()
     }
 
     override fun onRetry() {
+        if (destroyed) return
         store.accept(ScheduledStore.Intent.Retry)
     }
 
     override fun onLoadMore() {
+        if (destroyed) return
         store.accept(ScheduledStore.Intent.LoadMore)
     }
 }

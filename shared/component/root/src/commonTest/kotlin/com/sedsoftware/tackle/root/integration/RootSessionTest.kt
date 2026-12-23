@@ -78,6 +78,7 @@ import com.sedsoftware.tackle.root.HistoryComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
+import com.sedsoftware.tackle.root.gateway.editor.EditorTabComponentSettings
 import com.sedsoftware.tackle.root.gateway.ThreadComponentApi
 import com.sedsoftware.tackle.scheduled.integration.ScheduledComponentDefault
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentDefault
@@ -640,6 +641,16 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         assertThat(reopened.component.model.value.items).isEqualTo(emptyList())
     }
 
+    private fun queueCases() = QueueCases(component, authorized, settings, mainOutput) { editorOutput(it) }
+
+    @Test
+    fun scheduledSeedAndAppendStayInTheSameQueueAfterBack() =
+        queueCases().scheduledSeedAndAppendStayInTheSameQueueAfterBack()
+
+    @Test
+    fun changingAccountsDuringAppendDiscardsRowsAndBlocksAnotherRequest() =
+        queueCases().changingAccountsDuringAppendDiscardsRowsAndBlocksAnotherRequest()
+
     @Test
     fun cancelFromDetailsReloadsTheQueueWithoutLeavingHomeStack() = runTest {
         val status = ScheduledStatus("42", LocalDateTime(2027, 1, 2, 12, 0), ScheduledStatusParams("Hello"))
@@ -760,7 +771,8 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         mediaComponent = { _, _, _, _, _ -> error("Unexpected media") },
         scheduledComponent = { context, initial, back, output ->
             ScheduledComponentDefault(
-                context, DefaultStoreFactory(), ScheduledComponentApi(authorized), back, output, testDispatchers, initial,
+                context, DefaultStoreFactory(), ScheduledComponentApi(authorized, EditorTabComponentSettings(settings)),
+                back, output, testDispatchers, initial,
             )
         },
         timelineComponent = { context, timeline, back, output ->
@@ -1760,5 +1772,56 @@ private class EditCases(
         val edit = (component.childStack.active.instance as RootComponent.Child.Edit).component
         assertThat(edit.model.value.remaining).isEqualTo(51)
         return edit
+    }
+}
+
+private class QueueCases(
+    private val component: RootComponent,
+    private val authorized: AuthorizedApi,
+    private val settings: SessionSettings,
+    private val mainOutput: (ComponentOutput) -> Unit,
+    private val editorOutput: (ComponentOutput) -> Unit,
+) {
+    fun scheduledSeedAndAppendStayInTheSameQueueAfterBack() = runTest {
+        val created = ScheduledStatus("42", LocalDateTime(2090, 1, 2, 0, 0), ScheduledStatusParams("Created"))
+        val first = created.copy(id = "1", scheduledAt = LocalDateTime(2090, 1, 1, 23, 59))
+        val second = created.copy(id = "2", scheduledAt = LocalDateTime(2090, 1, 2, 1, 0))
+        everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(listOf(first, first), "two")
+        everySuspend { authorized.getScheduledStatuses("two") } returns ScheduledStatusPage(listOf(created, first, second), "three")
+        everySuspend { authorized.getScheduledStatuses("three") } returns ScheduledStatusPage(emptyList(), null)
+        everySuspend { authorized.getScheduledStatus("2") } returns second
+        mainOutput(ComponentOutput.HomeTab.EditorRequested)
+        editorOutput(ComponentOutput.StatusEditor.ScheduledStatusPublished(created))
+        val queue = (component.childStack.active.instance as RootComponent.Child.Scheduled).component
+        queue.onLoadMore()
+        val loaded = queue.model.value
+        assertThat(loaded.days(TimeZone.UTC).values.toList()).isEqualTo(listOf(listOf(first), listOf(created, second)))
+        queue.onOpen("2")
+        assertThat(queue.details.value.child?.instance?.model?.value?.status).isEqualTo(second)
+        component.onBack()
+        assertThat(queue.details.value.child).isNull()
+        assertThat(queue.model.value).isEqualTo(loaded)
+        assertThat((component.childStack.active.instance as RootComponent.Child.Scheduled).component).isEqualTo(queue)
+        queue.onLoadMore()
+        verifySuspend(exactly(1)) { authorized.getScheduledStatuses(null) }
+        verifySuspend(exactly(1)) { authorized.getScheduledStatuses("three") }
+    }
+
+    fun changingAccountsDuringAppendDiscardsRowsAndBlocksAnotherRequest() = runTest {
+        val row = ScheduledStatus("1", LocalDateTime(2090, 1, 1, 0, 0), ScheduledStatusParams("Private"))
+        val pending = CompletableDeferred<ScheduledStatusPage>()
+        everySuspend { authorized.getScheduledStatuses(null) } returns ScheduledStatusPage(listOf(row), "next")
+        everySuspend { authorized.getScheduledStatuses("next") } calls { pending.await() }
+        mainOutput(ComponentOutput.HomeTab.ScheduledStatusesRequested)
+        val queue = (component.childStack.active.instance as RootComponent.Child.Scheduled).component
+        queue.onLoadMore()
+        settings.ownId = "replacement"
+        pending.complete(ScheduledStatusPage(listOf(row.copy(id = "2")), "stale"))
+        assertThat(queue.model.value.items).isEqualTo(emptyList())
+        queue.onRefresh()
+        queue.onOpen("1")
+        assertThat(queue.details.value.child).isNull()
+        verifySuspend(exactly(1)) { authorized.getScheduledStatuses(null) }
+        verifySuspend(exactly(1)) { authorized.getScheduledStatuses("next") }
     }
 }

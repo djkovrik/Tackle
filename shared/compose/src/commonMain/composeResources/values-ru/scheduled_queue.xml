@@ -1,0 +1,13 @@
+<resources>
+    <string name="queue_today">Сегодня</string>
+    <string name="queue_tomorrow">Завтра</string>
+    <string name="queue_days">Понедельник Вторник Среда Четверг Пятница Суббота Воскресенье</string>
+    <string name="queue_months">января февраля марта апреля мая июня июля августа сентября октября ноября декабря</string>
+    <string name="queue_files">Вложения · %1$d</string>
+    <string name="queue_hidden">Медиа скрыты</string>
+    <string name="queue_show">Показать превью</string>
+    <string name="queue_hide">Скрыть превью</string>
+    <string name="queue_loading">Загрузка запланированных постов</string>
+    <string name="queue_more_error">Не удалось загрузить следующие посты</string>
+    <string name="queue_retry_hint">Проверьте подключение и попробуйте ещё раз.</string>
+</resources>

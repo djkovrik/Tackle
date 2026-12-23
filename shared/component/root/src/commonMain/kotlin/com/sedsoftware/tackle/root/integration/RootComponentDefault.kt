@@ -186,7 +186,7 @@ fun RootComponentDefault(
             ScheduledComponentDefault(
                 componentContext = childContext,
                 storeFactory = storeFactory,
-                api = ScheduledComponentApi(authorizedApi),
+                api = ScheduledComponentApi(authorizedApi, EditorTabComponentSettings(settings, posts()::isCurrent)),
                 onBack = back,
                 output = output,
                 dispatchers = dispatchers,
@@ -415,6 +415,7 @@ class RootComponentDefault internal constructor(
         if (alternateTextDialog.value.child != null) return descriptions.dismiss()
         if (historyDialog.value.child != null) return historyNavigation.dismiss()
         when (val child = stack.active.instance) {
+            is Child.Scheduled -> if (child.component.details.value.child != null) child.component.onBack() else childNavigation.pop()
             is Child.Quotes -> child.component.onBack()
             is Child.Edit -> child.component.onBack()
             is Child.Editor -> child.component.onBackButtonClick()

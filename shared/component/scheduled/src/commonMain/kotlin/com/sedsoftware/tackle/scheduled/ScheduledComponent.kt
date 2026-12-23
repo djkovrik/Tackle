@@ -3,6 +3,10 @@ package com.sedsoftware.tackle.scheduled
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 
 interface ScheduledComponent {
 
@@ -22,5 +26,13 @@ interface ScheduledComponent {
         val failed: Boolean = false,
         val hasMore: Boolean = false,
         val pageRevision: Int = 0,
-    )
+    ) {
+        fun days(zone: TimeZone): Map<LocalDate, List<ScheduledStatus>> =
+            items.sortedWith(compareBy({ it.scheduledInstant ?: it.scheduledAt.toInstant(zone) }, { it.id }))
+                .map { post ->
+                    val at = post.scheduledInstant?.toLocalDateTime(zone)
+                    if (at == null) post else post.copy(scheduledAt = at)
+                }
+                .groupBy { it.scheduledAt.date }
+    }
 }

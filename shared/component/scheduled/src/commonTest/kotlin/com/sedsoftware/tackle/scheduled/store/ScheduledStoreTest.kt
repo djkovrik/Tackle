@@ -48,6 +48,42 @@ internal class ScheduledStoreTest : StoreTest<Intent, State, Label>() {
     }
 
     @Test
+    fun failedRefreshAndStaleRetryCannotUndoConfirmedTime() = runTest {
+        val changed = older.copy(scheduledAt = LocalDateTime(2027, 1, 3, 12, 0))
+        val stale = ScheduledStatusPage(listOf(older), null)
+        responses.add(CompletableDeferred(stale))
+        responses.add(CompletableDeferred(stale))
+        responses.add(CompletableDeferred<ScheduledStatusPage>().apply { completeExceptionally(IllegalStateException("offline")) })
+        responses.add(CompletableDeferred(stale))
+        responses.add(CompletableDeferred(ScheduledStatusPage(listOf(changed), null)))
+        responses.add(CompletableDeferred(stale))
+        store.init()
+        store.accept(Intent.Reconcile(older.id, changed))
+        store.accept(Intent.Refresh)
+        assertThat(store.state.failed).isTrue()
+        store.accept(Intent.Retry)
+        assertThat(store.state.items).isEqualTo(listOf(changed))
+        store.accept(Intent.Refresh)
+        assertThat(store.state.items).isEqualTo(listOf(changed))
+        store.accept(Intent.Refresh)
+        assertThat(store.state.items).isEqualTo(listOf(older))
+    }
+
+    @Test
+    fun unrelatedDeleteRetainsSeedUntilOverlappingPageArrives() = runTest {
+        val stale = ScheduledStatusPage(listOf(older), "two")
+        responses.add(CompletableDeferred(stale))
+        responses.add(CompletableDeferred(stale))
+        responses.add(CompletableDeferred(ScheduledStatusPage(listOf(created, created, older), null)))
+        store.init()
+        store.accept(Intent.Reconcile(older.id, null))
+        assertThat(store.state.items).isEqualTo(listOf(created))
+        store.accept(Intent.LoadMore)
+        assertThat(store.state.items).isEqualTo(listOf(created))
+        assertThat(requests).isEqualTo(listOf(null, null, "two"))
+    }
+
+    @Test
     fun `created status stays first during loading and overlapping pages do not duplicate it`() = runTest {
         val first = CompletableDeferred<ScheduledStatusPage>()
         val second = CompletableDeferred<ScheduledStatusPage>()
@@ -119,6 +155,30 @@ internal class ScheduledStoreTest : StoreTest<Intent, State, Label>() {
         assertThat(requests).isEqualTo(listOf(null, "cursor", null))
         assertThat(store.state).isEqualTo(State(loading = false, pageRevision = 2))
         assertThat(labels.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun confirmedChangeWinsOverLateAppendAndFailedReconciliation() = runTest {
+        val append = CompletableDeferred<ScheduledStatusPage>()
+        val changed = older.copy(scheduledAt = LocalDateTime(2027, 1, 2, 12, 0))
+        responses.add(CompletableDeferred(ScheduledStatusPage(listOf(older), "two")))
+        responses.add(append)
+        responses.add(CompletableDeferred<ScheduledStatusPage>().apply { completeExceptionally(IllegalStateException("offline")) })
+        responses.add(CompletableDeferred(ScheduledStatusPage(listOf(older, created), "three")))
+        responses.add(CompletableDeferred(ScheduledStatusPage(listOf(older, created), null)))
+        store.init()
+        store.accept(Intent.LoadMore)
+        store.accept(Intent.Reconcile(older.id, changed))
+        append.complete(ScheduledStatusPage(listOf(older), "late"))
+        assertThat(store.state.failed).isTrue()
+        assertThat(store.state.items).isEqualTo(listOf(created, changed))
+        store.accept(Intent.Retry)
+        assertThat(store.state.items).isEqualTo(listOf(changed, created))
+        assertThat(store.state.nextMaxId).isEqualTo("three")
+        store.accept(Intent.Reconcile(created.id, null))
+        assertThat(store.state.items).isEqualTo(listOf(changed))
+        assertThat(requests).isEqualTo(listOf(null, "two", null, null, null))
+        assertThat(labels.size).isEqualTo(1)
     }
 
     override fun createStore(): Store<Intent, State, Label> =

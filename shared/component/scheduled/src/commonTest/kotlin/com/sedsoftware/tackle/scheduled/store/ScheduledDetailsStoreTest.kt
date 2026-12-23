@@ -86,7 +86,7 @@ internal class ScheduledDetailsStoreTest : StoreTest<Intent, State, Label>() {
 
         everySuspend { gateway.updateScheduledStatus(item.id, scheduledAt) } returns item
         store.accept(Intent.Reschedule(date, 12, 30))
-        assertThat(labels.last()).isEqualTo(Label.Saved)
+        assertThat(labels.last()).isEqualTo(Label.Saved(item))
         verifySuspend(exactly(2)) { gateway.updateScheduledStatus(item.id, scheduledAt) }
     }
 

@@ -256,7 +256,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getScheduledStatuses(maxId: String?): ScheduledStatusPage =
         doRequestWithHeaders<List<ScheduledStatusResponse>, ScheduledStatusPage>(
-            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestUrl = "${mediaHost()}/api/v1/scheduled_statuses",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { statuses, headers ->
@@ -268,7 +268,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getScheduledStatus(id: String): ScheduledStatus =
         doRequest<ScheduledStatusResponse, ScheduledStatus>(
-            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestUrl = "${mediaHost()}/api/v1/scheduled_statuses",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ScheduledStatusMapper::map,
@@ -278,7 +278,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun updateScheduledStatus(id: String, scheduledAt: String): ScheduledStatus =
         doRequest<ScheduledStatusResponse, ScheduledStatus>(
-            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestUrl = "${mediaHost()}/api/v1/scheduled_statuses",
             requestMethod = HttpMethod.Put,
             authenticated = true,
             responseMapper = ScheduledStatusMapper::map,
@@ -290,7 +290,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun deleteScheduledStatus(id: String) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestUrl = "${mediaHost()}/api/v1/scheduled_statuses",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },

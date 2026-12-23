@@ -13,6 +13,7 @@ import com.sedsoftware.tackle.scheduled.store.ScheduledDetailsStore.Label
 import com.sedsoftware.tackle.scheduled.store.ScheduledDetailsStore.State
 import com.sedsoftware.tackle.utils.ScheduledTime
 import com.sedsoftware.tackle.utils.extension.unwrap
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -36,8 +37,11 @@ internal class ScheduledDetailsStoreProvider(
                 onAction<Action.Load> {
                     dispatch(Msg.Loading)
                     launch {
+                        val result = withContext(ioContext) { manager.load(id) }
+                        ensureActive()
+                        if (!manager.current()) return@launch dispatch(Msg.Gone)
                         unwrap(
-                            result = withContext(ioContext) { manager.load(id) },
+                            result = result,
                             onSuccess = { dispatch(Msg.Loaded(it)) },
                             onError = { forward(Action.Error(it)) },
                         )
@@ -48,13 +52,15 @@ internal class ScheduledDetailsStoreProvider(
                     launch {
                         val result = withContext(ioContext) {
                             when (val change = action.change) {
-                                Change.Delete -> manager.delete(id)
-                                is Change.Reschedule -> manager.reschedule(id, change.time)
+                                Change.Delete -> manager.delete(id).map { Label.Saved(null) }
+                                is Change.Reschedule -> manager.reschedule(id, change.time).map { Label.Saved(it) }
                             }
                         }
+                        ensureActive()
+                        if (!manager.current()) return@launch dispatch(Msg.Gone)
                         unwrap(
                             result = result,
-                            onSuccess = { publish(Label.Saved) },
+                            onSuccess = { publish(it) },
                             onError = { forward(Action.Error(it)) },
                         )
                     }

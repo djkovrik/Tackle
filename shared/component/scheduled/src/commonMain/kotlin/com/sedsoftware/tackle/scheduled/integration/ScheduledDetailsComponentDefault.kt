@@ -13,6 +13,7 @@ import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent
 import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Model
 import com.sedsoftware.tackle.scheduled.domain.ScheduledManager
+import com.sedsoftware.tackle.scheduled.store.ScheduledStore
 import com.sedsoftware.tackle.scheduled.store.ScheduledDetailsStore
 import com.sedsoftware.tackle.scheduled.store.ScheduledDetailsStore.Intent
 import com.sedsoftware.tackle.scheduled.store.ScheduledDetailsStore.Label
@@ -26,10 +27,10 @@ internal class ScheduledDetailsComponentDefault(
     componentContext: ComponentContext,
     storeFactory: StoreFactory,
     manager: ScheduledManager,
-    id: String,
+    private val id: String,
     dispatchers: TackleDispatchers,
     output: (ComponentOutput) -> Unit,
-    private val close: () -> Unit,
+    private val close: (ScheduledStore.Intent.Reconcile?) -> Unit,
 ) : ScheduledDetailsComponent, ComponentContext by componentContext {
 
     private val store: ScheduledDetailsStore = instanceKeeper.getStore {
@@ -42,6 +43,8 @@ internal class ScheduledDetailsComponentDefault(
         ).create(autoInit = false)
     }
 
+    private var destroyed = false
+
     init {
         val back = BackCallback { onBack() }
         backHandler.register(back)
@@ -50,12 +53,13 @@ internal class ScheduledDetailsComponentDefault(
         scope.launch {
             for (label in labels) {
                 when (label) {
-                    Label.Saved -> close()
+                    is Label.Saved -> close(ScheduledStore.Intent.Reconcile(id, label.updated))
                     is Label.ErrorCaught -> output(ComponentOutput.Common.ErrorCaught(label.exception))
                 }
             }
         }
         lifecycle.doOnDestroy {
+            destroyed = true
             backHandler.unregister(back)
             scope.cancel()
         }
@@ -74,18 +78,18 @@ internal class ScheduledDetailsComponentDefault(
     }
 
     override fun onRetry() {
-        store.accept(Intent.Retry)
+        if (!destroyed) store.accept(Intent.Retry)
     }
 
     override fun onReschedule(dateMillis: Long, hour: Int, minute: Int) {
-        store.accept(Intent.Reschedule(dateMillis, hour, minute))
+        if (!destroyed) store.accept(Intent.Reschedule(dateMillis, hour, minute))
     }
 
     override fun onDelete() {
-        store.accept(Intent.Delete)
+        if (!destroyed) store.accept(Intent.Delete)
     }
 
     override fun onBack() {
-        if (!store.state.saving) close()
+        if (!destroyed && !store.state.saving) close(if (store.state.gone) ScheduledStore.Intent.Reconcile(id, null) else null)
     }
 }

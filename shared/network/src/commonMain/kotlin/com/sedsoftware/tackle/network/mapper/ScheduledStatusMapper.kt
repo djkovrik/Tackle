@@ -7,17 +7,23 @@ import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.network.response.ScheduledStatusParamsResponse
 import com.sedsoftware.tackle.network.response.ScheduledStatusResponse
 import com.sedsoftware.tackle.utils.extension.toLocalDateTimeCustom
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.contentOrNull
 
 internal object ScheduledStatusMapper {
 
-    fun map(from: ScheduledStatusResponse): ScheduledStatus =
-        ScheduledStatus(
+    fun map(from: ScheduledStatusResponse): ScheduledStatus {
+        val instant = runCatching { Instant.parse(from.scheduledAt) }.getOrNull()
+        return ScheduledStatus(
             id = from.id,
-            scheduledAt = from.scheduledAt.toLocalDateTimeCustom(),
+            scheduledAt = instant?.toLocalDateTime(TimeZone.currentSystemDefault()) ?: from.scheduledAt.toLocalDateTimeCustom(),
+            scheduledInstant = instant,
             params = mapParams(from.params),
             mediaAttachments = from.mediaAttachments.map { MediaAttachmentMapper.map(it) },
         )
+    }
 
     private fun mapParams(from: ScheduledStatusParamsResponse): ScheduledStatusParams =
         ScheduledStatusParams(
