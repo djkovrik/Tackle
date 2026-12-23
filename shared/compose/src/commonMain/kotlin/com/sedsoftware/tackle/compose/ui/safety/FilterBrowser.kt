@@ -117,7 +117,8 @@ internal class FilterActions(private val component: FiltersComponent, val model:
 
     fun perform(action: FiltersComponent.() -> Unit) {
         if (!mounted || rules.posts != posts || component.model.value !== model) return
-        if (!model.busy && !model.expiredSession) component.action()
+        if (model.busy || model.expiredSession) return
+        if (model.draft == null && component.canNavigate()) component.action()
     }
 }
 
@@ -127,7 +128,8 @@ internal fun FilterBrowser(component: FiltersComponent, model: Model, browser: F
     DisposableEffect(actions) { onDispose { actions.mounted = false } }
     val selected = model.selected
     val navigate: () -> Unit = {
-        if (actions.mounted && component.model.value === model && component.canNavigate()) {
+        val current = actions.mounted && component.model.value === model
+        if (current && model.draft == null && component.canNavigate()) {
             if (model.atRoot) back() else component.onBack()
         }
     }
@@ -139,8 +141,8 @@ internal fun FilterBrowser(component: FiltersComponent, model: Model, browser: F
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
                     val firstLoad = model.busy && model.filters.isEmpty()
-                    if (model.busy && !firstLoad) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (model.failed) FilterFailure(actions, browser)
+                    if (model.draft == null && model.busy && !firstLoad) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (model.draft == null && model.failed) FilterFailure(actions, browser)
                     when {
                         firstLoad -> MulberryLoading(stringResource(Res.string.filters_loading), StatePlacement.Screen)
                         model.expiredSession -> Text(stringResource(Res.string.filters_session), Modifier.padding(TackleSpacing.screenEdge))
@@ -171,7 +173,7 @@ private fun FilterHeader(filter: Filter?, actions: FilterActions, back: () -> Un
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        if (filter != null && !actions.model.busy) FilterMenu(filter, actions)
+        if (filter != null && !actions.model.busy && actions.model.draft == null) FilterMenu(filter, actions)
     }
 }
 
@@ -275,7 +277,7 @@ private fun FilterList(browser: FilterBrowserState, actions: FilterActions) {
                     returnFocus(0),
                 ) {
                     actions.perform {
-                        browser.origin.value = null
+                        browser.origin.value = FilterOrigin(null, -1, null, 0, state.firstVisibleItemScrollOffset)
                         onEdit(Draft.Group())
                     }
                 }

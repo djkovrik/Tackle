@@ -24,6 +24,8 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateFilterNewRu160", "CandidateFilterTimedRu160", "CandidateFilterDurationRu160",
+                "CandidateFilterKeywordRu160", "CandidateFilterPostLinkRu160", "CandidateFilterDialogRu160",
                 "CandidateFilterCatalogRu160", "CandidateFilterOpenRetryRu160", "CandidateFilterPostsRu160",
                 "CandidateFilterWordsRu160", "CandidateFilterNoRulesRu160", "CandidateFilterListRetryRu160",
                 "CandidateFeaturedTagsRu160", "CandidateFeaturedInputRu160", "CandidateFeaturedRemovalRu160",
@@ -116,7 +118,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
-            "Filters", "FilterRules",
+            "Filters", "FilterRules", "FilterEditor", "FilterKeywordError", "FilterPost",
             "FeaturedTags", "FeaturedTagsEmpty", "FeaturedTagsChangeError", "FeaturedTagsError", "FeaturedTagsSaving",
             "FeaturedTagsSuggestionsError", "ProfileEndorsements", "ProfileEndorsementsChangeError", "ProfileEndorsementsEmpty",
             "ProfileEndorsementsError", "ProfileEndorsementsSaving",
@@ -169,6 +171,10 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateFilterNewRu160", "CandidateFilterTimedRu160", "CandidateFilterDurationRu160",
+            "CandidateFilterKeywordRu160", "CandidateFilterPostLinkRu160", "CandidateFilterDialogRu160",
+            "CandidateFilterNewEn160", "CandidateFilterTimedEn160", "CandidateFilterDurationEn160",
+            "CandidateFilterKeywordEn160", "CandidateFilterPostLinkEn160", "CandidateFilterDialogEn160",
             "CandidateFilterCatalogRu160", "CandidateFilterOpenRetryRu160", "CandidateFilterPostsRu160",
             "CandidateFilterWordsRu160", "CandidateFilterNoRulesRu160", "CandidateFilterListRetryRu160",
             "CandidateFilterCatalogEn160", "CandidateFilterOpenRetryEn160", "CandidateFilterPostsEn160",

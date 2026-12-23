@@ -1324,6 +1324,7 @@ private fun Child.deferPush(): Boolean = when (this) {
     is Child.Reactions -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
     is Child.Moderation -> component.model.value.report != null
     is Child.Collections -> component.model.value.draft != null
+    is Child.Filters -> component.model.value.draft != null
     is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null || it.pendingMembership != null }
     else -> false
 }

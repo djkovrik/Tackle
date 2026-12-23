@@ -96,7 +96,7 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithText("New filter").performClick()
         onNodeWithText("Filter name").performTextInput("Sports")
         onNodeWithText("Blur media").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("Save").assertIsDisplayed().performClick()
         onNodeWithText("Add keyword").assertIsDisplayed()
         onNodeWithContentDescription("Close screen").performClick()
         onNodeWithText("New filter").assertIsDisplayed()

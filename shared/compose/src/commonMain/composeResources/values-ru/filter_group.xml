@@ -1,0 +1,7 @@
+<resources>
+    <string name="filter_group_areas">Где применять</string>
+    <string name="filter_group_required">Введите название фильтра.</string>
+    <string name="filter_group_hint">После сохранения добавьте ключевые слова или отдельные посты, чтобы фильтр начал работать.</string>
+    <string name="filter_group_done">Готово</string>
+    <string name="window_close_filter">Изменения фильтра будут потеряны.</string>
+</resources>

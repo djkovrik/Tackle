@@ -48,4 +48,14 @@
     <string name="filters_delete_all">Delete “%1$s” and all its rules? Matching posts will no longer be filtered by it.</string>
     <string name="filters_session">Session changed. Reopen filters.</string>
     <string name="filters_loading">Loading filters…</string>
+    <string name="filters_add">Add</string>
+    <string name="filters_edit_keyword">Edit keyword</string>
+    <string name="filters_case">Matching ignores case.</string>
+    <string name="filters_keyword_required">Enter a keyword or phrase.</string>
+    <string name="filters_post_required">Enter a post ID.</string>
+    <string name="filters_post_link">Paste only the numeric ID from the post URL on your server.</string>
+    <string name="filters_post_digits">Use digits 0–9 without a leading zero.</string>
+    <string name="filters_post_max">The largest allowed ID is 9223372036854775807.</string>
+    <string name="filters_check">Check</string>
+    <string name="filters_check_hint">Save unconfirmed. Check the server before trying again.</string>
 </resources>

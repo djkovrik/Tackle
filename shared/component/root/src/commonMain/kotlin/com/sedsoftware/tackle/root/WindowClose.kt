@@ -15,7 +15,7 @@ class WindowClose internal constructor(
     lifecycle: Lifecycle,
     private val stack: Value<ChildStack<*, RootComponent.Child>>,
 ) {
-    enum class Form { Profile, Editor, EditorWithAttachments, Edit, Collection, ListChanges, PrivateNote }
+    enum class Form { Profile, Editor, EditorWithAttachments, Edit, Collection, ListChanges, FilterChanges, PrivateNote }
 
     sealed interface Prompt {
         data object Idle : Prompt
@@ -78,10 +78,19 @@ class WindowClose internal constructor(
             if (draft.isNotEmpty()) forms += Form.Profile
         }
 
+        private fun collectFilter(route: RootComponent.Child.Filters) {
+            val filters = route.component
+            if (filters.model.value.confirmDiscard) filters.onDiscard(false)
+            val model = watch(filters.model)
+            if (model.busy && model.draft != null) saving = true
+            if (model.dirty) forms += Form.FilterChanges
+        }
+
         fun collect(root: Value<ChildStack<*, RootComponent.Child>>) {
             for (entry in watch(root).items) {
                 when (val route = entry.instance) {
                     is RootComponent.Child.Main -> collectTabs(route.component)
+                    is RootComponent.Child.Filters -> collectFilter(route)
                     is RootComponent.Child.AccountProfile -> collectDetail(route.component)
                     is RootComponent.Child.Lists -> collectLists(route.component)
                     is RootComponent.Child.FeaturedTags -> {
