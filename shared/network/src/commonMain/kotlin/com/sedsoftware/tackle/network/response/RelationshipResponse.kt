@@ -10,7 +10,7 @@ internal class RelationshipResponse(
     @SerialName("requested") val requested: Boolean,
     @SerialName("followed_by") val followedBy: Boolean,
     @SerialName("requested_by") val requestedBy: Boolean? = null,
-    @SerialName("note") val note: String = "",
+    @SerialName("note") val note: String? = null,
     @SerialName("showing_reblogs") val showingReblogs: Boolean = true,
     @SerialName("notifying") val notifying: Boolean = false,
     @SerialName("languages") val languages: List<String>? = null,

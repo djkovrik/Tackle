@@ -33,7 +33,7 @@ class SocialApiTest {
             Reply("GET accounts/familiar_followers?id[]=003", familiar),
         ) {
             val (first, second) = getRelationships(listOf("003", "004"))
-            assertThat(first).isEqualTo(Relationship("003", requested = true))
+            assertThat(first).isEqualTo(Relationship("003", requested = true, noteProvided = false))
             assertThat(second).isEqualTo(
                 Relationship("004", following = true, followedBy = true, requestedBy = false, note = "private",
                     options = FollowOptions(reblogs = false, notify = true, languages = listOf("ru", "en")))
@@ -55,7 +55,7 @@ class SocialApiTest {
             val options = FollowOptions(reblogs = false, notify = true, languages = listOf("ru", "en"))
             assertThat(follow("003", options).options).isEqualTo(options)
             assertThat(follow("003", FollowOptions()).options.languages).isEmpty()
-            assertThat(unfollow("003")).isEqualTo(Relationship("003"))
+            assertThat(unfollow("003")).isEqualTo(Relationship("003", noteProvided = false))
         }
     }
 
@@ -79,12 +79,21 @@ class SocialApiTest {
     fun noteAndRemoveFollowerUseTheTargetAccount() = runTest {
         requests(
             Reply("POST accounts/003/note", confirmed, body = "comment=private"),
+            Reply("POST accounts/003/note", confirmed.replace("private", " a&+\\nb "), body = "comment=+a%26%2B%0Ab+"),
             Reply("POST accounts/003/note", idle, body = "comment="),
+            Reply("GET accounts/relationships?id[]=003", "[$idle]"),
+            Reply("POST accounts/003/note", confirmed.replace("private", ""), body = "comment="),
             Reply("POST accounts/003/remove_from_followers", idle),
             Reply("POST accounts/003/unfollow", idle.replace("003", "004")),
+            scoped = true,
         ) {
             assertThat(setAccountNote("003", "private").note).isEqualTo("private")
-            assertThat(setAccountNote("003", "").note).isEqualTo("")
+            assertThat(setAccountNote("003", " a&+\nb ").note).isEqualTo(" a&+\nb ")
+            assertThat(setAccountNote("003", "").noteProvided).isEqualTo(false)
+            assertThat(getRelationships(listOf("003")).single().noteProvided).isEqualTo(false)
+            val cleared = setAccountNote("003", "")
+            assertThat(cleared.noteProvided).isEqualTo(true)
+            assertThat(cleared.note).isEqualTo("")
             assertThat(removeFollower("003").followedBy).isEqualTo(false)
             assertFailsWith<TackleException.SerializationException> { unfollow("003") }
         }

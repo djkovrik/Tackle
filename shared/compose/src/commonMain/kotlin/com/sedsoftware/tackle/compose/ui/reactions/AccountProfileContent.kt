@@ -30,7 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.withFrameNanos
@@ -65,7 +68,10 @@ import com.sedsoftware.tackle.compose.designsystem.icon.SparkIllustration
 import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPostMenuPresentation
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.root.DetailAction
+import com.sedsoftware.tackle.root.DetailNotice
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
@@ -83,12 +89,15 @@ import tackle.shared.compose.generated.resources.public_profile_relationship_ret
 import tackle.shared.compose.generated.resources.reactions_profile_error
 import tackle.shared.compose.generated.resources.social_familiar_error
 import tackle.shared.compose.generated.resources.social_load_error
+import tackle.shared.compose.generated.resources.social_note
+import tackle.shared.compose.generated.resources.social_remove
 import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
 internal fun AccountProfileContent(component: AccountProfileComponent) = MulberryTheme {
     val model = component.model.subscribeAsState().value
     if (model.followSettings != null) FollowSettingsDialog(component, model)
+    if (model.detail != null) RelationshipDetails(component, model)
     TackleScreenLayout(topBar = { ProfileBar(component, model) }) {
         val account = model.account
         when {
@@ -116,6 +125,11 @@ private fun ProfileBar(component: AccountProfileComponent, model: AccountProfile
             style = MaterialTheme.typography.titleLarge,
         )
         val commands = buildList<MenuCommand> {
+            if (model.canOpenDetail) {
+                add(MenuCommand(stringResource(Res.string.social_note), AtlasIcon.VISIBILITY_PRIVATE) {
+                    component.onDetail(DetailAction.OPEN_NOTE, model)
+                })
+            }
             if (model.canOpenCollections) {
                 val label = stringResource(Res.string.profile_collections)
                 add(MenuCommand(label, AtlasIcon.STATUS_BOOKMARK, onClick = component::onCollectionsClick))
@@ -127,8 +141,32 @@ private fun ProfileBar(component: AccountProfileComponent, model: AccountProfile
                 val label = stringResource(Res.string.moderation_account)
                 add(MenuCommand(label, AtlasIcon.VISIBILITY_PRIVATE, onClick = component::onSafetyClick))
             }
+            if (model.canRemoveFollower) {
+                add(MenuCommand(stringResource(Res.string.social_remove), AtlasIcon.LIST_REMOVE, destructive = true) {
+                    component.onDetail(DetailAction.REMOVE_FOLLOWER, model)
+                })
+            }
         }
-        MulberryMenu(stringResource(Res.string.public_profile_actions), listOf(commands))
+        val trigger = remember { FocusRequester() }
+        var returnToRow by remember(component, model.visit) { mutableStateOf(false) }
+        var restore by remember(component, model.visit) { mutableStateOf(false) }
+        if (model.detail != null) {
+            LaunchedEffect(Unit) {
+                restore = true
+                returnToRow = model.detail?.fromRow == true
+            }
+        } else if (restore && commands.isNotEmpty()) {
+            LaunchedEffect(Unit) {
+                if (model.notice == DetailNotice.DELETED || !returnToRow || !model.canOpenDetail) trigger.requestFocus()
+                restore = false
+            }
+        }
+        key(model.visit, model.relationshipAttempt) {
+            MulberryMenu(
+                stringResource(Res.string.public_profile_actions), listOf(commands),
+                Modifier.focusRequester(trigger), LocalPostMenuPresentation.current,
+            )
+        }
     }
 }
 

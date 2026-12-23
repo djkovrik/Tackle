@@ -161,7 +161,6 @@ private fun PreviewProfileFollowSettings() = ScreenPreview {
             note = "Met at the Sunday ride",
         ),
         changeFailed = true,
-        editFailed = true,
     )
     AccountProfileContent(AccountProfileComponentPreview(model))
 }

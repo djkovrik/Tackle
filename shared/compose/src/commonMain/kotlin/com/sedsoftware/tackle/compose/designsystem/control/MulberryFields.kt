@@ -157,6 +157,7 @@ internal fun MulberryAboutField(
     counter: String? = null,
     readOnly: Boolean = false,
     invalid: Boolean = false,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
@@ -168,6 +169,7 @@ internal fun MulberryAboutField(
         interactionSource = interactions,
         readOnly = readOnly,
         minLines = 3,
+        maxLines = maxLines,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
         cursorBrush = SolidColor(colors.primary),
         modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_OPACITY),

@@ -24,6 +24,9 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateNoteHiddenRu160", "CandidateNoteSheetRu160",
+                "CandidateNoteErrorRu160", "CandidateNoteDiscardRu160",
+                "CandidateFollowerMutualRu160",
                 "CandidateFollowPrivateRu160", "CandidateFollowActiveRu160", "CandidateFollowMenuRu160",
                 "CandidateFollowWithdrawRu160", "CandidateFollowSettingsRu160", "CandidateFollowFailedRu160",
                 "CandidateFollowLanguagesRu160", "CandidateFollowKeyboardRu160",
@@ -153,6 +156,11 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateNoteHiddenRu160", "CandidateNoteHiddenEn160",
+            "CandidateNoteSheetRu160", "CandidateNoteDialogEn160",
+            "CandidateNoteErrorRu160", "CandidateNoteDeleteEn160",
+            "CandidateNoteDiscardRu160", "CandidateFollowerMutualRu160",
+            "CandidateFollowerMutualEn160", "CandidateFollowerErrorEn160",
             "CandidateFollowOpen", "CandidateFollowPrivateRu160", "CandidateFollowRemoteEn160",
             "CandidateFollowActiveRu160", "CandidateFollowActiveEn160", "CandidateFollowMenuRu160",
             "CandidateFollowDropdownEn160", "CandidateFollowWithdrawRu160", "CandidateFollowUnfollowEn160",

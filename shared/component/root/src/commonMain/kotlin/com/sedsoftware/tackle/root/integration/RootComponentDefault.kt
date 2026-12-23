@@ -397,14 +397,6 @@ class RootComponentDefault internal constructor(
         lifecycle.doOnDestroy { subscription.cancel() }
     }
 
-    private fun Child.deferPush(): Boolean = when (this) {
-        is Child.Auth, is Child.Editor, is Child.Edit -> true
-        is Child.Moderation -> component.model.value.report != null
-        is Child.Collections -> component.model.value.draft != null
-        is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null || it.pendingMembership != null }
-        else -> false
-    }
-
     override fun openPushNotifications(isCurrent: () -> Boolean) {
         if (stack.value.items.any { it.instance.deferPush() }) {
             val sameSession = session.currentSessionCheck()
@@ -429,6 +421,7 @@ class RootComponentDefault internal constructor(
             is Child.Quotes -> child.component.onBack()
             is Child.Edit -> child.component.onBack()
             is Child.Editor -> child.component.onBackButtonClick()
+            is Child.AccountProfile -> child.component.onBack()
             is Child.Lists -> child.component.onBack()
             is Child.Collections -> child.component.onClose()
             is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()
@@ -647,6 +640,7 @@ class RootComponentDefault internal constructor(
                 address = config.address,
                 isCurrentRoute = { stack.active.configuration === config },
                 sessionCurrent = sameSession,
+                sessionRevision = session.sessionRevision,
                 feedHost = ProfileFeedHost(
                     { context, timeline, send -> timelineComponent(context, timeline, {}, send) }, ::openProfile, output,
                 ),
@@ -677,7 +671,7 @@ class RootComponentDefault internal constructor(
                 openSection = { id, section ->
                     if (stack.active.configuration == config) openSection(id, section)
                 },
-                close = ::onBack,
+                close = { childNavigation.pop() },
                 onError = { error ->
                     // Profile failures already have a local recovery action.
                     if ((error as? TackleException)?.action == TackleException.Action.LOGOUT && sameSession()) {
@@ -1276,6 +1270,15 @@ private class EditorOpening(
         openingEditor?.cancel()
         openingQuote = null
     }
+}
+
+private fun Child.deferPush(): Boolean = when (this) {
+    is Child.Auth, is Child.Editor, is Child.Edit -> true
+    is Child.AccountProfile -> component.model.value.let { it.dirtyNote || (it.detail != null && it.relationshipBusy) }
+    is Child.Moderation -> component.model.value.report != null
+    is Child.Collections -> component.model.value.draft != null
+    is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null || it.pendingMembership != null }
+    else -> false
 }
 
 private fun Child.refreshAfterSafetyChange() {

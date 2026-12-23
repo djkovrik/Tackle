@@ -116,7 +116,7 @@ internal fun FollowSettingsDialog(component: AccountProfileComponent, model: Mod
         }
     }
 
-    SettingsWindow(::back) {
+    ProfileFormWindow(::back) {
         FollowSettingsBody(
             model, picking = source.page == SettingsPage.Languages, discarding = source.page == SettingsPage.Discard,
             interactive = true, returning = returning, back = ::back,
@@ -142,7 +142,7 @@ internal fun FollowSettingsDialog(component: AccountProfileComponent, model: Mod
 }
 
 @Composable
-private fun SettingsWindow(back: () -> Unit, content: @Composable () -> Unit) {
+internal fun ProfileFormWindow(back: () -> Unit, content: @Composable () -> Unit) {
     val latest = androidx.compose.runtime.rememberUpdatedState(content)
     val body = androidx.compose.runtime.remember { androidx.compose.runtime.movableContentOf { latest.value() } }
     if (LocalPostMenuPresentation.current == MenuPresentation.Sheet) {

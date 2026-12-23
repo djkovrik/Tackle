@@ -26,6 +26,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MenuWidth
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
+import com.sedsoftware.tackle.compose.ui.reactions.DetailBody
 import com.sedsoftware.tackle.compose.ui.reactions.FollowConfirmation
 import com.sedsoftware.tackle.compose.ui.reactions.FollowSettingsBody
 import com.sedsoftware.tackle.compose.ui.reactions.followCommands
@@ -33,7 +34,9 @@ import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.root.AccountProfileComponent.Model
+import com.sedsoftware.tackle.root.DetailPage
 import com.sedsoftware.tackle.root.FollowSettings
+import com.sedsoftware.tackle.root.ProfileDetail
 import com.sedsoftware.tackle.root.integration.AccountProfileComponentPreview
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -221,4 +224,52 @@ private fun FollowOverlay(dialog: Boolean, dropdown: Boolean, content: @Composab
             }
         }
     }
+}
+
+private val privateNote = Relationship(author.id, note = "Met at the Sunday ride")
+
+@Preview
+@Composable
+private fun PreviewCandidateNoteHiddenRu160() = FollowSample(privateNote)
+
+@Preview
+@Composable
+private fun PreviewCandidateNoteHiddenEn160() = FollowSample(privateNote)
+
+@Preview
+@Composable
+private fun PreviewCandidateNoteSheetRu160() = DetailSample(privateNote, ProfileDetail(DetailPage.NOTE, "Встретились в парке"))
+
+@Preview
+@Composable
+private fun PreviewCandidateNoteDialogEn160() = DetailSample(privateNote, ProfileDetail(DetailPage.NOTE, privateNote.note), dialog = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateNoteErrorRu160() = DetailSample(privateNote, ProfileDetail(DetailPage.NOTE, "Поездка", failed = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateNoteDeleteEn160() = DetailSample(privateNote, ProfileDetail(DetailPage.DELETE), dialog = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateNoteDiscardRu160() = DetailSample(privateNote, ProfileDetail(DetailPage.DISCARD))
+
+@Preview
+@Composable
+private fun PreviewCandidateFollowerMutualRu160() = DetailSample(activeFollow, ProfileDetail(DetailPage.REMOVE), dialog = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateFollowerMutualEn160() = DetailSample(activeFollow, ProfileDetail(DetailPage.REMOVE), dialog = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateFollowerErrorEn160() = DetailSample(incoming, ProfileDetail(DetailPage.REMOVE, failed = true), dialog = true)
+
+@Composable
+private fun DetailSample(relation: Relationship, form: ProfileDetail, dialog: Boolean = false) = FollowSample(relation, dialog = dialog) {
+    val model = profile.copy(relationship = relation, detail = form)
+    DetailBody(AccountProfileComponentPreview(model), model, interactive = false)
 }

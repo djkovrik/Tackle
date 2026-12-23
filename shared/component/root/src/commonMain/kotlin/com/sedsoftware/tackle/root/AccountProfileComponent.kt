@@ -41,8 +41,8 @@ interface AccountProfileComponent : ProfileRelationshipActions {
         val followSettings: FollowSettings? = null,
         val followFailed: Boolean = false,
         val changeFailed: Boolean = false,
-        // Edits are retried via the current draft, never via a generic button with a potentially stale value.
-        val editFailed: Boolean = false,
+        val detail: ProfileDetail? = null,
+        val notice: DetailNotice? = null,
         val successCount: Int = 0,
         val featuredTags: List<String> = emptyList(),
         val familiarFollowers: List<Account> = emptyList(),
@@ -67,7 +67,15 @@ interface AccountProfileComponent : ProfileRelationshipActions {
             }
 
         val canOpenLists: Boolean
-            get() = canModerate && relationshipAvailable && followSettings == null
+            get() = canModerate && relationshipAvailable && followSettings == null && detail == null
+
+        internal val dirtyNote: Boolean
+            get() = detail != null && detail.page != DetailPage.REMOVE && detail.draft != relationship?.note
+
+        val canOpenDetail: Boolean
+            get() = canOpenLists && relationship?.id == account?.id
+
+        val canRemoveFollower: Boolean get() = canOpenDetail && relationship?.followedBy == true
 
         val relationshipAvailable: Boolean get() = !relationshipBusy && !relationshipFailed && relationship != null
     }
@@ -97,8 +105,8 @@ interface ProfileRelationshipActions {
     fun onEditOptions(options: FollowOptions, source: AccountProfileComponent.Model)
     fun onSaveOptions(source: AccountProfileComponent.Model)
     fun onCloseOptions(source: AccountProfileComponent.Model)
-    fun onRemoveFollower()
-    fun onSaveNote(note: String)
+    fun onDetail(action: DetailAction, source: AccountProfileComponent.Model)
+    fun onEditNote(text: String, source: AccountProfileComponent.Model)
     fun onFamiliarClick(id: String)
 }
 

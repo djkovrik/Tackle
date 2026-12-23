@@ -44,6 +44,7 @@ import tackle.shared.compose.generated.resources.window_close_edit
 import tackle.shared.compose.generated.resources.window_close_editor
 import tackle.shared.compose.generated.resources.window_close_editor_media
 import tackle.shared.compose.generated.resources.window_close_list
+import tackle.shared.compose.generated.resources.window_close_note
 import tackle.shared.compose.generated.resources.window_close_profile
 import tackle.shared.compose.generated.resources.window_close_saving
 import tackle.shared.compose.generated.resources.window_close_stay
@@ -87,6 +88,7 @@ internal fun WindowClosePanel(forms: Set<WindowClose.Form>, stay: () -> Unit, di
                     WindowClose.Form.Edit -> Res.string.window_close_edit
                     WindowClose.Form.Editor -> Res.string.window_close_editor
                     WindowClose.Form.EditorWithAttachments -> Res.string.window_close_editor_media
+                    WindowClose.Form.PrivateNote -> Res.string.window_close_note
                     WindowClose.Form.ListChanges -> Res.string.window_close_list
                     WindowClose.Form.Profile -> Res.string.window_close_profile
                 }

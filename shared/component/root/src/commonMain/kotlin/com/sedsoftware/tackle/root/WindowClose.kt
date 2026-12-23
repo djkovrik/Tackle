@@ -15,7 +15,7 @@ class WindowClose internal constructor(
     lifecycle: Lifecycle,
     private val stack: Value<ChildStack<*, RootComponent.Child>>,
 ) {
-    enum class Form { Profile, Editor, EditorWithAttachments, Edit, Collection, ListChanges }
+    enum class Form { Profile, Editor, EditorWithAttachments, Edit, Collection, ListChanges, PrivateNote }
 
     sealed interface Prompt {
         data object Idle : Prompt
@@ -77,6 +77,7 @@ class WindowClose internal constructor(
             for (entry in watch(root).items) {
                 when (val route = entry.instance) {
                     is RootComponent.Child.Main -> collectTabs(route.component)
+                    is RootComponent.Child.AccountProfile -> collectDetail(route.component)
                     is RootComponent.Child.Lists -> collectLists(route.component)
                     is RootComponent.Child.Collections -> {
                         val component = route.component
@@ -101,6 +102,17 @@ class WindowClose internal constructor(
                     else -> Unit
                 }
             }
+        }
+
+        private fun collectDetail(component: AccountProfileComponent) {
+            val current = component.model.value
+            val form = current.detail ?: return
+            if (form.page == DetailPage.DISCARD || form.page == DetailPage.DELETE) {
+                component.onDetail(DetailAction.BACK, current)
+            }
+            val model = watch(component.model)
+            if (model.relationshipBusy) saving = true
+            if (model.dirtyNote) forms += Form.PrivateNote
         }
 
         private fun collectLists(component: ListsComponent) {

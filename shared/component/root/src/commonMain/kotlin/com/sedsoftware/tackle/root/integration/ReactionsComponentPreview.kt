@@ -40,8 +40,8 @@ class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : Acc
     override fun onEditOptions(options: FollowOptions, source: AccountProfileComponent.Model) = Unit
     override fun onSaveOptions(source: AccountProfileComponent.Model) = Unit
     override fun onCloseOptions(source: AccountProfileComponent.Model) = Unit
-    override fun onRemoveFollower() = Unit
-    override fun onSaveNote(note: String) = Unit
+    override fun onDetail(action: com.sedsoftware.tackle.root.DetailAction, source: AccountProfileComponent.Model) = Unit
+    override fun onEditNote(text: String, source: AccountProfileComponent.Model) = Unit
     override fun onFamiliarClick(id: String) = Unit
     override fun onRetryRelationship(source: AccountProfileComponent.Model) = Unit
     override fun onRetryFamiliar(source: AccountProfileComponent.Model) = Unit

@@ -13,6 +13,7 @@ import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.root.AccountProfileComponent
+import com.sedsoftware.tackle.root.DetailAction
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -262,7 +263,9 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         everySuspend { api.getRelationships(listOf(id)) } returns listOf(mutual)
         everySuspend { api.removeFollower(id) } returns mutual.copy(followedBy = false)
         setUp()
-        repeat(2) { component.onRemoveFollower() }
+        component.onDetail(DetailAction.REMOVE_FOLLOWER, model)
+        val confirmation = model
+        repeat(2) { component.onDetail(DetailAction.CONFIRM, confirmation) }
         assertThat(model.relationship).isEqualTo(mutual.copy(followedBy = false))
         assertThat(model.account?.followingCount).isEqualTo(account.followingCount - 1)
         verifySuspend(exactly(1)) { api.removeFollower(id) }
@@ -276,18 +279,73 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         everySuspend { api.getRelationships(listOf(id)) } returns listOf(saved)
         everySuspend { api.setAccountNote(id, "new") } throws failure
         setUp()
-        component.onSaveNote("new")
-        assertThat(model.changeFailed).isEqualTo(true)
+        component.onDetail(DetailAction.OPEN_NOTE, model)
+        component.onEditNote("new", model)
+        component.onDetail(DetailAction.CONFIRM, model)
+        assertThat(model.detail?.failed).isEqualTo(true)
         assertThat(model.relationship).isEqualTo(saved)
-        assertThat(errors.single()).isEqualTo(failure)
+        assertThat(model.detail?.draft).isEqualTo("new")
+        component.onRetryChange()
+        verifySuspend(exactly(1)) { api.setAccountNote(id, "new") }
         everySuspend { api.setAccountNote(id, "new") } returns updated
-        repeat(2) { component.onRetryChange() }
+        val retry = model
+        repeat(2) { component.onDetail(DetailAction.CONFIRM, retry) }
         assertThat(model.changeFailed).isEqualTo(false)
         assertThat(model.relationship).isEqualTo(updated)
-        verifySuspend(exactly(2)) { api.setAccountNote(id, "new") }
+        verifySuspend(exactly(1)) { api.setAccountNote(id, "new") }
         everySuspend { api.setAccountNote(id, "") } returns initial
-        component.onSaveNote("")
+        component.onDetail(DetailAction.OPEN_ROW, model)
+        component.onEditNote("", model)
+        component.onDetail(DetailAction.CONFIRM, model)
+        verifySuspend(exactly(0)) { api.setAccountNote(id, "") }
+        component.onDetail(DetailAction.CONFIRM, model)
         assertThat(model.relationship).isEqualTo(initial)
+    }
+
+    @Test
+    fun omittedNoteCannotAcknowledgeDeletionEvenDuringReconciliation() = runTest {
+        val saved = initial.copy(note = "private")
+        val omitted = initial.copy(noteProvided = false)
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(saved)
+        everySuspend { api.setAccountNote(id, "") } returns omitted
+        setUp()
+        component.onDetail(DetailAction.OPEN_ROW, model)
+        component.onDetail(DetailAction.DELETE_NOTE, model)
+        component.onDetail(DetailAction.CONFIRM, model)
+        assertThat(model.relationship).isEqualTo(saved)
+        assertThat(model.detail?.failed).isEqualTo(true)
+        everySuspend { api.getRelationships(listOf(id)) } throws failure
+        component.onDetail(DetailAction.DELETE_NOTE, model)
+        component.onDetail(DetailAction.CONFIRM, model)
+        assertThat(model.detail?.checking).isEqualTo(true)
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(omitted)
+        component.onDetail(DetailAction.CONFIRM, model)
+        assertThat(model.detail?.checking).isEqualTo(true)
+        assertThat(model.relationship).isEqualTo(saved)
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial)
+        component.onDetail(DetailAction.CONFIRM, model)
+        assertThat(model.detail).isEqualTo(null)
+        assertThat(model.relationship).isEqualTo(initial)
+        verifySuspend(exactly(2)) { api.setAccountNote(id, "") }
+    }
+
+    @Test
+    fun wrongReceiptChecksOnlyTheViewedIdAndPreservesMutualStateUntilConfirmed() = runTest {
+        val mutual = initial.copy(following = true, followedBy = true, note = "private")
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(mutual)
+        everySuspend { api.removeFollower(id) } returns Relationship("another")
+        setUp()
+        val before = model
+        component.onDetail(DetailAction.REMOVE_FOLLOWER, model)
+        component.onDetail(DetailAction.CONFIRM, model)
+        assertThat(model.account).isEqualTo(before.account)
+        assertThat(model.relationship).isEqualTo(mutual)
+        assertThat(model.detail?.failed).isEqualTo(true)
+        component.onDetail(DetailAction.BACK, model)
+        component.onDetail(DetailAction.REMOVE_FOLLOWER, before)
+        assertThat(model.detail).isNull()
+        verifySuspend(exactly(2)) { api.getRelationships(listOf(id)) }
+        verifySuspend(exactly(1)) { api.removeFollower(id) }
     }
 
     @Test
@@ -296,7 +354,9 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         everySuspend { api.follow(id, null) } calls { result.await() }
         setUp()
         repeat(2) { component.onFollow() }
-        component.onSaveNote("ignored")
+        component.onDetail(DetailAction.OPEN_NOTE, model)
+        component.onEditNote("ignored", model)
+        component.onDetail(DetailAction.CONFIRM, model)
         component.onSafetyClick()
         assertThat(safetyTargets).isEmpty()
         assertThat(model.relationshipBusy).isEqualTo(true)
@@ -333,7 +393,9 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         everySuspend { api.setAccountNote(id, "new") } returns updated
         setUp()
         assertThat(model.familiarFailed).isEqualTo(true)
-        component.onSaveNote("new")
+        component.onDetail(DetailAction.OPEN_NOTE, model)
+        component.onEditNote("new", model)
+        component.onDetail(DetailAction.CONFIRM, model)
         everySuspend { api.getFamiliarFollowers(id) } returns listOf(account, familiar, familiar, account.copy(id = ""))
         component.onRetryFamiliar()
         assertThat(model.familiarFailed).isEqualTo(false)

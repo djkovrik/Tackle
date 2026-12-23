@@ -983,7 +983,9 @@ private fun RootComponent.checkOwnProfile(authorized: AuthorizedApi, ownId: Stri
     assertThat(profile.component.model.value.account).isEqualTo(own)
     assertThat(profile.component.model.value.relationship).isNull()
     profile.component.onFollow()
-    profile.component.onSaveNote("ignored")
+    profile.component.onDetail(com.sedsoftware.tackle.root.DetailAction.OPEN_NOTE, profile.component.model.value)
+    profile.component.onEditNote("ignored", profile.component.model.value)
+    profile.component.onDetail(com.sedsoftware.tackle.root.DetailAction.CONFIRM, profile.component.model.value)
     verifySuspend(exactly(0)) { authorized.getRelationships(any()) }
     verifySuspend(exactly(0)) { authorized.getFamiliarFollowers(any()) }
     verifySuspend(exactly(0)) { authorized.getAccountFeaturedTags(any()) }

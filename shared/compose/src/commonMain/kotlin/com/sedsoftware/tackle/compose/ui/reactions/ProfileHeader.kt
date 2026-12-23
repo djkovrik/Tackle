@@ -117,7 +117,7 @@ internal fun ProfileIdentity(
 internal fun Account.handle() = "@" + acct.ifBlank { username }.removePrefix("@")
 
 @Composable
-private fun ProfileAvatar(account: Account, modifier: Modifier = Modifier) {
+internal fun ProfileAvatar(account: Account, modifier: Modifier = Modifier) {
     val image = account.avatarStatic.profileImage("avatars")
     var failed by remember(image) { mutableStateOf(false) }
     Box(

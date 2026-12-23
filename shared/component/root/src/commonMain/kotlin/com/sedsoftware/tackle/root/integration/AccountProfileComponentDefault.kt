@@ -6,6 +6,7 @@ import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.items.setActiveItems
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.subscribe
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
@@ -18,7 +19,11 @@ import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.AccountProfileComponent.Model
+import com.sedsoftware.tackle.root.DetailAction
+import com.sedsoftware.tackle.root.DetailNotice
+import com.sedsoftware.tackle.root.DetailPage
 import com.sedsoftware.tackle.root.FollowSettings
+import com.sedsoftware.tackle.root.ProfileDetail
 import com.sedsoftware.tackle.root.equivalentTo
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.utils.StringUtils
@@ -49,6 +54,7 @@ internal class AccountProfileComponentDefault(
     private val onError: (Throwable) -> Unit,
     private val isCurrentRoute: () -> Boolean = { true },
     private val locales: () -> List<AppLocale> = { emptyList() },
+    sessionRevision: kotlinx.coroutines.flow.StateFlow<Long>? = null,
     private val sessionCurrent: () -> Boolean = { true },
 ) : AccountProfileComponent, ComponentContext by componentContext {
     private val scope = CoroutineScope(dispatchers.main)
@@ -65,6 +71,9 @@ internal class AccountProfileComponentDefault(
     private fun active() = scope.isActive && sessionCurrent() && isCurrentRoute()
 
     init {
+        val back = BackCallback { onBack() }
+        val subscription = state.subscribe { back.isEnabled = it.detail != null }
+        backHandler.register(back)
         var paused = false
         lifecycle.subscribe(
             onPause = { paused = true },
@@ -76,13 +85,36 @@ internal class AccountProfileComponentDefault(
                 }
                 paused = false
             },
-            onDestroy = { scope.cancel() },
+            onDestroy = {
+                subscription.cancel()
+                backHandler.unregister(back)
+                scope.cancel()
+            },
         )
+        if (sessionRevision != null) scope.launch {
+            sessionRevision.collect {
+                if (state.value.relationship != null && !sessionCurrent()) {
+                    val current = state.value
+                    retryChange = null
+                    state.value = current.copy(
+                        detail = null, notice = null, followSettings = null,
+                        relationship = current.relationship?.copy(note = ""),
+                        relationshipBusy = false, relationshipFailed = true,
+                        relationshipAttempt = current.relationshipAttempt + 1,
+                    )
+                }
+            }
+        }
         refresh()
     }
 
     override fun onBack() {
-        if (scope.isActive && isCurrentRoute()) close()
+        if (!scope.isActive || !isCurrentRoute()) return
+        if (state.value.detail != null && sessionCurrent()) {
+            onDetail(DetailAction.BACK, state.value)
+        } else {
+            close()
+        }
     }
 
     override fun onCollectionsClick() {
@@ -186,7 +218,8 @@ internal class AccountProfileComponentDefault(
         val current = state.value
         return active() && !current.relationshipBusy && !source.relationshipBusy &&
             source.visit == current.visit && source.relationshipAttempt == current.relationshipAttempt &&
-            source.followSettings === current.followSettings && source.relationship == current.relationship
+            source.detail === current.detail && source.followSettings === current.followSettings &&
+            source.relationship == current.relationship
     }
 
     override fun onFollow(source: Model) {
@@ -203,13 +236,13 @@ internal class AccountProfileComponentDefault(
 
     override fun onOpenOptions(source: Model) {
         val relation = source.relationship ?: return
-        if (!accepts(source) || source.followSettings != null) return
+        if (!accepts(source) || source.followSettings != null || source.detail != null) return
         if (source.relationshipFailed || !relation.following) return
         val attempt = source.relationshipAttempt + 1
         retryChange = null
         state.value = state.value.copy(
             followSettings = FollowSettings(relation.options), relationshipAttempt = attempt,
-            changeFailed = false, editFailed = false, followFailed = false,
+            changeFailed = false, notice = null, followFailed = false,
         )
         scope.launch {
             val languages = request {
@@ -245,12 +278,59 @@ internal class AccountProfileComponentDefault(
         state.value = state.value.copy(followSettings = null, relationshipAttempt = source.relationshipAttempt + 1)
     }
 
-    override fun onRemoveFollower() {
-        if (state.value.relationship?.followedBy == true) change(Change.REMOVE_FOLLOWER) { relationships.removeFollower(it) }
+    override fun onEditNote(text: String, source: Model) {
+        val form = source.detail ?: return
+        if (!accepts(source) || form.page != DetailPage.NOTE) return
+        if (form.checking || source.relationshipFailed || text == form.draft) return
+        state.value = state.value.copy(detail = form.copy(draft = text, failed = false, deleting = false))
     }
 
-    override fun onSaveNote(note: String) {
-        if (state.value.relationship?.note != note) change(Change.NOTE) { relationships.saveNote(it, note) }
+    override fun onDetail(action: DetailAction, source: Model) {
+        if (!accepts(source)) return
+        val current = state.value
+        val saved = current.relationship?.note ?: return
+        val form = current.detail
+        if (form == null) return openDetail(action, current, saved)
+        when (action) {
+            DetailAction.BACK -> {
+                val next = when {
+                    form.page == DetailPage.DELETE || form.page == DetailPage.DISCARD -> form.copy(page = DetailPage.NOTE)
+                    form.page == DetailPage.NOTE && form.draft != saved -> form.copy(page = DetailPage.DISCARD)
+                    else -> null
+                }
+                state.value = current.copy(detail = next)
+            }
+            DetailAction.DELETE_NOTE -> if (form.page == DetailPage.NOTE && saved.isNotEmpty() && !form.checking) {
+                state.value = current.copy(detail = form.copy(page = DetailPage.DELETE))
+            }
+            DetailAction.CONFIRM -> confirmDetail(current, form, saved)
+            else -> Unit
+        }
+    }
+
+    private fun openDetail(action: DetailAction, current: Model, saved: String) {
+        if (!current.canOpenDetail) return
+        val opened = when {
+            action == DetailAction.REMOVE_FOLLOWER && current.canRemoveFollower -> ProfileDetail(DetailPage.REMOVE)
+            action == DetailAction.OPEN_NOTE -> ProfileDetail(DetailPage.NOTE, saved)
+            action == DetailAction.OPEN_ROW && saved.isNotEmpty() -> ProfileDetail(DetailPage.NOTE, saved, fromRow = true)
+            else -> return
+        }
+        state.value = current.copy(detail = opened, notice = null, relationshipAttempt = current.relationshipAttempt + 1)
+    }
+
+    private fun confirmDetail(current: Model, form: ProfileDetail, saved: String) {
+        when {
+            form.page == DetailPage.DISCARD -> state.value = current.copy(detail = null)
+            form.checking || current.relationshipFailed -> onRetryRelationship(current)
+            form.page == DetailPage.REMOVE && current.relationship?.followedBy == true ->
+                change(Change.REMOVE_FOLLOWER) { relationships.removeFollower(it) }
+            form.page == DetailPage.DELETE && saved.isNotEmpty() -> change(Change.DELETE) { relationships.saveNote(it, "") }
+            form.page == DetailPage.NOTE && form.canSave(saved) -> {
+                if (form.draft.isBlank()) state.value = current.copy(detail = form.copy(page = DetailPage.DELETE))
+                else change(Change.NOTE) { relationships.saveNote(it, form.draft) }
+            }
+        }
     }
 
     override fun onFamiliarClick(id: String) {
@@ -259,7 +339,7 @@ internal class AccountProfileComponentDefault(
     }
 
     override fun onRetryChange(source: Model) {
-        if (!accepts(source) || !source.changeFailed) return
+        if (!accepts(source) || source.detail != null || !source.changeFailed) return
         retryChange?.invoke()
     }
 
@@ -313,7 +393,11 @@ internal class AccountProfileComponentDefault(
             relationshipBusy = true, relationshipFailed = false, relationshipAttempt = state.value.relationshipAttempt + 1,
         )
         scope.launch {
-            val result = request { relationships.load(id) }
+            val snapshot = state.value
+            val result = request {
+                val response = relationships.load(id)
+                response.checkedNote(snapshot)
+            }
             val current = state.value
             val before = current.relationship
             val relation = result.getOrNull() ?: before
@@ -324,6 +408,8 @@ internal class AccountProfileComponentDefault(
             val saved = form?.checking == true && result.getOrNull()?.let {
                 it.following && form.draft.equivalentTo(it.options)
             } == true
+            val detail = current.detail
+            val verified = detail?.checking == true && result.getOrNull()?.let(detail::confirmedBy) == true
             val applied = current.followFailed && confirmed(result.getOrNull())
             // An accepted request racing withdrawal needs fresh consent to unfollow.
             val superseded = before != null && relation != null && before.statusChanged(relation)
@@ -337,9 +423,10 @@ internal class AccountProfileComponentDefault(
                 relationshipFailed = result.isFailure,
                 followSettings = if (saved) null else form?.refreshed(result),
                 followFailed = current.followFailed && retryChange != null,
-                successCount = current.successCount + if (applied || saved) 1 else 0,
+                successCount = current.successCount + if (applied || saved || verified) 1 else 0,
                 changeFailed = retryChange != null,
-                editFailed = current.editFailed && retryChange != null,
+                notice = if (verified) detail?.notice() else null,
+                detail = detail?.refreshed(result, verified),
             )
             result.exceptionOrNull()?.let(onError)
         }
@@ -360,7 +447,7 @@ internal class AccountProfileComponentDefault(
         }
     }
 
-    private enum class Change { FOLLOW, WITHDRAW, SETTINGS, NOTE, REMOVE_FOLLOWER }
+    private enum class Change { FOLLOW, WITHDRAW, SETTINGS, NOTE, DELETE, REMOVE_FOLLOWER }
 
     private fun confirmed(relation: Relationship?): Boolean {
         relation ?: return false
@@ -377,35 +464,53 @@ internal class AccountProfileComponentDefault(
         val before = current.relationship ?: return
         val settings = kind == Change.SETTINGS
         val follow = kind == Change.FOLLOW || kind == Change.WITHDRAW
-        if (!active() || !current.relationshipAvailable || settings != (current.followSettings != null)) return
+        val detail = current.detail?.copy(deleting = kind == Change.DELETE, failed = false)
+        val conflicting = (follow || settings) && detail != null
+        val unavailable = !active() || !current.relationshipAvailable
+        if (unavailable || settings != (current.followSettings != null) || conflicting) return
         retryChange = null
         followIntent = kind.takeIf { follow }
         // Revoke Add in every retained picker before the server can accept this operation.
         // The initiating profile can be popped while the response is pending.
         if (kind == Change.WITHDRAW) onFollowing(account.id, false)
         state.value = current.copy(
-            relationshipBusy = true, changeFailed = false, editFailed = false, followFailed = false,
+            relationshipBusy = true, changeFailed = false, notice = null, followFailed = false,
             relationshipAttempt = current.relationshipAttempt + 1,
+            detail = detail,
             followSettings = current.followSettings?.copy(failed = false),
         )
         scope.launch {
-            val result = request { operation(account.id).also { require(it.id == account.id) } }
+            val result = request {
+                val receipt = operation(account.id)
+                require(receipt.id == account.id)
+                // A private write cannot authorize a change of subscription or settings.
+                when {
+                    detail == null -> if (receipt.noteProvided) receipt else receipt.copy(note = before.note)
+                    !detail.confirmedBy(receipt) -> error("Unconfirmed profile change")
+                    kind == Change.REMOVE_FOLLOWER -> before.copy(followedBy = false)
+                    else -> before.copy(note = receipt.note)
+                }
+            }
             val after = result.getOrElse { error ->
                 // Never capture a settings payload in the generic retry closure.
-                if (!settings) retryChange = { change(kind, operation) }
-                val verify = (follow || settings) && !error.definiteRejection()
+                if (follow) retryChange = { change(kind, operation) }
+                val verify = !error.definiteRejection()
                 state.value = state.value.copy(
-                    relationshipBusy = verify, changeFailed = !settings, editFailed = kind == Change.NOTE, followFailed = follow,
+                    relationshipBusy = verify, changeFailed = follow, followFailed = follow,
+                    detail = detail?.copy(
+                        page = if (detail.deleting) DetailPage.NOTE else detail.page, failed = true, checking = verify,
+                    ),
                     followSettings = current.followSettings?.copy(failed = true, checking = verify),
                 )
                 if (kind == Change.WITHDRAW && !verify) onFollowing(account.id, before.following)
                 if (verify) loadRelationship(account.id) else onError(error)
                 return@launch
             }
-            onFollowing(account.id, after.following)
+            if (detail == null) onFollowing(account.id, after.following)
             state.value = state.value.copy(
                 account = relationships.updateCounts(account, before, after),
                 relationship = after,
+                detail = null, notice = detail?.notice(),
                 followSettings = null,
                 relationshipBusy = false,
                 successCount = current.successCount + if (!follow || confirmed(after)) 1 else 0,
@@ -457,3 +562,24 @@ private fun FollowSettings.refreshed(result: Result<Relationship>): FollowSettin
 }
 
 private fun Relationship.statusChanged(other: Relationship) = following != other.following || requested != other.requested
+
+private fun Relationship.checkedNote(snapshot: AccountProfileComponent.Model): Relationship {
+    if (noteProvided) return this
+    val previous = snapshot.relationship?.note.orEmpty()
+    // Missing data cannot confirm a clear or erase a private note during an unrelated refresh.
+    if (snapshot.detail?.page == DetailPage.REMOVE) return copy(note = previous)
+    check(snapshot.detail == null && previous.isEmpty())
+    return this
+}
+
+private fun ProfileDetail.refreshed(result: Result<Relationship>, verified: Boolean): ProfileDetail? = when {
+    verified || (page == DetailPage.REMOVE && result.getOrNull()?.followedBy == false) -> null
+    checking && result.isSuccess -> copy(checking = false)
+    else -> this
+}
+
+private fun ProfileDetail.notice() = when {
+    page == DetailPage.REMOVE -> DetailNotice.REMOVED
+    deleting -> DetailNotice.DELETED
+    else -> DetailNotice.SAVED
+}
