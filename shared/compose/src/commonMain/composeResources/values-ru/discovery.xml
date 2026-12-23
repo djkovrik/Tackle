@@ -24,7 +24,10 @@
     <string name="discovery_save_error">Не удалось сохранить изменение.</string>
     <string name="discovery_tag_error">Не удалось загрузить информацию о теге.</string>
     <string name="discovery_link_error">Публикации по этой ссылке больше недоступны.</string>
-    <string name="discovery_link_posts">Показать публикации с этой ссылкой</string>
+    <string name="discovery_site">Открыть сайт</string>
+    <string name="discovery_site_failed">Не удалось открыть сайт.</string>
+    <string name="discovery_actions">Действия со ссылкой</string>
+    <string name="discovery_link_posts">Посты по ссылке</string>
     <string name="discovery_links_disabled">На этом сервере ленты ссылок недоступны.</string>
     <string name="discovery_back_links">К ссылкам</string>
 </resources>

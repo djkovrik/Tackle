@@ -22,7 +22,10 @@
     <string name="discovery_save_error">Couldn’t save the change.</string>
     <string name="discovery_tag_error">Couldn’t load hashtag details.</string>
     <string name="discovery_link_error">Posts for this link are no longer available.</string>
-    <string name="discovery_link_posts">View posts sharing this link</string>
+    <string name="discovery_site">Open website</string>
+    <string name="discovery_site_failed">Couldn’t open the website.</string>
+    <string name="discovery_actions">Link actions</string>
+    <string name="discovery_link_posts">Posts sharing this link</string>
     <string name="discovery_links_disabled">Link timelines aren’t available on this server.</string>
     <string name="discovery_back_links">Back to links</string>
 </resources>

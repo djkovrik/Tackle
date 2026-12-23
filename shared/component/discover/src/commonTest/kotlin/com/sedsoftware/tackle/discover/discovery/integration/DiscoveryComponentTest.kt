@@ -296,15 +296,133 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
     }
 
     @Test
-    fun versionLookupFailureDisablesOnlyTheLinkTimelineUnlessUnauthorized() = runTest {
+    fun articleRequiresExactAbsoluteUrlAndLiveSheet() = runTest {
+        val invalid = listOf("example.org/path", "javascript:alert(1)", "https://bad host/", "https://name@host.invalid/")
+        val valid = "HTTP://Example.org:8080/a%2Fb?a=1+2&x=%23#part"
+        everySuspend { api.getTrendingLinks(0, 20) } returns (invalid + valid).map { link.copy(url = it) }
+        component.onSection(Section.Links)
+        for (address in invalid) {
+            component.onSelectArticle(address)
+            val selection = requireNotNull(state.article)
+            assertThat(component.onWebsite(selection)).isNull()
+            component.onOpenLink(address)
+            assertThat(state.section).isEqualTo(Section.Links)
+            assertThat(back.back()).isTrue()
+            assertThat(state.article).isNull()
+        }
+        component.onSelectArticle(valid)
+        val old = requireNotNull(state.article)
+        assertThat(component.onWebsite(old)).isEqualTo(valid)
+        component.onSelectArticle(valid)
+        assertThat(component.onWebsite(old)).isNull()
+        val current = requireNotNull(state.article)
+        activeSession = false
+        assertThat(component.onWebsite(current)).isNull()
+        component.onOpenLink(valid)
+        assertThat(state.links).isEmpty()
+        verifySuspend(exactly(0)) { api.getLinkTimeline(any(), any(), any()) }
+    }
+
+    @Test
+    fun closedLinkHasNoRetryAndBackRestoresFailedListAppend() = runTest {
+        everySuspend { api.getTrendingLinks(0, 20) } returns List(20) { link }
+        everySuspend { api.getTrendingLinks(20, 20) } throws offline
+        everySuspend { api.getLinkTimeline(url, null, 20) } throws TackleException.RemoteServerException(null, 403, null)
+        component.onSection(Section.Links)
+        component.onLoadMore()
+        val failedPage = state
+        component.onSelectArticle(url)
+        component.onOpenLink(url)
+        component.onRefresh()
+        component.onRetry()
+        assertThat(state.feedback).isEqualTo(Feedback.LINK_UNAVAILABLE)
+        assertThat(back.back()).isTrue()
+        assertThat(state).isEqualTo(failedPage)
+        everySuspend { api.getTrendingLinks(20, 20) } returns emptyList()
+        component.onRetry()
+        assertThat(state.feedback).isNull()
+        verifySuspend(exactly(2)) { api.getTrendingLinks(20, 20) }
+        verifySuspend(exactly(1)) { api.getLinkTimeline(url, null, 20) }
+    }
+
+    @Test
+    fun hiddenDuplicateAndReappliedWarningSurviveOverlapsAndTabCache() = runTest {
+        val filter = Filter("hide", "Hidden", listOf(FilterContext.PUBLIC), null, FilterAction.HIDE, emptyList(), emptyList())
+        val hidden = post.copy(filtered = listOf(FilterResult(filter, emptyList(), emptyList())))
+        val another = post.copy(id = "next")
+        everySuspend { api.getTrendingStatuses(0, 20) } returns List(20) { post }
+        everySuspend { api.getTrendingStatuses(20, 20) } returns List(19) { hidden } + another
+        everySuspend { api.getTrendingStatuses(40, 20) } returns listOf(post, another)
+        component.onSection(Section.Posts)
+        component.onLoadMore()
+        assertThat(state.statuses).isEqualTo(listOf(another))
+        component.onSection(Section.Links)
+        component.updateStatus(another.copy(spoilerText = "Warning", sensitive = true))
+        component.updateStatus(another)
+        component.onSection(Section.Posts)
+        component.onLoadMore()
+        assertThat(state.statuses.single().spoilerText).isEqualTo("Warning")
+        assertThat(state.statuses.single().sensitive).isTrue()
+        component.onStatusClick(post.id)
+        assertThat(componentOutput).isEmpty()
+        verifySuspend(exactly(1)) { api.getTrendingStatuses(0, 20) }
+    }
+
+    @Test
+    fun versionLookupFailureAllowsExplicitRetryUnlessUnauthorized() = runTest {
         versionError = offline
         component.onSection(Section.Links)
+        assertThat(state.feedback).isEqualTo(Feedback.LOAD_FAILED)
+        versionError = null
+        component.onRetry()
         assertThat(state.links).isEqualTo(listOf(link))
-        assertThat(state.canOpenLink).isFalse()
+        assertThat(state.canOpenLink).isTrue()
         versionError = TackleException.RemoteServerException(null, 401, null)
         component.onRefresh()
         assertThat(state.feedback).isEqualTo(Feedback.LOAD_FAILED)
         assertThat(componentOutput.single() is ComponentOutput.Common.ErrorCaught).isTrue()
+    }
+
+    @Test
+    fun openingAndAppendingRetryTheFailedCapabilityLookupWithoutLosingCursor() = runTest {
+        everySuspend { api.getLinkTimeline(url, null, 20) } returns StatusPage(listOf(post), "cursor")
+        everySuspend { api.getLinkTimeline(url, "cursor", 20) } returns StatusPage(emptyList(), null)
+        component.onSection(Section.Links)
+        versionError = offline
+        component.onOpenLink(url)
+        assertThat(state.feedback).isEqualTo(Feedback.LOAD_FAILED)
+        versionError = null
+        component.onRetry()
+        versionError = offline
+        component.onLoadMore()
+        assertThat(state.feedback).isEqualTo(Feedback.LOAD_FAILED)
+        assertThat(state.statuses).isEqualTo(listOf(post))
+        versionError = null
+        component.onRetry()
+        assertThat(state.feedback).isNull()
+        component.onCloseLink()
+        assertThat(state.canOpenLink).isTrue()
+        verifySuspend(exactly(1)) { api.getLinkTimeline(url, null, 20) }
+        verifySuspend(exactly(1)) { api.getLinkTimeline(url, "cursor", 20) }
+    }
+
+    @Test
+    fun notImplementedIsRememberedAfterAppendAndRefresh() = runTest {
+        everySuspend { api.getTrendingLinks(0, 20) } returns List(20) { link }
+        everySuspend { api.getTrendingLinks(20, 20) } returns listOf(link)
+        everySuspend { api.getLinkTimeline(url, null, 20) } throws TackleException.RemoteServerException(null, 501, null)
+        component.onSection(Section.Links)
+        component.onOpenLink(url)
+        assertThat(state.feedback).isEqualTo(Feedback.LINK_UNSUPPORTED)
+        component.onCloseLink()
+        component.onLoadMore()
+        assertThat(state.canOpenLink).isFalse()
+        component.onSelectArticle(url)
+        component.onOpenLink(url)
+        assertThat(component.onWebsite(requireNotNull(state.article))).isEqualTo(url)
+        component.onRefresh()
+        assertThat(state.canOpenLink).isFalse()
+        verifySuspend(exactly(1)) { api.getLinkTimeline(url, null, 20) }
     }
 
     @Test
@@ -320,7 +438,7 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
         assertThat(state.canOpenLink).isTrue()
         version = 0
         component.onSection(Section.Link(url))
-        assertThat(state.feedback).isEqualTo(Feedback.LINK_UNAVAILABLE)
+        assertThat(state.feedback).isEqualTo(Feedback.LINK_UNSUPPORTED)
         verifySuspend(exactly(0)) { api.getLinkTimeline(any(), any(), any()) }
     }
 

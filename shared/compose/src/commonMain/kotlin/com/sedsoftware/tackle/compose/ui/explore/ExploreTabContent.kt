@@ -102,7 +102,9 @@ internal fun ExploreTabContent(component: ExploreTabComponent, modifier: Modifie
         ) {
             MulberryTheme {
                 Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-                    SearchInput(search, model, component.discovery, discovery.busy, editing, { editing = it }, ::back)
+                    if (discovery.section !is DiscoveryComponent.Section.Link) {
+                        SearchInput(search, model, component.discovery, discovery.busy, editing, { editing = it }, ::back)
+                    }
                     if (browsing) {
                         DiscoveryContent(component.discovery, pages)
                     } else {

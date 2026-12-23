@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
+import com.sedsoftware.tackle.compose.ui.discover.ArticleActions
 import com.sedsoftware.tackle.compose.ui.discover.DirectoryForm
 import com.sedsoftware.tackle.compose.ui.discover.FollowedTagsContent
 import com.sedsoftware.tackle.compose.ui.main.MainContent
@@ -17,6 +19,11 @@ import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Feedback
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Model
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
 import com.sedsoftware.tackle.discover.discovery.integration.DiscoveryComponentPreview
+import com.sedsoftware.tackle.domain.model.Filter
+import com.sedsoftware.tackle.domain.model.FilterResult
+import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.HashTag
 import com.sedsoftware.tackle.domain.model.HashTagHistory
 import com.sedsoftware.tackle.domain.model.PreviewCard
@@ -50,8 +57,8 @@ private val discoveryTags = listOf("Cycling", "NaturePhotography", "UrbanDesign"
 }
 
 private val article = PreviewCard(
-    "https://example.org/riverside", "New cycle paths connect the two banks of the river", "", PreviewCardType.LINK,
-    emptyList(), "", "", "", 0, 0, "", "", "",
+    "https://example.org/riverside?trail=upper&route=1#map", "New cycle paths connect the two banks of the river", "", PreviewCardType.LINK,
+    emptyList(), "", "", "", 0, 0, "https://image.invalid/river", "", "",
 )
 
 private val discoveryPost = "Let’s explore the new cycle paths this Saturday! #Cycling".let { text ->
@@ -68,19 +75,36 @@ private fun DiscoveryPreview(model: Model) = ScreenPreview {
 @Composable
 private fun PreviewDiscoveryTags() = DiscoveryPreview(Model(tags = discoveryTags, hasMore = true))
 
-@Preview
-@Composable
-private fun PreviewDiscoveryPosts() = DiscoveryPreview(
-    Model(Section.Posts, statuses = listOf(discoveryPost, discoveryPost.copy(id = "second", spoilerText = "Race results")))
+private val photos = StatusPreviewStubs.statusWithImageAttachments.mediaAttachments.take(1)
+private val warning = Filter("1", "Route", listOf(FilterContext.PUBLIC), null, FilterAction.WARN, emptyList(), emptyList())
+private val popular = listOf(
+    discoveryPost.copy(mediaAttachments = photos),
+    discoveryPost.copy(id = "second", spoilerText = "Race results", mediaAttachments = photos),
+    discoveryPost.copy(id = "photo", contentAsPlainText = "", mediaAttachments = photos),
+    discoveryPost.copy(id = "filtered", filtered = listOf(FilterResult(warning, emptyList(), emptyList()))),
+    discoveryPost.copy(id = "sensitive", sensitive = true, mediaAttachments = photos),
+)
+private val articles = listOf(
+    article,
+    article.copy(url = "https://example.net/weekend", image = "", title = "An illustrated guide to weekend trips"),
+    article.copy(url = "https://travel.example.org/map", title = ""),
 )
 
 @Preview
 @Composable
-private fun PreviewDiscoveryLinks() = DiscoveryPreview(Model(Section.Links, links = listOf(article), canOpenLink = true))
+private fun PreviewDiscoveryPosts() = DiscoveryPreview(
+    Model(Section.Posts, statuses = popular)
+)
 
 @Preview
 @Composable
-private fun PreviewDiscoveryLinkTimeline() = DiscoveryPreview(Model(Section.Link(article.url), statuses = listOf(discoveryPost)))
+private fun PreviewDiscoveryLinks() = DiscoveryPreview(Model(Section.Links, links = articles, canOpenLink = true))
+
+@Preview
+@Composable
+private fun PreviewDiscoveryLinkTimeline() = DiscoveryPreview(
+    Model(Section.Link(article.url), statuses = listOf(discoveryPost) + popular.drop(1)),
+)
 
 @Preview
 @Composable
@@ -243,3 +267,46 @@ private fun PreviewCandidateFollowedNoHistory() = ScreenPreview {
 
 private const val NARROW_WIDTH = 320
 private const val LARGE_FONT = 1.6f
+
+@Composable
+private fun ArticleScene() = NarrowExplore {
+    SheetPreview { MulberryTheme { ArticleActions(article.url, true, {}, {}, {}) } }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateDiscoveryActionsRu160() = ArticleScene()
+
+@Preview
+@Composable
+private fun PreviewCandidateDiscoveryActionsEn160() = ArticleScene()
+
+@Preview
+@Composable
+private fun PreviewCandidateDiscoveryUnsupported() = DiscoveryPreview(Model(Section.Links, links = articles))
+
+@Preview
+@Composable
+private fun PreviewCandidateDiscoveryHiddenRu160() = NarrowExplore {
+    CompositionLocalProvider(LocalReadingPreferences provides UserPreferences(expandMedia = "hide_all")) {
+        PreviewDiscoveryLinks()
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateDiscoveryPostsEn160() = NarrowExplore { PreviewDiscoveryPosts() }
+
+@Preview
+@Composable
+private fun PreviewCandidateDiscoveryPostsRu160() = NarrowExplore { PreviewDiscoveryPosts() }
+
+@Preview
+@Composable
+private fun PreviewCandidateDiscoveryExpired() =
+    DiscoveryPreview(Model(Section.Link(article.url), feedback = Feedback.LINK_UNAVAILABLE))
+
+@Preview
+@Composable
+private fun PreviewCandidateDiscoveryPageRetry() =
+    DiscoveryPreview(Model(Section.Link(article.url), statuses = popular.take(2), hasMore = true, feedback = Feedback.LOAD_FAILED))

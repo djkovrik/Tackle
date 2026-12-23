@@ -7,12 +7,13 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.model.HashTag
 import com.sedsoftware.tackle.domain.model.Status
-import com.sedsoftware.tackle.domain.model.isHiddenIn
-import com.sedsoftware.tackle.domain.model.type.FilterContext
-import kotlinx.coroutines.CancellationException
+import com.sedsoftware.tackle.utils.extension.webDestination
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal class DiscoveryManager(
     private val api: DiscoveryApi,
+    private val sessionActive: () -> Boolean,
     private val mastodonApiVersion: suspend () -> Int?,
 ) {
     data class Cursor(val offset: Int = 0, val maxId: String? = null)
@@ -27,6 +28,7 @@ internal class DiscoveryManager(
         }
         Section.Links -> {
             val supported = supportsLinks()
+            ensureCurrent()
             val links = api.getTrendingLinks(cursor.offset, LIMIT)
             val rows = (current.links + links).distinctBy { it.url }
             Page(current.copy(links = rows, canOpenLink = supported), cursor.after(links.size))
@@ -58,29 +60,47 @@ internal class DiscoveryManager(
     }
 
     private suspend fun timeline(current: Model, url: String, cursor: Cursor): Page {
-        val unavailable = Page(current.copy(feedback = Feedback.LINK_UNAVAILABLE))
-        if (!supportsLinks()) return unavailable
+        val unsupported = Page(current.copy(feedback = Feedback.LINK_UNSUPPORTED))
+        if (webDestination(url)?.url != url || !supportsLinks()) return unsupported
+        ensureCurrent()
         return try {
             val page = api.getLinkTimeline(url, cursor.maxId, LIMIT)
             Page(current.withPosts(page.items), page.nextMaxId.asCursor())
         } catch (error: TackleException.RemoteServerException) {
             // A link can stop trending between visiting the list and opening the feed.
-            if (error.code == NOT_FOUND || error.code == FORBIDDEN) unavailable else throw error
+            when (error.code) {
+                NOT_FOUND, FORBIDDEN -> Page(current.copy(feedback = Feedback.LINK_UNAVAILABLE))
+                NOT_IMPLEMENTED -> {
+                    ensureCurrent()
+                    rejectedLinkTimelines = true
+                    unsupported
+                }
+                else -> throw error
+            }
         }
     }
 
+    private suspend fun ensureCurrent() {
+        currentCoroutineContext().ensureActive()
+        check(sessionActive())
+    }
+
     // Mastodon 4.3 introduced both link timelines and api_versions.
-    private suspend fun supportsLinks(): Boolean =
-        runCatching { (mastodonApiVersion() ?: 0) > 0 }.getOrElse {
-            if (it is CancellationException || (it is TackleException && it.action == TackleException.Action.LOGOUT)) throw it
-            false
-        }
+    private var rejectedLinkTimelines = false
+
+    private suspend fun supportsLinks(): Boolean = !rejectedLinkTimelines && (mastodonApiVersion() ?: 0) > 0
 
     private fun Model.withTags(items: List<HashTag>) =
         copy(tags = (tags + items).distinctBy { it.name.lowercase() })
 
-    private fun Model.withPosts(items: List<Status>) =
-        copy(statuses = (statuses + items).distinctBy { it.id }.filterNot { it.isHiddenIn(FilterContext.PUBLIC) })
+    val privacy = DiscoveryPrivacy()
+
+    private suspend fun Model.withPosts(items: List<Status>): Model {
+        // A cancelled request must not change the restrictions of a newer page.
+        ensureCurrent()
+        items.forEach(privacy::observe)
+        return copy(statuses = privacy.visible((statuses + items).distinctBy { it.id }))
+    }
 
     // Advance by the server count before removing duplicate and filtered rows.
     private fun Cursor.after(count: Int): Cursor? = if (count < LIMIT) null else Cursor(offset = offset + count)
@@ -91,6 +111,7 @@ internal class DiscoveryManager(
         // Mastodon 4.0 does not send pagination headers for followed tags.
         const val FOLLOWED_TAG_LIMIT = 200
         const val NOT_FOUND = 404
+        const val NOT_IMPLEMENTED = 501
         const val FORBIDDEN = 403
     }
 }

@@ -2,7 +2,6 @@ package com.sedsoftware.tackle.main.integration
 
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
@@ -90,10 +89,7 @@ class MainComponentDefault internal constructor(
                 storeFactory = storeFactory,
                 api = SearchApi(authorizedApi::search),
                 discoveryApi = discoveryApi,
-                apiVersion = {
-                    kotlin.runCatching { database.getCachedInstanceInfo().firstOrNull()?.config?.mastodonApiVersion }
-                        .onFailure { if (it is CancellationException) throw it }.getOrNull()
-                },
+                apiVersion = { database.getCachedInstanceInfo().firstOrNull()?.config?.mastodonApiVersion },
                 dispatchers = dispatchers,
                 output = componentOutput,
             )

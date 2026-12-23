@@ -14,7 +14,15 @@ interface DiscoveryUpdates {
     fun onTagChanged(tag: HashTag)
 }
 
-interface DiscoveryComponent : DiscoveryUpdates {
+interface DiscoveryArticles {
+    fun onSelectArticle(url: String)
+    fun onDismissArticle(article: DiscoveryComponent.Article)
+    fun onWebsite(article: DiscoveryComponent.Article): String?
+    fun onOpenLink(url: String)
+    fun onCloseLink()
+}
+
+interface DiscoveryComponent : DiscoveryUpdates, DiscoveryArticles {
     sealed interface Section {
         data object Tags : Section
         data object Posts : Section
@@ -26,7 +34,9 @@ interface DiscoveryComponent : DiscoveryUpdates {
         data class Link(val url: String) : Section
     }
 
-    enum class Feedback { LOAD_FAILED, SAVE_FAILED, LINK_UNAVAILABLE, PEOPLE_UNAVAILABLE }
+    enum class Feedback { LOAD_FAILED, SAVE_FAILED, LINK_UNAVAILABLE, LINK_UNSUPPORTED, PEOPLE_UNAVAILABLE }
+
+    class Article(val card: PreviewCard)
 
     data class Model(
         val section: Section = Section.Tags,
@@ -35,14 +45,19 @@ interface DiscoveryComponent : DiscoveryUpdates {
         val links: List<PreviewCard> = emptyList(),
         val statuses: List<Status> = emptyList(),
         val tag: HashTag? = null,
+        val article: Article? = null,
         val canOpenLink: Boolean = false,
         val busy: Boolean = false,
         val hasMore: Boolean = false,
         val feedback: Feedback? = null,
+        val failureNumber: Long = 0,
         val initialDirectory: Section.Directory = Section.Directory(),
         val directory: Section.Directory = section as? Section.Directory ?: initialDirectory,
         val people: Section = if (section is Section.Directory) section else Section.Suggestions,
     ) {
+        val linkClosed: Boolean
+            get() = feedback == Feedback.LINK_UNAVAILABLE || feedback == Feedback.LINK_UNSUPPORTED
+
         val filterCount: Int
             get() = listOf(directory.local != initialDirectory.local, directory.active != initialDirectory.active).count { it }
     }
@@ -57,8 +72,6 @@ interface DiscoveryComponent : DiscoveryUpdates {
     fun onTagClick(name: String)
     fun onAccountClick(id: String)
     fun onStatusClick(id: String)
-    fun onOpenLink(url: String)
-    fun onCloseLink()
     fun onDismissSuggestion(id: String)
     fun onSetFollowing(following: Boolean)
 }
