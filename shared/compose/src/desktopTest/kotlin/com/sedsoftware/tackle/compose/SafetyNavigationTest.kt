@@ -276,7 +276,7 @@ class ExploreNavigationTest : NavigationTestSession() {
             onNodeWithText("cycling").assertDoesNotExist()
             onNodeWithText("No results").assertDoesNotExist()
             onNode(hasSetTextAction()).performTextInput("alex")
-            onNode(hasText("Accounts") and hasClickAction()).assertIsSelected()
+            onNode(hasText("People") and hasClickAction()).assertIsSelected()
             assertEquals(listOf(SearchRequestBundle("cycling", limit = 20, type = "statuses")), requests)
             assertEquals(emptyList(), writes)
         }
@@ -316,13 +316,15 @@ class ExploreNavigationTest : NavigationTestSession() {
             onNodeWithContentDescription("Explore").performClick()
             onNode(hasSetTextAction()).performTextInput("ride")
             onNodeWithContentDescription("Search").performClick()
-            onNodeWithText("More posts").performScrollTo().performClick()
+            onNodeWithContentDescription("All · Posts").assertDoesNotExist()
+            onNode(hasText("Posts") and hasClickAction()).performClick()
+            onNodeWithText("Load more").performScrollTo().performClick()
             onNodeWithText("First ride").assertIsDisplayed()
             onNodeWithText("Second ride").performScrollTo().performClick()
             onNodeWithText("Thread").assertIsDisplayed()
             onNodeWithText("Selected post").assertIsDisplayed()
             val query = SearchRequestBundle("ride", limit = 20)
-            assertEquals(listOf(query, query.copy(type = "statuses", offset = 20)), requests)
+            assertEquals(listOf(query, query.copy(type = "statuses"), query.copy(type = "statuses", offset = 20)), requests)
         }
     }
 
@@ -332,7 +334,7 @@ class ExploreNavigationTest : NavigationTestSession() {
         withSession(search = { Search(emptyList(), emptyList(), listOf(tag)) }) {
             onNodeWithContentDescription("Explore").performClick()
             onNode(hasSetTextAction()).performTextInput("cycling")
-            onNodeWithText("Hashtags").performClick()
+            onNodeWithText("Tags").performClick()
             onNode(hasSetTextAction()).performImeAction()
             onNodeWithText("#cycling").performClick()
             onNodeWithContentDescription("Close screen").assertIsDisplayed()

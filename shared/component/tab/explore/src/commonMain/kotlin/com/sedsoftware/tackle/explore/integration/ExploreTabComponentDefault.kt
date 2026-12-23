@@ -22,6 +22,7 @@ class ExploreTabComponentDefault(
     discoveryApi: DiscoveryApi,
     apiVersion: suspend () -> Int?,
     dispatchers: TackleDispatchers,
+    searchSessionActive: () -> Boolean = { true },
     output: (ComponentOutput) -> Unit,
 ) : ExploreTabComponent, ComponentContext by componentContext {
 
@@ -37,6 +38,7 @@ class ExploreTabComponentDefault(
         componentContext = childContext("Explore search"),
         storeFactory = storeFactory,
         api = api,
+        sessionActive = searchSessionActive,
         supportsCollections = { CollectionsComponent.supported(apiVersion()) },
         dispatchers = dispatchers,
         output = output,

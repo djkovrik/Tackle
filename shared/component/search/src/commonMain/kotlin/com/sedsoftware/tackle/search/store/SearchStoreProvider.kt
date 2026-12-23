@@ -4,6 +4,7 @@ import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.search.domain.SearchManager
 import com.sedsoftware.tackle.search.domain.SearchResults
@@ -22,6 +23,7 @@ internal class SearchStoreProvider(
     private val manager: SearchManager,
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
+    private val active: () -> Boolean = { true },
 ) {
     @StoreCreate
     fun create(autoInit: Boolean = true): SearchStore =
@@ -38,6 +40,10 @@ internal class SearchStoreProvider(
                     pending.clear()
                 }
 
+                onIntent<Intent.EndSession> {
+                    cancelLoad()
+                    dispatch(Msg.Reset("", SearchType.ALL))
+                }
                 onIntent<Intent.Edit> {
                     if (it.query != state().query) {
                         cancelLoad()
@@ -86,9 +92,15 @@ internal class SearchStoreProvider(
                     dispatch(Msg.Loading)
                     job = launch {
                         val result = withContext(ioContext) {
+                            if (!active()) return@withContext null
                             manager.load(current.query.trim(), action.type, current.results.offsets[action.type])
                         }
                         ensureActive()
+                        if (result == null || !active()) {
+                            pending.clear()
+                            dispatch(Msg.Reset("", SearchType.ALL))
+                            return@launch
+                        }
                         val edits = pending.toList()
                         pending.clear()
                         unwrap(
@@ -99,7 +111,10 @@ internal class SearchStoreProvider(
                             },
                             onError = {
                                 dispatch(Msg.Failed(action.type))
-                                publish(Label(it))
+                                // The page footer owns recoverable errors. A second snackbar covers its Retry button.
+                                val inlineFailure = action.type == current.type && action.type in current.results.offsets
+                                val actionRequired = it is TackleException && it.action == TackleException.Action.LOGOUT
+                                if (!inlineFailure || actionRequired) publish(Label(it))
                             },
                         )
                     }
@@ -114,7 +129,9 @@ internal class SearchStoreProvider(
                     is Msg.Failed -> copy(loading = false, failedType = msg.type)
                 }
             },
-        ) {}
+        ) {
+            override fun sessionActive(): Boolean = active()
+        }
 
     private data class Load(val type: SearchType)
 

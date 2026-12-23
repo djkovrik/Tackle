@@ -13,6 +13,7 @@ import com.sedsoftware.tackle.compose.ui.profile.ProfileContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
+import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.HashTag
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.Status
@@ -215,6 +216,43 @@ private fun PreviewExploreResults() {
     )
     val results = Search(accounts = readers.take(1), statuses = listOf(cyclingPost), hashtags = listOf(tag))
     ExplorePreview(searchQuery.copy(results = results, hasMore = setOf(SearchType.STATUSES)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateSearchOverview() = ExplorePreview(overview())
+
+@Preview
+@Composable
+private fun PreviewCandidateSearchEn160() = ResponsiveSearch(320, 1.6f)
+
+@Preview
+@Composable
+private fun PreviewCandidateSearchRu160() = ResponsiveSearch(320, 1.6f)
+
+@Preview
+@Composable
+private fun PreviewCandidateSearchRail() = ResponsiveSearch(960, 1f)
+
+@Composable
+private fun ResponsiveSearch(width: Int, scale: Float) = ScreenPreview {
+    BoxWithConstraints {
+        val density = Density(constraints.maxWidth.toFloat() / width, scale)
+        CompositionLocalProvider(LocalDensity provides density) {
+            MainContent(MainComponentPreview(MainComponent.Child.ExploreTab(ExploreTabComponentPreview(overview()))))
+        }
+    }
+}
+
+private fun overview(): SearchComponent.Model {
+    val tags = listOf("cycling", "cyclinglife", "cyclingclub").map {
+        HashTag(it, "", emptyList(), false, true, true, false)
+    }
+    val posts = listOf(cyclingPost, cyclingPost.copy(id = "race", spoilerText = "Race results"), cyclingPost.copy(id = "trail"))
+    val groups = listOf("River trails", "Cycling clubs", "Mountain routes").mapIndexed { i, name ->
+        AccountCollection(i.toString(), "4", name)
+    }
+    return searchQuery.copy(results = Search(readers.reversed(), posts, tags, groups))
 }
 
 @Preview

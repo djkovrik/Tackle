@@ -57,6 +57,9 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @BeforeTest
     fun beforeTest() {
+        every { settings.domainNormalized } returns "https://social.example"
+        every { settings.ownId } returns "42"
+        every { settings.token } returns "test"
         every { settings.ownUsername } returns "alex"
         every { settings.domainShort } returns "social.example"
         every { settings.ownAvatar = any() } returns Unit

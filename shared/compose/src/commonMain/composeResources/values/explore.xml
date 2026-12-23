@@ -12,4 +12,8 @@
     <string name="explore_apply">Apply</string>
     <string name="explore_loading">Loading…</string>
     <string name="explore_unsupported">This server does not support this section.</string>
+    <string name="search_back">Back</string>
+    <string name="search_all_category">All · %1$s</string>
+    <string name="search_page_error">Couldn’t load more results</string>
+    <string name="search_loading">Searching…</string>
 </resources>

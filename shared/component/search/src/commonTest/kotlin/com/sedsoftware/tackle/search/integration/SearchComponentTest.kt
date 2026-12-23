@@ -8,6 +8,7 @@ import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
 import com.sedsoftware.tackle.domain.ComponentOutput.SingleStatus
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.Filter
@@ -218,6 +219,24 @@ class SearchComponentTest : ComponentTest<SearchComponent>() {
         assertThat(requests.map { it.offset }).isEqualTo(listOf(null, 20, 40))
         assertThat(model.results.statuses).isEqualTo(first + post)
         assertThat(model.hasMore.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun typedPagingErrorsStayInlineButExpiredCredentialsReachRoot() = runTest {
+        component.onTypeSelected(SearchType.ACCOUNTS)
+        val page = empty.copy(accounts = List(20) { account.copy(id = "a$it") })
+        respond(page)
+        val expired = RemoteServerException(null, 401, null)
+        for (failure in listOf(RemoteServerException(null, 503, null), expired)) {
+            responses.add(CompletableDeferred<Search>().apply { completeExceptionally(failure) })
+        }
+        submit("river")
+        component.onLoadMore(SearchType.ACCOUNTS)
+        assertThat(model.failed).isTrue()
+        assertThat(model.results).isEqualTo(page)
+        assertThat(componentOutput.isEmpty()).isTrue()
+        component.onRetry()
+        assertThat((componentOutput.single() as ComponentOutput.Common.ErrorCaught).throwable).isEqualTo(expired)
     }
 
     @Test

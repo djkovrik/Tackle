@@ -39,6 +39,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Model
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.discovery_directory
@@ -56,40 +57,7 @@ internal fun DiscoveryNavigation(component: DiscoveryComponent, model: Model) {
     if (index < 0) return
     val colors = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Column {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val minimum = maxWidth / sections.size
-            val widths = remember { mutableStateMapOf<Int, Int>() }
-            val scroll = rememberScrollState(if (index == sections.lastIndex) Int.MAX_VALUE else 0)
-            val start = (0 until index).sumOf { widths[it] ?: 0 }
-            val end = start + (widths[index] ?: 0)
-            val viewport = scroll.viewportSize
-            LaunchedEffect(index, start, end, viewport) {
-                if (viewport > 0 && end > start) {
-                    scroll.scrollTo(scroll.value.coerceIn((end - viewport).coerceIn(0, start), start))
-                }
-            }
-            HorizontalDivider(Modifier.align(Alignment.BottomCenter))
-            Row(Modifier.horizontalScroll(scroll).selectableGroup()) {
-                val focus = remember { List(sections.size) { FocusRequester() } }
-                sections.indices.forEach { i ->
-                    val selected = i == index
-                    Box(
-                        Modifier.widthIn(min = minimum).onSizeChanged { widths[i] = it.width }
-                            .tab(i, focus, selected) { component.onSection(sections[it]) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            stringResource(labels[i]), Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) colors.primary else colors.onSurfaceVariant,
-                        )
-                        if (selected) Box(Modifier.matchParentSize()) {
-                            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(colors.primary))
-                        }
-                    }
-                }
-            }
-        }
+        ExploreTabs(labels, index) { component.onSection(sections[it]) }
         if (model.section == model.people) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val choices = listOf(Section.Suggestions, model.directory)
@@ -112,6 +80,49 @@ internal fun DiscoveryNavigation(component: DiscoveryComponent, model: Model) {
                     }
                 }
                 if (model.section is Section.Directory) DirectoryFilters(component, model)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExploreTabs(
+    labels: List<StringResource>,
+    index: Int,
+    focus: List<FocusRequester> = remember(labels.size) { List(labels.size) { FocusRequester() } },
+    select: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val minimum = maxWidth / labels.size
+        val widths = remember { mutableStateMapOf<Int, Int>() }
+        val scroll = rememberScrollState(if (index == labels.lastIndex) Int.MAX_VALUE else 0)
+        val start = (0 until index).sumOf { widths[it] ?: 0 }
+        val end = start + (widths[index] ?: 0)
+        val viewport = scroll.viewportSize
+        LaunchedEffect(index, start, end, viewport) {
+            if (viewport > 0 && end > start) {
+                scroll.scrollTo(scroll.value.coerceIn((end - viewport).coerceIn(0, start), start))
+            }
+        }
+        HorizontalDivider(Modifier.align(Alignment.BottomCenter))
+        Row(Modifier.horizontalScroll(scroll).selectableGroup()) {
+            labels.indices.forEach { i ->
+                val selected = i == index
+                Box(
+                    Modifier.widthIn(min = minimum).onSizeChanged { widths[i] = it.width }
+                        .tab(i, focus, selected) { select(it) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(labels[i]), Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) colors.primary else colors.onSurfaceVariant,
+                    )
+                    if (selected) Box(Modifier.matchParentSize()) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(colors.primary))
+                    }
+                }
             }
         }
     }

@@ -11,7 +11,10 @@ import com.sedsoftware.tackle.search.store.SearchStore.State
 
 internal interface SearchStore : Store<Intent, State, Label> {
 
+    fun sessionActive(): Boolean
+
     sealed interface Intent {
+        data object EndSession : Intent
         data class Edit(val query: String) : Intent
         data class Select(val type: SearchType) : Intent
         data object Submit : Intent

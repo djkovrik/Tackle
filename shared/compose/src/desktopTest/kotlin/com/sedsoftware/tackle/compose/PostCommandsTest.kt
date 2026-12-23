@@ -202,6 +202,7 @@ abstract class PostCommandsFixture : NavigationTestSession() {
         sheet: Boolean = false,
         locale: Locale = Locale.ENGLISH,
         dark: Boolean = false,
+        version: Int = 7,
         wrap: @Composable (@Composable () -> Unit) -> Unit = { it() },
         block: ComposeUiTest.(RootComponent) -> Unit,
     ) {
@@ -213,7 +214,7 @@ abstract class PostCommandsFixture : NavigationTestSession() {
             Locale.setDefault(locale)
             runSkikoComposeUiTest(size = size, density = density) {
                 val lifecycle = LifecycleRegistry()
-                val root = runOnUiThread { createHomeRoot(lifecycle, version = 7).also { lifecycle.resume() } }
+                val root = runOnUiThread { createHomeRoot(lifecycle, version = version).also { lifecycle.resume() } }
                 val settings = FileKitDialogSettings.createDefault()
                 try {
                     setContent {

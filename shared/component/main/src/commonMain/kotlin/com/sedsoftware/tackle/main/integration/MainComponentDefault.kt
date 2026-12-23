@@ -79,7 +79,13 @@ class MainComponentDefault internal constructor(
             )
         },
         exploreTabComponent = { childContext, componentOutput ->
+            val server = settings.domainNormalized
+            val owner = settings.ownId
+            val token = settings.token
             ExploreTabComponentDefault(
+                searchSessionActive = {
+                    server == settings.domainNormalized && owner == settings.ownId && token == settings.token
+                },
                 componentContext = childContext,
                 storeFactory = storeFactory,
                 api = SearchApi(authorizedApi::search),

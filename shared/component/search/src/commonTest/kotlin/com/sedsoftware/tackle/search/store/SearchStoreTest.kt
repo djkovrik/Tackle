@@ -22,6 +22,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 internal class SearchStoreTest : StoreTest<Intent, State, Label>() {
+    private var active = true
     private val requests = mutableListOf<SearchRequestBundle>()
     private var response = Search(emptyList(), emptyList(), emptyList())
     private val api = SearchApi { request ->
@@ -74,7 +75,18 @@ internal class SearchStoreTest : StoreTest<Intent, State, Label>() {
         assertThat(requests.size).isEqualTo(2)
     }
 
+    @Test
+    fun sessionEndDiscardsFailedPageAndPreventsRetry() = runTest {
+        store.accept(Intent.Edit("river"))
+        store.accept(Intent.Submit)
+        active = false
+        store.accept(Intent.Retry)
+        assertThat(store.state).isEqualTo(State())
+        assertThat(requests.size).isEqualTo(1)
+        assertThat(labels.size).isEqualTo(1)
+    }
+
     override fun createStore(): SearchStore =
-        SearchStoreProvider(DefaultStoreFactory(), SearchManager(api) { true }, Dispatchers.Unconfined, Dispatchers.Unconfined)
+        SearchStoreProvider(DefaultStoreFactory(), SearchManager(api) { true }, Dispatchers.Unconfined, Dispatchers.Unconfined) { active }
             .create(autoInit = false)
 }
