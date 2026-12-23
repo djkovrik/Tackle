@@ -9,5 +9,7 @@ class PreferencesComponentPreview(model: Model) : PreferencesComponent {
     override val model: Value<Model> = MutableValue(model)
     override fun onRefresh() = Unit
     override fun onUseServerPreferencesChange(enabled: Boolean) = Unit
+    override fun onCancelClear(confirmation: PreferencesComponent.Confirmation) = Unit
+    override fun onConfirmClear(confirmation: PreferencesComponent.Confirmation) = Unit
     override fun onClearCache() = Unit
 }

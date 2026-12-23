@@ -1190,6 +1190,8 @@ private fun RootComponent.checkPreferences(
     everySuspend { tools.clearImageCaches() } returns Unit
     main.preferences.onUseServerPreferencesChange(false)
     main.preferences.onClearCache()
+    verifySuspend(exactly(0)) { tools.clearImageCaches() }
+    main.preferences.onConfirmClear(checkNotNull(main.preferences.model.value.confirmation))
     verifySuspend(exactly(1)) { tools.clearImageCaches() }
     assertThat(settings.token).isEqualTo("first")
     assertThat(settings.preferences.language).isEqualTo("fr")

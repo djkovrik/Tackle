@@ -98,7 +98,14 @@ internal class PreferencesStoreTest : StoreTest<Intent, Model, TackleException>(
 
     @Test
     fun clearingIsIndependentOfRefreshAndCanBeRetriedAfterFailure() = runTest {
-        repeat(2) { store.accept(Intent.Clear) }
+        store.accept(Intent.RequestClear)
+        val cancelled = checkNotNull(store.state.confirmation)
+        store.accept(Intent.Cancel(cancelled))
+        store.accept(Intent.RequestClear)
+        val current = checkNotNull(store.state.confirmation)
+        store.accept(Intent.Confirm(cancelled))
+        assertThat(clears).isEqualTo(0)
+        repeat(2) { store.accept(Intent.Confirm(current)) }
         assertThat(clears).isEqualTo(1)
         assertThat(store.state.clearing).isEqualTo(true)
         val failure = IllegalStateException("Files remain")
@@ -108,7 +115,8 @@ internal class PreferencesStoreTest : StoreTest<Intent, Model, TackleException>(
         assertThat(cause.message).isEqualTo(failure.message)
         assertThat(store.state.clearFailed).isEqualTo(true)
         cleared = CompletableDeferred(Unit)
-        store.accept(Intent.Clear)
+        store.accept(Intent.RequestClear)
+        store.accept(Intent.Confirm(checkNotNull(store.state.confirmation)))
         assertThat(clears).isEqualTo(2)
         assertThat(store.state).isEqualTo(Model(gateway.accountLabel, loading = true, cleared = true, preferences = cached))
         response.complete(remote)

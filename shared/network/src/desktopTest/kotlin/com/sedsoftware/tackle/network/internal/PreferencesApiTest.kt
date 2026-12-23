@@ -3,10 +3,12 @@ package com.sedsoftware.tackle.network.internal
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.InetSocketAddress
@@ -43,11 +45,18 @@ class PreferencesApiTest {
             assertThat(failure.code).isEqualTo(HTTP_UNAUTHORIZED)
             token = "malformed"
             assertFailsWith<TackleException.SerializationException> { api.getPreferences() }
+            val scoped = TackleAuthorizedApi({ error("late origin") }, { error("late token") })
+            val host = "http://127.0.0.1:${server.address.port}"
+            withContext(PostRequest("owner", host, "active") { true }) { scoped.getPreferences() }
+            withContext(PostRequest("owner", host, "active") { false }) {
+                assertFailsWith<IllegalStateException> { scoped.getPreferences() }
+            }
             assertThat(requests.toList()).isEqualTo(
                 listOf(
                     "GET /api/v1/preferences Bearer active",
                     "GET /api/v1/preferences Bearer expired",
                     "GET /api/v1/preferences Bearer malformed",
+                    "GET /api/v1/preferences Bearer active",
                 )
             )
         } finally {

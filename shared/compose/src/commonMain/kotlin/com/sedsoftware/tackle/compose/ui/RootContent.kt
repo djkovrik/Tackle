@@ -96,7 +96,7 @@ fun RootContent(
     component: RootComponent,
     modifier: Modifier = Modifier,
 ) {
-    val stack by component.childStack.subscribeAsState()
+    val stack = component.childStack.subscribeAsState().value
     val active = stack.active.instance
     val viewer = active is Child.ViewImage || active is Child.ViewVideo
     SystemAppearance(darkIcons = !viewer && LocalMulberryScheme.current == mulberryColorScheme(false))
@@ -157,7 +157,9 @@ fun RootContent(
                                         Box(Modifier.clearAndSetSemantics { }) { AccountProfileContent(profile.component) }
                                     }
                                 }
-                                RootChild(it.instance, preferences, component::onBack, alternateTextDialog.child != null)
+                                RootChild(it.instance, preferences, component::onBack, alternateTextDialog.child != null) {
+                                    active == Child.Preferences && component.childStack.value === stack
+                                }
                             }
                         }
                     }
@@ -184,14 +186,20 @@ fun RootContent(
 
 
 @Composable
-private fun RootChild(child: Child, preferences: PreferencesComponent?, onBack: () -> Unit, descriptionOpen: Boolean) {
+private fun RootChild(
+    child: Child,
+    preferences: PreferencesComponent?,
+    onBack: () -> Unit,
+    descriptionOpen: Boolean,
+    currentPreferences: () -> Boolean,
+) {
     when (child) {
         is Child.Auth -> AuthContent(child.component)
         is Child.Main -> MainContent(child.component)
         is Child.Edit -> EditContent(child.component)
         is Child.Quotes -> QuotesContent(child.component)
         is Child.Reactions -> ReactionsContent(child.component)
-        Child.Preferences -> preferences?.let { PreferencesContent(it, onBack) }
+        Child.Preferences -> preferences?.let { PreferencesContent(it, currentPreferences, onBack) }
         is Child.Filters -> FiltersContent(child.component, onBack)
         is Child.Moderation -> ModerationContent(child.component, onBack)
         is Child.FeaturedTags -> FeaturedTagsContent(child.component)

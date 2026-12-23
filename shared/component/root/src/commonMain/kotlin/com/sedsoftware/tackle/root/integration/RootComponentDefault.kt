@@ -11,6 +11,8 @@ import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.quotes.integration.QuotesComponentDefault
 import com.sedsoftware.tackle.root.gateway.QuotesApi
 import com.arkivanov.decompose.Cancellation
+import com.arkivanov.essenty.backhandler.BackCallback
+import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import com.arkivanov.decompose.ComponentContext
 import com.sedsoftware.tackle.main.MainComponent
 import com.arkivanov.decompose.childContext
@@ -383,6 +385,7 @@ class RootComponentDefault internal constructor(
 
     init {
         // Keep a tap in memory while Auth verifies credentials or a form holds unsaved changes.
+        observeCachePrompt(stack)
         var previous = stack.active.instance
         val subscription = stack.subscribe { state ->
             if (previous !== state.active.instance) {
@@ -422,6 +425,7 @@ class RootComponentDefault internal constructor(
         if (alternateTextDialog.value.child != null) return descriptions.dismiss()
         if (historyDialog.value.child != null) return historyNavigation.dismiss()
         when (val child = stack.active.instance) {
+            Child.Preferences -> if (stack.value.preferences()?.cancelPrompt() != true) childNavigation.pop()
             is Child.Scheduled -> if (child.component.details.value.child != null) child.component.onBack() else childNavigation.pop()
             is Child.Quotes -> child.component.onBack()
             is Child.Edit -> child.component.onBack()
@@ -1103,6 +1107,38 @@ class RootComponentDefault internal constructor(
 
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config
+    }
+}
+
+private fun ChildStack<Config, Child>.preferences(): PreferencesComponent? =
+    items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences }
+
+private fun PreferencesComponent.cancelPrompt(): Boolean {
+    val prompt = model.value.confirmation ?: return false
+    onCancelClear(prompt)
+    return true
+}
+
+// Preferences lives with Main, but consent belongs only to this visit.
+private fun ComponentContext.observeCachePrompt(stack: Value<ChildStack<Config, Child>>) {
+    var preferences: PreferencesComponent? = null
+    val back = BackCallback(isEnabled = false) { preferences?.cancelPrompt() }
+    backHandler.register(back)
+    var observing: Cancellation? = null
+    val subscription = stack.subscribe { state ->
+        val next = if (state.active.instance == Child.Preferences) state.preferences() else null
+        if (preferences !== next) {
+            observing?.cancel()
+            back.isEnabled = false
+            preferences?.cancelPrompt()
+            preferences = next
+            observing = next?.model?.subscribe { back.isEnabled = it.confirmation != null }
+        }
+    }
+    lifecycle.doOnDestroy {
+        subscription.cancel()
+        observing?.cancel()
+        backHandler.unregister(back)
     }
 }
 

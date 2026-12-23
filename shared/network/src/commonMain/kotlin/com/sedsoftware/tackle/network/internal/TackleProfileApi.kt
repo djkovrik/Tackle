@@ -50,7 +50,7 @@ internal abstract class TackleProfileApi(
 
     override suspend fun getPreferences(): UserPreferences =
         doRequest<UserPreferencesResponse, UserPreferences>(
-            requestUrl = "$instanceUrl/api/v1/preferences",
+            requestUrl = "${requestHost()}/api/v1/preferences",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = UserPreferencesMapper::map,

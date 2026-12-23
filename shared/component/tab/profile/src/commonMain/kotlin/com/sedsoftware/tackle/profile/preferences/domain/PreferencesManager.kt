@@ -5,6 +5,8 @@ import com.sedsoftware.tackle.profile.preferences.PreferencesComponent.Model
 import com.sedsoftware.tackle.profile.preferences.PreferencesGateway
 
 internal class PreferencesManager(private val gateway: PreferencesGateway) {
+    fun isCurrent(): Boolean = gateway.isCurrent()
+
     fun cached(): Model = Model(
         accountLabel = gateway.accountLabel,
         useServerPreferences = gateway.useServerPreferences,

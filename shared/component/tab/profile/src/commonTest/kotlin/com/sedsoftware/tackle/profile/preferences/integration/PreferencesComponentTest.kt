@@ -66,6 +66,7 @@ internal class PreferencesComponentTest : ComponentTest<PreferencesComponent>() 
         assertThat(component.model.value.loadFailed).isEqualTo(false)
         assertThat(component.model.value.preferences.language).isEqualTo("it")
         component.onClearCache()
+        component.onConfirmClear(checkNotNull(component.model.value.confirmation))
         assertThat(component.model.value.cleared).isEqualTo(true)
     }
 

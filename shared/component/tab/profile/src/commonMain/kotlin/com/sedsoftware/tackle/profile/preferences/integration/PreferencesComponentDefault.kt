@@ -31,18 +31,34 @@ class PreferencesComponentDefault(
         PreferencesStoreProvider(storeFactory, PreferencesManager(gateway), dispatchers).create(autoInit = false)
     }
 
+    private var destroyed = false
+
     init {
         val scope = CoroutineScope(dispatchers.main)
         val labels = store.labelsChannel(scope)
         scope.launch {
-            for (error in labels) onError(error)
+            for (error in labels) if (gateway.isCurrent()) onError(error)
         }
-        lifecycle.doOnDestroy { scope.cancel() }
+        lifecycle.doOnDestroy {
+            destroyed = true
+            scope.cancel()
+        }
         store.init()
+        gateway.sessionRevision?.let { revisions ->
+            scope.launch {
+                revisions.collect { if (!gateway.isCurrent()) accept(Intent.Expire) }
+            }
+        }
     }
 
     override val model: Value<Model> = store.asValue()
-    override fun onRefresh() = store.accept(Intent.Refresh)
-    override fun onUseServerPreferencesChange(enabled: Boolean) = store.accept(Intent.SetEnabled(enabled))
-    override fun onClearCache() = store.accept(Intent.Clear)
+    override fun onRefresh() = accept(Intent.Refresh)
+    override fun onUseServerPreferencesChange(enabled: Boolean) = accept(Intent.SetEnabled(enabled))
+    override fun onClearCache() = accept(Intent.RequestClear)
+    override fun onCancelClear(confirmation: PreferencesComponent.Confirmation) = accept(Intent.Cancel(confirmation))
+    override fun onConfirmClear(confirmation: PreferencesComponent.Confirmation) = accept(Intent.Confirm(confirmation))
+
+    private fun accept(intent: Intent) {
+        if (!destroyed) store.accept(intent)
+    }
 }

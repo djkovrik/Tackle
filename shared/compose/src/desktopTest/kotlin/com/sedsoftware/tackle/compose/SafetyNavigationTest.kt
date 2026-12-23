@@ -80,12 +80,13 @@ class SafetyNavigationTest : NavigationTestSession() {
     @Test
     fun preferencesSurviveClosingAndReopeningTheScreen() = withProfile {
         onNodeWithText("App settings").performScrollTo().performClick()
-        onNodeWithText("Use server preferences").assertIsOn().performClick()
-        onNodeWithText("Clear image cache").performScrollTo().performClick()
-        onNodeWithText("Image cache cleared.").performScrollTo().assertIsDisplayed()
-        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithTag("preferences.toggle").assertIsOn().performClick()
+        onNodeWithTag("preferences.clear").performScrollTo().performClick()
+        onNodeWithTag("preferences.confirm").performClick()
+        onNodeWithTag("preferences.cleared").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("preferences.back").performClick()
         onNodeWithText("App settings").performScrollTo().performClick()
-        onNodeWithText("Use server preferences").assertIsOff()
+        onNodeWithTag("preferences.toggle").assertIsOff()
     }
 
     @Test
@@ -540,7 +541,7 @@ abstract class NavigationTestSession {
 
     protected open val editorLocales = listOf(AppLocale("English", "en"))
 
-    private fun testTools(): TacklePlatformTools = fake(
+    protected open fun testTools(): TacklePlatformTools = fake(
         "getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit,
         "getAvailableLocales" to editorLocales,
     )
