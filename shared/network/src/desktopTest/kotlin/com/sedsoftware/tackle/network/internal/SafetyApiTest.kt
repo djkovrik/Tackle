@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.net.HttpURLConnection.HTTP_ACCEPTED
 import java.net.HttpURLConnection.HTTP_BAD_METHOD
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
@@ -264,6 +265,30 @@ class SafetyApiTest {
         )
     }
 
+    @Test
+    fun reportUsesCapturedServerAndOnlySendsSelectedOriginalIdsWithoutForwarding() = runTest {
+        val calls = requests(Reply("""{"id":"19"}"""), scoped = true) {
+            reportAccount(AccountReport("007", "spam", "", emptyList(), listOf("0040", "40")))
+        }
+        val body = "account_id=007&category=spam&comment=&status_ids[]=0040&status_ids[]=40"
+        assertThat(calls).isEqualTo(listOf("POST /api/v1/reports Bearer captured [$body]"))
+    }
+
+    @Test
+    fun reportNeedsACompletedResponseAndAnOpaqueId() = runTest {
+        val report = AccountReport("007", "spam", "", emptyList(), emptyList())
+        requests(
+            Reply(""), Reply("{}"), Reply("{"), Reply("""{"id":" "}"""),
+            Reply("""{"id":"007"}""", code = HTTP_ACCEPTED),
+            Reply("""{"id":"A-007","action_taken":false}"""),
+        ) {
+            repeat(UNCONFIRMED_RESPONSES) {
+                assertFailsWith<TackleException.SerializationException> { reportAccount(report) }
+            }
+            reportAccount(report)
+        }
+    }
+
     private data class Reply(val body: String, val next: String? = null, val code: Int = HTTP_OK)
 
     private suspend fun requests(
@@ -305,6 +330,7 @@ class SafetyApiTest {
     }
 
     private companion object {
+        const val UNCONFIRMED_RESPONSES = 5
         const val HOUR = 3600
     }
 }

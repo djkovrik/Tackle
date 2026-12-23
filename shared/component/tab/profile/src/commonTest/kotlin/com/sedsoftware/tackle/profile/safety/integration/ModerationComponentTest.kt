@@ -172,14 +172,19 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
             onLoadMore()
             onPost("2")
             onComment(" Details ")
-            val draft = model.value.report
+            val draft = checkNotNull(model.value.report)
             onSend()
+            val first = checkNotNull(model.value.report)
+            onConfirmReport(first)
             assertThat(model.value.feedback).isEqualTo(Feedback.SEND_FAILED)
-            assertThat(model.value.report).isEqualTo(draft)
+            assertThat(model.value.report).isEqualTo(draft.copy(unconfirmed = true))
             onRetry()
             assertThat(errors).isEqualTo(listOf(error))
             everySuspend { api.reportAccount(expected) } returns Unit
             onSend()
+            onConfirmReport(first)
+            assertThat(model.value.report?.confirming).isEqualTo(true)
+            onConfirmReport(checkNotNull(model.value.report))
             onSend()
             assertThat(model.value.feedback).isEqualTo(Feedback.SENT)
             assertThat(model.value.report).isNull()
@@ -209,6 +214,7 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
             onRule("rule")
             onReason(Reason.SPAM)
             onSend()
+            onConfirmReport(checkNotNull(model.value.report))
         }
         verifySuspend(exactly(1)) { api.reportAccount(AccountReport(id, "spam", "", emptyList(), emptyList())) }
     }
@@ -226,6 +232,7 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
             onPost(post.id)
             onReason(Reason.SPAM)
             onSend()
+            onConfirmReport(checkNotNull(model.value.report))
             assertThat(model.value.feedback).isEqualTo(Feedback.SENT)
             assertThat(model.value.relationship).isEqualTo(flags)
         }
@@ -238,6 +245,7 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
         with(create(own = false, initialPostId = "42")) {
             onReason(Reason.SPAM)
             onSend()
+            onConfirmReport(checkNotNull(model.value.report))
         }
         verifySuspend(exactly(1)) { api.reportAccount(AccountReport(id, "spam", "", emptyList(), listOf("42"))) }
         with(create(own = false, initialPostId = post.id)) {
@@ -248,12 +256,60 @@ class ModerationComponentTest : ComponentTest<ModerationComponent>() {
     }
 
     @Test
+    fun evidenceRetryCannotResolveOrRepeatAnUnconfirmedReport() = runTest {
+        everySuspend { api.reportStatuses(id, null) } throws IllegalStateException("Page unavailable")
+        everySuspend { api.reportAccount(any()) } throws IllegalStateException("No receipt")
+        with(create(own = false, initialPostId = "0040")) {
+            onReason(Reason.SPAM)
+            onSend()
+            onConfirmReport(checkNotNull(model.value.report))
+            assertThat(model.value.feedback).isEqualTo(Feedback.LOAD_FAILED)
+            everySuspend { api.reportStatuses(id, null) } returns StatusPage(listOf(post), null)
+            onRetry()
+            onRetry()
+            val draft = checkNotNull(model.value.report)
+            assertThat(draft.unconfirmed).isTrue()
+            assertThat(draft.postIds).isEqualTo(setOf("0040"))
+            assertThat(draft.posts.single().id).isEqualTo(post.id)
+            assertThat(model.value.reportSent).isFalse()
+            verifySuspend(exactly(1)) { api.reportAccount(any()) }
+        }
+    }
+
+    @Test
+    fun onlyTheCurrentReviewCanSubmitEvenWhenTheDraftIsIdentical() = runTest {
+        everySuspend { api.reportAccount(any()) } returns Unit
+        with(component) {
+            onOpenReport()
+            onComment("A")
+            onSend()
+            val old = checkNotNull(model.value.report)
+            onComment("hidden edit")
+            onPost(post.id)
+            onRetry()
+            onCloseReport()
+            onComment("B")
+            onComment("A")
+            onSend()
+            val latest = checkNotNull(model.value.report)
+            assertThat(latest).isEqualTo(old)
+            onConfirmReport(old)
+            onConfirmReport(latest.copy())
+            verifySuspend(exactly(0)) { api.reportAccount(any()) }
+            onConfirmReport(latest)
+            onConfirmReport(latest)
+            verifySuspend(exactly(1)) { api.reportAccount(AccountReport(id, "other", "A", emptyList(), emptyList())) }
+        }
+    }
+
+    @Test
     fun sentReportKeepsConfirmationWhileRetryingOnlyTheRelationship() = runTest {
         everySuspend { api.reportAccount(any()) } returns Unit
         everySuspend { api.getSafetyRelationship(id) } throws IllegalStateException("Offline")
         with(create(own = false, initialPostId = "42")) {
             onReason(Reason.SPAM)
             onSend()
+            onConfirmReport(checkNotNull(model.value.report))
             assertThat(model.value.feedback).isEqualTo(Feedback.SENT)
             assertThat(model.value.needsRelationship).isTrue()
             assertThat(model.value.report).isNull()

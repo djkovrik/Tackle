@@ -24,6 +24,9 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.parametersOf
 import kotlinx.serialization.SerializationException
 
+@kotlinx.serialization.Serializable
+private data class ReportReceipt(val id: String)
+
 internal open class TackleSafetyApi(
     domainProvider: () -> String,
     tokenProvider: () -> String,
@@ -134,7 +137,15 @@ internal open class TackleSafetyApi(
             requestUrl = "${requestHost()}/api/v1/reports",
             requestMethod = HttpMethod.Post,
             authenticated = true,
-            responseMapper = { Unit },
+            responseMapper = { response ->
+                if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.Created) {
+                    throw SerializationException("Unconfirmed report response")
+                }
+                val receipt = json.decodeFromString<ReportReceipt>(response.body<String>())
+                if (receipt.id.isBlank() || receipt.id != receipt.id.trim()) {
+                    throw SerializationException("Missing report ID")
+                }
+            },
         ) {
             val body = Parameters.build {
                 append("account_id", report.accountId)

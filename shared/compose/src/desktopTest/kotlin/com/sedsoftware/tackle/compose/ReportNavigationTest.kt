@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,10 +22,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleSettings
@@ -36,6 +39,7 @@ import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.root.RootComponent.Child
 import com.sedsoftware.tackle.root.WindowClose
+import java.io.IOException
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,18 +47,18 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 
-class ReportNavigationTest : ModerationFixture() {
-    private val original = other.copy(id = "0040", account = author, contentAsPlainText = "Pinned evidence")
-    private val normal = original.copy(id = "40", contentAsPlainText = "First line\nSecond line\nThird line")
-    private val warned = original.copy(id = "003", spoilerText = "Warning\nPart two\nPart three", contentAsPlainText = "PRIVATE BODY")
-    private val another = original.copy(id = "71", account = author.copy(id = "7", acct = "sam@other.example", displayName = "Sam"))
-    private var twoAccounts = false
-    private var fromBoost = false
-    private var rules = listOf(Rule("01", "Respect other members", ""))
-    private var first = StatusPage(listOf(normal, warned, own, boost), "0009")
-    private var receipt: CompletableDeferred<Unit>? = null
-    private var deferred: CompletableDeferred<StatusPage>? = null
-    private val reads = mutableListOf<Pair<String, String?>>()
+abstract class ReportFixture : ModerationFixture() {
+    protected val original = other.copy(id = "0040", account = author, contentAsPlainText = "Pinned evidence")
+    protected val normal = original.copy(id = "40", contentAsPlainText = "First line\nSecond line\nThird line")
+    protected val warned = original.copy(id = "003", spoilerText = "Warning\nPart two\nPart three", contentAsPlainText = "PRIVATE BODY")
+    protected val another = original.copy(id = "71", account = author.copy(id = "7", acct = "sam@other.example", displayName = "Sam"))
+    protected var twoAccounts = false
+    protected var fromBoost = false
+    protected var rules = listOf(Rule("01", "Respect other members", ""))
+    protected var first = StatusPage(listOf(normal, warned, own, boost), "0009")
+    protected var receipt: CompletableDeferred<Unit>? = null
+    protected var deferred: CompletableDeferred<StatusPage>? = null
+    protected val reads = mutableListOf<Pair<String, String?>>()
 
     override fun testSettings(instance: Instance, own: Account): TackleSettings =
         super.testSettings(instance, own).also {
@@ -66,8 +70,10 @@ class ReportNavigationTest : ModerationFixture() {
         override suspend fun getRules() = rules
 
         override suspend fun reportAccount(report: AccountReport) {
+            events += "report ${report.accountId}"
             reports.add(report)
             receipt?.await()
+            if (loseReceipt) throw IOException("Response lost")
         }
 
         override suspend fun reportStatuses(id: String, maxId: String?): StatusPage {
@@ -82,20 +88,223 @@ class ReportNavigationTest : ModerationFixture() {
         }
     }
 
-    private fun RootComponent.moderation() = assertIs<Child.Moderation>(childStack.value.active.instance).component.model.value
-    private fun RootComponent.draft() = requireNotNull(moderation().report)
-    private fun ComposeUiTest.field(id: String) = onNodeWithTag("report-$id")
-    private fun ComposeUiTest.show(id: String) = field(id).also {
+    protected fun RootComponent.moderation() = assertIs<Child.Moderation>(childStack.value.active.instance).component.model.value
+    protected fun RootComponent.draft() = requireNotNull(moderation().report)
+    protected fun ComposeUiTest.field(id: String) = onNodeWithTag("report-$id")
+    protected fun ComposeUiTest.show(id: String) = field(id).also {
         field("list").performScrollToNode(hasTestTag("report-$id"))
         it.performScrollTo().assertIsDisplayed()
     }
 
-    private fun ComposeUiTest.start(ru: Boolean = false) {
+    protected fun ComposeUiTest.start(ru: Boolean = false) {
         safety(ru)
         control("report").performScrollTo().performClick()
         field("handle").assertTextContains("@${author.acct}")
     }
 
+    protected fun ComposeUiTest.summary(reason: String, count: Int, ru: Boolean = false) {
+        field("cancel").assertIsFocused()
+        field("target").assertTextEquals("@${author.acct}")
+        field("summary-reason").assertTextEquals(reason)
+        field("summary-count").assertTextEquals(count.toString())
+        field("recipient").assertTextEquals(if (ru) "Модераторы вашего сервера" else "Moderators of your server")
+    }
+
+}
+
+class ReportConfirmationTest : ReportFixture() {
+    @Test
+    fun confirmedProfileReportInvalidatesOldRestrictionsAndRetryOnlyReads() = mounted { root ->
+        start()
+        field("VIOLATION").performClick()
+        field("rule-01").performClick()
+        field("comment").performTextReplacement(" Details ")
+        field("posts").performClick()
+        show("post-40").performClick()
+        val before = runOnIdle { root.draft() }
+        val offset = field("post-40").getUnclippedBoundsInRoot().top
+        field("send").requestFocus().key(Key.Enter)
+        summary("Server rule violation", 1)
+        runOnIdle {
+            assertEquals("https://api.example.org", account.domainNormalized)
+            assertEquals("example.org", account.domainShort)
+        }
+        val obsolete = field("confirm").action()
+        field("cancel").performClick()
+        field("send").assertIsFocused()
+        assertEquals(offset, field("post-40").getUnclippedBoundsInRoot().top)
+        runOnIdle { assertEquals(before, root.draft()) }
+        field("send").key(Key.Enter)
+        runOnIdle {
+            obsolete()
+            assertTrue(root.draft().confirming)
+            assertEquals(listOf("read 007"), events)
+            failedRead = true
+            receipt = CompletableDeferred()
+        }
+        val submit = field("confirm").action()
+        runOnIdle {
+            submit()
+            submit()
+            root.onBack()
+        }
+        field("send").assertIsNotEnabled()
+        runOnIdle {
+            assertTrue(root.moderation().sendingReport)
+            assertEquals(AccountReport("007", "violation", "Details", listOf("01"), listOf("40")), reports.single())
+            checkNotNull(receipt).complete(Unit)
+        }
+        control("sent").assertIsDisplayed().assertIsFocused()
+        control("MUTE").assertDoesNotExist()
+        field("send").assertDoesNotExist()
+        val retry = control("retry").action()
+        runOnIdle {
+            assertEquals(listOf("read 007", "report 007", "read 007"), events)
+            failedRead = false
+        }
+        control("retry").performClick()
+        control("sent").assertIsDisplayed().assertIsFocused()
+        control("UNMUTE").assertIsSelected()
+        control("BLOCK").assertIsEnabled()
+        control("retry").assertDoesNotExist()
+        runOnIdle {
+            retry()
+            submit()
+            assertEquals(listOf("read 007", "report 007", "read 007", "read 007"), events)
+            assertEquals(1, reports.size)
+            assertEquals(1, reads.size)
+        }
+    }
+
+    @Test
+    fun lostResponseKeepsEvidenceAndReadsCannotProveDeliveryOrResend() {
+        fromBoost = true
+        loseReceipt = true
+        mounted { root ->
+            trigger().performClick()
+            onNodeWithText("Report post").performScrollTo().performClick()
+            field("comment").performTextReplacement(" Evidence ")
+            field("posts").performClick()
+            show("post-40").performClick()
+            field("send").performClick()
+            summary("Other reason", 2)
+            val submit = field("confirm").action()
+            field("confirm").performClick()
+            field("unconfirmed").assertIsDisplayed()
+            control("sent").assertDoesNotExist()
+            runOnIdle {
+                submit()
+                val component = assertIs<Child.Moderation>(root.childStack.value.active.instance).component
+                component.onRetry()
+                assertEquals(" Evidence ", root.draft().comment)
+                assertEquals(setOf("0040", "40"), root.draft().postIds)
+                assertEquals(AccountReport("007", "other", "Evidence", emptyList(), listOf("0040", "40")), reports.single())
+                assertEquals(listOf("report 007"), events)
+            }
+            show("more").performClick()
+            show("post-0040").assertIsOn()
+            show("post-40").assertIsOn()
+            show("unconfirmed")
+            field("back").performClick()
+            field("discard").performClick()
+            control("UNMUTE").assertIsSelected()
+            control("sent").assertDoesNotExist()
+            control("report").performScrollTo().performClick()
+            field("send").assertIsNotEnabled()
+            runOnIdle {
+                submit()
+                assertTrue(!root.moderation().reportSent)
+                assertEquals(listOf("report 007", "read 007"), events)
+                assertEquals(listOf("007" to null, "007" to "0009", "007" to null), reads)
+                assertEquals(1, reports.size)
+            }
+        }
+    }
+
+    @Test
+    fun anotherAttemptRequiresFreshConsentForTheEditedValidDraft() = mounted { root ->
+        start()
+        field("SPAM").performClick()
+        field("send").performClick()
+        summary("Spam", 0)
+        val firstSubmit = field("confirm").action()
+        runOnIdle { loseReceipt = true }
+        field("confirm").performClick()
+        field("unconfirmed").assertIsDisplayed()
+        field("send").performClick()
+        val prior = field("confirm").action()
+        runOnIdle { root.onBack() }
+        field("send").assertIsFocused()
+        field("OTHER").performClick()
+        field("send").assertIsNotEnabled()
+        field("comment").performTextReplacement("Updated")
+        field("posts").performClick()
+        show("post-003").performClick()
+        field("send").performClick()
+        summary("Other reason", 1)
+        runOnIdle {
+            firstSubmit()
+            prior()
+            assertTrue(root.draft().confirming)
+            assertEquals(listOf("read 007", "report 007"), events)
+            loseReceipt = false
+        }
+        field("confirm").performClick()
+        control("sent").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(listOf("read 007", "report 007", "report 007", "read 007"), events)
+            assertEquals(AccountReport("007", "other", "Updated", emptyList(), listOf("003")), reports.last())
+            assertEquals(2, reports.size)
+        }
+    }
+
+    @Test
+    fun eachLostReceiptReturnsToTheWarningOnlyAfterExplicitConsent() {
+        first = StatusPage(List(30) { normal.copy(id = "p$it") }, null)
+        loseReceipt = true
+        mounted { root ->
+            start()
+            field("SPAM").performClick()
+            field("posts").performClick()
+            repeat(2) { index ->
+                show("post-p29")
+                field("send").performClick()
+                field("cancel").assertIsFocused()
+                runOnIdle { assertEquals(index, reports.size) }
+                field("confirm").performClick()
+                field("unconfirmed").assertIsDisplayed()
+                runOnIdle {
+                    assertTrue(root.draft().unconfirmed)
+                    assertEquals(index + 1, reports.size)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun reportConfirmationExpiresEvenWhenTheOriginalTokenReturns() = mounted { root ->
+        start()
+        field("SPAM").performClick()
+        field("send").performClick()
+        val submit = field("confirm").action()
+        runOnIdle {
+            account.token = "other"
+            account.token = credentials.token
+            submit()
+        }
+        field("confirm").assertDoesNotExist()
+        field("target").assertDoesNotExist()
+        runOnIdle {
+            submit()
+            assertTrue(root.moderation().expiredSession)
+            assertTrue(reports.isEmpty())
+            assertEquals(listOf("read 007"), events)
+        }
+    }
+
+}
+
+class ReportNavigationTest : ReportFixture() {
     @Test
     fun profileRequiresNonblankDetailsOrApplicableReasonAndPreservesDraftOnBack() = mounted { root ->
         start()
@@ -202,9 +411,18 @@ class ReportNavigationTest : ModerationFixture() {
         }
         field("discard").assertDoesNotExist()
         field("SPAM").performClick()
+        field("send").performClick()
+        val stale = field("confirm").action()
         runOnIdle {
-            val child = assertIs<Child.Moderation>(root.childStack.value.active.instance)
-            child.component.onSend()
+            root.windowClose.request { error("dirty exit") }
+            assertTrue(!root.draft().confirming)
+            assertIs<WindowClose.Prompt.Confirm>(root.windowClose.prompt.value).stay()
+            stale()
+            assertTrue(reports.isEmpty())
+        }
+        field("send").performClick()
+        field("confirm").performClick()
+        runOnIdle {
             root.windowClose.request { error("pending exit") }
             assertIs<WindowClose.Prompt.Saving>(root.windowClose.prompt.value)
             checkNotNull(receipt).complete(Unit)
@@ -247,6 +465,13 @@ class ReportNavigationTest : ModerationFixture() {
                 assertEquals(setOf("0040", "40"), root.draft().postIds)
                 assertTrue(reports.isEmpty())
             }
+            show("SPAM").performClick()
+            field("send").performClick()
+            summary("Spam", 2)
+            field("confirm").performClick()
+            control("sent").assertIsDisplayed()
+            assertEquals(AccountReport("007", "spam", "", emptyList(), listOf("0040", "40")), reports.single())
+            assertEquals(listOf("report 007", "read 007"), events)
         }
     }
 
@@ -264,7 +489,10 @@ class ReportNavigationTest : ModerationFixture() {
             show("more").performClick()
             show("post-0040").assertIsOff().assertTextContains("Pinned evidence")
             show("posts").assertTextContains("Selected posts: 0")
-            field("send").assertIsEnabled()
+            field("send").assertIsEnabled().performClick()
+            summary("Spam", 0)
+            field("cancel").key(Key.Escape)
+            field("send").assertIsFocused()
             runOnIdle {
                 assertTrue(root.draft().postIds.isEmpty())
                 assertEquals(1, root.draft().evidence.count { it.id == "0040" })
@@ -323,9 +551,14 @@ class ReportNavigationTest : ModerationFixture() {
             trigger().performClick()
             onNodeWithText("Report post").performScrollTo().performClick()
             field("posts").performClick()
+            field("SPAM").performClick()
             val staleSelect = field("post-40").action()
             val staleBack = field("back").action()
+            field("send").performClick()
+            val staleConfirm = field("confirm").action()
+            field("cancel").performClick()
             field("back").performClick()
+            field("discard").performClick()
             control("handle").assertTextContains("@${author.acct}")
             runOnIdle { root.onBack() }
             trigger(1).performScrollTo().performClick()
@@ -340,6 +573,14 @@ class ReportNavigationTest : ModerationFixture() {
                 assertEquals(listOf<Pair<String, String?>>("007" to null, "7" to null), reads)
                 assertEquals(setOf("71"), root.draft().postIds)
                 assertEquals(listOf("71", "40"), root.draft().evidence.map { it.id })
+                assertTrue(reports.isEmpty())
+            }
+            field("SPAM").performClick()
+            field("send").performClick()
+            field("target").assertTextEquals("@sam@other.example")
+            runOnIdle {
+                staleConfirm()
+                assertTrue(root.draft().confirming)
                 assertTrue(reports.isEmpty())
             }
         }
@@ -390,6 +631,22 @@ class ReportNavigationTest : ModerationFixture() {
                 show("expand-40").assertHeightIsAtLeast(48.dp).performClick()
                 show("post-40").assertIsOn()
                 field("send").assertIsDisplayed().assertIsNotEnabled()
+                show("SPAM").performClick()
+                field("send").performClick()
+                summary(if (ru) "Спам" else "Spam", 1, ru)
+                for (tag in listOf("target", "summary-reason", "summary-count", "recipient", "confirm", "cancel")) {
+                    val node = field(tag)
+                    if (tag != "cancel" && tag != "confirm") node.performScrollTo()
+                    node.assertIsDisplayed()
+                    val bounds = node.getUnclippedBoundsInRoot()
+                    assertTrue(bounds.left >= 0.dp && bounds.right <= 320.dp)
+                    if (tag == "cancel" || tag == "confirm") node.assertHeightIsAtLeast(48.dp)
+                }
+                val layouts = mutableListOf<TextLayoutResult>()
+                field("target").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                assertTrue(layouts.single().let { it.lineCount > 1 && !it.hasVisualOverflow })
+                field("cancel").performClick()
+                field("send").assertIsFocused()
                 assertTrue(reports.isEmpty())
             }
         }

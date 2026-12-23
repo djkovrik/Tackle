@@ -26,5 +26,6 @@ class ModerationComponentPreview(state: Model = Model()) : ModerationComponent {
     override fun onComment(comment: String) = Unit
     override fun onRule(id: String) = Unit
     override fun onPost(id: String) = Unit
+    override fun onConfirmReport(source: ModerationComponent.Report) = Unit
     override fun onSend() = Unit
 }

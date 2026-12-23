@@ -88,7 +88,7 @@ class WindowClose internal constructor(
 
         private fun collectReport(route: RootComponent.Child.Moderation) {
             val moderation = route.component
-            if (moderation.model.value.report?.discarding == true) moderation.onCloseReport()
+            if (moderation.model.value.report?.modal == true) moderation.onCloseReport()
             val model = watch(moderation.model)
             if (model.sendingReport) saving = true
             if (model.report?.dirty == true) forms += Form.Report

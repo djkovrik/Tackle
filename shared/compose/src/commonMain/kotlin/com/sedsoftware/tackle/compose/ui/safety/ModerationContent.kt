@@ -26,9 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -42,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
-import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
@@ -53,22 +50,16 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.ui.reactions.featureBack
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.profile.safety.ModerationComponent
-import com.sedsoftware.tackle.profile.safety.ModerationComponent.Feedback
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Reason
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Report
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_cancel
 import tackle.shared.compose.generated.resources.moderation_comment
-import tackle.shared.compose.generated.resources.moderation_confirm_send
-import tackle.shared.compose.generated.resources.moderation_other
 import tackle.shared.compose.generated.resources.moderation_reason
 import tackle.shared.compose.generated.resources.moderation_required
 import tackle.shared.compose.generated.resources.moderation_rules
-import tackle.shared.compose.generated.resources.moderation_send
 import tackle.shared.compose.generated.resources.moderation_send_error
-import tackle.shared.compose.generated.resources.moderation_spam
-import tackle.shared.compose.generated.resources.moderation_violation
 import tackle.shared.compose.generated.resources.profile_discard
 import tackle.shared.compose.generated.resources.profile_discard_action
 import tackle.shared.compose.generated.resources.report_recipient
@@ -120,15 +111,11 @@ internal fun ReportScreen(events: ModerationEvents, report: Report, firstItem: I
                     if (report.postsOpen) evidenceRows(events, report, posts, focus)
                 }
                 RestoreEvidenceFocus(events, posts, focus, list)
-                if (events.model.feedback == Feedback.SEND_FAILED) {
-                    Text(
-                        stringResource(Res.string.moderation_send_error),
-                        Modifier.padding(horizontal = TackleSpacing.screenEdge).semantics { liveRegion = LiveRegionMode.Polite },
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                LaunchedEffect(events.model.failedAttempts) {
+                    if (report.unconfirmed) list.requestScrollToItem(0)
                 }
                 HorizontalDivider()
-                ConfirmButton(events, report.valid && events.enabled && !report.discarding)
+                ConfirmButton(events, report)
             }
         }
     }
@@ -138,6 +125,13 @@ internal fun ReportScreen(events: ModerationEvents, report: Report, firstItem: I
 private fun LazyListScope.reportForm(events: ModerationEvents, report: Report, focus: EvidenceFocus) {
     item("form") {
         Column(Modifier.padding(horizontal = TackleSpacing.screenEdge), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (report.unconfirmed) {
+                Text(
+                    stringResource(Res.string.moderation_send_error),
+                    Modifier.padding(top = 16.dp).testTag("report-unconfirmed").semantics { liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Text(
                 "@${events.model.handle}", Modifier.padding(top = 16.dp).testTag("report-handle"),
                 style = MaterialTheme.typography.titleMedium,
@@ -173,13 +167,8 @@ private fun ReportReasons(events: ModerationEvents, report: Report) = Column(ver
     Column(Modifier.selectableGroup()) {
         for (reason in Reason.entries) {
             if (reason == Reason.VIOLATION && report.rules.isEmpty()) continue
-            val label = when (reason) {
-                Reason.SPAM -> Res.string.moderation_spam
-                Reason.VIOLATION -> Res.string.moderation_violation
-                Reason.OTHER -> Res.string.moderation_other
-            }
             MulberryChoice(
-                stringResource(label), ChoiceKind.Radio, report.reason == reason,
+                stringResource(reason.label()), ChoiceKind.Radio, report.reason == reason,
                 { events.perform { onReason(reason) } }, Modifier.testTag("report-$reason"), enabled = events.enabled,
             )
         }
@@ -212,31 +201,6 @@ private fun DiscardReport(cancel: () -> Unit, discard: () -> Unit) {
             TextButton(discard, Modifier.testTag("report-discard").featureBack(cancel)) {
                 Text(stringResource(Res.string.profile_discard_action))
             }
-        },
-    )
-}
-
-@Composable
-private fun ConfirmButton(events: ModerationEvents, enabled: Boolean) {
-    var open by remember(events) { mutableStateOf(false) }
-    val title = stringResource(Res.string.moderation_send)
-    MulberryButton(
-        title, { events.perform { open = true } },
-        Modifier.padding(horizontal = TackleSpacing.screenEdge, vertical = 8.dp).fillMaxWidth().testTag("report-send"),
-        enabled = enabled,
-    )
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(title) },
-        text = { Text(stringResource(Res.string.moderation_confirm_send, "@${events.model.handle}")) },
-        dismissButton = { TextButton({ open = false }) { Text(stringResource(Res.string.common_cancel)) } },
-        confirmButton = {
-            TextButton({
-                if (open) {
-                    open = false
-                    events.perform { onSend() }
-                }
-            }, enabled = enabled) { Text(title) }
         },
     )
 }

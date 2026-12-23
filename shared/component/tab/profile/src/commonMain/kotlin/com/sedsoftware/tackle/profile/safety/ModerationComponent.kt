@@ -25,9 +25,13 @@ interface ModerationComponent : ReportActions {
         val postsOpen: Boolean = false,
         val expanded: Set<String> = emptySet(),
         val discarding: Boolean = false,
+        val confirming: Boolean = false,
+        val unconfirmed: Boolean = false,
     ) {
+        val modal: Boolean get() = discarding || confirming
+
         val dirty: Boolean
-            get() = comment.isNotEmpty() || reason != Reason.OTHER || postIds != setOfNotNull(initialPostId)
+            get() = unconfirmed || comment.isNotEmpty() || reason != Reason.OTHER || postIds != setOfNotNull(initialPostId)
 
         // A late description fills the pinned row without selecting it again.
         val evidence: List<Entry>
@@ -57,6 +61,7 @@ interface ModerationComponent : ReportActions {
         val confirmation: Confirmation? = null,
         val uncertain: Confirmation? = null,
         val reportSent: Boolean = false,
+        val failedAttempts: Long = 0,
         val sendingReport: Boolean = false,
         val reportId: Long = 0,
         val expiredSession: Boolean = false,
@@ -97,4 +102,5 @@ interface ReportActions {
     fun onRule(id: String)
     fun onPost(id: String)
     fun onSend()
+    fun onConfirmReport(source: ModerationComponent.Report)
 }

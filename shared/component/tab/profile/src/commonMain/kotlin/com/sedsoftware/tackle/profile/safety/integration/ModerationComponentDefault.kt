@@ -95,7 +95,7 @@ class ModerationComponentDefault(
 
     private fun ready(current: Model = state.value) =
         accepts(current) && !current.busy && current.confirmation == null &&
-            current.uncertain == null && current.report?.discarding != true
+            current.uncertain == null && current.report?.modal != true
 
     override fun onSection(section: Section) {
         if (!ready() || accountId != null || section == state.value.section) return
@@ -112,7 +112,7 @@ class ModerationComponentDefault(
     override fun onRetry() {
         val current = state.value
         if (!accepts(current) || current.busy) return
-        if (current.confirmation != null || current.report?.discarding == true) return
+        if (current.confirmation != null || current.report?.modal == true) return
         val pending = current.uncertain
         when {
             pending != null -> reconcile(pending)
@@ -233,8 +233,11 @@ class ModerationComponentDefault(
         val current = state.value
         val draft = current.report ?: return
         if (!accepts(current) || current.busy) return
-        if (draft.dirty) publish(current.copy(report = draft.copy(discarding = !draft.discarding)))
-        else closeReport(current)
+        when {
+            draft.confirming -> publish(current.copy(report = draft.copy(confirming = false)))
+            draft.dirty -> publish(current.copy(report = draft.copy(discarding = !draft.discarding)))
+            else -> closeReport(current)
+        }
     }
 
     override fun onDiscardReport(source: Report) {
@@ -275,11 +278,23 @@ class ModerationComponentDefault(
     }
 
     override fun onSend() {
-        val report = state.value.report ?: return
-        if (!ready() || !report.valid || accountId == null) return
-        request(Feedback.SEND_FAILED, onSuccess = ::refreshAfterReport) { current ->
-            manager.send(accountId, report)
-            current.copy(report = null, hasMore = false, feedback = Feedback.SENT, reportSent = true)
+        val current = state.value
+        val draft = current.report ?: return
+        if (!ready(current) || !draft.valid) return
+        if (accountId.isNullOrBlank() || current.handle.isNullOrBlank()) return
+        publish(current.copy(report = draft.copy(confirming = true)))
+    }
+
+    override fun onConfirmReport(source: Report) {
+        val current = state.value
+        if (!accepts(current) || current.report !== source || !source.confirming) return
+        if (!source.valid || accountId == null || current.busy) return
+        // Consume this exact prompt before launching. A subsequent attempt needs a fresh review.
+        val draft = source.copy(confirming = false)
+        request(Feedback.SEND_FAILED, onSuccess = ::refreshAfterReport, initial = current.copy(report = draft)) { sending ->
+            manager.send(accountId, draft)
+            // Even a profile entry with cached flags needs a new relationship read.
+            sending.copy(report = null, relationship = null, hasMore = false, feedback = Feedback.SENT, reportSent = true)
         }
     }
 
@@ -287,9 +302,10 @@ class ModerationComponentDefault(
         failure: Feedback,
         change: Confirmation? = null,
         onSuccess: () -> Unit = {},
+        initial: Model = state.value,
         operation: suspend (Model) -> Model,
     ) {
-        val current = state.value.copy(confirmation = null)
+        val current = initial.copy(confirmation = null)
         if (current.busy || !sessionActive()) return
         val feedback = current.feedback?.takeIf { current.needsRelationship }
         publish(current.copy(busy = true, sendingReport = failure == Feedback.SEND_FAILED, feedback = feedback))
@@ -302,7 +318,15 @@ class ModerationComponentDefault(
             if (!sessionActive()) return@launch expire()
             val outcome = result.getOrElse {
                 if (it is TackleException && it.action == TackleException.Action.LOGOUT) onError(it)
-                current.copy(feedback = failure, uncertain = change)
+                if (failure == Feedback.SEND_FAILED) {
+                    val draft = checkNotNull(current.report).copy(unconfirmed = true)
+                    // A failed evidence page still has its own read-only retry.
+                    current.copy(
+                        report = draft,
+                        failedAttempts = current.failedAttempts + 1,
+                        feedback = current.feedback?.takeIf { it == Feedback.LOAD_FAILED } ?: failure,
+                    )
+                } else current.copy(feedback = failure, uncertain = change)
             }
             if (!sessionActive()) return@launch
             if (result.isSuccess && change != null && pendingModeration[accountId] === change) {

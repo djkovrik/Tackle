@@ -118,7 +118,8 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithTag("moderation-report").performScrollTo().performClick()
         onNodeWithText("Spam").performClick()
         onNodeWithText("Send report").performClick()
-        onNodeWithText("Send your report about @alex@example.org and the selected posts to your server moderators?").assertIsDisplayed()
+        onNodeWithTag("report-target").performScrollTo().assertIsDisplayed()
+        onNodeWithText("No posts attached").performScrollTo().assertIsDisplayed()
     }
 
     @Test

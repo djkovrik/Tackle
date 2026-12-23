@@ -1169,6 +1169,8 @@ private fun RootComponent.checkThreadMenuPreselectsTheReportedPostAndReturnsToTh
     verifySuspend(exactly(0)) { authorized.reportAccount(any()) }
     safety.onReason(ModerationComponent.Reason.SPAM)
     safety.onSend()
+    verifySuspend(exactly(0)) { authorized.reportAccount(any()) }
+    safety.onConfirmReport(checkNotNull(safety.model.value.report))
     verifySuspend(exactly(1)) { authorized.reportAccount(report) }
     assertThat(safety.model.value.relationship?.id).isEqualTo(id)
     onBack()

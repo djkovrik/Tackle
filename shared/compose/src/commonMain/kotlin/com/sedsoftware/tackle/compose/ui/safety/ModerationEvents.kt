@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.compose.ui.safety
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,11 +89,13 @@ import tackle.shared.compose.generated.resources.moderation_unblock_domain
 import tackle.shared.compose.generated.resources.moderation_undomain_detail
 import tackle.shared.compose.generated.resources.moderation_unmute
 import tackle.shared.compose.generated.resources.moderation_unmute_detail
+import tackle.shared.compose.generated.resources.report_read_error
+import tackle.shared.compose.generated.resources.report_retry_read
 import tackle.shared.compose.generated.resources.status_content_description_back
 
 internal class ModerationEvents(private val component: ModerationComponent, val model: Model) {
     var mounted = true
-    val enabled get() = !model.busy && model.uncertain == null && model.confirmation == null
+    val enabled get() = !model.busy && model.uncertain == null && model.confirmation == null && model.report?.modal != true
 
     // An IME can send several replacements before the next composition.
     fun comment(value: String) {
@@ -176,7 +179,12 @@ private fun ModerationActions(events: ModerationEvents) {
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (model.reportSent || model.feedback == Feedback.SAVED) {
             val message = if (model.reportSent) Res.string.moderation_sent else Res.string.moderation_saved
-            Text(stringResource(message), Modifier.padding(edge).semantics { liveRegion = LiveRegionMode.Polite })
+            val tag = if (model.reportSent) {
+                val result = remember { FocusRequester() }
+                LaunchedEffect(flags != null) { result.requestFocus() }
+                Modifier.testTag("moderation-sent").focusRequester(result).focusable()
+            } else Modifier
+            Text(stringResource(message), tag.padding(edge).semantics { liveRegion = LiveRegionMode.Polite })
         }
         when {
             model.uncertain != null -> ModerationRetry(events)
@@ -280,14 +288,19 @@ internal fun ModerationButton(
 @Composable
 internal fun ModerationRetry(events: ModerationEvents) {
     val uncertain = events.model.uncertain
+    val (error, retry) = when {
+        uncertain != null -> Res.string.moderation_save_error to Res.string.moderation_check
+        events.model.needsRelationship -> Res.string.report_read_error to Res.string.report_retry_read
+        else -> Res.string.moderation_load_error to Res.string.common_retry
+    }
     Column(Modifier.padding(TackleSpacing.screenEdge)) {
         if (uncertain != null) Text(uncertain.target, style = MaterialTheme.typography.titleSmall)
         Text(
-            stringResource(if (uncertain == null) Res.string.moderation_load_error else Res.string.moderation_save_error),
+            stringResource(error),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error,
         )
         ModerationButton(
-            stringResource(if (uncertain == null) Res.string.common_retry else Res.string.moderation_check),
+            stringResource(retry),
             Modifier.testTag(if (uncertain == null) "moderation-retry" else "moderation-check"),
             enabled = !events.model.busy,
         ) { events.perform { onRetry() } }
