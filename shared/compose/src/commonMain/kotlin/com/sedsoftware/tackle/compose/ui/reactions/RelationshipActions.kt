@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,7 +38,6 @@ import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.follower_removed
 import tackle.shared.compose.generated.resources.note_deleted
 import tackle.shared.compose.generated.resources.note_saved
-import tackle.shared.compose.generated.resources.social_familiar
 import tackle.shared.compose.generated.resources.social_note
 
 @Composable
@@ -56,19 +53,6 @@ internal fun RelationshipActions(component: AccountProfileComponent, model: Acco
                 DetailNotice.REMOVED -> Res.string.follower_removed
             }
             Text(stringResource(message), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        }
-        if (model.familiarBusy || model.familiarFailed) {
-            key(model.visit, model.familiarAttempt) {
-                SocialState(model.familiarBusy, familiar = true, retry = { component.onRetryFamiliar(model) })
-            }
-        }
-        if (model.familiarFollowers.isNotEmpty()) {
-            Column {
-                Text(stringResource(Res.string.social_familiar), style = MaterialTheme.typography.titleSmall)
-                model.familiarFollowers.forEach { follower ->
-                    TextButton(onClick = { component.onFamiliarClick(follower.id) }) { Text("@${follower.acct}") }
-                }
-            }
         }
     }
 }

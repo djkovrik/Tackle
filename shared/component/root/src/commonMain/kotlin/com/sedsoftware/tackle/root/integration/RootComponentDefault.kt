@@ -484,7 +484,7 @@ class RootComponentDefault internal constructor(
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                     initialPostId = config.postId,
                     onAccountBlocked = ::onAccountBlocked,
-                    onAccountUnblocked = { session.quotesSession().unblock(it) },
+                    onAccountUnblocked = session::onAccountUnblocked,
                     onChanged = ::refreshAfterSafetyChange,
                 )
             )
@@ -640,6 +640,7 @@ class RootComponentDefault internal constructor(
                 address = config.address,
                 isCurrentRoute = { stack.active.configuration === config },
                 sessionCurrent = sameSession,
+                blockedReaders = session.blockedReaders(),
                 sessionRevision = session.sessionRevision,
                 feedHost = ProfileFeedHost(
                     { context, timeline, send -> timelineComponent(context, timeline, {}, send) }, ::openProfile, output,
@@ -780,11 +781,13 @@ class RootComponentDefault internal constructor(
     }
 
     private fun onAccountBlocked(accountId: String) {
+        session.blockedReaders().add(accountId)
         session.quotesSession().block(accountId)
         stack.value.backStack.forEach { entry ->
             when (val child = entry.instance) {
                 is Child.Main -> child.component.onAccountBlocked(accountId)
                 is Child.Collections -> child.component.onAccountBlocked(accountId)
+                is Child.AccountProfile -> child.component.onReaderBlocksChanged()
                 else -> Unit
             }
         }

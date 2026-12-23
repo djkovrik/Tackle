@@ -463,6 +463,12 @@
     <string name="social_reblogs">Показывать репосты</string>
     <string name="social_notify">Уведомлять о новых постах</string>
     <string name="social_languages">Языки постов</string>
+    <string name="familiar_title">Из ваших подписок</string>
+    <string name="familiar_two">%1$s и %2$s</string>
+    <string name="familiar_more">%1$s, %2$s и ещё %3$d</string>
+    <string name="familiar_open">Открыть профиль %1$s</string>
+    <string name="profile_tag_posts">Посты %1$s с тегом #%2$s</string>
+    <string name="profile_tag_more">Теги в профиле, ещё %1$d</string>
     <string name="social_familiar">Кто из ваших подписок читает этот профиль</string>
     <string name="social_familiar_error">Не удалось загрузить знакомых подписчиков</string>
     <string name="social_load_error">Не удалось загрузить сведения о подписке</string>

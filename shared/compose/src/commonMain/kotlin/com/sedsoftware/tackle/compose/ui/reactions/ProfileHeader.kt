@@ -60,7 +60,7 @@ import tackle.shared.compose.generated.resources.status_count_thousand
 
 internal const val PROFILE_COUNT_SLOTS = 3
 
-private fun String.profileImage(folder: String): String? = trim().takeUnless {
+internal fun String.profileImage(folder: String): String? = trim().takeUnless {
     it.isBlank() || it.substringBefore('?').substringBefore('#').endsWith("/$folder/original/missing.png")
 }
 

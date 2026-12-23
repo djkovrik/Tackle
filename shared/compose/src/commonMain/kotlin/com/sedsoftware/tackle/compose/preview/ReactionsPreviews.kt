@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
+import com.sedsoftware.tackle.compose.ui.reactions.ProfileListBody
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
@@ -17,6 +19,7 @@ import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.root.AccountProfileComponent
+import com.sedsoftware.tackle.root.ProfileList
 import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.root.integration.AccountProfileComponentPreview
 import com.sedsoftware.tackle.root.integration.ReactionsComponentPreview
@@ -361,6 +364,51 @@ private fun NarrowPublic(model: AccountProfileComponent.Model) = ScreenPreview {
         val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
         CompositionLocalProvider(LocalDensity provides density) {
             AccountProfileContent(AccountProfileComponentPreview(model))
+        }
+    }
+}
+
+private val profileLinks = AccountProfileComponent.Model(
+    account = publicAccount, loading = false, canModerate = true, relationship = Relationship(publicAccount.id),
+    familiarFollowers = listOf(readers[1], readers.last(), readers[2], reader("Kai", "kai"), reader("Nora", "nora")),
+    featuredTags = listOf("Cycling", "Film", "Café", "CarFree", "CityRides", "WeekendAdventures"),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLinks() = ScreenPreview {
+    AccountProfileContent(AccountProfileComponentPreview(profileLinks))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLinksRu160() = NarrowPublic(
+    profileLinks.copy(featuredTags = listOf("ВелопрогулкиПоНабережнойНаЗакате", "Кофе")),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLinksEn160() = NarrowPublic(
+    profileLinks.copy(featuredTags = listOf("WeekendAdventuresAlongTheRiver", "Café")),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileReaders() = SheetPreview {
+    MulberryTheme {
+        ProfileListBody(AccountProfileComponentPreview(profileLinks), profileLinks, ProfileList.FAMILIAR) {}
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileTagsRu160() = SheetPreview {
+    val model = profileLinks.copy(featuredTags = listOf("ВелопрогулкиПоНабережнойНаЗакате", "Кофе", "Город"))
+    BoxWithConstraints {
+        CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth.toFloat() / 320, 1.6f)) {
+            MulberryTheme {
+                ProfileListBody(AccountProfileComponentPreview(model), model, ProfileList.TAGS) {}
+            }
         }
     }
 }

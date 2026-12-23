@@ -194,13 +194,14 @@ internal fun AccountIdentity(account: Account, trailing: @Composable () -> Unit 
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center,
         ) {
-            if (account.avatarStatic.isBlank()) {
+            val image = account.avatarStatic.profileImage("avatars")
+            if (image == null) {
                 Text(
                     name.initial(), color = MaterialTheme.colorScheme.onSecondaryContainer,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
-                TackleImage(account.avatarStatic, null, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                TackleImage(image, null, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
         Column(Modifier.weight(1f)) {

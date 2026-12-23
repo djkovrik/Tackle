@@ -82,7 +82,7 @@ internal fun ProfileFeed(
             restoring = false
         }
     }
-    val behavior = if (restoring) PreserveRowOffset else LocalBringIntoViewSpec.current
+    val behavior = if (restoring || model.returnFocus != null) PreserveRowOffset else LocalBringIntoViewSpec.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides behavior) {
         StatusListContent(
             component = current,

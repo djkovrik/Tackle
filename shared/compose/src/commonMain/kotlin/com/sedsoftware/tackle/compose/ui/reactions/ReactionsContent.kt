@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +16,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,7 +44,6 @@ import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.profile_address
 import tackle.shared.compose.generated.resources.profile_endorsements
 import tackle.shared.compose.generated.resources.profile_endorsements_empty
-import tackle.shared.compose.generated.resources.profile_featured_tags
 import tackle.shared.compose.generated.resources.profile_media
 import tackle.shared.compose.generated.resources.profile_pinned
 import tackle.shared.compose.generated.resources.profile_replies
@@ -167,19 +163,6 @@ internal fun Identity(account: Account, modifier: Modifier = Modifier, expanded:
                 maxLines = if (expanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ProfileFeaturedTags(tags: List<String>, open: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(Res.string.profile_featured_tags), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            tags.forEach { tag ->
-                SuggestionChip(onClick = { open(tag) }, label = { Text("#$tag") })
-            }
         }
     }
 }

@@ -149,7 +149,7 @@ internal abstract class TackleProfileApi(
 
     override suspend fun getAccountFeaturedTags(id: String): List<FeaturedTag> =
         doRequest<List<FeaturedTagResponse>, List<FeaturedTag>>(
-            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestUrl = "${requestHost()}/api/v1/accounts",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { tags -> tags.map { FeaturedTag(it.id, it.name) } },

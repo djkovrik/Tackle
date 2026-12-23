@@ -14,12 +14,12 @@ interface AccountProfileComponent : ProfileRelationshipActions {
     fun onCoverFailed(url: String)
     fun onBack()
     fun onRetry(source: Model = model.value)
-    fun onRetryRelationship(source: Model = model.value)
-    fun onRetryFamiliar(source: Model = model.value)
     fun onMovedClick(scrollPx: Int = 0, visit: Int = model.value.visit)
     fun onMovedRestored()
     fun onCollectionsClick()
-    fun onFeaturedTagClick(tag: String)
+    fun onFeaturedTagClick(tag: String, source: Model = model.value, offset: Int = 0)
+    fun onProfileList(list: ProfileList?, source: Model)
+    fun onProfileFocusRestored(source: Model)
     fun onListsClick()
     fun onSafetyClick()
     fun onSectionClick(section: ProfileSection, source: Model = model.value)
@@ -46,6 +46,9 @@ interface AccountProfileComponent : ProfileRelationshipActions {
         val successCount: Int = 0,
         val featuredTags: List<String> = emptyList(),
         val familiarFollowers: List<Account> = emptyList(),
+        val profileList: ProfileList? = null,
+        val listRevision: Int = 0,
+        val returnFocus: ProfileFocus? = null,
         val familiarBusy: Boolean = false,
         val familiarFailed: Boolean = false,
         // A callback from the previous visit must not navigate again after Back.
@@ -95,9 +98,17 @@ interface AccountProfileComponent : ProfileRelationshipActions {
     }
 }
 
+enum class ProfileList { FAMILIAR, TAGS }
+
+// A null key returns to the control that opened the list.
+data class ProfileFocus(val list: ProfileList, val key: String?, val offset: Int = 0)
+
 interface ProfileRelationshipActions {
     val model: Value<AccountProfileComponent.Model>
 
+    fun onRetryFamiliar(source: AccountProfileComponent.Model = model.value)
+    fun onReaderBlocksChanged()
+    fun onRetryRelationship(source: AccountProfileComponent.Model = model.value)
     fun onFollow(source: AccountProfileComponent.Model = model.value)
     fun onUnfollow(source: AccountProfileComponent.Model = model.value)
     fun onRetryChange(source: AccountProfileComponent.Model = model.value)
@@ -107,7 +118,7 @@ interface ProfileRelationshipActions {
     fun onCloseOptions(source: AccountProfileComponent.Model)
     fun onDetail(action: DetailAction, source: AccountProfileComponent.Model)
     fun onEditNote(text: String, source: AccountProfileComponent.Model)
-    fun onFamiliarClick(id: String)
+    fun onFamiliarClick(id: String, source: AccountProfileComponent.Model = model.value, offset: Int = 0)
 }
 
 data class FollowSettings(

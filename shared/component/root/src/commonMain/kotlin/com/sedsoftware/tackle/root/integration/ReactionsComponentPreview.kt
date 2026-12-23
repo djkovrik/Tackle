@@ -6,6 +6,7 @@ import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.root.AccountProfileComponent
+import com.sedsoftware.tackle.root.ProfileList
 import com.sedsoftware.tackle.root.FeaturedTagsComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.statuslist.StatusListComponent
@@ -42,13 +43,16 @@ class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : Acc
     override fun onCloseOptions(source: AccountProfileComponent.Model) = Unit
     override fun onDetail(action: com.sedsoftware.tackle.root.DetailAction, source: AccountProfileComponent.Model) = Unit
     override fun onEditNote(text: String, source: AccountProfileComponent.Model) = Unit
-    override fun onFamiliarClick(id: String) = Unit
+    override fun onFamiliarClick(id: String, source: AccountProfileComponent.Model, offset: Int) = Unit
     override fun onRetryRelationship(source: AccountProfileComponent.Model) = Unit
     override fun onRetryFamiliar(source: AccountProfileComponent.Model) = Unit
     override fun onMovedClick(scrollPx: Int, visit: Int) = Unit
     override fun onMovedRestored() = Unit
     override fun onCollectionsClick() = Unit
-    override fun onFeaturedTagClick(tag: String) = Unit
+    override fun onFeaturedTagClick(tag: String, source: AccountProfileComponent.Model, offset: Int) = Unit
+    override fun onReaderBlocksChanged() = Unit
+    override fun onProfileList(list: ProfileList?, source: AccountProfileComponent.Model) = Unit
+    override fun onProfileFocusRestored(source: AccountProfileComponent.Model) = Unit
     override fun onListsClick() = Unit
     override fun onSafetyClick() = Unit
     override fun onSectionClick(section: ProfileSection, source: AccountProfileComponent.Model) = Unit

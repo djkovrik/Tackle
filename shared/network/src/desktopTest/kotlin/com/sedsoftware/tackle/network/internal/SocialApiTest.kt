@@ -43,6 +43,20 @@ class SocialApiTest {
     }
 
     @Test
+    fun publicLinksUseTheCapturedSessionAndExactLocalAccountId() = runTest {
+        requests(
+            Reply("GET accounts/familiar_followers?id[]=003", """[{"id":"3","accounts":[$account]}]"""),
+            Reply("GET accounts/003/featured_tags", """[{"id":"007","name":"Café","last_status_at":null}]"""),
+            scoped = true,
+        ) {
+            assertThat(getFamiliarFollowers("003")).isEmpty()
+            val tag = getAccountFeaturedTags("003").single()
+            assertThat(tag.id).isEqualTo("007")
+            assertThat(tag.name).isEqualTo("Café")
+        }
+    }
+
+    @Test
     fun followAndEditAllOptionsIncludingResettingLanguageFilter() = runTest {
         val post = "POST accounts/003/follow"
         requests(

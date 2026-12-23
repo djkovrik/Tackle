@@ -466,6 +466,12 @@
     <string name="social_reblogs">Show boosts</string>
     <string name="social_notify">Notify me about new posts</string>
     <string name="social_languages">Post languages</string>
+    <string name="familiar_title">People you follow</string>
+    <string name="familiar_two">%1$s and %2$s</string>
+    <string name="familiar_more">%1$s, %2$s and %3$d more</string>
+    <string name="familiar_open">Open profile of %1$s</string>
+    <string name="profile_tag_posts">Posts by %1$s tagged #%2$s</string>
+    <string name="profile_tag_more">Featured hashtags, %1$d more</string>
     <string name="social_familiar">Followed by people you follow</string>
     <string name="social_familiar_error">Couldn’t load familiar followers</string>
     <string name="social_load_error">Couldn’t load follow details</string>

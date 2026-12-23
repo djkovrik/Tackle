@@ -18,6 +18,8 @@ import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.root.AccountProfileComponent
+import com.sedsoftware.tackle.root.ProfileFocus
+import com.sedsoftware.tackle.root.ProfileList
 import com.sedsoftware.tackle.root.AccountProfileComponent.Model
 import com.sedsoftware.tackle.root.DetailAction
 import com.sedsoftware.tackle.root.DetailNotice
@@ -54,6 +56,7 @@ internal class AccountProfileComponentDefault(
     private val onError: (Throwable) -> Unit,
     private val isCurrentRoute: () -> Boolean = { true },
     private val locales: () -> List<AppLocale> = { emptyList() },
+    private val blockedReaders: Set<String> = emptySet(),
     sessionRevision: kotlinx.coroutines.flow.StateFlow<Long>? = null,
     private val sessionCurrent: () -> Boolean = { true },
 ) : AccountProfileComponent, ComponentContext by componentContext {
@@ -64,6 +67,7 @@ internal class AccountProfileComponentDefault(
     private val feeds = mutableMapOf<ProfileSection, StatusListComponent>()
     override val retainedFeeds: Collection<StatusListComponent> get() = feeds.values
 
+    private var pendingFocus: ProfileFocus? = null
     private var movedScroll: Int? = null
     private var followIntent: Change? = null
     private var retryChange: (() -> Unit)? = null
@@ -72,14 +76,19 @@ internal class AccountProfileComponentDefault(
 
     init {
         val back = BackCallback { onBack() }
-        val subscription = state.subscribe { back.isEnabled = it.detail != null }
+        val subscription = state.subscribe { back.isEnabled = it.detail != null || it.profileList != null }
         backHandler.register(back)
         var paused = false
         lifecycle.subscribe(
             onPause = { paused = true },
             onResume = {
                 if (paused && sessionCurrent()) {
-                    state.value = state.value.copy(visit = state.value.visit + 1, movedReturnPx = movedScroll)
+                    state.value = state.value.copy(
+                        visit = state.value.visit + 1, movedReturnPx = movedScroll, returnFocus = pendingFocus?.takeUnless {
+                            it.list == ProfileList.FAMILIAR && state.value.familiarFollowers.isEmpty()
+                        },
+                    )
+                    pendingFocus = null
                     movedScroll = null
                     loadSocial()
                 }
@@ -93,7 +102,12 @@ internal class AccountProfileComponentDefault(
         )
         if (sessionRevision != null) scope.launch {
             sessionRevision.collect {
-                if (state.value.relationship != null && !sessionCurrent()) {
+                if (!sessionCurrent()) {
+                    pendingFocus = null
+                    state.value = state.value.copy(
+                        familiarFollowers = emptyList(), featuredTags = emptyList(), profileList = null, returnFocus = null,
+                    )
+                    if (state.value.relationship == null) return@collect
                     val current = state.value
                     retryChange = null
                     state.value = current.copy(
@@ -110,7 +124,9 @@ internal class AccountProfileComponentDefault(
 
     override fun onBack() {
         if (!scope.isActive || !isCurrentRoute()) return
-        if (state.value.detail != null && sessionCurrent()) {
+        if (state.value.profileList != null && sessionCurrent()) {
+            onProfileList(null, state.value)
+        } else if (state.value.detail != null && sessionCurrent()) {
             onDetail(DetailAction.BACK, state.value)
         } else {
             close()
@@ -123,10 +139,41 @@ internal class AccountProfileComponentDefault(
         if (current.canOpenCollections) current.account?.let { openCollections(it.id) }
     }
 
-    override fun onFeaturedTagClick(tag: String) {
-        if (!active()) return
+    private fun acceptsList(source: Model): Boolean {
         val current = state.value
-        if (tag in current.featuredTags) current.account?.let { openTag(it.id, tag) }
+        return isCurrentSection(source) && pendingFocus == null && current.detail == null && current.followSettings == null &&
+            current.listRevision == source.listRevision && current.profileList == source.profileList
+    }
+
+    override fun onProfileList(list: ProfileList?, source: Model) {
+        if (!acceptsList(source)) return
+        val current = state.value
+        val allowed = when (list) {
+            null -> current.profileList != null
+            ProfileList.TAGS -> current.profileList == null && current.featuredTags.isNotEmpty()
+            ProfileList.FAMILIAR -> current.profileList == null && current.familiarFollowers.size > 1 &&
+                source.familiarFollowers == current.familiarFollowers
+        }
+        if (allowed) state.value = current.copy(
+            profileList = list, listRevision = current.listRevision + 1,
+            returnFocus = current.profileList?.let { ProfileFocus(it, null) },
+        )
+    }
+
+    override fun onProfileFocusRestored(source: Model) {
+        if (acceptsList(source) && source.returnFocus === state.value.returnFocus) {
+            state.value = state.value.copy(returnFocus = null)
+        }
+    }
+
+    override fun onFeaturedTagClick(tag: String, source: Model, offset: Int) {
+        if (!acceptsList(source) || source.profileList == ProfileList.FAMILIAR) return
+        val current = state.value
+        val id = current.account?.id ?: return
+        if (tag in current.featuredTags && tag in source.featuredTags) {
+            pendingFocus = ProfileFocus(ProfileList.TAGS, tag, offset)
+            openTag(id, tag)
+        }
     }
 
     override fun onListsClick() {
@@ -216,7 +263,8 @@ internal class AccountProfileComponentDefault(
 
     private fun accepts(source: Model): Boolean {
         val current = state.value
-        return active() && !current.relationshipBusy && !source.relationshipBusy &&
+        return active() && current.profileList == null && current.listRevision == source.listRevision &&
+            !current.relationshipBusy && !source.relationshipBusy &&
             source.visit == current.visit && source.relationshipAttempt == current.relationshipAttempt &&
             source.detail === current.detail && source.followSettings === current.followSettings &&
             source.relationship == current.relationship
@@ -333,9 +381,14 @@ internal class AccountProfileComponentDefault(
         }
     }
 
-    override fun onFamiliarClick(id: String) {
-        if (!active()) return
-        state.value.familiarFollowers.firstOrNull { it.id == id }?.let { feedHost.open(id, it.acct) }
+    override fun onFamiliarClick(id: String, source: Model, offset: Int) {
+        if (!acceptsList(source) || source.profileList == ProfileList.TAGS) return
+        val current = state.value
+        if (source.familiarFollowers != current.familiarFollowers) return
+        current.familiarFollowers.firstOrNull { it.id == id }?.let {
+            pendingFocus = ProfileFocus(ProfileList.FAMILIAR, id, offset)
+            feedHost.open(id, it.acct)
+        }
     }
 
     override fun onRetryChange(source: Model) {
@@ -432,14 +485,29 @@ internal class AccountProfileComponentDefault(
         }
     }
 
+    override fun onReaderBlocksChanged() {
+        if (!scope.isActive || !sessionCurrent()) return
+        state.value = state.value.withReaders(state.value.familiarFollowers)
+    }
+
+    private fun Model.withReaders(response: List<Account>): Model {
+        val readers = response.filterNot { it.id in blockedReaders }
+        val close = profileList == ProfileList.FAMILIAR && readers.isEmpty()
+        return copy(
+            familiarFollowers = readers,
+            profileList = if (close) null else profileList,
+            returnFocus = returnFocus?.takeUnless { it.list == ProfileList.FAMILIAR && readers.isEmpty() },
+        )
+    }
+
     private fun loadFamiliar(id: String) {
         state.value = state.value.copy(
             familiarBusy = true, familiarFailed = false, familiarAttempt = state.value.familiarAttempt + 1,
         )
         scope.launch {
             val result = request { relationships.familiar(id) }
-            state.value = state.value.copy(
-                familiarFollowers = result.getOrNull() ?: state.value.familiarFollowers,
+            val current = state.value
+            state.value = current.withReaders(result.getOrNull() ?: current.familiarFollowers).copy(
                 familiarBusy = false,
                 familiarFailed = result.isFailure,
             )

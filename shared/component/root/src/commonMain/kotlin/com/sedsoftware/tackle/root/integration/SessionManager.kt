@@ -16,6 +16,22 @@ internal class SessionManager(
     private val onSessionEnded: (TackleSettings) -> Unit = {},
 ) {
     val sessionRevision = (settings as? SessionRevisionSource)?.sessionRevision
+    private var blocksCurrent: () -> Boolean = { false }
+    private var readerBlocks = mutableSetOf<String>()
+
+    fun onAccountUnblocked(id: String) {
+        blockedReaders().remove(id)
+        quotesSession().unblock(id)
+    }
+
+    fun blockedReaders(): MutableSet<String> {
+        if (!blocksCurrent()) {
+            blocksCurrent = currentSessionCheck()
+            readerBlocks = mutableSetOf()
+        }
+        return readerBlocks
+    }
+
     private var quotes: QuotesSession? = null
     private var membershipChecks = mutableSetOf<Pair<String, String>>()
     private var checksCurrent: () -> Boolean = { false }

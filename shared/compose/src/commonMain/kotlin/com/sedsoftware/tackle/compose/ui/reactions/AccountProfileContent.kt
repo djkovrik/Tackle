@@ -98,6 +98,12 @@ internal fun AccountProfileContent(component: AccountProfileComponent) = Mulberr
     val model = component.model.subscribeAsState().value
     if (model.followSettings != null) FollowSettingsDialog(component, model)
     if (model.detail != null) RelationshipDetails(component, model)
+    model.profileList?.let { list ->
+        val close = { component.onProfileList(null, model) }
+        key(model.visit, model.listRevision) {
+            ProfileFormWindow(close) { ProfileListBody(component, model, list, close) }
+        }
+    }
     TackleScreenLayout(topBar = { ProfileBar(component, model) }) {
         val account = model.account
         when {
@@ -187,6 +193,22 @@ private fun ProfileOverview(
     scroll: LazyListState,
 ) {
     val focus = remember(component) { FocusRequester() }
+    val link = remember(component) { FocusRequester() }
+    val target = model.returnFocus?.takeIf { model.profileList == null }
+    if (target != null) {
+        LaunchedEffect(target) {
+            val offset = if (target.key == null) scroll.firstVisibleItemScrollOffset else target.offset
+            withFrameNanos { }
+            if (!link.requestFocus(FocusDirection.Enter)) {
+                withFrameNanos { }
+                link.requestFocus(FocusDirection.Enter)
+            }
+            withFrameNanos { }
+            withFrameNanos { }
+            scroll.scrollToItem(0, offset)
+            component.onProfileFocusRestored(model)
+        }
+    }
     val returning = model.movedReturnPx
     if (returning != null) {
         LaunchedEffect(component, returning) {
@@ -200,7 +222,7 @@ private fun ProfileOverview(
             component.onMovedRestored()
         }
     }
-    val reveal = if (returning != null) PreserveRowOffset else LocalBringIntoViewSpec.current
+    val reveal = if (returning != null || target != null) PreserveRowOffset else LocalBringIntoViewSpec.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides reveal) {
         Column(Modifier.fillMaxWidth()) {
             ProfileIdentity(account, model.coverFailed, component::onCoverFailed, model.relationship?.followedBy == true) {
@@ -215,14 +237,24 @@ private fun ProfileOverview(
                         component.onMovedClick(scroll.firstVisibleItemScrollOffset, model.visit)
                     }
                 }
-                if (model.relationshipBusy || model.relationshipFailed) {
+                if ((model.relationshipBusy && model.relationship == null) || model.relationshipFailed) {
                     key(model.visit, model.relationshipAttempt) {
                         SocialState(model.relationshipBusy, familiar = false, retry = { component.onRetryRelationship(model) })
                     }
                 }
                 if (model.bio.isNotBlank()) Text(model.bio, style = MaterialTheme.typography.bodyLarge)
-                if (model.featuredTags.isNotEmpty()) ProfileFeaturedTags(model.featuredTags, component::onFeaturedTagClick)
+                if (model.featuredTags.isNotEmpty()) key(model.visit, model.listRevision) {
+                    ProfileFeaturedTags(component, model, link) { scroll.firstVisibleItemScrollOffset }
+                }
                 ProfileCounts(account) { component.onSectionClick(it, model) }
+                if ((model.familiarBusy && model.familiarFollowers.isEmpty()) || model.familiarFailed) {
+                    key(model.visit, model.familiarAttempt) {
+                        SocialState(model.familiarBusy, familiar = true, retry = { component.onRetryFamiliar(model) })
+                    }
+                }
+                if (model.familiarFollowers.isNotEmpty()) key(model.visit, model.listRevision) {
+                    FamiliarSummary(component, model, link) { scroll.firstVisibleItemScrollOffset }
+                }
                 RelationshipActions(component, model)
             }
         }

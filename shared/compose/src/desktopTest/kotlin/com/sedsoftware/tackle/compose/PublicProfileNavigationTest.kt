@@ -140,7 +140,7 @@ class PublicProfileNavigationTest : PostCommandsFixture() {
                     familiar = null
                 }
                 onNodeWithTag("public.familiar").performScrollTo().performClick()
-                onNodeWithText("@rider@new.example").performScrollTo().assertIsDisplayed()
+                onNodeWithTag("public.readers").assertTextContains("New rider").performScrollTo().assertIsDisplayed()
                 onNodeWithTag("public.familiar").assertDoesNotExist()
                 assertEquals(expected + "familiar/2", reads)
             }

@@ -12,7 +12,7 @@ internal class RelationshipManager(
     suspend fun load(id: String): Relationship = api.getRelationships(listOf(id)).single { it.id == id }
 
     suspend fun familiar(id: String): List<Account> = api.getFamiliarFollowers(id)
-        .filter { it.id.isNotBlank() && it.id != id }
+        .filter { it.id.isNotBlank() && it.id == it.id.trim() && it.id != id }
         .distinctBy { it.id }
 
     suspend fun follow(id: String, options: FollowOptions? = null): Relationship = api.follow(id, options)
