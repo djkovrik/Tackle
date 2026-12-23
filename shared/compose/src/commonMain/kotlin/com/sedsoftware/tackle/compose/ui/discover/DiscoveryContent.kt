@@ -1,6 +1,5 @@
 package com.sedsoftware.tackle.compose.ui.discover
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,18 +8,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,41 +27,37 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.explore.SearchPost
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Feedback
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Model
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
-import com.sedsoftware.tackle.domain.model.HashTag
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.discovery_back_links
 import tackle.shared.compose.generated.resources.discovery_empty
-import tackle.shared.compose.generated.resources.discovery_empty_followed
 import tackle.shared.compose.generated.resources.discovery_followed_tags
-import tackle.shared.compose.generated.resources.discovery_history
 import tackle.shared.compose.generated.resources.discovery_link_error
 import tackle.shared.compose.generated.resources.discovery_link_posts
 import tackle.shared.compose.generated.resources.discovery_links_disabled
 import tackle.shared.compose.generated.resources.discovery_load_error
-import tackle.shared.compose.generated.resources.discovery_no_history
 import tackle.shared.compose.generated.resources.discovery_save_error
 import tackle.shared.compose.generated.resources.discovery_tag_error
-import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.explore_unsupported
 import tackle.shared.compose.generated.resources.reactions_load_more
 import tackle.shared.compose.generated.resources.scheduled_refresh
-import tackle.shared.compose.generated.resources.social_follow
-import tackle.shared.compose.generated.resources.social_unfollow
 import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
@@ -88,6 +81,8 @@ internal fun DiscoveryContent(component: DiscoveryComponent, pages: SaveableStat
         pages.SaveableStateProvider(pageKey) {
             if (section == model.people) {
                 key(section) { PeopleList(component, model) }
+            } else if (section == Section.Tags) {
+                TagList(component, model)
             } else {
                 DiscoveryList(component, model, Modifier.padding(horizontal = 16.dp))
             }
@@ -96,53 +91,34 @@ internal fun DiscoveryContent(component: DiscoveryComponent, pages: SaveableStat
 }
 
 @Composable
-internal fun FollowedTagsContent(component: DiscoveryComponent, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FollowedTagsContent(component: DiscoveryComponent, onBack: () -> Unit, modifier: Modifier = Modifier) = MulberryTheme {
     val model by component.model.subscribeAsState()
-    TackleScreenTemplate(
+    val back = stringResource(Res.string.status_content_description_back)
+    val refresh = stringResource(Res.string.scheduled_refresh)
+    TackleScreenLayout(
         modifier = modifier,
-        titleResource = Res.string.discovery_followed_tags,
-        navigationIcon = Res.drawable.editor_back,
-        navigationDescription = stringResource(Res.string.status_content_description_back),
-        onNavigationClick = onBack,
-        actions = { Refresh(component, model) },
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            DiscoveryList(component, model, Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp))
-        }
-    }
-}
-
-@Composable
-internal fun TagHeader(component: DiscoveryComponent, modifier: Modifier = Modifier) {
-    val model by component.model.subscribeAsState()
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        FeedbackRow(component, model)
-        model.tag?.let { tag ->
+        topBar = {
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TagHistory(tag, Modifier.weight(1f))
-                if (tag.following) {
-                    OutlinedButton(onClick = { component.onSetFollowing(false) }, enabled = !model.busy) {
-                        Text(stringResource(Res.string.social_unfollow))
-                    }
-                } else {
-                    Button(onClick = { component.onSetFollowing(true) }, enabled = !model.busy) {
-                        Text(stringResource(Res.string.social_follow))
-                    }
+                IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
+                    AtlasGlyph(AtlasIcon.EDITOR_BACK)
                 }
+                Text(
+                    stringResource(Res.string.discovery_followed_tags), Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                IconButton(
+                    onClick = component::onRefresh, enabled = !model.busy,
+                    modifier = Modifier.semantics { contentDescription = refresh },
+                ) { AtlasGlyph(AtlasIcon.SCHEDULED_REFRESH) }
             }
+        },
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            TagList(component, model, Modifier.widthIn(max = 640.dp))
         }
-        HorizontalDivider()
-    }
-}
-
-@Composable
-private fun Refresh(component: DiscoveryComponent, model: Model) {
-    IconButton(onClick = component::onRefresh, enabled = !model.busy) {
-        Icon(painterResource(Res.drawable.scheduled_refresh), stringResource(Res.string.scheduled_refresh))
     }
 }
 
@@ -182,24 +158,10 @@ private fun DiscoveryList(component: DiscoveryComponent, model: Model, modifier:
         val links = rememberLazyListState()
         val state = if (model.section == Section.Links) links else key(model.section) { rememberLazyListState() }
         val finished = !model.busy && !model.hasMore && model.feedback == null
-        val empty = model.accounts.isEmpty() && model.statuses.isEmpty() && model.tags.isEmpty() && model.links.isEmpty()
+        val empty = model.accounts.isEmpty() && model.statuses.isEmpty() && model.links.isEmpty()
         LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
             if (empty && finished) item {
-                val message = when (model.section) {
-                    Section.FollowedTags -> Res.string.discovery_empty_followed
-                    else -> Res.string.discovery_empty
-                }
-                Text(stringResource(message), modifier = Modifier.padding(vertical = 16.dp))
-            }
-            items(model.tags, key = { it.name }) { tag ->
-                Column(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { component.onTagClick(tag.name) }
-                        .heightIn(min = 48.dp).padding(vertical = 10.dp),
-                ) {
-                    Text("#${tag.name}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-                    if (tag.history.isNotEmpty()) TagHistory(tag)
-                }
-                HorizontalDivider()
+                Text(stringResource(Res.string.discovery_empty), modifier = Modifier.padding(vertical = 16.dp))
             }
             items(model.statuses, key = { it.id }) { post ->
                 SearchPost(post) { component.onStatusClick(post.id) }
@@ -229,16 +191,4 @@ private fun DiscoveryList(component: DiscoveryComponent, model: Model, modifier:
             }
         }
     }
-}
-
-@Composable
-private fun TagHistory(tag: HashTag, modifier: Modifier = Modifier) {
-    val uses = tag.history.mapNotNull { it.uses.toLongOrNull() }
-    Text(
-        if (uses.isEmpty()) stringResource(Res.string.discovery_no_history)
-        else stringResource(Res.string.discovery_history, uses.sum().toString()),
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodySmall,
-    )
 }

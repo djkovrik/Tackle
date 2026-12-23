@@ -34,6 +34,9 @@ class StatusSession(
 
     fun isCurrent(): Boolean = generation.isActive && matches()
 
+    fun requestContext(id: String): CoroutineContext =
+        if (host != null && token != null) PostRequest(id, host, token, ::isCurrent) else EmptyCoroutineContext
+
     internal fun submit(
         operation: DeletionRequest,
         main: CoroutineContext,
@@ -43,7 +46,7 @@ class StatusSession(
         val id = operation.id
         val previous = deletions.value[id]
         if (!isCurrent() || previous?.busy == true) return false
-        val request = if (host != null && token != null) PostRequest(id, host, token, ::isCurrent) else EmptyCoroutineContext
+        val request = requestContext(id)
         deletions.value += id to Deletion(operation.row, busy = true)
         // The row's store may disappear while the server is processing the request.
         CoroutineScope(main + generation).launch(start = CoroutineStart.UNDISPATCHED) {

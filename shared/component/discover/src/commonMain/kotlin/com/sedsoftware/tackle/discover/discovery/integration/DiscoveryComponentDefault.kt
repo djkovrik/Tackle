@@ -44,6 +44,7 @@ class DiscoveryComponentDefault(
     initialSection: Section = Section.Tags,
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val onTagChanged: (HashTag) -> Unit = {},
+    private val sessionActive: () -> Boolean = { true },
     private val output: (ComponentOutput) -> Unit,
 ) : DiscoveryComponent, ComponentContext by componentContext {
     private val manager = DiscoveryManager(api, mastodonApiVersion)
@@ -55,9 +56,9 @@ class DiscoveryComponentDefault(
     private var destroyed = false
     private var saving = false
 
-    // Cache only the two people pages, including their independent pagination and failed operations.
-    private data class PeoplePage(val model: Model, val cursor: Cursor?, val retry: (() -> Unit)?, val seen: Set<Cursor>)
-    private val pages = mutableMapOf<Section, PeoplePage>()
+    // Keep tags and the two people pages with their independent pagination and failed operations.
+    private data class SavedPage(val model: Model, val cursor: Cursor?, val retry: (() -> Unit)?, val seen: Set<Cursor>)
+    private val pages = mutableMapOf<Section, SavedPage>()
     override val model: Value<Model> = state
     // Row actions can finish on another screen while a page is in flight.
     private val pendingChanges = mutableListOf<(List<Status>) -> List<Status>>()
@@ -98,15 +99,15 @@ class DiscoveryComponentDefault(
 
     override fun onSection(section: Section) {
         val current = state.value
-        if (destroyed || saving || section == current.section) return
+        if (!canUseSession() || saving || section == current.section) return
         if (section is Section.Link) return onOpenLink(section.url)
         filters.value?.cancel()
         pending?.cancel()
         previousLinks = null
         back.isEnabled = false
-        if (current.section == Section.Suggestions || current.section is Section.Directory) {
-            if (!current.busy || current.accounts.isNotEmpty()) {
-                pages[current.section] = PeoplePage(current.copy(busy = false), next, retry, seen.toSet())
+        if (current.section == Section.Tags || current.section == Section.Suggestions || current.section is Section.Directory) {
+            if (!current.busy || current.accounts.isNotEmpty() || current.tags.isNotEmpty()) {
+                pages[current.section] = SavedPage(current.copy(busy = false), next, retry, seen.toSet())
             }
         }
         val directory = section as? Section.Directory ?: current.directory
@@ -156,7 +157,7 @@ class DiscoveryComponentDefault(
 
     override fun onTagChanged(tag: HashTag) {
         val current = state.value
-        if (current.section != Section.FollowedTags) return
+        if (!canUseSession() || current.section != Section.FollowedTags) return
         pending?.cancel()
         retry = null
         val others = current.tags.filterNot { it.name.equals(tag.name, ignoreCase = true) }
@@ -186,7 +187,7 @@ class DiscoveryComponentDefault(
     }
 
     override fun onTagClick(name: String) {
-        if (state.value.tags.any { it.name == name }) output(SingleStatus.HashTagClicked(name))
+        if (canUseSession() && state.value.tags.any { it.name == name }) output(SingleStatus.HashTagClicked(name))
     }
 
     override fun onAccountClick(id: String) {
@@ -233,22 +234,41 @@ class DiscoveryComponentDefault(
         val tag = state.value.tag ?: return
         if (tag.following == following) return
         request(Feedback.SAVE_FAILED) {
-            val updated = manager.setFollowing(tag, following)
+            val response = manager.setFollowing(tag, following)
+            // Writes confirm relationship state. Only the detail read owns the displayed week.
+            val updated = response.copy(history = tag.history)
             currentCoroutineContext().ensureActive()
-            onTagChanged.invoke(updated)
+            if (sessionActive()) onTagChanged.invoke(updated)
             it.copy(tag = updated)
         }
     }
 
+    private fun canUseSession(): Boolean {
+        if (destroyed) return false
+        if (sessionActive()) return true
+        pending?.cancel()
+        retry = null
+        next = null
+        previousLinks = null
+        back.isEnabled = false
+        pages.clear()
+        pendingChanges.clear()
+        saving = false
+        state.value = state.value.fresh()
+        return false
+    }
+
     private fun request(failure: Feedback, operation: suspend (Model) -> Model) {
         val current = state.value
-        if (destroyed || current.busy) return
+        if (!canUseSession() || current.busy) return
         saving = failure == Feedback.SAVE_FAILED
         retry = null
         pendingChanges.clear()
         val job = scope.launch(start = CoroutineStart.LAZY) {
+            if (!canUseSession()) return@launch
             val result = runCatching { operation(current.copy(feedback = null)) }
             ensureActive()
+            if (!canUseSession()) return@launch
             pendingChanges.clear()
             saving = false
             state.value = result.getOrElse { error ->

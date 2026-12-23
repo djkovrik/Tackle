@@ -64,6 +64,16 @@ class StatusListManagerTest {
     }
 
     @Test
+    fun taggedProfileKeepsAuthorTagAndCursor() = runTest {
+        val pagination = ParamsPagination(limit = 2, maxId = "cursor")
+        val page = StatusPage(listOf(Responses.status), "next")
+        val manager = StatusListManager(Timeline.Account("42", ProfileSection.POSTS, tagged = "cycling"), api)
+        everySuspend { api.accountStatuses("42", ProfileSection.POSTS, pagination, "cycling") } returns page
+        assertThat(manager.loadStatusList(2, pagination.maxId).getOrThrow()).isEqualTo(page)
+        verifySuspend(exactly(1)) { api.accountStatuses("42", ProfileSection.POSTS, pagination, "cycling") }
+    }
+
+    @Test
     fun profilePagesPreserveAccountSectionAndCursor() = runTest {
         val pagination = ParamsPagination(limit = 2, maxId = "server-cursor")
         val page = StatusPage(listOf(Responses.status), "next")

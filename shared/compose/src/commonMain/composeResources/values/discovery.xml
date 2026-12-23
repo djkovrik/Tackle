@@ -8,8 +8,14 @@
     <string name="discovery_local">Local only</string>
     <string name="discovery_hide">Hide suggestion for @%1$s</string>
     <string name="discovery_followed_tags">Followed hashtags</string>
-    <string name="discovery_history">Posts in the last 7 days: %1$s</string>
-    <string name="discovery_no_history">No activity data</string>
+    <string name="discovery_period">Posts in 7 days</string>
+    <string name="discovery_daily">Daily posts, oldest first: %1$s</string>
+    <string name="discovery_following">Following this hashtag</string>
+    <string name="discovery_not_following">Not following this hashtag</string>
+    <plurals name="discovery_week">
+        <item quantity="one">%1$s post in 7 days</item>
+        <item quantity="other">%1$s posts in 7 days</item>
+    </plurals>
     <string name="discovery_empty">Nothing to show yet</string>
     <string name="discovery_empty_followed">Open a hashtag to follow it here.</string>
     <string name="discovery_load_error">Couldn’t load this section.</string>

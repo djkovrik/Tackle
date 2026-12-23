@@ -101,6 +101,49 @@ class DiscoveryApiTest {
         )
     }
 
+    @Test
+    fun missingObservationsDoNotDiscardNeighboringTagsOrInventZeroes() = runTest {
+        val absent = tag.replace("\"history\":[],", "")
+        val unknown = tag.replace("[]", "null")
+        val days = (0..6).joinToString { """{"day":"${1728000000L + it * 86400L}","uses":"$it"}""" }
+        val valid = tag.replace("[]", "[$days]")
+        val missingIndex = 4
+        val missing = valid.replace(",\"uses\":\"4\"", "")
+        requests(Reply(absent), Reply(unknown), Reply("[$valid,$missing,$valid]")) {
+            assertThat(getTag("новости").history.size).isEqualTo(0)
+            assertThat(getTag("новости").history.size).isEqualTo(0)
+            val tags = getTrendingTags(0, 3)
+            assertThat(tags.map { it.history[missingIndex].uses }).isEqualTo(listOf("4", "", "4"))
+        }
+    }
+
+    @Test
+    fun tagTimelineUsesCapturedOriginAndTokenAndRejectsInvalidGeneration() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val reads = ConcurrentLinkedQueue<String>()
+        server.createContext("/") { exchange ->
+            reads.add("${exchange.requestURI.path} ${exchange.requestHeaders.getFirst("Authorization")}")
+            exchange.sendResponseHeaders(HTTP_OK, 2)
+            exchange.responseBody.use { it.write("[]".toByteArray()) }
+        }
+        server.start()
+        try {
+            var current = true
+            val api = TackleAuthorizedApi({ error("replacement origin") }, { error("replacement token") })
+            val session = com.sedsoftware.tackle.domain.api.PostRequest("topic", "http://127.0.0.1:${server.address.port}", "captured") { current }
+            kotlinx.coroutines.withContext(session) {
+                api.getHashTagTimeline("topic", null, null, null, null, null, null, limit = 1)
+                current = false
+                assertFailsWith<IllegalStateException> {
+                    api.getHashTagTimeline("topic", null, null, null, null, null, null, limit = 1)
+                }
+            }
+            assertThat(reads.toList()).isEqualTo(listOf("/api/v1/timelines/tag/topic Bearer captured"))
+        } finally {
+            server.stop(0)
+        }
+    }
+
     private val tag = """{"name":"новости","url":"https://example.org/tags/новости","history":[],"following":false}"""
 
     private data class Reply(val body: String, val code: Int = HTTP_OK, val next: Boolean = false)

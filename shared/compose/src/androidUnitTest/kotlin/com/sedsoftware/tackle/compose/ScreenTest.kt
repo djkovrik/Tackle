@@ -24,6 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateTagLongRu160", "CandidateFollowedRu160",
                 "CandidateSearchRu160", "CandidateExploreRu160", "CandidateDirectoryRu160", "CandidateDirectoryFiltersRu160",
                 "CandidateScheduledRu160", "CandidateScheduledDetailsRu160",
                 "CandidateEditMediaRu160", "CandidateEditDiscardRu160",
@@ -128,11 +129,14 @@ class ScreenTest(
             "ProfileApprovalSaving", "ProfileApprovalLoading", "ProfileLogout", "ProfileEditor", "ProfileEditorUnknown",
             "ProfileEditorLoadError", "ProfileEditorSaveError", "ProfileEditorSaved", "ProfileCollectionConsent", "ProfileDiscovery",
             "Alerts", "AlertsDetails", "AlertsRetry", "AlertsError", "AlertsEmpty", "AlertsRequests", "AlertsRequestDetails",
+            "DiscoveryFollowedTags",
             "AlertsPending", "AlertsPolicy", "PushEntry", "DiscoveryTags", "DiscoveryPosts", "DiscoveryLinks",
             "DiscoveryLinkTimeline", "DiscoveryDirectory", "DiscoverySuggestionsRetry",
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateTagLongRu160", "CandidateTagLongEn160", "CandidateTagNoHistory", "CandidateTagDetailsRetry",
+            "CandidateTagPageRetry", "CandidateFollowedRu160", "CandidateFollowedEn160", "CandidateFollowedNoHistory",
             "CandidateSearchOverview", "CandidateSearchEn160", "CandidateSearchRu160", "CandidateSearchRail",
             "CandidateExploreEn160", "CandidateExploreRu160", "CandidateDirectoryEn160", "CandidateDirectoryRu160",
             "CandidateDirectoryFiltersEn160", "CandidateDirectoryFiltersRu160", "CandidateDirectoryLoading",

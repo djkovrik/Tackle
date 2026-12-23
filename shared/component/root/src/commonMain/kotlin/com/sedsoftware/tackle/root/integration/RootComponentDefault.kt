@@ -585,7 +585,7 @@ class RootComponentDefault internal constructor(
         stack.value.backStack.forEach { entry ->
             (entry.instance as? Child.FollowedTags)?.component?.onTagChanged(tag)
         }
-    }, output = output)
+    }, sessionActive = session.currentSessionCheck(), output = output)
 
     private fun collections(
         config: Config.Collections,

@@ -31,6 +31,7 @@ class ExploreTabComponentDefault(
         api = discoveryApi,
         mastodonApiVersion = apiVersion,
         dispatcher = dispatchers.main,
+        sessionActive = searchSessionActive,
         output = output,
     )
 

@@ -37,6 +37,11 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 
+internal val compactButtonPadding = 12.dp
+
+@Composable
+internal fun compactButtonStyle() = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+
 internal enum class ButtonSize { Compact, Regular }
 internal enum class ButtonPriority { Primary, Secondary, Text, DestructiveText }
 
@@ -60,7 +65,7 @@ internal fun MulberryButton(
         ButtonPriority.DestructiveText -> Color.Transparent to colors.error
     }
     val compact = size == ButtonSize.Compact
-    val style = if (compact) MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp) else MaterialTheme.typography.bodyMedium
+    val style = if (compact) compactButtonStyle() else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
     val interactions = remember { MutableInteractionSource() }
     val focused = interactions.collectIsFocusedAsState().value
     val available = enabled && !loading
@@ -90,11 +95,12 @@ internal fun MulberryButton(
     ) {
         // Keep the label measured, even when it wraps. The spinner never determines the size.
         Row(
-            modifier = Modifier.alpha(if (loading) 0f else 1f).padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 8.dp),
+            modifier = Modifier.alpha(if (loading) 0f else 1f)
+                .padding(horizontal = if (compact) compactButtonPadding else 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) AtlasGlyph(icon, Modifier.padding(end = 8.dp).size(18.dp), foreground)
-            Text(text, color = foreground, textAlign = TextAlign.Center, style = style.copy(fontWeight = FontWeight.SemiBold))
+            Text(text, color = foreground, textAlign = TextAlign.Center, style = style)
         }
         if (loading) {
             RotatingProgress(

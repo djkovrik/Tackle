@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.compose.ui.statuslist
 
-import androidx.compose.foundation.layout.Column
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.discover.TagHeader
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,17 @@ internal fun StatusWrappedListContent(
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
 
+    val hashtag = model.timeline as? Timeline.HashTag
+    if (tag != null && hashtag != null) {
+        MulberryTheme {
+            TackleScreenLayout(
+                modifier = modifier,
+                topBar = { TagHeader(tag, hashtag.hashtag, component::onBack) },
+            ) { StatusListContent(component = component) }
+        }
+        return
+    }
+
     TackleScreenTemplate(
         titleString = when (val timeline = model.timeline) {
             Timeline.Favourites -> stringResource(Res.string.home_favourites)
@@ -47,9 +59,6 @@ internal fun StatusWrappedListContent(
         ),
         modifier = modifier,
     ) {
-        Column {
-            if (tag != null) TagHeader(tag)
-            StatusListContent(component = component)
-        }
+        StatusListContent(component = component)
     }
 }

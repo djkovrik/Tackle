@@ -674,7 +674,7 @@ internal class TackleAuthorizedApi(
         limit: Int?,
     ): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/timelines/tag",
+            requestUrl = "${mediaHost()}/api/v1/timelines/tag",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ::mapStatusPage,

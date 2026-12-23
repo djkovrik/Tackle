@@ -54,8 +54,12 @@ internal class StatusListStoreProvider(
                     val before = state()
                     dispatch(Msg.TimelinePageLoadingStarted(action.forceRefresh))
                     pageJob = launch {
-                        val result = withContext(ioContext) { loadPage(before, action.forceRefresh) }
+                        val result = withContext(ioContext + manager.pageContext()) {
+                            if (!manager.isCurrent()) return@withContext null
+                            loadPage(before, action.forceRefresh)
+                        } ?: return@launch
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         unwrap(
                             result = result,
                             onSuccess = { loaded ->

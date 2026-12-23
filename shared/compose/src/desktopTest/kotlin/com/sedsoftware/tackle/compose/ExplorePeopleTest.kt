@@ -11,6 +11,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -106,7 +108,7 @@ class ExplorePeopleTest {
                     TackleScreenPreview(darkTheme = dark) { ExploreTabContent(component) }
                 }
             }
-            onNodeWithText(tags).assertIsSelected().requestFocus().performKeyInput { pressKey(Key.DirectionRight) }
+            onNode(hasText(tags) and hasClickAction()).assertIsSelected().requestFocus().performKeyInput { pressKey(Key.DirectionRight) }
             onNodeWithText(if (ru) "Посты" else "Posts").assertIsSelected().performKeyInput { pressKey(Key.DirectionRight) }
             onNodeWithText(if (ru) "Ссылки" else "Links").assertIsSelected().performKeyInput { pressKey(Key.DirectionRight) }
             onNodeWithText(people).assertIsSelected().assertIsDisplayed()
@@ -139,7 +141,7 @@ class ExplorePeopleTest {
             onNodeWithTag(row).assertIsFocused()
             assertEquals(position, onNodeWithTag(row).getUnclippedBoundsInRoot().top)
             onNodeWithText(people).requestFocus().performKeyInput { pressKey(Key.MoveHome) }
-            onNodeWithText(tags).assertIsSelected().performKeyInput { pressKey(Key.MoveEnd) }
+            onNode(hasText(tags) and hasClickAction()).assertIsSelected().performKeyInput { pressKey(Key.MoveEnd) }
             onNodeWithText(directory).assertIsSelected()
             val search = onNodeWithTag("explore.query")
             checkClear(ru, queries)

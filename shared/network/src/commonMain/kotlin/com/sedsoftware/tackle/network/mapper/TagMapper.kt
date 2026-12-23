@@ -10,7 +10,9 @@ internal object TagMapper {
         HashTag(
             name = from.name,
             url = from.url,
-            history = from.history.map { HashTagHistory(it.day, it.uses, it.accounts) },
+            history = from.history.orEmpty().map {
+                HashTagHistory(it?.day.orEmpty(), it?.uses.orEmpty(), it?.accounts.orEmpty())
+            },
             following = from.following,
             trendable = from.trendable,
             usable = from.usable,

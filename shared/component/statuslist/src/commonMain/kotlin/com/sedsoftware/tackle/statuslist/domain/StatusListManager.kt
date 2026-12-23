@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponentGateways
+import com.sedsoftware.tackle.main.domain.StatusSessionOwner
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -19,6 +20,13 @@ internal class StatusListManager(
     private val timeline: Timeline,
     private val api: StatusComponentGateways.Api,
 ) {
+
+    private val tagSession = (api as? StatusSessionOwner)?.statusSession.takeIf { timeline is Timeline.HashTag }
+
+    fun pageContext() = (timeline as? Timeline.HashTag)?.let { tagSession?.requestContext(it.hashtag) }
+        ?: kotlin.coroutines.EmptyCoroutineContext
+
+    fun isCurrent(): Boolean = tagSession?.isCurrent() != false
 
     private val markerLock = Mutex()
     private var confirmedId: String? = null

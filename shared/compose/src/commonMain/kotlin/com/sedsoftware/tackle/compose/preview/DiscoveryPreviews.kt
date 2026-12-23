@@ -28,11 +28,20 @@ import com.sedsoftware.tackle.main.integration.MainComponentPreview
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
+private val previewWeek = listOf(245, 192, 196, 224, 135, 180, 112).mapIndexed { i, count ->
+    HashTagHistory((1_728_000_000L - i * 86_400L).toString(), count.toString(), "23")
+}
+
 private val discoveryTags = listOf("Cycling", "NaturePhotography", "UrbanDesign", "BikeToWork").mapIndexed { index, name ->
     HashTag(
         name = name,
         url = "https://cycling.social/tags/$name",
-        history = List(7) { HashTagHistory(it.toString(), (182 - index * 31 - it).toString(), "23") },
+        history = when (index) {
+            0 -> previewWeek
+            1 -> previewWeek.map { it.copy(uses = "0") }
+            2 -> previewWeek.dropLast(1) + previewWeek.first()
+            else -> previewWeek.reversed().mapIndexed { i, day -> day.copy(uses = (i * i).toString()) }
+        },
         following = true,
         trendable = true,
         usable = true,
@@ -181,6 +190,56 @@ private fun PreviewCandidateSuggestionsEmpty() = DiscoveryPreview(Model(Section.
 @Preview
 @Composable
 private fun PreviewCandidateSuggestions() = DiscoveryPreview(Model(Section.Suggestions, accounts = readers))
+
+@Composable
+private fun TagScene(tag: HashTag, failed: Boolean = false) = ScreenPreview {
+    val model = if (failed) Model(Section.Tag(tag.name), feedback = Feedback.LOAD_FAILED) else Model(Section.Tag(tag.name), tag = tag)
+    StatusWrappedListContent(
+        StatusListComponentPreview(listOf(discoveryPost), timeline = Timeline.HashTag(tag.name)),
+        tag = DiscoveryComponentPreview(model),
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateTagLongEn160() = NarrowExplore {
+    TagScene(discoveryTags.first().copy(name = "InternationalStreetPhotographyChallenge"))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateTagLongRu160() = NarrowExplore {
+    TagScene(discoveryTags.first().copy(name = "путешествияпогорамкавказа", following = false))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateTagNoHistory() = TagScene(discoveryTags.first().copy(history = emptyList()))
+
+@Preview
+@Composable
+private fun PreviewCandidateTagDetailsRetry() = TagScene(discoveryTags.first(), failed = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateTagPageRetry() = DiscoveryPreview(
+    Model(tags = discoveryTags, feedback = Feedback.LOAD_FAILED, hasMore = true)
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateFollowedRu160() = NarrowExplore { PreviewDiscoveryFollowedTags() }
+
+@Preview
+@Composable
+private fun PreviewCandidateFollowedEn160() = NarrowExplore { PreviewDiscoveryFollowedTags() }
+
+@Preview
+@Composable
+private fun PreviewCandidateFollowedNoHistory() = ScreenPreview {
+    val model = Model(Section.FollowedTags, tags = discoveryTags.map { it.copy(history = emptyList()) })
+    FollowedTagsContent(DiscoveryComponentPreview(model), onBack = {})
+}
 
 private const val NARROW_WIDTH = 320
 private const val LARGE_FONT = 1.6f

@@ -51,6 +51,8 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
     private val offline = TackleException.NetworkException(IllegalStateException("Offline"))
     private val api = mock<DiscoveryApi>()
     private val back = BackDispatcher()
+    private var activeSession = true
+    private val changed = mutableListOf<HashTag>()
     private var version: Int? = 1
     private var versionError: Throwable? = null
     private val state get() = component.model.value
@@ -60,6 +62,8 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
         api = api,
         mastodonApiVersion = { versionError?.let { throw it } ?: version },
         dispatcher = testDispatchers.main,
+        sessionActive = { activeSession },
+        onTagChanged = { changed += it },
         output = { componentOutput += it },
     )
 
@@ -361,6 +365,43 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
         assertThat(state.section).isEqualTo(Section.Links)
         assertThat(state.statuses).isEmpty()
         assertThat(state.hasMore).isFalse()
+    }
+
+    @Test
+    fun tagWriteIsSingleFlightAndAnExpiredSessionCannotPublishOrRetry() = runTest {
+        val pending = CompletableDeferred<HashTag>()
+        everySuspend { api.getTag(tag.name) } returns tag
+        everySuspend { api.followTag(tag.name) } calls { pending.await() }
+        component.onSection(Section.Tag(tag.name))
+        component.onSetFollowing(true)
+        component.onSetFollowing(true)
+        component.onRetry()
+        assertThat(state.busy).isTrue()
+        activeSession = false
+        pending.complete(tag.copy(following = true))
+        component.onSetFollowing(true)
+        component.onRetry()
+        assertThat(changed).isEmpty()
+        assertThat(state.tag).isNull()
+        assertThat(state.busy).isFalse()
+        verifySuspend(exactly(1)) { api.followTag(tag.name) }
+    }
+
+    @Test
+    fun tagAppendRetrySurvivesChangingTabsAndKeepsServerOrder() = runTest {
+        val tags = List(20) { tag.copy(name = "topic$it") }
+        everySuspend { api.getTrendingTags(0, 20) } returns tags
+        everySuspend { api.getTrendingTags(20, 20) } throws offline
+        component.onRefresh()
+        component.onLoadMore()
+        component.onSection(Section.Links)
+        component.onSection(Section.Tags)
+        assertThat(state.tags).isEqualTo(tags)
+        assertThat(state.feedback).isEqualTo(Feedback.LOAD_FAILED)
+        everySuspend { api.getTrendingTags(20, 20) } returns listOf(tag)
+        component.onRetry()
+        assertThat(state.tags).isEqualTo(tags + tag)
+        verifySuspend(exactly(2)) { api.getTrendingTags(20, 20) }
     }
 
     @Test
