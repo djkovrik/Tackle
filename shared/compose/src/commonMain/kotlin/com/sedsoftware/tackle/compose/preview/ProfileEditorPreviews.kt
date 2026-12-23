@@ -22,7 +22,7 @@ private val profile = EditableProfile(
     avatar = "https://example.org/avatar.jpg",
     header = "https://example.org/header.jpg",
 )
-private val editor = Model(open = true, profile = profile, canDelete = true)
+private val editor = Model(open = true, profile = profile, canDelete = true, supportsDiscovery = true)
 
 @Composable
 private fun EditorPreview(state: Model) = ScreenPreview {
@@ -36,7 +36,7 @@ private fun PreviewProfileEditor() = EditorPreview(editor)
 @Preview
 @Composable
 private fun PreviewProfileEditorUnknown() = EditorPreview(
-    editor.copy(profile = profile.copy(discoverable = null, avatar = "", header = ""), canDelete = false)
+    editor.copy(profile = profile.copy(discoverable = null, avatar = "", header = ""), originalDiscovery = null, canDelete = false)
 )
 
 @Preview

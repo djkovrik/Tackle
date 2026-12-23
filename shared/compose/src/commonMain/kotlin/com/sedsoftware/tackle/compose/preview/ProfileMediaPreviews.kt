@@ -5,6 +5,7 @@ package com.sedsoftware.tackle.compose.preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +31,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.ui.profile.EditorFocus
 import com.sedsoftware.tackle.compose.ui.profile.PhotoPanel
 import com.sedsoftware.tackle.compose.ui.profile.PhotoStage
+import com.sedsoftware.tackle.compose.ui.profile.ProfileDiscovery
 import com.sedsoftware.tackle.compose.ui.profile.ProfileFields
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.ProfileField
@@ -141,3 +143,46 @@ private fun PreviewCandidateProfileFieldsEn160() = NarrowProfile { FieldsPreview
 @Preview
 @Composable
 private fun PreviewCandidateProfileFieldAddRu160() = NarrowProfile { FieldsPreview(listOf(ProfileField()), expanded = 0) }
+
+@Composable
+private fun DiscoveryPreview(value: Boolean?, collections: Boolean, original: Boolean? = value, support: Boolean? = true) =
+    NarrowProfile {
+        ScreenPreview {
+            MulberryTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(TackleSpacing.screenEdge)) {
+                        val model = Model(
+                            open = true, profile = EditableProfile(discoverable = value),
+                            supportsDiscovery = support, supportsCollections = collections,
+                            originalDiscovery = original, dirty = original != value,
+                        )
+                        ProfileDiscovery(model, remember { EditorFocus() }) {}
+                    }
+                }
+            }
+        }
+    }
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileDiscoveryUnknownRu160() = DiscoveryPreview(null, collections = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileDiscoveryUnknownEn160() = DiscoveryPreview(null, collections = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileDiscoveryOnRu160() = DiscoveryPreview(true, collections = true, original = null)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileDiscoveryOffEn160() = DiscoveryPreview(false, collections = false, original = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileDiscoveryUnavailableRu160() = DiscoveryPreview(null, collections = false, support = null)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileDiscoveryUnsupportedEn160() = DiscoveryPreview(false, collections = false, support = false)

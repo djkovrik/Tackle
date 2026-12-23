@@ -42,9 +42,14 @@ interface ProfileEditorComponent {
         // Indices belong to a particular arrangement, even if remove + add restores the size.
         val fieldRevision: Long = 0,
         val refreshing: Boolean = false,
+        val supportsDiscovery: Boolean? = null,
+        val originalDiscovery: Boolean? = profile?.discoverable,
+        val discoveryRevision: Long = 0,
+        val reviewCollections: Boolean = false,
     ) {
         val readOnly: Boolean get() = busy || refreshFailed || checkingReceipt
-        val canSave: Boolean get() = dirty && !failed && !readOnly && !confirmDiscard
+        private val discoveryAllowed: Boolean get() = supportsDiscovery == true || profile?.discoverable == originalDiscovery
+        val canSave: Boolean get() = dirty && !failed && !readOnly && !confirmDiscard && discoveryAllowed
     }
 
     companion object {

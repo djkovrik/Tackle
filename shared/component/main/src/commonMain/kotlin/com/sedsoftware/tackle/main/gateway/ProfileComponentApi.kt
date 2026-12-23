@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.domain.model.ProfileImage
 import com.sedsoftware.tackle.domain.model.ProfileUpdate
+import com.sedsoftware.tackle.domain.model.mastodonVersionPrefix
 import com.sedsoftware.tackle.profile.ProfileApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -48,11 +49,20 @@ internal class ProfileComponentApi(
             canDelete = server?.supportsImageDeletion() == true,
             maxFields = server?.config?.accounts?.maxProfileFields,
             supportsCollections = CollectionsComponent.supported(server?.config?.mastodonApiVersion),
+            supportsDiscovery = server?.supportsDiscovery(),
         )
     }
 
-    override suspend fun update(update: ProfileUpdate) = withContext(profileSession) {
-        api.updateProfile(profileVersion(), update)
+    override suspend fun update(update: ProfileUpdate, collectionsShown: Boolean) = withContext(profileSession) {
+        val instance = instance()
+        ensureCurrent()
+        // Do not silently drop an edit or replay it on an unverified legacy endpoint.
+        check(update.discoverable == null || instance?.supportsDiscovery() == true)
+        val collections = CollectionsComponent.supported(instance?.config?.mastodonApiVersion)
+        if (update.discoverable == true && collections && !collectionsShown) {
+            throw ProfileApi.DisclosureRequired()
+        }
+        api.updateProfile(instance?.config?.mastodonApiVersion, update)
     }
 
     override suspend fun upload(image: ProfileImage, file: PlatformFileWrapper) = withContext(profileSession) {
@@ -94,6 +104,13 @@ internal class ProfileComponentApi(
         null
     }
 
+    // update_credentials accepts discoverable since Mastodon 2.7, before numbered API levels.
+    private fun Instance.supportsDiscovery(): Boolean? {
+        if ((config.mastodonApiVersion ?: 0) > 0) return true
+        val (major, minor) = mastodonVersionPrefix() ?: return null
+        return major > DISCOVERY_MAJOR || (major == DISCOVERY_MAJOR && minor >= DISCOVERY_MINOR)
+    }
+
     private fun Instance.supportsImageDeletion(): Boolean {
         if ((config.mastodonApiVersion ?: 0) > 0) return true
         val major = version.substringBefore('.').toIntOrNull() ?: return false
@@ -102,6 +119,8 @@ internal class ProfileComponentApi(
     }
 
     private companion object {
+        const val DISCOVERY_MAJOR = 2
+        const val DISCOVERY_MINOR = 7
         const val DELETE_MAJOR = 4
         const val DELETE_MINOR = 2
     }

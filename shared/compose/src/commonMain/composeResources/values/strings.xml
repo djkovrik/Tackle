@@ -414,9 +414,12 @@
     <string name="profile_display">Display name</string>
     <string name="profile_bio">Bio</string>
     <string name="profile_discover">Suggest my profile to others</string>
-    <string name="profile_unknown">The server did not provide this setting. Choose a value to change it.</string>
-    <string name="profile_yes">Yes</string>
-    <string name="profile_no">No</string>
+    <string name="profile_unknown">The server did not report this setting. You can leave it unchanged.</string>
+    <string name="profile_discovery_on">Turn on</string>
+    <string name="profile_discovery_off">Turn off</string>
+    <string name="profile_discovery_undo">Undo choice</string>
+    <string name="profile_discovery_unsupported">This server does not support changing this setting.</string>
+    <string name="profile_discovery_unavailable">Server capabilities are unavailable. Reopen the editor to check again.</string>
     <string name="profile_fields">Profile fields</string>
     <string name="profile_fields_limit">Profile field limit reached (%1$d). Remove a field to add another.</string>
     <string name="profile_add">Add field</string>

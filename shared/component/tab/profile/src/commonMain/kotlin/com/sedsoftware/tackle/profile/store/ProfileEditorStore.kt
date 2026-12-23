@@ -44,11 +44,17 @@ internal interface ProfileEditorStore : Store<Intent, State, Throwable> {
                 avatar = baseline.avatar,
                 avatarStatic = baseline.avatarStatic,
                 header = baseline.header,
-                discoverable = draft.discoverable ?: baseline.discoverable,
+                discoverable = when {
+                    model.supportsDiscovery == true -> draft.discoverable ?: baseline.discoverable
+                    draft.discoverable == baseline.discoverable -> baseline.discoverable
+                    else -> model.profile?.discoverable
+                },
             )
             return if (updated == model.profile) this else copy(
                 model = model.copy(
                     profile = updated, dirty = updated != baseline, saved = false, failed = false,
+                    reviewCollections = model.reviewCollections && updated.discoverable == true,
+                    discoveryRevision = model.discoveryRevision + if (updated.discoverable == model.profile?.discoverable) 0 else 1,
                     fieldRevision = model.fieldRevision + if (updated.fields.size == model.profile?.fields?.size) 0 else 1,
                 ),
                 retry = null,
@@ -88,6 +94,7 @@ internal interface ProfileEditorStore : Store<Intent, State, Throwable> {
                 snapshotId = model.attempt,
                 canDelete = snapshot.canDelete,
                 supportsCollections = snapshot.supportsCollections,
+                supportsDiscovery = snapshot.supportsDiscovery,
                 maxFields = snapshot.maxFields ?: ProfileEditorComponent.DEFAULT_MAX_FIELDS,
                 saved = saved, attempt = model.attempt,
             ),

@@ -100,7 +100,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
     fun untouchedProfileExitsWithoutWriting() {
         request()
         assertThat(exits).isEqualTo(1)
-        verifySuspend(exactly(0)) { api.update(any()) }
+        verifySuspend(exactly(0)) { api.update(any(), any()) }
     }
 
     @Test
@@ -113,7 +113,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         }
         assertThat(exits).isEqualTo(1)
         assertThat(close.prompt.value).isEqualTo(Prompt.Idle)
-        verifySuspend(exactly(0)) { api.update(any()) }
+        verifySuspend(exactly(0)) { api.update(any(), any()) }
     }
 
     @Test
@@ -133,7 +133,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         second.discard()
         second.discard()
         assertThat(exits).isEqualTo(1)
-        verifySuspend(exactly(0)) { api.update(any()) }
+        verifySuspend(exactly(0)) { api.update(any(), any()) }
     }
 
     @Test
@@ -155,7 +155,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
     fun repeatedCloseDuringWriteAndRefreshNeverQueuesExitOrDuplicatesSave() {
         val write = CompletableDeferred<Unit>()
         val refresh = CompletableDeferred<ProfileApi.Snapshot>()
-        everySuspend { api.update(ProfileUpdate(note = draft.note)) } calls { write.await() }
+        everySuspend { api.update(ProfileUpdate(note = draft.note), false) } calls { write.await() }
         everySuspend { api.loadEditor() } calls { refresh.await() }
         editor.onChange(draft)
         val stale = confirmation()
@@ -177,14 +177,14 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         assertThat(exits).isEqualTo(0)
         request()
         assertThat(exits).isEqualTo(1)
-        verifySuspend(exactly(1)) { api.update(any()) }
+        verifySuspend(exactly(1)) { api.update(any(), any()) }
     }
 
     @Test
     fun rejectedDraftSurvivesCloseAndOnlyExplicitRetryWritesAgain() {
         val write = CompletableDeferred<Unit>()
         var writes = 0
-        everySuspend { api.update(any()) } calls {
+        everySuspend { api.update(any(), any()) } calls {
             writes++
             write.await()
         }
@@ -199,12 +199,12 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         assertThat(editor.model.value.profile).isEqualTo(draft)
         assertThat(exits).isEqualTo(0)
         assertThat(writes).isEqualTo(1)
-        everySuspend { api.update(any()) } returns Unit
+        everySuspend { api.update(any(), any()) } returns Unit
         everySuspend { api.loadEditor() } returns snapshot(draft)
         editor.onRetry()
         assertThat(editor.model.value.saved).isEqualTo(true)
         assertThat(exits).isEqualTo(0)
-        verifySuspend(exactly(2)) { api.update(any()) }
+        verifySuspend(exactly(2)) { api.update(any(), any()) }
     }
 
     @Test
@@ -220,7 +220,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         assertThat(editor.model.value.dirty).isEqualTo(true)
         assertThat(close.prompt.value).isEqualTo(Prompt.Idle)
         assertThat(exits).isEqualTo(0)
-        verifySuspend(exactly(0)) { api.update(any()) }
+        verifySuspend(exactly(0)) { api.update(any(), any()) }
     }
 
     @Test
@@ -247,7 +247,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
     @Test
     fun retryAfterFailedRefreshOnlyReadsAndNeverQueuesExit() {
         val refresh = CompletableDeferred<ProfileApi.Snapshot>()
-        everySuspend { api.update(any()) } returns Unit
+        everySuspend { api.update(any(), any()) } returns Unit
         everySuspend { api.loadEditor() } calls { refresh.await() }
         editor.onChange(draft)
         editor.onSave()
@@ -272,7 +272,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         assertThat(exits).isEqualTo(0)
         request()
         assertThat(exits).isEqualTo(1)
-        verifySuspend(exactly(1)) { api.update(any()) }
+        verifySuspend(exactly(1)) { api.update(any(), any()) }
         verifySuspend(exactly(3)) { api.loadEditor() }
     }
 

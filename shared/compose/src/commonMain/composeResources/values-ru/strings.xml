@@ -411,9 +411,12 @@
     <string name="profile_display">Отображаемое имя</string>
     <string name="profile_bio">О себе</string>
     <string name="profile_discover">Рекомендовать мой профиль</string>
-    <string name="profile_unknown">Сервер не сообщил значение. Выберите вариант, чтобы изменить настройку.</string>
-    <string name="profile_yes">Да</string>
-    <string name="profile_no">Нет</string>
+    <string name="profile_unknown">Сервер не сообщил текущую настройку. Можно оставить её без изменений.</string>
+    <string name="profile_discovery_on">Включить</string>
+    <string name="profile_discovery_off">Выключить</string>
+    <string name="profile_discovery_undo">Отменить выбор</string>
+    <string name="profile_discovery_unsupported">Сервер не поддерживает изменение этой настройки.</string>
+    <string name="profile_discovery_unavailable">Возможности сервера неизвестны. Откройте редактор ещё раз для проверки.</string>
     <string name="profile_fields">Поля профиля</string>
     <string name="profile_fields_limit">Достигнут лимит полей (%1$d). Чтобы добавить новое поле, удалите одно из существующих.</string>
     <string name="profile_add">Добавить поле</string>

@@ -71,6 +71,19 @@ class EditableProfileApiTest {
     }
 
     @Test
+    fun discoveryChangesOnlyTheRequestedFlagOnBothContracts() = runTest {
+        for (version in listOf(PROFILE_VERSION, null)) {
+            val calls = replay(listOf(HTTP_OK to "{}", HTTP_OK to "{}")) { api ->
+                api.updateProfile(version, ProfileUpdate(discoverable = true))
+                api.updateProfile(version, ProfileUpdate(discoverable = false))
+            }
+            val path = if (version == null) "accounts/update_credentials" else "profile"
+            assertThat(calls.map { it.route }).isEqualTo(List(2) { "PATCH /api/v1/$path" })
+            assertThat(calls.map { it.body }).isEqualTo(listOf("discoverable=true", "discoverable=false"))
+        }
+    }
+
+    @Test
     fun bioOnlyPatchNeverReplaysThePreviousName() = runTest {
         for (version in listOf(PROFILE_VERSION, null)) {
             val calls = replay(listOf(HTTP_OK to "{}")) { api ->

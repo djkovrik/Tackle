@@ -26,6 +26,7 @@ class ScreenTest(
             locale = when (scene) {
                 "CandidateProfileAvatarRu160", "CandidateProfilePhotoErrorRu160",
                 "CandidateProfileFieldsRu160", "CandidateProfileFieldAddRu160",
+                "CandidateProfileDiscoveryUnknownRu160", "CandidateProfileDiscoveryOnRu160", "CandidateProfileDiscoveryUnavailableRu160",
                 "CandidateProfileEditorReloadRu160", "CandidateProfileEditorWriteRu160",
                 "CandidateProfileLinksRu160", "CandidateProfileTagsRu160",
                 "CandidateNoteHiddenRu160", "CandidateNoteSheetRu160",
@@ -166,6 +167,9 @@ class ScreenTest(
             "CandidateProfilePhotoErrorRu160", "CandidateProfilePhotoDeleteEn160",
             "CandidateProfileFieldsEmpty", "CandidateProfileFieldsOverLimit", "CandidateProfileFieldAddRu160",
             "CandidateProfileFieldsRu160", "CandidateProfileFieldsEn160",
+            "CandidateProfileDiscoveryUnknownRu160", "CandidateProfileDiscoveryUnknownEn160",
+            "CandidateProfileDiscoveryOnRu160", "CandidateProfileDiscoveryOffEn160",
+            "CandidateProfileDiscoveryUnavailableRu160", "CandidateProfileDiscoveryUnsupportedEn160",
             "CandidateProfileEditorSaving", "CandidateProfileEditorReading",
             "CandidateProfileEditorReloadRu160", "CandidateProfileEditorReloadEn160",
             "CandidateProfileEditorWriteRu160", "CandidateProfileEditorWriteEn160",

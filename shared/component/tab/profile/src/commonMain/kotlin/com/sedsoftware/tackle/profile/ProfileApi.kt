@@ -11,12 +11,16 @@ interface ProfileApi {
         val canDelete: Boolean,
         val maxFields: Int?,
         val supportsCollections: Boolean,
+        // null means instance metadata is unavailable, distinct from an absent profile value.
+        val supportsDiscovery: Boolean? = null,
     )
 
     suspend fun supportsCollections(): Boolean
 
     suspend fun loadEditor(): Snapshot
-    suspend fun update(update: ProfileUpdate)
+    class DisclosureRequired : Exception()
+
+    suspend fun update(update: ProfileUpdate, collectionsShown: Boolean)
     suspend fun upload(image: ProfileImage, file: PlatformFileWrapper)
     suspend fun delete(image: ProfileImage)
 

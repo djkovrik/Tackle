@@ -52,6 +52,10 @@ internal class ProfileEditorStoreProvider(
                     launch {
                         val result = withContext(dispatchers.io) { manager.apply(action.change) }
                         if (!currentSession()) return@launch
+                        if (result.exceptionOrNull() is ProfileApi.DisclosureRequired) {
+                            dispatch(Msg.ReviewCollections)
+                            return@launch
+                        }
                         unwrap(
                             result = result,
                             onSuccess = { forward(Action.Load(afterSave = true)) },
@@ -77,7 +81,7 @@ internal class ProfileEditorStoreProvider(
                     val draft = current.model.profile ?: return@onIntent
                     val original = current.original ?: return@onIntent
                     if (current.editable && current.model.canSave) {
-                        forward(Action.Write(Change.Save(manager.changes(original, draft))))
+                        forward(Action.Write(Change.Save(manager.changes(original, draft), current.model.supportsCollections)))
                     }
                 }
                 onIntent<Intent.Upload> { if (state().canUpload) forward(Action.Write(it.change)) }
@@ -94,7 +98,7 @@ internal class ProfileEditorStoreProvider(
                             current.retry != null -> forward(Action.Write(current.retry))
                             model.dirty -> {
                                 val update = manager.changes(checkNotNull(current.original), checkNotNull(model.profile))
-                                forward(Action.Write(Change.Save(update)))
+                                forward(Action.Write(Change.Save(update, model.supportsCollections)))
                             }
                             else -> forward(Action.Load())
                         }
@@ -122,8 +126,13 @@ internal class ProfileEditorStoreProvider(
                     } else {
                         State(Model(open = true, busy = true, attempt = msg.attempt))
                     }
+                    Msg.ReviewCollections -> copy(
+                        model = model.copy(busy = false, saving = false, supportsCollections = true, reviewCollections = true),
+                    )
                     is Msg.Writing -> copy(
-                        model = model.copy(busy = true, saving = true, failed = false, saved = false, attempt = msg.attempt),
+                        model = model.copy(
+                            busy = true, saving = true, failed = false, saved = false, attempt = msg.attempt, reviewCollections = false,
+                        ),
                         retry = null,
                     )
                     is Msg.Confirm -> copy(model = model.copy(confirmDiscard = msg.show))
@@ -146,6 +155,7 @@ internal class ProfileEditorStoreProvider(
     }
 
     private sealed interface Msg {
+        data object ReviewCollections : Msg
         data object Closed : Msg
         data class Loading(val afterSave: Boolean, val checking: Boolean, val attempt: Long) : Msg
         data class Writing(val attempt: Long) : Msg

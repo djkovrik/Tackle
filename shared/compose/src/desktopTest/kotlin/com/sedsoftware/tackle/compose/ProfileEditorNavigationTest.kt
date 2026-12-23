@@ -63,6 +63,7 @@ abstract class ProfileEditorFixture : PostCommandsFixture() {
     )
     protected var pending: CompletableDeferred<EditableProfile>? = null
     protected var failRead = false
+    protected var writeReply: CompletableDeferred<Unit>? = null
     protected var reject = false
     protected val patches = mutableListOf<ProfileUpdate>()
     protected var reads = 0
@@ -102,6 +103,7 @@ abstract class ProfileEditorFixture : PostCommandsFixture() {
 
         override suspend fun updateProfile(mastodonApiVersion: Int?, update: ProfileUpdate) {
             patches += update
+            writeReply?.await()
             if (reject) throw TackleException.RemoteServerException(null, 422, "Invalid")
         }
 
