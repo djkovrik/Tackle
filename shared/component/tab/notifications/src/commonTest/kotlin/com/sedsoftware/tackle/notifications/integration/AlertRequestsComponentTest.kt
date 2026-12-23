@@ -21,6 +21,8 @@ import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.notifications.AlertFixtures
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
 import com.sedsoftware.tackle.notifications.Instances
+import com.sedsoftware.tackle.notifications.PolicyAction
+import com.sedsoftware.tackle.notifications.PolicyField
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -244,6 +246,30 @@ internal class AlertRequestsComponentTest : ComponentTest<AlertRequestsComponent
         assertThat(componentOutput.isEmpty()).isTrue()
     }
 
+    private fun policyAction(action: PolicyAction) = component.onPolicy(model.policyVersion, action)
+
+    @Test
+    fun pickerCancelPreservesOuterDraftAndReopenedFieldRejectsOldChoice() = runTest {
+        everySuspend { api.alertPolicy() } returns policy
+        component.onPolicyOpen()
+        policyAction(PolicyAction.Open(PolicyField.NOT_FOLLOWERS))
+        policyAction(PolicyAction.Choose(DROP))
+        val outer = policy.copy(notFollowers = DROP)
+        policyAction(PolicyAction.Open(PolicyField.NEW_ACCOUNTS))
+        val old = model.policyVersion
+        policyAction(PolicyAction.Cancel)
+        policyAction(PolicyAction.Open(PolicyField.NEW_ACCOUNTS))
+        component.onPolicy(old, PolicyAction.Choose(ACCEPT))
+        assertThat(model.policyPicker).isEqualTo(PolicyField.NEW_ACCOUNTS)
+        policyAction(PolicyAction.Back)
+        assertThat(model.policyDraft).isEqualTo(outer)
+        policyAction(PolicyAction.Open(PolicyField.NOT_FOLLOWERS))
+        policyAction(PolicyAction.Choose(FILTER))
+        assertThat(model.policyDraft).isNull()
+        policyAction(PolicyAction.Save)
+        verifySuspend(exactly(0)) { api.updateAlertPolicy(policy) }
+    }
+
     @Test
     fun policyFailureRetainsLastConfirmedRulesAndSuccessUsesServerResponse() = runTest {
         val change = policy.copy(newAccounts = ACCEPT)
@@ -253,12 +279,24 @@ internal class AlertRequestsComponentTest : ComponentTest<AlertRequestsComponent
         component.onPolicyOpen()
         verifySuspend(exactly(1)) { api.alertPolicy() }
         everySuspend { api.updateAlertPolicy(change) } throws failure
-        component.onSavePolicy(change)
+        policyAction(PolicyAction.Open(PolicyField.NEW_ACCOUNTS))
+        policyAction(PolicyAction.Choose(ACCEPT))
+        val original = model.policyVersion
+        policyAction(PolicyAction.Save)
+        assertThat(model.policyDraft).isEqualTo(change)
+        assertThat(model.policyReconcile).isTrue()
         assertThat(model.policy).isEqualTo(policy)
         assertThat(model.policyFailed).isTrue()
-        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.Common.ErrorCaught(failure))
+        assertThat(componentOutput.isEmpty()).isTrue()
         everySuspend { api.updateAlertPolicy(change) } returns confirmed
-        component.onSavePolicy(change)
+        policyAction(PolicyAction.Save)
+        verifySuspend(exactly(1)) { api.updateAlertPolicy(change) }
+        policyAction(PolicyAction.Check)
+        component.onPolicy(original, PolicyAction.Save)
+        verifySuspend(exactly(0)) { api.updateAlertPolicy(change) }
+        policyAction(PolicyAction.Save)
+        verifySuspend(exactly(1)) { api.updateAlertPolicy(change) }
+        assertThat(model.policyDraft).isNull()
         assertThat(model.policy).isEqualTo(confirmed)
         assertThat(model.policyFailed).isFalse()
     }
@@ -267,14 +305,14 @@ internal class AlertRequestsComponentTest : ComponentTest<AlertRequestsComponent
     fun legacyServerDoesNotMaskAuthenticationAndRateLimitFailures() = runTest {
         everySuspend { api.alertPolicy() } throws RemoteServerException(null, 404, null)
         everySuspend { api.alertRequests(null) } throws RemoteServerException(null, 405, null)
-        component.onPolicyRefresh()
+        policyAction(PolicyAction.Refresh)
         component.onRefresh()
         assertThat(model.policyUnsupported).isTrue()
         assertThat(model.unsupported).isTrue()
         assertThat(componentOutput.isEmpty()).isTrue()
         everySuspend { api.alertPolicy() } throws RemoteServerException(null, 401, null)
         everySuspend { api.alertRequests(null) } throws RemoteServerException(null, 429, null)
-        component.onPolicyRefresh()
+        policyAction(PolicyAction.Refresh)
         component.onRefresh()
         assertThat(model.policyFailed).isTrue()
         assertThat(model.failed).isTrue()

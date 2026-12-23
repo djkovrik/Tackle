@@ -23,6 +23,7 @@ kotlin {
 
                 implementation(project(":shared:component:auth"))
                 implementation(project(":shared:component:main"))
+                implementation(project(":shared:component:tab:notifications"))
                 implementation(project(":shared:component:tab:profile"))
                 implementation(project(":shared:component:main:child:alternatetext"))
                 implementation(project(":shared:component:main:child:viewmedia"))

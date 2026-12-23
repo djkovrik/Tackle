@@ -2,13 +2,16 @@ package com.sedsoftware.tackle.compose
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
+import java.net.HttpURLConnection.HTTP_BAD_METHOD
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -101,10 +104,21 @@ class AlertRequestsNavigationTest : AlertsHttpSession() {
         withAlerts {
             awaitTag("alerts-row-round-0")
             choose("alerts-menu", "Rules")
+            click("alerts-policy-privateMentions")
+            click("alerts-policy-cancel")
+            click("alerts-policy-notFollowing")
             click("alerts-policy-notFollowing-FILTER")
-            onNodeWithTag("alerts-save").performScrollTo()
+            click("alerts-policy-newAccounts")
+            click("alerts-policy-newAccounts-DROP")
+            assertEquals(listOf("GET $policy"), calls.filter { "/notifications/policy" in it })
             click("alerts-save")
-            awaitCall("PATCH $policy for_not_following=filter")
+            awaitCall("PATCH $policy")
+            waitUntil(timeoutMillis = timeoutMs) {
+                onAllNodes(hasTestTag("alerts-policy-notFollowing") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            val form = "for_not_following=filter&for_not_followers=accept&for_new_accounts=drop&" +
+                "for_private_mentions=drop&for_limited_accounts=filter"
+            assertEquals(listOf("GET $policy", "PATCH $policy $form"), calls.filter { "/notifications/policy" in it })
             click("alerts-feed-tab")
             choose("alerts-queues", "Notification requests")
             click("alerts-dismiss-request-1")
@@ -117,6 +131,72 @@ class AlertRequestsNavigationTest : AlertsHttpSession() {
             click("alerts-confirm")
             awaitCall("POST $requests/dismiss id[]=2&id[]=3")
             assertTrue(calls.none { it == merged || it.contains("/follow_requests") })
+        }
+    }
+
+    @Test
+    fun incompletePatchThenUnavailableVerificationKeepsDraftAndRequiresNewConsent() {
+        prepareDecisions()
+        val rules = """
+            {"for_not_following":"accept","for_not_followers":"accept","for_new_accounts":"accept",
+             "for_private_mentions":"drop","for_limited_accounts":"filter"}
+        """.trimIndent()
+        replies["GET $policy"] = {
+            if (calls.count { it == "GET $policy" } == 2) Reply("{}", HTTP_BAD_METHOD) else Reply(rules)
+        }
+        replies["PATCH $policy"] = {
+            if (calls.count { it.startsWith("PATCH $policy") } == 1) {
+                Reply(rules.substringBefore(",") + "}")
+            } else Reply(rules.replaceFirst("accept", "filter"))
+        }
+        withAlerts {
+            awaitTag("alerts-row-round-0")
+            choose("alerts-menu", "Rules")
+            click("alerts-policy-notFollowing")
+            click("alerts-policy-notFollowing-FILTER")
+            click("alerts-save")
+            awaitTag("alerts-policy-retry")
+            click("alerts-policy-retry")
+            awaitCall("GET $policy", 2)
+            awaitTag("alerts-policy-retry")
+            onNodeWithTag("alerts-policy-notFollowing").assertIsDisplayed().assertIsNotEnabled()
+            onNodeWithTag("alerts-save").assertDoesNotExist()
+            click("alerts-policy-retry")
+            awaitTag("alerts-save")
+            assertEquals(1, calls.count { it.startsWith("PATCH $policy") })
+            click("alerts-save")
+            awaitCall("PATCH $policy", 2)
+            val writes = calls.filter { it.startsWith("PATCH $policy") }
+            assertEquals(writes.first(), writes.last())
+            assertEquals(
+                listOf("GET $policy", writes.first(), "GET $policy", "GET $policy", writes.last()),
+                calls.filter { "/notifications/policy" in it },
+            )
+        }
+    }
+
+    @Test
+    fun unknownPolicyCannotBeSavedAndUnsupportedRetryNeverFallsBackToLegacyWrites() {
+        replies["GET $policy"] = {
+            if (calls.count { it == "GET $policy" } == 1) {
+                Reply(
+                    """{"for_not_following":"accept","for_not_followers":"future","for_new_accounts":"filter",
+                       "for_private_mentions":"drop","for_limited_accounts":"filter"}""",
+                )
+            } else {
+                Reply("""{"error":"Not found"}""", java.net.HttpURLConnection.HTTP_NOT_FOUND)
+            }
+        }
+        withAlerts {
+            choose("alerts-menu", "Rules")
+            awaitTag("alerts-policy-retry")
+            onNodeWithTag("alerts-policy-notFollowers").assertDoesNotExist()
+            click("alerts-policy-retry")
+            val unsupported = "Your server doesn’t support this feature."
+            waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasText(unsupported)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText(unsupported).assertIsDisplayed()
+            onNodeWithTag("alerts-policy-notFollowers").assertDoesNotExist()
+            assertEquals(List(2) { "GET $policy" }, calls.filter { "/notifications/policy" in it })
         }
     }
 

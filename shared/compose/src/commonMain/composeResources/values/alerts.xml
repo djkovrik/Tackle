@@ -58,16 +58,26 @@
     <string name="alerts_merging">Accepted. Moving notifications to your feed…</string>
     <string name="alerts_pending">Accepted. Refresh your feed later to see the notifications.</string>
     <string name="alerts_policy_title">Notification rules</string>
-    <string name="alerts_policy_help">Filtered notifications go to Requests. Dropped notifications won’t reach you.</string>
+    <string name="alerts_policy_help">Notifications in requests appear in your feed when you accept the request. Dropped notifications won’t reach you.</string>
     <string name="alerts_policy_error">Couldn’t update notification rules.</string>
     <string name="alerts_not_following">People you don’t follow</string>
     <string name="alerts_not_followers">People who don’t follow you</string>
     <string name="alerts_new_accounts">New accounts</string>
     <string name="alerts_private_mentions">Unsolicited private mentions</string>
     <string name="alerts_limited">Accounts limited by moderators</string>
-    <string name="alerts_allow">Allow</string>
-    <string name="alerts_filter">Filter</string>
+    <string name="alerts_allow">To feed</string>
+    <string name="alerts_filter">To requests</string>
     <string name="alerts_drop">Drop</string>
+    <string name="alerts_allow_hint">Show immediately in the notification feed.</string>
+    <string name="alerts_filter_hint">Show separately until you accept the request.</string>
+    <string name="alerts_drop_hint">Keep these notifications out of both your feed and requests.</string>
+    <string name="alerts_policy_back">Leave without saving your rules?</string>
+    <string name="alerts_policy_refresh">Discard your edits and reload the rules?</string>
+    <string name="alerts_policy_discard">Discard changes</string>
+    <string name="alerts_policy_check">Save unconfirmed. Check the server rules before saving again.</string>
+    <string name="alerts_policy_verify">Check rules</string>
+    <string name="alerts_policy_read">Couldn’t load notification rules.</string>
+    <string name="alerts_policy_saved">Rules saved</string>
     <string name="alerts_save">Save rules</string>
     <string name="alert_row_missing">No participant information</string>
     <string name="alert_row_show_post">Show post</string>
@@ -84,4 +94,5 @@
     <string name="alert_row_quote">%1$s quoted your post</string>
     <string name="alert_row_signup">%1$s joined</string>
     <string name="alert_row_added">%1$s added you to a collection</string>
+    <string name="window_close_rules">Unsaved notification rules will be lost.</string>
 </resources>

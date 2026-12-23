@@ -13,8 +13,7 @@ interface AlertRequestsComponent {
     fun onLoadMore()
     fun onRetry()
     fun onPolicyOpen()
-    fun onPolicyRefresh()
-    fun onSavePolicy(policy: AlertPolicy)
+    fun onPolicy(version: Long, action: PolicyAction)
     fun onAccountClick(id: String)
     fun onDetailsClick(id: String)
     fun onDetailsDismiss()
@@ -38,6 +37,13 @@ interface AlertRequestsComponent {
         val hasMore: Boolean = false,
         val unsupported: Boolean = false,
         val policy: AlertPolicy? = null,
+        val policyDraft: AlertPolicy? = null,
+        val policyPicker: PolicyField? = null,
+        val policyDiscard: PolicyExit? = null,
+        val policyVersion: Long = 0L,
+        val policyReconcile: Boolean = false,
+        val policyReadFailed: Boolean = false,
+        val policySaved: Boolean = false,
         val policyLoading: Boolean = false,
         val policyFailed: Boolean = false,
         val policyUnsupported: Boolean = false,

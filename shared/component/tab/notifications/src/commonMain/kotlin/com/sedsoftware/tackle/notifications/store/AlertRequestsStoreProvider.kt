@@ -4,11 +4,13 @@ import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
-import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.domain.model.AlertRequest
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Confirmation
+import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
+import com.sedsoftware.tackle.notifications.PolicyAction
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager.Page
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager.Preview
@@ -78,19 +80,25 @@ internal class AlertRequestsStoreProvider(
                 }
                 onIntent<Intent.Policy> { intent ->
                     val model = state().model
-                    if (model.policyLoading || !manager.isCurrent()) return@onIntent
-                    dispatch(Msg.PolicyLoading)
+                    if (model.policyVersion != intent.version || !manager.isCurrent()) return@onIntent
+                    val next = model.transition(intent.action) ?: return@onIntent
+                    dispatch(Msg.Policy(next.advancePolicy()))
+                    if (!next.policyLoading) return@onIntent
+                    val change = next.policyDraft.takeIf { intent.action == PolicyAction.Save }
                     launch {
-                        val result = withContext(dispatchers.io + manager.request) { manager.policy(intent.change) }
+                        val result = withContext(dispatchers.io + manager.request) { manager.policy(change) }
                         ensureActive()
                         if (!manager.isCurrent()) return@launch
                         unwrap(
                             result = result,
-                            onSuccess = { dispatch(Msg.PolicyLoaded(it)) },
+                            onSuccess = {
+                                dispatch(Msg.Policy(state().model.confirmPolicy(it, change != null)))
+                            },
                             onError = {
-                                val unsupported = intent.change == null && it.unsupported()
-                                dispatch(Msg.PolicyFailed(unsupported))
-                                if (!unsupported) publish(Label.Error(it))
+                                val unsupported = model.policy == null && it.unsupported()
+                                dispatch(Msg.Policy(state().model.failPolicy(it, change != null, unsupported)))
+                                // The form owns recoverable errors. A second snackbar obscures its retry button.
+                                if (it is TackleException && it.action == TackleException.Action.LOGOUT) publish(Label.Error(it))
                             },
                         )
                     }
@@ -182,7 +190,7 @@ internal class AlertRequestsStoreProvider(
                         nextMaxId = msg.cursor,
                         blocked = if (msg.cursor == null) emptySet() else blocked,
                     )
-                    Msg.Leave -> copy(model = model.copy(confirmation = null, revision = model.revision + 1))
+                    Msg.Leave -> copy(model = model.advancePolicy().copy(confirmation = null, revision = model.revision + 1))
                     is Msg.Loaded -> loaded(msg.page, msg.merge)
                     is Msg.Failed -> if (msg.unsupported) {
                         copy(model = model.copy(
@@ -192,11 +200,7 @@ internal class AlertRequestsStoreProvider(
                     } else {
                         copy(model = model.copy(loading = false, failed = true, pageFailed = nextMaxId != null))
                     }
-                    Msg.PolicyLoading -> copy(model = model.copy(policyLoading = true, policyFailed = false, policyUnsupported = false))
-                    is Msg.PolicyLoaded -> copy(model = model.copy(policyLoading = false, policy = msg.policy))
-                    is Msg.PolicyFailed -> copy(
-                        model = model.copy(policyLoading = false, policyFailed = !msg.unsupported, policyUnsupported = msg.unsupported),
-                    )
+                    is Msg.Policy -> copy(model = msg.model)
                     is Msg.SelectMode -> copy(model = model.copy(
                         selecting = msg.enabled,
                         revision = model.revision + 1,
@@ -303,9 +307,7 @@ internal class AlertRequestsStoreProvider(
         data object Leave : Msg
         data class Loaded(val page: Page, val merge: Boolean) : Msg
         data class Failed(val unsupported: Boolean) : Msg
-        data object PolicyLoading : Msg
-        data class PolicyLoaded(val policy: AlertPolicy) : Msg
-        data class PolicyFailed(val unsupported: Boolean) : Msg
+        data class Policy(val model: Model) : Msg
         data class Toggle(val id: String) : Msg
         data class SelectMode(val enabled: Boolean) : Msg
         data class Prompt(val prompt: Confirmation?) : Msg

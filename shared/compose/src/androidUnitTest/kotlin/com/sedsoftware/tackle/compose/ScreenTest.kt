@@ -24,6 +24,16 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidatePolicyDraftRu160",
+                "CandidatePolicyChoicesRu160",
+                "CandidatePolicyDiscardRu160",
+                "CandidatePolicyRefreshRu160",
+                "CandidatePolicySaveErrorRu160",
+                "CandidatePolicyReconcileRu160",
+                "CandidatePolicyLoadingRu160",
+                "CandidatePolicyReadErrorRu160",
+                "CandidatePolicyUnsupportedRu160",
+                "CandidatePolicySavingRu160",
                 "CandidateRequestQueueRu160",
                 "CandidateRequestSelectedRu160",
                 "CandidateRequestRejectRu160",
@@ -201,6 +211,16 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidatePolicyDraftRu160", "CandidatePolicyDraftEn160",
+            "CandidatePolicyChoicesRu160", "CandidatePolicyChoicesEn160",
+            "CandidatePolicyDiscardRu160", "CandidatePolicyDiscardEn160",
+            "CandidatePolicyRefreshRu160", "CandidatePolicyRefreshEn160",
+            "CandidatePolicySaveErrorRu160", "CandidatePolicySaveErrorEn160",
+            "CandidatePolicyReconcileRu160", "CandidatePolicyReconcileEn160",
+            "CandidatePolicyLoadingRu160", "CandidatePolicyLoadingEn160",
+            "CandidatePolicyReadErrorRu160", "CandidatePolicyReadErrorEn160",
+            "CandidatePolicyUnsupportedRu160", "CandidatePolicyUnsupportedEn160",
+            "CandidatePolicySavingRu160", "CandidatePolicySavingEn160",
             "CandidateRequestQueueRu160", "CandidateRequestQueueEn160",
             "CandidateRequestSelectedRu160", "CandidateRequestSelectedEn160",
             "CandidateRequestRejectRu160", "CandidateRequestRejectEn160",

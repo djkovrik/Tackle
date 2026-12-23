@@ -2,10 +2,10 @@ package com.sedsoftware.tackle.notifications.integration
 
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
-import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Confirmation
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
+import com.sedsoftware.tackle.notifications.PolicyAction
 
 class AlertRequestsComponentPreview(initial: Model = Model()) : AlertRequestsComponent {
     override val model: Value<Model> = MutableValue(initial)
@@ -15,8 +15,7 @@ class AlertRequestsComponentPreview(initial: Model = Model()) : AlertRequestsCom
     override fun onLoadMore() = Unit
     override fun onRetry() = Unit
     override fun onPolicyOpen() = Unit
-    override fun onPolicyRefresh() = Unit
-    override fun onSavePolicy(policy: AlertPolicy) = Unit
+    override fun onPolicy(version: Long, action: PolicyAction) = Unit
     override fun onAccountClick(id: String) = Unit
     override fun onDetailsClick(id: String) = Unit
     override fun onDetailsDismiss() = Unit

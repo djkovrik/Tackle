@@ -9,13 +9,17 @@ import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.sedsoftware.tackle.editor.EditorComponent.Draft
 import com.sedsoftware.tackle.main.MainComponent
+import com.sedsoftware.tackle.notifications.AlertRequestsComponent
+import com.sedsoftware.tackle.notifications.PolicyAction
 
 /** D08.72. Only the desktop host requests exit. All decisions run synchronously on the UI thread. */
 class WindowClose internal constructor(
     lifecycle: Lifecycle,
     private val stack: Value<ChildStack<*, RootComponent.Child>>,
 ) {
-    enum class Form { Profile, Editor, EditorWithAttachments, Edit, Collection, ListChanges, FilterChanges, PrivateNote, Report }
+    enum class Form {
+        Profile, Editor, EditorWithAttachments, Edit, Collection, ListChanges, FilterChanges, PrivateNote, Report, NotificationRules,
+    }
 
     sealed interface Prompt {
         data object Idle : Prompt
@@ -158,8 +162,19 @@ class WindowClose internal constructor(
             if (model.editor?.dirty == true) forms += Form.ListChanges
         }
 
+        private fun collectPolicy(requests: AlertRequestsComponent) {
+            val before = requests.model.value
+            if (before.policyPicker != null || before.policyDiscard != null) {
+                requests.onPolicy(before.policyVersion, PolicyAction.Cancel)
+            }
+            val model = watch(requests.model)
+            if (model.policyDraft == null) return
+            if (model.policyLoading) saving = true else forms += Form.NotificationRules
+        }
+
         private fun collectTabs(main: MainComponent) {
             for (tab in watch(main.childStack).items) {
+                (tab.instance as? MainComponent.Child.NotificationsTab)?.let { collectPolicy(it.component.alertRequests) }
                 val profile = tab.instance as? MainComponent.Child.ProfileTab ?: continue
                 val editor = profile.component.editor
                 // Replace the editor's discard prompt with the window decision, keeping its draft.

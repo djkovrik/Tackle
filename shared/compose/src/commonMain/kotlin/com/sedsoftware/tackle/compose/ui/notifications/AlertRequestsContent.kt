@@ -1,14 +1,9 @@
-@file:OptIn(ExperimentalLayoutApi::class)
-
 package com.sedsoftware.tackle.compose.ui.notifications
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,41 +47,25 @@ import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.reactions.Identity
-import com.sedsoftware.tackle.compose.ui.reactions.Retry
 import com.sedsoftware.tackle.compose.widget.TackleAppBarButton
-import com.sedsoftware.tackle.compose.widget.TackleButton
-import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.domain.model.AlertRequest
-import com.sedsoftware.tackle.domain.model.AlertRule
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.alerts_accepted
-import tackle.shared.compose.generated.resources.alerts_allow
 import tackle.shared.compose.generated.resources.alerts_check_queue
 import tackle.shared.compose.generated.resources.alerts_collapse
-import tackle.shared.compose.generated.resources.alerts_drop
-import tackle.shared.compose.generated.resources.alerts_filter
-import tackle.shared.compose.generated.resources.alerts_limited
 import tackle.shared.compose.generated.resources.alerts_merging
-import tackle.shared.compose.generated.resources.alerts_new_accounts
 import tackle.shared.compose.generated.resources.alerts_no_preview
-import tackle.shared.compose.generated.resources.alerts_not_followers
-import tackle.shared.compose.generated.resources.alerts_not_following
 import tackle.shared.compose.generated.resources.alerts_pending
-import tackle.shared.compose.generated.resources.alerts_policy_error
-import tackle.shared.compose.generated.resources.alerts_policy_help
-import tackle.shared.compose.generated.resources.alerts_policy_title
-import tackle.shared.compose.generated.resources.alerts_private_mentions
 import tackle.shared.compose.generated.resources.alerts_processed
 import tackle.shared.compose.generated.resources.alerts_rejected
 import tackle.shared.compose.generated.resources.alerts_request_count
 import tackle.shared.compose.generated.resources.alerts_requests_empty
 import tackle.shared.compose.generated.resources.alerts_requests_error
 import tackle.shared.compose.generated.resources.alerts_requests_title
-import tackle.shared.compose.generated.resources.alerts_save
 import tackle.shared.compose.generated.resources.alerts_select
 import tackle.shared.compose.generated.resources.alerts_select_mode
 import tackle.shared.compose.generated.resources.alerts_selected
@@ -365,89 +343,5 @@ internal fun RequestsHeading(title: StringResource, enabled: Boolean, back: () -
         TackleAppBarButton(
             Res.drawable.scheduled_refresh, Res.string.scheduled_refresh, Modifier.testTag("alerts-refresh"), enabled, refresh,
         )
-    }
-}
-
-@Composable
-internal fun AlertPolicyContent(component: AlertRequestsComponent, back: () -> Unit) {
-    val model by component.model.subscribeAsState()
-    val policy = model.policy
-    var draft by remember(policy) { mutableStateOf(policy) }
-    Column(
-        modifier = Modifier.fillMaxSize().testTag("alerts-policy").verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        RequestsHeading(Res.string.alerts_policy_title, !model.policyLoading, back) {
-            draft = policy
-            component.onPolicyRefresh()
-        }
-        when {
-            model.policyLoading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-            model.policyUnsupported -> Text(stringResource(Res.string.alerts_unsupported))
-            model.policyFailed && policy == null -> Retry(stringResource(Res.string.alerts_policy_error), component::onPolicyRefresh)
-            model.policyFailed -> Text(stringResource(Res.string.alerts_policy_error), color = MaterialTheme.colorScheme.error)
-        }
-        if (policy != null && !model.policyUnsupported) {
-            PolicyForm(
-                policy = policy,
-                draft = draft ?: policy,
-                enabled = !model.policyLoading,
-                edit = { draft = it },
-                save = component::onSavePolicy,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PolicyForm(
-    policy: AlertPolicy,
-    draft: AlertPolicy,
-    enabled: Boolean,
-    edit: (AlertPolicy) -> Unit,
-    save: (AlertPolicy) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(Res.string.alerts_policy_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Rule(Res.string.alerts_not_following, "notFollowing", draft.notFollowing, enabled) { edit(draft.copy(notFollowing = it)) }
-        Rule(Res.string.alerts_not_followers, "notFollowers", draft.notFollowers, enabled) { edit(draft.copy(notFollowers = it)) }
-        Rule(Res.string.alerts_new_accounts, "newAccounts", draft.newAccounts, enabled) { edit(draft.copy(newAccounts = it)) }
-        Rule(Res.string.alerts_private_mentions, "privateMentions", draft.privateMentions, enabled) {
-            edit(draft.copy(privateMentions = it))
-        }
-        Rule(Res.string.alerts_limited, "limitedAccounts", draft.limitedAccounts, enabled) { edit(draft.copy(limitedAccounts = it)) }
-        TackleButton(
-            text = stringResource(Res.string.alerts_save),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag("alerts-save"),
-            onClick = { save(draft) },
-            enabled = enabled && draft != policy,
-        )
-    }
-}
-
-@Composable
-private fun Rule(label: StringResource, key: String, value: AlertRule, enabled: Boolean, choose: (AlertRule) -> Unit) {
-    Column {
-        Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AlertRule.entries.forEach { rule ->
-                val name = when (rule) {
-                    AlertRule.ACCEPT -> Res.string.alerts_allow
-                    AlertRule.FILTER -> Res.string.alerts_filter
-                    AlertRule.DROP -> Res.string.alerts_drop
-                }
-                FilterChip(
-                    selected = value == rule,
-                    enabled = enabled,
-                    onClick = { choose(rule) },
-                    label = { Text(stringResource(name)) },
-                    modifier = Modifier.testTag("alerts-policy-$key-$rule"),
-                )
-            }
-        }
     }
 }

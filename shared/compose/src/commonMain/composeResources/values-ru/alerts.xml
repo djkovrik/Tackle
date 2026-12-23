@@ -58,16 +58,26 @@
     <string name="alerts_merging">Принято. Переносим уведомления в ленту…</string>
     <string name="alerts_pending">Принято. Обновите ленту позже, чтобы увидеть уведомления.</string>
     <string name="alerts_policy_title">Правила уведомлений</string>
-    <string name="alerts_policy_help">Отфильтрованные уведомления попадут в запросы. Отклонённые уведомления вам не придут.</string>
+    <string name="alerts_policy_help">Уведомления из запросов появятся в ленте, когда вы примете запрос. Отклонённые уведомления вам не придут.</string>
     <string name="alerts_policy_error">Не удалось обновить правила уведомлений.</string>
     <string name="alerts_not_following">Вы на них не подписаны</string>
     <string name="alerts_not_followers">Они на вас не подписаны</string>
     <string name="alerts_new_accounts">Новые аккаунты</string>
     <string name="alerts_private_mentions">Нежелательные личные упоминания</string>
     <string name="alerts_limited">Аккаунты с ограничениями модераторов</string>
-    <string name="alerts_allow">Разрешить</string>
+    <string name="alerts_allow">В ленту</string>
     <string name="alerts_filter">В запросы</string>
     <string name="alerts_drop">Отклонять</string>
+    <string name="alerts_allow_hint">Сразу показывать в ленте уведомлений.</string>
+    <string name="alerts_filter_hint">Показывать отдельно, пока вы не примете запрос.</string>
+    <string name="alerts_drop_hint">Не показывать ни в ленте, ни в запросах.</string>
+    <string name="alerts_policy_back">Выйти без сохранения правил?</string>
+    <string name="alerts_policy_refresh">Отменить изменения и загрузить правила заново?</string>
+    <string name="alerts_policy_discard">Отказаться от правок</string>
+    <string name="alerts_policy_check">Сохранение не подтверждено. Сначала проверьте правила на сервере.</string>
+    <string name="alerts_policy_verify">Проверить правила</string>
+    <string name="alerts_policy_read">Не удалось загрузить правила уведомлений.</string>
+    <string name="alerts_policy_saved">Правила сохранены</string>
     <string name="alerts_save">Сохранить правила</string>
     <string name="alert_row_missing">Нет данных об участниках</string>
     <string name="alert_row_show_post">Показать пост</string>
@@ -84,4 +94,5 @@
     <string name="alert_row_quote">%1$s цитирует ваш пост</string>
     <string name="alert_row_signup">%1$s регистрируется на сервере</string>
     <string name="alert_row_added">%1$s добавляет вас в коллекцию</string>
+    <string name="window_close_rules">Несохранённые изменения правил уведомлений будут потеряны.</string>
 </resources>

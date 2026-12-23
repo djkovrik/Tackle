@@ -36,6 +36,7 @@ import com.arkivanov.decompose.router.stack.pushToFront
 import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.router.stack.replaceCurrent
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.store.StoreFactory
@@ -381,7 +382,7 @@ class RootComponentDefault internal constructor(
     override val errorMessages: Flow<TackleException>
         get() = exceptionHandler.messaging
 
-    private val push = DeferredProfilePush { stack.active.instance as? Child.Main }
+    private val push = DeferredTabPush { stack.active.instance as? Child.Main }
 
     init {
         // Keep a tap in memory while Auth verifies credentials or a form holds unsaved changes.
@@ -407,7 +408,7 @@ class RootComponentDefault internal constructor(
         val mainChild = stack.value.items.firstNotNullOfOrNull { it.instance as? Child.Main }
         if (stack.value.items.any { it.instance.deferPush() }) {
             push.pendingPush = current
-        } else if (mainChild != null && push.deferForProfile(mainChild, current)) {
+        } else if (mainChild != null && push.deferForTab(mainChild, current)) {
             return
         } else if (isCurrent()) {
             push.clear()
@@ -1142,36 +1143,42 @@ private fun ComponentContext.observeCachePrompt(stack: Value<ChildStack<Config, 
     }
 }
 
-private class DeferredProfilePush(private val activeMain: () -> Child.Main?) {
-    private var profilePushWatch: Cancellation? = null
+private class DeferredTabPush(private val activeMain: () -> Child.Main?) {
+    private var tabWatch: Cancellation? = null
     var pendingPush: (() -> Boolean)? = null
 
     fun clear() {
         pendingPush = null
-        profilePushWatch?.cancel()
-        profilePushWatch = null
+        tabWatch?.cancel()
+        tabWatch = null
     }
 
     fun resumePush() {
         val current = pendingPush ?: return
         val main = activeMain() ?: return
-        if (deferForProfile(main, current)) return
+        if (deferForTab(main, current)) return
         pendingPush = null
         if (current()) main.component.openPushNotifications()
     }
 
-    // Profile is a tab, so closing its editor does not change the Root stack.
-    fun deferForProfile(main: Child.Main, current: () -> Boolean): Boolean {
+    // Editing on a retained tab does not change the Root stack.
+    fun deferForTab(main: Child.Main, current: () -> Boolean): Boolean {
         val tabs = main.component.childStack.value.items
-        val profile = tabs.firstNotNullOfOrNull { it.instance as? MainComponent.Child.ProfileTab } ?: return false
-        val model = profile.component.editor.model
-        if (!model.value.open) return false
+        val blocked = tabs.firstNotNullOfOrNull { tab ->
+            when (val child = tab.instance) {
+                is MainComponent.Child.ProfileTab -> child.component.editor.model.map { it.open }
+                is MainComponent.Child.NotificationsTab -> child.component.alertRequests.model.map {
+                    it.policyDraft != null || it.policyPicker != null || it.policyDiscard != null
+                }
+                else -> null
+            }?.takeIf { it.value }
+        } ?: return false
         pendingPush = current
-        profilePushWatch?.cancel()
-        profilePushWatch = model.subscribe {
-            if (!it.open) {
-                profilePushWatch?.cancel()
-                profilePushWatch = null
+        tabWatch?.cancel()
+        tabWatch = blocked.subscribe {
+            if (!it) {
+                tabWatch?.cancel()
+                tabWatch = null
                 resumePush()
             }
         }

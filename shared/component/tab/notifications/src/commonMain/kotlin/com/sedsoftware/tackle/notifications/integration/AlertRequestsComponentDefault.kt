@@ -11,11 +11,11 @@ import com.arkivanov.mvikotlin.extensions.coroutines.labelsChannel
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.api.AlertsApi
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
-import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.main.domain.StatusSession
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Confirmation
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
+import com.sedsoftware.tackle.notifications.PolicyAction
 import com.sedsoftware.tackle.notifications.domain.AlertRequestsManager
 import com.sedsoftware.tackle.notifications.store.AlertRequestsStore
 import com.sedsoftware.tackle.notifications.store.AlertRequestsStore.Intent
@@ -35,6 +35,7 @@ class AlertRequestsComponentDefault(
     refreshFeed: () -> Unit,
     private val output: (ComponentOutput) -> Unit,
     owner: StatusSession? = null,
+    private val policyVisible: () -> Boolean = { true },
     private val queueVisible: () -> Boolean = { true },
 ) : AlertRequestsComponent, ComponentContext by componentContext {
     private val store: AlertRequestsStore = instanceKeeper.getStore {
@@ -67,8 +68,9 @@ class AlertRequestsComponentDefault(
     private fun submit(intent: Intent) {
         if (destroyed || !store.isCurrent()) return
         when (intent) {
+            is Intent.Policy -> if (policyVisible()) store.accept(intent)
             // Safety changes can invalidate a preview while the queue is hidden.
-            is Intent.Policy, is Intent.Blocked, is Intent.Cancel, Intent.Dismiss -> store.accept(intent)
+            is Intent.Blocked, is Intent.Cancel, Intent.Dismiss -> store.accept(intent)
             else -> if (queueVisible()) store.accept(intent)
         }
     }
@@ -82,11 +84,12 @@ class AlertRequestsComponentDefault(
     override fun onRetry() = submit(Intent.Retry)
     override fun onPolicyOpen() {
         val current = model.value
-        if (current.policy == null && !current.policyFailed && !current.policyUnsupported) onPolicyRefresh()
+        if (current.policy == null && !current.policyFailed && !current.policyUnsupported) {
+            onPolicy(current.policyVersion, PolicyAction.Refresh)
+        }
     }
 
-    override fun onPolicyRefresh() = submit(Intent.Policy())
-    override fun onSavePolicy(policy: AlertPolicy) = submit(Intent.Policy(policy))
+    override fun onPolicy(version: Long, action: PolicyAction) = submit(Intent.Policy(version, action))
     override fun onAccountClick(id: String) {
         if (destroyed || !store.isCurrent() || !queueVisible()) return
         val current = model.value

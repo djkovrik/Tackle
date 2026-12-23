@@ -70,8 +70,7 @@ import tackle.shared.compose.generated.resources.scheduled_refresh
 import tackle.shared.compose.generated.resources.search_back
 
 @Composable
-internal fun AlertsBack(back: () -> Unit) {
-    val focus = remember { FocusRequester() }
+internal fun AlertsBack(back: () -> Unit, focus: FocusRequester = remember { FocusRequester() }) {
     val label = stringResource(Res.string.search_back)
     IconButton(back, Modifier.testTag("alerts-feed-tab").focusRequester(focus).semantics { contentDescription = label }) {
         AtlasGlyph(AtlasIcon.EDITOR_BACK, Modifier.size(24.dp))

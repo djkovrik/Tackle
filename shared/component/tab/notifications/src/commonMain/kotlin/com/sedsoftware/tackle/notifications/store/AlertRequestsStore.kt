@@ -1,9 +1,9 @@
 package com.sedsoftware.tackle.notifications.store
 
 import com.arkivanov.mvikotlin.core.store.Store
-import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Confirmation
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
+import com.sedsoftware.tackle.notifications.PolicyAction
 import com.sedsoftware.tackle.notifications.store.AlertRequestsStore.Intent
 import com.sedsoftware.tackle.notifications.store.AlertRequestsStore.Label
 import com.sedsoftware.tackle.notifications.store.AlertRequestsStore.State
@@ -15,7 +15,7 @@ internal interface AlertRequestsStore : Store<Intent, State, Label> {
         data class Load(val append: Boolean = false) : Intent
         data object Retry : Intent
         data object Leave : Intent
-        data class Policy(val change: AlertPolicy? = null) : Intent
+        data class Policy(val version: Long, val action: PolicyAction) : Intent
         data class Details(val id: String) : Intent
         data object Dismiss : Intent
         data class SelectMode(val enabled: Boolean) : Intent

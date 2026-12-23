@@ -22,6 +22,7 @@ import com.sedsoftware.tackle.notifications.NotificationsApi
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent.Model
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent.Section
+import com.sedsoftware.tackle.notifications.PolicyAction
 import com.sedsoftware.tackle.notifications.domain.RequestsManager
 import com.sedsoftware.tackle.notifications.store.RequestsStore
 import com.sedsoftware.tackle.notifications.store.RequestsStore.Intent
@@ -59,6 +60,7 @@ class NotificationsTabComponentDefault(
     )
     override val alertRequests: AlertRequestsComponent = AlertRequestsComponentDefault(
         childContext("Notification requests"), storeFactory, alertsApi, dispatchers, session, alerts::refresh, output, owner,
+        policyVisible = { currentSection.value == Section.POLICY && lifecycle.state == Lifecycle.State.RESUMED },
         queueVisible = { currentSection.value == Section.REQUESTS && lifecycle.state == Lifecycle.State.RESUMED },
     )
 
@@ -69,6 +71,11 @@ class NotificationsTabComponentDefault(
 
     override fun onSectionClick(section: Section) {
         if (!active() || section == currentSection.value) return
+        if (currentSection.value == Section.POLICY) {
+            val current = alertRequests.model.value
+            alertRequests.onPolicy(current.policyVersion, PolicyAction.Back)
+            if (current.policyPicker != null || current.policyDiscard != null || current.policyDraft != null) return
+        }
         alertRequests.model.value.confirmation?.let(alertRequests::onCancel)
         back.isEnabled = section != Section.ALERTS
         currentSection.value = section
