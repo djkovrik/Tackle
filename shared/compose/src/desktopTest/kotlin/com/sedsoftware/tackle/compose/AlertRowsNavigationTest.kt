@@ -228,6 +228,68 @@ class AlertRowsNavigationTest : PostCommandsFixture() {
     }
 
     @Test
+    fun expandedOwnPostRequiresSeparateConsentAndCancelDoesNotWrite() {
+        target = own
+        mounted { root ->
+            open()
+            enter("alerts-preview-$key")
+            trigger().performScrollTo()
+            confirmDialog()
+            onNodeWithText("Cancel").assertIsFocused().key(Key.Escape)
+            runOnIdle {
+                assertIs<Child.Main>(root.childStack.value.active.instance)
+                assertTrue(calls.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun collapseRetiresTheMenuWithoutReopeningOnExpansion() {
+        target = own
+        mounted {
+            open()
+            enter("alerts-preview-$key")
+            val collapse = onNodeWithTag("alerts-collapse-post-$key").action()
+            trigger().performScrollTo().performClick()
+            val captured = onNodeWithText("Delete").action()
+            runOnIdle { collapse() }
+            onNodeWithText("Delete").assertDoesNotExist()
+            enter("alerts-preview-$key")
+            runOnIdle { captured() }
+            onNodeWithText("Delete").assertDoesNotExist()
+            onNodeWithText("Delete post?").assertDoesNotExist()
+            assertTrue(calls.isEmpty())
+        }
+    }
+
+    @Test
+    fun collapsedAlertCannotReuseThePreviousDeletePrompt() {
+        target = own
+        mounted {
+            open()
+            enter("alerts-preview-$key")
+            val collapse = onNodeWithTag("alerts-collapse-post-$key").action()
+            trigger().performScrollTo()
+            confirmDialog()
+            val stale = onNodeWithText("Delete").action()
+            runOnIdle { collapse() }
+            onNodeWithText("Delete post?").assertDoesNotExist()
+            enter("alerts-preview-$key")
+            runOnIdle { stale() }
+            onNodeWithText("Delete post?").assertDoesNotExist()
+            assertTrue(calls.isEmpty())
+        }
+    }
+
+    @Test
+    fun readerMenuOpensReactionsForTheSelectedPost() = mounted { root ->
+        open()
+        enter("alerts-preview-$key")
+        openReaderReactions(root, target.id)
+        assertTrue(reads.none { it.startsWith("context ") })
+    }
+
+    @Test
     fun deletingStatusInvalidatesCapturedActionsEvenWhenActorAppearsElsewhere() = mounted { root ->
         open()
         enter("alerts-details-$key")

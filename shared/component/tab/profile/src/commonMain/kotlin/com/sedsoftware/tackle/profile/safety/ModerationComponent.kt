@@ -66,6 +66,7 @@ interface ModerationComponent : ReportActions {
         val reportId: Long = 0,
         val expiredSession: Boolean = false,
         val revision: Long = 0,
+        val writing: Boolean = false,
     ) {
         val deferNavigation: Boolean
             get() = report != null || confirmation != null || busy || uncertain != null

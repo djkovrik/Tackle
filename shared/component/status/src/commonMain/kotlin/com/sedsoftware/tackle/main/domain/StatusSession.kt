@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.main.domain
 
+import com.arkivanov.decompose.value.MutableValue
+import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.PostRequest
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +29,8 @@ class StatusSession(
     internal val removed: (String) -> Unit = {},
 ) {
     private val generation = SupervisorJob()
+    private val deleting = MutableValue(0)
+    val pendingDeletes: Value<Int> get() = deleting
     internal val polls = PollSession()
     internal val deletions = MutableStateFlow<Map<String, Deletion>>(emptyMap())
 
@@ -47,12 +51,14 @@ class StatusSession(
         val previous = deletions.value[id]
         if (!isCurrent() || previous?.busy == true) return false
         val request = requestContext(id)
+        deleting.value++
         deletions.value += id to Deletion(operation.row, busy = true)
         // The row's store may disappear while the server is processing the request.
         CoroutineScope(main + generation).launch(start = CoroutineStart.UNDISPATCHED) {
             val outcome = withContext(io.minusKey(Job) + request) {
                 operation.execute(previous?.uncertain == true)
             }
+            deleting.value--
             if (!isCurrent()) return@launch
             deletions.value += id to Deletion(operation.row, busy = outcome.error == null, uncertain = outcome.uncertain)
             completed(outcome.error)

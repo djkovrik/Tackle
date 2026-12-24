@@ -85,7 +85,7 @@ class DirectMessageNavigationTest : ListNavigationFixture() {
         val window = component.windowClose
         window.request { error("An outdated consent must not close the draft") }
         val prompt = window.prompt.value as WindowClose.Prompt.Confirm
-        assertThat(prompt.forms).isEqualTo(setOf(WindowClose.Form.Editor))
+        assertThat(prompt.forms).isEqualTo(setOf(WindowClose.Form.Direct))
         draft.onTextInput("@li hello", 9 to 9)
         prompt.discard()
         assertThat(window.prompt.value).isEqualTo(WindowClose.Prompt.Idle)

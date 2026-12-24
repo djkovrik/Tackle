@@ -116,6 +116,9 @@ internal fun FollowSettingsDialog(component: AccountProfileComponent, model: Mod
         }
     }
 
+    if (source.page == SettingsPage.Discard) {
+        com.sedsoftware.tackle.compose.ui.BeforeWindowClose(source, ::back)
+    }
     ProfileFormWindow(::back) {
         FollowSettingsBody(
             model, picking = source.page == SettingsPage.Languages, discarding = source.page == SettingsPage.Discard,
@@ -331,6 +334,10 @@ private fun LanguagePicker(
         (draft.languages + settings.original.languages + names.keys).distinctBy { it.lowercase() }
     }
     var selection by remember { mutableStateOf(draft.languages) }
+    androidx.compose.runtime.DisposableEffect(settings, selection) {
+        settings.onLanguageSelection(selection)
+        onDispose { settings.onLanguageSelection(settings.draft.languages) }
+    }
     var query by remember { mutableStateOf(initialQuery) }
     val term = query.trim()
     val matches = choices.filter { code ->

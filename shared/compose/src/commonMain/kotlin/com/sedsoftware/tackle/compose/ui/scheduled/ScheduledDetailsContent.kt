@@ -260,6 +260,7 @@ private fun DetailsSheet(
         ScheduleSelector(
             ScheduleFields(draft ?: original), panel.zone, stringResource(Res.string.scheduled_reschedule),
             dismiss, { component.onReschedule(panel, it) }, fixedNow,
+            onInput = panel.input::update, baseline = ScheduleFields(original),
         )
     } else if (panel is Panel.Confirm) {
         val keep = remember { FocusRequester() }

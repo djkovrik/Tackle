@@ -542,7 +542,7 @@ internal class AccountProfileComponentDefault(
         // The initiating profile can be popped while the response is pending.
         if (kind == Change.WITHDRAW) onFollowing(account.id, false)
         state.value = current.copy(
-            relationshipBusy = true, changeFailed = false, notice = null, followFailed = false,
+            relationshipBusy = true, relationshipWriting = true, changeFailed = false, notice = null, followFailed = false,
             relationshipAttempt = current.relationshipAttempt + 1,
             detail = detail,
             followSettings = current.followSettings?.copy(failed = false),
@@ -564,7 +564,7 @@ internal class AccountProfileComponentDefault(
                 if (follow) retryChange = { change(kind, operation) }
                 val verify = !error.definiteRejection()
                 state.value = state.value.copy(
-                    relationshipBusy = verify, changeFailed = follow, followFailed = follow,
+                    relationshipBusy = verify, relationshipWriting = false, changeFailed = follow, followFailed = follow,
                     detail = detail?.copy(
                         page = if (detail.deleting) DetailPage.NOTE else detail.page, failed = true, checking = verify,
                     ),
@@ -580,7 +580,7 @@ internal class AccountProfileComponentDefault(
                 relationship = after,
                 detail = null, notice = detail?.notice(),
                 followSettings = null,
-                relationshipBusy = false,
+                relationshipBusy = false, relationshipWriting = false,
                 successCount = current.successCount + if (!follow || confirmed(after)) 1 else 0,
             )
         }

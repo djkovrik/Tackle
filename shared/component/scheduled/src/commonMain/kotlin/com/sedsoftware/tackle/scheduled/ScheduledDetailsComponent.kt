@@ -4,6 +4,7 @@ import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import com.sedsoftware.tackle.utils.DraftInput
 
 interface ScheduledDetailsComponent {
 
@@ -24,7 +25,9 @@ interface ScheduledDetailsComponent {
     // with the same fields must not reactivate an old confirmation callback.
     sealed interface Panel {
         class Menu : Panel
-        class Picker(val zone: TimeZone) : Panel
+        class Picker(val zone: TimeZone) : Panel {
+            val input = DraftInput()
+        }
         class Confirm : Panel
     }
 

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -51,7 +52,20 @@ import tackle.shared.compose.generated.resources.window_close_note
 import tackle.shared.compose.generated.resources.window_close_profile
 import tackle.shared.compose.generated.resources.window_close_saving
 import tackle.shared.compose.generated.resources.window_close_stay
+import tackle.shared.compose.generated.resources.window_close_follow
+import tackle.shared.compose.generated.resources.window_close_scheduled
+import tackle.shared.compose.generated.resources.window_close_directory
+import tackle.shared.compose.generated.resources.window_close_direct
+import tackle.shared.compose.generated.resources.window_close_direct_media
+import tackle.shared.compose.generated.resources.window_close_endorsement
+import tackle.shared.compose.generated.resources.window_close_tag
 import tackle.shared.compose.generated.resources.window_close_title
+
+@Composable
+internal fun BeforeWindowClose(owner: Any, dismiss: () -> Unit) {
+    val window = CompositionLocalProviders.LocalWindowClose.current ?: return
+    DisposableEffect(window, owner) { onDispose(window.beforeRequest(dismiss)) }
+}
 
 @Composable
 internal fun WindowCloseContent(close: WindowClose) {
@@ -61,7 +75,7 @@ internal fun WindowCloseContent(close: WindowClose) {
         WindowClose.Prompt.Saving -> WindowSavingMessage()
         is WindowClose.Prompt.Confirm -> key(decision) {
             Dialog(onDismissRequest = decision.stay) {
-                WindowClosePanel(decision.forms, decision.stay, decision.discard)
+                WindowClosePanel(decision.losses, decision.stay, decision.discard)
             }
         }
     }
@@ -76,7 +90,7 @@ internal fun WindowSavingMessage() = MulberryTheme {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WindowClosePanel(forms: Set<WindowClose.Form>, stay: () -> Unit, discard: () -> Unit) = MulberryTheme {
+internal fun WindowClosePanel(forms: Collection<WindowClose.Form>, stay: () -> Unit, discard: () -> Unit) = MulberryTheme {
     val focus = remember { FocusRequester() }
     Surface(Modifier.widthIn(max = 380.dp).fillMaxWidth(), shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -96,6 +110,13 @@ internal fun WindowClosePanel(forms: Set<WindowClose.Form>, stay: () -> Unit, di
                     WindowClose.Form.Report -> Res.string.window_close_report
                     WindowClose.Form.FilterChanges -> Res.string.window_close_filter
                     WindowClose.Form.ListChanges -> Res.string.window_close_list
+                    WindowClose.Form.Follow -> Res.string.window_close_follow
+                    WindowClose.Form.Scheduled -> Res.string.window_close_scheduled
+                    WindowClose.Form.Directory -> Res.string.window_close_directory
+                    WindowClose.Form.Direct -> Res.string.window_close_direct
+                    WindowClose.Form.DirectWithAttachments -> Res.string.window_close_direct_media
+                    WindowClose.Form.Endorsement -> Res.string.window_close_endorsement
+                    WindowClose.Form.FeaturedTag -> Res.string.window_close_tag
                     WindowClose.Form.Profile -> Res.string.window_close_profile
                 }
                 Text(stringResource(message), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

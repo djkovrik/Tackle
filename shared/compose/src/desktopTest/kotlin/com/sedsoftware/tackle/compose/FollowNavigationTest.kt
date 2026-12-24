@@ -28,6 +28,7 @@ import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.root.RootComponent
 import java.util.Locale
+import com.sedsoftware.tackle.root.WindowClose
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -101,6 +102,82 @@ class FollowNavigationTest : PostCommandsFixture() {
         onNodeWithTag("follow.status").performScrollTo().requestFocus().key(Key.Enter)
         onNodeWithText(if (ru) "Настройки подписки" else "Follow settings").performScrollTo().performClick()
         onNodeWithTag("follow.save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun closeProtectsNestedLanguagesAndNeverQueuesExitDuringSave() {
+        rows = listOf(other)
+        val gate = CompletableDeferred<Unit>()
+        delayed = gate
+        mounted { root ->
+            onNodeWithText("Alex").performClick()
+            enterSettings()
+            onNodeWithTag("follow.languages").performScrollTo().performClick()
+            onNodeWithTag("follow.language.zz").performScrollTo().performClick()
+            val close = root.windowClose
+            runOnIdle { close.request { error("lost language") } }
+            onNodeWithText("Stay").assertIsFocused().performClick()
+            onNodeWithTag("follow.language.zz").assertIsOff()
+            onNodeWithTag("follow.done").performClick()
+            runOnIdle {
+                close.request { error("lost follow settings") }
+                val decision = close.prompt.value as WindowClose.Prompt.Confirm
+                assertEquals(setOf(WindowClose.Form.Follow), decision.forms)
+                decision.stay()
+                assertTrue(follows.isEmpty())
+            }
+            onNodeWithTag("follow.save").performClick()
+            runOnIdle {
+                close.request { error("pending save") }
+                assertEquals(WindowClose.Prompt.Saving, close.prompt.value)
+                gate.complete(Unit)
+            }
+            runOnIdle {
+                assertEquals(WindowClose.Prompt.Idle, close.prompt.value)
+                assertEquals(listOf("ru"), follows.single().second?.languages)
+            }
+        }
+    }
+
+    @Test
+    fun closeReplacesLocalDiscardAndEscapeKeepsChanges() {
+        rows = listOf(other)
+        mounted { root ->
+            onNodeWithText("Alex").performClick()
+            enterSettings()
+            val languages = onNodeWithTag("follow.languages")
+            languages.performClick()
+            onNodeWithTag("follow.language.zz").performClick()
+            onNodeWithTag("follow.done").performClick()
+            languages.assertIsFocused().key(Key.Escape)
+            onNodeWithTag("follow.continue").assertIsFocused()
+            runOnIdle { root.windowClose.request { error("discarded") } }
+            onNodeWithTag("follow.discard").assertDoesNotExist()
+            onNodeWithText("Stay").assertIsFocused().key(Key.Escape)
+            languages.performClick()
+            onNodeWithTag("follow.language.zz").assertIsOff()
+            assertTrue(follows.isEmpty())
+        }
+    }
+
+    @Test
+    fun plainFollowProtectsWindowDuringWrite() {
+        rows = listOf(other)
+        server = server.copy(following = false)
+        val gate = CompletableDeferred<Unit>()
+        delayed = gate
+        mounted { root ->
+            onNodeWithText("Alex").performClick()
+            onNodeWithTag("follow.status").performClick()
+            runOnIdle {
+                root.assertSavingTwice()
+                gate.complete(Unit)
+            }
+            runOnIdle {
+                root.assertNoQueuedExit()
+                assertEquals(1, follows.size)
+            }
+        }
     }
 
     @Test

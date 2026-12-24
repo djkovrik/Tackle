@@ -45,7 +45,7 @@ interface RootComponent : BackHandlerOwner {
         data class Main(val component: MainComponent, val preferences: PreferencesComponent) : Child()
         data object Preferences : Child()
         data class Scheduled(val component: ScheduledComponent) : Child()
-        data class Editor(val component: EditorComponent) : Child()
+        data class Editor(val component: EditorComponent, val direct: Boolean = false) : Child()
         data class ViewImage(val component: ViewMediaComponent) : Child()
         data class ViewVideo(val component: ViewMediaComponent) : Child()
         data class Quotes(val component: QuotesComponent) : Child()

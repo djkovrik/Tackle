@@ -22,6 +22,16 @@ private fun PreviewWindowCloseProfile() = CloseFormsPreview(setOf(WindowClose.Fo
 @Composable
 private fun PreviewCandidateWindowCloseEditor() = CloseFormsPreview(setOf(WindowClose.Form.Editor))
 
+@Preview
+@Composable
+private fun PreviewCandidateWindowCloseMultiple() = CloseFormsPreview(
+    setOf(WindowClose.Form.Profile, WindowClose.Form.Follow, WindowClose.Form.Scheduled, WindowClose.Form.EditorWithAttachments)
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateWindowCloseDirect() = CloseFormsPreview(setOf(WindowClose.Form.DirectWithAttachments))
+
 @Composable
 private fun CloseFormsPreview(forms: Set<WindowClose.Form>) = ScreenPreview {
     Box(

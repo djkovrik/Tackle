@@ -265,7 +265,7 @@ class FiltersComponentDefault(
         val previous = state.value
         if (!sessionActive() || previous.busy) return
         val start = previous.copy(failed = false, failedOpenId = null, requestNumber = previous.requestNumber + 1, savedRuleId = null)
-        state.value = start.copy(busy = true)
+        state.value = start.copy(busy = true, writing = write)
         scope.launch {
             if (!sessionActive()) return@launch
             val result = runCatching { operation(start) }

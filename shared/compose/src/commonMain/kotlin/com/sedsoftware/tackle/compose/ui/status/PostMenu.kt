@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,12 +72,22 @@ internal fun PostMenu(
         when {
             confirmation != null -> {
                 val cancel = { decide(confirmation, false) }
+                // Collapsing an alert can remove the dialog without stopping its row.
+                com.sedsoftware.tackle.compose.ui.BeforeWindowClose(confirmation, cancel)
+                DisposableEffect(confirmation) { onDispose { cancel() } }
                 Dialog(onDismissRequest = cancel) {
                     DeletePrompt(cancel, { decide(confirmation, true) })
                 }
             }
             model.menuVisible && model.menuGroups.isNotEmpty() -> {
                 var closed by remember { mutableStateOf(false) }
+                val dismiss = remember { { request(false) } }
+                DisposableEffect(Unit) {
+                    onDispose {
+                        if (!closed) dismiss()
+                        closed = true
+                    }
+                }
                 MenuPopup(
                     label, postCommands(model.menuGroups, select), presentation,
                     dismiss = {

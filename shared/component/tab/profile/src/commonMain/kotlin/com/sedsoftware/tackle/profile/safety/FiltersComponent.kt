@@ -38,6 +38,7 @@ interface FiltersComponent {
         val editorId: Long = 0,
         val needsCheck: Boolean = false,
         val savedRuleId: String? = null,
+        val writing: Boolean = false,
     ) {
         val selected: Filter? get() = filters.firstOrNull { it.id == selectedId }
         val atRoot: Boolean get() = selectedId == null && draft == null

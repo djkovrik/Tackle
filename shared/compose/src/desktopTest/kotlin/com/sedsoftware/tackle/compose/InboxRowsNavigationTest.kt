@@ -129,6 +129,15 @@ class InboxRowsNavigationTest : PostCommandsFixture() {
     }
 
     @Test
+    fun readerMenuOpensReactionsForTheSelectedPost() = mounted { root ->
+        openHomeSection("Inbox")
+        enter("inbox-open-c8")
+        onNodeWithText("Selected post").assertIsDisplayed()
+        openReaderReactions(root, "post-8")
+        assertEquals(listOf("page null", "post post-8", "context post-8"), trace)
+    }
+
+    @Test
     fun openingSecondThreadAndReturningDoesNotMarkEitherConversation() = mounted { root ->
         openHomeSection("Inbox")
         val inbox = root.childStack.value.active.instance

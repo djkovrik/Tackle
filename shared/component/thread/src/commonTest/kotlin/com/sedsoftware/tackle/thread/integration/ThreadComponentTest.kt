@@ -2,6 +2,8 @@
 
 package com.sedsoftware.tackle.thread.integration
 
+import com.arkivanov.decompose.router.items.setActiveItems
+import com.arkivanov.decompose.router.items.Items
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -194,6 +196,7 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     @Test
     fun deletingFocusedPostKeepsNeighboursAndNotifiesParent() = runTest {
         pending.complete(focus)
+        component.items.setActiveItems { mapOf(focus to Items.ActiveLifecycleState.RESUMED) }
         component.items[focus].let { row ->
             row.onMenuActionClick(StatusContextAction.DELETE)
             row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
@@ -207,6 +210,7 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     @Test
     fun deletingAncestorPreservesFocusedPost() = runTest {
         pending.complete(focus)
+        component.items.setActiveItems { mapOf(ancestor to Items.ActiveLifecycleState.RESUMED) }
         component.items[ancestor].let { row ->
             row.onMenuActionClick(StatusContextAction.DELETE)
             row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)

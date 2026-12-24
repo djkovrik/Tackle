@@ -149,12 +149,12 @@ fun RootComponentDefault(
 ): RootComponentDefault {
     val posts = AccountPosts(settings)
     componentContext.lifecycle.doOnDestroy { posts.invalidate() }
-    val ended = posts.onLogout(onSessionEnded)
     return RootComponentDefault(
         componentContext = componentContext,
         dispatchers = dispatchers,
-        session = SessionManager(settings, oauthApi, onSessionReady, ended),
+        session = SessionManager(settings, oauthApi, onSessionReady, posts.onLogout(onSessionEnded)),
         locales = platformTools::getAvailableLocales,
+        pendingDeletes = { posts().pendingDeletes },
         actions = statusDependencies(storeFactory, authorizedApi, settings, discoveryApi, collectionsApi, database, dispatchers),
         authComponent = { childContext, output ->
             AuthComponentDefault(
@@ -162,7 +162,7 @@ fun RootComponentDefault(
                 storeFactory = storeFactory,
                 api = AuthComponentApi(unauthorizedApi, authorizedApi, oauthApi),
                 database = AuthComponentDatabase(database),
-                settings = AuthComponentSettings(settings, onSessionEnded = ended),
+                settings = AuthComponentSettings(settings, onSessionEnded = posts.onLogout(onSessionEnded)),
                 tools = AuthComponentTools(platformTools),
                 dispatchers = dispatchers,
                 authOutput = output,
@@ -327,6 +327,7 @@ class RootComponentDefault internal constructor(
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
     private val timelineComponent: (ComponentContext, Timeline, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
     private val actions: StatusDependencies,
+    pendingDeletes: () -> Value<Int>? = { null },
     private val locales: () -> List<AppLocale> = { emptyList() },
 ) : RootComponent, ComponentContext by componentContext {
 
@@ -387,7 +388,7 @@ class RootComponentDefault internal constructor(
     // Register the transient sheet after the stack so system Back dismisses it first.
     private val descriptions = AlternateTextSlot(componentContext, scope)
     override val alternateTextDialog = descriptions.dialog
-    override val windowClose = WindowClose(lifecycle, childStack)
+    override val windowClose = WindowClose(lifecycle, childStack, session::currentSessionCheck, pendingDeletes)
 
     override val errorMessages: Flow<TackleException>
         get() = exceptionHandler.messaging
@@ -531,7 +532,7 @@ class RootComponentDefault internal constructor(
             is Config.AccountProfile -> accountProfile(config, componentContext, output)
 
             is Config.Editor ->
-                Child.Editor(editorComponent(componentContext, config.reply, config.quote, config.direct, output))
+                Child.Editor(editorComponent(componentContext, config.reply, config.quote, config.direct, output), config.direct)
 
             is Config.ViewImage ->
                 Child.ViewImage(mediaComponent(componentContext, config.attachments, config.index, childNavigation::pop, output))
@@ -1268,6 +1269,20 @@ private fun ComponentOutput.isStaleOutput(config: Config, current: () -> Boolean
     return if (config == Config.Auth) (throwable as? TackleException)?.action == TackleException.Action.LOGOUT else !current()
 }
 
+private fun ComponentOutput.opensPostMenuDestination(): Boolean =
+    this is ComponentOutput.SingleStatus.QuotesRequested ||
+        this is ComponentOutput.SingleStatus.ReactionsRequested || this is ComponentOutput.SingleStatus.ReportRequested
+
+private fun ComponentOutput.requiresActiveSession(config: Config): Boolean {
+    val history = this is ComponentOutput.SingleStatus.HistoryRequested
+    val description = this is ComponentOutput.SingleStatus.AlternateTextClicked
+    val media = this is ComponentOutput.SingleStatus.ViewImage || this is ComponentOutput.SingleStatus.ViewVideo
+    val composing = this is ComponentOutput.SingleStatus.QuoteCalled || this is ComponentOutput.SingleStatus.ReplyCalled
+    val edit = this is ComponentOutput.SingleStatus.EditRequested ||
+        (config is Config.Edit && this != ComponentOutput.StatusEditor.BackButtonClicked)
+    return history || description || media || composing || edit || opensPostMenuDestination()
+}
+
 private fun ComponentContext.routeOutput(
     config: Config,
     current: () -> Boolean,
@@ -1277,14 +1292,8 @@ private fun ComponentContext.routeOutput(
     return output@{ event ->
         if (lifecycle.state == Lifecycle.State.DESTROYED) return@output
         if (event.isStaleOutput(config, current)) return@output
-        val history = event is ComponentOutput.SingleStatus.HistoryRequested
-        val description = event is ComponentOutput.SingleStatus.AlternateTextClicked
-        val media = event is ComponentOutput.SingleStatus.ViewImage || event is ComponentOutput.SingleStatus.ViewVideo
-        val composing = event is ComponentOutput.SingleStatus.QuoteCalled || event is ComponentOutput.SingleStatus.ReplyCalled
-        val edit = event is ComponentOutput.SingleStatus.EditRequested ||
-            (config is Config.Edit && event != ComponentOutput.StatusEditor.BackButtonClicked)
         val lists = event == ComponentOutput.HomeTab.ListsRequested || config is Config.ListTimeline
-        val protected = history || description || media || composing || edit
+        val protected = event.requiresActiveSession(config)
         val account = config is Config.AccountProfile || event is ComponentOutput.ProfileTab
         val scoped = protected || lists || account
         if (scoped && !current()) return@output

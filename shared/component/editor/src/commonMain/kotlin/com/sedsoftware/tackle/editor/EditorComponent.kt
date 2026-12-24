@@ -19,9 +19,12 @@ import com.sedsoftware.tackle.editor.header.EditorHeaderComponent
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent
 import com.sedsoftware.tackle.editor.warning.EditorWarningComponent
+import com.sedsoftware.tackle.utils.DraftInput
 
 // Identity scopes callbacks to a single opening, including two openings in the same minute.
-class ScheduleRequest(val openedAt: Instant, val zone: TimeZone)
+class ScheduleRequest(val openedAt: Instant, val zone: TimeZone) {
+    val input = DraftInput()
+}
 
 class PostSchedule(val instant: Instant, val zone: TimeZone)
 

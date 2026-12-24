@@ -171,7 +171,7 @@ class ProfileFeaturesNavigationTest : PostCommandsFixture() {
             root.openPushNotifications { true }
             root.windowClose.request { error("Closed with a dirty draft") }
             val prompt = assertIs<WindowClose.Prompt.Confirm>(root.windowClose.prompt.value)
-            assertEquals(setOf(WindowClose.Form.Profile), prompt.forms)
+            assertEquals(setOf(WindowClose.Form.FeaturedTag), prompt.forms)
             prompt.stay()
         }
         input.assertTextContains("#Pending")

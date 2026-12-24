@@ -127,6 +127,7 @@ fun RootContent(
         Box(modifier = Modifier.fillMaxSize()) {
             SharedTransitionLayout {
                 CompositionLocalProvider(
+                    CompositionLocalProviders.LocalWindowClose provides component.windowClose,
                     LocalSharedTransitionScope provides this,
                     LocalReadingPreferences provides reading,
                     LocalHistoryFocus provides historyFocus,

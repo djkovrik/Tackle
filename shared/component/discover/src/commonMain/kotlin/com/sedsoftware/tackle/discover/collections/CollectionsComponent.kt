@@ -48,6 +48,7 @@ interface CollectionsComponent : CollectionEditor {
         val editorInstance: Any? = null,
         val unconfirmed: CollectionDraft? = null,
         val possibleDuplicate: Boolean = false,
+        val writing: Boolean = false,
     ) {
         val dirty: Boolean
             get() = draft != null && draft != (selected?.let {

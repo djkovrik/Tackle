@@ -147,6 +147,23 @@ class DiscoveryTagsTest : PostCommandsFixture() {
     }
 
     @Test
+    fun tagFollowBlocksCloseUntilAcknowledged() = mounted { root ->
+        onNodeWithContentDescription("Explore").performClick()
+        onNodeWithText("#topic0").performClick()
+        val gate = CompletableDeferred<Unit>()
+        pending = gate
+        onNodeWithText("Follow").performClick()
+        runOnIdle {
+            root.assertSavingTwice()
+            gate.complete(Unit)
+        }
+        runOnIdle {
+            root.assertNoQueuedExit()
+            assertEquals(listOf("topic0" to true), writes)
+        }
+    }
+
+    @Test
     fun detailsRetryDoesNotReloadPostsAndExpiredTokenDropsFollow() = mounted {
         failDetails = true
         onNodeWithContentDescription("Explore").performClick()

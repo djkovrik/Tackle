@@ -4,4 +4,11 @@
     <string name="window_close_stay">Stay</string>
     <string name="window_close_discard">Close without saving</string>
     <string name="window_close_saving">Wait for saving to finish, then close the window again.</string>
+    <string name="window_close_follow">Changes to your follow settings will be lost.</string>
+    <string name="window_close_scheduled">Changes to the scheduled time will be lost.</string>
+    <string name="window_close_directory">Changes to the directory filters will be lost.</string>
+    <string name="window_close_direct">Your unsent direct message will be lost.</string>
+    <string name="window_close_direct_media">Your unsent direct message and its attachments will be lost.</string>
+    <string name="window_close_endorsement">The account address you entered for a recommendation will be lost.</string>
+    <string name="window_close_tag">The tag you entered for your profile will be lost.</string>
 </resources>

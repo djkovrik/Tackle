@@ -350,6 +350,22 @@ class AlertDecisionsNavigationTest : QueueNavigationFixture() {
     }
 
     @Test
+    fun queueDecisionBlocksWindowEvenWithoutPolicyDraft() = mounted { root ->
+        open(root)
+        val gate = CompletableDeferred<Unit>()
+        runOnIdle { receipt = gate }
+        enter("alerts-accept-007")
+        runOnIdle {
+            root.assertSavingTwice()
+            gate.completeExceptionally(IllegalStateException("missing receipt"))
+        }
+        runOnIdle {
+            root.assertNoQueuedExit()
+            assertEquals(1, trace.count { it == "single true 007" })
+        }
+    }
+
+    @Test
     fun lostSingleReceiptAndEmptyFreshQueueDoNotRepeatAccept() = mounted { root ->
         val queue = open(root)
         val pending = CompletableDeferred<Unit>()

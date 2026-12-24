@@ -352,11 +352,11 @@ class DiscoveryComponentDefault(
                 retry = { request(failure, operation) }
                 failureNumber++
                 state.value.copy(busy = false, feedback = failure, failureNumber = failureNumber)
-            }
+            }.copy(writing = false)
         }
         // A synchronous observer may switch sections on the busy notification.
         pending = job
-        state.value = current.copy(busy = true, feedback = null)
+        state.value = current.copy(busy = true, writing = saving, feedback = null)
         job.start()
     }
 }

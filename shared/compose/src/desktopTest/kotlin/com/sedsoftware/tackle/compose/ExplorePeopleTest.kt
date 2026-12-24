@@ -200,13 +200,57 @@ class PeopleRootTest : PostCommandsFixture() {
             override suspend fun getAccount(id: String) = other.account.copy(id = id).also { profiles += id }
         }
 
+    private val dismissed = mutableListOf<String>()
+
     override fun discoveryApi(default: DiscoveryApi) = object : DiscoveryApi by default {
+        override suspend fun getSuggestions(limit: Int) = listOf(other.account)
+        override suspend fun dismissSuggestion(accountId: String) {
+            dismissed += accountId
+            pending.await()
+        }
         override suspend fun getDirectory(offset: Int, limit: Int, local: Boolean, active: Boolean) =
             List(limit) { other.account.copy(id = (100 + offset + it).toString()) }.also {
                 offsets += offset
                 if (holdFirst) pending.await()
                 if (offset == 40 && offsets.size == 3) pending.await()
             }
+    }
+
+    @Test
+    fun hidingSuggestionProtectsExitUntilFailure() = mounted { root ->
+        onNodeWithContentDescription("Explore").performClick()
+        onNodeWithText("People").performClick()
+        runOnIdle {
+            val main = (root.childStack.value.active.instance as com.sedsoftware.tackle.root.RootComponent.Child.Main).component
+            val tab = main.childStack.value.active.instance as com.sedsoftware.tackle.main.MainComponent.Child.ExploreTab
+            tab.component.discovery.onDismissSuggestion(other.account.id)
+            root.assertSavingTwice()
+            pending.completeExceptionally(IllegalStateException("offline"))
+        }
+        runOnIdle {
+            root.assertNoQueuedExit()
+            assertEquals(listOf(other.account.id), dismissed)
+        }
+    }
+
+    @Test
+    fun directoryChoiceIsProtectedUntilRevertedWithoutApplying() = mounted { root ->
+        onNodeWithContentDescription("Explore").performClick()
+        onNodeWithText("People").performClick()
+        onNodeWithText("Directory").performClick()
+        onNodeWithTag("directory.filters").performClick()
+        val local = onNodeWithText("Local only")
+        local.performClick()
+        runOnIdle { root.windowClose.request { error("lost filters") } }
+        onNodeWithText("Changes to the directory filters will be lost.").assertIsDisplayed()
+        onNodeWithText("Stay").assertIsFocused().performClick()
+        onNodeWithText("All servers").performClick()
+        var exits = 0
+        runOnIdle {
+            root.windowClose.request { exits++ }
+            assertEquals(1, exits)
+            assertEquals(listOf(0), offsets)
+        }
     }
 
     @Test

@@ -308,7 +308,12 @@ class ModerationComponentDefault(
         val current = initial.copy(confirmation = null)
         if (current.busy || !sessionActive()) return
         val feedback = current.feedback?.takeIf { current.needsRelationship }
-        publish(current.copy(busy = true, sendingReport = failure == Feedback.SEND_FAILED, feedback = feedback))
+        publish(
+            current.copy(
+                busy = true, writing = failure == Feedback.SAVE_FAILED || failure == Feedback.SEND_FAILED,
+                sendingReport = failure == Feedback.SEND_FAILED, feedback = feedback,
+            )
+        )
         scope.launch {
             if (!sessionActive()) return@launch expire()
             val result = runCatching { operation(current.copy(feedback = null)) }

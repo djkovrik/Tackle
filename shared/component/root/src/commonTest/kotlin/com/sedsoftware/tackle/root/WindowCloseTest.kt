@@ -44,6 +44,10 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
     private lateinit var root: MutableValue<ChildStack<Int, RootComponent.Child>>
     private var exits = 0
 
+    private fun preferences() = mock<PreferencesComponent> {
+        every { model } returns MutableValue(PreferencesComponent.Model("owner"))
+    }
+
     override fun createComponent() = ProfileTabComponentDefault(
         DefaultComponentContext(lifecycle), DefaultStoreFactory(), api, testDispatchers, "Alex", { componentOutput.add(it) },
     )
@@ -55,7 +59,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         everySuspend { api.loadEditor() } returns snapshot(original)
         setUp()
         val main = MainComponentPreview(MainComponent.Child.ProfileTab(component))
-        val route = RootComponent.Child.Main(main, mock<PreferencesComponent>())
+        val route = RootComponent.Child.Main(main, preferences())
         root = MutableValue(ChildStack(active = Child.Created(configuration = 0, instance = route)))
         close = WindowClose(lifecycle, root)
         editor.onOpen()
@@ -95,6 +99,26 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         show(post)
         decision.discard()
         assertThat(close.prompt.value).isEqualTo(Prompt.Idle)
+        assertThat(exits).isEqualTo(0)
+    }
+
+    @Test
+    fun twoEditorsOfTheSameKindKeepBothConsequencesAndOneDecision() {
+        fun post() = RootComponent.Child.Editor(mock<EditorComponent> {
+            every { discardRequest } returns MutableValue(com.sedsoftware.tackle.editor.EditorCloseState.DiscardState())
+            every { draftForClose(any()) } returns EditorComponent.Draft.Changed
+        })
+        root.value = ChildStack(
+            backStack = listOf(Child.Created(configuration = 1, instance = post())),
+            active = Child.Created(configuration = 2, instance = post()),
+        )
+        request()
+        val first = close.prompt.value as Prompt.Confirm
+        assertThat(first.losses).isEqualTo(listOf(WindowClose.Form.Editor, WindowClose.Form.Editor))
+        request()
+        assertThat(close.prompt.value).isEqualTo(first)
+        first.stay()
+        first.discard()
         assertThat(exits).isEqualTo(0)
     }
 
@@ -237,7 +261,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
                 )
             )
         }
-        val main = RootComponent.Child.Main(tabs, mock<PreferencesComponent>())
+        val main = RootComponent.Child.Main(tabs, preferences())
         root.value = ChildStack(active = Child.Created(configuration = 0, instance = main))
         editor.onChange(draft)
         confirmation().stay()

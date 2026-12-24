@@ -253,7 +253,9 @@ class EditorComponentDefault(
             watch(model.map { it.sending })
             return Draft.Sending
         }
-        watch(model.map { it.copy(suggestions = emptyList(), insertionOverflow = 0, scheduleRequest = null) })
+        watch(model.map { it.copy(suggestions = emptyList(), insertionOverflow = 0) })
+        val picker = editorModel.scheduleRequest
+        picker?.let { watch(it.input.revision) }
         watch(header.model)
         watch(warning.model)
         watch(poll.model)
@@ -265,6 +267,7 @@ class EditorComponentDefault(
         }
         return when {
             attachmentsModel.attachments.isNotEmpty() -> Draft.WithAttachments
+            picker?.input?.revision?.value?.changed == true -> Draft.Changed
             editorModel.statusText != initialText || editorModel.schedule != null -> Draft.Changed
             headerModel.statusVisibility != initialVisibility ||
                 !headerModel.selectedLocale.languageCode.equals(

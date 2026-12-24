@@ -119,7 +119,7 @@ internal class AlertRequestsStoreProvider(
                 }
                 onIntent<Intent.Details> { intent ->
                     if (!state().actionable(intent.id) || !manager.isCurrent()) return@onIntent
-                    dispatch(Msg.Busy)
+                    dispatch(Msg.Busy(responding = false))
                     detailsJob = launch {
                         val result = withContext(dispatchers.io + manager.request) { manager.details(intent.id) }
                         ensureActive()
@@ -148,7 +148,7 @@ internal class AlertRequestsStoreProvider(
                 onAction<Action.Write> { action ->
                     val prompt = action.prompt
                     if (!manager.isCurrent()) return@onAction
-                    dispatch(Msg.Busy)
+                    dispatch(Msg.Busy(responding = true))
                     launch {
                         val result = withContext(dispatchers.io + manager.request) {
                             manager.respond(prompt.ids, prompt.batch, prompt.accept)
@@ -224,9 +224,10 @@ internal class AlertRequestsStoreProvider(
                             ),
                         )
                     }
-                    Msg.Busy -> copy(model = model.copy(loading = true, confirmation = null))
+                    is Msg.Busy -> copy(model = model.copy(loading = true, responding = msg.responding, confirmation = null))
                     is Msg.Uncertain -> copy(uncertain = msg.prompt, model = model.copy(
-                        loading = false, reconcile = true, accepted = null, decisionCount = 0, failed = false, pageFailed = false,
+                        loading = false, responding = false, reconcile = true, accepted = null,
+                        decisionCount = 0, failed = false, pageFailed = false,
                     ))
                     Msg.Unchanged -> copy(model = model.copy(loading = false))
                     is Msg.Details -> details(msg.preview)
@@ -234,7 +235,7 @@ internal class AlertRequestsStoreProvider(
                     is Msg.Handled -> copy(
                         handled = handled + msg.ids,
                         model = model.copy(
-                            loading = false,
+                            loading = false, responding = false,
                             detail = model.detail?.takeUnless { it.id in msg.ids },
                             items = model.items.filterNot { it.id in msg.ids },
                             selected = model.selected - msg.ids,
@@ -313,7 +314,7 @@ internal class AlertRequestsStoreProvider(
         data class Prompt(val prompt: Confirmation?) : Msg
         data class Uncertain(val prompt: Confirmation) : Msg
         data class Blocked(val accountId: String) : Msg
-        data object Busy : Msg
+        data class Busy(val responding: Boolean) : Msg
         data object Unchanged : Msg
         data class Details(val preview: Preview) : Msg
         data object Dismiss : Msg

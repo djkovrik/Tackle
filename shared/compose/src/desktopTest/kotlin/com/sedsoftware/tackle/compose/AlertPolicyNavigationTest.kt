@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,54 @@ class AlertPolicyNavigationTest : QueueNavigationFixture() {
         row.performScrollTo().requestFocus().key(Key.Enter)
         onNodeWithTag("alerts-policy-$field-$rule").performClick()
         row.assertIsFocused()
+    }
+
+    @Test
+    fun retainedRulesReplacePendingPostDeleteWithOneDecision() = mounted { root ->
+        rules()
+        pick("notFollowing", "DROP")
+        val main = (root.childStack.value.active.instance as RootComponent.Child.Main).component
+        runOnIdle { main.onTabClick(MainScreenTab.HOME) }
+        confirmDialog()
+        val stale = onNodeWithText("Delete").action()
+        runOnIdle { root.windowClose.request { error("lost policy") } }
+        onNodeWithText("Delete post?").assertDoesNotExist()
+        onNodeWithText("Stay").assertIsFocused().key(Key.Escape)
+        runOnIdle {
+            stale()
+            root.assertNoQueuedExit()
+            assertTrue(calls.isEmpty() && writes.isEmpty())
+        }
+    }
+
+    @Test
+    fun oneWindowDecisionCoversRetainedRulesAndTheActiveEditor() = mounted { root ->
+        rules()
+        pick("notFollowing", "DROP")
+        val main = (root.childStack.value.active.instance as RootComponent.Child.Main).component
+        runOnIdle { main.onTabClick(MainScreenTab.HOME) }
+        onNodeWithContentDescription("Write a post").performClick()
+        onNodeWithTag("editor:input").performTextInput("Private draft")
+        val close = root.windowClose
+        var exits = 0
+        val first = runOnIdle {
+            repeat(2) { close.request { exits++ } }
+            close.prompt.value as WindowClose.Prompt.Confirm
+        }
+        assertEquals(setOf(WindowClose.Form.NotificationRules, WindowClose.Form.Editor), first.forms)
+        onNodeWithText("Unsaved notification rules will be lost.").assertIsDisplayed()
+        onNodeWithText("Your unsent post will be lost.").assertIsDisplayed()
+        onNodeWithText("Stay").assertIsFocused().performClick()
+        runOnIdle {
+            close.request { exits++ }
+            first.discard()
+            assertEquals(0, exits)
+        }
+        onNodeWithText("Close without saving").performClick()
+        runOnIdle {
+            assertEquals(1, exits)
+            assertTrue(writes.isEmpty())
+        }
     }
 
     @Test

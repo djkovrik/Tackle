@@ -33,6 +33,7 @@ interface AlertRequestsComponent {
         val selected: Set<String> = emptySet(),
         val detail: AlertRequest? = null,
         val loading: Boolean = false,
+        val responding: Boolean = false,
         val failed: Boolean = false,
         val hasMore: Boolean = false,
         val unsupported: Boolean = false,

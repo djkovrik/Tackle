@@ -112,6 +112,25 @@ abstract class StatusComponentFixture : ComponentTest<StatusComponent>() {
 
 class StatusMediaSourceTest : StatusComponentFixture() {
     @Test
+    fun removedSourceAndReaderCannotInvokeRetainedAuthorCommands() = runTest {
+        var current = true
+        val author = createRow(testStatus, current = { current })
+        val reader = createRow(testStatus.copy(account = testStatus.account.copy(id = "another")))
+        current = false
+        for (row in listOf(author, reader)) {
+            row.onMenuActionClick(StatusContextAction.EDIT)
+            row.onMenuActionClick(StatusContextAction.PIN)
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            assertThat(row.model.value.deleteConfirmation == null).isTrue()
+        }
+        author.onMenuActionClick(StatusContextAction.FAVOURITED_BY)
+        author.onMenuActionClick(StatusContextAction.BOOKMARK)
+        verifySuspend(exactly(0)) { api.pin(any()) }
+        verifySuspend(exactly(0)) { api.bookmark(any()) }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
     fun retainedDescriptionAndAttachmentRequireLiveRowAndCurrentAccount() {
         val settings = object : StatusComponentGateways.InstanceSettings {
             override var domain = "one.example"
@@ -417,6 +436,7 @@ class StatusComponentTest : StatusComponentFixture() {
     fun `onMenuActionClick should run menu actions`() = runTest {
         // given
         // when
+        component.onMenuRequest(true)
         component.onMenuActionClick(StatusContextAction.TRANSLATE)
         // then
         assertThat(activeModel.translation).isNotNull()

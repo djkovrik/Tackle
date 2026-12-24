@@ -85,6 +85,14 @@ class ListTimelineNavigationTest : PostCommandsFixture() {
     }
 
     @Test
+    fun readerMenuOpensReactionsForTheSelectedPost() = mounted { root ->
+        openHomeSection("Lists")
+        onNodeWithTag("lists-open-000").performClick()
+        openReaderReactions(root, posts.first().id)
+        assertTrue(membershipWrites.isEmpty())
+    }
+
+    @Test
     fun memberButtonRestoresClippedAnchorAndReopensMembersOnEnter() = mounted { root ->
         openHomeSection("Lists")
         onNodeWithTag("lists-manage").performClick()

@@ -166,6 +166,14 @@ class ProfileSectionsNavigationTest : PostCommandsFixture() {
     }
 
     @Test
+    fun readerMenuOpensReactionsForTheSelectedPost() = mounted { root ->
+        onNodeWithText("Alex").performClick()
+        onNodeWithTag("public.scroll").performScrollToIndex(2)
+        openReaderReactions(root, posts.first().id)
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test
     fun groupedTabAndHeaderCounterRestoreDifferentClippedRowsAndBackSurvivesResize() = mounted(
         locale = Locale.ENGLISH,
         wrap = { content ->

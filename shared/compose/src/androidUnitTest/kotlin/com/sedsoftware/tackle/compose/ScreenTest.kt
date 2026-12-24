@@ -511,6 +511,7 @@ class ScreenTest(
             "CandidateEditorAudience", "CandidateEditorPolicy", "CandidateEditorAudienceRu160", "CandidateEditorPolicyEn160",
             "CandidateEditorDirectRu160", "CandidateEditorMissingRecipient", "CandidateEditorQuoteEn160", "CandidateEditorQuotePrivate", "CandidateEditorQuoteUnsupported",
             "CandidatePostEditorAddress", "CandidatePostEditorThreshold", "CandidatePostEditorExact", "CandidatePostEditorUnknown", "CandidatePostEditorRu160", "CandidatePostEditorEn160", "CandidateWindowCloseEditor",
+            "CandidateWindowCloseMultiple", "CandidateWindowCloseDirect",
             "CandidateVideoLoading", "CandidateVideoFailure",
             "CandidateVideoPaused", "CandidateVideoGifv", "CandidateVideoHidden", "CandidateVideoRu160", "CandidateVideoEn160",
             "CandidateImageGalleryRu160", "CandidateImageGalleryEn160",

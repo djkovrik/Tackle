@@ -52,6 +52,7 @@ class QuotesNavigationTest : PostCommandsFixture() {
     private val threads = mutableListOf<String>()
     private val pages = mutableListOf<String?>()
     private val reads = mutableListOf<String>()
+    private var includeParent = true
     private var more = false
     private var failPage = false
     private var delayedPage: CompletableDeferred<StatusPage>? = null
@@ -75,7 +76,7 @@ class QuotesNavigationTest : PostCommandsFixture() {
 
             override suspend fun getStatusContext(id: String): StatusContext {
                 threads += id
-                return StatusContext(listOf(original), emptyList())
+                return StatusContext(if (includeParent) listOf(original) else emptyList(), emptyList())
             }
 
             override suspend fun getQuotes(id: String, maxId: String?): StatusPage {
@@ -247,6 +248,21 @@ class QuotesNavigationTest : PostCommandsFixture() {
                 assertEquals(listOf(null, "next", "next"), pages)
                 assertTrue(writes.isEmpty())
             }
+        }
+    }
+
+    @Test
+    fun readerMenuOpensReactionsForTheSelectedPost() {
+        original = other.copy(quotesCount = 1)
+        rows = listOf(original)
+        quotes = listOf(quote(51))
+        includeParent = false
+        mounted { root ->
+            openQuotes()
+            onNodeWithTag("quotes.row.51").performTouchInput { click() }
+            onNodeWithText("Selected post").assertIsDisplayed()
+            openReaderReactions(root, "51")
+            assertTrue(writes.isEmpty())
         }
     }
 

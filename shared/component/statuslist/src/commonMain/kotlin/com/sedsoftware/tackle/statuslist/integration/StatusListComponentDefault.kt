@@ -199,7 +199,7 @@ class StatusListComponentDefault(
                 val observation = items.subscribe { if (status !in it.items) removed() }
                 observation::cancel
             },
-            isCurrentSource = { status in store.state.items },
+            isCurrentSource = { lifecycle.state >= Lifecycle.State.STARTED && status in store.state.items },
             status = status,
             extendedInfo = false,
             ownId = ownId,

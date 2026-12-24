@@ -81,6 +81,23 @@ class PreferencesNavigationTest : PostCommandsFixture() {
     }
 
     @Test
+    fun evictionRemainsProtectedAfterLeavingPreferences() = mounted { root ->
+        open()
+        prompt()
+        control("confirm").performClick()
+        runOnIdle {
+            assertTrue(systemBack.back())
+            assertIs<Child.Main>(root.childStack.value.active.instance)
+            root.assertSavingTwice()
+            clears.single().completeExceptionally(IllegalStateException("partial"))
+        }
+        runOnIdle {
+            root.assertNoQueuedExit()
+            assertEquals(1, clears.size)
+        }
+    }
+
+    @Test
     fun firstClearAndRetryEachRequireFreshConsentWhileAccountReadIsPending() = mounted {
         open()
         prompt()

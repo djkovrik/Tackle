@@ -13,6 +13,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Suppress("CompositionLocalAllowlist")
 object CompositionLocalProviders {
+    internal val LocalWindowClose = staticCompositionLocalOf<com.sedsoftware.tackle.root.WindowClose?> { null }
     internal val LocalPostMenuPresentation = staticCompositionLocalOf { platformMenu }
     // Inspection substitutes a drawable. Tests observe entry into image composition without starting network I/O.
     internal val LocalImageRequestObserver = compositionLocalOf<((String) -> Unit)?> { null }

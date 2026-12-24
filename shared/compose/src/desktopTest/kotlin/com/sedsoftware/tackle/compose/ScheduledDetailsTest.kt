@@ -40,6 +40,7 @@ import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Panel
 import java.util.Locale
 import java.util.TimeZone as JavaZone
+import com.sedsoftware.tackle.root.WindowClose
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -137,6 +138,53 @@ class ScheduledDetailsTest : PostCommandsFixture() {
     }
 
     @Test
+    fun tokenChangeInvalidatesEvenAnUnchangedWindowDecision() = mounted { root ->
+        openDetails(root)
+        onNodeWithTag("details.edit").performClick()
+        onNodeWithTag("schedule:time").performTextReplacement("25:99")
+        runOnIdle {
+            val close = root.windowClose
+            close.request { error("expired consent") }
+            val decision = close.prompt.value as WindowClose.Prompt.Confirm
+            account.token = "new-session"
+            decision.discard()
+            assertEquals(WindowClose.Prompt.Idle, close.prompt.value)
+            assertTrue(puts.isEmpty() && deletes.isEmpty())
+        }
+    }
+
+    @Test
+    fun incompleteTimeInvalidatesOldConsentAndStayPreservesThePicker() = mounted { root ->
+        openDetails(root)
+        onNodeWithTag("details.edit").performClick()
+        val time = onNodeWithTag("schedule:time")
+        time.performTextReplacement("2:")
+        val close = root.windowClose
+        val first = runOnIdle {
+            close.request { error("incomplete time") }
+            close.prompt.value as WindowClose.Prompt.Confirm
+        }
+        onNodeWithText("Changes to the scheduled time will be lost.").assertIsDisplayed()
+        onNodeWithText("Stay").assertIsFocused().performClick()
+        time.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("2:")))
+        time.performTextReplacement("25:99")
+        runOnIdle {
+            close.request { error("invalid time") }
+            first.discard()
+            val next = close.prompt.value as WindowClose.Prompt.Confirm
+            assertEquals(setOf(WindowClose.Form.Scheduled), next.forms)
+            next.stay()
+        }
+        onNodeWithTag("schedule:cancel").performScrollTo().performClick()
+        var exits = 0
+        runOnIdle {
+            close.request { exits++ }
+            assertEquals(1, exits)
+            assertTrue(puts.isEmpty() && deletes.isEmpty())
+        }
+    }
+
+    @Test
     fun failedMidnightMoveRestoresBothFieldsUntilExplicitRetry() {
         val previous = JavaZone.getDefault()
         try {
@@ -160,6 +208,8 @@ class ScheduledDetailsTest : PostCommandsFixture() {
                 onNodeWithText("2090-01-02", substring = true).assertIsDisplayed()
                 time.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("00:20")))
                 runOnIdle {
+                    root.windowClose.request { error("lost retry draft") }
+                    (root.windowClose.prompt.value as WindowClose.Prompt.Confirm).stay()
                     staleApply()
                     details.onReschedule(old, original.scheduledAt)
                     details.onDismiss(old)
@@ -177,11 +227,14 @@ class ScheduledDetailsTest : PostCommandsFixture() {
                     assertSame(details, queue.details.value.child?.instance)
                     assertEquals(listOf(original), queue.model.value.items)
                     assertEquals(listOf(expected, expected), puts)
+                    root.windowClose.request { error("pending write") }
+                    assertEquals(WindowClose.Prompt.Saving, root.windowClose.prompt.value)
                     put.complete(updated)
                 }
                 onNodeWithTag("queue.row.lake").assertIsFocused()
                 onNodeWithText("00:20").assertIsDisplayed()
                 runOnIdle {
+                    assertEquals(WindowClose.Prompt.Idle, root.windowClose.prompt.value)
                     details.onReschedule(retry, original.scheduledAt)
                     assertEquals(2, puts.size)
                     assertEquals(2, reads)
@@ -252,6 +305,8 @@ class ScheduledDetailsTest : PostCommandsFixture() {
         val active = runOnIdle { details.model.value.panel as Panel.Confirm }
         confirm.performScrollTo().assertIsEnabled().performClick()
         runOnIdle {
+            root.windowClose.request { error("pending cancellation") }
+            assertEquals(WindowClose.Prompt.Saving, root.windowClose.prompt.value)
             details.onDelete(active)
             details.onDelete(obsolete)
             root.onBack()

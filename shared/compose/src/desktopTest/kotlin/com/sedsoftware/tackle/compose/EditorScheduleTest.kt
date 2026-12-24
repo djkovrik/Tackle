@@ -42,6 +42,7 @@ import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
 import java.util.Locale
+import com.sedsoftware.tackle.root.WindowClose
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -69,6 +70,23 @@ class EditorScheduleTest : PostCommandsFixture() {
         override suspend fun sendStatus(bundle: NewStatusBundle): Status {
             immediate += bundle
             error("Offline")
+        }
+    }
+
+    @Test
+    fun unappliedScheduleProtectsEvenAnEmptyEditor() = mounted { root ->
+        onNodeWithContentDescription("Write a post").performClick()
+        onNodeWithTag("editor:tool:SCHEDULE").performClick()
+        onNodeWithTag("schedule:time").performTextReplacement("bad")
+        runOnIdle { root.windowClose.request { error("lost schedule") } }
+        onNodeWithText("Stay").assertIsFocused().performClick()
+        onNodeWithTag("schedule:cancel").performScrollTo().performClick()
+        var exits = 0
+        runOnIdle {
+            root.windowClose.request { exits++ }
+            assertEquals(1, exits)
+            assertEquals(WindowClose.Prompt.Idle, root.windowClose.prompt.value)
+            assertTrue(immediate.isEmpty() && scheduled.isEmpty())
         }
     }
 

@@ -107,6 +107,8 @@ internal fun ScheduleSelector(
     confirm: (LocalDateTime) -> Unit,
     fixedNow: Instant? = null,
     calendarInitiallyOpen: Boolean = false,
+    onInput: (Boolean) -> Unit = {},
+    baseline: ScheduleFields = initial,
 ) {
     var fields by remember { mutableStateOf(initial) }
     var expanded by remember { mutableStateOf(calendarInitiallyOpen) }
@@ -119,8 +121,12 @@ internal fun ScheduleSelector(
         resolved == null -> stringResource(Res.string.common_error_schedule_date)
         else -> null
     }
-    fun choose(next: ScheduleFields) {
+    fun update(next: ScheduleFields) {
         fields = next
+        onInput(next.local() == null || next.local() != baseline.local())
+    }
+    fun choose(next: ScheduleFields) {
+        update(next)
         expanded = false
         dateFocus.requestFocus()
     }
@@ -150,7 +156,7 @@ internal fun ScheduleSelector(
             ScheduleCalendar(fields.date, today) { choose(fields.copy(date = it)) }
         }
         MulberryTextField(
-            fields.time, { fields = fields.copy(time = it) }, stringResource(Res.string.schedule_time),
+            fields.time, { update(fields.copy(time = it)) }, stringResource(Res.string.schedule_time),
             Modifier.testTag("schedule:time").semantics { liveRegion = LiveRegionMode.Polite },
             errorMessage = error, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )

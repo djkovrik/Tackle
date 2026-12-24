@@ -192,6 +192,16 @@ class SearchResultsTest : PostCommandsFixture() {
     }
 
     @Test
+    fun readerMenuOpensReactionsForTheSelectedPost() = mounted { root ->
+        answer = { empty.copy(statuses = posts.take(1)) }
+        start("Posts")
+        onNodeWithTag("post-20").performClick()
+        onNodeWithText("Selected post").assertIsDisplayed()
+        openReaderReactions(root, posts.first().id)
+        assertEquals(listOf(posts.first().id), opened)
+    }
+
+    @Test
     fun threadReturnKeepsClippedPostAndFilter() = mounted(sheet = true) { root ->
         answer = { empty.copy(statuses = posts) }
         start("Posts")

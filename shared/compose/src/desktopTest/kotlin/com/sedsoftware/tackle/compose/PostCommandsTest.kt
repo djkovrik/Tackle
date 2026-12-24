@@ -55,6 +55,7 @@ import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AccountReport
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.Marker
@@ -93,7 +94,9 @@ abstract class PostCommandsFixture : NavigationTestSession() {
     protected var nextPage: CompletableDeferred<StatusPage>? = null
     protected var rows = listOf(boost, own, other)
     protected var replies = listOf(boost, other)
+    protected val bookmarks = mutableListOf<String>()
     protected val calls = mutableListOf<Pair<String, Boolean>>()
+    private val reactionReads = mutableListOf<String>()
     protected val reports = mutableListOf<AccountReport>()
     protected val favourite = CompletableDeferred<Status>()
     protected var reconciliations = 0
@@ -104,6 +107,7 @@ abstract class PostCommandsFixture : NavigationTestSession() {
     override fun testSettings(instance: Instance, own: Account): TackleSettings {
         val defaults = super.testSettings(instance, own)
         account = object : TackleSettings by defaults {
+            override var token = defaults.token
             override var ownId = own.id
             override var domainNormalized = defaults.domainNormalized
         }
@@ -111,6 +115,11 @@ abstract class PostCommandsFixture : NavigationTestSession() {
     }
 
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi = object : AuthorizedApi by default {
+        override suspend fun getFavouritedBy(id: String, maxId: String?): AccountPage {
+            reactionReads += id
+            return AccountPage(emptyList(), null)
+        }
+
         override suspend fun getMarker(timeline: MarkerTimeline): Marker? = null
         override suspend fun saveMarker(timeline: MarkerTimeline, lastReadId: String) = Marker(lastReadId, 1)
         override suspend fun getHomeTimeline(maxId: String?, sinceId: String?, minId: String?, limit: Int?): StatusPage =
@@ -125,9 +134,25 @@ abstract class PostCommandsFixture : NavigationTestSession() {
             reports.add(report)
         }
 
+        override suspend fun bookmarkStatus(id: String) = other.also { bookmarks += id }
+
         override suspend fun deleteStatus(id: String, deleteMedia: Boolean) {
             calls.add(id to deleteMedia)
             response.await()
+        }
+    }
+
+    protected fun ComposeUiTest.openReaderReactions(root: RootComponent, id: String) {
+        trigger().performScrollTo().performClick()
+        onNodeWithText("Edit").assertDoesNotExist()
+        onNodeWithText("Delete").assertDoesNotExist()
+        onNodeWithText("Boosted by").assertExists()
+        onNodeWithText("Favourited by").performScrollTo().performClick()
+        runOnIdle {
+            val route = root.childStack.value.active.instance as RootComponent.Child.Reactions
+            assertTrue(!route.component.model.value.reblogs)
+            assertEquals(listOf(id), reactionReads)
+            assertTrue(calls.isEmpty() && reports.isEmpty())
         }
     }
 
@@ -181,6 +206,17 @@ abstract class PostCommandsFixture : NavigationTestSession() {
         onNodeWithText("Delete").performClick()
         original.assertCountEquals(2)
         runOnIdle { assertEquals(List(2) { own.id to true }, calls) }
+    }
+
+    protected fun RootComponent.assertSavingTwice() {
+        repeat(2) {
+            windowClose.request { error("closed during an active write") }
+            assertEquals(com.sedsoftware.tackle.root.WindowClose.Prompt.Saving, windowClose.prompt.value)
+        }
+    }
+
+    protected fun RootComponent.assertNoQueuedExit() {
+        assertEquals(com.sedsoftware.tackle.root.WindowClose.Prompt.Idle, windowClose.prompt.value)
     }
 
     protected fun ComposeUiTest.trigger(index: Int = 0) = onAllNodesWithContentDescription("Post actions")[index]
@@ -241,6 +277,58 @@ abstract class PostCommandsFixture : NavigationTestSession() {
             }
         } finally {
             Locale.setDefault(previous)
+        }
+    }
+}
+
+class RetainedPostCommandsTest : PostCommandsFixture() {
+    @Test
+    fun inactiveHomeRejectsRetainedCommandsIncludingDirectCalls() {
+        rows = listOf(other)
+        mounted { root ->
+            trigger().performClick()
+            val captured = onNodeWithText("Favourited by").action()
+            val main = (root.childStack.value.active.instance as RootComponent.Child.Main).component
+            val row = runOnIdle { root.timeline().items[other] }
+            runOnIdle {
+                main.onTabClick(com.sedsoftware.tackle.main.model.MainScreenTab.EXPLORE)
+                captured()
+                row.onMenuActionClick(com.sedsoftware.tackle.main.model.StatusContextAction.FAVOURITED_BY)
+                row.onMenuActionClick(com.sedsoftware.tackle.main.model.StatusContextAction.BOOKMARK)
+            }
+            runOnIdle {
+                assertTrue(root.childStack.value.active.instance is RootComponent.Child.Main)
+                assertTrue(bookmarks.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun opaqueOriginalDeleteBlocksCloseWithoutQueuingExit() {
+        rows = listOf(boost.copy(reblog = own.copy(id = "007-A")))
+        mounted { root ->
+            confirmDialog()
+            onNodeWithText("Delete").performClick()
+            runOnIdle {
+                root.assertSavingTwice()
+                response.complete(Unit)
+            }
+            runOnIdle {
+                root.assertNoQueuedExit()
+                assertEquals(listOf("007-A" to true), calls)
+            }
+        }
+    }
+
+
+    @Test
+    fun tokenChangeCannotAuthorizeDeleteFromAnOldPrompt() = mounted {
+        confirmDialog()
+        val stale = onNodeWithText("Delete").action()
+        runOnIdle {
+            account.token = "replacement"
+            stale()
+            assertTrue(calls.isEmpty())
         }
     }
 }
@@ -394,6 +482,21 @@ class PostCommandsTest : PostCommandsFixture() {
         onNodeWithText("Delete").performClick()
         onNodeWithText("Delete post?").assertDoesNotExist()
         runOnIdle { assertTrue(calls.isEmpty()) }
+    }
+
+    @Test
+    fun retainedReaderCommandCannotNavigateAfterAccountChange() {
+        rows = listOf(other)
+        mounted { root ->
+            trigger().performClick()
+            val open = onNodeWithText("Favourited by").action()
+            runOnIdle {
+                account.ownId = "replacement"
+                open()
+                assertTrue(root.childStack.value.active.instance is RootComponent.Child.Main)
+                assertTrue(calls.isEmpty() && reports.isEmpty())
+            }
+        }
     }
 
     @Test

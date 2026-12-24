@@ -35,6 +35,7 @@ import com.sedsoftware.tackle.root.RootComponent
 import kotlinx.coroutines.flow.flowOf
 import java.util.Base64
 import java.util.Locale
+import com.sedsoftware.tackle.root.WindowClose
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -84,6 +85,9 @@ class DirectMessageEditorTest : PostCommandsFixture() {
         runOnIdle { editor.attachments.onWrappedFilesSelect(listOf(file)) }
         waitUntil { editor.attachments.model.value.attachments.singleOrNull()?.serverCopy?.id == "lake" }
         val send = onNodeWithContentDescription("Send")
+        runOnIdle { root.windowClose.request { error("lost direct message") } }
+        onNodeWithText("Your unsent direct message and its attachments will be lost.").assertIsDisplayed()
+        onNodeWithText("Stay").assertIsFocused().performClick()
         val stale = send.assertIsEnabled().action()
         onNodeWithText("To · 1").performScrollTo().performClick()
         onNodeWithText("@jo").assertIsDisplayed()
@@ -112,9 +116,12 @@ class DirectMessageEditorTest : PostCommandsFixture() {
             root.onBack()
             assertEquals(editor, (root.childStack.value.active.instance as RootComponent.Child.Editor).component)
             assertEquals(null, editor.discardRequest.value.request)
+            repeat(2) { root.windowClose.request { error("pending send") } }
+            assertEquals(WindowClose.Prompt.Saving, root.windowClose.prompt.value)
             completion.complete(Unit)
         }
         onNodeWithText("Inbox").assertIsDisplayed()
+        runOnIdle { assertEquals(WindowClose.Prompt.Idle, root.windowClose.prompt.value) }
         val post = posts.single()
         assertEquals(body, post.status)
         assertEquals(StatusVisibility.DIRECT, post.visibility)

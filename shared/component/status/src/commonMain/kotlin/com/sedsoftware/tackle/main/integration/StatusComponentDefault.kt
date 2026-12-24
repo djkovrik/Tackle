@@ -141,13 +141,15 @@ class StatusComponentDefault(
     }
 
     override fun onMenuActionClick(action: StatusContextAction) {
-        if (!manager.session.isCurrent()) return
-        if (lifecycle.state == Lifecycle.State.DESTROYED) return
-        val available = action in model.value.menuActions
+        if (inactive) return
         onMenuRequest(false)
+        // A retained menu callback cannot grant a command after a row or permission change.
+        if (!manager.session.isCurrent() || !currentSource) return
+        val row = model.value
+        if (!row.postVisible || action !in row.menuActions) return
         when (action) {
-            StatusContextAction.QUOTE, StatusContextAction.REQUEST_QUOTE -> if (available) requestQuote()
-            StatusContextAction.QUOTES -> if (available) {
+            StatusContextAction.QUOTE, StatusContextAction.REQUEST_QUOTE -> requestQuote()
+            StatusContextAction.QUOTES -> {
                 output(ComponentOutput.SingleStatus.QuotesRequested(model.value.status.id))
             }
             StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY -> {
@@ -155,14 +157,14 @@ class StatusComponentDefault(
             }
             StatusContextAction.TRANSLATE -> store.accept(StatusStore.Intent.OnTranslateClicked)
             StatusContextAction.SHOW_ORIGINAL -> store.accept(StatusStore.Intent.OnShowOriginalClicked)
-            StatusContextAction.REPORT -> if (available) requestReport()
+            StatusContextAction.REPORT -> requestReport()
             StatusContextAction.EDIT -> {
                 val original = model.value.status
                 if (ownId.isNotBlank() && original.account.id == ownId) {
                     output(ComponentOutput.SingleStatus.EditRequested(original))
                 }
             }
-            StatusContextAction.DELETE -> if (available && canDelete()) {
+            StatusContextAction.DELETE -> if (canDelete()) {
                 store.accept(StatusStore.Intent.OnDeleteClicked)
             }
             StatusContextAction.PIN -> store.accept(StatusStore.Intent.OnPinClicked)
@@ -188,7 +190,7 @@ class StatusComponentDefault(
 
     override fun onDeleteDecision(confirmation: StatusComponent.DeleteConfirmation, confirmed: Boolean) {
         if (lifecycle.state == Lifecycle.State.DESTROYED || store.state.deleteConfirmation !== confirmation) return
-        store.accept(StatusStore.Intent.DeleteDecision(confirmation, confirmed && canDelete()))
+        store.accept(StatusStore.Intent.DeleteDecision(confirmation, confirmed && !inactive && canDelete()))
     }
 
     private fun requestReport() {
@@ -200,6 +202,8 @@ class StatusComponentDefault(
     }
 
     override fun onMenuRequest(visible: Boolean) {
+        if (lifecycle.state == Lifecycle.State.DESTROYED) return
+        if (visible && (inactive || !currentSource)) return
         store.accept(StatusStore.Intent.OnMenuVisibilityChanged(visible))
     }
 

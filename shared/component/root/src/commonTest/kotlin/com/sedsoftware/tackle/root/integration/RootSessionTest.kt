@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.arkivanov.decompose.router.items.setActiveItems
+import com.arkivanov.decompose.router.items.Items
 import com.sedsoftware.tackle.editor.integration.EditorComponentPreview
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.essenty.statekeeper.StateKeeperDispatcher
@@ -352,6 +354,7 @@ internal class RootSessionTest : RootSessionFixture() {
         mainOutput(ComponentOutput.ProfileTab.OwnProfileRequested)
         val profile = component.childStack.active.instance as RootComponent.Child.AccountProfile
         val timeline = requireNotNull(profile.component.model.value.feed)
+        timeline.items.setActiveItems { mapOf(post to Items.ActiveLifecycleState.RESUMED) }
         timeline.items[post].let { row ->
             row.onMenuActionClick(StatusContextAction.DELETE)
             row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
@@ -1275,6 +1278,7 @@ private fun RootComponent.checkThreadMenuPreselectsTheReportedPostAndReturnsToTh
     everySuspend { authorized.reportAccount(report) } returns Unit
     mainOutput(ComponentOutput.SingleStatus.ThreadRequested(post.id))
     val thread = childStack.active.instance as RootComponent.Child.Thread
+    thread.component.items.setActiveItems { mapOf(post to Items.ActiveLifecycleState.RESUMED) }
     val card = thread.component.items[post]
     card.onMenuRequest(true)
     card.onMenuActionClick(StatusContextAction.REPORT)

@@ -466,7 +466,7 @@ class CollectionsComponentDefault(
     private fun beginRequest(job: Job, current: Model, failure: Feedback) {
         reading = job.takeIf { failure == Feedback.LOAD_FAILED || failure == Feedback.LOOKUP_FAILED }
         state.value = current.copy(
-            busy = true, searching = failure == Feedback.LOOKUP_FAILED,
+            busy = true, writing = failure == Feedback.SAVE_FAILED, searching = failure == Feedback.LOOKUP_FAILED,
             addingMember = current.pickerInstance != null && failure == Feedback.SAVE_FAILED,
         )
         job.start()

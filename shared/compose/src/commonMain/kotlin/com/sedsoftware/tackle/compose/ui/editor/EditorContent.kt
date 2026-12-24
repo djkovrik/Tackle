@@ -416,6 +416,7 @@ private fun EditorDialogs(
                     confirmLabel = stringResource(Res.string.schedule_apply),
                     dismiss = close,
                     confirm = { component.applySchedule(request, it) },
+                    onInput = request.input::update,
                 )
             }
         }

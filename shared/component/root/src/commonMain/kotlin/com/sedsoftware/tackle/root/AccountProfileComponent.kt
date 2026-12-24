@@ -7,6 +7,7 @@ import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.statuslist.StatusListComponent
+import com.sedsoftware.tackle.utils.DraftInput
 
 interface AccountProfileComponent : ProfileRelationshipActions {
     val retainedFeeds: Collection<StatusListComponent>
@@ -37,6 +38,7 @@ interface AccountProfileComponent : ProfileRelationshipActions {
         val address: String = "",
         val relationship: Relationship? = null,
         val relationshipBusy: Boolean = false,
+        val relationshipWriting: Boolean = false,
         val relationshipFailed: Boolean = false,
         val followSettings: FollowSettings? = null,
         val followFailed: Boolean = false,
@@ -128,6 +130,12 @@ data class FollowSettings(
     val checking: Boolean = false,
     val locales: List<AppLocale> = emptyList(),
 ) {
+    internal val languageChanges = DraftInput()
+
+    fun onLanguageSelection(codes: List<String>) {
+        languageChanges.update(!draft.equivalentTo(draft.copy(languages = codes)))
+    }
+
     val dirty: Boolean get() = !original.equivalentTo(draft)
     val valid: Boolean get() = draft.languages.all { AccountProfileComponent.validCode(it) }
 }

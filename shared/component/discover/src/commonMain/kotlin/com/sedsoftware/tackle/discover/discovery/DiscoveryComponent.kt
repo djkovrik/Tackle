@@ -48,6 +48,7 @@ interface DiscoveryComponent : DiscoveryUpdates, DiscoveryArticles {
         val article: Article? = null,
         val canOpenLink: Boolean = false,
         val busy: Boolean = false,
+        val writing: Boolean = false,
         val hasMore: Boolean = false,
         val feedback: Feedback? = null,
         val failureNumber: Long = 0,

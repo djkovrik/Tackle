@@ -2,6 +2,8 @@
 
 package com.sedsoftware.tackle.statuslist.integration
 
+import com.arkivanov.decompose.router.items.setActiveItems
+import com.arkivanov.decompose.router.items.Items
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.isEqualTo
@@ -345,6 +347,7 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         val selected = original[1]
         every { settings.ownUserId } returns selected.account.id
 
+        component.items.setActiveItems { mapOf(selected to Items.ActiveLifecycleState.RESUMED) }
         component.items[selected].let { row ->
             row.onMenuActionClick(StatusContextAction.DELETE)
             row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
