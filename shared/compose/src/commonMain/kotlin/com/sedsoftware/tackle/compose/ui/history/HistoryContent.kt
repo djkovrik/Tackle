@@ -50,6 +50,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
 import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.StatusEdit
@@ -231,7 +232,7 @@ private fun RevisionAttachment(media: MediaAttachment) {
         if (preview.isNotBlank()) {
             TackleImage(
                 imageUrl = preview,
-                imageParams = null,
+                imageParams = TackleImageParams(media.blurhash, 1f),
                 contentDescription = stringResource(title),
                 modifier = Modifier.fillMaxWidth().height(160.dp),
             )

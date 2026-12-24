@@ -6,6 +6,9 @@ package com.sedsoftware.tackle.compose
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
@@ -65,6 +68,7 @@ class ReactionsNavigationTest : PostCommandsFixture() {
         this[1] = this[1].copy(displayName = "")
     }
     private val reads = mutableListOf<Pair<String, String?>>()
+    private var initialPage: CompletableDeferred<AccountPage>? = null
     private var append = CompletableDeferred<AccountPage>()
 
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi {
@@ -93,7 +97,8 @@ class ReactionsNavigationTest : PostCommandsFixture() {
 
     private suspend fun page(route: String, cursor: String?): AccountPage {
         reads.add(route to cursor)
-        return if (cursor == null) AccountPage(people.take(50), "next") else append.await()
+        if (cursor != null) return append.await()
+        return initialPage?.await() ?: AccountPage(people.take(50), "next")
     }
 
     @Test
@@ -181,6 +186,33 @@ class ReactionsNavigationTest : PostCommandsFixture() {
                 assertEquals(remote.length + 1, layout.getLineEnd(layout.lineCount - 1))
                 onNodeWithText("user11").assertIsDisplayed()
                 onNodeWithText("@user11").assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    fun initialLoadingAndRetryStartBelowTheBarAndKeyboardRetryCanResolveEmpty() {
+        rows = listOf(other)
+        for (dark in listOf(false, true)) {
+            reads.clear()
+            val pending = CompletableDeferred<AccountPage>()
+            initialPage = pending
+            mounted(sheet = true, dark = dark) {
+                trigger().performScrollTo().performClick()
+                onNodeWithText("Favourited by").performScrollTo().performClick()
+                val top = onNodeWithTag("reactions.list").getUnclippedBoundsInRoot().top
+                val loading = onNodeWithContentDescription("Loading accounts…").assertIsDisplayed()
+                assertTrue(loading.getUnclippedBoundsInRoot().top - top in 0.dp..48.dp)
+                runOnIdle {
+                    pending.completeExceptionally(TackleException.RemoteServerException(null, 503, null))
+                    initialPage = CompletableDeferred(AccountPage(emptyList(), null))
+                }
+                val error = onNodeWithText("Couldn’t load accounts").assertIsDisplayed()
+                assertTrue(error.getUnclippedBoundsInRoot().top - top in 0.dp..48.dp)
+                onNodeWithText("Retry").assertIsDisplayed().requestFocus().assertIsFocused().key(Key.Enter)
+                onNodeWithText("No accounts to show").assertIsDisplayed()
+                    .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+                assertEquals(List<Pair<String, String?>>(2) { "favourites/40" to null }, reads)
             }
         }
     }

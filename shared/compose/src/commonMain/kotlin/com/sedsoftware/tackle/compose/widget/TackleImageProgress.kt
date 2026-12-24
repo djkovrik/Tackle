@@ -41,8 +41,8 @@ fun TackleImageProgress(
         modifier = modifier
             .size(size = progressSize)
             .clip(shape = CircleShape)
-            .background(color = containerColor)
-            .alpha(alpha = progressAlpha),
+            .alpha(alpha = progressAlpha)
+            .background(color = containerColor),
     ) {
         RotatingProgress(
             progress = progressValue,

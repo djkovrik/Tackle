@@ -71,6 +71,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
+import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.ui.editor.EditorDraftDialog
 import com.sedsoftware.tackle.compose.ui.editor.EditorDraftSheet
 import com.sedsoftware.tackle.compose.ui.editor.content.ScheduleFields
@@ -358,7 +359,8 @@ private fun ColumnScope.PostDetails(post: ScheduledStatus, revealed: Boolean, to
         post.mediaAttachments.forEach { file ->
             if (file.previewUrl.isNotBlank()) {
                 TackleImage(
-                    file.previewUrl, null, file.description, Modifier.size(112.dp).clip(TackleShapes.control),
+                    file.previewUrl, TackleImageParams(file.blurhash, 1f), file.description,
+                    Modifier.size(112.dp).clip(TackleShapes.control),
                     contentScale = ContentScale.Crop,
                 )
             } else if (file.description.isNotBlank()) {

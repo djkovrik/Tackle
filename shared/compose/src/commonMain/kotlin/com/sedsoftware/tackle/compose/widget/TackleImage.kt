@@ -5,14 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
-import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
-import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImageRequestObserver
-import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePainter
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -23,15 +19,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.brys.compose.blurhash.BlurHashImage
 import com.github.panpf.sketch.AsyncImagePainter
 import com.github.panpf.sketch.AsyncImageState
 import com.github.panpf.sketch.PainterState
 import com.github.panpf.sketch.SubcomposeAsyncImage
 import com.github.panpf.sketch.rememberAsyncImageState
-import com.sedsoftware.tackle.compose.custom.shimmerEffectBrush
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.extension.alsoIf
 import com.sedsoftware.tackle.compose.model.TackleImageParams
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePainter
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImageRequestObserver
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPreviewLoadingUrls
 import com.sedsoftware.tackle.utils.extension.orZero
 import org.jetbrains.compose.resources.painterResource
 import tackle.shared.compose.generated.resources.Res
@@ -79,6 +78,10 @@ internal fun TackleImage(
     val imageRatio: Float = imageParams?.ratio ?: 1f
     if (LocalInspectionMode.current) {
         LocalImageRequestObserver.current?.let { observer -> SideEffect { observer(imageUrl) } }
+        if (imageUrl in LocalPreviewLoadingUrls.current) {
+            MediaPlaceholder(blurhash, modifier.alsoIf(imageRatio != 1f, Modifier.aspectRatio(imageRatio)), shimmer = true)
+            return
+        }
         Image(
             painter = LocalImagePainter.current?.invoke(imageUrl) ?: painterResource(Res.drawable.preview_sample),
             contentDescription = contentDescription,
@@ -90,7 +93,7 @@ internal fun TackleImage(
         )
         return
     }
-    val state: AsyncImageState = rememberAsyncImageState()
+    val state: AsyncImageState = key(imageUrl, blurhash) { rememberAsyncImageState() }
     val progress: Float = state.progress?.decimalProgress.orZero()
 
     SubcomposeAsyncImage(
@@ -102,22 +105,7 @@ internal fun TackleImage(
             when (state.painterState) {
                 is PainterState.Loading -> {
                     Box {
-                        if (blurhash.isNotEmpty()) {
-                            BlurHashImage(
-                                hash = blurhash,
-                                contentDescription = "",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .alsoIf(imageRatio != 1f, Modifier.aspectRatio(ratio = imageRatio)),
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(brush = shimmerEffectBrush())
-                                    .alsoIf(imageRatio != 1f, Modifier.aspectRatio(ratio = imageRatio)),
-                            )
-                        }
+                        MediaPlaceholder(blurhash, Modifier.fillMaxSize(), shimmer = true)
 
                         if (showProgress) {
                             TackleImageProgress(

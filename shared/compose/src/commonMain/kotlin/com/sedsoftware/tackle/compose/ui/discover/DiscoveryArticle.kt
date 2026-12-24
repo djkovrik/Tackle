@@ -43,6 +43,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
@@ -67,7 +68,10 @@ internal fun ArticleCard(card: PreviewCard, enabled: Boolean, modifier: Modifier
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (LocalReadingPreferences.current.expandMedia != "hide_all" && card.image.isNotBlank()) {
-            TackleImage(card.image, null, null, Modifier.size(80.dp).clip(TackleShapes.control), contentScale = ContentScale.Crop)
+            TackleImage(
+                card.image, TackleImageParams(card.blurhash, 1f), null,
+                Modifier.size(80.dp).clip(TackleShapes.control), contentScale = ContentScale.Crop,
+            )
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

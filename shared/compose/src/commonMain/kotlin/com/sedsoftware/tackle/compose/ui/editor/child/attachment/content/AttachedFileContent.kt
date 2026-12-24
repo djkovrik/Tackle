@@ -121,7 +121,7 @@ internal fun AttachedFileContent(
         ) {
             Box(Modifier.size(64.dp, 72.dp).clip(TackleShapes.media)) {
                 if (attachment.hasVideoThumbnail) {
-                    AttachedFileVideoThumbnail(attachment.serverCopy?.previewUrl.orEmpty())
+                    AttachedFileVideoThumbnail(attachment.serverCopy)
                 } else {
                     AttachedFileContentGeneric(attachment)
                 }

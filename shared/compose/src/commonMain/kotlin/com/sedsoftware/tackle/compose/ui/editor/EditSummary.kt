@@ -27,6 +27,7 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
+import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
@@ -92,7 +93,7 @@ private fun MediaThumbnail(media: MediaAttachment, modifier: Modifier = Modifier
         AtlasGlyph(AtlasIcon.EDITOR_ATTACHMENT)
     } else {
         TackleImage(
-            imageUrl = media.previewUrl, imageParams = null, contentDescription = null,
+            imageUrl = media.previewUrl, imageParams = TackleImageParams(media.blurhash, 1f), contentDescription = null,
             modifier = modifier.clip(TackleShapes.control), contentScale = ContentScale.Crop,
         )
     }

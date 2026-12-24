@@ -79,6 +79,7 @@ import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent.Model
 import org.jetbrains.compose.resources.stringResource
+import com.sedsoftware.tackle.compose.widget.MediaPlaceholder
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.details_alt
@@ -117,7 +118,12 @@ internal fun EditorAttachmentDetailsContent(
         val available = simulated || ratio != null
         val broken = painter?.state?.result is ImageResult.Error
         val frame: @Composable (() -> Unit)? = if (painter != null) {
-            { Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+            {
+                Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                if (painter.state.painterState is PainterState.Loading) {
+                    MediaPlaceholder(source.params.blurhash, Modifier.fillMaxSize(), shimmer = true)
+                }
+            }
         } else previewImage
         val title = stringResource(Res.string.details_title)
         var focusing by remember { mutableStateOf(initialFocusMode && model.hasFrame) }

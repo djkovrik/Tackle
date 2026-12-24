@@ -278,6 +278,7 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateBlurHashPhoto", "CandidateBlurHashGallery",
             "CandidateAnnouncementsEmpty", "CandidateAnnouncementsLoadError", "CandidateAnnouncementsDisabled",
             "CandidateAnnouncementsLong", "CandidateAnnouncementsRu160", "CandidateAnnouncementsEn160",
             "CandidateInstanceFourRules", "CandidateInstanceThreeRules", "CandidateInstanceDocumentsOpen",

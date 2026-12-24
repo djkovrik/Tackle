@@ -38,6 +38,7 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
+import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.ui.editor.content.minuteText
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
@@ -118,7 +119,8 @@ private fun Summary(post: ScheduledStatus, shown: Boolean, toggle: () -> Unit) {
             // Variant B normally uses attachment counts. Only an explicit reveal composes the private preview.
             if (shown && photo != null) {
                 TackleImage(
-                    photo.previewUrl, null, photo.description, Modifier.size(64.dp).clip(TackleShapes.control),
+                    photo.previewUrl, TackleImageParams(photo.blurhash, 1f), photo.description,
+                    Modifier.size(64.dp).clip(TackleShapes.control),
                     contentScale = ContentScale.Crop,
                 )
             }

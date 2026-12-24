@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.brys.compose.blurhash.BlurHashImage
+import com.sedsoftware.tackle.compose.widget.MediaPlaceholder
 import com.github.panpf.sketch.rememberAsyncImageState
 import com.github.panpf.sketch.request.LoadState
 import com.github.panpf.zoomimage.SketchZoomAsyncImage
@@ -237,7 +237,7 @@ private fun PhotoPage(
         val inViewport by remember(pager, index) {
             derivedStateOf { pager.layoutInfo.visiblePagesInfo.any { it.index == index } }
         }
-        if (current || inViewport) ViewerPhoto(item, toggle)
+        if (current || inViewport) key(item.id, item.url, item.blurhash) { ViewerPhoto(item, toggle) }
     }
 }
 
@@ -261,13 +261,7 @@ private fun ViewerPhoto(item: MediaAttachment, toggle: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
         if (image.loadState is LoadState.Started) {
-            if (item.blurhash.isNotBlank()) {
-                BlurHashImage(
-                    hash = item.blurhash,
-                    contentDescription = "",
-                    modifier = Modifier.aspectRatio(item.displayRatio).fillMaxWidth(),
-                )
-            }
+            MediaPlaceholder(item.blurhash, Modifier.aspectRatio(item.displayRatio).fillMaxWidth())
             val progress = image.progress?.decimalProgress ?: 0f
             if (progress > 0f) TackleImageProgress(
                 progress = progress,

@@ -1,9 +1,11 @@
 package com.sedsoftware.tackle.compose.ui.status
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -19,7 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -116,11 +120,6 @@ private fun AuthorHeader(
     val colors = MaterialTheme.colorScheme
     val date = remember(status.createdAtShort) { status.createdAtShort.getSimplifiedDate() }
     val time = if (date.first == -1) stringResource(Res.string.common_time_now) else "${date.first}${stringResource(date.second)}"
-    val timeStyle = MaterialTheme.typography.bodySmall
-    val bookmarkSlot = if (status.bookmarked) {
-        val timeWidth = rememberTextMeasurer().measure(time, timeStyle).size.width
-        Modifier.widthIn(min = with(LocalDensity.current) { timeWidth.toDp() }.coerceAtLeast(20.dp)).wrapContentSize()
-    } else Modifier
     Row(
         modifier.fillMaxWidth().padding(bottom = TackleSpacing.postBlock)
             .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.status_open_profile), onClick = onAuthorClick)
@@ -132,26 +131,13 @@ private fun AuthorHeader(
             imageParams = null,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(40.dp).clip(TackleShapes.avatar),
+            modifier = Modifier.size(40.dp).testTag("status-avatar").clip(TackleShapes.avatar),
         )
-        Column(Modifier.weight(1f).padding(start = TackleSpacing.postBlock)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    account.displayName.ifBlank { account.username },
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (status.editedAt != null) HistoryLink(onHistoryClick, status.bookmarked || status.muted)
-                if (status.muted) AtlasGlyph(AtlasIcon.STATUS_MUTED, Modifier.size(16.dp), colors.primary)
-                if (status.bookmarked) {
-                    val label = stringResource(Res.string.status_is_bookmarked)
-                    AtlasGlyph(
-                        AtlasIcon.STATUS_BOOKMARKED,
-                        bookmarkSlot.size(20.dp).semantics { contentDescription = label },
-                        colors.primary,
-                    )
-                }
-            }
+        Column(Modifier.weight(1f).padding(start = TackleSpacing.postBlock).alignBy(LastBaseline)) {
+            Text(
+                account.displayName.ifBlank { account.username },
+                style = MaterialTheme.typography.titleMedium,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val visibility = status.visibility.audienceIcon()
                 AtlasGlyph(visibility, Modifier.size(14.dp), colors.onSurfaceVariant)
@@ -161,10 +147,53 @@ private fun AuthorHeader(
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Text(time, modifier = bookmarkSlot, color = colors.onSurfaceVariant, style = timeStyle)
             }
         }
+        PostTime(status, time, onHistoryClick, Modifier.alignBy(LastBaseline))
     }
+}
+
+// Center the two lines on the avatar. The history target spans both lines without
+// making its 48 dp touch area the height of the name line.
+@Composable
+private fun PostTime(status: Status, time: String, onHistoryClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.bodySmall
+    val titleHeight = with(LocalDensity.current) { MaterialTheme.typography.titleMedium.lineHeight.toDp() }
+    val firstLine = metadataLine()
+    val bookmarkSlot = if (status.bookmarked) {
+        val timeWidth = rememberTextMeasurer().measure(time, style).size.width
+        Modifier.widthIn(min = with(LocalDensity.current) { timeWidth.toDp() }.coerceAtLeast(20.dp)).wrapContentSize()
+    } else Modifier
+    Box(modifier.heightIn(min = TackleSpacing.minimumTarget), contentAlignment = Alignment.CenterEnd) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (status.editedAt != null) {
+                HistoryLink(onHistoryClick, status.bookmarked || status.muted)
+            }
+            if (status.muted || status.bookmarked) {
+                Row(firstLine, verticalAlignment = Alignment.CenterVertically) {
+                    if (status.muted) AtlasGlyph(AtlasIcon.STATUS_MUTED, Modifier.size(16.dp), colors.primary)
+                    if (status.bookmarked) {
+                        val label = stringResource(Res.string.status_is_bookmarked)
+                        AtlasGlyph(
+                            AtlasIcon.STATUS_BOOKMARKED,
+                            bookmarkSlot.size(20.dp).semantics { contentDescription = label },
+                            colors.primary,
+                        )
+                    }
+                }
+            }
+        }
+        Box(Modifier.padding(top = titleHeight)) {
+            Text(time, modifier = bookmarkSlot, color = colors.onSurfaceVariant, style = style)
+        }
+    }
+}
+
+@Composable
+private fun metadataLine(): Modifier = with(LocalDensity.current) {
+    Modifier.padding(bottom = MaterialTheme.typography.bodySmall.lineHeight.toDp())
+        .heightIn(min = MaterialTheme.typography.titleMedium.lineHeight.toDp())
 }
 
 @Composable
@@ -176,8 +205,7 @@ private fun HistoryLink(onHistoryClick: () -> Unit, hasTrailingIcon: Boolean) {
             if (focus != null && focus.origin === trigger) focus.origin = null
         }
     }
-    Text(
-        stringResource(Res.string.history_link),
+    Box(
         modifier = Modifier.focusRequester(trigger).clickable(
             role = Role.Button,
             onClickLabel = stringResource(Res.string.history_title),
@@ -185,9 +213,16 @@ private fun HistoryLink(onHistoryClick: () -> Unit, hasTrailingIcon: Boolean) {
                 focus?.origin = trigger
                 onHistoryClick()
             },
-        ).tackleActionSize().wrapContentSize(if (hasTrailingIcon) Alignment.Center else Alignment.CenterEnd),
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.labelMedium,
-        textDecoration = TextDecoration.Underline,
-    )
+        ).tackleActionSize(),
+        contentAlignment = if (hasTrailingIcon) Alignment.Center else Alignment.CenterEnd,
+    ) {
+        Box(metadataLine(), contentAlignment = Alignment.Center) {
+            Text(
+                stringResource(Res.string.history_link),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium,
+                textDecoration = TextDecoration.Underline,
+            )
+        }
+    }
 }

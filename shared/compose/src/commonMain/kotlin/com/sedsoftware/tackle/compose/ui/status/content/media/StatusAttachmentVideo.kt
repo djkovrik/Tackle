@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.brys.compose.blurhash.BlurHashImage
+import com.sedsoftware.tackle.compose.widget.MediaPlaceholder
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -78,8 +78,7 @@ internal fun StatusAttachmentVideo(
                     contentDescription = null,
                     modifier = frame,
                 )
-                item.blurhash.isNotBlank() -> BlurHashImage(hash = item.blurhash, contentDescription = "", modifier = frame)
-                else -> Box(frame)
+                else -> MediaPlaceholder(item.blurhash, frame)
             }
             Row(
                 Modifier.align(Alignment.BottomEnd).padding(8.dp)

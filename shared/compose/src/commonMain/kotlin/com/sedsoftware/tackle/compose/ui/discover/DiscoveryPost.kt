@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.extension.getSimplifiedDate
+import com.sedsoftware.tackle.compose.model.TackleImageParams
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Status
@@ -99,7 +100,7 @@ private fun PostSummary(post: Status, hidden: Boolean) {
             }
             if (photo != null) {
                 val size = if (text.isBlank()) Modifier.fillMaxWidth().aspectRatio(2f) else Modifier.size(64.dp)
-                TackleImage(photo.previewUrl, null, photo.description.takeIf { it.isNotBlank() },
+                TackleImage(photo.previewUrl, TackleImageParams(photo.blurhash, 1f), photo.description.takeIf { it.isNotBlank() },
                     size.clip(TackleShapes.control), contentScale = ContentScale.Crop)
             }
         }

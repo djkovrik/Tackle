@@ -25,6 +25,8 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.platform.toImageBitmap
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.widget.TackleImage
+import com.sedsoftware.tackle.compose.model.TackleImageParams
+import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
 import com.sedsoftware.tackle.editor.attachments.model.AttachedFile.Status.PENDING
@@ -73,13 +75,13 @@ internal fun AttachedFileImageThumbnail(
 
 @Composable
 internal fun AttachedFileVideoThumbnail(
-    url: String,
+    media: MediaAttachment?,
     modifier: Modifier = Modifier,
 ) {
-    if (url.isNotEmpty()) {
+    if (media != null && media.previewUrl.isNotBlank()) {
         TackleImage(
-            imageUrl = url,
-            imageParams = null,
+            imageUrl = media.previewUrl,
+            imageParams = TackleImageParams(media.blurhash, 1f),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = modifier.fillMaxSize(),

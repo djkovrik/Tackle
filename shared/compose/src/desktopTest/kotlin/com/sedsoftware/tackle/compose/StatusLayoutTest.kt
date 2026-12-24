@@ -254,8 +254,11 @@ class StatusLayoutTest : NavigationTestSession() {
     fun historyIsIndependentOfAuthorAndThread() = render {
         val row = RecordingRow(StatusComponentPreview(post.copy(editedAt = post.createdAt)))
         showPost(row)
-        onNodeWithText("Edits").performTouchInput { click() }
-        runOnIdle { assertEquals(listOf("history"), row.events) }
+        val edits = onNodeWithText("Edits").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        edits.performTouchInput { click() }
+        onNodeWithText("Original").requestFocus().performKeyInput { pressKey(Key.Enter) }
+        edits.requestFocus().assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        runOnIdle { assertEquals(listOf("history", "author", "history"), row.events) }
     }
 
     @Test
@@ -445,6 +448,36 @@ class PostMetadataTest {
     private val post = StatusPreviewStubs.status.copy(editedAt = null, editedAtPretty = null)
 
     @Test
+    fun compactHeaderCentersBothLinesOnAvatarRegardlessOfHistoryAndBookmark() = render {
+        val status = mutableStateOf(post)
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                TackleTheme { StatusContent(StatusComponentPreview(status.value)) }
+            }
+        }
+        fun bounds(label: String) = onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        for (edited in listOf(false, true)) {
+            for (bookmarked in listOf(false, true)) {
+                runOnIdle { status.value = post.copy(editedAt = post.createdAt.takeIf { edited }, bookmarked = bookmarked) }
+                val avatar = onNodeWithTag("status-avatar", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                val name = bounds(post.account.displayName)
+                val address = bounds("@${post.account.acct}")
+                val time = bounds("3d")
+                assertTrue(address.top - name.bottom in 0.dp..2.dp)
+                val centerDelta = (name.top - avatar.top + address.bottom - avatar.bottom) / 2f
+                assertTrue(kotlin.math.abs(centerDelta.value) <= 2f, "Text center offset $centerDelta")
+                assertTrue(name.top >= avatar.top - 1.dp && address.bottom <= avatar.bottom + 1.dp)
+                assertTrue(kotlin.math.abs((address.top - time.top).value) <= 2f)
+                if (edited) {
+                    val label = bounds("Edits")
+                    assertTrue(time.top - label.bottom in 0.dp..3.dp, "$label vs $time")
+                    if (!bookmarked) assertEquals(label.right, time.right)
+                }
+            }
+        }
+    }
+
+    @Test
     fun bookmarkFollowsEditsAndSitsAboveTime() = render {
         showPost(StatusComponentPreview(post.copy(editedAt = post.createdAt, bookmarked = true)))
         val edits = onNodeWithText("Edits").getUnclippedBoundsInRoot()
@@ -467,6 +500,34 @@ class PostMetadataTest {
             val icon = onNodeWithContentDescription(if (ru) "В закладках" else "Bookmarked", useUnmergedTree = true)
                 .getUnclippedBoundsInRoot()
             val time = onNodeWithText(if (ru) "сейчас" else "now", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(icon.bottom <= time.top)
+            assertTrue(kotlin.math.abs((icon.left + icon.right - time.left - time.right).value) <= 1f)
+        }
+    }
+
+    @Test
+    fun longNameAndEditsFitBesideBookmarkedLongTime() {
+        for (ru in listOf(false, true)) render(if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH) {
+            val name = "Очень длинное имя автора · Another very long display name"
+            val row = StatusComponentPreview(post.copy(
+                account = post.account.copy(displayName = name), bookmarked = true,
+                editedAt = post.createdAt, createdAtShort = ShortDateUnit.Now,
+            ))
+            setContent {
+                CompositionLocalProvider(LocalInspectionMode provides true, LocalDensity provides Density(1f, 1.6f)) {
+                    TackleTheme { StatusContent(row, Modifier.width(320.dp)) }
+                }
+            }
+            val results = mutableListOf<TextLayoutResult>()
+            onNodeWithText(name, useUnmergedTree = true).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            assertFalse(results.single().hasVisualOverflow)
+            val edits = onNodeWithText(if (ru) "Правки" else "Edits").assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+            val icon = onNodeWithContentDescription(if (ru) "В закладках" else "Bookmarked", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+            val time = onNodeWithText(if (ru) "сейчас" else "now", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(edits.right <= icon.left)
             assertTrue(icon.bottom <= time.top)
             assertTrue(kotlin.math.abs((icon.left + icon.right - time.left - time.right).value) <= 1f)
         }

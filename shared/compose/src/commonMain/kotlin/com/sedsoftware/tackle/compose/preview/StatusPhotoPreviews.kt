@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePainter
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPreviewLoadingUrls
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -19,6 +20,14 @@ import com.sedsoftware.tackle.domain.model.MediaAttachmentMeta
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import org.jetbrains.compose.ui.tooling.preview.Preview
+
+@Preview
+@Composable
+private fun PreviewCandidateBlurHashPhoto() = PhotoPost(1, loading = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateBlurHashGallery() = PhotoPost(2, loading = true)
 
 @Preview
 @Composable
@@ -53,7 +62,7 @@ private fun PreviewStatusPortraitCenter() = PhotoPost(1)
 private fun PreviewStatusPortraitBottom() = PhotoPost(1, -1f)
 
 @Composable
-private fun PhotoPost(count: Int, focus: Float? = null) = ScreenPreview {
+private fun PhotoPost(count: Int, focus: Float? = null, loading: Boolean = false) = ScreenPreview {
     val original = StatusPreviewStubs.status
     val width = if (count == 1) 400 else 1200
     val post = original.copy(
@@ -67,14 +76,18 @@ private fun PhotoPost(count: Int, focus: Float? = null) = ScreenPreview {
             val info = MediaAttachmentInfo(width, 1000, "", width / 1000f, "", 0f, 0L)
             MediaAttachment(
                 "coast-$number", MediaAttachmentType.IMAGE, "https://coast.example/$number", "", "",
-                if (number in listOf(1, 3, 5)) "View $number from the pier" else "", "",
+                if (number in listOf(1, 3, 5)) "View $number from the pier" else "",
+                if (loading) {
+                    if (number == 1) "LEHV6nWB2yk8pyo0adR*.7kCMdnj" else "UnE{@jt6M_oIAhjYs+ayT2WBf9ayRkkDXAj["
+                } else "",
                 MediaAttachmentMeta("", 0f, 0, "", width, 1000, info.aspect, "", "", "", info, info, focus?.let {
                     MediaAttachmentFocus(0f, it)
                 }),
             )
         },
     )
-    CompositionLocalProvider(LocalImagePainter provides { url ->
+    val pending = if (loading) post.mediaAttachments.map { it.url }.toSet() else emptySet()
+    CompositionLocalProvider(LocalPreviewLoadingUrls provides pending, LocalImagePainter provides { url ->
         url.substringAfterLast('/').toIntOrNull()?.let { Seascape(width, it) }
     }) {
         StatusContent(StatusComponentPreview(post))

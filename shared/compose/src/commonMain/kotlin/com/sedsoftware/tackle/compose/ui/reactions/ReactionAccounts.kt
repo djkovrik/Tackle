@@ -56,6 +56,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.state.MulberryEmpty
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryPageFailure
 import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
@@ -128,13 +129,16 @@ internal fun AccountList(
     } else if (target != null && complete) {
         LaunchedEffect(target) { component.onRowRestored(target) }
     }
+    if (header == null && complete && model.accounts.isEmpty()) {
+        MulberryEmpty(stringResource(empty), null, StatePlacement.Screen, icon = AtlasIcon.TAB_PROFILE)
+        return
+    }
     val reveal = if (positioned) PreserveRowOffset else LocalBringIntoViewSpec.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides reveal) {
         LazyColumn(
             state = state,
             modifier = Modifier.fillMaxSize().testTag("reactions.list"),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (header == null && model.accounts.isEmpty()) Arrangement.Center else Arrangement.Top,
         ) {
             if (header != null) item { header() }
             items(model.accounts, key = { it.id }) { account ->
