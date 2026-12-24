@@ -56,6 +56,7 @@ internal fun MulberryTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     placeholder: String? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
         value = value,
@@ -65,6 +66,7 @@ internal fun MulberryTextField(
         readOnly = readOnly,
         label = { Text(label) },
         placeholder = placeholder?.let { hint -> @Composable { Text(hint) } },
+        trailingIcon = trailingIcon,
         isError = errorMessage != null,
         supportingText = errorMessage?.takeIf { showErrorText }?.let { message ->
             @Composable { Text(message, style = MaterialTheme.typography.bodySmall) }

@@ -88,15 +88,23 @@
     <string name="common_time_years">y</string>
 
     <!-- Auth component -->
-    <string name="auth_server_address">Server address or invite link</string>
-    <string name="auth_server_address_wrong">Incorrect address</string>
+    <string name="auth_sign_in_title">Sign in to Mastodon</string>
+    <string name="auth_instruction">Enter your account’s server or paste an invitation link.</string>
+    <string name="auth_clear">Clear server or invitation</string>
+    <string name="auth_invited">Invitation link added</string>
+    <string name="auth_example">Example account address</string>
+    <string name="auth_example_instruction">For this example, enter social.example in the Server field.</string>
+    <string name="auth_details">Server description</string>
+    <string name="auth_less">Hide description</string>
+    <string name="auth_server_address">Server</string>
+    <string name="auth_server_address_wrong">Check the server address or invitation link.</string>
     <string name="auth_server_recommended">Recommended</string>
-    <string name="auth_learn_more">Learn more</string>
+    <string name="auth_learn_more">What is a server?</string>
     <string name="auth_no_account">Don't have an account?</string>
-    <string name="auth_join">Join now</string>
-    <string name="auth_mastodon_description">Mastodon is a decentralized social media platform which does not rely on one single company and its server. Each Mastodon server is a completely independent entity, able to interoperate with others to form one global social network.</string>
-    <string name="auth_server_description">Each user account belongs to a specific Mastodon server with it's own rules, admins and regulations, but users from each server can interact seamlessly with users in any other server.</string>
-    <string name="auth_server_info_fetch">Loading server info</string>
+    <string name="auth_join">Open joinmastodon.org</string>
+    <string name="auth_mastodon_description">Your Mastodon account is registered on a specific server. Its address comes after the last @ in your full account name.</string>
+    <string name="auth_server_description">Each server has its own rules. You can talk to people on other servers.</string>
+    <string name="auth_server_info_fetch">Checking server…</string>
     <string name="auth_failed_to_connect">Failed to connect the server</string>
 
     <!-- Main component -->
@@ -147,10 +155,10 @@
     <string name="profile_logout_title">Log out on this device?</string>
     <string name="profile_logout_details">Tackle will sign you out here even if the server can’t revoke access.</string>
     <string name="profile_revocation_failed">Logged out here. Revocation unconfirmed. Check authorized apps on your server.</string>
-    <string name="auth_existing_account">Sign in with an existing account</string>
+    <string name="auth_existing_account">Sign in</string>
     <string name="auth_registration_closed">Registration is closed on this server. Paste an invite link above or choose another server.</string>
     <string name="auth_register">Create an account</string>
-    <string name="auth_register_invite">Join with invite link</string>
+    <string name="auth_register_invite">Accept invitation</string>
     <string name="auth_register_retry">Reopen registration</string>
     <string name="auth_registration_approval">The server team reviews new accounts before you can sign in.</string>
     <string name="auth_registration_pending">If you signed up, check your email and wait for any required approval. Then sign in here.</string>

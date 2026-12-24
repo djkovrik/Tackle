@@ -1,9 +1,5 @@
 package com.sedsoftware.tackle.compose.ui.auth
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -16,7 +12,6 @@ import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.auth.content.ScreenAuthorize
 import com.sedsoftware.tackle.compose.ui.auth.content.ScreenFailedToConnect
 import com.sedsoftware.tackle.compose.ui.auth.content.ScreenGenericSplash
-import com.sedsoftware.tackle.compose.ui.auth.content.ScreenLearnMore
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -25,22 +20,13 @@ internal fun AuthContent(
     modifier: Modifier = Modifier,
 ) {
     val model: AuthComponent.Model by component.model.subscribeAsState()
-    val bottomSheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     BackHandler(backHandler = component.backHandler, isEnabled = model.isLearnMoreVisible) {
         component.onHideLearnMore()
     }
 
     when (model.credentialsState) {
         CredentialsState.UNAUTHORIZED -> {
-            ScreenAuthorize(
-                model = model,
-                onTextInput = component::onTextInput,
-                onLearnMoreClick = component::onShowLearnMore,
-                onAuthenticateClick = component::onAuthenticateClick,
-                onRegisterClick = component::onRegisterClick,
-                onCancelAuthClick = component::onCancelAuthClick,
-            )
+            ScreenAuthorize(component, model, modifier)
         }
 
         CredentialsState.EXISTING_USER_CHECK_FAILED,
@@ -54,19 +40,6 @@ internal fun AuthContent(
         CredentialsState.NOT_CHECKED,
         CredentialsState.AUTHORIZED -> {
             ScreenGenericSplash()
-        }
-    }
-
-    if (model.isLearnMoreVisible) {
-        ModalBottomSheet(
-            containerColor = MaterialTheme.colorScheme.background,
-            onDismissRequest = { component.onHideLearnMore() },
-            sheetState = bottomSheetState,
-        ) {
-            ScreenLearnMore(
-                onJoinMastodonClick = component::onJoinMastodonClick,
-                modifier = modifier,
-            )
         }
     }
 }

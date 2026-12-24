@@ -30,6 +30,7 @@ class AuthComponentPreview(
             override fun unregister(callback: BackCallback) = Unit
         }
 
+    override val visit = MutableValue(AuthComponent.Visit(true))
     override val model: Value<Model> =
         MutableValue(
             Model(

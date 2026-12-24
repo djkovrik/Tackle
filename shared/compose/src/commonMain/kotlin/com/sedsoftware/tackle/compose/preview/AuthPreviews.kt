@@ -1,6 +1,14 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.auth.integration.AuthComponentPreview
 import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.compose.ui.auth.AuthContent
@@ -107,3 +115,87 @@ private fun PreviewAuthSplash() = ScreenPreview {
 private fun PreviewAuthLearnMoreSheet() = SheetPreview {
     ScreenLearnMore(onJoinMastodonClick = AuthComponentPreview()::onJoinMastodonClick)
 }
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthServerChecking() = ScreenPreview {
+    AuthContent(AuthComponentPreview(textInput = "community.example", isLoadingServerInfo = true))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthServerError() = ScreenPreview {
+    AuthContent(AuthComponentPreview(textInput = "offline.example", isServerInfoError = true))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthServerCompact() = ScreenPreview {
+    AuthContent(
+        AuthComponentPreview(textInput = "mastodon.social", isServerInfoLoaded = true, registrationsOpen = true),
+        Modifier.height(456.dp),
+    )
+}
+
+private const val AUTH_WIDTH = 320
+private const val AUTH_SCALE = 1.6f
+
+@Composable
+private fun NarrowAuth(content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = Density(constraints.maxWidth.toFloat() / AUTH_WIDTH, AUTH_SCALE)
+        CompositionLocalProvider(LocalDensity provides density, content = content)
+    }
+}
+
+@Composable
+private fun NarrowServer(compact: Boolean = false, invitation: Boolean = false) = ScreenPreview {
+    NarrowAuth {
+        AuthContent(
+            AuthComponentPreview(
+                textInput = if (invitation) "https://community.example/invite/sample" else "",
+                isServerInfoLoaded = invitation,
+                registrationsOpen = false,
+                hasInvitation = invitation,
+            ),
+            if (compact) Modifier.height(416.dp) else Modifier,
+        )
+    }
+}
+
+@Composable
+private fun NarrowServerHelp() = SheetPreview {
+    NarrowAuth { ScreenLearnMore() }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthEntryRu160() = NarrowServer()
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthEntryEn160() = NarrowServer()
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthInviteRu160() = NarrowServer(invitation = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthInviteEn160() = NarrowServer(invitation = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthKeyboardRu160() = NarrowServer(compact = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthKeyboardEn160() = NarrowServer(compact = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthHelpRu160() = NarrowServerHelp()
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthHelpEn160() = NarrowServerHelp()

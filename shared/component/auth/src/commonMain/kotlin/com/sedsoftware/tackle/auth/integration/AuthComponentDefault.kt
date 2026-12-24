@@ -1,7 +1,9 @@
 package com.sedsoftware.tackle.auth.integration
 
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.lifecycle.subscribe
 import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
@@ -45,7 +47,13 @@ class AuthComponentDefault(
 
     private val scope = CoroutineScope(dispatchers.main)
 
+    override val visit = MutableValue(AuthComponent.Visit(false))
+
     init {
+        lifecycle.subscribe(
+            onResume = { visit.value = AuthComponent.Visit(true) },
+            onPause = { visit.value = AuthComponent.Visit(false) },
+        )
         val labels = store.labelsChannel(scope)
 
         scope.launch {
@@ -67,6 +75,7 @@ class AuthComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onTextInput(text: String) {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.OnTextInput(text))
     }
 
@@ -75,10 +84,12 @@ class AuthComponentDefault(
     }
 
     override fun onAuthenticateClick() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
     }
 
     override fun onRegisterClick() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.OnRegisterClicked)
     }
 
@@ -87,6 +98,7 @@ class AuthComponentDefault(
     }
 
     override fun onShowLearnMore() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.ShowLearnMore(true))
     }
 
@@ -95,6 +107,7 @@ class AuthComponentDefault(
     }
 
     override fun onJoinMastodonClick() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.ShowLearnMore(false))
         scope.launch {
             runCatching { tools.openUrl(JOIN_MASTODON_URL) }.onFailure {

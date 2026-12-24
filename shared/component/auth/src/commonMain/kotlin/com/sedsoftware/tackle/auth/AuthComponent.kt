@@ -6,6 +6,8 @@ import com.sedsoftware.tackle.auth.model.CredentialsState
 
 interface AuthComponent : BackHandlerOwner {
 
+    class Visit(val active: Boolean)
+    val visit: Value<Visit>
     val model: Value<Model>
 
     fun onTextInput(text: String)

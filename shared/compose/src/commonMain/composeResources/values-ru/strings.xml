@@ -85,15 +85,23 @@
     <string name="common_time_years">г</string>
 
     <!-- Auth component -->
-    <string name="auth_server_address">Адрес сервера или ссылка-приглашение</string>
-    <string name="auth_server_address_wrong">Некорректный адрес</string>
+    <string name="auth_sign_in_title">Вход в Mastodon</string>
+    <string name="auth_instruction">Укажите сервер своего аккаунта или вставьте ссылку-приглашение.</string>
+    <string name="auth_clear">Очистить адрес или приглашение</string>
+    <string name="auth_invited">Приглашение добавлено</string>
+    <string name="auth_example">Пример адреса аккаунта</string>
+    <string name="auth_example_instruction">В этом примере в поле «Сервер» введите social.example.</string>
+    <string name="auth_details">Описание сервера</string>
+    <string name="auth_less">Скрыть описание</string>
+    <string name="auth_server_address">Сервер</string>
+    <string name="auth_server_address_wrong">Проверьте адрес сервера или ссылку-приглашение.</string>
     <string name="auth_server_recommended">Рекомендуемый</string>
-    <string name="auth_learn_more">Узнать больше</string>
+    <string name="auth_learn_more">Что такое сервер?</string>
     <string name="auth_no_account">Еще нет аккаунта?</string>
-    <string name="auth_join">Присоединяйтесь</string>
-    <string name="auth_mastodon_description">Mastodon это децентрализованная социальная и медиа платформа, которая не зависит от какой-то одной конкретной компании и ее сервера. Каждый сервер Mastodon это полностью независимая единица, способная взаимодействовать с другими серверами, что в итоге формирует одну общую глобальную сеть.</string>
-    <string name="auth_server_description">Каждый пользовательский аккаунт относится к определенному серверу Mastodon со своими правилами, администраторами и ограничениями, но пользователи каждого сервера могут бесшовно взаимодействовать с остальными пользователями на любом другом сервере.</string>
-    <string name="auth_server_info_fetch">Загрузка информации о сервере</string>
+    <string name="auth_join">Открыть joinmastodon.org</string>
+    <string name="auth_mastodon_description">Ваш аккаунт Mastodon зарегистрирован на конкретном сервере. Его адрес указан после последнего знака @ в полном имени аккаунта.</string>
+    <string name="auth_server_description">У каждого сервера свои правила. Вы можете общаться с людьми на других серверах.</string>
+    <string name="auth_server_info_fetch">Проверяем сервер…</string>
     <string name="auth_failed_to_connect">Не удалось соединиться с сервером</string>
 
     <!-- Main component -->
@@ -144,7 +152,7 @@
     <string name="profile_logout_title">Выйти на этом устройстве?</string>
     <string name="profile_logout_details">Вы выйдете из Tackle на этом устройстве, даже если сервер не сможет отозвать доступ.</string>
     <string name="profile_revocation_failed">Вы вышли. Отзыв доступа не подтверждён. Проверьте список приложений на сервере.</string>
-    <string name="auth_existing_account">Войти в существующий аккаунт</string>
+    <string name="auth_existing_account">Войти</string>
     <string name="auth_registration_closed">Регистрация на этом сервере закрыта. Вставьте ссылку-приглашение в поле выше или выберите другой сервер.</string>
     <string name="auth_register">Создать аккаунт</string>
     <string name="auth_register_invite">Принять приглашение</string>
