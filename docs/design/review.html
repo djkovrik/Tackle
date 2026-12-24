@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tackle · Сравнение DESIGN.3</title>
+<style>
+body {margin:auto; max-width:1120px; padding:1rem; background:#faf7f9; color:#30252f; font:16px/1.5 system-ui,sans-serif}
+a {color:#743866; text-underline-offset:3px}
+h1,h2 {line-height:1.2}
+form,article {background:white; border:1px solid #ddd1dc; padding:1rem; margin:1rem 0; border-radius:1rem}
+form,section {display:flex; flex-wrap:wrap; gap:1rem; align-items:center}
+input,select,button {max-width:100%; background:white; color:inherit; font:inherit; padding:.65rem; border:1px solid #87647f; border-radius:.5rem}
+button:disabled {opacity:.45}
+article {overflow-wrap:anywhere}
+section {align-items:flex-start}
+section>a {flex:1 1 230px; max-width:460px}
+img {display:block; width:100%; margin-top:.5rem}
+footer {display:flex; gap:1rem}
+</style>
+<h1>DESIGN.3 · До и после</h1>
+<a href="review-matrix.md">82 задачи</a> · <a href="m09-1.md">Входы</a> · <a href="m09-3.md">Ограничения</a> · <a href="testing-handoff.md">Приёмка</a>
+<p>Откройте локально после git lfs pull. Поиск по сцене и файлу. Фильтр шага сохраняет последнее сравнение, включая последующие изменения. Нажмите снимок для оригинала. Нативные окна и воспроизведение проверяются на хосте.</p>
+<noscript>Включите JavaScript для просмотра пар.</noscript>
+<form>
+<input type="search" aria-label="Сцена или файл" placeholder="Например, Thread">
+<select aria-label="Итерация" id="step"><option value="">Все шаги</option></select>
+<select aria-label="Тип" id="kind">
+<option value="">Все сцены</option><option value="old">Кандидаты с исходником</option><option value="new">Кандидаты без исходника</option><option value="ordinary">Обычные</option>
+</select>
+<select aria-label="Тема" id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
+<output aria-live="polite"></output>
+</form>
+<main></main>
+<footer><button id="prev">Назад</button><button id="next">Далее</button><a href="#">К началу</a></footer>
+<script src="review-data.js"></script>
+<script>
+const find = s => document.querySelector(s)
+const main = find("main"), step = find("#step"), query = find("input")
+const size = 10
+let page = 0
+for (const [id, [title]] of Object.entries(steps)) {
+  if (scenes.some(row => row[3].includes(id))) step.add(new Option(id + " · " + title, id))
+}
+function link(parent, path, label) {
+  const a = document.createElement("a")
+  a.href = path
+  a.textContent = label
+  parent.append(a)
+  return a
+}
+function photo(parent, path, label) {
+  const a = link(parent, path, label)
+  a.target = "_blank"
+  a.rel = "noopener"
+  const img = new Image()
+  img.alt = label + " · проверьте Git LFS, если снимок не загрузился"
+  img.loading = "lazy"
+  img.src = path
+  a.append(img)
+}
+function render() {
+  const theme = find("#theme").value, kind = find("#kind").value
+  const rows = scenes.filter(([name,file,original,versions]) =>
+    (!step.value || versions.includes(step.value)) &&
+    (!kind || kind === (!versions.length ? "ordinary" : original ? "old" : "new")) &&
+    (name + " " + file).toLowerCase().includes(query.value.trim().toLowerCase()))
+  main.replaceChildren()
+  const start = page * size
+  find("output").textContent = rows.length ? (start+1)+"–"+Math.min(start+size,rows.length)+" из "+rows.length : "Нет совпадений"
+  find("#prev").disabled = page === 0
+  find("#next").disabled = start+size >= rows.length
+  for (const [name,file,original,versions] of rows.slice(start,start+size)) {
+    const card = document.createElement("article")
+    const heading = document.createElement("h2")
+    heading.textContent = name
+    card.append(heading)
+    link(card, "../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/"+file, "Preview"+name+" · "+file)
+    const pair = document.createElement("section")
+    const notes = document.createElement("p")
+    const path = id => "candidates/"+id+"/"+name+"-"+theme+".png"
+    if (original) photo(pair, "../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render["+name+"-"+theme+"].png", versions.length ? "До" : "Обычная сцена без кандидата")
+    else notes.append("Исходного снимка нет. ")
+    for (const id of versions) {
+      const [title,decisions,url] = steps[id]
+      link(notes,path(id),id)
+      notes.append(" · ")
+      link(notes,url,title+" · "+decisions)
+      notes.append(document.createElement("br"))
+    }
+    if (versions.length) photo(pair,path(versions.at(-1)),"Кандидат "+versions.at(-1))
+    card.append(notes,pair)
+    main.append(card)
+  }
+}
+function reset() {page = 0; render()}
+function applyHash() {
+  step.value = location.hash.slice(1)
+  if (step.selectedIndex < 0) step.value = ""
+  reset()
+}
+find("form").onsubmit = e => e.preventDefault()
+find("form").oninput = reset
+step.onchange = () => { location.hash = step.value }
+window.onhashchange = applyHash
+find("#prev").onclick = () => {page--; render(); find("form").scrollIntoView()}
+find("#next").onclick = () => {page++; render(); find("form").scrollIntoView()}
+applyHash()
+</script>
+</html>

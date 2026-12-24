@@ -13,6 +13,10 @@ Start with the [decision index](../../../docs/design/decisions.md), then read th
 - Use the [shared design system](../../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/) and [M01 catalogue](../../../docs/design/mulberry-catalog.md) for migrated surfaces. Extract reusable presentation there, with values, slots and callbacks. Keep feature models, navigation and business operations in their owners. Check the [widget baseline](../../../docs/design/catalog.html) and [asset baseline](../../../docs/design/foundations.html) for existing coverage. Use the [target icon atlas](../../../docs/design/atlas.html) for the redesign.
 - Include decision IDs, shared components, reachable states, platform differences and screenshot pairs in the handoff. Flag missing patterns for a design decision before adding another local style.
 
+### Сверка DESIGN.3
+
+Найдите исходный ID в [матрице](../../../docs/design/review-matrix.md), сверьте рабочие входы по [M09.1](../../../docs/design/m09-1.md) и откройте [индекс](../../../docs/design/review.html) после git lfs pull. Сравните обе темы с последним вариантом сцены и её preview. Для новой сцены отметьте отсутствие исторической пары. До явного одобрения Сергеем используйте [кандидатный режим](../../../docs/design/m09-3.md) в отдельном дереве. Обычный verify до переноса не проверяет кандидатов. Записывайте решения и регрессии по исходному ID в [протоколе приёмки](../../../docs/design/dots-acceptance-prompt.md).
+
 ### Подключение компонентов
 
 Начните с [каталога](../../../docs/design/mulberry-catalog.md) и [карты M09.2](../../../docs/design/m09-2.md). Хост устанавливает TackleTheme. Подключайте MulberryTheme на границе экрана до чтения MaterialTheme. В [QuotesContent](../../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/quotes/QuotesContent.kt) [TackleScreenTemplate](../../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/layout/TackleScreenTemplate.kt) получает AtlasIcon.EDITOR_BACK, локализованное описание и модификатор возврата фокуса. Для собственной шапки используйте слот topBar в TackleScreenLayout.

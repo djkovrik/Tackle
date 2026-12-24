@@ -4,7 +4,7 @@
 
 ## Применение после M08
 
-[Инвентаризация M09.2](m09-2.md) · [Пример в product-designer](../../.agents/skills/product-designer/SKILL.md) · [Сверка маршрутов](m09-1.md) · [Кандидаты по итерациям](candidates/)
+[Индекс сравнений](review.html) · [Передача M09.3](m09-3.md) · [Инвентаризация M09.2](m09-2.md) · [Пример в product-designer](../../.agents/skills/product-designer/SKILL.md) · [Сверка маршрутов](m09-1.md) · [Кандидаты по итерациям](candidates/)
 
 | Задача | Действующий пример |
 |---|---|

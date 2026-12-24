@@ -2,7 +2,7 @@
 
 Исходная версия `abb64ca` · [виджеты](catalog.html) · [тема и графика](foundations.html) · [план MVP](../mvp-roadmap.md)
 
-**D01–D09 утверждены. DESIGN.1 и DESIGN.2 закрыты.** [Указатель решений](decisions.md) · [План D09](migration.md) · [Ход DESIGN.3](implementation-progress.md) · [Каталог компонентов](mulberry-catalog.md) · [Потребители и ресурсы M09.2](m09-2.md). Визуальная и нативная приёмка открыты.
+**D01–D09 утверждены. DESIGN.1 и DESIGN.2 закрыты.** [Указатель решений](decisions.md) · [План D09](migration.md) · [Ход DESIGN.3](implementation-progress.md) · [Каталог компонентов](mulberry-catalog.md) · [Потребители и ресурсы M09.2](m09-2.md). Визуальная и нативная приёмка открыты. [82 задачи и сценарии](review-matrix.md) · [До и после](review.html) · [Проверки M09.3](m09-3.md).
 
 <details>
 <summary>История согласования</summary>

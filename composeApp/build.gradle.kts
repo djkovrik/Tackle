@@ -134,7 +134,7 @@ compose.desktop {
         mainClass = "MainKt"
 
         nativeDistributions {
-            modules("jdk.httpserver", "jdk.unsupported", "jdk.unsupported.desktop")
+            modules("java.sql", "jdk.accessibility", "jdk.httpserver", "jdk.unsupported", "jdk.unsupported.desktop")
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.sedsoftware.tackle"
             packageVersion = "1.0.0"
