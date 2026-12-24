@@ -48,9 +48,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
-import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryPageFailure
-import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
 import com.sedsoftware.tackle.compose.ui.reactions.PreserveRowOffset
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Feedback
@@ -180,7 +178,7 @@ private fun LinkHeader(component: DiscoveryComponent, model: Model, url: String,
 @Composable
 private fun Footer(component: DiscoveryComponent, model: Model) {
     when {
-        model.busy -> MulberryLoading(stringResource(Res.string.explore_loading), StatePlacement.Embedded)
+        model.busy -> ExploreLoading(stringResource(Res.string.explore_loading))
         model.linkClosed -> {
             val unsupported = model.feedback == Feedback.LINK_UNSUPPORTED
             Message(stringResource(if (unsupported) Res.string.discovery_links_disabled else Res.string.discovery_link_error))

@@ -34,7 +34,6 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryEmpty
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryFailure
-import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryPageFailure
 import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
 import com.sedsoftware.tackle.compose.ui.reactions.AccountRow
@@ -66,7 +65,7 @@ internal fun PeopleList(component: DiscoveryComponent, model: Model) {
     val state = rememberLazyListState()
     if (model.accounts.isEmpty()) {
         when {
-            model.busy -> MulberryLoading(loading, StatePlacement.Embedded)
+            model.busy -> ExploreLoading(loading)
             model.feedback == Feedback.PEOPLE_UNAVAILABLE ->
                 MulberryEmpty(title, stringResource(Res.string.explore_unsupported), StatePlacement.Embedded, icon = AtlasIcon.TAB_PROFILE)
             model.feedback != null ->
@@ -114,7 +113,7 @@ internal fun PeopleList(component: DiscoveryComponent, model: Model) {
                 }
                 item {
                     when {
-                        model.busy -> MulberryLoading(loading, StatePlacement.Embedded)
+                        model.busy -> ExploreLoading(loading)
                         model.feedback == Feedback.PEOPLE_UNAVAILABLE -> Text(stringResource(Res.string.explore_unsupported))
                         model.feedback == Feedback.LOAD_FAILED ->
                             MulberryPageFailure(stringResource(Res.string.discovery_load_error), retry)

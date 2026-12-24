@@ -15,6 +15,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.root.HistoryComponent
 
@@ -57,6 +58,7 @@ internal fun HistorySheet(history: HistoryComponent?, focus: HistoryFocus) {
     if (history != null) key(history) {
         MulberryTheme {
             ModalBottomSheet(
+                sheetMaxWidth = sheetMaxWidth(),
                 modifier = Modifier.testTag("HistorySheet"),
                 shape = HistorySheetShape,
                 containerColor = MaterialTheme.colorScheme.surface,

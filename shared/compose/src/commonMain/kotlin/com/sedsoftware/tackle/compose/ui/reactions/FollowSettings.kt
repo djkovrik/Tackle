@@ -59,6 +59,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
 import com.sedsoftware.tackle.compose.designsystem.control.MulberrySearchField
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -151,6 +152,7 @@ internal fun ProfileFormWindow(back: () -> Unit, content: @Composable () -> Unit
     if (LocalPostMenuPresentation.current == MenuPresentation.Sheet) {
         val dismiss by rememberUpdatedState(back)
         ModalBottomSheet(
+            sheetMaxWidth = sheetMaxWidth(LocalPostMenuPresentation.current),
             onDismissRequest = back,
             sheetState = rememberModalBottomSheetState(
                 skipPartiallyExpanded = true,

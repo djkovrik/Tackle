@@ -61,6 +61,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryTextField
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -122,6 +123,7 @@ internal fun ListEditorSheet(component: ListsComponent, model: Model, editor: Ed
     val dismiss = { component.dismiss(editor) }
     if (LocalPostMenuPresentation.current == MenuPresentation.Sheet) {
         ModalBottomSheet(
+            sheetMaxWidth = sheetMaxWidth(LocalPostMenuPresentation.current),
             onDismissRequest = dismiss,
             sheetState = rememberModalBottomSheetState(
                 skipPartiallyExpanded = true,

@@ -34,6 +34,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
+import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
@@ -144,4 +146,9 @@ private fun Modifier.tab(index: Int, focus: List<FocusRequester>, selected: Bool
         select(next)
         true
     }.selectable(selected, role = Role.Tab) { select(index) }.tackleActionSize()
+}
+
+@Composable
+internal fun ExploreLoading(label: String) {
+    MulberryLoading(label, StatePlacement.Embedded, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }

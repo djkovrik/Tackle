@@ -48,6 +48,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberrySearchField
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -97,6 +98,7 @@ internal fun AccountPicker(component: CollectionsComponent, model: Model) {
     val dismiss = { component.dismissPicker(model) }
     if (LocalPostMenuPresentation.current == MenuPresentation.Sheet) {
         ModalBottomSheet(
+            sheetMaxWidth = sheetMaxWidth(LocalPostMenuPresentation.current),
             onDismissRequest = dismiss,
             sheetState = rememberModalBottomSheetState(
                 skipPartiallyExpanded = true,

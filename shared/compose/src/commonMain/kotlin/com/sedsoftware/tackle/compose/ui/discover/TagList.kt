@@ -49,7 +49,6 @@ import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryEmpty
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryFailure
-import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryPageFailure
 import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
 import com.sedsoftware.tackle.compose.ui.reactions.PreserveRowOffset
@@ -128,7 +127,7 @@ internal fun TagList(component: DiscoveryComponent, model: Model, modifier: Modi
     if (tags.isEmpty() && !model.hasMore) {
         val title = stringResource(if (followed) Res.string.discovery_followed_tags else Res.string.explore_tags)
         when {
-            model.busy -> MulberryLoading(loading, StatePlacement.Embedded)
+            model.busy -> ExploreLoading(loading)
             model.feedback != null -> MulberryFailure(title, error, retry, StatePlacement.Embedded)
             else -> MulberryEmpty(
                 title, stringResource(if (followed) Res.string.discovery_empty_followed else Res.string.discovery_empty),
@@ -222,7 +221,7 @@ private fun List<HashTag>.returnTarget(name: String, index: Int): HashTag? =
 @Composable
 private fun TagFooter(model: Model, loading: String, error: String, retry: MessageAction, load: () -> Unit) {
     when {
-        model.busy -> MulberryLoading(loading, StatePlacement.Embedded)
+        model.busy -> ExploreLoading(loading)
         model.feedback != null -> MulberryPageFailure(error, retry)
         model.hasMore -> MulberryButton(
             stringResource(Res.string.reactions_load_more), load, priority = ButtonPriority.Text,

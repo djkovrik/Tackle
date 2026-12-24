@@ -57,6 +57,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
 import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
@@ -91,6 +92,7 @@ internal fun PickerWindow(component: ListsComponent, model: Model, state: LazyLi
     MulberryTheme {
         if (LocalPostMenuPresentation.current == MenuPresentation.Sheet) {
             ModalBottomSheet(
+                sheetMaxWidth = sheetMaxWidth(LocalPostMenuPresentation.current),
                 onDismissRequest = component::onBack,
                 sheetState = rememberModalBottomSheetState(
                     skipPartiallyExpanded = true,

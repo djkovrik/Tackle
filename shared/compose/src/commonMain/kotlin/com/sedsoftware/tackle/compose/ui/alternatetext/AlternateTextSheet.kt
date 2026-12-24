@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
 
@@ -117,6 +118,7 @@ internal fun AlternateTextSheet(sheet: AlternateTextComponent?, focus: Alternate
         MulberryTheme {
             val model by sheet.model.subscribeAsState()
             ModalBottomSheet(
+                sheetMaxWidth = sheetMaxWidth(),
                 onDismissRequest = sheet::onDismiss,
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 shape = AlternateSheetShape,

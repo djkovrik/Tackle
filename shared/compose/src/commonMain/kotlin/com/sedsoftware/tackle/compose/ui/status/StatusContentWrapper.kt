@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,9 +19,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
@@ -113,6 +116,11 @@ private fun AuthorHeader(
     val colors = MaterialTheme.colorScheme
     val date = remember(status.createdAtShort) { status.createdAtShort.getSimplifiedDate() }
     val time = if (date.first == -1) stringResource(Res.string.common_time_now) else "${date.first}${stringResource(date.second)}"
+    val timeStyle = MaterialTheme.typography.bodySmall
+    val bookmarkSlot = if (status.bookmarked) {
+        val timeWidth = rememberTextMeasurer().measure(time, timeStyle).size.width
+        Modifier.widthIn(min = with(LocalDensity.current) { timeWidth.toDp() }.coerceAtLeast(20.dp)).wrapContentSize()
+    } else Modifier
     Row(
         modifier.fillMaxWidth().padding(bottom = TackleSpacing.postBlock)
             .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.status_open_profile), onClick = onAuthorClick)
@@ -133,12 +141,16 @@ private fun AuthorHeader(
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
                 )
+                if (status.editedAt != null) HistoryLink(onHistoryClick, status.bookmarked || status.muted)
+                if (status.muted) AtlasGlyph(AtlasIcon.STATUS_MUTED, Modifier.size(16.dp), colors.primary)
                 if (status.bookmarked) {
                     val label = stringResource(Res.string.status_is_bookmarked)
-                    AtlasGlyph(AtlasIcon.STATUS_BOOKMARKED, Modifier.size(20.dp).semantics { contentDescription = label }, colors.primary)
+                    AtlasGlyph(
+                        AtlasIcon.STATUS_BOOKMARKED,
+                        bookmarkSlot.size(20.dp).semantics { contentDescription = label },
+                        colors.primary,
+                    )
                 }
-                if (status.muted) AtlasGlyph(AtlasIcon.STATUS_MUTED, Modifier.size(16.dp), colors.primary)
-                if (status.editedAt != null) HistoryLink(onHistoryClick)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val visibility = status.visibility.audienceIcon()
@@ -149,14 +161,14 @@ private fun AuthorHeader(
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Text(time, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(time, modifier = bookmarkSlot, color = colors.onSurfaceVariant, style = timeStyle)
             }
         }
     }
 }
 
 @Composable
-private fun HistoryLink(onHistoryClick: () -> Unit) {
+private fun HistoryLink(onHistoryClick: () -> Unit, hasTrailingIcon: Boolean) {
     val focus = LocalHistoryFocus.current
     val trigger = remember(onHistoryClick) { FocusRequester() }
     DisposableEffect(focus, trigger) {
@@ -173,7 +185,7 @@ private fun HistoryLink(onHistoryClick: () -> Unit) {
                 focus?.origin = trigger
                 onHistoryClick()
             },
-        ).tackleActionSize().wrapContentSize(),
+        ).tackleActionSize().wrapContentSize(if (hasTrailingIcon) Alignment.Center else Alignment.CenterEnd),
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.labelMedium,
         textDecoration = TextDecoration.Underline,

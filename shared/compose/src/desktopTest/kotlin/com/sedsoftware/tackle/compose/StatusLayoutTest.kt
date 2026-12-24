@@ -55,6 +55,7 @@ import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.StatusMention
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.ShortDateUnit
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.main.model.StatusAction
@@ -413,25 +414,9 @@ class StatusLayoutTest : NavigationTestSession() {
         }
     }
 
-    private fun ComposeUiTest.showPost(row: StatusComponent) {
-        setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) { TackleTheme { StatusContent(row) } }
-        }
-    }
-
     private fun ComposeUiTest.assertOrder(vararg labels: String) {
         val bounds = labels.map { onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot() }
         assertTrue(bounds.zipWithNext().all { (a, b) -> a.bottom <= b.top })
-    }
-
-    private fun render(locale: Locale = Locale.ENGLISH, block: ComposeUiTest.() -> Unit) {
-        val previous = Locale.getDefault()
-        try {
-            Locale.setDefault(locale)
-            runSkikoComposeUiTest(size = Size(480f, 1024f), density = Density(1f)) { block() }
-        } finally {
-            Locale.setDefault(previous)
-        }
     }
 
     private inner class RecordingRow(
@@ -453,5 +438,53 @@ class StatusLayoutTest : NavigationTestSession() {
             model.value = model.value.copy(spoilerExpandedOverride = expanded)
             if (expanded) events += "expand"
         }
+    }
+}
+
+class PostMetadataTest {
+    private val post = StatusPreviewStubs.status.copy(editedAt = null, editedAtPretty = null)
+
+    @Test
+    fun bookmarkFollowsEditsAndSitsAboveTime() = render {
+        showPost(StatusComponentPreview(post.copy(editedAt = post.createdAt, bookmarked = true)))
+        val edits = onNodeWithText("Edits").getUnclippedBoundsInRoot()
+        val icon = onNodeWithContentDescription("Bookmarked", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val time = onNodeWithText("3d", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(edits.right <= icon.left && edits.right - edits.left >= 48.dp)
+        assertTrue(icon.bottom <= time.top)
+        assertTrue(kotlin.math.abs((icon.left + icon.right - time.left - time.right).value) <= 1f)
+    }
+
+    @Test
+    fun bookmarkCentersAboveLongTimeWithoutEdits() {
+        for (ru in listOf(false, true)) render(if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH) {
+            val row = StatusComponentPreview(post.copy(bookmarked = true, createdAtShort = ShortDateUnit.Now))
+            setContent {
+                CompositionLocalProvider(LocalInspectionMode provides true, LocalDensity provides Density(1f, 1.6f)) {
+                    TackleTheme { StatusContent(row, Modifier.width(320.dp)) }
+                }
+            }
+            val icon = onNodeWithContentDescription(if (ru) "В закладках" else "Bookmarked", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+            val time = onNodeWithText(if (ru) "сейчас" else "now", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(icon.bottom <= time.top)
+            assertTrue(kotlin.math.abs((icon.left + icon.right - time.left - time.right).value) <= 1f)
+        }
+    }
+}
+
+private fun ComposeUiTest.showPost(row: StatusComponent) {
+    setContent {
+        CompositionLocalProvider(LocalInspectionMode provides true) { TackleTheme { StatusContent(row) } }
+    }
+}
+
+private fun render(locale: Locale = Locale.ENGLISH, block: ComposeUiTest.() -> Unit) {
+    val previous = Locale.getDefault()
+    try {
+        Locale.setDefault(locale)
+        runSkikoComposeUiTest(size = Size(480f, 1024f), density = Density(1f)) { block() }
+    } finally {
+        Locale.setDefault(previous)
     }
 }

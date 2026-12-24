@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.compose.ui.editor
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.semantics.contentDescription
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
@@ -69,7 +70,7 @@ internal fun EditorDraftSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().semantics { paneTitle = title }
+        modifier = Modifier.widthIn(max = sheetMaxWidth(desktopMax = 560.dp)).fillMaxWidth().semantics { paneTitle = title }
             .onPreviewKeyEvent {
                 if (it.key == Key.Escape || it.key == Key.Back) {
                     if (it.type == KeyEventType.KeyUp) dismiss()

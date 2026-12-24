@@ -209,23 +209,31 @@ class MulberryMenuTest {
     }
 
     @Test
-    fun longSheetReservesTopSpaceAndScrollsToLastAction() = runSkikoComposeUiTest(
-        size = Size(MENU_WINDOW_WIDTH, MENU_WINDOW_HEIGHT),
+    fun longSheetReservesTopSpaceAndScrollsToLastAction() = checkSheet(width = MENU_WINDOW_WIDTH, dark = false)
+
+    @Test
+    fun wideMobileSheetFillsWindowBeyondMaterialDefault() = checkSheet(width = WIDE_MENU_WINDOW_WIDTH, dark = true)
+
+    private fun checkSheet(width: Float, dark: Boolean) = runSkikoComposeUiTest(
+        size = Size(width, MENU_WINDOW_HEIGHT),
         density = Density(1f, LARGE_MENU_SCALE),
     ) {
         val commands = List(LONG_MENU_COUNT) { index ->
             MenuCommand("Command $index", AtlasIcon.EDITOR_EDIT) {}
         }
         setContent {
-            TackleScreenPreview {
+            TackleScreenPreview(darkTheme = dark) {
                 MulberryTheme { MulberryMenu("Actions", listOf(commands), presentation = MenuPresentation.Sheet) }
             }
         }
         onNodeWithContentDescription("Actions").performClick()
         val first = onNodeWithText("Command 0")
         first.assertIsDisplayed().assertIsFocused()
+        val bounds = first.getUnclippedBoundsInRoot()
+        assertEquals(0.dp, bounds.left)
+        assertEquals(width.dp, bounds.right)
         val handleHeight = 12.dp + 4.dp + 12.dp
-        val topSpace = first.getUnclippedBoundsInRoot().top - handleHeight
+        val topSpace = bounds.top - handleHeight
         assertTrue(topSpace >= 56.dp, "Space above expanded sheet: $topSpace")
         onNodeWithText("Command ${commands.lastIndex}").performScrollTo().assertIsDisplayed().performClick()
         onNodeWithContentDescription("Actions").assertIsFocused()
@@ -235,4 +243,5 @@ class MulberryMenuTest {
 private const val LONG_MENU_COUNT = 32
 private const val LARGE_MENU_SCALE = 1.6f
 private const val MENU_WINDOW_WIDTH = 320f
+private const val WIDE_MENU_WINDOW_WIDTH = 840f
 private const val MENU_WINDOW_HEIGHT = 640f

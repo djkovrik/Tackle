@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sedsoftware.tackle.compose.designsystem.control.MulberrySearchField
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -162,7 +163,7 @@ internal fun LanguageSheet(
             it.languageCode.equals(model.recommendedLocale.languageCode, ignoreCase = true)
     }.size
     Surface(
-        Modifier.widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(SHEET_HEIGHT).languagePane(title, back),
+        Modifier.widthIn(max = sheetMaxWidth(desktopMax = 560.dp)).fillMaxWidth().fillMaxHeight(SHEET_HEIGHT).languagePane(title, back),
         shape = TackleShapes.sheet,
     ) {
         Column {

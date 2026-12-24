@@ -50,6 +50,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Model
@@ -91,6 +92,7 @@ internal fun DirectoryFilters(component: DiscoveryComponent, model: Model) {
         val first = remember { FocusRequester() }
         LaunchedEffect(session) { restore = true }
         ModalBottomSheet(
+            sheetMaxWidth = sheetMaxWidth(),
             onDismissRequest = session::cancel,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = TackleShapes.sheet,

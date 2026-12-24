@@ -41,6 +41,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MenuHandle
 import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPostMenuPresentation
 import com.sedsoftware.tackle.domain.model.ProfileImage
@@ -75,6 +76,7 @@ internal fun PhotoWindow(
     val dismiss = { action(PhotoStage.Closed) }
     if (stage != PhotoStage.Delete && LocalPostMenuPresentation.current == MenuPresentation.Sheet) {
         ModalBottomSheet(
+            sheetMaxWidth = sheetMaxWidth(LocalPostMenuPresentation.current),
             onDismissRequest = dismiss,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surface,

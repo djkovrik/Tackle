@@ -46,6 +46,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryTextField
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPostMenuPresentation
 import com.sedsoftware.tackle.compose.ui.reactions.featureBack
@@ -79,6 +80,7 @@ internal fun RuleOverlay(model: Model, actions: EditorActions) {
     if (LocalPostMenuPresentation.current == MenuPresentation.Sheet) {
         val current by rememberUpdatedState(actions)
         ModalBottomSheet(
+            sheetMaxWidth = sheetMaxWidth(LocalPostMenuPresentation.current),
             onDismissRequest = actions::back,
             sheetState = rememberModalBottomSheetState(
                 skipPartiallyExpanded = true,

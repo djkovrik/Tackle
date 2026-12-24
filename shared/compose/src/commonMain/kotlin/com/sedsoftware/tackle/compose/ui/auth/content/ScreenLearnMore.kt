@@ -44,6 +44,7 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.auth.AuthComponent
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
@@ -71,6 +72,7 @@ internal fun ServerHelpSheet(component: AuthComponent) {
         if (available()) component.onHideLearnMore()
     }
     ModalBottomSheet(
+        sheetMaxWidth = sheetMaxWidth(),
         onDismissRequest = ::close,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = TackleShapes.sheet,

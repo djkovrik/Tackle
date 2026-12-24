@@ -54,7 +54,11 @@ private fun MenuSample(presentation: MenuPresentation) = ScreenPreview {
         MulberryTheme {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(
-                    modifier = Modifier.width(320.dp).align(if (sheet) Alignment.BottomCenter else Alignment.TopCenter),
+                    modifier = if (sheet) {
+                        Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+                    } else {
+                        Modifier.width(320.dp).align(Alignment.TopCenter)
+                    },
                     horizontalAlignment = Alignment.End,
                 ) {
                     MenuTrigger("Ещё", presentation, onClick = {}, expanded = true)

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +58,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
@@ -70,6 +72,12 @@ import tackle.shared.compose.generated.resources.menu_expanded
 
 internal enum class MenuPresentation { Dropdown, Sheet }
 internal expect val platformMenu: MenuPresentation
+
+// Mobile bottom sheets span the window, including in landscape. Keep Desktop's adaptive cap.
+internal fun sheetMaxWidth(
+    presentation: MenuPresentation = platformMenu,
+    desktopMax: Dp = BottomSheetDefaults.SheetMaxWidth,
+): Dp = if (presentation == MenuPresentation.Sheet) Dp.Unspecified else desktopMax
 
 internal class MenuCommand(
     val label: String,
@@ -139,6 +147,7 @@ internal fun MenuPopup(
             MenuRows(label, groups, presentation, dismiss, choose, divideGroups = divideGroups)
         }
         MenuPresentation.Sheet -> ModalBottomSheet(
+            sheetMaxWidth = sheetMaxWidth(presentation),
             onDismissRequest = dismiss,
             // Apply before Material calculates its anchors, using the modal window constraints.
             modifier = Modifier.windowInsetsPadding(

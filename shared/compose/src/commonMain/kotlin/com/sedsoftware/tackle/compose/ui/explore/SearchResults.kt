@@ -45,10 +45,9 @@ import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
-import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryPageFailure
-import com.sedsoftware.tackle.compose.designsystem.state.StatePlacement
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.ui.discover.ExploreLoading
 import com.sedsoftware.tackle.compose.ui.discover.ExploreTabs
 import com.sedsoftware.tackle.compose.ui.reactions.AccountRow
 import com.sedsoftware.tackle.compose.ui.reactions.PreserveRowOffset
@@ -240,7 +239,7 @@ private fun Header(row: ResultRow.Header, select: (SearchType) -> Unit) {
 @Composable
 private fun Footer(search: SearchComponent, model: Model, more: Boolean) {
     when {
-        model.loading -> MulberryLoading(stringResource(Res.string.search_loading), StatePlacement.Embedded)
+        model.loading -> ExploreLoading(stringResource(Res.string.search_loading))
         model.failed -> MulberryPageFailure(
             stringResource(if (more) Res.string.search_page_error else Res.string.search_error),
             MessageAction(stringResource(Res.string.common_retry), search::onRetry),

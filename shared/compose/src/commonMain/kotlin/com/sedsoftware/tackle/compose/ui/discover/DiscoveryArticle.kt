@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -87,6 +88,7 @@ internal fun ArticleSheet(component: DiscoveryComponent, article: Article, suppo
     val handler = LocalUriHandler.current
     val dismiss = { component.onDismissArticle(article) }
     ModalBottomSheet(
+        sheetMaxWidth = sheetMaxWidth(),
         onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = TackleShapes.sheet, containerColor = MaterialTheme.colorScheme.surface,
     ) {

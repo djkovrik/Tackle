@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -50,6 +51,28 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
 abstract class QueueNavigationFixture : PostCommandsFixture() {
+    protected fun ComposeUiTest.assertCenteredDecisions(batch: Boolean = false) {
+        val list = onNodeWithTag("alerts-requests").getUnclippedBoundsInRoot()
+        val acceptNode = onNodeWithTag(if (batch) "alerts-accept-selected" else "alerts-accept-007")
+        if (!batch) acceptNode.performScrollTo()
+        val accept = acceptNode.assertIsDisplayed().getUnclippedBoundsInRoot()
+        val reject = onNodeWithTag(if (batch) "alerts-dismiss-selected" else "alerts-dismiss-request-007")
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        fun centered(left: Float, right: Float) {
+            assertEquals((list.left + list.right).value, left + right, 1f)
+        }
+        for (button in listOf(reject, accept)) {
+            assertTrue(button.left >= list.left && button.right <= list.right && button.bottom - button.top >= 48.dp)
+        }
+        if (reject.top == accept.top) {
+            assertTrue(accept.left - reject.right >= 8.dp)
+            centered(reject.left.value, accept.right.value)
+        } else {
+            assertTrue(accept.top - reject.bottom >= 8.dp)
+            centered(reject.left.value, reject.right.value)
+            centered(accept.left.value, accept.right.value)
+        }
+    }
     protected val first = AlertRequest("007", other.account, 37)
     protected val second = AlertRequest("Z-8", other.account.copy(id = "61", acct = "zero@example.org"), 9)
     protected val third = AlertRequest("a-03", other.account.copy(id = "72", acct = "bee@example.org"), 1)
@@ -93,6 +116,8 @@ abstract class QueueNavigationFixture : PostCommandsFixture() {
             return if (maxId == "shift") checkNotNull(extra) else page
         }
 
+        override suspend fun alertRequest(id: String) = page.items.single { it.id == id }
+
         override suspend fun respondToAlertRequest(id: String, accept: Boolean) {
             trace += "single $accept $id"
             receipt?.await()
@@ -126,11 +151,28 @@ abstract class QueueNavigationFixture : PostCommandsFixture() {
             choice.performScrollTo().performClick()
             choice.assertIsOn().assertIsSelected()
         }
+        assertCenteredDecisions(batch = true)
     }
 
 }
 
 class QueueVisitTest : QueueNavigationFixture() {
+    @Test
+    fun singleDecisionsStayCenteredBeforeAndAfterExpansionAtLargeType() {
+        for (ru in listOf(false, true)) for (dark in listOf(false, true)) {
+            mounted(sheet = true, dark = dark, locale = if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH) { root ->
+                val queue = open(root, ru)
+                assertCenteredDecisions()
+                onNodeWithTag("alerts-view-007").performScrollTo().performClick()
+                assertCenteredDecisions()
+                assertEquals(first.id, queue.model.value.detail?.id)
+                enter("alerts-dismiss-request-007")
+                onNodeWithTag("alerts-cancel").assertIsFocused().key(Key.Enter)
+                onNodeWithTag("alerts-dismiss-request-007").assertIsFocused()
+            }
+        }
+    }
+
     @Test
     fun inactiveQueueCannotAcceptFromProfileOrAnotherTab() = mounted { root ->
         val queue = open(root)
@@ -337,6 +379,10 @@ class AlertDecisionsNavigationTest : QueueNavigationFixture() {
             receipt = null
         }
         onNodeWithTag("alerts-retry").performClick()
+        // The surviving selection is visible even before the reconciliation read settles.
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithTag("alerts-select-Z-8").fetchSemanticsNodes().isEmpty()
+        }
         onNodeWithTag("alerts-select-007").assertIsSelected()
         onNodeWithTag("alerts-select-Z-8").assertDoesNotExist()
         val reads = listOf("read null", "bulk false [Z-8, 007]", "read null", "read null")

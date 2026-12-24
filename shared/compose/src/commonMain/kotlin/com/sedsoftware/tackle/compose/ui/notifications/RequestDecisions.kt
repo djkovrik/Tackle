@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -36,6 +37,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.sheetMaxWidth
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPostMenuPresentation
 import com.sedsoftware.tackle.compose.ui.reactions.featureBack
@@ -74,7 +76,11 @@ internal fun Decisions(id: String?, model: Model, component: AlertRequestsCompon
         if (component.model.value.confirmation != null) restore = if (allow) accept else reject
     }
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         val tag = if (id == null) "alerts-dismiss-selected" else "alerts-dismiss-request-$id"
         MulberryButton(
             stringResource(Res.string.requests_reject), { decide(false) }, Modifier.testTag(tag).focusRequester(reject),
@@ -101,6 +107,7 @@ internal fun RequestOverlay(component: AlertRequestsComponent, model: Model, pro
     DisposableEffect(component, prompt) { onDispose { if (component.model.value.confirmation === prompt) cancel() } }
     if (LocalPostMenuPresentation.current == MenuPresentation.Sheet) {
         ModalBottomSheet(
+            sheetMaxWidth = sheetMaxWidth(LocalPostMenuPresentation.current),
             onDismissRequest = cancel,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = TackleShapes.sheet,
