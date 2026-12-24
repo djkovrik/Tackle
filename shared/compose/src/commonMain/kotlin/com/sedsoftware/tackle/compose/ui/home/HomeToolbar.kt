@@ -69,7 +69,7 @@ internal fun homeCommands(component: HomeTabComponent): List<List<MenuCommand>> 
 )
 
 @Composable
-internal fun HomeToolbar(component: HomeTabComponent, width: Dp, height: Dp) {
+internal fun HomeToolbar(component: HomeTabComponent, width: Dp, height: Dp, create: @Composable () -> Unit = {}) {
     val label = stringResource(Res.string.home_sections)
     val trigger = remember { FocusRequester() }
     val density = LocalDensity.current
@@ -85,6 +85,7 @@ internal fun HomeToolbar(component: HomeTabComponent, width: Dp, height: Dp) {
     }
     Column {
         HomeBar(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
+            create()
             MenuTrigger(
                 label, MenuPresentation.Dropdown, onClick = { expanded = true },
                 modifier = Modifier.focusRequester(trigger), expanded = expanded, toolbar = true,

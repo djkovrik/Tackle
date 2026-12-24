@@ -35,6 +35,7 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.getTitle
+import com.sedsoftware.tackle.compose.ui.editor.DraftFocus
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent.Model
 import com.sedsoftware.tackle.editor.poll.model.MIN_OPTIONS
@@ -60,6 +61,7 @@ import tackle.shared.compose.generated.resources.editor_poll_visible
 internal fun EditorPollContent(
     component: EditorPollComponent,
     model: Model,
+    draftFocus: DraftFocus,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
@@ -78,7 +80,7 @@ internal fun EditorPollContent(
                     MulberryTextField(
                         value = option.text, onValueChange = { component.onTextInput(option.id, it) },
                         label = "${stringResource(Res.string.editor_poll_option)} ${i + 1}",
-                        modifier = Modifier.weight(1f).focusRequester(focus).testTag("poll:option:$i"),
+                        modifier = Modifier.weight(1f).then(draftFocus.track(focus)).testTag("poll:option:$i"),
                         enabled = enabled,
                         errorMessage = if (overLimit) stringResource(Res.string.editor_poll_length, model.maxLength) else null,
                     )

@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.home_compose
 
+internal expect val homeCreateInToolbar: Boolean
 internal val CreateClearance = 80.dp
 private const val SLIDE_MS = 170
 private const val FADE_MS = 150
@@ -111,6 +113,7 @@ internal fun HomeCreateButton(
     visible: Boolean,
     onClick: () -> Unit,
     reduceMotion: Boolean = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f,
+    size: Dp = 56.dp,
 ) {
     var focused by remember { mutableStateOf(false) }
     val distance = with(LocalDensity.current) { CreateClearance.roundToPx() }
@@ -120,13 +123,13 @@ internal fun HomeCreateButton(
     val target = if (visible || focused) 0f else 1f
     val slide by animateFloatAsState(target, tween(if (reduceMotion) 0 else SLIDE_MS))
     val fade by animateFloatAsState(target, tween(if (reduceMotion) 0 else FADE_MS))
-    Box(Modifier.size(56.dp).then(if (slide == 0f || focused) Modifier else Modifier.clipToBounds())) {
+    Box(Modifier.size(size).then(if (slide == 0f || focused) Modifier else Modifier.clipToBounds())) {
         FloatingActionButton(
             onClick = onClick,
             shape = shape,
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(56.dp)
+            modifier = Modifier.size(size)
                 .offset { IntOffset(0, (distance * if (reduceMotion || focused) target else slide).toInt()) }
                 .graphicsLayer { alpha = 1f - if (reduceMotion || focused) target else fade }
                 .onFocusChanged { focused = it.isFocused }

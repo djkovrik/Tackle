@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -70,6 +71,26 @@ internal class HomeReturn(val list: LazyListState, initiallyPastScreen: Boolean 
 
     private data class Boundary(val key: Any, val index: Int, val size: IntSize)
 
+    private var lastWidth = 0
+
+    // Keep the next visible post's top stable when the clipped media above it shrinks.
+    // The bottom bar can clip its end on the return trip, so only the top matters.
+    fun retainPostOnResize(width: Int, idAt: (Int) -> String?) {
+        val resized = lastWidth != 0 && lastWidth != width
+        lastWidth = width
+        if (!resized || jumping || list.isScrollInProgress) return
+
+        val layout = list.layoutInfo
+        val visible = layout.visibleItemsInfo
+        if (visible.size < 2) return
+        val first = visible.first()
+        val next = visible[1]
+        if (first.offset >= layout.viewportStartOffset || next.offset >= layout.viewportEndOffset) return
+        if (idAt(first.index) == first.key && idAt(next.index) == next.key) {
+            list.requestScrollToItem(next.index, -next.offset)
+        }
+    }
+
     suspend fun observeViewport(idAt: (Int) -> String?) {
         var previous: Boundary? = null
         var threshold = 0
@@ -79,6 +100,9 @@ internal class HomeReturn(val list: LazyListState, initiallyPastScreen: Boolean 
             if (upward && first != null) Boundary(first.key, first.index, layout.viewportSize) to -first.offset else null
         }.collect { position ->
             if (position != null && position.first != previous) {
+                // A resize can deliver layoutInfo during measure. BeyondBoundsLayout must
+                // not force a second synchronous measurement inside the first one.
+                withFrameNanos { }
                 threshold = viewport.threshold(list.layoutInfo, idAt)
             }
             previous = position?.first

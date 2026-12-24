@@ -1,9 +1,13 @@
 package com.sedsoftware.tackle.editor.integration
 
 import com.arkivanov.decompose.childContext
+import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
+import com.sedsoftware.tackle.domain.model.QuoteTarget
+import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.Instances
 import com.sedsoftware.tackle.editor.poll.model.PollDuration
@@ -48,6 +52,85 @@ class EditorDraftToolsTest : EditorTestSession() {
 
     private fun reduceLimit() {
         cache.value = Instances.instanceInfo.copy(config = config.copy(polls = config.polls.copy(maxOptions = 3)))
+    }
+
+    @Test
+    fun systemBackProtectsSelectionAndRejectsAnEarlierDiscardAfterStay() = runTest {
+        component.onTextInput("Тест 123", 5 to 8)
+        assertTrue(systemBack.back())
+        val old = assertNotNull(component.discardRequest.value.request)
+        assertTrue(systemBack.back())
+        assertEquals(null, component.discardRequest.value.request)
+        assertEquals("Тест 123", editorActiveModel.statusText)
+        assertEquals(5 to 8, editorActiveModel.statusTextSelection)
+
+        component.onBackButtonClick()
+        val current = assertNotNull(component.discardRequest.value.request)
+        component.resolveDiscard(old, true)
+        assertEquals(current, component.discardRequest.value.request)
+        assertTrue(componentOutput.isEmpty())
+        repeat(2) { component.resolveDiscard(current, true) }
+        assertEquals(listOf(ComponentOutput.StatusEditor.BackButtonClicked), componentOutput.toList())
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
+    fun backDismissesEachNestedDecisionBeforeAskingToDiscardThePost() = runTest {
+        component.onWarningButtonClick()
+        component.warning.onTextInput("Warning")
+        component.onWarningButtonClick()
+        assertNotNull(warningActiveModel.disableRequest)
+        assertTrue(systemBack.back())
+        assertEquals(null, warningActiveModel.disableRequest)
+        assertTrue(warningActiveModel.warningContentVisible)
+        assertEquals(null, component.discardRequest.value.request)
+
+        component.onPollButtonClick()
+        component.poll.onDurationPickerRequest(true)
+        assertTrue(pollActiveModel.durationPickerVisible)
+        assertTrue(systemBack.back())
+        assertFalse(pollActiveModel.durationPickerVisible)
+        assertEquals(null, component.discardRequest.value.request)
+        assertTrue(systemBack.back())
+        assertNotNull(component.discardRequest.value.request)
+        assertTrue(componentOutput.isEmpty())
+    }
+
+    @Test
+    fun attachmentAloneRequiresConfirmationAndStayKeepsIt() = runTest {
+        component.attachments.onWrappedFilesSelect(listOf(photo))
+        val attached = attachmentsActiveModel.attachments.single()
+        component.onBackButtonClick()
+        component.resolveDiscard(assertNotNull(component.discardRequest.value.request), false)
+        assertEquals(attached, attachmentsActiveModel.attachments.single())
+        assertTrue(componentOutput.isEmpty())
+    }
+
+    @Test
+    fun replyCanLeaveImmediatelyAfterRestoringOriginalRecipients() = runTest {
+        val reply = createEditor(ReplyTarget("42", "alex", listOf("alex"), StatusVisibility.PUBLIC))
+        val original = reply.model.value.statusText
+        reply.onTextInput(original + "Hi", original.length + 2 to original.length + 2)
+        reply.onBackButtonClick()
+        reply.resolveDiscard(assertNotNull(reply.discardRequest.value.request), false)
+        assertTrue(componentOutput.isEmpty())
+        reply.onTextInput(original, original.length to original.length)
+        reply.onBackButtonClick()
+        assertEquals(listOf(ComponentOutput.StatusEditor.BackButtonClicked), componentOutput.toList())
+    }
+
+    @Test
+    fun quoteDismissesAudienceBeforeProtectingTheDraft() = runTest {
+        val quote = quoteEditor(QuoteTarget("19", "alex", StatusVisibility.PUBLIC, manual = false))
+        quote.onTextInput("Draft", 5 to 5)
+        quote.header.onStatusVisibilityPickerRequest(true)
+        assertTrue(quote.header.model.value.statusVisibilityPickerDisplayed)
+        quote.onBackButtonClick()
+        assertFalse(quote.header.model.value.statusVisibilityPickerDisplayed)
+        assertEquals(null, quote.discardRequest.value.request)
+        quote.onBackButtonClick()
+        assertNotNull(quote.discardRequest.value.request)
+        assertTrue(componentOutput.isEmpty())
     }
 
     @Test

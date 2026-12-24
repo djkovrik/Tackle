@@ -207,6 +207,31 @@ class HomeOverflowTest {
     }
 
     @Test
+    fun hiddenToolbarCreateReturnsOnKeyboardFocusAndActivatesOnce() = runSkikoComposeUiTest(
+        size = Size(320f, 600f), density = Density(1f),
+    ) {
+        val statuses = List(20) { StatusPreviewStubs.status.copy(id = "post-$it") }
+        val component = object : HomeTabComponent by home {
+            override val homeTimeline = StatusListComponentPreview(statuses)
+        }
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                TackleScreenPreview { HomeTabContent(component) }
+            }
+        }
+        val create = onNodeWithContentDescription(createLabel)
+        onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        create.assertIsNotDisplayed()
+        onNodeWithContentDescription(homeMenuLabel).requestFocus().performKeyInput {
+            keyDown(Key.ShiftLeft)
+            pressKey(Key.Tab)
+            keyUp(Key.ShiftLeft)
+        }
+        create.assertIsFocused().assertIsDisplayed().performKeyInput { pressKey(Key.Enter) }
+        runOnIdle { assertEquals(listOf("Create"), calls) }
+    }
+
+    @Test
     fun createTracksDirectionalDistanceAndKeepsKeyboardFocus() = runComposeUiTest {
         val scroll = HomeScroll(LazyListState(), Density(1f))
         setContent {
@@ -279,7 +304,7 @@ class HomeOverflowTest {
     }
 
     @Test
-    fun lastRetryClearsCreateButtonAndBottomInset() = runSkikoComposeUiTest(
+    fun toolbarCreateAndLastRetryClearTheFeedAndBottomInset() = runSkikoComposeUiTest(
         size = Size(320f, 600f), density = Density(1f),
     ) {
         val statuses = List(12) { StatusPreviewStubs.status.copy(id = "post-$it") }
@@ -297,14 +322,16 @@ class HomeOverflowTest {
         }
         val list = onNode(hasScrollToIndexAction())
         list.performScrollToIndex(statuses.lastIndex)
-        val bottom = onNodeWithContentDescription(createLabel).getUnclippedBoundsInRoot()
+        val create = onNodeWithContentDescription(createLabel).assertIsDisplayed()
+            .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+        val menu = onNodeWithContentDescription(homeMenuLabel).getUnclippedBoundsInRoot()
+        assertTrue(create.right <= menu.left)
+        assertTrue(create.bottom <= list.getUnclippedBoundsInRoot().top)
         val tabs = onNodeWithTag("MainBottom").getUnclippedBoundsInRoot()
         assertEquals(576.dp, tabs.bottom)
-        assertEquals(16.dp, tabs.top - bottom.bottom)
-        assertEquals(16.dp, 320.dp - bottom.right)
         val retryLabel = runBlocking { getString(Res.string.common_retry) }
         val retry = onNodeWithText(retryLabel).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue(tabs.top - retry.bottom >= 80.dp)
+        assertTrue(tabs.top - retry.bottom >= 16.dp)
     }
 
     @Test

@@ -194,7 +194,8 @@ internal fun EditorContent(
     val background = if (details == null && !dateOpen) Modifier else {
         Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}
     }
-    DirectDiscard(component)
+    val draftFocus = remember(component) { DraftFocus() }
+    DraftDiscard(component, draftFocus)
     Scaffold(
         modifier = modifier.imePadding().then(background).onPreviewKeyEvent {
             val back = it.type == KeyEventType.KeyDown && it.key in listOf(Key.Escape, Key.Back)
@@ -255,6 +256,7 @@ internal fun EditorContent(
                 item {
                     if (warningModel.warningContentVisible) {
                         EditorWarningContent(
+                            draftFocus = draftFocus,
                             enabled = !editorModel.sending,
                             text = warningModel.text,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -268,7 +270,7 @@ internal fun EditorContent(
                     // Reset the platform selection manager when leaving a modal scope. The
                     // authoritative draft and its UTF-16 selection remain in the component.
                     androidx.compose.runtime.key(headerModel.statusVisibilityPickerDisplayed) {
-                        EditorInput(component, editorModel, limitError ?: contextError, body, hints, panel)
+                        EditorInput(component, editorModel, limitError ?: contextError, body, hints, panel, draftFocus)
                     }
                 }
 
@@ -291,6 +293,7 @@ internal fun EditorContent(
                 item {
                     if (pollModel.pollContentVisible) {
                         EditorPollContent(
+                            draftFocus = draftFocus,
                             component = component.poll,
                             enabled = !editorModel.sending,
                             model = pollModel,
@@ -495,6 +498,7 @@ private fun EditorInput(
     body: BodyFocus,
     suggestions: List<EditorInputHintItem>,
     panel: Boolean,
+    draftFocus: DraftFocus,
 ) {
     val focus = remember(component) { FocusRequester() }
     DisposableEffect(body, focus) {
@@ -561,7 +565,7 @@ private fun EditorInput(
         },
         modifier = Modifier.fillMaxWidth().padding(horizontal = TackleSpacing.screenEdge)
             .heightIn(min = TackleSpacing.minimumTarget).testTag("editor:input")
-            .focusRequester(focus)
+            .then(draftFocus.track(focus))
             .onPreviewKeyEvent(hints::onKeyEvent)
             .onFocusChanged {
                 handleInputFocus(component, panel, focused, it.isFocused)
@@ -810,14 +814,39 @@ private fun rememberDraftToolFocus(
     return warningButton
 }
 
+// The toolbar and the dialog can both take focus. Remember only a still-mounted input.
+internal class DraftFocus {
+    private var last: FocusRequester? = null
+
+    @Composable
+    fun track(field: FocusRequester): Modifier {
+        DisposableEffect(this, field) {
+            onDispose { if (last === field) last = null }
+        }
+        return Modifier.focusRequester(field).onFocusChanged { if (it.isFocused) last = field }
+    }
+
+    fun restore() {
+        last?.requestFocus()
+    }
+}
+
 @Composable
-private fun DirectDiscard(component: EditorComponent) {
+private fun DraftDiscard(component: EditorComponent, draftFocus: DraftFocus) {
     val request by component.discardRequest.subscribeAsState()
+    var wasOpen by remember(component) { mutableStateOf(false) }
+    LaunchedEffect(request.request) {
+        if (request.request == null && wasOpen) draftFocus.restore()
+        wasOpen = request.request != null
+    }
     request.request?.let { token ->
         androidx.compose.runtime.key(token) {
             val stay = { component.resolveDiscard(token, false) }
             EditorDraftDialog(stay) {
-                EditDiscardDecision(stay) { component.resolveDiscard(token, true) }
+                EditDiscardDecision(stay) {
+                    wasOpen = false
+                    component.resolveDiscard(token, true)
+                }
             }
         }
     }

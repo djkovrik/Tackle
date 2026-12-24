@@ -23,8 +23,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.domain.model.Instance
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,43 @@ class EditorDraftToolsTest : PostCommandsFixture() {
     }
 
     private fun editable(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(text))
+
+    @Test
+    fun toolbarAndWindowCloseProtectTheSameDraftWithoutStackingDecisions() = mounted { root ->
+        onNodeWithContentDescription("Write a post").performClick()
+        val field = onNodeWithTag("editor:input")
+        val selection = TextRange(5, 8)
+        field.performTextInput("Тест 123")
+        field.performTextInputSelection(selection)
+        onNodeWithContentDescription("Close screen").performClick()
+        val staleDiscard = onNodeWithTag("edit:discard").action()
+        onNodeWithTag("edit:stay").assertIsFocused().key(Key.Enter)
+        field.assertIsFocused().assert(editable("Тест 123"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, selection))
+        runOnIdle { root.onBack() }
+        onNodeWithTag("edit:stay").assertIsFocused()
+        runOnIdle { root.windowClose.request { error("Draft discarded without confirmation") } }
+        onNodeWithTag("edit:stay").assertDoesNotExist()
+        onNodeWithText("Stay").assertIsFocused().performClick()
+        field.assert(editable("Тест 123"))
+        runOnIdle { root.onBack() }
+        runOnIdle { staleDiscard() }
+        onNodeWithTag("edit:discard").performClick()
+        field.assertDoesNotExist()
+        onNodeWithContentDescription("Write a post").assertIsDisplayed()
+    }
+
+    @Test
+    fun incompletePollWithoutBodySurvivesCancellationInRussian() = mounted(locale = Locale.forLanguageTag("ru"), dark = true) {
+        onNodeWithContentDescription("Написать пост").performClick()
+        onNodeWithTag("editor:tool:POLL").performClick()
+        val first = onNodeWithTag("poll:option:0")
+        first.performTextInput("Один")
+        onNodeWithContentDescription("Закрыть экран").performClick()
+        onNodeWithTag("edit:stay").assertIsFocused().key(Key.Escape)
+        first.assertIsFocused().assert(editable("Один"))
+        onNodeWithTag("poll:option:1").assert(editable(""))
+    }
 
     @Test
     fun warningCancellationConfirmationAndClearKeepFocusAndPrivacy() = mounted { root ->

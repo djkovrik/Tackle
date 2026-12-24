@@ -15,6 +15,7 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
+import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
@@ -76,7 +77,7 @@ class EditorComponentDefault(
     private val editorOutput: (ComponentOutput) -> Unit,
     private val reply: ReplyTarget? = null,
     private val quoteTarget: QuoteTarget? = null,
-    private val direct: Boolean = false,
+    direct: Boolean = false,
 ) : EditorComponent, ComponentContext by componentContext {
 
     private var destroyed = false
@@ -175,6 +176,8 @@ class EditorComponentDefault(
     }
 
     init {
+        val back = BackCallback { onBackButtonClick() }
+        backHandler.register(back)
         val scope = CoroutineScope(dispatchers.main)
 
         scope.launch {
@@ -212,6 +215,7 @@ class EditorComponentDefault(
 
         lifecycle.doOnDestroy {
             destroyed = true
+            backHandler.unregister(back)
             scope.cancel()
         }
 
@@ -411,7 +415,7 @@ class EditorComponentDefault(
     }
 
     private fun leaveEditor() {
-        when (if (direct) draftForClose {} else Draft.Clean) {
+        when (draftForClose {}) {
             Draft.Sending -> Unit
             Draft.Clean -> editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
             else -> discardRequest.value = com.sedsoftware.tackle.editor.EditorCloseState.DiscardState(Any())
@@ -422,9 +426,13 @@ class EditorComponentDefault(
         discardRequest.value.request?.let { return resolveDiscard(it, false) }
         if (destroyed || !settings.isCurrentSession()) return
         editorModel.scheduleRequest?.let { return dismissSchedule(it) }
+        val disableWarning = warningModel.disableRequest
         when {
+            disableWarning != null -> warning.resolveDisable(disableWarning, false)
             attachmentDetailsDialog.value.child != null -> attachmentDetailsDialog.value.child?.instance?.onBackButtonClick()
+            headerModel.statusVisibilityPickerDisplayed -> header.onStatusVisibilityPickerRequest(false)
             headerModel.localePickerDisplayed -> header.onLocalePickerRequest(false)
+            pollModel.durationPickerVisible -> poll.onDurationPickerRequest(false)
             emojiQuery.value != null -> onEmojiQuery(null)
             emojis.model.value.emojisContentVisible -> onEmojisButtonClick()
             editorModel.suggestions.isNotEmpty() -> dismissHints()

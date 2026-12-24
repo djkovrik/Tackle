@@ -55,6 +55,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.mulberryTypography
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.explore.integration.ExploreTabComponentPreview
 import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.home.integration.HomeTabComponentPreview
@@ -153,6 +154,78 @@ class AdaptiveNavigationTest {
         assertEquals(scrolled, anchor.getUnclippedBoundsInRoot().top)
         list.performScrollToIndex(39)
         runOnIdle { assertEquals(1, refreshes) }
+    }
+
+    @Test
+    fun resizingVideoAboveReadingPositionKeepsNextPostInPlace() = withLocale(Locale.ENGLISH) {
+        val clip = StatusPreviewStubs.statusWithImageAttachments.mediaAttachments.first().copy(
+            type = MediaAttachmentType.VIDEO,
+            previewUrl = "",
+        )
+        val statuses = List(20) { index ->
+            val text = "Anchor post $index"
+            StatusPreviewStubs.status.copy(
+                id = "$index",
+                content = text,
+                contentAsPlainText = text,
+                mediaAttachments = if (index == 5) listOf(clip) else emptyList(),
+            )
+        }
+        val preview = HomeTabComponentPreview(statuses)
+        val markers = mutableListOf<String>()
+        val home = object : HomeTabComponent by preview {
+            override val homeTimeline = object : StatusListComponent by preview.homeTimeline {
+                override fun onPositionChanged(statusId: String) {
+                    markers.add(statusId)
+                }
+            }
+        }
+        val component = MainComponentPreview(MainComponent.Child.HomeTab(home))
+        val width = mutableIntStateOf(599)
+        val height = mutableIntStateOf(600)
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                TackleTheme { MainContent(component, Modifier.size(width.intValue.dp, height.intValue.dp)) }
+            }
+        }
+        val list = onNode(hasScrollToIndexAction())
+        val mountedList = list.fetchSemanticsNode().id
+        val anchor = onNodeWithText("Anchor post 6", useUnmergedTree = true)
+        // The rail shrinks the preceding 16:9 video by 40 dp. A 10 dp tail can disappear entirely.
+        for (tail in listOf(100, 10)) {
+            list.performScrollToIndex(6)
+            val aligned = anchor.getUnclippedBoundsInRoot().top
+            list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -tail.toFloat()) }
+            waitForIdle()
+            mainClock.advanceTimeBy(1000)
+            val target = aligned + tail.dp
+            assertEquals(target, anchor.getUnclippedBoundsInRoot().top)
+            runOnIdle { markers.clear() }
+            for (dp in listOf(600, 599, 839, 840, 839, 599)) {
+                runOnIdle { width.intValue = dp }
+                waitForIdle()
+                mainClock.advanceTimeBy(1000)
+                val scenario = "Width $dp dp, previous post visible by $tail dp"
+                assertEquals(mountedList, list.fetchSemanticsNode().id)
+                assertEquals(target.value, anchor.getUnclippedBoundsInRoot().top.value, 1f, scenario)
+                runOnIdle { assertEquals(emptyList(), markers, scenario) }
+            }
+        }
+
+        // When the bottom bar returns, only the end of the anchored post is clipped.
+        runOnIdle {
+            width.intValue = 600
+            height.intValue = 340
+        }
+        list.performScrollToIndex(6)
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100f) }
+        waitForIdle()
+        val before = anchor.getUnclippedBoundsInRoot().top
+        for (dp in listOf(599, 600)) {
+            runOnIdle { width.intValue = dp }
+            waitForIdle()
+            assertEquals(before.value, anchor.getUnclippedBoundsInRoot().top.value, 1f, "Short window, width $dp")
+        }
     }
 
     @Test

@@ -26,6 +26,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.onWarningContainer
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.designsystem.theme.warningContainer
+import com.sedsoftware.tackle.compose.ui.editor.DraftFocus
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_warning_clear
@@ -39,6 +40,7 @@ internal fun EditorWarningContent(
     enabled: Boolean = true,
     readOnly: Boolean = false,
     inputFocus: FocusRequester? = null,
+    draftFocus: DraftFocus? = null,
     onTextInput: (String) -> Unit = {},
     onTextClear: () -> Unit = {},
 ) {
@@ -70,7 +72,7 @@ internal fun EditorWarningContent(
                 maxLines = 4,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 cursorBrush = SolidColor(colors.onWarningContainer),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("warning:input")
+                modifier = Modifier.fillMaxWidth().then(draftFocus?.track(focus) ?: Modifier.focusRequester(focus)).testTag("warning:input")
                     .semantics { contentDescription = label }.tackleActionSize().padding(end = 8.dp),
             )
             if (text.isBlank()) {

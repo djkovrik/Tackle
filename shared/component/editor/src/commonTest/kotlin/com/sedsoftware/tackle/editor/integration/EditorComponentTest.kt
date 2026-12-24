@@ -18,6 +18,7 @@ import com.arkivanov.decompose.router.slot.child
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.model.AppLocale
@@ -559,6 +560,9 @@ class EditorComponentTest : EditorTestSession() {
         editor.onSendButtonClick()
         assertThat(editor.model.value.sending).isTrue()
         assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onBackButtonClick()
+        assertThat(editor.discardRequest.value.request).isEqualTo(null)
+        assertThat(componentOutput.contains(ComponentOutput.StatusEditor.BackButtonClicked)).isFalse()
 
         editor.onTextInput("Changed", 7 to 7)
         editor.onEmojiSelect(Instances.emoji)
@@ -916,7 +920,8 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
 
     protected val tools: EditorComponentGateways.Tools = EditorComponentToolsStub()
 
-    protected val context: DefaultComponentContext = DefaultComponentContext(lifecycle)
+    protected val systemBack = BackDispatcher()
+    protected val context: DefaultComponentContext = DefaultComponentContext(lifecycle, backHandler = systemBack)
     protected val storeFactory: DefaultStoreFactory = DefaultStoreFactory()
 
     @BeforeTest

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,11 +93,24 @@ internal fun HomeTabContent(
     BoxWithConstraints(modifier.consumeWindowInsets(WindowInsets.navigationBars)) {
         val height = maxHeight
         val width = maxWidth
+        val widthPx = constraints.maxWidth
+        SideEffect {
+            reading.retainPostOnResize(widthPx) { posts.items.getOrNull(it)?.id }
+        }
         TackleScreenLayout(
             headerColor = LocalMulberryScheme.current.surface,
             bodyColor = LocalMulberryScheme.current.surface,
-            topBar = { MulberryTheme { HomeToolbar(component, width, height) } },
-            floatingActionButton = { MulberryTheme { HomeCreateButton(showCreate, component::onNewPostClick) } },
+            topBar = {
+                MulberryTheme {
+                    HomeToolbar(component, width, height) {
+                        // A resizable window can put a floating button directly over any post menu.
+                        if (homeCreateInToolbar) HomeCreateButton(showCreate, component::onNewPostClick, size = 48.dp)
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (!homeCreateInToolbar) MulberryTheme { HomeCreateButton(showCreate, component::onNewPostClick) }
+            },
         ) {
             val timeline = component.homeTimeline
             val model by timeline.model.subscribeAsState()
@@ -128,7 +142,7 @@ internal fun HomeTabContent(
                                     })
                                 }
                             },
-                        contentPadding = PaddingValues(bottom = CreateClearance),
+                        contentPadding = PaddingValues(bottom = if (homeCreateInToolbar) 16.dp else CreateClearance),
                     )
                     MulberryTheme {
                         HomeReturnActions(reading, toTop) {
