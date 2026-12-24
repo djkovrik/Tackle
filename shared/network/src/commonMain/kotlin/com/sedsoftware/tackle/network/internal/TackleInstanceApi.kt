@@ -55,7 +55,7 @@ internal abstract class TackleInstanceApi(
 
     override suspend fun getAnnouncements(): List<Announcement> =
         doRequest<List<AnnouncementResponse>, List<Announcement>>(
-            requestUrl = "$instanceUrl/api/v1/announcements",
+            requestUrl = "${requestHost()}/api/v1/announcements",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { it.map(AnnouncementMapper::map) },
@@ -73,7 +73,7 @@ internal abstract class TackleInstanceApi(
     private suspend fun updateAnnouncement(method: HttpMethod, vararg segments: String) {
         require(segments.none { it.isBlank() || it == "." || it == ".." })
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/announcements",
+            requestUrl = "${requestHost()}/api/v1/announcements",
             requestMethod = method,
             authenticated = true,
             responseMapper = { Unit },

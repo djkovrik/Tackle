@@ -34,7 +34,7 @@ import kotlin.test.Test
 internal class InstanceStoreTest : StoreTest<Intent, State, Nothing>() {
     private val fresh = Instance(description = "Current")
     private val cached = CompletableDeferred<Instance>()
-    private val row = Announcement("007", "News", false, emptyList())
+    private val row = Announcement("007", "News", false, listOf(AnnouncementReaction("party", 3, false)))
     private val reaction = AnnouncementReaction("party", 4, true)
     private val api = mock<InstanceApi> {
         everySuspend { getServerInfo() } returns fresh
@@ -103,13 +103,28 @@ internal class InstanceStoreTest : StoreTest<Intent, State, Nothing>() {
         ack.complete(Unit)
         assertThat(model.errors).isEqualTo(mapOf(Section.ANNOUNCEMENTS to Failure.RATE_LIMITED))
         assertThat(model.failedId).isEqualTo(null)
-        assertThat(model.announcements).isEqualTo(listOf(row))
+        assertThat(model.announcements).isEqualTo(listOf(row.copy(read = true)))
         store.accept(Intent.RetryWrite)
         store.accept(Intent.Read(row.id))
         everySuspend { api.getAnnouncements() } returns listOf(row.copy(read = true))
         store.accept(Intent.Retry(Section.ANNOUNCEMENTS))
         assertThat(model.announcements.single().read).isTrue()
         verifySuspend(exactly(1)) { api.dismissAnnouncement(row.id) }
+    }
+
+    @Test
+    fun quickReactionCanBeRemovedBeforeCountersArriveWithoutInventingServerCounts() = runTest {
+        val name = Announcement.quickReactions.first()
+        everySuspend { api.addAnnouncementReaction(row.id, name) } returns Unit
+        everySuspend { api.removeAnnouncementReaction(row.id, name) } returns Unit
+        store.init()
+        store.accept(Intent.React(row.id, name))
+        store.accept(Intent.Refresh)
+        assertThat(model.announcements.single()).isEqualTo(row.copy(confirmedAdditions = setOf(name)))
+        store.accept(Intent.React(row.id, name))
+        assertThat(model.announcements.single()).isEqualTo(row)
+        verifySuspend(exactly(1)) { api.addAnnouncementReaction(row.id, name) }
+        verifySuspend(exactly(1)) { api.removeAnnouncementReaction(row.id, name) }
     }
 
     @Test
@@ -128,6 +143,9 @@ internal class InstanceStoreTest : StoreTest<Intent, State, Nothing>() {
             if (writes.size == 1) listOf(row) else listOf(row.copy(reactions = listOf(reaction)))
         }
         store.accept(Intent.RetryWrite)
+        assertThat(writes).isEqualTo(listOf(row.id))
+        assertThat(model.failedId).isEqualTo(null)
+        store.accept(Intent.React(row.id, reaction.name))
         assertThat(writes).isEqualTo(listOf(row.id, row.id))
         assertThat(model.announcements.single().reactions).isEqualTo(listOf(reaction))
         assertThat(model.failedId).isEqualTo(null)
@@ -165,6 +183,8 @@ internal class InstanceStoreTest : StoreTest<Intent, State, Nothing>() {
         store.accept(Intent.React("absent", reaction.name))
         store.accept(Intent.React(disabled.id, reaction.name))
         store.accept(Intent.React(row.id, " "))
+        store.accept(Intent.React(row.id, "unknown"))
+        verifySuspend(exactly(0)) { api.addAnnouncementReaction(row.id, "unknown") }
         assertThat(model.errors.isEmpty()).isTrue()
         active = false
         store.accept(Intent.React(row.id, reaction.name))

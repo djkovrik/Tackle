@@ -75,7 +75,7 @@ internal fun InstanceHeader(
                 style = MaterialTheme.typography.titleLarge,
             )
             IconButton(
-                onClick = { component.ifCurrent(model) { component.refresh() } },
+                onClick = { if (visit.active) component.ifCurrent(model) { component.refresh() } },
                 modifier = visit.control.semantics { contentDescription = refresh },
                 enabled = model.loading.isEmpty() && model.busyId == null,
             ) { AtlasGlyph(AtlasIcon.SCHEDULED_REFRESH) }

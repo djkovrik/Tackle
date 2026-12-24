@@ -37,5 +37,7 @@ interface InstanceComponent {
         val errors: Map<Section, Failure> = emptyMap(),
         val busyId: String? = null,
         val failedId: String? = null,
+        // Distinguish equal snapshots after a fast reload so captured controls expire.
+        val revision: Long = 0L,
     )
 }

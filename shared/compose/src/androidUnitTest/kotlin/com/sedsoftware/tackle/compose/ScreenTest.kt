@@ -25,6 +25,7 @@ class ScreenTest(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
                 "CandidateInstanceRu160",
+                "CandidateAnnouncementsRu160",
                 "CandidateAuthSplashRu160",
                 "CandidateAuthConnectionFailedRu160",
                 "CandidateAuthRetryingRu160",
@@ -277,6 +278,8 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateAnnouncementsEmpty", "CandidateAnnouncementsLoadError", "CandidateAnnouncementsDisabled",
+            "CandidateAnnouncementsLong", "CandidateAnnouncementsRu160", "CandidateAnnouncementsEn160",
             "CandidateInstanceFourRules", "CandidateInstanceThreeRules", "CandidateInstanceDocumentsOpen",
             "CandidateInstanceReadErrors", "CandidateInstanceRu160", "CandidateInstanceEn160",
             "CandidateAuthSplashCompact",

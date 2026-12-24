@@ -177,6 +177,31 @@ class InstanceApiTest {
         }
     }
 
+    @Test
+    fun announcementReadsAndWritesStayOnTheCapturedOriginWithOpaqueSegments() = runTest {
+        val requests = ConcurrentLinkedQueue<String>()
+        withServer({ route, account ->
+            requests.add("$account $route")
+            Reply(if (route.startsWith("GET")) "[]" else "{}")
+        }) { url ->
+            val api = client("$url/replacement", "B")
+            withContext(PostRequest("profile", url, "A") { true }) {
+                api.getAnnouncements()
+                api.addAnnouncementReaction("00/7", "sea_star")
+                api.removeAnnouncementReaction("00/7", "❤️")
+                api.dismissAnnouncement("00/7")
+            }
+            assertThat(requests.toList()).isEqualTo(
+                listOf(
+                    "A GET $announcements",
+                    "A PUT $announcements/00%2F7/reactions/sea_star",
+                    "A DELETE $announcements/00%2F7/reactions/%E2%9D%A4%EF%B8%8F",
+                    "A POST $announcements/00%2F7/dismiss",
+                ),
+            )
+        }
+    }
+
     private data class Reply(val body: String, val code: Int = HTTP_OK)
 
     private fun client(url: String, account: String = "A") = TackleAuthorizedApi({ url }, { account })

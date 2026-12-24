@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -24,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -65,6 +68,7 @@ import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.instance_browser
+import tackle.shared.compose.generated.resources.instance_check_change
 import tackle.shared.compose.generated.resources.instance_collapse
 import tackle.shared.compose.generated.resources.instance_description
 import tackle.shared.compose.generated.resources.instance_documents
@@ -90,7 +94,13 @@ private const val VISIBLE_RULES = 3
 internal class InstanceVisit {
     var active = true
     var restore: Section? = null
-    val control = Modifier.onFocusChanged { if (it.isFocused) restore = null }
+    var notice: String? = null
+    val control = Modifier.onFocusChanged {
+        if (it.isFocused) {
+            restore = null
+            notice = null
+        }
+    }
 }
 
 @Composable
@@ -103,6 +113,11 @@ internal fun InstanceContent(
     val model by component.model.subscribeAsState()
     var announcements by rememberSaveable { mutableStateOf(announcementsInitially) }
     val sections = rememberSaveableStateHolder()
+    // Keep live states (including the first visible key) while either list is detached.
+    val aboutState = rememberLazyListState()
+    val noticeState = rememberLazyListState()
+    // Before a refreshed list is measured, resolve its live viewport, including scroll since returning.
+    if (announcements) SideEffect { noticeState.restoreAnnouncement(model) }
     var visit by remember { mutableStateOf(InstanceVisit()) }
     val current = visit
     DisposableEffect(current) { onDispose { current.active = false } }
@@ -113,6 +128,7 @@ internal fun InstanceContent(
             topBar = {
                 InstanceHeader(component, model, announcements, current) {
                     if (current.active && announcements != it) {
+                        if (it) noticeState.restoreAnnouncement(model)
                         current.active = false
                         visit = InstanceVisit()
                         announcements = it
@@ -122,11 +138,22 @@ internal fun InstanceContent(
         ) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 sections.SaveableStateProvider(announcements.toString()) {
-                    if (announcements) Announcements(component, model) else Overview(component, model, expandedInitially, current)
+                    if (announcements) {
+                        Announcements(component, model, current, noticeState)
+                    } else {
+                        Overview(component, model, expandedInitially, current, aboutState)
+                    }
                 }
             }
         }
     }
+}
+
+// Lazy layouts index only nearby keys. A hidden refresh can insert a whole page before this row.
+private fun LazyListState.restoreAnnouncement(model: Model) {
+    val anchor = layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstVisibleItemIndex } ?: return
+    val index = model.announcements.indexOfFirst { it.id == anchor.key }
+    if (index >= 0 && index != anchor.index) requestScrollToItem(index, firstVisibleItemScrollOffset)
 }
 
 @Composable
@@ -135,6 +162,7 @@ private fun Overview(
     model: Model,
     expandedInitially: Set<InstanceDocument>,
     visit: InstanceVisit,
+    state: LazyListState,
 ) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     val info = model.info
@@ -144,6 +172,7 @@ private fun Overview(
         rememberSaveable { mutableStateOf(document in expandedInitially) }
     }
     LazyColumn(
+        state = state,
         modifier = Modifier.widthIn(max = 600.dp).fillMaxSize().testTag("instance-overview-list"),
         contentPadding = PaddingValues(horizontal = TackleSpacing.screenEdge, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -343,14 +372,15 @@ internal fun SectionStatus(
             TextButton(
                 onClick = {
                     if (mounted && visit.active) component.ifCurrent(model) {
-                        visit.restore = section.takeIf { it.document != null }
+                        visit.restore = section
+                        if (write) visit.notice = model.failedId
                         if (write) component.onRetryWriteClick() else component.onRetryClick(section)
                     }
                 },
                 modifier = visit.control.testTag(if (write) "instance-retry-write" else "instance-retry-${section.name}"),
                 enabled = !write || model.busyId == null,
             ) {
-                Text(stringResource(Res.string.common_retry))
+                Text(stringResource(if (write) Res.string.instance_check_change else Res.string.common_retry))
             }
         }
     }

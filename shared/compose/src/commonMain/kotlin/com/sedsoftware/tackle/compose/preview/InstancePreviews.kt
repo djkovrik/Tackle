@@ -158,3 +158,51 @@ private fun PreviewCandidateInstanceRu160() = NarrowOverview()
 @Preview
 @Composable
 private fun PreviewCandidateInstanceEn160() = NarrowOverview()
+
+private val customNotice = notices.announcements.first().copy(
+    reactions = listOf(AnnouncementReaction("reading_club", 12, true), AnnouncementReaction("❤️", 7, false)),
+)
+
+@Composable
+private fun AnnouncementScene(model: Model) = ScreenPreview {
+    InstanceContent(InstanceComponentPreview(model), announcementsInitially = true)
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateAnnouncementsEmpty() = AnnouncementScene(Model())
+
+@Preview
+@Composable
+private fun PreviewCandidateAnnouncementsLoadError() = AnnouncementScene(Model(errors = mapOf(Section.ANNOUNCEMENTS to Failure.TEMPORARY)))
+
+@Preview
+@Composable
+private fun PreviewCandidateAnnouncementsDisabled() = AnnouncementScene(
+    Model(announcements = listOf(customNotice.copy(reactionsAllowed = false))),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateAnnouncementsLong() = AnnouncementScene(
+    Model(announcements = listOf(customNotice.copy(content = customNotice.content.repeat(8)))),
+)
+
+@Composable
+private fun NarrowAnnouncements(message: String) = ScreenPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = Density(constraints.maxWidth.toFloat() / OVERVIEW_WIDTH, OVERVIEW_SCALE)
+        CompositionLocalProvider(LocalDensity provides density) {
+            val model = Model(announcements = listOf(customNotice.copy(content = message)))
+            InstanceContent(InstanceComponentPreview(model), announcementsInitially = true)
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateAnnouncementsRu160() = NarrowAnnouncements("Каталог библиотеки снова доступен.")
+
+@Preview
+@Composable
+private fun PreviewCandidateAnnouncementsEn160() = NarrowAnnouncements("The library catalogue is back online.")

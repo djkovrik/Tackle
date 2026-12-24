@@ -117,6 +117,9 @@ class InstanceNavigationTest : NavigationTestSession() {
             onNodeWithTag(chip).assertIsNotSelected()
             assertEquals(listOf("A $dismiss", "A PUT $reaction"), writes.toList())
             click("instance-retry-write")
+            awaitLoaded()
+            assertEquals(listOf("A $dismiss", "A PUT $reaction"), writes.toList())
+            click(chip)
             visible("👍 1")
             onNodeWithTag(chip).assertIsSelected()
         }

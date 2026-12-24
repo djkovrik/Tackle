@@ -10,6 +10,8 @@
     <string name="instance_limited">Too many requests. Try again later.</string>
     <string name="instance_failed">Couldn’t load this section.</string>
     <string name="instance_write_failed">Couldn’t confirm your change.</string>
+    <string name="instance_check_change">Check server state</string>
+    <string name="instance_reactions_disabled">Reactions are disabled.</string>
     <string name="instance_expand">Show document</string>
     <string name="instance_collapse">Hide document</string>
     <string name="instance_browser">Open %1$s in browser</string>

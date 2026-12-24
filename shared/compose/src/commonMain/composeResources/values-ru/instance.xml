@@ -10,6 +10,8 @@
     <string name="instance_limited">Слишком много запросов. Попробуйте позже.</string>
     <string name="instance_failed">Не удалось загрузить раздел.</string>
     <string name="instance_write_failed">Не удалось подтвердить изменение.</string>
+    <string name="instance_check_change">Сверить с сервером</string>
+    <string name="instance_reactions_disabled">Реакции отключены.</string>
     <string name="instance_expand">Показать документ</string>
     <string name="instance_collapse">Скрыть документ</string>
     <string name="instance_browser">Открыть %1$s в браузере</string>
