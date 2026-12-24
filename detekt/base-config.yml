@@ -838,7 +838,7 @@ Compose:
     active: true
   MultipleEmitters:
     active: true
-    contentEmittersDenylist: CustomPollDurationDialog, LanguageSelectorDialog, VisibilitySelectorDialog, ScheduleDatePickerDialog, ScheduleTimePickerDialog
+    contentEmittersDenylist: LanguageSelectorDialog, VisibilitySelectorDialog
   MutableParams:
     active: true
   MutableStateAutoboxing:

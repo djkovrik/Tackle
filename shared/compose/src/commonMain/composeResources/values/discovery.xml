@@ -1,5 +1,4 @@
 <resources>
-    <string name="discovery_trending">Trending</string>
     <string name="discovery_links">Links</string>
     <string name="discovery_directory">Directory</string>
     <string name="discovery_suggestions">Who to follow</string>

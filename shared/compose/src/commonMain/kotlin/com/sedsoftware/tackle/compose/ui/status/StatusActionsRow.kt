@@ -10,12 +10,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.control.StatusCount
+import com.sedsoftware.tackle.compose.designsystem.control.TackleStatusButton
+import com.sedsoftware.tackle.compose.designsystem.control.statusCountStyle
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.icon.PostToggle
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
-import com.sedsoftware.tackle.compose.widget.StatusCount
-import com.sedsoftware.tackle.compose.widget.TackleStatusButton
-import com.sedsoftware.tackle.compose.widget.statusCountStyle
 import com.sedsoftware.tackle.main.StatusComponent
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res

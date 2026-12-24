@@ -38,6 +38,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MessageKind
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.icon.PostToggle
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.extension.getTitle
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPostMenuPresentation
@@ -121,7 +122,11 @@ internal fun postCommands(
     onSelect: (StatusContextAction) -> Unit,
 ): List<List<MenuCommand>> = groups.map { group ->
     group.map { action ->
-        MenuCommand(stringResource(action.getTitle()), action.icon(), action == StatusContextAction.DELETE) {
+        MenuCommand(
+            stringResource(action.getTitle()), action.icon(),
+            destructive = action == StatusContextAction.DELETE,
+            accentIcon = action == StatusContextAction.UNBOOKMARK,
+        ) {
             onSelect(action)
         }
     }
@@ -130,8 +135,8 @@ internal fun postCommands(
 private fun StatusContextAction.icon(): AtlasIcon = when (this) {
     StatusContextAction.EDIT -> AtlasIcon.EDITOR_EDIT
     StatusContextAction.PIN, StatusContextAction.UNPIN -> AtlasIcon.STATUS_PINNED
-    StatusContextAction.BOOKMARK -> AtlasIcon.STATUS_BOOKMARK
-    StatusContextAction.UNBOOKMARK -> AtlasIcon.STATUS_BOOKMARKED
+    StatusContextAction.BOOKMARK -> PostToggle.BOOKMARK.normal
+    StatusContextAction.UNBOOKMARK -> PostToggle.BOOKMARK.active
     StatusContextAction.TRANSLATE, StatusContextAction.SHOW_ORIGINAL -> AtlasIcon.EDITOR_LANGUAGE
     StatusContextAction.QUOTE, StatusContextAction.REQUEST_QUOTE, StatusContextAction.QUOTES -> AtlasIcon.STATUS_QUOTE
     StatusContextAction.FAVOURITED_BY -> AtlasIcon.STATUS_FAVORITE

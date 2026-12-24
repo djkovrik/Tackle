@@ -56,7 +56,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.getDescription
 import com.sedsoftware.tackle.compose.extension.getTitle
-import com.sedsoftware.tackle.compose.ui.editor.child.header.audienceIcon
+import com.sedsoftware.tackle.compose.extension.audienceIcon
 import com.sedsoftware.tackle.compose.ui.quotes.policyLabel
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent

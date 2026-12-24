@@ -45,9 +45,10 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.TackleAppBarButton
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.reactions.Identity
-import com.sedsoftware.tackle.compose.widget.TackleAppBarButton
 import com.sedsoftware.tackle.domain.model.AlertRequest
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent
 import com.sedsoftware.tackle.notifications.AlertRequestsComponent.Model
@@ -155,7 +156,7 @@ private fun ColumnScope.QueueHeader(
             style = MaterialTheme.typography.titleMedium,
         )
         TackleAppBarButton(
-            Res.drawable.scheduled_refresh, Res.string.scheduled_refresh,
+            AtlasIcon.SCHEDULED_REFRESH, Res.string.scheduled_refresh,
             Modifier.testTag("alerts-refresh").focusRequester(refresh), !model.loading,
         ) {
             restore = true
@@ -341,7 +342,7 @@ internal fun RequestsHeading(title: StringResource, enabled: Boolean, back: () -
         AlertsBack(back)
         Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         TackleAppBarButton(
-            Res.drawable.scheduled_refresh, Res.string.scheduled_refresh, Modifier.testTag("alerts-refresh"), enabled, refresh,
+            AtlasIcon.SCHEDULED_REFRESH, Res.string.scheduled_refresh, Modifier.testTag("alerts-refresh"), enabled, refresh,
         )
     }
 }

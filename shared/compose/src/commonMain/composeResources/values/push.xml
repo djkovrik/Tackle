@@ -1,5 +1,4 @@
 <resources>
-    <string name="push_open">Push</string>
     <string name="push_title">Push notifications</string>
     <string name="push_unavailable">This build needs Firebase and a push relay to receive notifications.</string>
     <string name="push_unsupported">Push is unavailable for this sign-in. Your notification feed still works.</string>

@@ -20,7 +20,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,7 +62,6 @@ import tackle.shared.compose.generated.resources.editor_emoji_empty
 import tackle.shared.compose.generated.resources.editor_emoji_keyboard
 import tackle.shared.compose.generated.resources.editor_emoji_no_results
 import tackle.shared.compose.generated.resources.editor_emoji_search
-import tackle.shared.compose.generated.resources.editor_keyboard
 import tackle.shared.compose.generated.resources.editor_no_category
 import tackle.shared.compose.generated.resources.emoji_sample
 import tackle.shared.compose.generated.resources.emoji_sample2
@@ -127,12 +125,13 @@ internal fun EditorEmojisContent(
                 )
                 if (autoFocus) LaunchedEffect(focus) { focus.requestFocus() }
             }
-            IconButton(onClick = onKeyboard, modifier = Modifier.tackleActionSize().testTag("editor:emoji:keyboard")) {
-                Icon(
-                    painterResource(Res.drawable.editor_keyboard),
-                    stringResource(Res.string.editor_emoji_keyboard),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+            val keyboardLabel = stringResource(Res.string.editor_emoji_keyboard)
+            IconButton(
+                onClick = onKeyboard,
+                modifier = Modifier.tackleActionSize().testTag("editor:emoji:keyboard")
+                    .semantics { contentDescription = keyboardLabel },
+            ) {
+                AtlasGlyph(AtlasIcon.EDITOR_KEYBOARD, tint = MaterialTheme.colorScheme.primary)
             }
         }
         key(query, selected) {

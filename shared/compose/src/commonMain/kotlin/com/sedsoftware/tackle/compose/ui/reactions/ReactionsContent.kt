@@ -30,11 +30,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
-import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
@@ -223,6 +223,6 @@ internal fun Retry(message: String, onRetry: () -> Unit, enabled: Boolean = true
         modifier = Modifier.padding(20.dp),
     ) {
         Text(message)
-        TackleButton(text = stringResource(Res.string.common_retry), onClick = onRetry, enabled = enabled)
+        MulberryButton(text = stringResource(Res.string.common_retry), onClick = onRetry, enabled = enabled)
     }
 }

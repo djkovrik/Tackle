@@ -256,7 +256,7 @@ class ScreenTest(
             "CatalogCards",
             // D06.1 / D06.11. Existing scenes that render the shared post body.
             "StatusBoostedAuthor", "HashtagTimeline", "ProfilePosts", "ListTimeline", "DiscoveryTagTimeline", "DiscoveryTagRetry",
-            "ThreadPosts", "FilteredStatuses", "ReadingCollapsed", "ReadingExpanded",
+            "ThreadPosts", "ThreadError", "ThreadUnavailable", "FilteredStatuses", "ReadingCollapsed", "ReadingExpanded",
             "StatusPoll", "StatusPollRefreshing", "StatusPollResults",
             "StatusUnknownFiles", "StatusVideoWithoutPreview", "StatusImageWithoutPreview", "StatusImageGallery",
             "SnackbarOffline", "SnackbarScheduleError",
@@ -511,6 +511,7 @@ class ScreenTest(
             "CandidateEditorAudience", "CandidateEditorPolicy", "CandidateEditorAudienceRu160", "CandidateEditorPolicyEn160",
             "CandidateEditorDirectRu160", "CandidateEditorMissingRecipient", "CandidateEditorQuoteEn160", "CandidateEditorQuotePrivate", "CandidateEditorQuoteUnsupported",
             "CandidatePostEditorAddress", "CandidatePostEditorThreshold", "CandidatePostEditorExact", "CandidatePostEditorUnknown", "CandidatePostEditorRu160", "CandidatePostEditorEn160", "CandidateWindowCloseEditor",
+            "CandidateAtlasActions",
             "CandidateWindowCloseMultiple", "CandidateWindowCloseDirect",
             "CandidateVideoLoading", "CandidateVideoFailure",
             "CandidateVideoPaused", "CandidateVideoGifv", "CandidateVideoHidden", "CandidateVideoRu160", "CandidateVideoEn160",

@@ -1,5 +1,4 @@
 <resources>
-    <string name="push_open">Push</string>
     <string name="push_title">Push-уведомления</string>
     <string name="push_unavailable">Для доставки уведомлений в этой сборке нужно настроить Firebase и сервер пересылки.</string>
     <string name="push_unsupported">Push недоступен для текущего сеанса. Лента уведомлений по-прежнему работает.</string>

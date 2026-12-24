@@ -3,10 +3,7 @@
     <string name="alerts_type">Notification type</string>
     <string name="alerts_menu">Notification menu</string>
     <string name="alerts_clear_title">Clear all notifications?</string>
-    <string name="alerts_feed">Feed</string>
-    <string name="alerts_requests">Requests</string>
     <string name="alerts_policy">Rules</string>
-    <string name="alerts_follow">Follows</string>
     <string name="alerts_empty">No notifications here yet.</string>
     <string name="alerts_error">Couldn’t load notifications.</string>
     <string name="alerts_unread">Unread · %1$d</string>

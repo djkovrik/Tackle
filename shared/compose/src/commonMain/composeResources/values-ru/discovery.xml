@@ -1,5 +1,4 @@
 <resources>
-    <string name="discovery_trending">Сейчас популярно</string>
     <string name="discovery_links">Ссылки</string>
     <string name="discovery_directory">Каталог</string>
     <string name="discovery_suggestions">Кого читать</string>

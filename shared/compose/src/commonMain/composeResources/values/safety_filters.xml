@@ -5,7 +5,6 @@
     <string name="filters_empty">Create a filter, then add keywords or individual posts.</string>
     <string name="filters_failed">Could not load filters. Check your connection and try again.</string>
     <string name="filters_change_failed">Could not update the filter. Try again.</string>
-    <string name="filters_delete">Delete “%1$s”?</string>
     <string name="filters_name">Filter name</string>
     <string name="filters_contexts">Apply in at least one place</string>
     <string name="filters_home">Home and lists</string>
@@ -33,7 +32,6 @@
     <string name="filters_hint">Enter the numeric ID from the post URL on your server.</string>
     <string name="filters_duplicate">Already in this filter</string>
     <string name="filters_none">No rules yet. Add a keyword or post to start filtering.</string>
-    <string name="filters_summary">Keywords · %1$d   Posts · %2$d</string>
     <string name="filters_open_failed">Could not open “%1$s”.</string>
     <string name="filters_menu">Filter actions</string>
     <string name="filters_words">Keywords (%1$d)</string>

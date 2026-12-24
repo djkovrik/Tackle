@@ -55,7 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.TackleScreenTemplate
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MenuCommand
 import com.sedsoftware.tackle.compose.designsystem.control.MenuPopup
@@ -64,6 +63,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenTemplate
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryEmpty
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryFailure
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryLoading
@@ -78,7 +78,6 @@ import com.sedsoftware.tackle.quotes.QuotesComponent
 import com.sedsoftware.tackle.quotes.QuotesComponent.Model
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.a2_editor_back
 import tackle.shared.compose.generated.resources.common_cancel
 import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.edit_saving
@@ -133,7 +132,7 @@ internal fun QuotesContent(component: QuotesComponent) = MulberryTheme {
     TackleScreenTemplate(
         navigationModifier = Modifier.focusRequester(backFocus),
         titleResource = Res.string.quotes_title,
-        navigationIcon = Res.drawable.a2_editor_back,
+        navigationIcon = AtlasIcon.EDITOR_BACK,
         navigationDescription = stringResource(Res.string.status_content_description_back),
         onNavigationClick = component::onBack,
     ) {

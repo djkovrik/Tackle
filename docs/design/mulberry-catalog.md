@@ -2,6 +2,17 @@
 
 [Пакет дизайна](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/) · [План](migration-core.md#m01) · [Атлас A2](atlas-resources.md) · [Исходный интерфейс](catalog.html)
 
+## Применение после M08
+
+[Инвентаризация M09.2](m09-2.md) · [Пример в product-designer](../../.agents/skills/product-designer/SKILL.md) · [Сверка маршрутов](m09-1.md) · [Кандидаты по итерациям](candidates/)
+
+| Задача | Действующий пример |
+|---|---|
+| Шапка с возвратом и фокусом | [QuotesContent](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/quotes/QuotesContent.kt) передаёт AtlasIcon.EDITOR_BACK в TackleScreenTemplate внутри MulberryTheme |
+| Повтор чтения страницы | [StatusListContent](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/statuslist/StatusListContent.kt) передаёт идентификатор отказа из модели в onRetryRead |
+| Активные действия | [StatusActionsRow](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/status/StatusActionsRow.kt) и [PostMenu](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/ui/status/PostMenu.kt) используют PostToggle. В [сцене CandidateAtlasActions](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/MulberryMenuPreviews.kt) показаны обе команды закладки |
+| Узкая и широкая навигация | [AdaptiveNavigation](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/custom/navigation/AdaptiveNavigation.kt) выбирает панель, обе используют значки AtlasTab |
+
 ## Сцены в двух темах
 
 Названия в таблице идут после `CatalogMulberry`. [ScreenTest](../../shared/compose/src/androidUnitTest/kotlin/com/sedsoftware/tackle/compose/ScreenTest.kt) создаёт пару light и dark для каждой функции. У M01.1–M01.6 есть 18 текущих пар и одна историческая пара палитры до Inter. Пропусков темы в этих семействах нет. Кандидаты ждут приёмки. Для повторной записи используйте [режим кандидатов](testing-handoff.md), сохраняя исходные эталоны.
@@ -44,4 +55,4 @@
 - Оберните переносимую область в [MulberryTheme](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/theme/MulberryTheme.kt) внутри TackleTheme. [TackleScreenLayout](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/layout/TackleScreenLayout.kt) оставляет шапку за пределами тела. Состояние Screen занимает ограниченную по высоте область тела и само прокручивает длинный текст. Embedded вставляется в прокручиваемое содержимое.
 - Передайте MulberryLoading локализованную подпись. Для загрузки и обеих кнопок повтора пустые и пробельные подписи вызывают IllegalArgumentException. Для встроенной полосы передайте настройку reduceMotion. Скелетоны всегда статичны. Для успешной пустой выдачи используйте MulberryEmpty с необязательным AtlasIcon и MessageAction. Подпись действия должна быть непустой.
 - Для первого отказа или отказа секции передайте MulberryFailure причину и повтор чтения. Для сбоя следующей страницы добавьте MulberryPageFailure в конец списка. Не скрывайте посты при обновлении. При изменении причины отказа единственная область liveRegion обновляет текст причины. Заголовок остаётся заголовком.
-- Владельцы экранов отвечают за сетевые запросы, маршруты и локализацию. В M02.3 проверить реальные повтор чтения, переход к поиску и сохранение позиции. Проверки системного движения, фокуса и диктора на устройствах остаются открытыми.
+- Владельцы экранов отвечают за сетевые запросы, маршруты и локализацию. Для приёмки M02.3 проверить повтор чтения, переход к поиску и сохранение позиции. Проверки системного движения, фокуса и диктора на устройствах остаются открытыми.

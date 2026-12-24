@@ -3,10 +3,7 @@
     <string name="alerts_type">Тип уведомления</string>
     <string name="alerts_menu">Меню уведомлений</string>
     <string name="alerts_clear_title">Очистить всё?</string>
-    <string name="alerts_feed">Лента</string>
-    <string name="alerts_requests">Запросы</string>
     <string name="alerts_policy">Правила</string>
-    <string name="alerts_follow">Заявки</string>
     <string name="alerts_empty">Здесь пока нет уведомлений.</string>
     <string name="alerts_error">Не удалось загрузить уведомления.</string>
     <string name="alerts_unread">Непрочитанные · %1$d</string>

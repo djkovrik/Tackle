@@ -2,7 +2,7 @@
 
 Исходная версия `abb64ca` · [виджеты](catalog.html) · [тема и графика](foundations.html) · [план MVP](../mvp-roadmap.md)
 
-**D01–D09 утверждены. DESIGN.2 закрыт.** [Найти решение по теме](decisions.md) · [План миграции D09](migration.md). В DESIGN.1 осталось [зафиксировать исходные состояния на хостах](host-baseline.md) и сверить изменения маршрутов после `abb64ca`. Затем начать DESIGN.3 с [M01.1](migration-core.md#m01).
+**D01–D09 утверждены. DESIGN.1 и DESIGN.2 закрыты.** [Указатель решений](decisions.md) · [План D09](migration.md) · [Ход DESIGN.3](implementation-progress.md) · [Каталог компонентов](mulberry-catalog.md) · [Потребители и ресурсы M09.2](m09-2.md). Визуальная и нативная приёмка открыты.
 
 <details>
 <summary>История согласования</summary>
@@ -196,7 +196,7 @@ A — Open Sans из приложения. B — [Inter](https://github.com/goog
 
 19 декабря 2026 Сергей утвердил A + B. **Compact** применяется в строках списков, карточках и панелях, в том числе для подписки. **Regular** применяется для основных действий экрана, в формах, диалогах и при входе. Размер зависит от места, цвет — от приоритета. Основное действие получает акцентную заливку, вторичное — нейтральную, менее приоритетное — текстовую кнопку. Третий размер C остаётся только в истории сравнения.
 
-[Сравнение состояний](buttons.html) · [текущая реализация TackleButton](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/widget/TackleButton.kt) · [редакторы Threads и Bluesky](https://www.lazyweb.com/agentic-search/604ea28e-3b2f-4fbd-9f1b-f3aee68b49e1). В образце отправка выделена акцентом, отмена использует нейтральный фон. Для повтора показана текстовая кнопка. Расположение действий в редакторе определим отдельно.
+[Сравнение состояний](buttons.html) · [MulberryButton](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryButton.kt) · [редакторы Threads и Bluesky](https://www.lazyweb.com/agentic-search/604ea28e-3b2f-4fbd-9f1b-f3aee68b49e1). В образце отправка выделена акцентом, отмена использует нейтральный фон. Для повтора показана текстовая кнопка. Расположение действий в редакторе определим отдельно.
 
 | Параметр | A · Compact | B · Regular | C · Исключён |
 |---|---|---|---|
@@ -210,7 +210,7 @@ A — Open Sans из приложения. B — [Inter](https://github.com/goog
 
 ### D05.2 · поля ввода — согласовано A + C
 
-[Утверждённый образец](fields.html#approved) · [TackleTextField](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/widget/TackleTextField.kt) · [профили Bluesky и Medium](https://www.lazyweb.com/agentic-search/ef640bd3-8981-4617-8b34-12d6ced4c88d). Из форм профиля взят пример многострочного описания со счётчиком. Лимит в образце демонстрационный.
+[Утверждённый образец](fields.html#approved) · [Поля Mulberry](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/MulberryFields.kt) · [профили Bluesky и Medium](https://www.lazyweb.com/agentic-search/ef640bd3-8981-4617-8b34-12d6ced4c88d). Из форм профиля взят пример многострочного описания со счётчиком. Лимит в образце демонстрационный.
 
 - **A · обычные поля**. Контур и плавающая подпись. При фокусе или заполнении подпись остаётся в вырезе контура. Ошибка адреса сопровождается пояснением под полем.
 - **C · поиск**. Нейтральная заливка, лупа и подсказка внутри, доступное имя сохраняется после ввода. Заполненный поиск можно очистить.
@@ -430,7 +430,7 @@ A — Open Sans из приложения. B — [Inter](https://github.com/goog
 
 ### D06.10 · счётчики действий поста · утверждён A + B
 
-[Три компоновки](post-counts.html) · [TackleStatusButton](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/widget/TackleStatusButton.kt) · [Действия под постом в Threads и Twitter](https://www.lazyweb.com/agentic-search/c1b6668b-46b1-4880-a440-bc21e2b31303). В текущем виджете ноль скрыт, остальные значения показаны полностью.
+[Три компоновки](post-counts.html) · [TackleStatusButton](../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/designsystem/control/TackleStatusButton.kt) · [Действия под постом в Threads и Twitter](https://www.lazyweb.com/agentic-search/c1b6668b-46b1-4880-a440-bc21e2b31303). В текущем виджете ноль скрыт, остальные значения показаны полностью.
 
 Все пять действий из D06.1 остаются в один ряд с зонами нажатия от 48 × 48 dp. У ответа, продвижения и избранного число стоит справа (A). Если места не хватает, переносим все три подписи под значки (B). Для последних двух действий оставляем по 48 dp, остальную ширину отдаём первым трём. При необходимости переносим К или М на следующую строку, затем допускаем перенос самого числа. Сохраняем масштаб текста. Сводка C оставлена только для сравнения.
 

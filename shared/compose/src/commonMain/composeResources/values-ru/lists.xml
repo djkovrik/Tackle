@@ -4,17 +4,13 @@
     <string name="lists_new">Новый список</string>
     <string name="lists_edit">Изменить список</string>
     <string name="lists_edit_named">Изменить список «%1$s»</string>
-    <string name="lists_name">Название списка</string>
     <string name="lists_delete">Удалить список</string>
     <string name="lists_confirm_delete">Удалить список «%1$s»? Вы останетесь подписаны на его участников.</string>
     <string name="lists_members">Участники</string>
     <string name="lists_members_title">Участники списка «%1$s»</string>
-    <string name="lists_members_hint">Чтобы добавить человека, на которого вы подписаны, откройте его профиль и выберите «Списки».</string>
     <string name="lists_members_empty">В списке пока нет участников</string>
-    <string name="lists_remove">Исключить @%1$s</string>
     <string name="lists_membership">Участие в списке «%1$s»</string>
     <string name="lists_follow_hint">Подпишитесь на этот аккаунт, чтобы добавить его в список.</string>
-    <string name="lists_account_hint">Выберите списки для @%1$s</string>
     <string name="lists_open">Открыть ленту</string>
     <string name="lists_empty">Создайте список, чтобы читать публикации выбранных подписок в отдельной ленте.</string>
     <string name="lists_profile_empty">Сначала создайте список на главной вкладке.</string>
@@ -26,8 +22,6 @@
     <string name="lists_reply_list">Ответы участникам списка</string>
     <string name="lists_reply_followed">Ответы тем, на кого вы подписаны</string>
     <string name="lists_reply_none">Не показывать ответы</string>
-    <string name="lists_exclusive">Скрыть публикации участников из главной ленты</string>
-    <string name="lists_hidden">Скрыты из главной ленты</string>
     <string name="window_close_list">Изменения списка будут потеряны.</string>
     <string name="picker_open">Открыть ленту «%1$s»</string>
     <string name="picker_add_failed">Не удалось добавить аккаунт в список «%1$s».</string>

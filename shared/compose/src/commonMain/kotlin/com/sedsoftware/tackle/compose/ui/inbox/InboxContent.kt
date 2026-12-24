@@ -30,7 +30,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.designsystem.control.TackleAppBarButton
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -46,17 +47,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.reactions.PreserveRowOffset
-import com.sedsoftware.tackle.compose.widget.TackleAppBarButton
 import com.sedsoftware.tackle.domain.model.Conversation
 import com.sedsoftware.tackle.inbox.InboxComponent
 import com.sedsoftware.tackle.inbox.InboxComponent.Model
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.common_retry
-import tackle.shared.compose.generated.resources.editor_back
-import tackle.shared.compose.generated.resources.editor_edit
 import tackle.shared.compose.generated.resources.inbox_empty
 import tackle.shared.compose.generated.resources.inbox_failed
 import tackle.shared.compose.generated.resources.inbox_new
@@ -85,7 +84,7 @@ private fun InboxScreen(component: InboxComponent) {
             } else false
         },
         titleResource = Res.string.inbox_title,
-        navigationIcon = Res.drawable.editor_back,
+        navigationIcon = AtlasIcon.EDITOR_BACK,
         navigationDescription = stringResource(Res.string.status_content_description_back),
         onNavigationClick = {
             if (model.removing != null) dismiss() else component.onBackClick()
@@ -93,7 +92,7 @@ private fun InboxScreen(component: InboxComponent) {
         actions = {
             TackleAppBarButton(
                 modifier = Modifier.focusRequester(compose),
-                iconRes = Res.drawable.editor_edit,
+                icon = AtlasIcon.EDITOR_EDIT,
                 contentDescriptionRes = Res.string.inbox_new,
                 enabled = model.available && model.removing == null,
                 onClick = { component.ifCurrent(model) { onNewMessageClick() } },

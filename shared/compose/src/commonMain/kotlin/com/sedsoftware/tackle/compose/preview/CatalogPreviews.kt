@@ -29,8 +29,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.custom.LoadingDotsText
-import com.sedsoftware.tackle.compose.custom.RotatingProgress
 import com.sedsoftware.tackle.compose.custom.shimmerEffectBrush
+import com.sedsoftware.tackle.compose.designsystem.control.RotatingProgress
+import com.sedsoftware.tackle.compose.designsystem.control.StatusCount
+import com.sedsoftware.tackle.compose.designsystem.control.TackleAppBarButton
+import com.sedsoftware.tackle.compose.designsystem.control.TackleStatusButton
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.editor.child.header.content.LanguageSelectorItem
@@ -40,14 +43,11 @@ import com.sedsoftware.tackle.compose.ui.editor.content.MobileInputHints
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.status.content.StatusPreviewCard
 import com.sedsoftware.tackle.compose.ui.statuslist.content.StatusLoadMoreIndicator
-import com.sedsoftware.tackle.compose.widget.TackleAppBarButton
 import com.sedsoftware.tackle.compose.widget.TackleButton
 import com.sedsoftware.tackle.compose.widget.TackleCheckbox
 import com.sedsoftware.tackle.compose.widget.TackleFileProgress
 import com.sedsoftware.tackle.compose.widget.TackleIconButton
 import com.sedsoftware.tackle.compose.widget.TackleImageProgress
-import com.sedsoftware.tackle.compose.widget.StatusCount
-import com.sedsoftware.tackle.compose.widget.TackleStatusButton
 import com.sedsoftware.tackle.compose.widget.TackleStatusRichText
 import com.sedsoftware.tackle.compose.widget.TackleTextField
 import com.sedsoftware.tackle.compose.widget.TackleToolbarButton
@@ -56,7 +56,6 @@ import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.editor_back
 import tackle.shared.compose.generated.resources.editor_content_description_send
 import tackle.shared.compose.generated.resources.editor_language
 import tackle.shared.compose.generated.resources.editor_send
@@ -95,7 +94,7 @@ private fun PreviewCatalogButtons() = CatalogColumn {
             TackleIconButton(Res.drawable.editor_language, additionalText = "English", enabled = enabled)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TackleAppBarButton(Res.drawable.editor_back, Res.string.status_content_description_back, enabled = enabled)
+            TackleAppBarButton(AtlasIcon.EDITOR_BACK, Res.string.status_content_description_back, enabled = enabled)
             TackleToolbarButton(Res.drawable.editor_send, Res.string.editor_content_description_send, isEnabled = enabled)
             TackleToolbarButton(Res.drawable.editor_send, Res.string.editor_content_description_send, isActive = true, isEnabled = enabled)
         }

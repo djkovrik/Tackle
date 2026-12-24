@@ -53,6 +53,7 @@ import tackle.shared.compose.generated.resources.a2_visibility_direct
 import tackle.shared.compose.generated.resources.a2_visibility_private
 import tackle.shared.compose.generated.resources.a2_visibility_public
 import tackle.shared.compose.generated.resources.a2_visibility_unlisted
+import tackle.shared.compose.generated.resources.editor_keyboard
 import tackle.shared.compose.generated.resources.post_quote
 
 // D04.1 / D04.2. Identical SVGs share one resource. See docs/design/atlas-resources.md.
@@ -111,4 +112,6 @@ internal enum class AtlasIcon(val resource: DrawableResource) {
     STATUS_QUOTE(Res.drawable.post_quote),
     // D08.26, list-members.html#B.
     LIST_REMOVE(Res.drawable.a2_list_remove),
+    // D08.9.8, editor-emojis.html#icon-keyboard.
+    EDITOR_KEYBOARD(Res.drawable.editor_keyboard),
 }

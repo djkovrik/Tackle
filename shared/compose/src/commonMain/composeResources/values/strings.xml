@@ -6,11 +6,9 @@
 
     <!-- Non-translatable -->
     <string name="app_label">Tackle</string>
-    <string name="mastodon_title">Mastodon</string>
     <string name="default_server">mastodon.social</string>
 
     <!-- Common -->
-    <string name="common_continue">Continue</string>
     <string name="common_retry">Retry</string>
     <string name="quote_create">Quote</string>
     <string name="quote_request">Request to quote</string>
@@ -46,7 +44,6 @@
     <string name="editor_quote_hint">Add a comment</string>
     <string name="quote_open">Open quoted post</string>
     <string name="quote_nested">Includes another quote</string>
-    <string name="quote_by">Quoted post · @%1$s</string>
     <string name="quote_pending">Quote awaiting approval</string>
     <string name="quote_rejected">Quote declined</string>
     <string name="quote_revoked">Quote permission revoked</string>
@@ -62,10 +59,6 @@
     <string name="thread_replies">Replies</string>
     <string name="thread_error">Could not load the thread.</string>
     <string name="thread_unavailable">This post was deleted or is unavailable.</string>
-    <string name="common_retrying">Retrying</string>
-    <string name="common_redirecting">Redirecting</string>
-    <string name="common_wait">Please, wait</string>
-    <string name="common_ok">OK</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_delete">Delete</string>
     <string name="common_error_no_internet">No internet connection</string>
@@ -77,7 +70,6 @@
     <string name="common_error_attachments_limit">Max possible attachments already</string>
     <string name="common_error_schedule_date">Choose a time at least 5 minutes from now. Avoid skipped or repeated hours when clocks change.</string>
     <string name="common_error_attachment_type">Attached files must have the same type</string>
-    <string name="common_error_empty_download">Unable to download the file</string>
     <string name="common_error_unknown">Something went wrong</string>
     <string name="common_time_now">now</string>
     <string name="common_time_seconds">sec</string>
@@ -98,7 +90,6 @@
     <string name="auth_less">Hide description</string>
     <string name="auth_server_address">Server</string>
     <string name="auth_server_address_wrong">Check the server address or invitation link.</string>
-    <string name="auth_server_recommended">Recommended</string>
     <string name="auth_learn_more">What is a server?</string>
     <string name="auth_no_account">Don't have an account?</string>
     <string name="auth_join">Open joinmastodon.org</string>
@@ -143,7 +134,6 @@
     <string name="public_profile_familiar_retry">Retry familiar followers</string>
     <string name="public_profile_posts">Posts</string>
     <string name="profile_new">Open new profile</string>
-    <string name="profile_moved">This account moved to @%1$s</string>
     <string name="profile_section_posts">No posts without replies yet</string>
     <string name="profile_section_replies">No posts or replies yet</string>
     <string name="profile_section_media">No posts with media yet</string>
@@ -153,7 +143,6 @@
     <string name="profile_media">Media</string>
     <string name="profile_pinned">Pinned</string>
     <string name="profile_no_posts">No posts to show</string>
-    <string name="profile_posts_error">Couldn’t load posts</string>
     <string name="profile_logout">Log out</string>
     <string name="profile_logout_title">Log out on this device?</string>
     <string name="profile_logout_details">Tackle will sign you out here even if the server can’t revoke access.</string>
@@ -253,12 +242,8 @@
     <string name="status_play_video">Play video</string>
     <string name="status_open_image">Open image</string>
     <string name="editor_attachment_load_failed">Couldn’t load attachment details.</string>
-    <string name="editor_attachment_reset_focus">Center focus</string>
     <string name="editor_attachment_failed">Upload error</string>
     <string name="editor_attachment_processing">Processing</string>
-    <string name="editor_attachment_alternate_text">Alternate text</string>
-    <string name="editor_attachment_alternate_text_description">Describe the file content for additional context and accessibility purposes:</string>
-    <string name="editor_attachment_focus">Select the main focus point of the image to ensure that this image part will be always visible on preview:</string>
 
     <!-- Home component -->
     <string name="home_position_error">Couldn’t sync your reading position.</string>
@@ -266,7 +251,6 @@
     <string name="home_bookmarks">Bookmarks</string>
     <string name="home_favourites_empty">No favourites yet.\nTap the star on a post to add it here.</string>
     <string name="home_bookmarks_empty">No bookmarks yet.\nChoose Bookmark from the post menu to save it here.</string>
-    <string name="home_scheduled_posts">Scheduled posts</string>
     <string name="scheduled_empty">No scheduled posts</string>
     <string name="scheduled_hint">Choose a date and time when writing a post to see it here.</string>
     <string name="scheduled_error">Couldn’t load scheduled posts</string>
@@ -288,11 +272,8 @@
     <string name="scheduled_load_error">Couldn’t load this post</string>
     <string name="scheduled_save_error">Couldn’t save your changes. Please try again.</string>
     <string name="scheduled_local">Local time</string>
-    <string name="home_new_post">New post</string>
 
     <!-- Status -->
-    <string name="status_sensitive_content">Sensitive\ncontent</string>
-    <string name="status_info_created">Created</string>
     <string name="status_info_edited">Edited</string>
     <string name="status_translating">Translating</string>
     <string name="status_translated">Translated with</string>
@@ -300,10 +281,8 @@
     <string name="status_context_pinned">Pinned</string>
     <string name="status_context_reply">Reply to @%1$s</string>
     <string name="status_context_thread">Reply in thread</string>
-    <string name="status_boosted">boosted</string>
     <string name="status_poll_active_till">Poll active till:</string>
     <string name="status_poll_completed">Poll completed</string>
-    <string name="status_poll_multi_choice">Multiple choice available</string>
     <string name="status_poll_votes">Votes:</string>
     <string name="status_poll_own">Your choice</string>
     <string name="status_poll_hidden">Results hidden</string>
@@ -339,7 +318,6 @@
     <string name="status_alt_close">Close</string>
     <string name="status_image_alt_header">Alternate text</string>
     <string name="status_image_gif">GIF</string>
-    <string name="status_preview_card_author">Author</string>
     <string name="status_content_description_back">Close screen</string>
     <string name="status_content_description_download">Download attachment</string>
     <string name="status_content_downloaded">Download completed</string>
@@ -354,7 +332,6 @@
     <string name="reactions_followers">Followers</string>
     <string name="reactions_following">Following</string>
     <string name="status_poll_refresh">Refresh poll</string>
-    <string name="status_poll_updating">Updating…</string>
 
     <!-- Status context menu -->
     <string name="status_menu_translate">Translate</string>
@@ -367,8 +344,6 @@
     <string name="edit_poll_locked">This poll has closed or is about to close. You can copy your text, but saving would change the deadline.</string>
     <string name="edit_load_failed">Could not load the original post.</string>
     <string name="edit_save_failed">Changes could not be saved. Your edits are still here. Try saving again.</string>
-    <string name="edit_attachments">Attachments will stay unchanged</string>
-    <string name="edit_poll">Poll options will stay unchanged</string>
     <string name="edit_saving">Saving…</string>
     <string name="status_menu_delete">Delete</string>
     <string name="status_menu_pin">Pin</string>
@@ -439,14 +414,10 @@
     <string name="profile_fields">Profile fields</string>
     <string name="profile_fields_limit">Profile field limit reached (%1$d). Remove a field to add another.</string>
     <string name="profile_add">Add field</string>
-    <string name="profile_label">Label %1$d</string>
-    <string name="profile_value">Value %1$d</string>
     <string name="profile_remove">Remove field %1$d</string>
     <string name="profile_avatar">Avatar</string>
     <string name="profile_cover">Cover</string>
     <string name="profile_change">Change</string>
-    <string name="profile_replace">Replace this image now?</string>
-    <string name="profile_delete">Delete this image now?</string>
     <string name="profile_first">Save your edits before changing images.</string>
     <string name="profile_unsupported">Image removal is unavailable on this server.</string>
     <string name="profile_discard">Discard unsaved changes?</string>
@@ -492,9 +463,7 @@
     <string name="social_followed_by">Follows you</string>
     <string name="social_unfollow">Unfollow</string>
     <string name="social_remove">Remove follower</string>
-    <string name="social_details">Private note</string>
     <string name="social_note">Private note</string>
-    <string name="social_save_note">Save note</string>
     <string name="social_reblogs">Show boosts</string>
     <string name="social_notify">Notify me about new posts</string>
     <string name="social_languages">Post languages</string>
@@ -504,7 +473,6 @@
     <string name="familiar_open">Open profile of %1$s</string>
     <string name="profile_tag_posts">Posts by %1$s tagged #%2$s</string>
     <string name="profile_tag_more">Featured hashtags, %1$d more</string>
-    <string name="social_familiar">Followed by people you follow</string>
     <string name="social_familiar_error">Couldn’t load familiar followers</string>
     <string name="social_load_error">Couldn’t load follow details</string>
     <string name="list_timeline_empty">No posts in this list yet.</string>
@@ -512,16 +480,10 @@
     <string name="search_query">Search query</string>
     <string name="search_submit">Search</string>
     <string name="search_clear">Clear search</string>
-    <string name="search_placeholder">Keyword, address or link</string>
-    <string name="search_accounts">Accounts</string>
-    <string name="search_hashtags">Hashtags</string>
     <string name="search_hint">Search for a name, a topic or a #hashtag. To find a specific account or post, enter @name@server or paste its link.</string>
     <string name="search_empty">No results</string>
     <string name="search_full_text_hint">Your server may limit full-text search. Try pasting a direct link to the post.</string>
     <string name="search_error">Couldn’t load search results</string>
-    <string name="search_more_accounts">More accounts</string>
-    <string name="search_more_posts">More posts</string>
-    <string name="search_more_hashtags">More hashtags</string>
     <string name="media_mute">Mute</string>
     <string name="media_unmute">Unmute</string>
     <string name="media_show_controls">Show controls</string>

@@ -5,7 +5,6 @@
     <string name="filters_empty">Создайте фильтр и добавьте ключевые слова или отдельные посты.</string>
     <string name="filters_failed">Не удалось загрузить фильтры. Проверьте подключение и повторите попытку.</string>
     <string name="filters_change_failed">Не удалось обновить фильтр. Повторите попытку.</string>
-    <string name="filters_delete">Удалить «%1$s»?</string>
     <string name="filters_name">Название фильтра</string>
     <string name="filters_contexts">Выберите хотя бы один раздел</string>
     <string name="filters_home">Домашняя лента и списки</string>
@@ -33,7 +32,6 @@
     <string name="filters_hint">Введите числовой ID из адреса поста на вашем сервере.</string>
     <string name="filters_duplicate">Уже добавлено в фильтр</string>
     <string name="filters_none">Правил пока нет. Добавьте слово или пост, чтобы фильтр начал работать.</string>
-    <string name="filters_summary">Слова · %1$d   Посты · %2$d</string>
     <string name="filters_open_failed">Не удалось открыть «%1$s».</string>
     <string name="filters_menu">Действия с фильтром</string>
     <string name="filters_words">Слова (%1$d)</string>

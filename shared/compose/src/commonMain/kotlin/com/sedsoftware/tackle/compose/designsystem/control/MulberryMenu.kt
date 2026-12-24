@@ -74,6 +74,7 @@ internal class MenuCommand(
     val icon: AtlasIcon,
     val destructive: Boolean = false,
     val checked: Boolean? = null,
+    val accentIcon: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -232,7 +233,8 @@ internal fun MenuRows(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (toolbar || presentation == MenuPresentation.Sheet) {
-                        AtlasGlyph(command.icon, Modifier.size(if (toolbar) 24.dp else 20.dp), color)
+                        val tint = if (command.accentIcon) MaterialTheme.colorScheme.primary else color
+                        AtlasGlyph(command.icon, Modifier.size(if (toolbar) 24.dp else 20.dp), tint)
                     }
                     Text(
                         command.label, color = color, style = MaterialTheme.typography.bodyLarge,

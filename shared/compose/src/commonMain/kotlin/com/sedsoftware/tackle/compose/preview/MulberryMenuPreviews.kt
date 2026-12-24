@@ -29,6 +29,8 @@ import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.ui.status.postCommands
+import com.sedsoftware.tackle.main.model.StatusContextAction
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Preview
@@ -91,3 +93,19 @@ private fun PreviewCatalogMulberryMessages() = ScreenPreview {
 }
 
 private const val SHEET_SCALE = 1.6f
+
+// Compare the two real sheet commands without opening a platform window.
+@Preview
+@Composable
+private fun PreviewCandidateAtlasActions() = ScreenPreview {
+    MulberryTheme {
+        Surface(Modifier.fillMaxSize()) {
+            Column {
+                for (action in listOf(StatusContextAction.BOOKMARK, StatusContextAction.UNBOOKMARK)) {
+                    val groups = postCommands(listOf(listOf(action))) {}
+                    MenuRows(groups.single().single().label, groups, MenuPresentation.Sheet, {}, {}, focusFirst = false)
+                }
+            }
+        }
+    }
+}

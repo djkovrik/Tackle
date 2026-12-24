@@ -34,7 +34,8 @@ import tackle.shared.compose.generated.resources.status_remove_favourite
 // The parent owns the accessible name, including any visible text or counts.
 @Composable
 internal fun AtlasGlyph(icon: AtlasIcon, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
-    val mirror = icon == AtlasIcon.MATERIAL_KEYBOARD_ARROW_RIGHT && LocalLayoutDirection.current == LayoutDirection.Rtl
+    val directional = icon == AtlasIcon.MATERIAL_KEYBOARD_ARROW_RIGHT || icon == AtlasIcon.EDITOR_BACK
+    val mirror = directional && LocalLayoutDirection.current == LayoutDirection.Rtl
     Icon(
         painter = painterResource(icon.resource),
         contentDescription = null,

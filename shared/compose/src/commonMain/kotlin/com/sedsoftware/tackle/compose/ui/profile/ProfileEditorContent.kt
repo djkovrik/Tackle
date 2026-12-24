@@ -10,12 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +44,8 @@ import com.sedsoftware.tackle.compose.designsystem.control.MulberryAboutField
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryMessage
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryTextField
+import com.sedsoftware.tackle.compose.designsystem.control.TackleAppBarButton
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.profile.ProfileEditorComponent
@@ -141,9 +139,9 @@ internal class EditorFocus {
 @Composable
 private fun EditorBar(model: Model, close: () -> Unit, save: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = close, enabled = !model.saving, modifier = Modifier.testTag("editor.close")) {
-            Icon(Icons.Default.Close, stringResource(Res.string.profile_close))
-        }
+        TackleAppBarButton(
+            AtlasIcon.ATTACHMENT_CANCEL, Res.string.profile_close, Modifier.testTag("editor.close"), !model.saving, close,
+        )
         Text(
             stringResource(Res.string.main_tab_profile),
             style = MaterialTheme.typography.titleMedium,

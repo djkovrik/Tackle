@@ -28,12 +28,12 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
+import com.sedsoftware.tackle.compose.extension.audienceIcon
 import com.sedsoftware.tackle.compose.extension.getSimplifiedDate
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.ui.history.LocalHistoryFocus
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Status
-import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import org.jetbrains.compose.resources.stringResource
@@ -141,12 +141,7 @@ private fun AuthorHeader(
                 if (status.editedAt != null) HistoryLink(onHistoryClick)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val visibility = when (status.visibility) {
-                    StatusVisibility.DIRECT -> AtlasIcon.VISIBILITY_DIRECT
-                    StatusVisibility.PRIVATE -> AtlasIcon.VISIBILITY_PRIVATE
-                    StatusVisibility.UNLISTED -> AtlasIcon.VISIBILITY_UNLISTED
-                    else -> AtlasIcon.VISIBILITY_PUBLIC
-                }
+                val visibility = status.visibility.audienceIcon()
                 AtlasGlyph(visibility, Modifier.size(14.dp), colors.onSurfaceVariant)
                 Text(
                     "@${account.acct}",

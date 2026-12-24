@@ -1,7 +1,7 @@
 package com.sedsoftware.tackle.compose.extension
 
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_status_visibility_direct
@@ -12,17 +12,12 @@ import tackle.shared.compose.generated.resources.editor_status_visibility_public
 import tackle.shared.compose.generated.resources.editor_status_visibility_public_desc
 import tackle.shared.compose.generated.resources.editor_status_visibility_unlisted
 import tackle.shared.compose.generated.resources.editor_status_visibility_unlisted_desc
-import tackle.shared.compose.generated.resources.visibility_direct
-import tackle.shared.compose.generated.resources.visibility_private
-import tackle.shared.compose.generated.resources.visibility_public
-import tackle.shared.compose.generated.resources.visibility_unlisted
 
-internal fun StatusVisibility.getIcon(): DrawableResource = when (this) {
-    StatusVisibility.PUBLIC -> Res.drawable.visibility_public
-    StatusVisibility.UNLISTED -> Res.drawable.visibility_unlisted
-    StatusVisibility.PRIVATE -> Res.drawable.visibility_private
-    StatusVisibility.DIRECT -> Res.drawable.visibility_direct
-    StatusVisibility.UNKNOWN -> Res.drawable.visibility_public
+internal fun StatusVisibility.audienceIcon(): AtlasIcon = when (this) {
+    StatusVisibility.PUBLIC, StatusVisibility.UNKNOWN -> AtlasIcon.VISIBILITY_PUBLIC
+    StatusVisibility.PRIVATE -> AtlasIcon.VISIBILITY_PRIVATE
+    StatusVisibility.DIRECT -> AtlasIcon.VISIBILITY_DIRECT
+    StatusVisibility.UNLISTED -> AtlasIcon.VISIBILITY_UNLISTED
 }
 
 internal fun StatusVisibility.getTitle(): StringResource = when (this) {

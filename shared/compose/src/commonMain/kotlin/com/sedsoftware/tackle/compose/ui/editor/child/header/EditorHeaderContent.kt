@@ -55,6 +55,7 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
+import com.sedsoftware.tackle.compose.extension.audienceIcon
 import com.sedsoftware.tackle.compose.extension.getTitle
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.editor.child.header.content.LanguageSelectorDialog
@@ -335,13 +336,6 @@ private fun HeaderSettings(
             }
         }
     }
-}
-
-internal fun StatusVisibility.audienceIcon(): AtlasIcon = when (this) {
-    StatusVisibility.PUBLIC, StatusVisibility.UNKNOWN -> AtlasIcon.VISIBILITY_PUBLIC
-    StatusVisibility.PRIVATE -> AtlasIcon.VISIBILITY_PRIVATE
-    StatusVisibility.DIRECT -> AtlasIcon.VISIBILITY_DIRECT
-    StatusVisibility.UNLISTED -> AtlasIcon.VISIBILITY_UNLISTED
 }
 
 @Composable
