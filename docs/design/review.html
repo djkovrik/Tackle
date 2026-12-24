@@ -20,6 +20,7 @@ footer {display:flex; gap:1rem}
 <h1>DESIGN.3 · До и после</h1>
 <a href="review-matrix.md">82 задачи</a> · <a href="m09-1.md">Входы</a> · <a href="m09-3.md">Ограничения</a> · <a href="testing-handoff.md">Приёмка</a>
 <p>Откройте локально после git lfs pull. Поиск по сцене и файлу. Смена темы сохраняет страницу. Фильтр шага сохраняет последнее сравнение, включая последующие изменения. Нажмите снимок для оригинала. Нативные окна и воспроизведение проверяются на хосте.</p>
+<p id="review-2"><a id="latest" href="#review-2">После второго ревью</a> · <a href="candidates/review-2/README.md">Что изменилось</a>. Для новых сцен BlurHash показан только новый снимок.</p>
 <p id="review-1"><a id="changes" href="#review-1">Второе ревью</a> · <a href="candidates/review-1/README.md">Что исправлено</a>. В этом режиме рядом показаны предыдущий и новый кандидаты. В общем каталоге слева остаётся исходный снимок, если он есть. Все кандидаты ждут решения Сергея.</p>
 <noscript>Включите JavaScript для просмотра пар.</noscript>
 <form>
@@ -41,13 +42,23 @@ const themePicker = find("#theme")
 const size = 10
 let page = 0
 let renderedTheme
-const revision = "review-1"
-const changes = scenes.filter(row => row[3].includes(revision))
-const reviewTitle = "После первого ревью · " + changes.length
-find("#changes").textContent = "Второе ревью · " + changes.length
-step.add(new Option(reviewTitle, revision))
-const priority = ["CatalogMulberrySheet160", "AlertsRequestDetails", "AlertsRequests", "ExploreLoading", "Bookmarks", "Favourites", "PostCounts", "ProfileTaggedPosts", "DiscoveryTagRetry", "DiscoveryTagTimeline", "FilteredStatuses", "HashtagTimeline", "ListTimeline", "ReadingCollapsed"]
+const revisions = {
+  "review-2": ["После второго ревью", "#latest", ["HomeTimeline", "HomePositionRetry", "CandidateBlurHashPhoto", "CandidateBlurHashGallery", "CandidateReactionsError", "CandidateReactionsLoading", "ReactionsEmpty"]],
+  "review-1": ["После первого ревью", "#changes", ["CatalogMulberrySheet160", "AlertsRequestDetails", "AlertsRequests", "ExploreLoading", "Bookmarks", "Favourites", "PostCounts", "ProfileTaggedPosts", "DiscoveryTagRetry", "DiscoveryTagTimeline", "FilteredStatuses", "HashtagTimeline", "ListTimeline", "ReadingCollapsed"]]
+}
+for (const [id,[title,selector]] of Object.entries(revisions)) {
+  const label = title + " · " + scenes.filter(row => row[3].includes(id)).length
+  step.add(new Option(label, id))
+  const link = find(selector)
+  link.textContent = label
+  link.onclick = () => {
+    query.value = ""
+    find("#kind").value = ""
+    if (location.hash === "#" + id) applyHash()
+  }
+}
 function rank([name]) {
+  const priority = revisions[step.value][2]
   const index = priority.indexOf(name)
   return index < 0 ? priority.length : index
 }
@@ -78,7 +89,7 @@ function render() {
     (!step.value || versions.includes(step.value)) &&
     (!kind || kind === (!versions.length ? "ordinary" : original ? "old" : "new")) &&
     (name + " " + file).toLowerCase().includes(query.value.trim().toLowerCase()))
-  const review = step.value === revision
+  const review = Object.hasOwn(revisions, step.value)
   if (review) rows.sort((a,b) => rank(a) - rank(b))
   main.replaceChildren()
   const start = page * size
@@ -95,8 +106,10 @@ function render() {
     const notes = document.createElement("p")
     const path = id => "candidates/"+id+"/"+name+"-"+theme+".png"
     const originalPath = "../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render["+name+"-"+theme+"].png"
+    const position = review ? versions.indexOf(step.value) : versions.length - 1
     if (review) {
-      photo(pair,path(versions.at(-2)),"Первое ревью · " + versions.at(-2))
+      if (position > 0) photo(pair,path(versions[position-1]),"До исправлений · " + versions[position-1])
+      else notes.append("Новая сцена. ")
       if (original) {
         link(notes,originalPath,"Исходный эталон")
         notes.append(document.createElement("br"))
@@ -104,14 +117,14 @@ function render() {
     } else if (original) photo(pair, originalPath, versions.length ? "До" : "Обычная сцена без кандидата")
     else notes.append("Исходного снимка нет. ")
     for (const id of versions) {
-      const [title,decisions,url] = id === revision
-        ? ["Первое ревью", "исправления", "candidates/review-1/README.md"] : steps[id]
+      const [title,decisions,url] = Object.hasOwn(revisions, id)
+        ? [revisions[id][0], "исправления", "candidates/"+id+"/README.md"] : steps[id]
       link(notes,path(id),id)
       notes.append(" · ")
       link(notes,url,title+" · "+decisions)
       notes.append(document.createElement("br"))
     }
-    if (versions.length) photo(pair,path(versions.at(-1)),versions.at(-1) === revision ? "После исправлений" : "Кандидат "+versions.at(-1))
+    if (versions.length) photo(pair,path(versions[position]),(review ? "После исправлений · " : "Кандидат ")+versions[position])
     card.append(notes,pair)
     main.append(card)
   }
@@ -127,11 +140,6 @@ query.oninput = reset
 find("#kind").onchange = reset
 themePicker.oninput = themePicker.onchange = () => {
   if (renderedTheme !== themePicker.value) render()
-}
-find("#changes").onclick = () => {
-  query.value = ""
-  find("#kind").value = ""
-  if (location.hash === "#" + revision) applyHash()
 }
 step.onchange = () => { location.hash = step.value }
 window.onhashchange = applyHash
