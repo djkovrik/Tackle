@@ -1,22 +1,30 @@
 package com.sedsoftware.tackle.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,6 +40,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.control.MenuCommand
 import com.sedsoftware.tackle.compose.designsystem.control.MenuPresentation
+import com.sedsoftware.tackle.compose.designsystem.control.MenuRows
 import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
 import com.sedsoftware.tackle.compose.designsystem.control.MessageKind
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryMenu
@@ -42,6 +51,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
@@ -50,6 +60,47 @@ import tackle.shared.compose.generated.resources.menu_expanded
 
 @OptIn(ExperimentalTestApi::class)
 class MulberryMenuTest {
+    @Test
+    fun lightMenuShowsKeyboardFocusIndependentlyOfSelection() = checkMenuFocus(dark = false)
+
+    @Test
+    fun darkMenuShowsKeyboardFocusIndependentlyOfSelection() = checkMenuFocus(dark = true)
+
+    private fun checkMenuFocus(dark: Boolean) = runComposeUiTest {
+        val commands = listOf(
+            MenuCommand("All", AtlasIcon.TAB_NOTIFICATIONS, checked = true) {},
+            MenuCommand("Mentions", AtlasIcon.TAB_NOTIFICATIONS, checked = false) {},
+        )
+        var primary = 0
+        setContent {
+            TackleScreenPreview(darkTheme = dark) {
+                MulberryTheme {
+                    primary = MaterialTheme.colorScheme.primary.toArgb()
+                    MenuRows(
+                        "Filter", listOf(commands), MenuPresentation.Dropdown, {}, {},
+                        modifier = Modifier.width(224.dp).background(MaterialTheme.colorScheme.surface),
+                    )
+                }
+            }
+        }
+        val all = onNodeWithText("All")
+        val mentions = onNodeWithText("Mentions")
+        all.assertIsSelected().assertIsFocused()
+        assertTrue(all.hasFocusRing(primary))
+        assertFalse(mentions.hasFocusRing(primary))
+        all.performKeyInput { pressKey(Key.DirectionDown) }
+        all.assertIsSelected()
+        mentions.assertIsNotSelected().assertIsFocused()
+        assertFalse(all.hasFocusRing(primary))
+        assertTrue(mentions.hasFocusRing(primary))
+    }
+
+    private fun SemanticsNodeInteraction.hasFocusRing(primary: Int): Boolean {
+        val pixels = captureToImage().toPixelMap()
+        val middle = pixels.height / 2
+        return pixels[0, middle].toArgb() == primary && pixels[pixels.width - 1, middle].toArgb() == primary
+    }
+
     @Test
     fun keyboardWrapsAcrossGroupsAndReturnsToTriggerAfterEscapeAndSelection() = runComposeUiTest {
         assertEquals(MenuPresentation.Dropdown, platformMenu)

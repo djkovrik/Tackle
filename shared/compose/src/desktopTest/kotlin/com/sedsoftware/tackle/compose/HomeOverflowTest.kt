@@ -64,36 +64,59 @@ import com.sedsoftware.tackle.home.HomeTabComponent
 import com.sedsoftware.tackle.home.integration.HomeTabComponentPreview
 import com.sedsoftware.tackle.main.model.MainScreenTab
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.alerts_unread
+import tackle.shared.compose.generated.resources.common_retry
+import tackle.shared.compose.generated.resources.home_bookmarks
+import tackle.shared.compose.generated.resources.home_compose
+import tackle.shared.compose.generated.resources.home_favourites
+import tackle.shared.compose.generated.resources.home_menu_inbox
+import tackle.shared.compose.generated.resources.home_menu_scheduled
+import tackle.shared.compose.generated.resources.home_sections
+import tackle.shared.compose.generated.resources.instance_title
+import tackle.shared.compose.generated.resources.lists_title
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+private val homeMenuLabel: String get() = runBlocking { getString(Res.string.home_sections) }
+
 internal fun ComposeUiTest.openHomeSection(label: String) {
-    onNodeWithContentDescription("Home menu").performClick()
+    onNodeWithContentDescription(homeMenuLabel).performClick()
     onNodeWithText(label).performScrollTo().performClick()
 }
 
 class HomeOverflowTest {
+    private val createLabel = runBlocking { getString(Res.string.home_compose) }
+    private val inbox = runBlocking { getString(Res.string.home_menu_inbox) }
+    private val lists = runBlocking { getString(Res.string.lists_title) }
+    private val favourites = runBlocking { getString(Res.string.home_favourites) }
+    private val bookmarks = runBlocking { getString(Res.string.home_bookmarks) }
+    private val scheduled = runBlocking { getString(Res.string.home_menu_scheduled) }
+    private val about = runBlocking { getString(Res.string.instance_title) }
+
     private val calls = mutableListOf<String>()
     private val home = object : HomeTabComponent by HomeTabComponentPreview(emptyList()) {
-        override fun onInboxClick() { calls.add("Inbox") }
-        override fun onListsClick() { calls.add("Lists") }
-        override fun onFavouritesClick() { calls.add("Favourites") }
-        override fun onBookmarksClick() { calls.add("Bookmarks") }
-        override fun onScheduledPostsClick() { calls.add("Scheduled") }
-        override fun onInstanceClick() { calls.add("About this server") }
+        override fun onInboxClick() { calls.add(inbox) }
+        override fun onListsClick() { calls.add(lists) }
+        override fun onFavouritesClick() { calls.add(favourites) }
+        override fun onBookmarksClick() { calls.add(bookmarks) }
+        override fun onScheduledPostsClick() { calls.add(scheduled) }
+        override fun onInstanceClick() { calls.add(about) }
         override fun onNewPostClick() { calls.add("Create") }
     }
 
     @Test
     fun keyboardWrapsAcrossAllGroupsAndEscapeReturnsWithoutNavigation() = runComposeUiTest {
         setContent { TackleScreenPreview { MulberryTheme { HomeToolbar(home, 320.dp, 600.dp) } } }
-        val trigger = onNodeWithContentDescription("Home menu")
+        val trigger = onNodeWithContentDescription(homeMenuLabel)
         trigger.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).requestFocus().performKeyInput { pressKey(Key.Enter) }
-        onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Home menu")).assertExists()
-        val first = onNodeWithText("Inbox")
-        val last = onNodeWithText("About this server")
+        onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, homeMenuLabel)).assertExists()
+        val first = onNodeWithText(inbox)
+        val last = onNodeWithText(about)
         first.assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
         last.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         first.assertIsFocused().performKeyInput { pressKey(Key.MoveEnd) }
@@ -101,26 +124,26 @@ class HomeOverflowTest {
         first.assertIsFocused().performKeyInput { pressKey(Key.Escape) }
         first.assertDoesNotExist()
         trigger.assertIsFocused().performClick()
-        for (label in listOf("Inbox", "Lists", "Favourites", "Bookmarks")) {
+        for (label in listOf(inbox, lists, favourites, bookmarks)) {
             onNodeWithText(label).assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         }
-        onNodeWithText("Scheduled").assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        onNodeWithText(scheduled).assertIsFocused().performKeyInput { pressKey(Key.Enter) }
         trigger.assertIsFocused()
-        runOnIdle { assertEquals(listOf("Scheduled"), calls) }
+        runOnIdle { assertEquals(listOf(scheduled), calls) }
     }
 
     @Test
     fun eachOpeningAcceptsOnlyOneActivationEvenWithAStaleClick() = runComposeUiTest {
         setContent { TackleScreenPreview { MulberryTheme { HomeToolbar(home, 320.dp, 600.dp) } } }
-        val labels = listOf("Inbox", "Lists", "Favourites", "Bookmarks", "Scheduled", "About this server", "Inbox")
+        val labels = listOf(inbox, lists, favourites, bookmarks, scheduled, about, inbox)
         for (label in labels) {
-            onNodeWithContentDescription("Home menu").performClick()
+            onNodeWithContentDescription(homeMenuLabel).performClick()
             onNodeWithText(label).assertHeightIsAtLeast(48.dp).performSemanticsAction(SemanticsActions.OnClick) {
                 it()
                 it()
             }
             onNodeWithText(label).assertDoesNotExist()
-            onNodeWithContentDescription("Home menu").assertIsFocused()
+            onNodeWithContentDescription(homeMenuLabel).assertIsFocused()
         }
         runOnIdle { assertEquals(labels, calls) }
     }
@@ -149,14 +172,16 @@ class HomeOverflowTest {
         assertEquals(null, sampleBadgeText(0))
         assertEquals("99", sampleBadgeText(99))
         assertEquals("99+", sampleBadgeText(100))
+        val unreadPrefix = runBlocking { getString(Res.string.alerts_unread, 0) }.removeSuffix("0").trimEnd()
         var count by mutableStateOf<Int?>(null)
         setContent { HomeOverflowSample(count, 1f) }
         for (value in listOf(null, 0, 99, 100)) {
             runOnIdle { count = value }
-            onAllNodes(hasContentDescription("Unread ·", substring = true), useUnmergedTree = true)
+            onAllNodes(hasContentDescription(unreadPrefix, substring = true), useUnmergedTree = true)
                 .assertCountEquals(if (value == null || value == 0) 0 else 2)
             if (value != null && value > 0) {
-                onAllNodes(hasContentDescription("Unread · $value"), useUnmergedTree = true).assertCountEquals(2)
+                val description = runBlocking { getString(Res.string.alerts_unread, value) }
+                onAllNodes(hasContentDescription(description), useUnmergedTree = true).assertCountEquals(2)
             }
         }
     }
@@ -172,7 +197,7 @@ class HomeOverflowTest {
                 TackleScreenPreview { HomeTabContent(component) }
             }
         }
-        val button = onNodeWithContentDescription("Write a post")
+        val button = onNodeWithContentDescription(createLabel)
         val list = onNode(hasScrollToIndexAction())
         button.assertIsDisplayed()
         list.performTouchInput { swipeUp() }
@@ -194,7 +219,7 @@ class HomeOverflowTest {
                 }
             }
         }
-        val button = onNodeWithContentDescription("Write a post")
+        val button = onNodeWithContentDescription(createLabel)
         runOnIdle {
             scroll.update(24f, nearTop = true)
             scroll.update(15f, nearTop = false)
@@ -210,7 +235,7 @@ class HomeOverflowTest {
         button.requestFocus().assertIsFocused()
         runOnIdle { scroll.update(16f, nearTop = false) }
         button.assertIsDisplayed().assertIsFocused().performKeyInput { pressKey(Key.Enter) }
-        onNodeWithContentDescription("Home menu").requestFocus()
+        onNodeWithContentDescription(homeMenuLabel).requestFocus()
         button.assertIsNotDisplayed()
         runOnIdle { scroll.update(-1f, nearTop = true) }
         button.assertIsDisplayed()
@@ -229,20 +254,20 @@ class HomeOverflowTest {
                 TackleScreenPreview { MulberryTheme { HomeToolbar(component, 320.dp, 600.dp) } }
             }
         }
-        val trigger = onNodeWithContentDescription("Home menu")
+        val trigger = onNodeWithContentDescription(homeMenuLabel)
         trigger.performClick()
-        onNodeWithText("Lists").performClick()
+        onNodeWithText(lists).performClick()
         trigger.assertDoesNotExist()
         runOnIdle { away = false }
         trigger.assertIsFocused()
-        onNodeWithText("Lists").assertDoesNotExist()
+        onNodeWithText(lists).assertDoesNotExist()
     }
 
     @Test
     fun reducedMotionDoesNotWaitForTheSlide() = runComposeUiTest {
         var show by mutableStateOf(true)
         setContent { TackleScreenPreview { MulberryTheme { HomeCreateButton(show, {}, reduceMotion = true) } } }
-        val button = onNodeWithContentDescription("Write a post")
+        val button = onNodeWithContentDescription(createLabel)
         button.assertIsDisplayed()
         mainClock.autoAdvance = false
         runOnIdle { show = false }
@@ -272,12 +297,13 @@ class HomeOverflowTest {
         }
         val list = onNode(hasScrollToIndexAction())
         list.performScrollToIndex(statuses.lastIndex)
-        val bottom = onNodeWithContentDescription("Write a post").getUnclippedBoundsInRoot()
+        val bottom = onNodeWithContentDescription(createLabel).getUnclippedBoundsInRoot()
         val tabs = onNodeWithTag("MainBottom").getUnclippedBoundsInRoot()
         assertEquals(576.dp, tabs.bottom)
         assertEquals(16.dp, tabs.top - bottom.bottom)
         assertEquals(16.dp, 320.dp - bottom.right)
-        val retry = onNodeWithText("Retry").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val retryLabel = runBlocking { getString(Res.string.common_retry) }
+        val retry = onNodeWithText(retryLabel).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(tabs.top - retry.bottom >= 80.dp)
     }
 
@@ -294,12 +320,12 @@ class HomeOverflowTest {
                 }
             }
         }
-        val button = onNodeWithContentDescription("Write a post")
+        val button = onNodeWithContentDescription(createLabel)
         button.assertIsDisplayed()
         runOnIdle { scroll.update(40f, nearTop = false) }
         mainClock.advanceTimeBy(300L)
         button.assertIsNotDisplayed()
-        onNodeWithContentDescription("Home menu").requestFocus().performKeyInput { pressKey(Key.Tab) }
+        onNodeWithContentDescription(homeMenuLabel).requestFocus().performKeyInput { pressKey(Key.Tab) }
         button.assertIsFocused().assertIsDisplayed().performKeyInput { pressKey(Key.Enter) }
         runOnIdle { assertEquals(listOf("Create"), calls) }
     }

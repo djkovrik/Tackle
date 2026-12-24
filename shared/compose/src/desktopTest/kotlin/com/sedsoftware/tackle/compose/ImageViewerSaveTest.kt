@@ -33,6 +33,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.photo_download
+import tackle.shared.compose.generated.resources.status_photo_position
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,6 +57,8 @@ class ImageViewerSaveTest {
 
     @Test
     fun suspendedPickerPinsFilenameBytesAndProgressWhileSelectionChanges() = runBlocking {
+        val download = getString(Res.string.photo_download)
+        val position = getString(Res.string.status_photo_position, 1, images.size)
         val files = mapOf(images[0].url to imageBytes("jpg", 0xff0000), images[1].url to imageBytes("png", 0x00ff00))
         val lifecycle = LifecycleRegistry()
         val requests = mutableListOf<String>()
@@ -95,7 +101,7 @@ class ImageViewerSaveTest {
                         }
                     }
                 }
-                val save = onNodeWithContentDescription("Download photo")
+                val save = onNodeWithContentDescription(download)
                 save.performClick()
                 runOnIdle {
                     assertTrue(errors.single() is ComponentOutput.Common.ErrorCaught)
@@ -103,7 +109,7 @@ class ImageViewerSaveTest {
                     fail = false
                 }
                 save.performClick()
-                val frame = onNodeWithContentDescription("Photo 1 of 3.")
+                val frame = onNodeWithContentDescription(position)
                 frame.performClick()
                 save.assertDoesNotExist()
                 frame.performTouchInput { swipeLeft() }

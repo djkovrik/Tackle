@@ -22,11 +22,17 @@ import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
 import com.sedsoftware.tackle.notifications.NotificationsTabComponent.Section
 import com.sedsoftware.tackle.notifications.integration.NotificationsTabComponentPreview
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.push_title
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class PushSettingsTest {
+    private val pushTitle = runBlocking { getString(Res.string.push_title) }
+
     @Test
     fun noEntryWhenHostHasNoPush() = runComposeUiTest {
         setContent {
@@ -35,7 +41,7 @@ class PushSettingsTest {
             }
         }
         onNodeWithTag("alerts-menu").performClick()
-        onNodeWithText("Push notifications").assertDoesNotExist()
+        onNodeWithText(pushTitle).assertDoesNotExist()
     }
 
     @Test
@@ -48,7 +54,7 @@ class PushSettingsTest {
         }
         onNodeWithTag("alerts-menu").performClick()
         assertEquals(0, controller.refreshes)
-        onNodeWithText("Push notifications").performClick()
+        onNodeWithText(pushTitle).performClick()
         onNodeWithTag("push-close").performClick()
         assertEquals(1, controller.refreshes)
     }

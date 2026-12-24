@@ -61,7 +61,11 @@ import com.sedsoftware.tackle.root.HistoryComponent
 import com.sedsoftware.tackle.root.RootComponent
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
+import org.jetbrains.compose.resources.getString
+import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.editor_attachment_image
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -303,6 +307,8 @@ class HistoryNavigationTest : NavigationTestSession() {
         assertFalse(layout.hasVisualOverflow, "$text ${layout.size} width=${layout.didOverflowWidth} height=${layout.didOverflowHeight}")
     }
 
+    private val imageLabel: String get() = runBlocking { getString(Res.string.editor_attachment_image) }
+
     private fun ComposeUiTest.assertHidden(vararg edits: StatusEdit) {
         for (raw in listOf(false, true)) {
             for (edit in edits) {
@@ -311,13 +317,13 @@ class HistoryNavigationTest : NavigationTestSession() {
                     onNodeWithContentDescription(it, substring = true, useUnmergedTree = raw).assertDoesNotExist()
                 }
             }
-            if (edits.size == 2) onNodeWithContentDescription("Image", useUnmergedTree = raw).assertDoesNotExist()
+            if (edits.size == 2) onNodeWithContentDescription(imageLabel, useUnmergedTree = raw).assertDoesNotExist()
         }
     }
 
     private fun ComposeUiTest.assertVisible(edit: StatusEdit) {
         edit.payload().forEach { onNodeWithText(it, substring = true, useUnmergedTree = true).assertIsDisplayed() }
-        onNodeWithContentDescription("Image", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithContentDescription(imageLabel, useUnmergedTree = true).assertIsDisplayed()
         assertTrue(edit.preview() in requests)
     }
 

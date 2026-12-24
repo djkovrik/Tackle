@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.compose.designsystem.control
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -222,12 +224,16 @@ internal fun MenuRows(
             }
             group.forEachIndexed { offset, command ->
                 val index = start + offset
-                val color = if (command.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                var focused by remember { mutableStateOf(false) }
+                val colors = MaterialTheme.colorScheme
+                val color = if (command.destructive) colors.error else colors.onSurface
                 Row(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus[index])
+                        .onFocusChanged { focused = it.isFocused }
                         .then(if (command.checked == null) Modifier else Modifier.semantics { selected = command.checked })
                         .onPreviewKeyEvent { event -> handleMenuKey(event, focus, index, dismiss) }
                         .clickable(role = Role.Button) { choose(command) }.tackleActionSize()
+                        .then(if (focused) Modifier.border(2.dp, colors.primary, TackleShapes.control) else Modifier)
                         .padding(horizontal = inset, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

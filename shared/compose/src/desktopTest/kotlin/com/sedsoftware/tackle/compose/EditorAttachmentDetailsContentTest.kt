@@ -54,7 +54,7 @@ class EditorAttachmentDetailsContentTest {
             withPhoto { file ->
                 ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", file)
                 runSkikoComposeUiTest(size = Size(320f, 720f)) {
-                    val details = Details(url = file.toURI().toString())
+                    val details = Details(url = file.toPath().toUri().toString())
                     details.model.value = details.model.value.copy(params = details.model.value.params.copy(width = 0, height = 0, ratio = 1f))
                     setContent { WithAudioLifecycle { TackleTheme { EditorAttachmentDetailsContent(details) } } }
                     waitUntilExactlyOneExists(hasTestTag("details:focus"), 5000)
@@ -83,7 +83,7 @@ class EditorAttachmentDetailsContentTest {
     fun nonBlankBrokenPhotoKeepsOnlyDescription() = withPhoto { file ->
         file.writeText("not a PNG")
         runSkikoComposeUiTest {
-            val details = Details(url = file.toURI().toString())
+            val details = Details(url = file.toPath().toUri().toString())
             setContent { WithAudioLifecycle { TackleTheme { EditorAttachmentDetailsContent(details) } } }
             waitUntilDoesNotExist(hasTestTag("details:preview"), 5000)
             onNodeWithTag("details:focus").assertDoesNotExist()
