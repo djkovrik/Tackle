@@ -10,6 +10,8 @@ import com.sedsoftware.tackle.instance.store.InstanceStore.Intent
 import com.sedsoftware.tackle.instance.store.InstanceStore.State
 
 internal interface InstanceStore : Store<Intent, State, Nothing> {
+    fun isCurrent(): Boolean
+
     sealed interface Intent {
         data object Refresh : Intent
         data class Retry(val section: Section) : Intent

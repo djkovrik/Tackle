@@ -80,6 +80,8 @@ internal class InstanceStoreTest : StoreTest<Intent, State, Nothing>() {
         assertThat(model.documents).isEqualTo(mapOf(InstanceDocument.TERMS_OF_SERVICE to "Terms"))
         assertThat(model.announcements).isEqualTo(listOf(row))
         store.accept(Intent.Refresh)
+        verifySuspend(exactly(1)) { api.getServerInfo() }
+        verifySuspend(exactly(1)) { api.getAnnouncements() }
         policy.completeExceptionally(IllegalStateException("offline"))
         assertThat(model.errors).isEqualTo(mapOf(Section.PRIVACY_POLICY to Failure.TEMPORARY))
         assertThat(model.loading.isEmpty()).isTrue()

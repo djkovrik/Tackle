@@ -7,6 +7,7 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.AnnouncementReaction
 import com.sedsoftware.tackle.domain.model.InstanceDocument.EXTENDED_DESCRIPTION
 import com.sedsoftware.tackle.domain.model.InstanceDocument.PRIVACY_POLICY
@@ -15,6 +16,7 @@ import com.sedsoftware.tackle.domain.model.Rule
 import com.sun.net.httpserver.HttpServer
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_GONE
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -157,6 +159,21 @@ class InstanceApiTest {
                     "DELETE $announcements/a%2Fb/reactions/x%2Fy",
                 ),
             )
+        }
+    }
+
+    @Test
+    fun overviewUsesTheCapturedOriginAndTokenTogether() = runTest {
+        val requests = ConcurrentLinkedQueue<String>()
+        withServer({ route, account ->
+            requests.add("$account $route")
+            Reply("""{"content":"Policy"}""")
+        }) { url ->
+            val api = client("$url/replacement", "B")
+            withContext(PostRequest("profile", url, "A") { true }) {
+                assertThat(api.getInstanceDocument(PRIVACY_POLICY)).isEqualTo("Policy")
+            }
+            assertThat(requests.toList()).isEqualTo(listOf("A GET $instance/privacy_policy"))
         }
     }
 

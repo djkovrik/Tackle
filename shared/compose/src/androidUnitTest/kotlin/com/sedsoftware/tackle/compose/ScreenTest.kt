@@ -24,6 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateInstanceRu160",
                 "CandidateAuthSplashRu160",
                 "CandidateAuthConnectionFailedRu160",
                 "CandidateAuthRetryingRu160",
@@ -212,6 +213,8 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            // D08.69 changes the shared header on both tabs. Preserve all five historical pairs.
+            "Instance", "InstanceDocumentsUnavailable", "InstanceAnnouncements", "InstanceWriteError", "InstanceReloadError",
             "AuthSplash", "AuthConnectionFailed",
             "AuthSignIn", "AuthServerDetails", "AuthRegistrationClosed",
             "AuthRegistrationOpen", "AuthRegistrationApproval", "AuthRegistrationInvite",
@@ -274,6 +277,8 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateInstanceFourRules", "CandidateInstanceThreeRules", "CandidateInstanceDocumentsOpen",
+            "CandidateInstanceReadErrors", "CandidateInstanceRu160", "CandidateInstanceEn160",
             "CandidateAuthSplashCompact",
             "CandidateAuthSplashRu160",
             "CandidateAuthSplashEn160",

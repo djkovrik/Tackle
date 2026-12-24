@@ -1,22 +1,26 @@
 package com.sedsoftware.tackle.instance.domain
 
 import com.sedsoftware.tackle.domain.api.InstanceApi
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.Announcement
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.InstanceDocument
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 internal class InstanceManager(
     private val api: InstanceApi,
     private val initial: suspend () -> Instance?,
     private val sessionActive: () -> Boolean,
+    private val session: PostRequest? = null,
 ) {
     fun isCurrent(): Boolean = sessionActive()
 
     suspend fun cached(): Instance? = request { initial() }.getOrNull()
 
-    suspend fun info(): Result<Instance> = request { getServerInfo() }
+    suspend fun info(): Result<Instance> = overview { getServerInfo() }
 
-    suspend fun document(document: InstanceDocument): Result<String?> = request {
+    suspend fun document(document: InstanceDocument): Result<String?> = overview {
         getInstanceDocument(document)?.takeIf(String::isNotBlank)
     }
 
@@ -57,6 +61,9 @@ internal class InstanceManager(
     }
 
     private fun Announcement.reacted(name: String): Boolean = reactions.any { it.name == name && it.me }
+
+    private suspend fun <T> overview(operation: suspend InstanceApi.() -> T): Result<T> =
+        withContext(session ?: EmptyCoroutineContext) { request(operation) }
 
     private suspend fun <T> request(operation: suspend InstanceApi.() -> T): Result<T> = runCatching {
         check(isCurrent())

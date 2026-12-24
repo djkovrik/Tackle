@@ -580,17 +580,23 @@ class RootComponentDefault internal constructor(
         componentContext: ComponentContext,
         output: (ComponentOutput) -> Unit,
     ): Child = when (config) {
-        Config.Instance -> Child.Instance(
-            InstanceComponentDefault(
-                componentContext = componentContext,
-                storeFactory = actions.storeFactory,
-                api = actions.api,
-                initial = actions.instance,
-                sessionActive = session.currentSessionCheck(),
-                onBack = ::onBack,
-                dispatchers = dispatchers,
+        Config.Instance -> {
+            val sameSession = session.currentSessionCheck()
+            Child.Instance(
+                InstanceComponentDefault(
+                    componentContext = componentContext,
+                    storeFactory = actions.storeFactory,
+                    api = actions.api,
+                    initial = actions.instance,
+                    session = session.profileRequest(sameSession),
+                    sessionRevision = session.sessionRevision,
+                    activeRoute = { stack.active.configuration == config },
+                    sessionActive = sameSession,
+                    onBack = ::onBack,
+                    dispatchers = dispatchers,
+                )
             )
-        )
+        }
         Config.Inbox -> inbox(componentContext, output)
     }
 

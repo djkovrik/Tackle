@@ -20,4 +20,8 @@
     <string name="instance_mark_read">Отметить как прочитанное</string>
     <string name="instance_add_reaction">Добавить реакцию %1$s</string>
     <string name="instance_remove_reaction">Убрать реакцию %1$s</string>
+    <string name="instance_documents">Документы</string>
+    <string name="instance_show_all">Показать все %1$d</string>
+    <string name="instance_hide_rules">Свернуть</string>
+    <string name="instance_retry_browser">Повторить открытие %1$s в браузере</string>
 </resources>

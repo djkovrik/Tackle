@@ -21,7 +21,7 @@ internal abstract class TackleInstanceApi(
 
     override suspend fun getServerInfo(): Instance =
         doRequest<InstanceResponse, Instance>(
-            requestUrl = "$instanceUrl/api/v2/instance",
+            requestUrl = "${requestHost()}/api/v2/instance",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = InstanceMapper::map,
@@ -35,7 +35,7 @@ internal abstract class TackleInstanceApi(
         }
         return try {
             executeRequest(
-                requestUrl = "$instanceUrl/api/v1/instance/$path",
+                requestUrl = "${requestHost()}/api/v1/instance/$path",
                 requestMethod = HttpMethod.Get,
                 authenticated = true,
                 responseMapper = { response ->

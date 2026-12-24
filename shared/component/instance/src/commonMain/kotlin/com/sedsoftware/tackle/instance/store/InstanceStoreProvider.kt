@@ -47,7 +47,10 @@ internal class InstanceStoreProvider(
                     }
                 }
                 onIntent<Intent.Refresh> {
-                    Section.entries.forEach { forward(Action.Load(it)) }
+                    val model = state().model
+                    if (model.loading.isEmpty() && model.busyId == null) {
+                        Section.entries.forEach { forward(Action.Load(it)) }
+                    }
                 }
                 onIntent<Intent.Retry> {
                     if (it.section in state().model.errors) forward(Action.Load(it.section))
@@ -133,7 +136,9 @@ internal class InstanceStoreProvider(
                     Msg.Expired -> State()
                 }
             },
-        ) {}
+        ) {
+            override fun isCurrent(): Boolean = manager.isCurrent()
+        }
 
     private fun State.start(section: Section, id: String? = null): State = copy(
         model = model.copy(

@@ -20,4 +20,8 @@
     <string name="instance_mark_read">Mark as read</string>
     <string name="instance_add_reaction">Add reaction %1$s</string>
     <string name="instance_remove_reaction">Remove reaction %1$s</string>
+    <string name="instance_documents">Documents</string>
+    <string name="instance_show_all">Show all %1$d</string>
+    <string name="instance_hide_rules">Collapse</string>
+    <string name="instance_retry_browser">Retry opening %1$s in browser</string>
 </resources>

@@ -19,6 +19,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.InstanceDocument
 import com.sedsoftware.tackle.network.NetworkModule
 import com.sedsoftware.tackle.network.NetworkModuleDependencies
@@ -183,6 +186,11 @@ class InstanceNavigationTest : NavigationTestSession() {
             block()
         }
     }
+
+    override fun testSettings(instance: Instance, own: Account): TackleSettings =
+        object : TackleSettings by super.testSettings(instance, own) {
+            override var domainNormalized = "http://127.0.0.1:${server.address.port}"
+        }
 
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi {
         val token = credentials.token
