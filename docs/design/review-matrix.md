@@ -87,4 +87,4 @@ ID открывает критерии D09, название ведёт к сц�
 | [M08.5](migration-features.md#m08) | [Объявления](testing-handoff.md#m08-5) | D08.70 | [bb6b72dc](https://github.com/djkovrik/Tackle/commit/bb6b72dc6e5c5fba38407e56e0d2d0ccbdb8d95f) | [9 / 9](review.html#M08.5) |
 | [M09.1](migration.md#m09) | [Сверка маршрутов](testing-handoff.md#m09-1) | D08.71, D08.72 | [2d53ac16](https://github.com/djkovrik/Tackle/commit/2d53ac165fd78bdbea63573aa1d6a40da3c45e6f) | [2 / 2](review.html#M09.1) |
 | [M09.2](migration.md#m09) | [Очистка и лицензии](testing-handoff.md#m09-2) | D01–D05 | [16b0d829](https://github.com/djkovrik/Tackle/commit/16b0d8299fd60cd3e526593f3766cfe9c8ea2986) | [126 / 126](review.html#M09.2) |
-| [M09.3](migration.md#m09) | [Проверки и передача](testing-handoff.md#m09-3) | D01–D09 | [прогон](m09-3.md) | [все](review.html) |
+| [M09.3](migration.md#m09) | [Проверки и передача](testing-handoff.md#m09-3) | D01–D09 | [4bb8ed09](https://github.com/djkovrik/Tackle/commit/4bb8ed0977e4d0849690ad25feed177ce6c0034e) | [все](review.html) |
