@@ -20,6 +20,8 @@ interface AuthComponentGateways {
     }
 
     interface Settings {
+        val sessionRevision: Long?
+            get() = null
         var domainNormalized: String
         var domainShort: String
         var clientId: String

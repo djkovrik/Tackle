@@ -256,3 +256,53 @@ private fun PreviewCandidateAuthBrowserRegistrationFailed() = BrowserResult(Brow
 @Preview
 @Composable
 private fun PreviewCandidateAuthBrowserReopened() = BrowserResult(BrowserNotice.REOPENED)
+
+@Composable
+private fun StartupPreview(state: CredentialsState, compact: Boolean = false) = ScreenPreview {
+    AuthContent(AuthComponentPreview(credentialsState = state), if (compact) Modifier.height(416.dp) else Modifier)
+}
+
+@Composable
+private fun NarrowStartup(state: CredentialsState) = ScreenPreview {
+    NarrowAuth { AuthContent(AuthComponentPreview(credentialsState = state)) }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthSplashCompact() = StartupPreview(CredentialsState.NOT_CHECKED, compact = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthSplashRu160() = NarrowStartup(CredentialsState.NOT_CHECKED)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthSplashEn160() = NarrowStartup(CredentialsState.NOT_CHECKED)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthConnectionFailedCompact() = StartupPreview(CredentialsState.EXISTING_USER_CHECK_FAILED, compact = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthConnectionFailedRu160() = NarrowStartup(CredentialsState.EXISTING_USER_CHECK_FAILED)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthConnectionFailedEn160() = NarrowStartup(CredentialsState.EXISTING_USER_CHECK_FAILED)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthRetrying() = StartupPreview(CredentialsState.RETRYING)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthRetryingCompact() = StartupPreview(CredentialsState.RETRYING, compact = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthRetryingRu160() = NarrowStartup(CredentialsState.RETRYING)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthRetryingEn160() = NarrowStartup(CredentialsState.RETRYING)

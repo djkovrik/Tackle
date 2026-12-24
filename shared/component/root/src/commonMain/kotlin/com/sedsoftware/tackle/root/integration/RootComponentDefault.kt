@@ -27,7 +27,8 @@ import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.essenty.statekeeper.SerializableContainer
 import com.arkivanov.essenty.statekeeper.consumeRequired
-import kotlinx.serialization.builtins.ListSerializer
+import com.arkivanov.essenty.instancekeeper.InstanceKeeper
+import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
@@ -103,6 +104,8 @@ import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
@@ -338,10 +341,15 @@ class RootComponentDefault internal constructor(
 
     private val childNavigation: StackNavigation<Config> = StackNavigation()
 
-    private val exceptionHandler: TackleExceptionHandler =
-        TackleExceptionHandler(
-            logoutAction = { signOut(revoke = false) }
-        )
+    private val revocation = instanceKeeper.getOrCreate { Revocation(dispatchers) }
+    private val exceptionHandler = revocation.handler
+
+    private fun handleError(error: Throwable) {
+        val current = session.currentSessionCheck()
+        exceptionHandler.consume(error, scope) {
+            if (current()) signOut(revoke = false)
+        }
+    }
 
     private val historyNavigation = SlotNavigation<String>()
 
@@ -356,19 +364,21 @@ class RootComponentDefault internal constructor(
                 componentContext = context,
                 dispatchers = dispatchers,
                 load = { actions.api.getStatusHistory(id) },
-                onError = { exceptionHandler.consume(it, scope) },
+                onError = ::handleError,
                 dismiss = historyNavigation::dismiss,
                 current = session.currentSessionCheck(),
             )
         }
 
+    private val routes = SessionRoutes(session)
+
     private val stack: Value<ChildStack<Config, Child>> =
         childStack(
             source = childNavigation,
+            key = "SessionRoutes",
             initialStack = { listOf<Config>(Config.Auth) },
-            // A retained media payload cannot be revalidated against a fresh session.
-            saveStack = { SerializableContainer(it.withoutViewers().map(editors::forSave), ListSerializer(Config.serializer())) },
-            restoreStack = { it.consumeRequired(ListSerializer(Config.serializer())).withoutViewers() },
+            saveStack = { routes.save(it, editors::forSave) },
+            restoreStack = routes::restore,
             handleBackButton = true,
             childFactory = ::createChild,
         )
@@ -387,6 +397,11 @@ class RootComponentDefault internal constructor(
     init {
         // Keep a tap in memory while Auth verifies credentials or a form holds unsaved changes.
         observeCachePrompt(stack)
+        routes.observeReplacement(scope) {
+            leaveMain()
+            session.closeQuotes()
+            childNavigation.replaceAll(Config.Auth)
+        }
         var previous = stack.active.instance
         val subscription = stack.subscribe { state ->
             if (previous !== state.active.instance) {
@@ -450,6 +465,8 @@ class RootComponentDefault internal constructor(
                 Child.Auth(authComponent(componentContext, output))
 
             Config.Main -> {
+                revocation.signedIn()
+                routes.enter()
                 session.ready()
                 mainComponent(componentContext, output)
             }
@@ -767,25 +784,19 @@ class RootComponentDefault internal constructor(
         )
     }
 
-    private fun signOut(revoke: Boolean) {
+    private fun leaveMain() {
+        routes.leave()
         push.clear()
         editors.cancel()
-        val revokeToken = session.clear(revoke)
         descriptions.dismiss()
         historyNavigation.dismiss()
+    }
+
+    private fun signOut(revoke: Boolean) {
+        leaveMain()
+        val revokeToken = session.clear(revoke)
         childNavigation.replaceAll(Config.Auth)
-        if (revokeToken != null) {
-            val signedOut = session.currentSessionCheck()
-            scope.launch {
-                try {
-                    revokeToken()
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (signedOut()) exceptionHandler.consume(TackleException.TokenRevocationFailed, scope)
-                }
-            }
-        }
+        if (revokeToken != null) revocation.start(revokeToken)
     }
 
     private fun onUpdated(status: Status) {
@@ -830,31 +841,6 @@ class RootComponentDefault internal constructor(
         stack.value.items.forEach { it.instance.updateRow(status) }
     }
 
-    private fun onPublished(status: Status) {
-        val editor = stack.active.configuration as? Config.Editor ?: return
-        stack.value.backStack.forEach { (it.instance as? Child.Inbox)?.component?.refresh() }
-        if (editor.reply == null) {
-            childNavigation.pop()
-            (stack.active.instance as? Child.Main)?.component?.showCreatedStatus(status)
-            return
-        }
-
-        val history = stack.value.backStack
-        val previous = history.lastOrNull()?.instance
-        var returnToThread = false
-        history.forEach { entry ->
-            val child = entry.instance
-            if (child is Child.Thread && child.component.showReply(status) && child === previous) {
-                returnToThread = true
-            }
-        }
-        if (returnToThread) {
-            childNavigation.pop()
-        } else {
-            childNavigation.replaceCurrent(Config.Thread(status.id))
-        }
-    }
-
     internal fun onDeleted(id: String) {
         checkEdit(id)
         editors.checkSource(id)
@@ -864,7 +850,7 @@ class RootComponentDefault internal constructor(
         stack.value.items.forEach { it.instance.removeRow(id) }
     }
 
-    private val editors by lazy { EditorOpening(stack, scope, childNavigation, session) }
+    private val editors by lazy { EditorNavigation(stack, scope, childNavigation, session) }
 
     private fun onProfileOutput(output: ComponentOutput.ProfileTab) {
         when (output) {
@@ -916,7 +902,7 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.StatusEditor.StatusPublished -> {
-                onPublished(output.status)
+                editors.onPublished(output.status)
             }
 
             is ComponentOutput.StatusEditor.ScheduledStatusPublished -> {
@@ -924,7 +910,7 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.Common.ErrorCaught -> {
-                exceptionHandler.consume(output.throwable, scope)
+                handleError(output.throwable)
             }
 
             is ComponentOutput.SingleStatus -> onStatusOutput(output)
@@ -1269,6 +1255,13 @@ private fun ComponentOutput.opensFromList(config: Config): Boolean =
     config is Config.ListTimeline && this is ComponentOutput.SingleStatus &&
         this !is ComponentOutput.SingleStatus.Updated && this !is ComponentOutput.SingleStatus.Deleted
 
+private fun ComponentOutput.isStaleOutput(config: Config, current: () -> Boolean): Boolean {
+    if (config == Config.Main) return !current()
+    if (this !is ComponentOutput.Common.ErrorCaught) return false
+    // Auth handles invalid credentials itself. Public lookups cannot expire another session.
+    return if (config == Config.Auth) (throwable as? TackleException)?.action == TackleException.Action.LOGOUT else !current()
+}
+
 private fun ComponentContext.routeOutput(
     config: Config,
     current: () -> Boolean,
@@ -1277,6 +1270,7 @@ private fun ComponentContext.routeOutput(
 ): (ComponentOutput) -> Unit {
     return output@{ event ->
         if (lifecycle.state == Lifecycle.State.DESTROYED) return@output
+        if (event.isStaleOutput(config, current)) return@output
         val history = event is ComponentOutput.SingleStatus.HistoryRequested
         val description = event is ComponentOutput.SingleStatus.AlternateTextClicked
         val media = event is ComponentOutput.SingleStatus.ViewImage || event is ComponentOutput.SingleStatus.ViewVideo
@@ -1300,7 +1294,72 @@ private fun ComponentContext.routeOutput(
 }
 
 
-private class EditorOpening(
+private class SessionRoutes(private val session: SessionManager) {
+    private var mainRevision: Long? = null
+
+    @Serializable
+    private data class SavedRoutes(val revision: Long?, val routes: List<Config>)
+
+    fun enter() {
+        mainRevision = session.sessionRevision?.value
+    }
+
+    fun leave() {
+        mainRevision = null
+    }
+
+    // A retained media payload cannot be revalidated against a fresh session.
+    fun save(routes: List<Config>, forSave: (Config) -> Config): SerializableContainer =
+        SerializableContainer(SavedRoutes(mainRevision, routes.withoutViewers().map(forSave)), SavedRoutes.serializer())
+
+    fun restore(container: SerializableContainer): List<Config> {
+        val saved = container.consumeRequired(SavedRoutes.serializer())
+        return if (session.canRestore(saved.revision)) saved.routes.withoutViewers() else listOf(Config.Auth)
+    }
+
+    fun observeReplacement(scope: CoroutineScope, recheck: () -> Unit) {
+        val revisions = session.sessionRevision ?: return
+        scope.launch {
+            revisions.collectLatest { revision ->
+                val previous = mainRevision ?: return@collectLatest
+                if (revision == previous) return@collectLatest
+                // Coalesce synchronous identity changes. The old child cannot emit commands in the meantime.
+                delay(1)
+                if (mainRevision == previous && revisions.value == revision) recheck()
+            }
+        }
+    }
+}
+
+private class Revocation(dispatchers: TackleDispatchers) : InstanceKeeper.Instance {
+    val handler = TackleExceptionHandler()
+    private val scope = CoroutineScope(dispatchers.main)
+
+    // Editing the server or cancelling an OAuth attempt does not end the signed-out visit.
+    private var signedOutVisit: Any? = null
+
+    fun signedIn() {
+        signedOutVisit = null
+    }
+
+    fun start(revoke: suspend () -> Unit) {
+        val visit = Any()
+        signedOutVisit = visit
+        scope.launch {
+            try {
+                revoke()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                if (signedOutVisit === visit) handler.reportRevocationFailure { signedOutVisit === visit }
+            }
+        }
+    }
+
+    override fun onDestroy() = scope.cancel()
+}
+
+private class EditorNavigation(
     private val stack: Value<ChildStack<Config, Child>>,
     private val scope: CoroutineScope,
     private val childNavigation: StackNavigation<Config>,
@@ -1308,6 +1367,31 @@ private class EditorOpening(
 ) {
     private var openingQuote: QuoteTarget? = null
     private var openingEditor: Job? = null
+
+    fun onPublished(status: Status) {
+        val editor = stack.active.configuration as? Config.Editor ?: return
+        stack.value.backStack.forEach { (it.instance as? Child.Inbox)?.component?.refresh() }
+        if (editor.reply == null) {
+            childNavigation.pop()
+            (stack.active.instance as? Child.Main)?.component?.showCreatedStatus(status)
+            return
+        }
+
+        val history = stack.value.backStack
+        val previous = history.lastOrNull()?.instance
+        var returnToThread = false
+        history.forEach { entry ->
+            val child = entry.instance
+            if (child is Child.Thread && child.component.showReply(status) && child === previous) {
+                returnToThread = true
+            }
+        }
+        if (returnToThread) {
+            childNavigation.pop()
+        } else {
+            childNavigation.replaceCurrent(Config.Thread(status.id))
+        }
+    }
 
     fun open(config: Config.Editor) {
         val origin = stack.active.instance

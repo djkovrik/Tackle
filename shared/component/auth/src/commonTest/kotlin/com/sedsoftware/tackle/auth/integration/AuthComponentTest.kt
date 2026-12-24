@@ -115,15 +115,11 @@ class AuthComponentTest : ComponentTest<AuthComponent>() {
     }
 
     @Test
-    fun `onRetryButtonClick should proceed with retrying`() = runTest {
-        asUnauthorized()
-        // when
-        // then
-        assertThat(activeModel.credentialsState).isEqualTo(CredentialsState.UNAUTHORIZED)
-        // and when
+    fun `retry outside the connection screen cannot start verification`() {
         asAuthorized()
         component.onRetryButtonClick()
-        assertThat(activeModel.credentialsState).isEqualTo(CredentialsState.AUTHORIZED)
+        assertThat(activeModel.credentialsState).isEqualTo(CredentialsState.UNAUTHORIZED)
+        verifySuspend(exactly(0)) { api.verifyCredentials() }
     }
 
     @Test

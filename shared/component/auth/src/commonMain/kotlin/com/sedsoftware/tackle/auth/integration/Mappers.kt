@@ -18,6 +18,7 @@ internal val stateToModel: (State) -> Model = {
         browserNotice = it.browserNotice,
         browserAttempt = it.browserAttempt,
         credentialsState = it.credentialsState,
+        focusAfterRetry = it.focusAfterRetry,
         isLoadingServerInfo = it.instanceInfoState == InstanceInfoState.LOADING,
         isServerInfoLoaded = it.instanceInfoState == InstanceInfoState.LOADED,
         isServerInfoError = it.instanceInfoState == InstanceInfoState.ERROR,

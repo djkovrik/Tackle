@@ -73,6 +73,12 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 
 abstract class PostCommandsFixture : NavigationTestSession() {
+    // Inspect late callbacks while their old route is still mounted. Advance separately
+    // to check the replacement, without racing the JVM timer on a background thread.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    protected val visitClock = kotlinx.coroutines.test.UnconfinedTestDispatcher()
+    override val mainDispatcher: kotlinx.coroutines.CoroutineDispatcher = visitClock
+
     protected val sample = StatusPreviewStubs.status
     protected val own = sample.copy(
         id = "41", account = sample.account.copy(id = credentials.id, acct = credentials.username, displayName = "Owner"),

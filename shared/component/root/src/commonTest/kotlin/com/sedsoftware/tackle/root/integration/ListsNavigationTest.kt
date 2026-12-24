@@ -140,7 +140,7 @@ abstract class ListNavigationFixture : ComponentTest<RootComponent>() {
         database = database,
         settings = settings,
         platformTools = tools,
-        dispatchers = testDispatchers,
+        dispatchers = testDispatchers.withPausedSessionClock(),
     )
 }
 

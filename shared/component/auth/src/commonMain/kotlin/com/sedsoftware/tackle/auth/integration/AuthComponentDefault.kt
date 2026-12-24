@@ -87,7 +87,7 @@ class AuthComponentDefault(
     }
 
     override fun onRetryButtonClick() {
-        store.accept(AuthStore.Intent.OnRetryButtonClicked)
+        if (visit.value.active) store.accept(AuthStore.Intent.OnRetryButtonClicked)
     }
 
     override fun onAuthenticateClick() {

@@ -105,7 +105,10 @@
     <string name="auth_mastodon_description">Your Mastodon account is registered on a specific server. Its address comes after the last @ in your full account name.</string>
     <string name="auth_server_description">Each server has its own rules. You can talk to people on other servers.</string>
     <string name="auth_server_info_fetch">Checking server…</string>
-    <string name="auth_failed_to_connect">Failed to connect the server</string>
+    <string name="auth_failed_to_connect">Could not connect</string>
+    <string name="auth_connection_hint">Check your connection or try again later.</string>
+    <string name="auth_checking_account">Checking account…</string>
+    <string name="auth_checking">Checking…</string>
 
     <!-- Main component -->
     <string name="main_tab_home">Home</string>

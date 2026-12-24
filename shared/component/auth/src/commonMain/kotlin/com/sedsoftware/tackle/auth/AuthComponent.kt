@@ -39,5 +39,6 @@ interface AuthComponent : BackHandlerOwner {
         val registrationActive: Boolean = false,
         val browserNotice: AuthComponent.BrowserNotice? = null,
         val browserAttempt: Long = 0,
+        val focusAfterRetry: Boolean = false,
     )
 }

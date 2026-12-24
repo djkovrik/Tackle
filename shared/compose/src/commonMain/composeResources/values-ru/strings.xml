@@ -102,7 +102,10 @@
     <string name="auth_mastodon_description">Ваш аккаунт Mastodon зарегистрирован на конкретном сервере. Его адрес указан после последнего знака @ в полном имени аккаунта.</string>
     <string name="auth_server_description">У каждого сервера свои правила. Вы можете общаться с людьми на других серверах.</string>
     <string name="auth_server_info_fetch">Проверяем сервер…</string>
-    <string name="auth_failed_to_connect">Не удалось соединиться с сервером</string>
+    <string name="auth_failed_to_connect">Не удалось подключиться</string>
+    <string name="auth_connection_hint">Проверьте подключение или попробуйте позже.</string>
+    <string name="auth_checking_account">Проверяем аккаунт…</string>
+    <string name="auth_checking">Проверяем…</string>
 
     <!-- Main component -->
     <string name="main_tab_home">Главная</string>

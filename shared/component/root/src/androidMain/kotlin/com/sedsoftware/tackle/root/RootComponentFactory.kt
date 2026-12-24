@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.root
 import android.content.Context
 import app.cash.sqldelight.db.SqlDriver
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.essenty.instancekeeper.getOrCreateSimple
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.russhwolf.settings.Settings
 import com.sedsoftware.tackle.database.DatabaseModule
@@ -30,11 +31,14 @@ fun RootComponentFactory(
     onSessionReady: (TackleSettings) -> Unit = {},
     onSessionEnded: (TackleSettings) -> Unit = {},
 ): RootComponent {
-    val settingsModule = SettingsModule(
-        dependencies = object : SettingsModuleDependencies {
-            override val settings: Settings = SharedSettingsFactory(context)
-        }
-    )
+    // Retained stores and the replacement Root must observe the same session generation.
+    val settingsModule = componentContext.instanceKeeper.getOrCreateSimple {
+        SettingsModule(
+            dependencies = object : SettingsModuleDependencies {
+                override val settings: Settings = SharedSettingsFactory(context.applicationContext)
+            }
+        )
+    }
 
     val databaseModule = DatabaseModule(
         dependencies = object : DatabaseModuleDependencies {

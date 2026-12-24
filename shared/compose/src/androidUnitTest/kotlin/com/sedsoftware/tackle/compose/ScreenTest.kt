@@ -24,6 +24,9 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateAuthSplashRu160",
+                "CandidateAuthConnectionFailedRu160",
+                "CandidateAuthRetryingRu160",
                 "CandidateAuthBrowserLoginRu160", "CandidateAuthBrowserRegistrationRu160",
                 "CandidateAuthEntryRu160", "CandidateAuthInviteRu160",
                 "CandidateAuthKeyboardRu160", "CandidateAuthHelpRu160",
@@ -209,6 +212,7 @@ class ScreenTest(
         }
 
         private val migrated = setOf(
+            "AuthSplash", "AuthConnectionFailed",
             "AuthSignIn", "AuthServerDetails", "AuthRegistrationClosed",
             "AuthRegistrationOpen", "AuthRegistrationApproval", "AuthRegistrationInvite",
             "AuthWaiting", "AuthRegistrationWaiting",
@@ -270,6 +274,16 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateAuthSplashCompact",
+            "CandidateAuthSplashRu160",
+            "CandidateAuthSplashEn160",
+            "CandidateAuthConnectionFailedCompact",
+            "CandidateAuthConnectionFailedRu160",
+            "CandidateAuthConnectionFailedEn160",
+            "CandidateAuthRetrying",
+            "CandidateAuthRetryingCompact",
+            "CandidateAuthRetryingRu160",
+            "CandidateAuthRetryingEn160",
             "CandidateAuthBrowserLoginRu160",
             "CandidateAuthBrowserLoginEn160",
             "CandidateAuthBrowserRegistrationRu160",

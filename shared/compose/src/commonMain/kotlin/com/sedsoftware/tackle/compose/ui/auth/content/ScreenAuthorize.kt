@@ -102,6 +102,7 @@ internal fun ScreenAuthorize(
     component: AuthComponent,
     model: AuthComponent.Model,
     modifier: Modifier = Modifier,
+    focusOnEntry: Boolean = false,
 ) {
     MulberryTheme {
         val heading = remember(component) { FocusRequester() }
@@ -132,6 +133,12 @@ internal fun ScreenAuthorize(
                 }
             }
         }
+        if (focusOnEntry) {
+            LaunchedEffect(component) {
+                withFrameNanos { }
+                if (component.visit.value.active) heading.requestFocus()
+            }
+        }
         LaunchedEffect(component, waiting, model.browserAttempt, visit) {
             val browserScreen = model.browserAttempt > 0 && (waiting || model.isServerInfoLoaded)
             if (visit.active && !model.isLearnMoreVisible && browserScreen) {
@@ -159,7 +166,7 @@ internal fun ScreenAuthorize(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SignInHeader(compact: Boolean) = Column {
+internal fun SignInHeader(compact: Boolean) = Column {
     val type = MaterialTheme.typography
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),

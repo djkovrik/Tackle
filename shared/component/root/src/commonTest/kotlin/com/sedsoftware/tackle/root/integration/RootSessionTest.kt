@@ -31,13 +31,16 @@ import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import kotlinx.coroutines.CompletableDeferred
 import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.stack.active
+import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.essenty.lifecycle.resume
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.auth.AuthComponent
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.model.UserPreferences
@@ -100,6 +103,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -129,7 +133,93 @@ class AccountPollsTest {
     }
 }
 
-class RootSessionTest : ComponentTest<RootComponent>() {
+internal abstract class RootSessionFixture : ComponentTest<RootComponent>() {
+    protected val settings = SessionSettings()
+    protected val revision = MutableStateFlow(0L)
+    private val identity = object : TackleSettings by settings, SessionRevisionSource {
+        override val sessionRevision = revision
+    }
+    protected var host = lifecycle
+    protected var systemBack = BackDispatcher()
+    protected var stateKeeper = StateKeeperDispatcher()
+
+    protected val sessions = mutableListOf<String>()
+    protected val authorized = mock<AuthorizedApi>()
+    protected val oauth = mock<OAuthApi>()
+    protected val tools = mock<TacklePlatformTools>()
+    protected lateinit var authOutput: (ComponentOutput) -> Unit
+    protected lateinit var mainOutput: (ComponentOutput) -> Unit
+    protected lateinit var threadOutput: (ComponentOutput) -> Unit
+    protected var editorQuote: QuoteTarget? = null
+    protected var editorReply: ReplyTarget? = null
+    protected lateinit var editorOutput: (ComponentOutput) -> Unit
+
+    @BeforeTest
+    fun signIn() {
+        stubSession(authorized)
+        setUp()
+        authOutput(ComponentOutput.Auth.AuthFlowCompleted)
+    }
+
+    @AfterTest
+    fun close() {
+        host.destroy()
+        tearDown()
+    }
+
+    override fun createComponent(): RootComponent = RootComponentDefault(
+        componentContext = DefaultComponentContext(host, backHandler = systemBack, stateKeeper = stateKeeper),
+        dispatchers = testDispatchers.withPausedSessionClock(),
+        session = testSession(identity, oauth, sessions),
+        actions = StatusDependencies(DefaultStoreFactory(), authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
+            val limits = Instance.Config.Statuses(maxCharacters = 64)
+            val instance = Instance(domain = settings.domainShort, config = Instance.Config(statuses = limits))
+            val database = mock<TackleDatabase> {
+                everySuspend { getCachedInstanceInfo() } returns flowOf(instance)
+            }
+            val api = EditComponentApi(authorized, settings, database)
+            EditComponentDefault(context, DefaultStoreFactory(), api, id, testDispatchers, output)
+        },
+        authComponent = { _, output -> authOutput = output; mock<AuthComponent>() },
+        mainComponent = { context, output ->
+            mainOutput = output
+            testMain(context, settings, authorized, tools, testDispatchers, output)
+        },
+        editorComponent = { _, reply, quote, _, output ->
+            editorQuote = quote
+            editorReply = reply
+            editorOutput = output
+            mock<EditorComponent> { every { onBackButtonClick() } calls { output(ComponentOutput.StatusEditor.BackButtonClicked) } }
+        },
+        mediaComponent = { _, _, _, _, _ -> error("Unexpected media") },
+        scheduledComponent = { context, initial, back, output ->
+            ScheduledComponentDefault(
+                context, DefaultStoreFactory(), ScheduledComponentApi(authorized, EditorTabComponentSettings(settings)),
+                back, output, testDispatchers, initial,
+            )
+        },
+        timelineComponent = { context, timeline, back, output ->
+            testTimeline(context, authorized, settings, testDispatchers, timeline, back, output)
+        },
+        threadComponent = { context, id, back, output ->
+            threadOutput = output
+            ThreadComponentDefault(
+                componentContext = context,
+                storeFactory = DefaultStoreFactory(),
+                api = mock(),
+                settings = mock<StatusComponentGateways.Settings> { every { ownUserId } returns settings.ownId },
+                tools = mock<StatusComponentGateways.Tools> { every { getCurrentLocale() } returns AppLocale("English", "en") },
+                dispatchers = testDispatchers,
+                output = output,
+                onBackClicked = back,
+                statusId = id,
+                gateway = ThreadComponentApi(authorized),
+            )
+        },
+    )
+}
+
+internal class RootSessionTest : RootSessionFixture() {
     @Test
     fun windowCloseProtectsProfileUnderPreferencesWithoutPoppingTheRoute() =
         checkWindowClose(component, mainOutput)
@@ -144,34 +234,6 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     @Test
     fun cacheClearingKeepsSessionAndPreferencesAndRefreshHandlesUnauthorized() =
         component.checkPreferences(settings, mainOutput, tools, authorized)
-
-    private val settings = SessionSettings()
-    private var systemBack = BackDispatcher()
-    private var stateKeeper = StateKeeperDispatcher()
-
-    private val sessions = mutableListOf<String>()
-    private val authorized = mock<AuthorizedApi>()
-    private val oauth = mock<OAuthApi>()
-    private val tools = mock<TacklePlatformTools>()
-    private lateinit var authOutput: (ComponentOutput) -> Unit
-    private lateinit var mainOutput: (ComponentOutput) -> Unit
-    private lateinit var threadOutput: (ComponentOutput) -> Unit
-    private var editorQuote: QuoteTarget? = null
-    private var editorReply: ReplyTarget? = null
-    private lateinit var editorOutput: (ComponentOutput) -> Unit
-
-    @BeforeTest
-    fun signIn() {
-        stubSession(authorized)
-        setUp()
-        authOutput(ComponentOutput.Auth.AuthFlowCompleted)
-    }
-
-    @AfterTest
-    fun close() {
-        lifecycle.destroy()
-        tearDown()
-    }
 
     @Test
     fun publicationReturnsToLoadedThreadWithNewReply() =
@@ -709,6 +771,10 @@ class RootSessionTest : ComponentTest<RootComponent>() {
             settings, sessions, { mainOutput(unauthorized()) }, { authOutput(ComponentOutput.Auth.AuthFlowCompleted) },
         )
     }
+}
+
+internal class LogoutSessionTest : RootSessionFixture() {
+    private fun editCases() = EditCases(component, authorized, settings, systemBack, mainOutput) { threadOutput(it) }
 
     @Test
     fun logoutClearsSessionAndIgnoresStaleOutputsAfterNewLogin() = runTest {
@@ -718,12 +784,111 @@ class RootSessionTest : ComponentTest<RootComponent>() {
     }
 
     @Test
-    fun revokeFailureIsReportedAfterLocalLogout() = runTest {
-        everySuspend { oauth.revokeToken(any(), any(), any(), any()) } throws IllegalStateException()
+    fun failedRevocationAfterLocalLogoutLeavesOneAuthAndAllowsOneNewLogin() = runTest {
+        val remote = CompletableDeferred<Unit>()
+        everySuspend { oauth.revokeToken(any(), any(), any(), any()) } calls {
+            component.assertSignedOut(settings)
+            remote.await()
+        }
         val message = async(start = CoroutineStart.UNDISPATCHED) { component.errorMessages.first() }
-        mainOutput(ComponentOutput.ProfileTab.LogoutRequested)
+        val previous = mainOutput
+        repeat(2) { previous(ComponentOutput.ProfileTab.LogoutRequested) }
         component.assertSignedOut(settings)
+        assertThat(message.isCompleted).isEqualTo(false)
+        remote.completeExceptionally(IllegalStateException())
         assertThat(message.await()).isEqualTo(TackleException.TokenRevocationFailed)
+        assertThat(systemBack.back()).isEqualTo(false)
+        component.assertSignedOut(settings)
+
+        settings.domainNormalized = "https://example.org"
+        settings.domainShort = "example.org"
+        settings.ownId = "account"
+        settings.token = "second"
+        repeat(2) { authOutput(ComponentOutput.Auth.AuthFlowCompleted) }
+        previous(unauthorized())
+        assertThat(component.childStack.value.items.single().instance).hasClass(RootComponent.Child.Main::class)
+        assertThat(sessions).isEqualTo(listOf("ready first", "ended first", "ready second"))
+        verifySuspend(exactly(1)) { oauth.revokeToken("https://example.org", "id", "secret", "first") }
+        // Mokkery consumes verified calls. No other revocation may remain.
+        verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun unauthorizedFromLiveMainCannotEndANewerGenerationWithIdenticalCredentials() = runTest {
+        val original = component.childStack.active.instance
+        val pending = mainOutput
+        settings.token = "other"
+        settings.ownId = "other-account"
+        revision.value++
+        settings.token = "first"
+        settings.ownId = "account"
+        revision.value++
+        pending(unauthorized())
+        assertThat(component.childStack.active.instance).isEqualTo(original)
+        assertThat(sessions).isEqualTo(listOf("ready first"))
+        assertThat(settings.token).isEqualTo("first")
+        verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun currentUnauthorizedResponseDisposesBothOpenSheetsAndCannotNavigateBack() = runTest {
+        val pending = CompletableDeferred<List<StatusEdit>>()
+        everySuspend { authorized.getStatusHistory("42") } calls { pending.await() }
+        mainOutput(ComponentOutput.SingleStatus.HistoryRequested("42"))
+        val history = requireNotNull(component.historyDialog.value.child).instance
+        mainOutput(ComponentOutput.SingleStatus.AlternateTextClicked("Private description"))
+        val sheet = requireNotNull(component.alternateTextDialog.value.child).instance
+        pending.completeExceptionally(TackleException.RemoteServerException(null, 401, null))
+        assertThat(sheet.model.value.alternateText.descriptions.isEmpty()).isEqualTo(true)
+        assertThat(history.model.value).isEqualTo(HistoryComponent.Model())
+        assertThat(systemBack.back()).isEqualTo(false)
+        component.assertSignedOut(settings)
+        assertThat(sessions).isEqualTo(listOf("ready first", "ended first"))
+        verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun restoredCredentialsDoNotResurrectAnEditorFromAnEarlierGeneration() {
+        editCases().openDirtyEdit()
+        val saved = stateKeeper.save()
+        host.destroy()
+        settings.token = "other"
+        revision.value++
+        settings.token = "first"
+        revision.value++
+        host = LifecycleRegistry()
+        stateKeeper = StateKeeperDispatcher(saved)
+        systemBack = BackDispatcher()
+        val restored = createComponent()
+        host.resume()
+        assertThat(restored.childStack.value.items.single().instance).hasClass(RootComponent.Child.Auth::class)
+        assertThat(sessions).isEqualTo(listOf("ready first"))
+        assertThat(systemBack.back()).isEqualTo(false)
+    }
+
+    @Test
+    fun forcedLogoutInvalidatesDirtyEditAndPreLogoutSavedStack() = runTest {
+        val edit = editCases().openDirtyEdit()
+        component.windowClose.request { error("Expired draft cannot approve exit") }
+        val prompt = component.windowClose.prompt.value as WindowClose.Prompt.Confirm
+        val saved = stateKeeper.save()
+        mainOutput(unauthorized())
+        prompt.discard()
+        assertThat(component.windowClose.prompt.value).isEqualTo(WindowClose.Prompt.Idle)
+        component.assertSignedOut(settings)
+        edit.onSave()
+        edit.onDiscard()
+        host.destroy()
+        host = LifecycleRegistry()
+        stateKeeper = StateKeeperDispatcher(saved)
+        systemBack = BackDispatcher()
+        val restored = createComponent()
+        host.resume()
+        assertThat(systemBack.back()).isEqualTo(false)
+        restored.assertSignedOut(settings)
+        assertThat(sessions).isEqualTo(listOf("ready first", "ended first"))
+        verifySuspend(exactly(0)) { authorized.updateStatus(any(), any()) }
+        verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
     }
 
     @Test
@@ -746,57 +911,6 @@ class RootSessionTest : ComponentTest<RootComponent>() {
         component.assertSignedOut(settings)
         verifySuspend(exactly(0)) { oauth.revokeToken(any(), any(), any(), any()) }
     }
-
-    override fun createComponent(): RootComponent = RootComponentDefault(
-        componentContext = DefaultComponentContext(lifecycle, backHandler = systemBack, stateKeeper = stateKeeper),
-        dispatchers = testDispatchers,
-        session = testSession(settings, oauth, sessions),
-        actions = StatusDependencies(DefaultStoreFactory(), authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
-            val limits = Instance.Config.Statuses(maxCharacters = 64)
-            val instance = Instance(domain = settings.domainShort, config = Instance.Config(statuses = limits))
-            val database = mock<TackleDatabase> {
-                everySuspend { getCachedInstanceInfo() } returns flowOf(instance)
-            }
-            val api = EditComponentApi(authorized, settings, database)
-            EditComponentDefault(context, DefaultStoreFactory(), api, id, testDispatchers, output)
-        },
-        authComponent = { _, output -> authOutput = output; mock<AuthComponent>() },
-        mainComponent = { context, output ->
-            mainOutput = output
-            testMain(context, settings, authorized, tools, testDispatchers, output)
-        },
-        editorComponent = { _, reply, quote, _, output ->
-            editorQuote = quote
-            editorReply = reply
-            editorOutput = output
-            mock<EditorComponent> { every { onBackButtonClick() } calls { output(ComponentOutput.StatusEditor.BackButtonClicked) } }
-        },
-        mediaComponent = { _, _, _, _, _ -> error("Unexpected media") },
-        scheduledComponent = { context, initial, back, output ->
-            ScheduledComponentDefault(
-                context, DefaultStoreFactory(), ScheduledComponentApi(authorized, EditorTabComponentSettings(settings)),
-                back, output, testDispatchers, initial,
-            )
-        },
-        timelineComponent = { context, timeline, back, output ->
-            testTimeline(context, authorized, settings, testDispatchers, timeline, back, output)
-        },
-        threadComponent = { context, id, back, output ->
-            threadOutput = output
-            ThreadComponentDefault(
-                componentContext = context,
-                storeFactory = DefaultStoreFactory(),
-                api = mock(),
-                settings = mock<StatusComponentGateways.Settings> { every { ownUserId } returns settings.ownId },
-                tools = mock<StatusComponentGateways.Tools> { every { getCurrentLocale() } returns AppLocale("English", "en") },
-                dispatchers = testDispatchers,
-                output = output,
-                onBackClicked = back,
-                statusId = id,
-                gateway = ThreadComponentApi(authorized),
-            )
-        },
-    )
 }
 
 private fun RootComponent.checkLogout(
@@ -1710,6 +1824,11 @@ private class EditCases(
         verifySuspend(exactly(0)) { authorized.updateStatus(any(), any()) }
     }
 
+    fun openDirtyEdit(): EditComponent = openEdit(ownPost()).also {
+        it.onTextChanged("Private revision")
+        assertThat(it.model.value.dirty).isEqualTo(true)
+    }
+
     fun unauthorizedWrite(replaceToken: Boolean) = runTest {
         val post = ownPost()
         val edit = openEdit(post)
@@ -1964,4 +2083,11 @@ private fun RootComponent.checkEndorsements(authorized: AuthorizedApi, mainOutpu
     assertThat(childStack.active.instance).isEqualTo(main)
     verifySuspend(exactly(2)) { authorized.getEndorsements(null) }
     verifySuspend(exactly(1)) { authorized.getEndorsements("007") }
+}
+
+// Inspect stale results while the old route is mounted. StartupNavigationTest also
+// advances past the replacement and exercises the new owner.
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal fun TackleDispatchers.withPausedSessionClock(): TackleDispatchers = object : TackleDispatchers by this {
+    override val main = kotlinx.coroutines.test.UnconfinedTestDispatcher()
 }

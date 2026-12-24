@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.domain
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
@@ -12,14 +13,21 @@ class TackleExceptionHandler(private val logoutAction: () -> Unit = {}) {
 
     private val _messaging: MutableSharedFlow<TackleException> = MutableSharedFlow()
 
-    private val exceptionActions: Map<TackleException.Action, suspend (TackleException) -> Unit> = mapOf(
-        TackleException.Action.SHOW_MESSAGE to { _messaging.emit(it) },
-        TackleException.Action.LOGOUT to { logoutAction.invoke() },
-    )
-
-    fun consume(throwable: Throwable, scope: CoroutineScope) {
+    fun consume(throwable: Throwable, scope: CoroutineScope, onLogout: () -> Unit = logoutAction) {
         val target: TackleException = throwable.wrap()
-        scope.launch { exceptionActions[target.action]?.invoke(target) }
+        scope.launch {
+            when (target.action) {
+                TackleException.Action.SHOW_MESSAGE -> _messaging.emit(target)
+                TackleException.Action.LOGOUT -> onLogout()
+                TackleException.Action.NONE -> Unit
+            }
+        }
+    }
+
+    // A revoke can finish between two Activity owners. Deliver once to the signed-out UI.
+    suspend fun reportRevocationFailure(current: () -> Boolean) {
+        _messaging.subscriptionCount.first { it > 0 }
+        if (current()) _messaging.emit(TackleException.TokenRevocationFailed)
     }
 
     private fun Throwable.wrap(): TackleException =

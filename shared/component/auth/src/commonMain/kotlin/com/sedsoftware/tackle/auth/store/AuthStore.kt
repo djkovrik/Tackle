@@ -15,6 +15,7 @@ internal interface AuthStore : Store<Intent, State, Label> {
 
     sealed interface Intent {
         data class OnTextInput(val text: String) : Intent
+        data object AuthorizationExpired : Intent
         data object OnRetryButtonClicked : Intent
         data object OnAuthenticateButtonClicked : Intent
         data object OnRegisterClicked : Intent
@@ -32,6 +33,7 @@ internal interface AuthStore : Store<Intent, State, Label> {
         val registrationActive: Boolean = false,
         val browserNotice: AuthComponent.BrowserNotice? = null,
         val browserAttempt: Long = 0,
+        val focusAfterRetry: Boolean = false,
         val oauthFlowActive: Boolean = false,
         val instanceInfoState: InstanceInfoState = InstanceInfoState.IDLE,
         val credentialsState: CredentialsState = CredentialsState.NOT_CHECKED,

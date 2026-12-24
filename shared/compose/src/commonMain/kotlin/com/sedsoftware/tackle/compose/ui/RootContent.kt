@@ -150,7 +150,8 @@ fun RootContent(
                     ) {
                         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                             // An outgoing child can remain composed through the exit animation.
-                            if (it.instance !is Child.ViewVideo || it.instance === active) {
+                            val privateExit = active is Child.Auth && it.instance !== active
+                            if (!privateExit && (it.instance !is Child.ViewVideo || it.instance === active)) {
                                 if (active is Child.Lists && it.instance === active) {
                                     val profile = stack.backStack.lastOrNull()?.instance as? Child.AccountProfile
                                     if (profile != null && active.component.model.value.accountHandle != null) {

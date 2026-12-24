@@ -6,7 +6,6 @@ import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -15,13 +14,18 @@ import okio.ByteString.Companion.encodeUtf8
 internal class TackleSettingsInternal(
     private val settings: Settings,
 ) : TackleSettings, SessionAvatarCache {
-    private val revision = MutableStateFlow(0L)
+    private val revision = MutableStateFlow(settings.getLong(PREF_KEY_REVISION, 0L))
     override val sessionRevision = revision.asStateFlow()
 
     private fun setIdentity(key: String, value: String) = withIdentityLock {
         val previous = settings.getValue(key, "")
-        settings.setValue(key, value)
-        if (previous != value) revision.update { it + 1 }
+        if (previous != value) {
+            // Invalidate saved private routes before replacing any identity field.
+            val next = settings.getLong(PREF_KEY_REVISION, 0L) + 1
+            settings.putLong(PREF_KEY_REVISION, next)
+            settings.setValue(key, value)
+            revision.value = next
+        }
     }
 
     init {
@@ -222,6 +226,7 @@ internal class TackleSettingsInternal(
         const val PREF_KEY_CLIENT_SECRET = "cs"
         const val PREF_KEY_VAPID = "vapid"
         const val PREF_KEY_STANDARD_PUSH = "stdPush"
+        const val PREF_KEY_REVISION = "sessionRevision"
         const val PREF_KEY_TOKEN = "tn"
         const val PREF_KEY_AVATAR = "av"
         const val PREF_KEY_USERNAME = "un"

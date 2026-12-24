@@ -33,6 +33,8 @@ internal class AuthStoreProvider(
     private val ioContext: CoroutineContext,
 ) {
 
+    private var verifiedSession: () -> Boolean = { false }
+
     @StoreCreate
     fun create(autoInit: Boolean = true): AuthStore =
         object : AuthStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
@@ -49,10 +51,16 @@ internal class AuthStoreProvider(
 
                 onAction<Action.CheckCurrentCredentials> { action ->
                     launch {
+                        val verification = withContext(ioContext) { manager.verifySession(action.refreshInstance) }
+                        if (!verification.current()) {
+                            dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.EXISTING_USER_CHECK_FAILED))
+                            return@launch
+                        }
                         unwrap(
-                            result = withContext(ioContext) { manager.verifyCredentials(action.refreshInstance) },
+                            result = verification.result,
                             onSuccess = { isCredentialsValid: Boolean ->
                                 if (isCredentialsValid) {
+                                    verifiedSession = verification.current
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.AUTHORIZED))
                                     publish(Label.NavigateToMainScreen)
                                 } else {
@@ -67,7 +75,9 @@ internal class AuthStoreProvider(
                                 } else if (throwable is MissedRegistrationData || throwable.isUnauthorized) {
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.UNAUTHORIZED))
                                 } else {
+                                    // The connection screen already explains this failure and offers retry.
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.EXISTING_USER_CHECK_FAILED))
+                                    return@unwrap
                                 }
                                 if (throwable !is MissedRegistrationData) publish(Label.ErrorCaught(throwable))
                             },
@@ -90,7 +100,7 @@ internal class AuthStoreProvider(
                 }
 
                 onIntent<Intent.OnTextInput> {
-                    if (state().oauthFlowActive) return@onIntent
+                    if (state().oauthFlowActive || state().credentialsState != CredentialsState.UNAUTHORIZED) return@onIntent
                     browserJob?.cancel()
                     dispatch(Msg.TextInput(text = it.text))
                     job?.cancel()
@@ -117,8 +127,14 @@ internal class AuthStoreProvider(
                     }
                 }
 
+                onIntent<Intent.AuthorizationExpired> {
+                    if (state().credentialsState == CredentialsState.AUTHORIZED) {
+                        dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.EXISTING_USER_CHECK_FAILED))
+                    }
+                }
+
                 onIntent<Intent.OnRetryButtonClicked> {
-                    if (state().oauthFlowActive || state().credentialsState == CredentialsState.RETRYING) return@onIntent
+                    if (state().oauthFlowActive || state().credentialsState != CredentialsState.EXISTING_USER_CHECK_FAILED) return@onIntent
                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.RETRYING))
                     forward(Action.CheckCurrentCredentials(refreshInstance = true))
                 }
@@ -226,6 +242,7 @@ internal class AuthStoreProvider(
 
                     is Msg.CredentialsStateChanged -> copy(
                         credentialsState = msg.newState,
+                        focusAfterRetry = credentialsState == CredentialsState.RETRYING && msg.newState == CredentialsState.UNAUTHORIZED,
                         registrationActive = false,
                         oauthFlowActive = false,
                     )
@@ -244,6 +261,10 @@ internal class AuthStoreProvider(
 
             override fun consumeAuthorization(): Boolean {
                 if (delivered || state.credentialsState != CredentialsState.AUTHORIZED) return false
+                if (!verifiedSession()) {
+                    accept(Intent.AuthorizationExpired)
+                    return false
+                }
                 delivered = true
                 return true
             }

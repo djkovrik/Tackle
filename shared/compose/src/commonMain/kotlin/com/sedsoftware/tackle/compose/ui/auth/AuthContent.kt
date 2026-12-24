@@ -1,7 +1,7 @@
 package com.sedsoftware.tackle.compose.ui.auth
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.auth.AuthComponent
@@ -19,27 +19,35 @@ internal fun AuthContent(
     component: AuthComponent,
     modifier: Modifier = Modifier,
 ) {
-    val model: AuthComponent.Model by component.model.subscribeAsState()
+    val model = component.model.subscribeAsState().value
     BackHandler(backHandler = component.backHandler, isEnabled = model.isLearnMoreVisible) {
         component.onHideLearnMore()
     }
 
     when (model.credentialsState) {
         CredentialsState.UNAUTHORIZED -> {
-            ScreenAuthorize(component, model, modifier)
+            ScreenAuthorize(component, model, modifier, focusOnEntry = model.focusAfterRetry)
         }
 
         CredentialsState.EXISTING_USER_CHECK_FAILED,
         CredentialsState.RETRYING -> {
-            ScreenFailedToConnect(
-                isRetrying = model.credentialsState == CredentialsState.RETRYING,
-                onRetryClick = component::onRetryButtonClick,
-            )
+            val visit = component.visit.subscribeAsState().value
+            key(visit) {
+                ScreenFailedToConnect(
+                    modifier = modifier,
+                    isRetrying = model.credentialsState == CredentialsState.RETRYING,
+                    onRetryClick = {
+                        if (visit.active && component.visit.value === visit && component.model.value == model) {
+                            component.onRetryButtonClick()
+                        }
+                    },
+                )
+            }
         }
 
         CredentialsState.NOT_CHECKED,
         CredentialsState.AUTHORIZED -> {
-            ScreenGenericSplash()
+            ScreenGenericSplash(modifier)
         }
     }
 }

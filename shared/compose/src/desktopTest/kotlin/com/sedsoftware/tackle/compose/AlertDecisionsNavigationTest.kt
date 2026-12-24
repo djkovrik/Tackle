@@ -462,6 +462,16 @@ class AlertDecisionsNavigationTest : QueueNavigationFixture() {
         assertSame(main, root.childStack.value.active.instance)
         assertEquals(listOf("read null"), trace)
         assertEquals(credentials.token, account.token)
+        runOnIdle { visitClock.scheduler.advanceUntilIdle() }
+        val replacement = assertIs<RootComponent.Child.Main>(root.childStack.value.active.instance)
+        kotlin.test.assertNotSame(main, replacement)
+        runOnIdle {
+            confirm()
+            accept()
+            actor()
+        }
+        assertSame(replacement, root.childStack.value.active.instance)
+        assertEquals(listOf("read null"), trace)
     }
 
     @Test

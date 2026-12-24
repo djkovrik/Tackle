@@ -291,6 +291,8 @@ class InboxRowsNavigationTest : PostCommandsFixture() {
             old()
             account.token = "account-b"
             first = ConversationPage(listOf(row(8, "Replacement")), null)
+            visitClock.scheduler.advanceUntilIdle()
+            assertIs<Child.Main>(root.childStack.value.active.instance)
         }
         openHomeSection("Inbox")
         runOnIdle { old() }

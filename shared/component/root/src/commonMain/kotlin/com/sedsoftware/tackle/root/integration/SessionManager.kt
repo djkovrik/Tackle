@@ -90,6 +90,10 @@ internal class SessionManager(
         quotes = null
     }
 
+    fun canRestore(revision: Long?): Boolean =
+        revision == sessionRevision?.value && settings.token.isNotBlank() &&
+            settings.domainNormalized.isNotBlank() && settings.ownId.isNotBlank()
+
     fun ready() = onSessionReady(settings)
 
     fun listRequest(accountId: String?): PostRequest {
@@ -121,6 +125,9 @@ internal class SessionManager(
         val secret = settings.clientSecret
 
         closeQuotes()
+        blocksCurrent = { false }
+        readerBlocks = mutableSetOf()
+        moderationChecks = mutableMapOf()
         checksCurrent = { false }
         membershipChecks = mutableSetOf()
         uncertainEndorsements = mutableSetOf()

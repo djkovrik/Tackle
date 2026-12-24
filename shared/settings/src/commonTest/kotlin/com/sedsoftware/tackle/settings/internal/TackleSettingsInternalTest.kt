@@ -23,6 +23,17 @@ class TackleSettingsInternalTest {
     )
 
     @Test
+    fun returningToIdenticalCredentialsCannotRestoreThePreviousGeneration() {
+        settings.token = "first"
+        val original = settings.sessionRevision.value
+        val recreated = TackleSettingsInternal(storage)
+        assertThat(recreated.sessionRevision.value).isEqualTo(original)
+        recreated.token = "other"
+        recreated.token = "first"
+        assertThat(TackleSettingsInternal(storage).sessionRevision.value).isEqualTo(original + 2)
+    }
+
+    @Test
     fun identityChangesInvalidateEvenAfterSwitchingBack() {
         settings.domainNormalized = server
         settings.ownId = "me"
