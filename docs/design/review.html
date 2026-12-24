@@ -18,16 +18,17 @@ img {display:block; width:100%; margin-top:.5rem}
 footer {display:flex; gap:1rem}
 </style>
 <h1>DESIGN.3 · До и после</h1>
-<a href="review-matrix.md">82 задачи</a> · <a href="m09-1.md">Входы</a> · <a href="m09-3.md">Ограничения</a> · <a href="testing-handoff.md">Приёмка</a>
+<a href="review-matrix.md">82 задачи</a> · <a href="promotion.md">Утверждение эталонов</a> · <a href="m09-1.md">Входы</a> · <a href="m09-3.md">Ограничения</a> · <a href="testing-handoff.md">Приёмка</a>
+<p>Сергей утвердил все последние версии снимков в светлой и тёмной темах (881 пара). Ещё 2 обычные сцены сохранили прежние эталоны. Всего в Paparazzi 883 пары (1 766 PNG). Визуальное одобрение снимков не заменяет проверки на устройствах и приёмку релиза.</p>
 <p>Откройте локально после git lfs pull. Поиск по сцене и файлу. Смена темы сохраняет страницу. Фильтр шага сохраняет последнее сравнение, включая последующие изменения. Нажмите снимок для оригинала. Нативные окна и воспроизведение проверяются на хосте.</p>
 <p id="review-2"><a id="latest" href="#review-2">После второго ревью</a> · <a href="candidates/review-2/README.md">Что изменилось</a>. Для новых сцен BlurHash показан только новый снимок.</p>
-<p id="review-1"><a id="changes" href="#review-1">Второе ревью</a> · <a href="candidates/review-1/README.md">Что исправлено</a>. В этом режиме рядом показаны предыдущий и новый кандидаты. В общем каталоге слева остаётся исходный снимок, если он есть. Все кандидаты ждут решения Сергея.</p>
+<p id="review-1"><a id="changes" href="#review-1">После первого ревью</a> · <a href="candidates/review-1/README.md">Что исправлено</a>. Фильтры ревью показывают снимки до и после правок соответствующего раунда. В общем каталоге слева показан исходный снимок до редизайна, если он есть, а справа — утверждённая версия.</p>
 <noscript>Включите JavaScript для просмотра пар.</noscript>
 <form>
 <input type="search" aria-label="Сцена или файл" placeholder="Например, Thread">
 <select aria-label="Итерация" id="step"><option value="">Все шаги</option></select>
 <select aria-label="Тип" id="kind">
-<option value="">Все сцены</option><option value="old">Кандидаты с исходником</option><option value="new">Кандидаты без исходника</option><option value="ordinary">Обычные</option>
+<option value="">Все сцены</option><option value="old">Утверждённые с исходником</option><option value="new">Утверждённые без исходника</option><option value="ordinary">Обычные</option>
 </select>
 <select aria-label="Тема" id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
 <output aria-live="polite"></output>
@@ -105,7 +106,9 @@ function render() {
     const pair = document.createElement("section")
     const notes = document.createElement("p")
     const path = id => "candidates/"+id+"/"+name+"-"+theme+".png"
-    const originalPath = "../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render["+name+"-"+theme+"].png"
+    const filename = "com.sedsoftware.tackle.compose_ScreenTest_render["+name+"-"+theme+"].png"
+    const originalPath = "originals/"+filename
+    const goldenPath = "../../shared/compose/src/test/snapshots/images/"+filename
     const position = review ? versions.indexOf(step.value) : versions.length - 1
     if (review) {
       if (position > 0) photo(pair,path(versions[position-1]),"До исправлений · " + versions[position-1])
@@ -114,7 +117,7 @@ function render() {
         link(notes,originalPath,"Исходный эталон")
         notes.append(document.createElement("br"))
       }
-    } else if (original) photo(pair, originalPath, versions.length ? "До" : "Обычная сцена без кандидата")
+    } else if (original) photo(pair, originalPath, versions.length ? "До редизайна" : "Обычная сцена без изменений")
     else notes.append("Исходного снимка нет. ")
     for (const id of versions) {
       const [title,decisions,url] = Object.hasOwn(revisions, id)
@@ -124,7 +127,8 @@ function render() {
       link(notes,url,title+" · "+decisions)
       notes.append(document.createElement("br"))
     }
-    if (versions.length) photo(pair,path(versions[position]),(review ? "После исправлений · " : "Кандидат ")+versions[position])
+    link(notes,goldenPath,"Эталон Paparazzi · " + (theme === "light" ? "светлая тема" : "тёмная тема"))
+    if (versions.length) photo(pair,path(versions[position]),(review ? "После исправлений · " : "Утверждено · ")+versions[position])
     card.append(notes,pair)
     main.append(card)
   }

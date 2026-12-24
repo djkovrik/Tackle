@@ -1,3 +1,4 @@
+// Approved at ce719f4f. Original = originals/, versions list = candidates/, last entry = approved-goldens.tsv source.
 const steps = {
 "M01.1": ["Палитра «Шелковица»", "D01.1, D01.2", "migration-core.md#m01"],
 "M01.2": ["Inter, геометрия и шаблон", "D02.1, D02.2, D03.1, D03.2", "migration-core.md#m01"],
