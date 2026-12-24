@@ -19,8 +19,14 @@ jobs:
           java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
+      - name: Ensure a virtual display is available
+        run: |
+          if ! command -v xvfb-run || ! command -v Xvfb || ! command -v xauth; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb xauth
+          fi
       - name: Generate kover coverage report
-        run: ./gradlew koverXmlReport
+        run: xvfb-run -a ./gradlew koverXmlReport --no-parallel --max-workers=1 -Pkotlin.daemon.jvmargs=-Xmx4g
 
       - name: Add coverage report to PR
         id: kover
