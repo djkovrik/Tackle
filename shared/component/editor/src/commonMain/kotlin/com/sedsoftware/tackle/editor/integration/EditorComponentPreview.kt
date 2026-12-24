@@ -133,6 +133,7 @@ class EditorComponentPreview(
         MutableValue(
             Model(
                 statusText = statusText,
+                publicDomain = domain,
                 insertionOverflow = insertionOverflow,
                 statusTextSelection = (statusText.length to statusText.length),
                 statusCharactersLeft = statusCharactersLeft,
@@ -151,6 +152,9 @@ class EditorComponentPreview(
 
     override val attachmentDetailsDialog: Value<ChildSlot<Unit, EditorAttachmentDetailsComponent>> =
         MutableValue(ChildSlot())
+
+    override val discardRequest = MutableValue(com.sedsoftware.tackle.editor.EditorCloseState.DiscardState())
+    override fun resolveDiscard(request: Any, discard: Boolean) = Unit
 
     override fun draftForClose(watch: (Value<*>) -> Unit): Draft {
         watch(model)
@@ -176,7 +180,7 @@ class EditorComponentPreview(
     override fun applySchedule(request: ScheduleRequest, local: LocalDateTime) = Unit
     override fun resetSchedule(schedule: PostSchedule) = Unit
     override fun onQuoteApprovalPolicySelect(policy: String?) = Unit
-    override fun onSendButtonClick(renderedSchedule: PostSchedule?) = Unit
+    override fun onSendButtonClick(renderedSchedule: PostSchedule?, renderedRevision: Long) = Unit
     override fun onBackButtonClick() = Unit
 }
 

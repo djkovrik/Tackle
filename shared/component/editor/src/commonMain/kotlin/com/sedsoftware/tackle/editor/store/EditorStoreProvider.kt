@@ -46,6 +46,7 @@ internal class EditorStoreProvider(
     private val ioContext: CoroutineContext,
     private val initialText: String = "",
     private val target: QuoteTarget? = null,
+    private val fixedDirect: Boolean = false,
     private val preferences: UserPreferences = UserPreferences(),
     private val currentSession: () -> Boolean = { true },
 ) {
@@ -152,6 +153,8 @@ internal class EditorStoreProvider(
                 onIntent<Intent.SendStatus> {
                     val draft = state()
                     if (!draft.editable() || draft.scheduleRequest != null || !draft.withinLimit) return@onIntent
+                    if (fixedDirect && it.bundle.visibility != StatusVisibility.DIRECT) return@onIntent
+                    if (it.bundle.visibility == StatusVisibility.DIRECT && it.textRevision != draft.textRevision) return@onIntent
                     if (!draft.allowsSubmission(it.bundle) || it.bundle.scheduledAt != draft.schedule?.instant) return@onIntent
                     if (draft.remaining(it.bundle.status, it.bundle.spoilerText) < 0) return@onIntent
                     val submission = state().pendingSubmission?.takeIf { previous -> previous == it.bundle } ?: it.bundle
@@ -176,7 +179,10 @@ internal class EditorStoreProvider(
                             )
                         } else {
                             unwrap(
-                                result = withContext(ioContext) { manager.sendStatus(submission) },
+                                result = withContext(ioContext) {
+                                    if (currentSession()) manager.sendStatus(submission)
+                                    else Result.failure(IllegalStateException("Session changed"))
+                                },
                                 onSuccess = { status: Status ->
                                     dispatch(Msg.StatusSent)
                                     publish(Label.StatusSent(status))
@@ -202,6 +208,7 @@ internal class EditorStoreProvider(
 
                     is Msg.TextInput -> copy(
                         statusText = msg.text,
+                        textRevision = if (statusText == msg.text) textRevision else textRevision + 1,
                         statusTextSelection = msg.selection,
                         statusCharactersLeft = if (statusText == msg.text) statusCharactersLeft else remaining(msg.text),
                         currentSuggestionRequest = msg.request,
@@ -283,7 +290,7 @@ internal class EditorStoreProvider(
     private fun State.allowsSubmission(bundle: NewStatusBundle): Boolean {
         val validAudience = when (bundle.visibility) {
             StatusVisibility.UNKNOWN -> false
-            StatusVisibility.DIRECT -> bundle.status.hasRecipient()
+            StatusVisibility.DIRECT -> bundle.status == statusText && statusText.hasRecipient()
             else -> true
         }
         val validPolicy = bundle.quoteApprovalPolicy == null ||

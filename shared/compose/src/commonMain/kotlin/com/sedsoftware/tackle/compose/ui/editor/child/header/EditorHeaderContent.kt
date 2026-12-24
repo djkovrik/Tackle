@@ -181,7 +181,10 @@ internal fun EditorHeaderContent(
                 }
             }
             Box {
-                HeaderSettings(model, enabled, containerColor, contentColor, languageComponent, onVisibilityPickerRequest)
+                HeaderSettings(
+                    model, enabled, containerColor, contentColor, languageComponent,
+                    onVisibilityPickerRequest.takeUnless { fixedAudience(isDirect, isReply) },
+                )
                 // Paparazzi renders the host window only. Use the same card over the controls there.
                 if (open && previewCard) {
                     Surface(
@@ -273,6 +276,8 @@ private fun HeaderIcon(icon: AtlasIcon, description: String, onClick: () -> Unit
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+private fun fixedAudience(direct: Boolean, reply: Boolean): Boolean = direct && !reply
+
 @Composable
 private fun HeaderSettings(
     model: EditorHeaderComponent.Model,
@@ -280,7 +285,7 @@ private fun HeaderSettings(
     background: Color,
     foreground: Color,
     languageComponent: EditorHeaderComponent?,
-    onVisibility: () -> Unit,
+    onVisibility: (() -> Unit)?,
 ) {
     val audience = remember { FocusRequester() }
     var restore by remember { mutableStateOf(false) }
@@ -345,12 +350,13 @@ private fun Picker(
     enabled: Boolean,
     background: Color,
     foreground: Color,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     icon: AtlasIcon? = null,
 ) {
     Box(
-        modifier.clip(TackleShapes.media).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        modifier.clip(TackleShapes.media)
+            .then(if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick))
             .tackleActionSize(),
         contentAlignment = Alignment.Center,
     ) {

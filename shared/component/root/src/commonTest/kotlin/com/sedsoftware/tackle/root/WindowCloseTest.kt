@@ -71,6 +71,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
     fun changedPostAndRetainedProfileShareOneDecisionAndSendingNeverQueuesExit() {
         editor.onChange(draft)
         val post = mock<EditorComponent> {
+            every { discardRequest } returns MutableValue(com.sedsoftware.tackle.editor.EditorCloseState.DiscardState())
             every { draftForClose(any()) } returns EditorComponent.Draft.Changed
         }
         val main = root.value.active.instance
@@ -86,6 +87,7 @@ class WindowCloseTest : ComponentTest<ProfileTabComponent>() {
         assertThat(decision.forms).isEqualTo(setOf(WindowClose.Form.Editor, WindowClose.Form.Profile))
         decision.stay()
         show(mock<EditorComponent> {
+            every { discardRequest } returns MutableValue(com.sedsoftware.tackle.editor.EditorCloseState.DiscardState())
             every { draftForClose(any()) } returns EditorComponent.Draft.Sending
         })
         request()

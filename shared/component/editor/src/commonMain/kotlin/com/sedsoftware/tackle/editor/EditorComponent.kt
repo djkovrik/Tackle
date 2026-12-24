@@ -14,6 +14,7 @@ import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent
 import com.sedsoftware.tackle.editor.emojis.EditorEmojisComponent
 import com.sedsoftware.tackle.editor.extension.hasRecipient
+import com.sedsoftware.tackle.editor.extension.recipients
 import com.sedsoftware.tackle.editor.header.EditorHeaderComponent
 import com.sedsoftware.tackle.editor.model.EditorInputHintItem
 import com.sedsoftware.tackle.editor.poll.EditorPollComponent
@@ -25,6 +26,9 @@ class ScheduleRequest(val openedAt: Instant, val zone: TimeZone)
 class PostSchedule(val instant: Instant, val zone: TimeZone)
 
 interface EditorCloseState {
+    class DiscardState(val request: Any? = null)
+    val discardRequest: Value<DiscardState>
+    fun resolveDiscard(request: Any, discard: Boolean)
     // Register observations only while a desktop close decision is pending.
     fun draftForClose(watch: (Value<*>) -> Unit): EditorComponent.Draft
 }
@@ -64,7 +68,7 @@ interface EditorComponent : BackHandlerOwner, EditorInputActions, EditorCloseSta
     fun applySchedule(request: ScheduleRequest, local: LocalDateTime)
     fun resetSchedule(schedule: PostSchedule)
     fun onQuoteApprovalPolicySelect(policy: String?)
-    fun onSendButtonClick(renderedSchedule: PostSchedule?)
+    fun onSendButtonClick(renderedSchedule: PostSchedule?, renderedRevision: Long)
     fun onBackButtonClick()
 
     data class Model(
@@ -86,8 +90,11 @@ interface EditorComponent : BackHandlerOwner, EditorInputActions, EditorCloseSta
         val instanceInfoLoaded: Boolean = true,
         val insertionOverflow: Int = 0,
         val sourceUnavailable: Boolean = false,
+        val textRevision: Long = 0,
     ) {
-        val hasRecipient: Boolean get() = statusText.hasRecipient()
+        val recipients: List<String> by lazy { statusText.recipients(publicDomain) }
+        val hasRecipient: Boolean get() = recipients.isNotEmpty()
+        val ambiguousRecipient: Boolean by lazy { hasRecipient && !statusText.hasRecipient() }
 
         val quoteAvailable: Boolean
             get() = !sourceUnavailable && (quoteTarget == null || quotesSupported && quoteTarget.isUsable)

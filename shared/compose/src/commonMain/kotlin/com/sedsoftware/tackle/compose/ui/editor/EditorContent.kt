@@ -123,12 +123,40 @@ import tackle.shared.compose.generated.resources.editor_reply_hint
 import tackle.shared.compose.generated.resources.editor_remaining
 import tackle.shared.compose.generated.resources.editor_remove
 
+@Composable
+private fun rememberSendAction(
+    component: EditorComponent,
+    editorModel: EditorComponent.Model,
+    visibility: StatusVisibility,
+): () -> Unit {
+    val renderedSchedule = editorModel.schedule
+    val renderedRevision = editorModel.textRevision
+    return remember(component, renderedSchedule, renderedRevision, visibility) {
+        {
+            if (visibility == component.header.model.value.statusVisibility) {
+                component.onSendButtonClick(renderedSchedule, renderedRevision)
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberRecipients(
+    component: EditorComponent,
+    model: EditorComponent.Model,
+    initiallyOpen: Boolean,
+): androidx.compose.runtime.MutableState<Boolean> {
+    val addressed = model.isInboxMessage && model.hasRecipient
+    return remember(component, addressed) { mutableStateOf(addressed && initiallyOpen) }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EditorContent(
     component: EditorComponent,
     modifier: Modifier = Modifier,
     addressInitiallyOpen: Boolean = false,
+    recipientsInitiallyOpen: Boolean = false,
 ) = MulberryTheme {
     val editorModel: EditorComponent.Model by component.model.subscribeAsState()
     val attachmentsModel: EditorAttachmentsComponent.Model by component.attachments.model.subscribeAsState()
@@ -157,8 +185,8 @@ internal fun EditorContent(
     val body = remember(component) { BodyFocus() }
     val headerOpen = headerModel.statusVisibilityPickerDisplayed || headerModel.localePickerDisplayed
     val dateOpen = editorModel.scheduleRequest != null
-    val renderedSchedule = editorModel.schedule
-    val send = remember(component, renderedSchedule) { { component.onSendButtonClick(renderedSchedule) } }
+    val send = rememberSendAction(component, editorModel, visibility)
+    var recipientsOpen by rememberRecipients(component, editorModel, recipientsInitiallyOpen)
     val toolOpen = warningModel.disableRequest != null || pollModel.durationPickerVisible
     val modal = details != null || headerOpen || dateOpen || toolOpen
     val hints = editorHints(component, panel, modal, editorModel)
@@ -166,6 +194,7 @@ internal fun EditorContent(
     val background = if (details == null && !dateOpen) Modifier else {
         Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}
     }
+    DirectDiscard(component)
     Scaffold(
         modifier = modifier.imePadding().then(background).onPreviewKeyEvent {
             val back = it.type == KeyEventType.KeyDown && it.key in listOf(Key.Escape, Key.Back)
@@ -219,7 +248,7 @@ internal fun EditorContent(
             ) {
                 if (hasContext) {
                     item(key = "editor:context") {
-                        EditorContext(editorModel, visibility, contextError)
+                        EditorContext(editorModel, visibility, contextError, recipientsOpen) { recipientsOpen = !recipientsOpen }
                     }
                 }
                 // Warning
@@ -778,4 +807,17 @@ private fun rememberDraftToolFocus(
         previousPoll = pollModel.pollContentVisible
     }
     return warningButton
+}
+
+@Composable
+private fun DirectDiscard(component: EditorComponent) {
+    val request by component.discardRequest.subscribeAsState()
+    request.request?.let { token ->
+        androidx.compose.runtime.key(token) {
+            val stay = { component.resolveDiscard(token, false) }
+            EditorDraftDialog(stay) {
+                EditDiscardDecision(stay) { component.resolveDiscard(token, true) }
+            }
+        }
+    }
 }

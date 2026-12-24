@@ -30,7 +30,7 @@ interface EditorStore : Store<Intent, State, Label> {
         data class ApplySchedule(val request: ScheduleRequest, val local: LocalDateTime) : Intent
         data class ResetSchedule(val schedule: PostSchedule) : Intent
         data class OnQuotePolicySelected(val policy: String?) : Intent
-        data class SendStatus(val bundle: NewStatusBundle) : Intent
+        data class SendStatus(val bundle: NewStatusBundle, val textRevision: Long? = null) : Intent
     }
 
     data class State(
@@ -42,6 +42,7 @@ interface EditorStore : Store<Intent, State, Label> {
         val instanceInfo: Instance = Instance.empty(),
         val instanceInfoLoaded: Boolean = false,
         val sourceUnavailable: Boolean = false,
+        val textRevision: Long = 0,
         val insertionOverflow: Int = 0,
         val suggestions: List<EditorInputHintItem> = emptyList(),
         val currentSuggestionRequest: EditorInputHintRequest = EditorInputHintRequest.None,

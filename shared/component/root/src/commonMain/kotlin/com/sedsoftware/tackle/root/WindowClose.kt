@@ -130,14 +130,19 @@ class WindowClose internal constructor(
                         if (model.saving) saving = true
                         if (model.dirty) forms += Form.Edit
                     }
-                    is RootComponent.Child.Editor -> when (route.component.draftForClose { watch(it) }) {
-                        Draft.Clean -> Unit
-                        Draft.Sending -> saving = true
-                        Draft.Changed -> forms += Form.Editor
-                        Draft.WithAttachments -> forms += Form.EditorWithAttachments
-                    }
+                    is RootComponent.Child.Editor -> collectEditor(route.component)
                     else -> Unit
                 }
+            }
+        }
+
+        private fun collectEditor(editor: com.sedsoftware.tackle.editor.EditorComponent) {
+            editor.discardRequest.value.request?.let { editor.resolveDiscard(it, false) }
+            when (editor.draftForClose { watch(it) }) {
+                Draft.Clean -> Unit
+                Draft.Sending -> saving = true
+                Draft.Changed -> forms += Form.Editor
+                Draft.WithAttachments -> forms += Form.EditorWithAttachments
             }
         }
 

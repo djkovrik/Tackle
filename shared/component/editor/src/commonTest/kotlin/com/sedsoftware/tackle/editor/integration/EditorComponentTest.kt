@@ -65,7 +65,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
-internal fun EditorComponent.onSendButtonClick() = onSendButtonClick(model.value.schedule)
+internal fun EditorComponent.onSendButtonClick() = onSendButtonClick(model.value.schedule, model.value.textRevision)
 
 internal fun EditorComponent.scheduleTestPost() {
     openSchedule()
@@ -762,6 +762,16 @@ class EditorComponentTest : EditorTestSession() {
 
 class DirectEditorTest : EditorTestSession() {
     @Test
+    fun quoteAndWarningNeverPopulateTheDraftRecipientList() {
+        val editor = quoteEditor(QuoteTarget("1", "alex@example.org", StatusVisibility.PUBLIC, manual = false))
+        editor.onWarningButtonClick()
+        editor.warning.onTextInput("@warning")
+        editor.onTextInput("hello", 5 to 5)
+        assertThat(editor.model.value.recipients).isEmpty()
+        assertThat(editor.model.value.quoteTarget?.acct).isEqualTo("alex@example.org")
+    }
+
+    @Test
     fun inboxRequiresAddressedDirectMessageEvenWithPublicPreference() = runTest {
         val editor = createEditor(null, direct = true, preferences = UserPreferences(visibility = StatusVisibility.PUBLIC))
         editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
@@ -778,6 +788,7 @@ class DirectEditorTest : EditorTestSession() {
         editor.onTextInput(input, input.length to input.length)
         editor.onInputHintSelect(editor.model.value.suggestions.single())
         val addressed = "Hi @alex @alex@example.org"
+        assertThat(editor.model.value.recipients).isEqualTo(listOf("@alex", "@alex@example.org"))
         assertThat(editor.model.value.statusTextSelection).isEqualTo(addressed.length to addressed.length)
         assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
         editor.onSendButtonClick()

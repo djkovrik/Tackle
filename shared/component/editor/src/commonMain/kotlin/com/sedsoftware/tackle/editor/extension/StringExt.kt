@@ -22,7 +22,51 @@ internal val recipient = Regex(
     """(?<![=/@\p{L}${NUMBERS}_])@$ACCOUNT_NAME(?:@[\p{L}\d_]+(?:[.-]+[\p{L}\d_]+)*)?(?![@\p{L}${NUMBERS}_]|[.-]+[@\p{L}${NUMBERS}_])"""
 )
 
-internal fun String.hasRecipient(): Boolean = recipient.containsMatchIn(this)
+// Keep M04's length rewrite independent. For delivery, skip entire URLs (including
+// fragments and query parameters) and reject partial words at Unicode boundaries.
+private const val WORD = """\p{L}\p{M}${NUMBERS}\p{Pc}"""
+private val address = Regex(
+    """(?<![=/@$WORD])@$ACCOUNT_NAME(?:@[$WORD]+(?:[.-]+[$WORD]+)*)?(?![@$WORD]|[.-]+[@$WORD])"""
+)
+private val link = Regex(
+    """(?<![@$WORD.-])(?:(?:https?|ftp)://|www\.|mailto:|[$WORD.-]+\.[$WORD-]+(?::\d+)?[/?#])[^\s<>"']+""",
+    RegexOption.IGNORE_CASE,
+)
+
+// A dot-atom may end in several punctuation characters. The server can
+// still scan its domain as a mention, so eligibility checks the raw text too.
+private fun String.mailBefore(index: Int): Boolean {
+    if (index == 0) return false
+    if (this[index - 1] == '"') return true
+    var start = index
+    while (start > 0 && this[start - 1] in "!#$%&'*+./=?^_`{|}~-") start--
+    return start < index && start > 0 && this[start - 1].isLetterOrDigit()
+}
+
+internal fun String.recipients(localDomain: String = ""): List<String> {
+    if ('@' !in this) return emptyList()
+    val plain = link.replace(this, " ")
+    return address.findAll(plain)
+        .filterNot { plain.mailBefore(it.range.first) }
+        .map { it.value }
+        .distinctBy { handle ->
+            // Only the instance's public domain can identify an explicit local alias.
+            val explicit = handle.indexOf('@', 1) >= 0
+            if (explicit || localDomain.isBlank()) handle.lowercase() else "$handle@$localDomain".lowercase()
+        }
+        .toList()
+}
+
+// Mastodon 4.5 ProcessMentionsService scans the original text, including URL queries.
+// Never submit if it could extract an extra handle missing from the displayed list.
+private val serverMention = Regex(
+    """(?<![=/$WORD])@$ACCOUNT_NAME(?:@[$WORD]+(?:[.-]+[$WORD]+)*)?"""
+)
+
+internal fun String.hasRecipient(): Boolean {
+    val handles = recipients().map { it.lowercase() }.toSet()
+    return handles.isNotEmpty() && serverMention.findAll(this).all { it.value.lowercase() in handles }
+}
 
 // Query only the prefix before the caret, but replace the entire token. A closing
 // colon belongs to an emoji, while punctuation following the token belongs to the draft.
@@ -66,6 +110,7 @@ private fun EditorStore.State.insert(range: IntRange, replacement: String): Edit
     val caret = range.first + replacement.length
     return copy(
         statusText = candidate,
+        textRevision = if (candidate == statusText) textRevision else textRevision + 1,
         statusTextSelection = caret to caret,
         statusCharactersLeft = left,
         insertionOverflow = 0,

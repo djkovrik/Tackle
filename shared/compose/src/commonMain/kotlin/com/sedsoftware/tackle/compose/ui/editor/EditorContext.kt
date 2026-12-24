@@ -1,19 +1,25 @@
 package com.sedsoftware.tackle.compose.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -34,8 +40,17 @@ import tackle.shared.compose.generated.resources.editor_policy_summary
 import tackle.shared.compose.generated.resources.editor_quote_label
 import tackle.shared.compose.generated.resources.editor_quote_unsupported
 import tackle.shared.compose.generated.resources.editor_reply_to
+import tackle.shared.compose.generated.resources.inbox_address_hint
+import tackle.shared.compose.generated.resources.inbox_ambiguous
+import tackle.shared.compose.generated.resources.inbox_privacy
 import tackle.shared.compose.generated.resources.inbox_recipients
+import tackle.shared.compose.generated.resources.inbox_to
+import tackle.shared.compose.generated.resources.menu_collapsed
+import tackle.shared.compose.generated.resources.menu_expanded
 import tackle.shared.compose.generated.resources.quote_unavailable
+
+internal val Model.isInboxMessage: Boolean
+    get() = replyVisibility == StatusVisibility.DIRECT && replyAuthor == null && quoteTarget == null
 
 internal fun Model.hasContext(visibility: StatusVisibility): Boolean =
     replyAuthor != null || quoteTarget != null || visibility == StatusVisibility.DIRECT || policySelected && canSetPolicy(visibility)
@@ -45,12 +60,20 @@ internal fun editorContextError(model: Model, visibility: StatusVisibility): Str
     model.quoteTarget != null && !model.instanceInfoLoaded -> null
     model.quoteTarget != null && !model.quotesSupported -> stringResource(Res.string.editor_quote_unsupported)
     !model.quoteAvailable -> stringResource(Res.string.quote_unavailable)
-    visibility == StatusVisibility.DIRECT && !model.hasRecipient -> stringResource(Res.string.inbox_recipients)
+    visibility == StatusVisibility.DIRECT && model.ambiguousRecipient -> stringResource(Res.string.inbox_ambiguous)
+    visibility == StatusVisibility.DIRECT && !model.hasRecipient ->
+        stringResource(if (model.isInboxMessage) Res.string.inbox_address_hint else Res.string.inbox_recipients)
     else -> null
 }
 
 @Composable
-internal fun EditorContext(model: Model, visibility: StatusVisibility, error: String?) {
+internal fun EditorContext(
+    model: Model,
+    visibility: StatusVisibility,
+    error: String?,
+    expanded: Boolean,
+    toggle: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val text = MaterialTheme.typography
     Column(
@@ -88,12 +111,45 @@ internal fun EditorContext(model: Model, visibility: StatusVisibility, error: St
                 if (target.manual) Text(stringResource(Res.string.editor_approval), style = text.bodySmall, color = colors.primary)
             }
         }
-        if (error != null || visibility == StatusVisibility.DIRECT) {
+        if (model.isInboxMessage) {
+            Text(stringResource(Res.string.inbox_privacy), style = text.bodySmall, color = colors.onSurfaceVariant)
+            if (model.hasRecipient) {
+                RecipientSummary(model.recipients, expanded, toggle)
+                if (error != null) Text(error, style = text.bodySmall, color = colors.error)
+            } else {
+                Text(stringResource(Res.string.inbox_address_hint), style = text.labelLarge, color = colors.primary)
+            }
+        } else if (error != null || visibility == StatusVisibility.DIRECT) {
             Text(
                 error ?: stringResource(Res.string.inbox_recipients),
                 style = text.bodySmall,
                 color = if (error != null) colors.error else colors.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun RecipientSummary(addresses: List<String>, expanded: Boolean, toggle: () -> Unit) {
+    val state = stringResource(if (expanded) Res.string.menu_expanded else Res.string.menu_collapsed)
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.testTag("editor:recipients").semantics { stateDescription = state }
+            .clickable(role = Role.Button, onClick = toggle).heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(TackleSpacing.step),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(Res.string.inbox_to, addresses.size),
+            modifier = Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.labelLarge,
+            color = accent,
+        )
+        AtlasGlyph(if (expanded) AtlasIcon.MATERIAL_EXPAND_LESS else AtlasIcon.MATERIAL_EXPAND_MORE, tint = accent)
+    }
+    if (expanded) {
+        addresses.forEach { address ->
+            Text(address, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

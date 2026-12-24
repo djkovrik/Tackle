@@ -6,6 +6,7 @@ import com.sedsoftware.tackle.editor.store.EditorStore.State
 internal val stateToModel: (State) -> Model = {
     Model(
         statusText = it.statusText,
+        textRevision = it.textRevision,
         statusTextSelection = it.statusTextSelection,
         statusCharactersLimit = it.statusCharactersLimit,
         publicDomain = it.instanceInfo.domain,

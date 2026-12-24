@@ -163,6 +163,52 @@ internal class EditorStoreTest : EditorStoreSession() {
     }
 
     @Test
+    fun directMediaRequiresTheCurrentBodyAndRevisionEvenWhenAnAddressReturns() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val body = "@jo hello"
+        val media = NewStatusBundle.Builder().visibility(StatusVisibility.DIRECT).mediaIds(listOf("uploaded")).status(body).build()
+        store.accept(EditorStore.Intent.OnTextInput(body, 0 to 0))
+        val previous = EditorStore.Intent.SendStatus(media, store.state.textRevision)
+        for (other in listOf("", "me@example.org https://example.org/#@hidden", "@lee hello")) {
+            store.accept(EditorStore.Intent.OnTextInput(other, 0 to 0))
+            store.accept(previous)
+            store.accept(EditorStore.Intent.SendStatus(media, store.state.textRevision))
+            if (other != "@lee hello") store.accept(EditorStore.Intent.SendStatus(media.copy(status = other), store.state.textRevision))
+            assertThat(store.state.sendingActive).isFalse()
+        }
+        store.accept(EditorStore.Intent.OnTextInput(body, 0 to 0))
+        store.accept(previous)
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        store.accept(EditorStore.Intent.SendStatus(media, store.state.textRevision))
+        verifySuspend(exactly(1)) { api.sendStatus(media) }
+    }
+
+    @Test
+    fun ambiguousRecipientWithMediaCannotBeDeliveredNowOrScheduled() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        for (scheduled in listOf(false, true)) {
+            if (scheduled) {
+                store.accept(EditorStore.Intent.OpenSchedule)
+                val request = checkNotNull(store.state.scheduleRequest)
+                store.accept(EditorStore.Intent.ApplySchedule(request, LocalDateTime.parse("2100-01-01T12:00")))
+            }
+            for (part in listOf("@@alex", "@alex@", "https://example.org/#@alex", "name++@example.org", "name!@example.org")) {
+                val text = "@jo private $part"
+                store.accept(EditorStore.Intent.OnTextInput(text, 1 to 4))
+                val builder = NewStatusBundle.Builder().visibility(StatusVisibility.DIRECT).status(text).mediaIds(listOf("lake"))
+                if (scheduled) builder.scheduledAt(Instant.parse("2100-01-01T12:00:00Z"))
+                store.accept(EditorStore.Intent.SendStatus(builder.build(), store.state.textRevision))
+                assertThat(store.state.statusText).isEqualTo(text)
+                assertThat(store.state.sendingActive).isFalse()
+            }
+        }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+    }
+
+    @Test
     fun directSubmissionChecksActualRecipientInBothPayloads() = runTest {
         store.init()
         store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
@@ -172,7 +218,7 @@ internal class EditorStoreTest : EditorStoreSession() {
         val scheduled = direct.copy(scheduledAt = Instant.parse("2100-01-01T12:00:00Z"))
         for (request in listOf(direct, scheduled)) {
             for (invalid in listOf("No mention", "mail@example.org", "@", "@jo@", "https://example.org/@jo")) {
-                store.accept(EditorStore.Intent.SendStatus(request.copy(status = invalid)))
+                store.accept(EditorStore.Intent.SendStatus(request.copy(status = invalid), store.state.textRevision))
                 assertThat(store.state.sendingActive).isFalse()
                 assertThat(store.state.statusTextSelection).isEqualTo(1 to 4)
                 assertThat(store.state.statusText).isEqualTo(text)
@@ -182,7 +228,7 @@ internal class EditorStoreTest : EditorStoreSession() {
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
         store.accept(EditorStore.Intent.OpenSchedule)
         store.accept(EditorStore.Intent.ApplySchedule(checkNotNull(store.state.scheduleRequest), LocalDateTime.parse("2100-01-01T12:00")))
-        store.accept(EditorStore.Intent.SendStatus(scheduled))
+        store.accept(EditorStore.Intent.SendStatus(scheduled, store.state.textRevision))
         verifySuspend(exactly(1)) { api.sendStatusScheduled(scheduled) }
     }
 

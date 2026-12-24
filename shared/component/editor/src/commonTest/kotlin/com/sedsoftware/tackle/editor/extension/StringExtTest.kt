@@ -34,6 +34,40 @@ class StringExtTest {
         assertThat("@aliceя".hasRecipient()).isFalse()
     }
 
+    @Test
+    fun recipientsKeepFirstSpellingAndOnlyMergeKnownLocalAliases() {
+        val text = "👋 (@Jo), @JO@home.example @jo @a.b-c@Пример.рф!\n@A.B-C@пример.РФ @jo@other.example"
+        assertThat(text.recipients("HOME.example")).isEqualTo(listOf("@Jo", "@a.b-c@Пример.рф", "@jo@other.example"))
+        assertThat(text.recipients()).isEqualTo(listOf("@Jo", "@JO@home.example", "@a.b-c@Пример.рф", "@jo@other.example"))
+    }
+
+    @Test
+    fun profileAndQueryLinksAndMailNeverSupplyAddresses() {
+        val links = "HTTPS://example.org/@one?next=(@two) www.example.org/#@three example.org/path?x:@four"
+        val mail = "mail+tag@example.org name+@example.org почта@пример.рф mailto:a@example.org?subject=Hi+@five"
+        assertThat("$links $mail".hasRecipient()).isFalse()
+        assertThat("$links @www.person $mail @real@東京.テスト".recipients()).isEqualTo(listOf("@www.person", "@real@東京.テスト"))
+    }
+
+    @Test
+    fun hiddenServerMatchesRequireAnExplicitCorrection() {
+        val ambiguous = listOf("https://example.org/#@extra", "@broken@", "x+@example.org", "@@extra", "@nameя",
+            "name++@example.org", "name!@example.org")
+        for (fragment in ambiguous) {
+            assertThat(fragment.recipients()).isEqualTo(emptyList<String>())
+            val draft = "@real $fragment"
+            assertThat(draft.recipients()).isEqualTo(listOf("@real"))
+            assertThat(draft.hasRecipient()).isFalse()
+        }
+        assertThat("@real mail@example.org https://example.org/@profile".hasRecipient()).isTrue()
+    }
+
+    @Test
+    fun incompleteAddressesAndUnicodeWordFragmentsAreNeverShortened() {
+        val text = "@ @name@ @name@- @a@b@c @aliceя Ⅳ@not e\u0301@no @cafe\u0301 @ok@cafe\u0301.example"
+        assertThat(text.recipients()).isEqualTo(listOf("@ok@cafe\u0301.example"))
+    }
+
     private val emoji = Instances.emoji.copy(shortcode = "moon")
     private val hints = mapOf(
         "@mi" to EditorInputHintItem.Account("", "mira", "mira@photo.example"),

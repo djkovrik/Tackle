@@ -53,6 +53,7 @@ class EditorAttachmentFlowTest : EditorTestSession() {
 
     private fun editor(
         quote: QuoteTarget? = null,
+        direct: Boolean = false,
         upload: suspend (String, (String) -> Unit) -> MediaAttachment = { name, _ -> image(name) },
     ): EditorComponent {
         everySuspend { database.getCachedInstanceInfo() } returns cache
@@ -75,8 +76,54 @@ class EditorAttachmentFlowTest : EditorTestSession() {
         }
         return EditorComponentDefault(
             context.childContext("media"), storeFactory, gateway, database, settings, tools, testDispatchers, { outputs.add(it) },
-            quoteTarget = quote,
+            quoteTarget = quote, direct = direct,
         )
+    }
+
+    @Test
+    fun directSendNeedsBothAnUploadedFileAndACurrentRecipientWhenMediaIsAttached() = runTest {
+        val pending = CompletableDeferred<MediaAttachment>()
+        val editor = editor(direct = true) { _, _ -> pending.await() }
+        val body = "@Jo Привет!"
+        editor.onTextInput(body, 4 to 7)
+        editor.onWarningButtonClick()
+        editor.warning.onTextInput("Spoilers @warning")
+        editor.attachments.onWrappedFilesSelect(listOf(photo("lake.png")))
+        assertFalse(editor.header.model.value.sendButtonAvailable)
+        editor.onSendButtonClick()
+        pending.complete(Responses.buildAttachmentResponse("Lake @alt", null).copy(id = "uploaded"))
+        val attachment = editor.files.single()
+        assertEquals(AttachedFile.Status.LOADED, attachment.status)
+        assertTrue(editor.header.model.value.sendButtonAvailable)
+        val first = editor.model.value
+        assertEquals(listOf("@Jo"), first.recipients)
+
+        val unaddressed = "Привет! jo@example.org https://example.org/@link"
+        editor.onTextInput(unaddressed, 0 to 3)
+        assertEquals(emptyList(), editor.model.value.recipients)
+        assertFalse(editor.header.model.value.sendButtonAvailable)
+        editor.onSendButtonClick(first.schedule, first.textRevision)
+        editor.onSendButtonClick()
+        assertEquals(attachment, editor.files.single())
+        assertEquals(EditorComponent.Draft.WithAttachments, editor.draftForClose {})
+        assertEquals("Spoilers @warning", editor.warning.model.value.text)
+        assertEquals(0 to 3, editor.model.value.statusTextSelection)
+        assertEquals(StatusVisibility.DIRECT, editor.header.model.value.statusVisibility)
+
+        editor.onTextInput(body, 4 to 7)
+        assertNotEquals(first.textRevision, editor.model.value.textRevision)
+        assertTrue(editor.header.model.value.sendButtonAvailable)
+        editor.onSendButtonClick(first.schedule, first.textRevision)
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        assertEquals(listOf("lake.png"), uploads)
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching {
+                it.status == body && it.visibility == StatusVisibility.DIRECT && it.language == "en" &&
+                    it.mediaIds == listOf("uploaded") && it.sensitive && it.spoilerText == "Spoilers @warning"
+            })
+        }
     }
 
     @Test

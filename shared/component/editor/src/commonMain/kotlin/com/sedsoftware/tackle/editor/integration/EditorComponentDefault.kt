@@ -12,6 +12,7 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
+import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.doOnDestroy
@@ -75,7 +76,7 @@ class EditorComponentDefault(
     private val editorOutput: (ComponentOutput) -> Unit,
     private val reply: ReplyTarget? = null,
     private val quoteTarget: QuoteTarget? = null,
-    direct: Boolean = false,
+    private val direct: Boolean = false,
 ) : EditorComponent, ComponentContext by componentContext {
 
     private var destroyed = false
@@ -157,6 +158,7 @@ class EditorComponentDefault(
                 currentSession = settings::isCurrentSession,
                 preferences = preferences,
                 initialText = initialText,
+                fixedDirect = replyVisibility == StatusVisibility.DIRECT,
                 target = quoteTarget,
                 mainContext = dispatchers.main,
                 ioContext = dispatchers.io,
@@ -281,7 +283,9 @@ class EditorComponentDefault(
             multiselectEnabled || hideTotalsEnabled || durationEdited
     }
 
-    private fun canEdit(): Boolean =
+    private fun canEdit(): Boolean = discardRequest.value.request == null && editingAllowed()
+
+    private fun editingAllowed(): Boolean =
         !destroyed && settings.isCurrentSession() && !store.state.sendingActive && store.state.scheduleRequest == null
 
     private fun edit(intent: EditorStore.Intent) {
@@ -366,9 +370,9 @@ class EditorComponentDefault(
         }
     }
 
-    override fun onSendButtonClick(renderedSchedule: PostSchedule?) {
-        if (store.state.schedule !== renderedSchedule) return
+    override fun onSendButtonClick(renderedSchedule: PostSchedule?, renderedRevision: Long) {
         if (!canEdit() || headerModel.statusVisibilityPickerDisplayed || headerModel.localePickerDisplayed) return
+        if (store.state.schedule !== renderedSchedule || store.state.textRevision != renderedRevision) return
         if (!canSend() || attachmentDetailsDialog.value.child != null) return
 
         val bundle: NewStatusBundle = NewStatusBundle.Builder().apply {
@@ -390,10 +394,30 @@ class EditorComponentDefault(
         // Once submitted, these IDs may already be in use even if the editor closes before the response.
         header.changeSendingAvailability(false)
         attachments.setSubmissionActive(true)
-        store.accept(EditorStore.Intent.SendStatus(bundle))
+        store.accept(EditorStore.Intent.SendStatus(bundle, renderedRevision))
+    }
+
+    override val discardRequest = MutableValue(com.sedsoftware.tackle.editor.EditorCloseState.DiscardState())
+
+    override fun resolveDiscard(request: Any, discard: Boolean) {
+        if (discardRequest.value.request !== request) return
+        discardRequest.value = com.sedsoftware.tackle.editor.EditorCloseState.DiscardState()
+        if (discard && editingAllowed() && draftForClose {} != Draft.Sending) {
+            editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
+        }
+    }
+
+    private fun leaveEditor() {
+        when (if (direct) draftForClose {} else Draft.Clean) {
+            Draft.Sending -> Unit
+            Draft.Clean -> editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
+            else -> discardRequest.value = com.sedsoftware.tackle.editor.EditorCloseState.DiscardState(Any())
+        }
     }
 
     override fun onBackButtonClick() {
+        discardRequest.value.request?.let { return resolveDiscard(it, false) }
+        if (destroyed || !settings.isCurrentSession()) return
         editorModel.scheduleRequest?.let { return dismissSchedule(it) }
         when {
             attachmentDetailsDialog.value.child != null -> attachmentDetailsDialog.value.child?.instance?.onBackButtonClick()
@@ -401,7 +425,7 @@ class EditorComponentDefault(
             emojiQuery.value != null -> onEmojiQuery(null)
             emojis.model.value.emojisContentVisible -> onEmojisButtonClick()
             editorModel.suggestions.isNotEmpty() -> dismissHints()
-            else -> editorOutput(ComponentOutput.StatusEditor.BackButtonClicked)
+            else -> leaveEditor()
         }
     }
 

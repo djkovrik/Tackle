@@ -24,6 +24,12 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateDirectMessageEmptyRu160",
+                "CandidateDirectMessageGroupRu160",
+                "CandidateDirectMessageExpandedRu160",
+                "CandidateDirectMessageInvalidRu160",
+                "CandidateDirectMessageRemovedRu160",
+                "CandidateDirectMessageKeyboardRu160",
                 "CandidateInboxGroupRu160",
                 "CandidateInboxProtectedRu160",
                 "CandidateInboxFilteredRu160",
@@ -257,6 +263,14 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateDirectMessageEmptyRu160", "CandidateDirectMessageEmptyEn160",
+            "CandidateDirectMessageGroupRu160", "CandidateDirectMessageGroupEn160",
+            "CandidateDirectMessageExpandedRu160", "CandidateDirectMessageExpandedEn160",
+            "CandidateDirectMessageInvalidRu160", "CandidateDirectMessageInvalidEn160",
+            "CandidateDirectMessageRemovedRu160", "CandidateDirectMessageRemovedEn160",
+            "CandidateDirectMessageKeyboardRu160", "CandidateDirectMessageKeyboardEn160",
+            "CandidateDirectMessageExpanded",
+            "CandidateDirectMessageRemoved",
             "CandidateInboxGroupRu160", "CandidateInboxGroupEn160",
             "CandidateInboxProtectedRu160", "CandidateInboxProtectedEn160",
             "CandidateInboxFilteredRu160", "CandidateInboxFilteredEn160",

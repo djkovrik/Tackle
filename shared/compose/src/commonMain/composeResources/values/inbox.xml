@@ -14,4 +14,8 @@
     <string name="inbox_actions">Conversation actions · %1$s</string>
     <string name="inbox_others">and %1$d more</string>
     <string name="inbox_warning">Content warning · %1$s</string>
+    <string name="inbox_privacy">Everyone you mention will see this message. There’s no end-to-end encryption.</string>
+    <string name="inbox_address_hint">Mention a recipient in the message using @</string>
+    <string name="inbox_to">To · %1$d</string>
+    <string name="inbox_ambiguous">The server may find another recipient. Check @ signs in links and incomplete addresses.</string>
 </resources>
