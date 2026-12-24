@@ -20,6 +20,7 @@ footer {display:flex; gap:1rem}
 <h1>DESIGN.3 · До и после</h1>
 <a href="review-matrix.md">82 задачи</a> · <a href="m09-1.md">Входы</a> · <a href="m09-3.md">Ограничения</a> · <a href="testing-handoff.md">Приёмка</a>
 <p>Откройте локально после git lfs pull. Поиск по сцене и файлу. Смена темы сохраняет страницу. Фильтр шага сохраняет последнее сравнение, включая последующие изменения. Нажмите снимок для оригинала. Нативные окна и воспроизведение проверяются на хосте.</p>
+<p id="review-1"><a id="changes" href="#review-1">Второе ревью</a> · <a href="candidates/review-1/README.md">Что исправлено</a>. В этом режиме рядом показаны предыдущий и новый кандидаты. В общем каталоге слева остаётся исходный снимок, если он есть. Все кандидаты ждут решения Сергея.</p>
 <noscript>Включите JavaScript для просмотра пар.</noscript>
 <form>
 <input type="search" aria-label="Сцена или файл" placeholder="Например, Thread">
@@ -40,6 +41,16 @@ const themePicker = find("#theme")
 const size = 10
 let page = 0
 let renderedTheme
+const revision = "review-1"
+const changes = scenes.filter(row => row[3].includes(revision))
+const reviewTitle = "После первого ревью · " + changes.length
+find("#changes").textContent = "Второе ревью · " + changes.length
+step.add(new Option(reviewTitle, revision))
+const priority = ["CatalogMulberrySheet160", "AlertsRequestDetails", "AlertsRequests", "ExploreLoading", "Bookmarks", "Favourites", "PostCounts", "ProfileTaggedPosts", "DiscoveryTagRetry", "DiscoveryTagTimeline", "FilteredStatuses", "HashtagTimeline", "ListTimeline", "ReadingCollapsed"]
+function rank([name]) {
+  const index = priority.indexOf(name)
+  return index < 0 ? priority.length : index
+}
 for (const [id, [title]] of Object.entries(steps)) {
   if (scenes.some(row => row[3].includes(id))) step.add(new Option(id + " · " + title, id))
 }
@@ -67,6 +78,8 @@ function render() {
     (!step.value || versions.includes(step.value)) &&
     (!kind || kind === (!versions.length ? "ordinary" : original ? "old" : "new")) &&
     (name + " " + file).toLowerCase().includes(query.value.trim().toLowerCase()))
+  const review = step.value === revision
+  if (review) rows.sort((a,b) => rank(a) - rank(b))
   main.replaceChildren()
   const start = page * size
   find("output").textContent = rows.length ? (start+1)+"–"+Math.min(start+size,rows.length)+" из "+rows.length : "Нет совпадений"
@@ -81,16 +94,24 @@ function render() {
     const pair = document.createElement("section")
     const notes = document.createElement("p")
     const path = id => "candidates/"+id+"/"+name+"-"+theme+".png"
-    if (original) photo(pair, "../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render["+name+"-"+theme+"].png", versions.length ? "До" : "Обычная сцена без кандидата")
+    const originalPath = "../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render["+name+"-"+theme+"].png"
+    if (review) {
+      photo(pair,path(versions.at(-2)),"Первое ревью · " + versions.at(-2))
+      if (original) {
+        link(notes,originalPath,"Исходный эталон")
+        notes.append(document.createElement("br"))
+      }
+    } else if (original) photo(pair, originalPath, versions.length ? "До" : "Обычная сцена без кандидата")
     else notes.append("Исходного снимка нет. ")
     for (const id of versions) {
-      const [title,decisions,url] = steps[id]
+      const [title,decisions,url] = id === revision
+        ? ["Первое ревью", "исправления", "candidates/review-1/README.md"] : steps[id]
       link(notes,path(id),id)
       notes.append(" · ")
       link(notes,url,title+" · "+decisions)
       notes.append(document.createElement("br"))
     }
-    if (versions.length) photo(pair,path(versions.at(-1)),"Кандидат "+versions.at(-1))
+    if (versions.length) photo(pair,path(versions.at(-1)),versions.at(-1) === revision ? "После исправлений" : "Кандидат "+versions.at(-1))
     card.append(notes,pair)
     main.append(card)
   }
@@ -106,6 +127,11 @@ query.oninput = reset
 find("#kind").onchange = reset
 themePicker.oninput = themePicker.onchange = () => {
   if (renderedTheme !== themePicker.value) render()
+}
+find("#changes").onclick = () => {
+  query.value = ""
+  find("#kind").value = ""
+  if (location.hash === "#" + revision) applyHash()
 }
 step.onchange = () => { location.hash = step.value }
 window.onhashchange = applyHash

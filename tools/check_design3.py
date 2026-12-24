@@ -41,6 +41,7 @@ def main():
     data = (DOC / "review-data.js").read_text(encoding="utf-8").splitlines()
     ids = re.findall(r'^\| \[(M[\w.]+)\]', (DOC / "implementation-progress.md").read_text(encoding="utf-8"), re.M)
     require(len(ids) == 82 and ids == [line.split('"')[1] for line in data if line.startswith('"M')], "Iteration mismatch")
+    versions_order = ids + ["review-1"]
     scenes = [json.loads(line.rstrip(",")) for line in data if line.startswith("[")]
     test = (SRC / "androidUnitTest" / PACKAGE / "ScreenTest.kt").read_text(encoding="utf-8")
     migrated, added = test.split("val migrated = setOf(")[1].split("val candidates = migrated + setOf(")
@@ -56,7 +57,7 @@ def main():
     for name, _, original, versions in scenes:
         require(original == (name not in new), f"Invalid historical flag: {name}")
         require(bool(versions) == (name in registered | new), f"Invalid candidate flag: {name}")
-        require(versions == sorted(set(versions), key=ids.index), f"Invalid order: {name}")
+        require(versions == sorted(set(versions), key=versions_order.index), f"Invalid order: {name}")
         for theme in THEMES:
             suffix = f"{name}-{theme}"
             if original:
@@ -69,7 +70,9 @@ def main():
     require(len(output) == 1758 and not originals.intersection(output), "Candidate name collision")
     require(archive == set((DOC / "candidates").rglob("*.png")), "Archive index mismatch")
     manifest(originals, "f4103de4fb68467b59a082d31e353c2a8b136d3d5a66bdb895060a1e3930938c")
-    manifest(archive, "bded2c48af33e90f1f3696199daf3f8b9c6ade16074bd1a72ea2c2797b51103d")
+    revisions = {p for p in archive if p.parent.name == "review-1"}
+    manifest(revisions, "efbef7b9e4ffa20852ea8d4d0eb5495dedc7befe3de6f00ff32fb410e1c61bd7")
+    manifest(archive - revisions, "bded2c48af33e90f1f3696199daf3f8b9c6ade16074bd1a72ea2c2797b51103d")
     expected = originals.union(output) if args.renders else originals
     found = set(IMAGES.glob("*.png"))
     require(found == expected, f"Missing: {len(expected-found)}, extra: {len(found-expected)}")
