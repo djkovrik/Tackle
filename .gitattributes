@@ -1,2 +1,4 @@
 shared/compose/src/test/snapshots/images/*.png filter=lfs diff=lfs merge=lfs -text
 docs/design/candidates/**/*.png filter=lfs diff=lfs merge=lfs -text
+docs/design/originals/*.png filter=lfs diff=lfs merge=lfs -text
+docs/design/approved-goldens.tsv text eol=lf
