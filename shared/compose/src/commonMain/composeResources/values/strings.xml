@@ -164,6 +164,11 @@
     <string name="auth_registration_pending">If you signed up, check your email and wait for any required approval. Then sign in here.</string>
     <string name="auth_registration_waiting">Finish creating your account in your browser</string>
     <string name="auth_registration_cancel">Return to sign-in</string>
+    <string name="auth_browser_login_hint">Allow Tackle to access your account in the browser, then return to the app.</string>
+    <string name="auth_browser_registration_hint">Follow the server instructions. If you already applied, return to sign-in.</string>
+    <string name="auth_browser_login_failed">Could not sign in. Try again.</string>
+    <string name="auth_browser_registration_failed">Could not open registration. Try again.</string>
+    <string name="auth_browser_reopened">Registration reopened in the browser.</string>
     <string name="auth_waiting">Complete sign-in in your browser</string>
     <string name="auth_cancel">Cancel sign-in</string>
 

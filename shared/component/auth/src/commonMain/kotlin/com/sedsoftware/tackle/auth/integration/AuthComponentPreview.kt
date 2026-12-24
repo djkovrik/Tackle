@@ -21,6 +21,7 @@ class AuthComponentPreview(
     approvalRequired: Boolean = false,
     registrationStarted: Boolean = false,
     registrationActive: Boolean = false,
+    browserNotice: AuthComponent.BrowserNotice? = null,
 ) : AuthComponent {
 
     override val backHandler: BackHandler =
@@ -49,6 +50,7 @@ class AuthComponentPreview(
                 approvalRequired = approvalRequired,
                 registrationStarted = registrationStarted,
                 registrationActive = registrationActive,
+                browserNotice = browserNotice,
                 isOauthFlowActive = isOauthFlowActive,
                 isLearnMoreVisible = isLearnMoreVisible,
             )

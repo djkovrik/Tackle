@@ -4,6 +4,7 @@ import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
+import com.sedsoftware.tackle.auth.AuthComponent.BrowserNotice
 import com.sedsoftware.tackle.auth.domain.AuthFlowManager
 import com.sedsoftware.tackle.auth.domain.ServerAddress
 import com.sedsoftware.tackle.auth.model.CredentialsState
@@ -20,6 +21,7 @@ import com.sedsoftware.tackle.utils.extension.isUnauthorized
 import com.sedsoftware.tackle.utils.extension.unwrap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -82,7 +84,7 @@ internal class AuthStoreProvider(
                     launch {
                         pending.join()
                         withContext(ioContext) { manager.clearCredentials() }
-                        if (registering) dispatch(Msg.RegistrationStarted)
+                        if (registering) dispatch(Msg.RegistrationStarted())
                         dispatch(Msg.OAuthFlowStateChanged(active = false))
                     }
                 }
@@ -134,11 +136,14 @@ internal class AuthStoreProvider(
                     if (info.registrationOAuth) {
                         forward(Action.Authenticate(OAuthRegistration(current.inviteCode)))
                     } else {
+                        dispatch(Msg.OpeningRegistration)
                         browserJob = launch {
+                            val result = manager.openRegistration(current.instanceUrl, info, current.inviteCode)
+                            ensureActive()
                             unwrap(
-                                result = manager.openRegistration(current.instanceUrl, info, current.inviteCode),
-                                onSuccess = { dispatch(Msg.RegistrationStarted) },
-                                onError = { publish(Label.ErrorCaught(it)) },
+                                result = result,
+                                onSuccess = { dispatch(Msg.RegistrationStarted(reopened = current.registrationStarted)) },
+                                onError = { dispatch(Msg.BrowserFailed(registering = true)) },
                             )
                         }
                     }
@@ -154,7 +159,7 @@ internal class AuthStoreProvider(
                         unwrap(
                             result = withContext(ioContext) { manager.authenticate(domain, action.registration, instance) },
                             onSuccess = { isAuthorized: Boolean ->
-                                if (registering) dispatch(Msg.RegistrationStarted)
+                                if (registering) dispatch(Msg.RegistrationStarted())
                                 if (isAuthorized) {
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.NOT_CHECKED))
                                     forward(Action.CheckCurrentCredentials(refreshInstance = false))
@@ -162,10 +167,8 @@ internal class AuthStoreProvider(
                                     dispatch(Msg.OAuthFlowStateChanged(active = false))
                                 }
                             },
-                            onError = { throwable: Throwable ->
-                                dispatch(Msg.OAuthFlowStateChanged(active = false))
-                                publish(Label.ErrorCaught(throwable))
-                            },
+                            // Browser exceptions may contain the entire request, including invitation and state.
+                            onError = { dispatch(Msg.BrowserFailed(registering)) },
                         )
                     }
                 }
@@ -179,10 +182,22 @@ internal class AuthStoreProvider(
                         instanceUrl = "",
                         inviteCode = null,
                         registrationStarted = false,
+                        browserNotice = null,
                         instanceInfoState = InstanceInfoState.IDLE,
                     )
 
-                    is Msg.RegistrationStarted -> copy(registrationStarted = true)
+                    is Msg.OpeningRegistration -> copy(browserNotice = null, browserAttempt = browserAttempt + 1)
+
+                    is Msg.RegistrationStarted -> copy(
+                        registrationStarted = true,
+                        browserNotice = if (msg.reopened) BrowserNotice.REOPENED else null,
+                    )
+
+                    is Msg.BrowserFailed -> copy(
+                        registrationActive = false,
+                        oauthFlowActive = false,
+                        browserNotice = if (msg.registering) BrowserNotice.REGISTRATION_FAILED else BrowserNotice.LOGIN_FAILED,
+                    )
 
                     is Msg.ServerInfoLoadingStarted -> copy(
                         userInput = msg.address.display,
@@ -217,11 +232,22 @@ internal class AuthStoreProvider(
 
                     is Msg.OAuthFlowStateChanged -> copy(
                         oauthFlowActive = msg.active,
+                        browserNotice = null,
+                        browserAttempt = if (msg.active) browserAttempt + 1 else browserAttempt,
                         registrationActive = msg.registering,
                     )
                 }
             }
-        ) {}
+        ) {
+            // The retained store may finish verification between Activity owners.
+            private var delivered = false
+
+            override fun consumeAuthorization(): Boolean {
+                if (delivered || state.credentialsState != CredentialsState.AUTHORIZED) return false
+                delivered = true
+                return true
+            }
+        }
 
     private sealed interface Action {
         data class Authenticate(val registration: OAuthRegistration? = null) : Action
@@ -231,7 +257,9 @@ internal class AuthStoreProvider(
     private sealed interface Msg {
         data class TextInput(val text: String) : Msg
         data class ServerInfoLoadingStarted(val address: ServerAddress) : Msg
-        data object RegistrationStarted : Msg
+        data object OpeningRegistration : Msg
+        data class RegistrationStarted(val reopened: Boolean = false) : Msg
+        data class BrowserFailed(val registering: Boolean) : Msg
         data class ServerInfoLoaded(val info: Instance) : Msg
         data object ServerInfoLoadingFailed : Msg
         data class LearnMoreVisibilityChanged(val visible: Boolean) : Msg

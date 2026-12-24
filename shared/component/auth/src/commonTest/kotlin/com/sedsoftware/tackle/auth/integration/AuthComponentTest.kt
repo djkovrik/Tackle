@@ -208,7 +208,8 @@ class AuthComponentTest : ComponentTest<AuthComponent>() {
         assertThat(activeModel.approvalRequired).isEqualTo(true)
         component.onRegisterClick()
         assertThat(activeModel.registrationStarted).isEqualTo(false)
-        assertThat(componentOutput).contains(ComponentOutput.Common.ErrorCaught(failure))
+        assertThat(componentOutput.size).isEqualTo(0)
+        assertThat(activeModel.browserNotice).isEqualTo(AuthComponent.BrowserNotice.REGISTRATION_FAILED)
 
         everySuspend { tools.openUrl(any()) } returns Unit
         component.onRegisterClick()
@@ -285,7 +286,8 @@ class AuthComponentTest : ComponentTest<AuthComponent>() {
         component.onRegisterClick()
         assertThat(activeModel.registrationStarted).isEqualTo(false)
         assertThat(activeModel.registrationActive).isEqualTo(false)
-        assertThat(componentOutput.last()).isEqualTo(ComponentOutput.Common.ErrorCaught(failure))
+        assertThat(componentOutput.size).isEqualTo(0)
+        assertThat(activeModel.browserNotice).isEqualTo(AuthComponent.BrowserNotice.REGISTRATION_FAILED)
         verifySuspend(exactly(0)) { api.startAuthFlow(any(), any(), any(), any(), any()) }
 
         everySuspend { api.createApp(any()) } returns Responses.validApplicationDetails

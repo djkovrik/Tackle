@@ -161,6 +161,11 @@
     <string name="auth_registration_pending">Если вы отправили заявку, проверьте почту и дождитесь одобрения, если оно требуется. Затем войдите здесь.</string>
     <string name="auth_registration_waiting">Завершите регистрацию в браузере</string>
     <string name="auth_registration_cancel">Вернуться ко входу</string>
+    <string name="auth_browser_login_hint">Разрешите Tackle доступ к аккаунту в браузере и вернитесь в приложение.</string>
+    <string name="auth_browser_registration_hint">Следуйте инструкциям сервера. Если вы уже отправили заявку, вернитесь ко входу.</string>
+    <string name="auth_browser_login_failed">Не удалось войти. Попробуйте ещё раз.</string>
+    <string name="auth_browser_registration_failed">Не удалось открыть регистрацию. Попробуйте ещё раз.</string>
+    <string name="auth_browser_reopened">Страница регистрации снова открыта в браузере.</string>
     <string name="auth_waiting">Завершите вход в браузере</string>
     <string name="auth_cancel">Отменить вход</string>
 

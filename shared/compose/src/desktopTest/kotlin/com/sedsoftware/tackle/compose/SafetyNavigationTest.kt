@@ -493,6 +493,7 @@ abstract class NavigationTestSession {
     protected open val mainDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined
     protected open fun collectionsApi(default: CollectionsApi): CollectionsApi = default
     protected open fun authorizedApi(default: AuthorizedApi): AuthorizedApi = default
+    protected open fun unauthorizedApi(default: UnauthorizedApi): UnauthorizedApi = default
 
     protected fun withSession(
         library: Boolean = false,
@@ -548,6 +549,8 @@ abstract class NavigationTestSession {
 
     protected open fun discoveryApi(default: DiscoveryApi): DiscoveryApi = default
 
+    protected var retainedRoot: com.arkivanov.essenty.instancekeeper.InstanceKeeperDispatcher? = null
+
     protected fun createHomeRoot(
         lifecycle: LifecycleRegistry,
         keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
@@ -557,6 +560,10 @@ abstract class NavigationTestSession {
     private fun ownAccount() = StatusPreviewStubs.status.account.copy(
         id = credentials.id, acct = credentials.username, avatar = "", avatarStatic = "",
     )
+
+    private fun rootContext(lifecycle: LifecycleRegistry, keeper: StateKeeperDispatcher) =
+        retainedRoot?.let { DefaultComponentContext(lifecycle, stateKeeper = keeper, backHandler = systemBack, instanceKeeper = it) }
+            ?: DefaultComponentContext(lifecycle, stateKeeper = keeper, backHandler = systemBack)
 
     private fun createRoot(
         lifecycle: LifecycleRegistry,
@@ -650,8 +657,8 @@ abstract class NavigationTestSession {
         )
         systemBack = BackDispatcher()
         return RootComponentDefault(
-            DefaultComponentContext(lifecycle, stateKeeper = keeper, backHandler = systemBack),
-            DefaultStoreFactory(), publicApi, authorizedApi(api),
+            rootContext(lifecycle, keeper),
+            DefaultStoreFactory(), unauthorizedApi(publicApi), authorizedApi(api),
             discoveryApi(discovery), collectionsApi(collections), oauth(fake()), testDatabase(instance), settings, testTools(), dispatchers,
         )
     }

@@ -15,6 +15,8 @@ internal val stateToModel: (State) -> Model = {
         approvalRequired = it.instanceInfoState == InstanceInfoState.LOADED && it.instanceInfo.approvalRequired,
         registrationStarted = it.registrationStarted,
         registrationActive = it.registrationActive,
+        browserNotice = it.browserNotice,
+        browserAttempt = it.browserAttempt,
         credentialsState = it.credentialsState,
         isLoadingServerInfo = it.instanceInfoState == InstanceInfoState.LOADING,
         isServerInfoLoaded = it.instanceInfoState == InstanceInfoState.LOADED,

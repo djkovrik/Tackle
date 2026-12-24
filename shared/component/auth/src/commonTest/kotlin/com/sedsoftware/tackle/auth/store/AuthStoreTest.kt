@@ -8,6 +8,7 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.auth.AuthComponentGateways
 import com.sedsoftware.tackle.auth.Constants
 import com.sedsoftware.tackle.auth.Responses
+import com.sedsoftware.tackle.auth.AuthComponent.BrowserNotice
 import com.sedsoftware.tackle.auth.domain.AuthFlowManager
 import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.auth.model.InstanceInfoState
@@ -313,7 +314,8 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
         // then
         assertThat(store.state.oauthFlowActive, "Credentials state").isEqualTo(false)
-        assertThat((labels.last() as AuthStore.Label.ErrorCaught).exception.message).isEqualTo("Test")
+        assertThat(labels.size).isEqualTo(0)
+        assertThat(store.state.browserNotice).isEqualTo(BrowserNotice.LOGIN_FAILED)
         assertThat(settings.clientSecret).isEqualTo("")
     }
 

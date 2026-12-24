@@ -24,6 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
+                "CandidateAuthBrowserLoginRu160", "CandidateAuthBrowserRegistrationRu160",
                 "CandidateAuthEntryRu160", "CandidateAuthInviteRu160",
                 "CandidateAuthKeyboardRu160", "CandidateAuthHelpRu160",
                 "CandidateDirectMessageEmptyRu160",
@@ -210,6 +211,7 @@ class ScreenTest(
         private val migrated = setOf(
             "AuthSignIn", "AuthServerDetails", "AuthRegistrationClosed",
             "AuthRegistrationOpen", "AuthRegistrationApproval", "AuthRegistrationInvite",
+            "AuthWaiting", "AuthRegistrationWaiting",
             "AuthRegistrationPending", "AuthLearnMoreSheet",
             "Inbox", "InboxEmpty", "InboxError", "InboxPageError", "InboxRemove",
             "PushSetup", "PushActive", "PushBlocked", "PushRationale", "PushUnavailable",
@@ -268,6 +270,13 @@ class ScreenTest(
             "StatusQuoteAccepted", "StatusQuoteRevoked", "StatusQuoteUnavailable",
         )
         private val candidates = migrated + setOf(
+            "CandidateAuthBrowserLoginRu160",
+            "CandidateAuthBrowserLoginEn160",
+            "CandidateAuthBrowserRegistrationRu160",
+            "CandidateAuthBrowserRegistrationEn160",
+            "CandidateAuthBrowserLoginFailed",
+            "CandidateAuthBrowserRegistrationFailed",
+            "CandidateAuthBrowserReopened",
             "CandidateAuthServerChecking", "CandidateAuthServerError", "CandidateAuthServerCompact",
             "CandidateAuthEntryRu160", "CandidateAuthEntryEn160", "CandidateAuthInviteRu160",
             "CandidateAuthInviteEn160", "CandidateAuthKeyboardRu160", "CandidateAuthKeyboardEn160",

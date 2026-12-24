@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.auth.store
 
 import com.arkivanov.mvikotlin.core.store.Store
+import com.sedsoftware.tackle.auth.AuthComponent
 import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.auth.model.InstanceInfoState
 import com.sedsoftware.tackle.auth.store.AuthStore.Intent
@@ -9,6 +10,8 @@ import com.sedsoftware.tackle.auth.store.AuthStore.State
 import com.sedsoftware.tackle.domain.model.Instance
 
 internal interface AuthStore : Store<Intent, State, Label> {
+
+    fun consumeAuthorization(): Boolean
 
     sealed interface Intent {
         data class OnTextInput(val text: String) : Intent
@@ -27,6 +30,8 @@ internal interface AuthStore : Store<Intent, State, Label> {
         val inviteCode: String? = null,
         val registrationStarted: Boolean = false,
         val registrationActive: Boolean = false,
+        val browserNotice: AuthComponent.BrowserNotice? = null,
+        val browserAttempt: Long = 0,
         val oauthFlowActive: Boolean = false,
         val instanceInfoState: InstanceInfoState = InstanceInfoState.IDLE,
         val credentialsState: CredentialsState = CredentialsState.NOT_CHECKED,

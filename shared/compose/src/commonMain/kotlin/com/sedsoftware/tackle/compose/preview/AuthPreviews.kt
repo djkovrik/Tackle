@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.auth.AuthComponent.BrowserNotice
 import com.sedsoftware.tackle.auth.integration.AuthComponentPreview
 import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.compose.ui.auth.AuthContent
@@ -199,3 +200,59 @@ private fun PreviewCandidateAuthHelpRu160() = NarrowServerHelp()
 @Preview
 @Composable
 private fun PreviewCandidateAuthHelpEn160() = NarrowServerHelp()
+
+@Composable
+private fun NarrowBrowser(register: Boolean) = ScreenPreview {
+    NarrowAuth {
+        AuthContent(
+            AuthComponentPreview(
+                textInput = if (register) "https://club.example/invite/sample" else "social.photography.community.northern-europe.example",
+                hasInvitation = register,
+                isServerInfoLoaded = true,
+                isOauthFlowActive = true,
+                registrationActive = register,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun BrowserResult(notice: BrowserNotice) = ScreenPreview {
+    AuthContent(
+        AuthComponentPreview(
+            textInput = "community.example",
+            isServerInfoLoaded = true,
+            registrationsOpen = true,
+            registrationStarted = notice == BrowserNotice.REOPENED,
+            browserNotice = notice,
+        ),
+    )
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthBrowserLoginRu160() = NarrowBrowser(register = false)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthBrowserLoginEn160() = NarrowBrowser(register = false)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthBrowserRegistrationRu160() = NarrowBrowser(register = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthBrowserRegistrationEn160() = NarrowBrowser(register = true)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthBrowserLoginFailed() = BrowserResult(BrowserNotice.LOGIN_FAILED)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthBrowserRegistrationFailed() = BrowserResult(BrowserNotice.REGISTRATION_FAILED)
+
+@Preview
+@Composable
+private fun PreviewCandidateAuthBrowserReopened() = BrowserResult(BrowserNotice.REOPENED)

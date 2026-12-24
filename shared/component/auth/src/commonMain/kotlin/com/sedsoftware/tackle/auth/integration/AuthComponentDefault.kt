@@ -51,7 +51,10 @@ class AuthComponentDefault(
 
     init {
         lifecycle.subscribe(
-            onResume = { visit.value = AuthComponent.Visit(true) },
+            onResume = {
+                visit.value = AuthComponent.Visit(true)
+                deliverAuthorization()
+            },
             onPause = { visit.value = AuthComponent.Visit(false) },
         )
         val labels = store.labelsChannel(scope)
@@ -59,7 +62,7 @@ class AuthComponentDefault(
         scope.launch {
             for (label in labels) {
                 when (label) {
-                    is Label.NavigateToMainScreen -> authOutput(ComponentOutput.Auth.AuthFlowCompleted)
+                    is Label.NavigateToMainScreen -> deliverAuthorization()
                     is Label.ErrorCaught -> authOutput(ComponentOutput.Common.ErrorCaught(label.exception))
                 }
             }
@@ -73,6 +76,10 @@ class AuthComponentDefault(
     }
 
     override val model: Value<Model> = store.asValue().map(stateToModel)
+
+    private fun deliverAuthorization() {
+        if (visit.value.active && store.consumeAuthorization()) authOutput(ComponentOutput.Auth.AuthFlowCompleted)
+    }
 
     override fun onTextInput(text: String) {
         if (!visit.value.active) return
@@ -94,6 +101,7 @@ class AuthComponentDefault(
     }
 
     override fun onCancelAuthClick() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.OnCancelAuthClicked)
     }
 
