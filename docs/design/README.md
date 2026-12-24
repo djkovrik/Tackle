@@ -4,7 +4,7 @@
 
 **D01–D09 утверждены. DESIGN.1 и DESIGN.2 закрыты.** [Указатель решений](decisions.md) · [План D09](migration.md) · [Ход DESIGN.3](implementation-progress.md) · [Каталог компонентов](mulberry-catalog.md) · [Потребители и ресурсы M09.2](m09-2.md). Визуальная и нативная приёмка открыты. [82 задачи и сценарии](review-matrix.md) · [До и после](review.html) · [Проверки M09.3](m09-3.md).
 
-[Удалённая проверка Dots](dots-acceptance-prompt.md) · [Локальная E2E Tackle ↔ Mastodon Web](local-mastodon-e2e-prompt.md) · [Windows](windows-verification.md).
+[Удалённая проверка Dots](dots-acceptance-prompt.md) · [Локальная E2E Android ↔ Mastodon Web](local-mastodon-e2e-prompt.md) · [Итог Windows](windows-verification.md).
 
 <details>
 <summary>История согласования</summary>
