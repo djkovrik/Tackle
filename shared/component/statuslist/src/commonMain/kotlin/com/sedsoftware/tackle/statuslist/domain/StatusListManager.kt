@@ -84,24 +84,30 @@ internal class StatusListManager(
         val refreshedIds = refreshed.mapTo(headIds) { it.id }
         val overlap = previous.items.indexOfLast { it.id in refreshedIds }
         if (overlap < 0 || overlap == previous.items.lastIndex) return@runCatching head
-        if (head.items.size < pageSize) {
-            return@runCatching verifyTail(head, pageSize, previous)
-        }
-        StatusPage(refreshed + previous.items.drop(overlap + 1), previous.nextMaxId)
+        val windowSize = (refreshed + previous.items.drop(overlap + 1)).countVisible()
+        verifyTail(head, pageSize, previous.items.last().id, windowSize)
     }
 
-    // Mastodon can advertise a next link even on a short final page. Follow it once before
-    // keeping cached rows below the overlap. A short response alone does not end pagination.
-    private suspend fun verifyTail(head: StatusPage, pageSize: Int, previous: StatusPage): StatusPage {
-        val older = page(ParamsPagination(limit = pageSize, maxId = head.nextMaxId))
-        val cursor = older.nextMaxId?.takeUnless { it == head.nextMaxId }
-        val rows = head.items + older.items
-        if (cursor != null && older.items.size >= pageSize) {
-            val ids = older.items.mapTo(mutableSetOf()) { it.id }
-            val overlap = previous.items.indexOfLast { it.id in ids }
-            if (overlap >= 0 && overlap < previous.items.lastIndex) {
-                return StatusPage(rows + previous.items.drop(overlap + 1), previous.nextMaxId)
-            }
+    // Match the store's first-occurrence deduplication before applying the timeline filter.
+    private fun List<Status>.countVisible(seen: MutableSet<String> = mutableSetOf()): Int =
+        count { seen.add(it.id) && !it.isHiddenIn(timeline.filterContext) }
+
+    // A full page says nothing about edits or deletions below it. Follow fresh links through
+    // the loaded window, bounding the scan even if its last status was deleted.
+    private suspend fun verifyTail(head: StatusPage, pageSize: Int, oldestId: String, windowSize: Int): StatusPage {
+        val rows = head.items.toMutableList()
+        val seen = mutableSetOf<String>()
+        var visible = rows.countVisible(seen)
+        val visited = mutableSetOf<String>()
+        var cursor = head.nextMaxId
+        while (cursor != null && visible < windowSize && visited.size < MAX_PAGES) {
+            currentCoroutineContext().ensureActive()
+            visited.add(cursor)
+            val older = page(ParamsPagination(limit = pageSize, maxId = cursor))
+            rows.addAll(older.items)
+            visible += older.items.countVisible(seen)
+            cursor = older.nextMaxId?.takeUnless { it in visited }
+            if (older.items.isEmpty() || older.items.any { it.id == oldestId }) break
         }
         return StatusPage(rows, cursor)
     }

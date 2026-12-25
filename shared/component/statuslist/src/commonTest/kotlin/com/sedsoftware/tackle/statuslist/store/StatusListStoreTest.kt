@@ -194,11 +194,14 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
         store.accept(StatusListStore.Intent.StatusUpdated(original.copy(content = "draft")))
         store.accept(StatusListStore.Intent.StatusUpdated(edited))
-        delayed.complete(StatusPage(listOf(original, boost) + items.drop(1).dropLast(1), "next"))
+        pending = null
+        val head = listOf(original, boost) + items.drop(1).dropLast(1)
+        everySuspend { api.homeTimeline(firstPage) } returns StatusPage(head, "next")
+        everySuspend { api.homeTimeline(firstPage.copy(maxId = "next")) } returns StatusPage(items.takeLast(1), nextPage.maxId)
+        delayed.complete(StatusPage(emptyList(), null))
         assertThat(store.state.items).isEqualTo(listOf(edited, boost.copy(reblog = edited)) + items.drop(1))
         assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
 
-        pending = null
         val otherEdit = original.copy(content = "edited elsewhere")
         everySuspend { api.homeTimeline(newerPage) } returns StatusPage(emptyList(), null)
         everySuspend { api.homeTimeline(firstPage) } returns StatusPage(listOf(otherEdit), "next")
@@ -545,6 +548,7 @@ class StatusListStoreTest : StoreTest<StatusListStore.Intent, StatusListStore.St
         everySuspend { api.homeTimeline(third) } returns StatusPage(listOf(b, a), "other", third.minId)
         everySuspend { api.homeTimeline(firstPage) } returns StatusPage(listOf(b), "head")
         everySuspend { api.homeTimeline(firstPage.copy(maxId = "head")) } returns StatusPage(listOf(a) + items.dropLast(1), "probe-next")
+        everySuspend { api.homeTimeline(firstPage.copy(maxId = "probe-next")) } returns StatusPage(items.takeLast(1), nextPage.maxId)
         store.accept(StatusListStore.Intent.Retry)
         assertThat(store.state.items).isEqualTo(listOf(b, a) + items)
         assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
