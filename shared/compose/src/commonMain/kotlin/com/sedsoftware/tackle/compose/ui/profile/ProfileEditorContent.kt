@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -83,7 +84,7 @@ internal fun ProfileEditorContent(editor: ProfileEditorComponent, model: Model, 
         if (current()) editor.onClose()
     }
     Column(
-        modifier.fillMaxSize().imePadding().onPreviewKeyEvent {
+        modifier.fillMaxSize().statusBarsPadding().imePadding().onPreviewKeyEvent {
             if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) {
                 close()
                 true

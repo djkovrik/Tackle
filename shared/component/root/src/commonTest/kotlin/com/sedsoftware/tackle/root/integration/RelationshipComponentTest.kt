@@ -14,13 +14,16 @@ import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.DetailAction
+import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
+import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
@@ -31,6 +34,9 @@ import kotlin.test.Test
 
 class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     private val api = mock<AuthorizedApi>()
+    private val posts = mock<StatusListComponent> {
+        every { onPullToRefresh() } returns Unit
+    }
     private val account = ReplyFixtures.status.account
     private val id = account.id
     private val initial = Relationship(id)
@@ -53,7 +59,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         address = account.acct,
         load = { account },
         openSection = { _, _ -> },
-        feedHost = ProfileFeedHost({ _, _, _ -> mock() }, { _, _ -> }, {}),
+        feedHost = ProfileFeedHost({ _, _, _ -> posts }, { _, _ -> }, {}),
         close = {},
         onError = { errors.add(it) },
     )
@@ -118,6 +124,30 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         lifecycle.resume()
         assertThat(model.relationship).isEqualTo(initial)
         verifySuspend(exactly(2)) { api.getRelationships(listOf(id)) }
+    }
+
+    @Test
+    fun refreshingPostsShowsDeclinedThenApprovedRequestsOnTheSameProfile() = runTest {
+        val requested = initial.copy(requested = true)
+        val approved = initial.copy(following = true)
+        everySuspend { api.follow(id, null) } returns requested
+        setUp()
+        val feed = requireNotNull(model.feed)
+        component.onFollow()
+        assertThat(model.relationship).isEqualTo(requested)
+        feed.onPullToRefresh()
+        assertThat(model.relationship).isEqualTo(initial)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
+
+        component.onFollow()
+        assertThat(model.relationship).isEqualTo(requested)
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(approved)
+        feed.onPullToRefresh()
+        assertThat(model.relationship).isEqualTo(approved)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
+        verify(exactly(2)) { posts.onPullToRefresh() }
+        verifySuspend(exactly(2)) { api.follow(id, null) }
+        verifySuspend(exactly(0)) { api.unfollow(id) }
     }
 
     @Test
@@ -354,6 +384,8 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         everySuspend { api.follow(id, null) } calls { result.await() }
         setUp()
         repeat(2) { component.onFollow() }
+        requireNotNull(model.feed).onPullToRefresh()
+        verifySuspend(exactly(1)) { api.getRelationships(listOf(id)) }
         component.onDetail(DetailAction.OPEN_NOTE, model)
         component.onEditNote("ignored", model)
         component.onDetail(DetailAction.CONFIRM, model)

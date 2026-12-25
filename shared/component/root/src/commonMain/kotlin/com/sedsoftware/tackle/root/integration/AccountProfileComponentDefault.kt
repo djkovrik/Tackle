@@ -225,13 +225,22 @@ internal class AccountProfileComponentDefault(
     }
 
     private fun feed(id: String, section: ProfileSection): StatusListComponent = feeds.getOrPut(section) {
-        feedHost.create(childContext("Profile feed ${section.name}"), Timeline.Account(id, section)) { event ->
+        val posts = feedHost.create(childContext("Profile feed ${section.name}"), Timeline.Account(id, section)) { event ->
             val shared = event is ComponentOutput.SingleStatus.Updated || event is ComponentOutput.SingleStatus.Deleted ||
                 event is ComponentOutput.Common.ErrorCaught
             val visible = state.value.section == section && isCurrentRoute()
             val valid = scope.isActive && sessionCurrent()
             if (valid && (shared || visible)) {
                 feedHost.output(event)
+            }
+        }
+        object : StatusListComponent by posts {
+            override fun onPullToRefresh() {
+                val current = state.value
+                if (!active() || current.feed !== this || current.profileList != null) return
+                posts.onPullToRefresh()
+                // A pending follow can be decided remotely while this profile stays open.
+                if (current.detail == null && current.followSettings == null) loadSocial()
             }
         }
     }

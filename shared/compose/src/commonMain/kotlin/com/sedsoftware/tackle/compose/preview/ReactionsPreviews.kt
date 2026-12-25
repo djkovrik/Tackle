@@ -13,6 +13,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
+import com.sedsoftware.tackle.domain.model.Field
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.PollOption
 import com.sedsoftware.tackle.domain.model.Relationship
@@ -111,8 +112,13 @@ private fun PreviewAccountProfileCollections() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewAccountProfile() = ScreenPreview {
+    val reader = readers.first()
     val model = AccountProfileComponent.Model(
-        account = readers.first(),
+        account = reader.copy(
+            fields = listOf(
+                Field("Routes", """<a href="https://example.org/rides">City &amp; river rides</a>""", reader.createdAt),
+            ),
+        ),
         bio = "Exploring the city by bike. I share traffic-free routes and weekend rides along the river.",
         loading = false,
     )

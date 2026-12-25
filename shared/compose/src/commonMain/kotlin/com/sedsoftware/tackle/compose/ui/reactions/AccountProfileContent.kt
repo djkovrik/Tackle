@@ -243,6 +243,7 @@ private fun ProfileOverview(
                     }
                 }
                 if (model.bio.isNotBlank()) Text(model.bio, style = MaterialTheme.typography.bodyLarge)
+                account.fields.forEach { field -> PublicProfileField(field) }
                 if (model.featuredTags.isNotEmpty()) key(model.visit, model.listRevision) {
                     ProfileFeaturedTags(component, model, link) { scroll.firstVisibleItemScrollOffset }
                 }
