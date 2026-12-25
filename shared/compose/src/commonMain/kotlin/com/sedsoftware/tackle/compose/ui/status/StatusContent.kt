@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.github.panpf.sketch.rememberAsyncImagePainter
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalReadingPreferences
 import com.sedsoftware.tackle.compose.ui.status.content.StatusAttachment
@@ -165,7 +166,8 @@ private fun StatusBody(
         onShareClick = { component.onStatusAction(StatusAction.SHARE) },
     ) {
 
-        if (model.status.content.isNotEmpty() || !model.translation?.content.isNullOrEmpty()) {
+        val hasText = model.status.content.isNotEmpty() || !model.translation?.content.isNullOrEmpty()
+        if (hasText) {
             StatusText(
                 links = links,
                 model = model,
@@ -193,7 +195,7 @@ private fun StatusBody(
 
         // A retained semantics action must never retarget a replacement attachment.
         key(component, model.status.mediaAttachments) {
-            StatusMedia(component, model)
+            StatusMedia(component, model, hasText)
         }
 
         model.status.quote?.let { quote ->
@@ -211,7 +213,7 @@ private fun StatusBody(
 }
 
 @Composable
-private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model) {
+private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model, hasText: Boolean) {
     val attachments = model.status.mediaAttachments
     val card = model.status.card
     val hasPreview = card?.let { it.image.isNotBlank() && previewDestination(it.url) != null } == true
@@ -260,6 +262,7 @@ private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model
     CompositionLocalProvider(LocalAudioPermission provides allowed, LocalViewerRow provides component.sourceRowId) {
         StatusAttachment(
             attachments = attachments,
+            modifier = mediaSpacing(hasText, attachments),
             hasSensitiveContent = inlineToggle && canToggle,
             hideSensitiveContent = false,
             onContentClick = {
@@ -277,6 +280,13 @@ private fun StatusMedia(component: StatusComponent, model: StatusComponent.Model
 }
 
 private val nonVisualTypes = setOf(MediaAttachmentType.UNKNOWN, MediaAttachmentType.AUDIO)
+
+private fun mediaSpacing(hasText: Boolean, attachments: List<MediaAttachment>): Modifier {
+    if (!hasText) return Modifier
+    // StatusAttachment renders unknown files last. Audio and file rows provide their own spacing.
+    val firstInline = attachments.firstOrNull { it.type != MediaAttachmentType.UNKNOWN } ?: return Modifier
+    return if (firstInline.type == MediaAttachmentType.AUDIO) Modifier else Modifier.padding(top = TackleSpacing.postBlock)
+}
 
 private const val TOGGLE_DARK_THEME = false
 

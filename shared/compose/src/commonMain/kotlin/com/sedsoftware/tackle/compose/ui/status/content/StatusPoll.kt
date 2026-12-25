@@ -232,10 +232,16 @@ private fun PollResult(title: String, inline: Map<String, InlineTextContent>, ow
             PollLabel(title, inline, own, Modifier.weight(1f))
             if (count != null) {
                 FlowRow(Modifier.widthIn(max = numbersWidth), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    Text(count.toString(), style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+                    Text(
+                        count.toString(),
+                        modifier = Modifier.alignByBaseline(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurface,
+                    )
                     if (share != null) {
                         Text(
                             "${(share * PERCENT).roundToInt()}%",
+                            modifier = Modifier.alignByBaseline(),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
                             color = colors.onSurface,
                         )
