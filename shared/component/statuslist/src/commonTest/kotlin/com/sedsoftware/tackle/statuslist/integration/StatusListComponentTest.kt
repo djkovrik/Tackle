@@ -31,6 +31,7 @@ import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
@@ -49,6 +50,7 @@ import dev.mokkery.mock
 import dev.mokkery.resetAnswers
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -246,6 +248,37 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         component.onRetry()
         assertThat(activeModel.failed).isFalse()
         assertThat(activeComponents.items).isEqualTo(listOf(fresh))
+    }
+
+    @Test
+    fun profileAccessChangeDropsPrivateRowsAndPendingPageEvenWhenReloadFails() = runTest {
+        val account = Timeline.Account("42", ProfileSection.POSTS)
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val next = first.copy(maxId = "old-cursor")
+        val restricted = Responses.status.copy(visibility = StatusVisibility.PRIVATE)
+        val stale = CompletableDeferred<StatusPage>()
+        val replacement = CompletableDeferred<StatusPage>()
+        everySuspend { api.accountStatuses(account.id, account.section, first) } returns StatusPage(listOf(restricted), next.maxId)
+        everySuspend { api.accountStatuses(account.id, account.section, next) } calls { stale.await() }
+        val profile = createList(account)
+        profile.onLoadMoreRequest()
+        assertThat(profile.model.value.loadMoreProgressVisible).isEqualTo(true)
+
+        everySuspend { api.accountStatuses(account.id, account.section, first) } calls { replacement.await() }
+        profile.refreshAfterSafetyChange()
+        assertThat(profile.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(profile.model.value.loadMoreKey).isNull()
+        assertThat(profile.model.value.initialProgressVisible).isEqualTo(true)
+        replacement.completeExceptionally(IllegalStateException("Offline"))
+        stale.complete(StatusPage(listOf(restricted.copy(id = "stale")), "old-tail"))
+        assertThat(profile.model.value.failed).isEqualTo(true)
+        assertThat(profile.items.value.items.isEmpty()).isEqualTo(true)
+
+        val fresh = Responses.status.copy(id = "fresh", visibility = StatusVisibility.PUBLIC)
+        everySuspend { api.accountStatuses(account.id, account.section, first) } returns StatusPage(listOf(fresh), null)
+        profile.onRetry()
+        assertThat(profile.items.value.items).isEqualTo(listOf(fresh))
+        verifySuspend(exactly(1)) { api.accountStatuses(account.id, account.section, next) }
     }
 
     @Test

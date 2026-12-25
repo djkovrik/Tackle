@@ -36,6 +36,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     private val api = mock<AuthorizedApi>()
     private val posts = mock<StatusListComponent> {
         every { onPullToRefresh() } returns Unit
+        every { refreshAfterSafetyChange() } returns Unit
     }
     private val account = ReplyFixtures.status.account
     private val id = account.id
@@ -124,6 +125,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         lifecycle.resume()
         assertThat(model.relationship).isEqualTo(initial)
         verifySuspend(exactly(2)) { api.getRelationships(listOf(id)) }
+        verify(exactly(1)) { posts.refreshAfterSafetyChange() }
     }
 
     @Test
@@ -146,6 +148,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         assertThat(model.relationship).isEqualTo(approved)
         assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
         verify(exactly(2)) { posts.onPullToRefresh() }
+        verify(exactly(1)) { posts.refreshAfterSafetyChange() }
         verifySuspend(exactly(2)) { api.follow(id, null) }
         verifySuspend(exactly(0)) { api.unfollow(id) }
     }
@@ -175,6 +178,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         assertThat(model.relationship).isEqualTo(initial)
         assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
         verifySuspend(exactly(1)) { api.unfollow(id) }
+        verify(exactly(2)) { posts.refreshAfterSafetyChange() }
         assertThat(errors).isEmpty()
     }
 
@@ -276,6 +280,18 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     }
 
     @Test
+    fun lostUnfollowReceiptInvalidatesPostsWhenVerificationConfirmsAccessChanged() = runTest {
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(following = true))
+        everySuspend { api.unfollow(id) } throws failure
+        setUp()
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial)
+        component.onUnfollow()
+        assertThat(model.relationship).isEqualTo(initial)
+        verify(exactly(1)) { posts.refreshAfterSafetyChange() }
+        verifySuspend(exactly(1)) { api.unfollow(id) }
+    }
+
+    @Test
     fun cancellationOfPendingRequestDoesNotDecrementFollowerCount() = runTest {
         everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(requested = true))
         everySuspend { api.unfollow(id) } returns initial
@@ -285,6 +301,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         assertThat(model.relationship).isEqualTo(initial)
         assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
         verifySuspend(exactly(0)) { api.follow(any(), any()) }
+        verify(exactly(0)) { posts.refreshAfterSafetyChange() }
     }
 
     @Test

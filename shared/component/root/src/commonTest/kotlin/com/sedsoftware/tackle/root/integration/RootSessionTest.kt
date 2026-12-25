@@ -369,6 +369,36 @@ internal class RootSessionTest : RootSessionFixture() {
         component.checkProfileApproval(authorized, mainOutput)
     }
 
+    @OptIn(com.arkivanov.decompose.ExperimentalDecomposeApi::class)
+    @Test
+    fun unfollowReplacesQuotePermissionsAndRemovesPrivatePostsFromRetainedProfileTabs() = runTest {
+        val author = ReplyFixtures.status.account
+        val restricted = ReplyFixtures.status.copy(id = "private", visibility = StatusVisibility.PRIVATE)
+        val allowed = ReplyFixtures.status.copy(visibility = StatusVisibility.PUBLIC, quoteApproval = QuoteApproval(currentUser = "automatic"))
+        val denied = allowed.copy(quoteApproval = QuoteApproval(currentUser = "denied"))
+        everySuspend { authorized.getAccount(author.id) } returns author
+        everySuspend { authorized.getRelationships(listOf(author.id)) } returns listOf(Relationship(author.id, following = true))
+        everySuspend { authorized.accountStatuses(author.id, ProfileSection.POSTS, any()) } returns StatusPage(listOf(allowed, restricted), null)
+        everySuspend { authorized.accountStatuses(author.id, ProfileSection.MEDIA, any()) } returns StatusPage(listOf(restricted), null)
+        mainOutput(ComponentOutput.SingleStatus.AuthorRequested(author.id))
+        val profile = (component.childStack.active.instance as RootComponent.Child.AccountProfile).component
+        val posts = requireNotNull(profile.model.value.feed)
+        assertThat(posts.items.value.items).isEqualTo(listOf(allowed, restricted))
+        profile.onSectionClick(ProfileSection.MEDIA)
+        val media = requireNotNull(profile.model.value.feed)
+        assertThat(media.items.value.items).isEqualTo(listOf(restricted))
+
+        everySuspend { authorized.unfollow(author.id) } returns Relationship(author.id)
+        everySuspend { authorized.accountStatuses(author.id, ProfileSection.POSTS, any()) } returns StatusPage(listOf(denied), null)
+        everySuspend { authorized.accountStatuses(author.id, ProfileSection.MEDIA, any()) } returns StatusPage(emptyList(), null)
+        profile.onUnfollow()
+        assertThat(media.items.value.items).isEqualTo(emptyList())
+        assertThat(posts.items.value.items).isEqualTo(listOf(denied))
+        profile.onSectionClick(ProfileSection.POSTS)
+        assertThat(profile.model.value.feed).isEqualTo(posts)
+        assertThat(posts.items[denied].model.value.status.quoteApproval?.currentUser).isEqualTo("denied")
+    }
+
     @Test
     fun knownAddressOpensMovedAccountAndBackRestoresOriginalProfile() = runTest {
         val moved = ReplyFixtures.status.account.copy(id = "new", moved = null)

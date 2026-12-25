@@ -490,8 +490,15 @@ internal class AccountProfileComponentDefault(
                 notice = if (verified) detail?.notice() else null,
                 detail = detail?.refreshed(result, verified),
             )
+            refreshAccess(before, relation)
             result.exceptionOrNull()?.let(onError)
         }
+    }
+
+    private fun refreshAccess(before: Relationship?, after: Relationship?) {
+        if (before == null || after == null || before.following == after.following) return
+        // Every retained section can contain followers-only posts or obsolete quote permissions.
+        retainedFeeds.forEach { it.refreshAfterSafetyChange() }
     }
 
     override fun onReaderBlocksChanged() {
@@ -592,6 +599,7 @@ internal class AccountProfileComponentDefault(
                 relationshipBusy = false, relationshipWriting = false,
                 successCount = current.successCount + if (!follow || confirmed(after)) 1 else 0,
             )
+            refreshAccess(before, after)
         }
     }
 
