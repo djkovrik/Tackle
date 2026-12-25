@@ -9,20 +9,38 @@
 В PowerShell 7 запустите локальные скрипты из папок ВМ. Они находятся вне репозитория. Разделы установки предназначены только для новых узлов.
 
 ```powershell
-& D:\Tackle-Mastodon\Start-Lab.ps1
-& D:\Tackle-Peer\Start-Peer.ps1
+& D:\Sources\VM\Tackle-Mastodon\Start-Lab.ps1
+& D:\Sources\VM\Tackle-Peer\Start-Peer.ps1
 ```
 
 Каждый скрипт запускает свою ВМ при необходимости, поднимает локальный SSH-туннель, проверяет домен через HTTPS и открывает отдельный профиль Edge. На Android включите Tailscale и введите полное имя нужной ВМ без схемы. Для диагностики перейдите к шагу 7.
 
 | Параметр | Первый сервер | Второй сервер |
 |---|---|---|
-| ВМ и рабочая папка | `Tackle-Mastodon`, `D:\Tackle-Mastodon` | `Tackle-Peer`, `D:\Tackle-Peer` |
+| ВМ и рабочая папка | `Tackle-Mastodon`, `D:\Sources\VM\Tackle-Mastodon` | `Tackle-Peer`, `D:\Sources\VM\Tackle-Peer` |
 | Имя узла Tailscale | `tackle-lab` | `tackle-peer` |
 | SSH на 127.0.0.1 | 22272 | 22273 |
 | HTTPS-туннель на 127.0.0.1 | 58443 | 58444 |
 | Профиль Edge | `Tackle-Lab-Edge` | `Tackle-Peer-Edge` |
 | Ресурсы каждой ВМ | 1 vCPU, 4 ГБ RAM, динамический VDI до 32 ГБ | такие же |
+
+В `D:\Sources\VM` хранятся две самостоятельные рабочие папки вне Git. В каждой папке лежат скрипты, SSH-ключи, `system.vdi`, `seed.iso` и `boot.log`. Файл настроек VirtualBox находится уровнем ниже, например `D:\Sources\VM\Tackle-Peer\Tackle-Peer\Tackle-Peer.vbox`. Исходный VMDK Ubuntu нужен для развёртывания. Работающий сервер использует VDI.
+
+### Если снова потребуется перенести стенд
+
+1. Штатно выключите обе ВМ и дождитесь `poweroff`. Сохраните UUID машин и носителей, контрольные суммы дисков и копии файлов `.vbox`.
+2. Перед перемещением снимите нужную ВМ с регистрации через `VBoxManage unregistervm <имя>` без `--delete`. Проверьте `VBoxManage list dvds` и `VBoxManage list hdds`. Если в реестре остался прежний путь к уже отсоединённому `seed.iso`, повторная регистрация может завершиться с `E_INVALIDARG` из-за совпадения UUID. Сверьте UUID и убедитесь, что образ не используется другими ВМ. Уберите только старую запись через `VBoxManage closemedium dvd <UUID>` без удаления файла.
+3. Перенесите рабочую папку целиком, включая файлы вне вложенного каталога VirtualBox. В конфигурации снятой с регистрации ВМ обновите абсолютные пути `system.vdi`, `seed.iso` и `boot.log`. Сохраните UUID. Зарегистрируйте ВМ через `VBoxManage registervm <полный-путь-к-файлу.vbox>`.
+4. Сверьте UUID, контрольные суммы, пути и проброс SSH. Для проверки запуск не требуется.
+
+```powershell
+$v = "$env:ProgramFiles\Oracle\VirtualBox\VBoxManage.exe"
+foreach ($vm in 'Tackle-Mastodon', 'Tackle-Peer') {
+    & $v showvminfo $vm --machinereadable |
+        Select-String '^(VMState=|CfgFile=|UUID=|uartmode1=|Forwarding|"SATA-[01]-0"=)'
+    & $v showmediuminfo disk "D:\Sources\VM\$vm\system.vdi"
+}
+```
 
 ## Как проходит запрос
 
@@ -50,7 +68,7 @@ $node = if ($peer) { 'tackle-peer' } else { 'tackle-lab' }
 $port = if ($peer) { 22273 } else { 22272 }
 $local = if ($peer) { 58444 } else { 58443 }
 $edgeProfile = if ($peer) { 'Tackle-Peer-Edge' } else { 'Tackle-Lab-Edge' }
-$d = "D:\$vm"
+$d = "D:\Sources\VM\$vm"
 if (Test-Path -LiteralPath $d) { throw 'Нужна новая папка ВМ' }
 New-Item -ItemType Directory -Path $d | Out-Null
 Set-Location $d
@@ -238,10 +256,10 @@ docker compose run --rm --no-deps -T -u root web chown -R mastodon:mastodon /opt
 Для второй ВМ вместо повторного скачивания через `docker compose pull` можно перенести только базовые образы. Именно так создан второй узел. Выполните из PowerShell 7.4+ на Windows перед запуском БД второй ВМ. Более старые оболочки могут повредить бинарный поток при перенаправлении.
 
 ```powershell
-Set-Location D:\Tackle-Mastodon
+Set-Location D:\Sources\VM\Tackle-Mastodon
 ssh -T -o StrictHostKeyChecking=yes -o UserKnownHostsFile=known_hosts -i vm_key -p 22272 lab@127.0.0.1 `
-    'sudo docker save ghcr.io/mastodon/mastodon:v5.0.4 ghcr.io/mastodon/mastodon-streaming:v5.0.4 postgres:14-alpine redis:7-alpine' > D:\Tackle-Peer\containers.tar
-Set-Location D:\Tackle-Peer
+    'sudo docker save ghcr.io/mastodon/mastodon:v5.0.4 ghcr.io/mastodon/mastodon-streaming:v5.0.4 postgres:14-alpine redis:7-alpine' > D:\Sources\VM\Tackle-Peer\containers.tar
+Set-Location D:\Sources\VM\Tackle-Peer
 Get-FileHash containers.tar
 scp -o StrictHostKeyChecking=yes -o UserKnownHostsFile=known_hosts -i vm_key -P 22273 containers.tar lab@127.0.0.1:/home/lab/
 ```
@@ -521,7 +539,7 @@ done
 
 ## 8. Остановка и отключение связи
 
-Для обычной остановки закройте тестовые окна Edge. На готовом стенде выполните в PowerShell `& D:\Tackle-Peer\Stop-Peer.ps1` и `& D:\Tackle-Mastodon\Stop-Lab.ps1`. На новом стенде выполните `sudo shutdown -h now` в каждой ВМ и дождитесь штатного завершения. Для повторного запуска используйте `VBoxManage startvm` из шага 1 и подключение из шага 5. Сохраните диски, ключи и тома. Не выполняйте `docker compose down -v` для перезапуска.
+Для обычной остановки закройте тестовые окна Edge. На готовом стенде выполните в PowerShell `& D:\Sources\VM\Tackle-Peer\Stop-Peer.ps1` и `& D:\Sources\VM\Tackle-Mastodon\Stop-Lab.ps1`. На новом стенде выполните `sudo shutdown -h now` в каждой ВМ и дождитесь штатного завершения. Для повторного запуска используйте `VBoxManage startvm` из шага 1 и подключение из шага 5. Сохраните диски, ключи и тома. Не выполняйте `docker compose down -v` для перезапуска.
 
 Чтобы вернуться к двум изолированным сайтам, сначала уберите тестовые связи и дождитесь доставки удаления записей. Затем на обеих ВМ от root выполните блок ниже. Он рассчитан на compose.override.yaml, созданный только по шагу 6. Если в нём появились дополнительные настройки, сохраните их отдельно.
 
