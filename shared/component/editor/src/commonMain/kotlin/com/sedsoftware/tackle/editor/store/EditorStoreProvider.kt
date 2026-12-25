@@ -12,6 +12,7 @@ import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
@@ -160,6 +161,13 @@ internal class EditorStoreProvider(
                     val submission = state().pendingSubmission?.takeIf { previous -> previous == it.bundle } ?: it.bundle
                     dispatch(Msg.TryToSendStatus(submission))
                     launch {
+                        val onFailure: (Throwable) -> Unit = { error ->
+                            dispatch(Msg.StatusSendFailed)
+                            val failure = if (error is TackleException.NetworkException) {
+                                TackleException.PostSubmissionUnconfirmed(error)
+                            } else error
+                            publish(Label.ErrorCaught(failure))
+                        }
                         if (submission.hasScheduledDate) {
                             unwrap(
                                 result = withContext(ioContext) {
@@ -172,10 +180,7 @@ internal class EditorStoreProvider(
                                     dispatch(Msg.StatusSent)
                                     publish(Label.ScheduledStatusSent(status))
                                 },
-                                onError = { throwable: Throwable ->
-                                    dispatch(Msg.StatusSendFailed)
-                                    publish(Label.ErrorCaught(throwable))
-                                }
+                                onError = onFailure,
                             )
                         } else {
                             unwrap(
@@ -187,10 +192,7 @@ internal class EditorStoreProvider(
                                     dispatch(Msg.StatusSent)
                                     publish(Label.StatusSent(status))
                                 },
-                                onError = { throwable: Throwable ->
-                                    dispatch(Msg.StatusSendFailed)
-                                    publish(Label.ErrorCaught(throwable))
-                                }
+                                onError = onFailure,
                             )
                         }
                     }

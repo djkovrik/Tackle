@@ -13,6 +13,7 @@ import tackle.shared.compose.generated.resources.common_error_file_not_available
 import tackle.shared.compose.generated.resources.common_error_file_size_limit
 import tackle.shared.compose.generated.resources.common_error_file_type_unknown
 import tackle.shared.compose.generated.resources.common_error_no_internet
+import tackle.shared.compose.generated.resources.common_error_post_unconfirmed
 import tackle.shared.compose.generated.resources.common_error_rate_limit
 import tackle.shared.compose.generated.resources.common_error_rate_limit_seconds
 import tackle.shared.compose.generated.resources.common_error_schedule_date
@@ -24,6 +25,7 @@ import tackle.shared.compose.generated.resources.profile_revocation_failed
 
 internal suspend fun ResourceEnvironment.exceptionToString(e: TackleException): String = when (e) {
     is TackleException.NetworkException -> getString(this, Res.string.common_error_no_internet)
+    is TackleException.PostSubmissionUnconfirmed -> getString(this, Res.string.common_error_post_unconfirmed)
     is TackleException.RemoteServerException -> e.serverNotice()?.let { notice ->
         if (notice.value == null) getString(this, notice.resource) else getString(this, notice.resource, notice.value)
     } ?: "${getString(this, Res.string.common_error_server)}: ${e.code}"

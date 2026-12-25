@@ -60,6 +60,7 @@
     <string name="common_delete">Удалить</string>
     <string name="common_error_no_internet">Интернет соединение отсутствует</string>
     <string name="common_error_server">Ошибка сервера</string>
+    <string name="common_error_post_unconfirmed">Нет подтверждения. Перед повтором проверьте опубликованные и запланированные посты.</string>
     <string name="common_error_rate_limit">Слишком много запросов (429). Попробуйте позже.</string>
     <string name="common_error_rate_limit_seconds">Слишком много запросов (429). Сервер попросил подождать %1$d с.</string>
     <string name="common_error_server_unavailable">Сервер недоступен (%1$d). Попробуйте позже.</string>

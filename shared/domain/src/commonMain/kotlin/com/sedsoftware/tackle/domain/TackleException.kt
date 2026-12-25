@@ -15,6 +15,12 @@ sealed class TackleException(
         action = Action.SHOW_MESSAGE,
     )
 
+    /** The server may have saved the post before the connection failed. */
+    class PostSubmissionUnconfirmed(cause: Throwable) : TackleException(
+        cause = cause,
+        action = Action.SHOW_MESSAGE,
+    )
+
     class RemoteServerException(
         val description: String?,
         val code: Int?,

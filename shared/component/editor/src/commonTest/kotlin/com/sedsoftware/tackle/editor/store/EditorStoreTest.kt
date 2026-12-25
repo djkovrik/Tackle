@@ -12,6 +12,7 @@ import assertk.assertions.isNotEqualTo
 import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.NewStatusBundle
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.editor.EditorComponentGateways
@@ -26,6 +27,7 @@ import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.matching
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
@@ -593,6 +595,64 @@ internal class EditorStoreTest : EditorStoreSession() {
         // then
         assertThat(labels.count { it is EditorStore.Label.ErrorCaught }).isEqualTo(1)
         assertThat(store.state.sendingActive).isFalse()
+    }
+
+    @Test
+    fun lostPostResponsePreservesDraftAndRetriesWithOriginalKey() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.OnTextInput("Draft", 5 to 5))
+        val draft = NewStatusBundle.Builder().status("Draft").build()
+        everySuspend { api.sendStatus(any()) } throws TackleException.NetworkException(IllegalStateException("Timeout"))
+        store.accept(EditorStore.Intent.SendStatus(draft))
+
+        val error = labels.filterIsInstance<EditorStore.Label.ErrorCaught>().single().throwable
+        assertThat(error).hasClass(TackleException.PostSubmissionUnconfirmed::class)
+        assertThat(store.state.statusText).isEqualTo("Draft")
+        assertThat(store.state.sendingActive).isFalse()
+        assertThat(store.state.pendingSubmission?.idempotencyKey).isEqualTo(draft.idempotencyKey)
+
+        everySuspend { api.sendStatus(any()) } returns Responses.statusNormal
+        store.accept(EditorStore.Intent.SendStatus(draft.copy()))
+        verifySuspend(exactly(2)) { api.sendStatus(matching { it.idempotencyKey == draft.idempotencyKey }) }
+        assertThat(labels.count { it is EditorStore.Label.StatusSent }).isEqualTo(1)
+        assertThat(store.state.pendingSubmission).isEqualTo(null)
+    }
+
+    @Test
+    fun lostScheduledResponsePreservesScheduleAndRetriesWithOriginalKey() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        store.accept(EditorStore.Intent.OpenSchedule)
+        val request = checkNotNull(store.state.scheduleRequest)
+        store.accept(EditorStore.Intent.ApplySchedule(request, LocalDateTime.parse("2026-01-02T00:00")))
+        val instant = Instant.parse("2026-01-02T00:00:00Z")
+        val draft = NewStatusBundle.Builder().status("Draft").scheduledAt(instant).build()
+        val timeout = TackleException.NetworkException(IllegalStateException("Timeout"))
+        everySuspend { api.sendStatusScheduled(any()) } throws timeout
+        store.accept(EditorStore.Intent.SendStatus(draft))
+
+        val error = labels.filterIsInstance<EditorStore.Label.ErrorCaught>().single().throwable
+        assertThat(error).hasClass(TackleException.PostSubmissionUnconfirmed::class)
+        assertThat(store.state.schedule?.instant).isEqualTo(instant)
+        assertThat(store.state.sendingActive).isFalse()
+        assertThat(store.state.pendingSubmission?.idempotencyKey).isEqualTo(draft.idempotencyKey)
+
+        everySuspend { api.sendStatusScheduled(any()) } returns Responses.statusScheduled
+        store.accept(EditorStore.Intent.SendStatus(draft.copy()))
+        verifySuspend(exactly(2)) { api.sendStatusScheduled(matching { it.idempotencyKey == draft.idempotencyKey }) }
+        assertThat(labels.count { it is EditorStore.Label.ScheduledStatusSent }).isEqualTo(1)
+        assertThat(store.state.pendingSubmission).isEqualTo(null)
+    }
+
+    @Test
+    fun explicitRateLimitIsNotAnUnconfirmedSubmission() = runTest {
+        store.init()
+        store.accept(EditorStore.Intent.FetchCachedInstanceInfo)
+        val limited = TackleException.RemoteServerException(null, 429, "Limited", retryAfter = "30")
+        everySuspend { api.sendStatus(any()) } throws limited
+        store.accept(EditorStore.Intent.SendStatus(NewStatusBundle.Builder().status("Draft").build()))
+        assertThat(labels.filterIsInstance<EditorStore.Label.ErrorCaught>().single().throwable).isEqualTo(limited)
     }
 
     @Test
