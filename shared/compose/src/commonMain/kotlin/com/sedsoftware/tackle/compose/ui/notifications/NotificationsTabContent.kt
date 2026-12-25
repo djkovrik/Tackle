@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.compose.ui.notifications
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -34,7 +35,7 @@ internal fun NotificationsTabContent(component: NotificationsTabComponent, modif
     var previous by remember { mutableStateOf(Section.ALERTS) }
     val back = { component.onSectionClick(Section.ALERTS) }
     val keys = if (section == Section.ALERTS || section == Section.FOLLOW) Modifier else Modifier.featureBack(back)
-    Column(modifier.fillMaxSize().then(keys)) {
+    Column(modifier.fillMaxSize().statusBarsPadding().then(keys)) {
         sections.SaveableStateProvider(section.name) {
             when (section) {
                 Section.ALERTS -> {

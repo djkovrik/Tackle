@@ -210,6 +210,39 @@ internal class AlertsStoreTest : StoreTest<Intent, State, Label>() {
     }
 
     @Test
+    fun singleMentionKeepsTheFreshParticipantWithoutRequestingAnAccountsPage() = runTest {
+        val mention = recent.copy(type = "mention", count = 1)
+        val fresh = mention.copy(accounts = listOf(status.account.copy(id = "fresh")))
+        everySuspend { api.alerts(null, null, true) } returns AlertPage(listOf(mention), null)
+        everySuspend { api.alert(mention.key, true) } returns fresh
+        everySuspend { api.alertAccounts(mention.key, null) } returns AccountPage(emptyList(), null)
+        store.init()
+        store.accept(Intent.Details(mention.key))
+        assertThat(store.state.detailsKey).isEqualTo(mention.key)
+        assertThat(store.state.participants).isEqualTo(fresh.accounts)
+        assertThat(store.state.participantPage).isNull()
+        store.accept(Intent.MoreAccounts)
+        verifySuspend(exactly(0)) { api.alertAccounts(any(), any()) }
+        store.accept(Intent.Details(mention.key))
+        assertThat(store.state.detailsKey).isNull()
+        assertThat(store.state.participants.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun singleMentionWithoutAnActorInDetailsLoadsTheParticipantInsteadOfReusingTheFeedPreview() = runTest {
+        val mention = recent.copy(type = "mention", count = 1)
+        val participants = listOf(status.account.copy(id = "resolved"))
+        everySuspend { api.alerts(null, null, true) } returns AlertPage(listOf(mention), null)
+        everySuspend { api.alert(mention.key, true) } returns mention.copy(accounts = emptyList())
+        everySuspend { api.alertAccounts(mention.key, null) } returns AccountPage(participants, null)
+        store.init()
+        store.accept(Intent.Details(mention.key))
+        verifySuspend(exactly(1)) { api.alertAccounts(mention.key, null) }
+        assertThat(store.state.participants).isEqualTo(participants)
+        assertThat(store.state.loading).isFalse()
+    }
+
+    @Test
     fun legacyFeedUsesUngroupedDetailsPagingAndDismissal() = runTest {
         val first = recent.copy(key = recent.notificationId, grouped = false)
         val last = previous.copy(key = previous.notificationId, grouped = false)

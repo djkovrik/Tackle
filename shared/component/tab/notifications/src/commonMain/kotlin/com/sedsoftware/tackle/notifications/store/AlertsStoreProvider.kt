@@ -163,7 +163,7 @@ internal class AlertsStoreProvider(
                             onSuccess = { detail ->
                                 val row = detail.changed(edits)?.takeUnless { it.hidden }
                                 dispatch(Msg.Details(action.row.key, row))
-                                if (row?.grouped == true) forward(Action.Accounts(row.key, null))
+                                if (row?.grouped == true && !row.hasSingleParticipant()) forward(Action.Accounts(row.key, null))
                             },
                             onError = {
                                 dispatch(Msg.Idle)
@@ -235,6 +235,9 @@ internal class AlertsStoreProvider(
             },
             reducer = { msg -> reduce(msg) },
         ) {}
+
+    // The accounts endpoint can return an empty page for a single event whose actor is already in the details.
+    private fun Alert.hasSingleParticipant(): Boolean = count == 1 && !accounts.singleOrNull()?.id.isNullOrBlank()
 
     private fun Alert.changed(edits: List<Intent.StatusChanged>): Alert? {
         var row: Alert? = this
