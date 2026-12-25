@@ -328,6 +328,39 @@ class CollectionsNavigationTest : CollectionsFixture() {
     }
 
     @Test
+    fun deletingOnlyCollectionReturnsFocusToCloseOnEmptyCatalog() = mounted(version = 10) {
+        deleteClubFromCatalog()
+        onNodeWithText("No collections yet.").assertIsDisplayed()
+        onNodeWithContentDescription("Close screen").assertIsFocused().key(Key.Enter)
+        onNodeWithContentDescription("Profile").assertIsDisplayed()
+    }
+
+    @Test
+    fun deletingFirstCollectionReturnsFocusToRemainingRow() = mounted(version = 10) {
+        mine = listOf(club, club.copy(id = "second", name = "Hikers"))
+        deleteClubFromCatalog()
+        onNodeWithTag("collections.row.second").assertIsDisplayed().assertIsFocused()
+    }
+
+    private fun ComposeUiTest.deleteClubFromCatalog() {
+        catalog()
+        onNodeWithTag("collections.row.club").requestFocus().key(Key.Enter)
+        onNodeWithText("Show description and members").performClick()
+        onNodeWithText("Manage").performClick()
+        val gate = CompletableDeferred<Unit>()
+        pendingWrite = gate
+        onNodeWithText("Delete").performClick()
+        confirm("Delete").performClick()
+        onNodeWithTag("collections.detail").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(listOf(club.id), deleted)
+            gate.complete(Unit)
+        }
+        onNodeWithText("Mine").assertIsSelected()
+        onNodeWithTag("collections.row.club").assertDoesNotExist()
+    }
+
+    @Test
     fun replacingIdleTokenClearsRevealedMembersAndPrompt() = idleChange(true)
 
     @Test

@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -128,7 +129,12 @@ internal fun CollectionsContent(component: CollectionsComponent, onAccount: (Str
             if (model.pickerInstance != null && model.pickerAllowed) key(model.pickerInstance) {
                 AccountPicker(component, model)
             }
-            TackleScreenLayout(screen, topBar = { CollectionsBar(component, model, backFocus) }) {
+            TackleScreenLayout(screen, topBar = {
+                CollectionsBar(component, model, backFocus) { section ->
+                    if (section != model.section) origin = null
+                    component.onSection(section)
+                }
+            }) {
                 Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()) {
                         val selected = model.selected
@@ -167,7 +173,7 @@ internal fun CollectionsContent(component: CollectionsComponent, onAccount: (Str
 private val Model.mine: Boolean get() = available && ownProfile && section == Section.PROFILE && detailId == null
 
 @Composable
-private fun CollectionsBar(component: CollectionsComponent, model: Model, backFocus: FocusRequester) {
+private fun CollectionsBar(component: CollectionsComponent, model: Model, backFocus: FocusRequester, onSection: (Section) -> Unit) {
     val title = when {
         model.draft != null -> stringResource(if (model.selected == null) Res.string.collections_new else Res.string.collections_edit_title)
         else -> model.selected?.name ?: stringResource(Res.string.collections_title)
@@ -210,7 +216,7 @@ private fun CollectionsBar(component: CollectionsComponent, model: Model, backFo
         if (model.ownProfile && model.available && catalog) {
             Box(Modifier.widthIn(max = 640.dp)) {
                 ExploreTabs(listOf(Res.string.collections_mine, Res.string.collections_featured), model.section.ordinal) {
-                    component.onSection(Section.entries[it])
+                    onSection(Section.entries[it])
                 }
             }
         }
@@ -249,20 +255,18 @@ private fun CollectionCatalog(
     open: (String?) -> Unit,
 ) {
     val currentOpen by androidx.compose.runtime.rememberUpdatedState(open)
-    val focus = remember { FocusRequester() }
-    var target by remember(origin) { mutableStateOf(origin) }
-    LaunchedEffect(origin) {
-        if (origin == null) return@LaunchedEffect
+    val targets = remember { mutableMapOf<String, FocusRequester>() }
+    LaunchedEffect(origin, model.busy, model.collections) {
+        if (origin == null || model.busy) return@LaunchedEffect
         withFrameNanos { }
         val saved = model.collections.indexOfFirst { it.id == anchor }
         if (saved >= 0) state.scrollToItem(saved, offset)
         val index = model.collections.indexOfFirst { it.id == origin }.takeIf { it >= 0 } ?: originIndex
-        target = state.layoutInfo.visibleItemsInfo.filter { it.key is String }
-            .minByOrNull { kotlin.math.abs(it.index - index) }?.key as? String
         withFrameNanos { }
-        if (target != null && state.layoutInfo.visibleItemsInfo.any { it.key == target }) {
-            focus.requestFocus()
-        } else {
+        // The last layout can still contain a removed row after deletion or leaving.
+        val target = state.layoutInfo.visibleItemsInfo.filter { targets.containsKey(it.key) }
+            .minByOrNull { kotlin.math.abs(it.index - index) }?.key as? String
+        if (targets[target]?.requestFocus() != true) {
             backFocus.requestFocus()
         }
         withFrameNanos { }
@@ -292,8 +296,12 @@ private fun CollectionCatalog(
     CompositionLocalProvider(LocalBringIntoViewSpec provides if (origin != null) PreserveRowOffset else LocalBringIntoViewSpec.current) {
         LazyColumn(Modifier.fillMaxSize().testTag("collections.catalog"), state) {
             items(model.collections, key = { it.id }) { row ->
-                val modifier = if (target == row.id) Modifier.focusRequester(focus) else Modifier
-                CatalogRow(row, !model.busy, { open(row.id) }, modifier)
+                val focus = remember { FocusRequester() }
+                DisposableEffect(row.id) {
+                    targets[row.id] = focus
+                    onDispose { targets.remove(row.id) }
+                }
+                CatalogRow(row, !model.busy, { open(row.id) }, Modifier.focusRequester(focus))
             }
             item {
                 when {
