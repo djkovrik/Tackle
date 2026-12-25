@@ -5,6 +5,7 @@ import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.filterContext
@@ -76,7 +77,8 @@ internal class StatusListStoreProvider(
                                 loaded.restoreError?.let { publish(Label.ErrorCaught(it)) }
                             },
                             onError = { throwable: Throwable ->
-                                dispatch(Msg.TimelinePageLoadingFailed(if (action.forceRefresh) Request.REFRESH else Request.APPEND))
+                                val request = if (action.forceRefresh) Request.REFRESH else Request.APPEND
+                                dispatch(Msg.TimelinePageLoadingFailed(request, throwable as? TackleException.RemoteServerException))
                                 publish(Label.ErrorCaught(throwable))
                             },
                         )
@@ -168,6 +170,7 @@ internal class StatusListStoreProvider(
 
                     is Msg.TimelinePageLoadingStarted -> copy(
                         failedRequest = null,
+                        readError = null,
                         initialProgressVisible = items.isEmpty() || msg.forcedRefresh,
                         loadMoreProgressVisible = items.isNotEmpty() && !msg.forcedRefresh,
                     )
@@ -185,6 +188,7 @@ internal class StatusListStoreProvider(
                     is Msg.TimelinePageLoadingFailed -> copy(
                         failureId = failureId + 1,
                         failedRequest = msg.request,
+                        readError = msg.error,
                         deletedDuringLoad = emptySet(),
                         editsDuringLoad = emptyMap(),
                         initialProgressVisible = false,
@@ -330,7 +334,7 @@ internal class StatusListStoreProvider(
             val restoreError: Throwable? = null,
             val hasMarker: Boolean = false,
         ) : Msg
-        data class TimelinePageLoadingFailed(val request: Request) : Msg
+        data class TimelinePageLoadingFailed(val request: Request, val error: TackleException.RemoteServerException?) : Msg
         data class StatusUpdated(val status: Status) : Msg
         data class StatusDeleted(val statusId: String, val rowId: String?) : Msg
         data class NewStatusCreated(val status: Status) : Msg

@@ -172,6 +172,7 @@ class StatusListComponentDefault(
             emptyPlaceholderVisible = from.emptyPlaceholderVisible && !from.isLoading &&
                 from.failedRequest == null && !from.hasMoreItems,
             readFailureId = from.failureId.takeIf { from.failedRequest != null },
+            readError = from.readError,
             refreshFailed = from.failedRequest == StatusListStore.Request.REFRESH && from.items.isNotEmpty(),
             loadMoreKey = from.pageRevision.takeIf { from.hasMoreItems },
             lastItemId = from.items.lastOrNull()?.id,

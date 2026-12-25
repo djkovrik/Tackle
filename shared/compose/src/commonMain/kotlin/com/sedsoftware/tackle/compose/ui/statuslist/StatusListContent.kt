@@ -40,6 +40,7 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.items.ChildItems
 import com.arkivanov.decompose.router.items.Items.ActiveLifecycleState
 import com.arkivanov.decompose.router.items.setActiveItems
+import com.sedsoftware.tackle.compose.core.feedErrorMessage
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
 import com.sedsoftware.tackle.compose.designsystem.control.MessageKind
@@ -211,7 +212,7 @@ internal fun StatusListContent(
         } else if (showRefreshMessage) {
             MulberryTheme {
                 MulberryMessage(
-                    stringResource(Res.string.feed_refresh_failure),
+                    feedErrorMessage(model.readError, Res.string.feed_refresh_failure),
                     MessageKind.Error,
                     Modifier.align(Alignment.BottomCenter).padding(contentPadding).padding(16.dp),
                     MessageAction(stringResource(Res.string.common_retry)) { component.onRetryRead(failureId) },
@@ -274,7 +275,7 @@ private fun FeedFooter(model: StatusListComponent.Model, component: StatusListCo
     } else if (failureId != null && !model.refreshFailed) {
         MulberryTheme {
             MulberryPageFailure(
-                stringResource(Res.string.feed_page_failure),
+                feedErrorMessage(model.readError, Res.string.feed_page_failure),
                 MessageAction(stringResource(Res.string.common_retry)) { component.onRetryRead(failureId) },
             )
         }
@@ -293,7 +294,7 @@ private fun FeedPlaceholder(
     when {
         failureId != null -> MulberryFailure(
             stringResource(Res.string.feed_failure_title),
-            stringResource(Res.string.feed_failure_reason),
+            feedErrorMessage(model.readError, Res.string.feed_failure_reason),
             MessageAction(stringResource(Res.string.common_retry)) { component.onRetryRead(failureId) },
             StatePlacement.Screen,
             modifier,

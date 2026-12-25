@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.sedsoftware.tackle.compose.core.feedErrorMessage
 import com.sedsoftware.tackle.compose.designsystem.control.MessageAction
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryEmpty
 import com.sedsoftware.tackle.compose.designsystem.state.MulberryFailure
@@ -178,7 +179,7 @@ private fun SectionState(
     when {
         failure != null -> MulberryFailure(
             stringResource(Res.string.profile_section_failure, stringResource(section.feedTitle())),
-            stringResource(Res.string.feed_failure_reason),
+            feedErrorMessage(state.readError, Res.string.feed_failure_reason),
             MessageAction(stringResource(Res.string.common_retry)) { retry(failure) },
             StatePlacement.Embedded,
         )

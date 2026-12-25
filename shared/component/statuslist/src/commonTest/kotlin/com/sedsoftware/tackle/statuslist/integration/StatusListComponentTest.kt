@@ -145,6 +145,35 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun publicTimelineExposesRateLimitAndServerErrorsOnlyForTheFailedRead() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val post = Responses.status.copy(id = "visible")
+        val limited = TackleException.RemoteServerException(null, 429, "Limited", retryAfter = "30")
+        everySuspend { api.publicTimeline(first, any()) } throws limited
+        val feed = createList(Timeline.Public(local = true))
+        assertThat(feed.model.value.readError?.code).isEqualTo(429)
+        assertThat(feed.model.value.readError?.retryAfter).isEqualTo("30")
+        assertThat(feed.model.value.refreshFailed).isFalse()
+
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(listOf(post), "older")
+        feed.onRetryRead(requireNotNull(feed.model.value.readFailureId))
+        assertThat(feed.model.value.readError).isNull()
+        assertThat(feed.items.value.items).isEqualTo(listOf(post))
+
+        val newer = first.copy(minId = post.id)
+        everySuspend { api.publicTimeline(newer, any()) } throws TackleException.RemoteServerException(null, 504, null)
+        feed.onPullToRefresh()
+        assertThat(feed.model.value.readError?.code).isEqualTo(504)
+        assertThat(feed.model.value.refreshFailed).isEqualTo(true)
+        assertThat(feed.items.value.items).isEqualTo(listOf(post))
+        everySuspend { api.publicTimeline(newer, any()) } returns StatusPage(emptyList(), null)
+        feed.onRetryRead(requireNotNull(feed.model.value.readFailureId))
+        assertThat(feed.model.value.readError).isNull()
+        assertThat(feed.model.value.readFailureId).isNull()
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
     fun refreshRetryCannotRepeatAMarkerWriteOrRetryALaterPage() = runTest {
         val marker = MarkerTimeline.HOME
         val next = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE, maxId = "server-next")
@@ -167,9 +196,10 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         verifySuspend(exactly(2)) { api.homeTimeline(newer) }
         verifySuspend(exactly(1)) { api.saveMarker(marker, "1") }
         assertThat(activeModel.positionFailed).isEqualTo(true)
-        everySuspend { api.homeTimeline(next) } throws IllegalStateException("Offline")
+        everySuspend { api.homeTimeline(next) } throws TackleException.RemoteServerException(null, 502, null)
         component.onLoadMoreRequest()
         assertThat(activeModel.refreshFailed).isFalse()
+        assertThat(activeModel.readError?.code).isEqualTo(502)
         val pageId = requireNotNull(activeModel.readFailureId)
         assertThat(pageId).isNotEqualTo(refreshId)
         assertThat(activeModel.positionFailed).isEqualTo(true)
@@ -181,11 +211,13 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         component.onRetryRead(refreshId)
         component.onLoadMoreRequest()
         assertThat(activeModel.readFailureId).isEqualTo(pageId)
+        assertThat(activeModel.readError?.code).isEqualTo(502)
         assertThat(activeComponents.items).isEqualTo(rows)
         everySuspend { api.homeTimeline(next) } returns StatusPage(emptyList(), null)
         component.onRetryRead(pageId)
         verifySuspend(exactly(2)) { api.homeTimeline(next) }
         assertThat(activeModel.readFailureId).isNull()
+        assertThat(activeModel.readError).isNull()
         assertThat(componentOutput.isEmpty()).isEqualTo(true)
     }
 

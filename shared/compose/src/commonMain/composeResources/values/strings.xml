@@ -63,6 +63,9 @@
     <string name="common_delete">Delete</string>
     <string name="common_error_no_internet">No internet connection</string>
     <string name="common_error_server">Server error</string>
+    <string name="common_error_rate_limit">Too many requests (429). Try again later.</string>
+    <string name="common_error_rate_limit_seconds">Too many requests (429). The server asked you to wait %1$d s.</string>
+    <string name="common_error_server_unavailable">Server unavailable (%1$d). Try again later.</string>
     <string name="common_error_serialization">Serialization error</string>
     <string name="common_error_file_size_limit">File is too big</string>
     <string name="common_error_file_type_unknown">File type is not supported</string>

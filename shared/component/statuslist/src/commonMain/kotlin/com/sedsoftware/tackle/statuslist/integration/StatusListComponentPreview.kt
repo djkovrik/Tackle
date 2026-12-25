@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.items.LazyChildItems
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
@@ -21,6 +22,7 @@ class StatusListComponentPreview(
     failed: Boolean = false,
     positionFailed: Boolean = false,
     refreshFailed: Boolean = false,
+    readError: TackleException.RemoteServerException? = null,
 ) : StatusListComponent {
 
     override val model: Value<StatusListComponent.Model> =
@@ -33,6 +35,7 @@ class StatusListComponentPreview(
                 failed = failed || refreshFailed,
                 readFailureId = 1L.takeIf { failed || refreshFailed },
                 refreshFailed = refreshFailed,
+                readError = readError,
                 lastItemId = statuses.lastOrNull()?.id,
                 positionFailed = positionFailed,
             )

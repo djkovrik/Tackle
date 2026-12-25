@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.statuslist.store
 
 import com.arkivanov.mvikotlin.core.store.Store
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Intent
@@ -43,6 +44,7 @@ interface StatusListStore : Store<Intent, State, Label> {
         val newestId: String? = null,
         val failedPosition: String? = null,
         val lastDeletedId: String? = null,
+        val readError: TackleException.RemoteServerException? = null,
     ) {
         val hasMoreItems: Boolean get() = nextMaxId != null
         val isLoading: Boolean get() = initialProgressVisible || loadMoreProgressVisible

@@ -14,6 +14,7 @@ import com.sedsoftware.tackle.compose.ui.profile.ProfilePage
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.compose.ui.statuslist.StatusWrappedListContent
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.model.HashTag
 import com.sedsoftware.tackle.domain.model.Search
@@ -70,6 +71,25 @@ private fun PreviewHomeEmptyFeed() = HomeFeedPreview(StatusListComponentPreview(
 @Preview
 @Composable
 private fun PreviewHomeFirstFailure() = HomeFeedPreview(StatusListComponentPreview(failed = true))
+
+@Preview
+@Composable
+private fun PreviewHomeRateLimited() = HomeFeedPreview(
+    StatusListComponentPreview(
+        failed = true,
+        readError = TackleException.RemoteServerException(description = null, code = 429, message = null, retryAfter = "30"),
+    )
+)
+
+@Preview
+@Composable
+private fun PreviewHomeServerFailure() = HomeFeedPreview(
+    StatusListComponentPreview(
+        statuses = statuses,
+        refreshFailed = true,
+        readError = TackleException.RemoteServerException(description = null, code = 503, message = null),
+    )
+)
 
 @Preview
 @Composable

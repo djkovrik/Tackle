@@ -3,8 +3,10 @@ package com.sedsoftware.tackle.statuslist.store
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
+import assertk.assertions.isNull
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.StatusPage
@@ -160,6 +162,30 @@ class StatusListRefreshTest : StoreTest<StatusListStore.Intent, StatusListStore.
         assertThat(store.state.failedRequest).isEqualTo(null)
         verifySuspend(exactly(2)) { api.homeTimeline(nextPage) }
         verifySuspend(exactly(2)) { api.homeTimeline(lastPage) }
+    }
+
+    @Test
+    fun retryReplacesRateLimitWithLatestFailureAndKeepsRowsUntilRecovery() = runTest {
+        store.init()
+        val limited = TackleException.RemoteServerException(null, 429, "Rate limited", retryAfter = "30")
+        everySuspend { api.homeTimeline(newerPage) } throws limited
+        store.accept(StatusListStore.Intent.OnPullToRefreshCalled)
+        val firstFailure = store.state.failureId
+        assertThat(store.state.readError?.retryAfter).isEqualTo("30")
+        assertThat(store.state.items).isEqualTo(items)
+
+        everySuspend { api.homeTimeline(newerPage) } throws TackleException.RemoteServerException(null, 503, null)
+        store.accept(StatusListStore.Intent.RetryRead(firstFailure))
+        assertThat(store.state.readError?.code).isEqualTo(503)
+        assertThat(store.state.readError?.retryAfter).isNull()
+        assertThat(store.state.items).isEqualTo(items)
+        assertThat(store.state.nextMaxId).isEqualTo(nextPage.maxId)
+
+        everySuspend { api.homeTimeline(newerPage) } returns StatusPage(emptyList(), null)
+        store.accept(StatusListStore.Intent.RetryRead(store.state.failureId))
+        assertThat(store.state.readError).isNull()
+        assertThat(store.state.failedRequest).isNull()
+        assertThat(store.state.items).isEqualTo(items)
     }
 
     @Test
