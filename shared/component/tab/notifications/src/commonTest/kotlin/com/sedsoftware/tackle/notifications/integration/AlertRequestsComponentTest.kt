@@ -218,6 +218,29 @@ internal class AlertRequestsComponentTest : ComponentTest<AlertRequestsComponent
     }
 
     @Test
+    fun blockingASelectedAccountDuringConfirmationPreventsTheBatchWrite() = runTest {
+        val page = AlertRequestPage(listOf(first, second), null)
+        everySuspend { api.alertRequests(null) } returns page
+        component.onOpen()
+        component.onToggle(first.id)
+        component.onToggle(second.id)
+        component.onBatchDecision(false)
+        val prompt = checkNotNull(model.confirmation)
+        val pending = CompletableDeferred<AlertRequestPage>()
+        everySuspend { api.alertRequests(null) } calls { pending.await() }
+        component.onConfirm(prompt)
+        component.onAccountBlocked(first.account.id)
+        pending.complete(page)
+        assertThat(model.items).isEqualTo(listOf(second))
+        assertThat(model.selected).isEqualTo(setOf(second.id))
+        assertThat(model.confirmation).isNull()
+        assertThat(model.loading).isFalse()
+        assertThat(model.decisionCount).isEqualTo(0)
+        assertThat(refreshes).isEqualTo(0)
+        verifySuspend(exactly(0)) { api.respondToAlertRequests(prompt.ids, false) }
+    }
+
+    @Test
     fun blockedRequesterIsClearedEvenIfDetailsArriveLate() = runTest {
         val pending = CompletableDeferred<AlertRequest>()
         everySuspend { api.alertRequest(first.id) } calls { pending.await() }

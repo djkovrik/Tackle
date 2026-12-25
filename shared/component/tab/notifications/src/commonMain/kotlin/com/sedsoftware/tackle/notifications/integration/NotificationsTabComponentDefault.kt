@@ -51,11 +51,12 @@ class NotificationsTabComponentDefault(
         childContext("Alerts"), storeFactory, alertsApi, statusApi, settings, tools, dispatchers, output,
         openFollowRequests = { onSectionClick(Section.FOLLOW) },
     )
-    override val alertRequests: AlertRequestsComponent = AlertRequestsComponentDefault(
+    private val requests = AlertRequestsComponentDefault(
         childContext("Notification requests"), storeFactory, alertsApi, dispatchers, session, alerts::refresh, output, owner,
         policyVisible = { currentSection.value == Section.POLICY && lifecycle.state == Lifecycle.State.RESUMED },
         queueVisible = { currentSection.value == Section.REQUESTS && lifecycle.state == Lifecycle.State.RESUMED },
     )
+    override val alertRequests: AlertRequestsComponent = requests
 
     private val back = BackCallback(isEnabled = false) {
         val prompt = alertRequests.model.value.confirmation
@@ -70,7 +71,7 @@ class NotificationsTabComponentDefault(
             alertRequests.onPolicy(current.policyVersion, PolicyAction.Back)
             if (current.policyPicker != null || current.policyDiscard != null || current.policyDraft != null) return
         }
-        alertRequests.model.value.confirmation?.let(alertRequests::onCancel)
+        if (currentSection.value == Section.REQUESTS) requests.leave()
         if (currentSection.value == Section.FOLLOW) follow.leave()
         back.isEnabled = section != Section.ALERTS && section != Section.FOLLOW
         currentSection.value = section

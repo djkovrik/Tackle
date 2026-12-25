@@ -56,7 +56,7 @@ class AlertRequestsComponentDefault(
                 }
             }
         }
-        lifecycle.subscribe(onPause = { store.accept(Intent.Leave) })
+        lifecycle.subscribe(onPause = ::leave)
         lifecycle.doOnDestroy {
             destroyed = true
             scope.cancel()
@@ -78,6 +78,8 @@ class AlertRequestsComponentDefault(
     override fun onOpen() {
         if (!store.state.opened) onRefresh()
     }
+
+    internal fun leave() = store.accept(Intent.Leave)
 
     override fun onRefresh() = submit(Intent.Load())
     override fun onLoadMore() = submit(Intent.Load(append = true))

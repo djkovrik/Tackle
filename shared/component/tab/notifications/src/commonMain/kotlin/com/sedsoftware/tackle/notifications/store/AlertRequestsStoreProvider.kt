@@ -54,7 +54,8 @@ internal class AlertRequestsStoreProvider(
                     val depth = if (page.cursor == null) state().consumed.size + 1 else 1
                     val uncertain = state().uncertain
                     val required = if (page.cursor == null) state().model.selected + uncertain?.ids.orEmpty() else emptySet()
-                    dispatch(Msg.Loading(page.cursor))
+                    val revision = state().model.revision
+                    dispatch(Msg.Loading(page.cursor, checkingBatch = page.batch != null))
                     launch {
                         val result = withContext(dispatchers.io + manager.request) {
                             manager.load(page.cursor, depth, required)
@@ -67,8 +68,14 @@ internal class AlertRequestsStoreProvider(
                                 val merge = uncertain?.accept == true && uncertain.ids.any { id ->
                                     response.items.none { it.request.id == id }
                                 }
+                                val stillOpen = state().model.revision == revision
                                 dispatch(Msg.Loaded(response, merge))
                                 if (merge) forward(Action.Merge)
+                                // Bulk endpoints silently skip missing IDs. Never approve a smaller batch implicitly.
+                                val batch = page.batch
+                                if (batch != null && stillOpen && state().model.selected == batch.ids.toSet()) {
+                                    forward(Action.Write(batch))
+                                }
                             },
                             onError = {
                                 val unsupported = page.cursor == null && state().model.items.isEmpty() && it.unsupported()
@@ -143,7 +150,8 @@ internal class AlertRequestsStoreProvider(
                     if (state().model.confirmation === it.prompt) dispatch(Msg.Prompt(null))
                 }
                 onIntent<Intent.Confirm> {
-                    if (state().model.confirmation === it.prompt) forward(Action.Write(it.prompt))
+                    if (state().model.confirmation !== it.prompt) return@onIntent
+                    if (it.prompt.batch) forward(Action.Page(null, it.prompt)) else forward(Action.Write(it.prompt))
                 }
                 onAction<Action.Write> { action ->
                     val prompt = action.prompt
@@ -186,9 +194,13 @@ internal class AlertRequestsStoreProvider(
                 when (msg) {
                     is Msg.Loading -> copy(
                         opened = true,
-                        model = model.copy(loading = true, failed = false, pageFailed = false, unsupported = false, confirmation = null),
+                        model = model.copy(
+                            loading = true, failed = false, pageFailed = false, unsupported = false, confirmation = null,
+                            accepted = if (msg.checkingBatch) null else model.accepted,
+                            decisionCount = if (msg.checkingBatch) 0 else model.decisionCount,
+                        ),
                         nextMaxId = msg.cursor,
-                        blocked = if (msg.cursor == null) emptySet() else blocked,
+                        blocked = if (msg.cursor == null && !msg.checkingBatch) emptySet() else blocked,
                     )
                     Msg.Leave -> copy(model = model.advancePolicy().copy(confirmation = null, revision = model.revision + 1))
                     is Msg.Loaded -> loaded(msg.page, msg.merge)
@@ -298,13 +310,13 @@ internal class AlertRequestsStoreProvider(
     private fun Throwable.unsupported(): Boolean = this is RemoteServerException && (code == NOT_FOUND || code == METHOD_NOT_ALLOWED)
 
     private sealed interface Action {
-        data class Page(val cursor: String?) : Action
+        data class Page(val cursor: String?, val batch: Confirmation? = null) : Action
         data class Write(val prompt: Confirmation) : Action
         data object Merge : Action
     }
 
     private sealed interface Msg {
-        data class Loading(val cursor: String?) : Msg
+        data class Loading(val cursor: String?, val checkingBatch: Boolean) : Msg
         data object Leave : Msg
         data class Loaded(val page: Page, val merge: Boolean) : Msg
         data class Failed(val unsupported: Boolean) : Msg

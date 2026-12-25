@@ -20,6 +20,7 @@ import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
@@ -170,13 +171,107 @@ internal class AlertRequestsStoreTest : StoreTest<Intent, State, Label>() {
         assertThat(current.ids).isEqualTo(batch.reversed())
         assertThat(current.accept).isFalse()
         verifySuspend(exactly(0)) { api.respondToAlertRequests(batch.reversed(), false) }
+        everySuspend { api.alertRequests(null) } returns AlertRequestPage(listOf(first, second), "next")
+        everySuspend { api.alertRequests("next") } returns AlertRequestPage(listOf(third), null)
         everySuspend { api.respondToAlertRequests(batch.reversed(), false) } returns Unit
         store.accept(Intent.Confirm(current))
         store.accept(Intent.Confirm(current))
         assertThat(store.state.model.items).isEqualTo(listOf(first))
         assertThat(store.state.model.decisionCount).isEqualTo(2)
         assertThat(store.state.model.selecting).isFalse()
+        verifySuspend(exactly(1)) { api.alertRequests("next") }
         verifySuspend(exactly(1)) { api.respondToAlertRequests(batch.reversed(), false) }
+    }
+
+    @Test
+    fun acceptanceNeedsFreshConfirmationWhenAnotherClientRemovedASelectedRequest() = runTest {
+        batch.forEach { store.accept(Intent.Toggle(it)) }
+        store.accept(Intent.Respond(null, true))
+        val prompt = checkNotNull(store.state.model.confirmation)
+        val replacement = third.copy(id = "004")
+        everySuspend { api.alertRequests(null) } returns AlertRequestPage(listOf(replacement, first), "next")
+        everySuspend { api.alertRequests("next") } returns AlertRequestPage(listOf(second), null)
+        store.accept(Intent.Confirm(prompt))
+        store.accept(Intent.Confirm(prompt))
+        assertThat(store.state.model.items).isEqualTo(listOf(replacement, first, second))
+        assertThat(store.state.model.selected).isEqualTo(setOf(second.id))
+        assertThat(store.state.model.confirmation).isNull()
+        assertThat(store.state.model.accepted).isNull()
+        assertThat(store.state.model.decisionCount).isEqualTo(0)
+        assertThat(labels.isEmpty()).isTrue()
+        verifySuspend(exactly(0)) { api.respondToAlertRequests(any(), any()) }
+
+        everySuspend { api.respondToAlertRequests(listOf(second.id), true) } returns Unit
+        everySuspend { api.alertRequestsMerged() } returns true
+        store.accept(Intent.Respond(null, true))
+        val current = checkNotNull(store.state.model.confirmation)
+        assertThat(current.ids).isEqualTo(listOf(second.id))
+        store.accept(Intent.Confirm(current))
+        assertThat(store.state.model.items).isEqualTo(listOf(replacement, first))
+        assertThat(store.state.model.decisionCount).isEqualTo(1)
+        assertThat(labels.single()).isEqualTo(Label.RefreshFeed)
+        verifySuspend(exactly(1)) { api.respondToAlertRequests(listOf(second.id), true) }
+    }
+
+    @Test
+    fun staleRejectionKeepsOnlyRemainingSelectionAndClearsPreviousReceipt() = runTest {
+        everySuspend { api.respondToAlertRequest(first.id, false) } returns Unit
+        store.accept(Intent.Respond(first.id, false))
+        store.accept(Intent.Confirm(checkNotNull(store.state.model.confirmation)))
+        assertThat(store.state.model.decisionCount).isEqualTo(1)
+        batch.forEach { store.accept(Intent.Toggle(it)) }
+        store.accept(Intent.Respond(null, false))
+        everySuspend { api.alertRequests(null) } returns AlertRequestPage(listOf(third), null)
+        store.accept(Intent.Confirm(checkNotNull(store.state.model.confirmation)))
+        assertThat(store.state.model.items).isEqualTo(listOf(third))
+        assertThat(store.state.model.selected).isEqualTo(setOf(third.id))
+        assertThat(store.state.model.selecting).isTrue()
+        assertThat(store.state.model.confirmation).isNull()
+        assertThat(store.state.model.accepted).isNull()
+        assertThat(store.state.model.decisionCount).isEqualTo(0)
+        assertThat(labels.single()).isEqualTo(Label.RefreshFeed)
+        verifySuspend(exactly(0)) { api.respondToAlertRequests(any(), any()) }
+    }
+
+    @Test
+    fun failedSelectionReadRetriesOnlyTheReadWithoutAssumingAPartialWrite() = runTest {
+        val failure = IllegalStateException("offline")
+        batch.forEach { store.accept(Intent.Toggle(it)) }
+        store.accept(Intent.Respond(null, false))
+        val prompt = checkNotNull(store.state.model.confirmation)
+        everySuspend { api.alertRequests(null) } returns AlertRequestPage(listOf(second), "next")
+        everySuspend { api.alertRequests("next") } throws failure
+        store.accept(Intent.Confirm(prompt))
+        assertThat(store.state.model.items).isEqualTo(page.items)
+        assertThat(store.state.model.selected.toList()).isEqualTo(batch)
+        assertThat(store.state.model.failed).isTrue()
+        assertThat(store.state.model.responding).isFalse()
+        assertThat(store.state.model.loading).isFalse()
+        assertThat(store.state.model.reconcile).isFalse()
+        assertThat(labels.single()).isEqualTo(Label.Error(failure))
+
+        everySuspend { api.alertRequests("next") } returns AlertRequestPage(listOf(third), null)
+        store.accept(Intent.Retry)
+        store.accept(Intent.Confirm(prompt))
+        assertThat(store.state.model.items).isEqualTo(listOf(second, third))
+        assertThat(store.state.model.selected.toList()).isEqualTo(batch)
+        assertThat(store.state.model.confirmation).isNull()
+        verifySuspend(exactly(0)) { api.respondToAlertRequests(any(), any()) }
+    }
+
+    @Test
+    fun leavingWhileRecheckingSelectionPreventsTheWrite() = runTest {
+        val pending = CompletableDeferred<AlertRequestPage>()
+        batch.forEach { store.accept(Intent.Toggle(it)) }
+        store.accept(Intent.Respond(null, true))
+        everySuspend { api.alertRequests(null) } calls { pending.await() }
+        store.accept(Intent.Confirm(checkNotNull(store.state.model.confirmation)))
+        assertThat(store.state.model.loading).isTrue()
+        store.accept(Intent.Leave)
+        pending.complete(page)
+        assertThat(store.state.model.loading).isFalse()
+        assertThat(store.state.model.accepted).isNull()
+        verifySuspend(exactly(0)) { api.respondToAlertRequests(any(), any()) }
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.notifications.integration
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.pause
 import com.arkivanov.essenty.lifecycle.resume
@@ -36,6 +37,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabComponent>() {
+    private val back = BackDispatcher()
     private val api = mock<NotificationsApi>()
     private val account = Instances.account
     private val empty = AccountPage(emptyList(), null)
@@ -44,7 +46,7 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
     private val statuses = mock<StatusComponentGateways.Api>()
 
     override fun createComponent(): NotificationsTabComponent = NotificationsTabComponentDefault(
-        DefaultComponentContext(lifecycle), DefaultStoreFactory(), api, testDispatchers,
+        DefaultComponentContext(lifecycle, backHandler = back), DefaultStoreFactory(), api, testDispatchers,
         alerts, statuses, mock(), mock(), { "session" }, componentOutput::add,
     )
 
@@ -97,6 +99,29 @@ internal class NotificationsTabComponentTest : ComponentTest<NotificationsTabCom
         verifySuspend(exactly(1)) { alerts.alertRequests(null) }
         verifySuspend(exactly(0)) { alerts.respondToAlertRequest(row.id, true) }
         verifySuspend(exactly(0)) { alerts.respondToAlertRequest(row.id, false) }
+    }
+
+    @Test
+    fun backDuringBatchCheckPreventsWritingFromTheHiddenQueue() {
+        val rows = listOf(AlertRequest("01", account, 1), AlertRequest("02", account.copy(id = "other"), 2))
+        val page = AlertRequestPage(rows, null)
+        everySuspend { alerts.alertRequests(null) } returns page
+        component.onSectionClick(NotificationsTabComponent.Section.REQUESTS)
+        val queue = component.alertRequests
+        rows.forEach { queue.onToggle(it.id) }
+        queue.onBatchDecision(false)
+        val prompt = checkNotNull(queue.model.value.confirmation)
+        val pending = CompletableDeferred<AlertRequestPage>()
+        everySuspend { alerts.alertRequests(null) } calls { pending.await() }
+        queue.onConfirm(prompt)
+        assertThat(queue.model.value.loading).isEqualTo(true)
+        assertThat(back.back()).isEqualTo(true)
+        assertThat(component.section.value).isEqualTo(NotificationsTabComponent.Section.ALERTS)
+        pending.complete(page)
+        assertThat(queue.model.value.loading).isEqualTo(false)
+        assertThat(queue.model.value.items).isEqualTo(rows)
+        assertThat(queue.model.value.decisionCount).isEqualTo(0)
+        verifySuspend(exactly(0)) { alerts.respondToAlertRequests(prompt.ids, false) }
     }
 
     @Test
