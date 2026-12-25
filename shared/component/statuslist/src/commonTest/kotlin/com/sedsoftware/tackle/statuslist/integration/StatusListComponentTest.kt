@@ -118,6 +118,33 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun publicRefreshDropsDeletedPostsAndUsesTheReplacementCursorBeforeClearingTheFeed() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val next = first.copy(maxId = "new-next")
+        val remaining = Responses.status.copy(id = "remaining")
+        val deleted = Responses.status.copy(id = "deleted")
+        val older = Responses.status.copy(id = "older")
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(listOf(remaining, deleted), "old-next")
+        val publicList = createList(Timeline.Public(local = true))
+        assertThat(publicList.items.value.items).isEqualTo(listOf(remaining, deleted))
+
+        everySuspend { api.publicTimeline(first.copy(minId = remaining.id), any()) } returns StatusPage(emptyList(), null)
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(listOf(remaining), "probe")
+        everySuspend { api.publicTimeline(first.copy(maxId = "probe"), any()) } returns StatusPage(emptyList(), next.maxId)
+        publicList.onPullToRefresh()
+        assertThat(publicList.items.value.items).isEqualTo(listOf(remaining))
+        everySuspend { api.publicTimeline(next, any()) } returns StatusPage(listOf(older), null)
+        publicList.onLoadMoreRequest()
+        assertThat(publicList.items.value.items).isEqualTo(listOf(remaining, older))
+
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(emptyList(), null)
+        publicList.onPullToRefresh()
+        assertThat(publicList.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(publicList.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        assertThat(publicList.model.value.loadMoreKey).isNull()
+    }
+
+    @Test
     fun refreshRetryCannotRepeatAMarkerWriteOrRetryALaterPage() = runTest {
         val marker = MarkerTimeline.HOME
         val next = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE, maxId = "server-next")
@@ -297,6 +324,26 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         component.onPullToRefresh()
         // then
         verifySuspend(exactly(1)) { api.homeTimeline(ParamsPagination(minId = "0", limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)) }
+    }
+
+    @Test
+    fun homeRefreshReplacesRenderedPostAfterRemoteEditThenRemovesItAfterDeletion() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val original = activeComponents.items.first()
+        val edited = original.copy(content = "updated", contentAsPlainText = "updated")
+        assertThat(component.items[original].model.value.status).isEqualTo(original)
+        everySuspend { api.homeTimeline(first.copy(minId = original.id)) } returns StatusPage(emptyList(), null)
+        everySuspend { api.homeTimeline(first) } returns StatusPage(listOf(edited), null)
+
+        component.onPullToRefresh()
+        assertThat(activeComponents.items.single()).isEqualTo(edited)
+        assertThat(component.items[edited].model.value.status).isEqualTo(edited)
+
+        everySuspend { api.homeTimeline(first) } returns StatusPage(emptyList(), null)
+        component.onPullToRefresh()
+        assertThat(activeComponents.items.isEmpty()).isEqualTo(true)
+        assertThat(activeModel.emptyPlaceholderVisible).isEqualTo(true)
+        assertThat(activeModel.lastItemId).isNull()
     }
 
     @Test

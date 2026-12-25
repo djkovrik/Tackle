@@ -32,7 +32,7 @@ internal class InboxPreviews {
         val prior = previous?.lastStatus
         remember(prior)
         remember(post)
-        if (prior != null && post != null && post.olderThan(prior)) {
+        if (prior != null && post != null && post.isStale(prior, overlap)) {
             return previous.copy(lastStatus = prior.protectedCopy())
         }
         // A read receipt for a missing or deleted post has a null key on both sides.
@@ -40,8 +40,9 @@ internal class InboxPreviews {
         return incoming.copy(lastStatus = post?.protectedCopy(), unread = incoming.unread && !acknowledged)
     }
 
-    private fun Status.olderThan(prior: Status): Boolean =
-        if (id == prior.id) compareValues(editedAt, prior.editedAt) < 0 else createdAt < prior.createdAt
+    private fun Status.isStale(prior: Status, overlap: Boolean): Boolean =
+        // A fresh first page can point back to the original after the latest reply was deleted.
+        if (id == prior.id) compareValues(editedAt, prior.editedAt) < 0 else overlap && createdAt < prior.createdAt
 
     private fun Status.revision() = Revision(id, editedAt, content)
 

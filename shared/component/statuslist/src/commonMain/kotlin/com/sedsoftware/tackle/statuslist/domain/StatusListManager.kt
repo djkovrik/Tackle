@@ -70,6 +70,42 @@ internal class StatusListManager(
         StatusPage(pages.asReversed().flatten(), null)
     }
 
+    // min_id fills the gap but cannot report edits or removals at and below the anchor.
+    // Re-read the head, keeping older pages only if we can join them without a gap.
+    suspend fun refreshChronological(pageSize: Int, anchor: String, previous: StatusPage): Result<StatusPage> = runCatching {
+        val newer = newer(pageSize, anchor).getOrThrow()
+        val head = page(ParamsPagination(limit = pageSize))
+        if (head.nextMaxId == null) return@runCatching head
+
+        val headIds = head.items.mapTo(mutableSetOf()) { it.id }
+        val join = newer.items.indexOfLast { it.id in headIds }
+        val refreshed = if (join < 0) head.items else head.items + newer.items.drop(join + 1)
+        // Overlap with just the gap is insufficient to trust the cached page.
+        val refreshedIds = refreshed.mapTo(headIds) { it.id }
+        val overlap = previous.items.indexOfLast { it.id in refreshedIds }
+        if (overlap < 0 || overlap == previous.items.lastIndex) return@runCatching head
+        if (head.items.size < pageSize) {
+            return@runCatching verifyTail(head, pageSize, previous)
+        }
+        StatusPage(refreshed + previous.items.drop(overlap + 1), previous.nextMaxId)
+    }
+
+    // Mastodon can advertise a next link even on a short final page. Follow it once before
+    // keeping cached rows below the overlap. A short response alone does not end pagination.
+    private suspend fun verifyTail(head: StatusPage, pageSize: Int, previous: StatusPage): StatusPage {
+        val older = page(ParamsPagination(limit = pageSize, maxId = head.nextMaxId))
+        val cursor = older.nextMaxId?.takeUnless { it == head.nextMaxId }
+        val rows = head.items + older.items
+        if (cursor != null && older.items.size >= pageSize) {
+            val ids = older.items.mapTo(mutableSetOf()) { it.id }
+            val overlap = previous.items.indexOfLast { it.id in ids }
+            if (overlap >= 0 && overlap < previous.items.lastIndex) {
+                return StatusPage(rows + previous.items.drop(overlap + 1), previous.nextMaxId)
+            }
+        }
+        return StatusPage(rows, cursor)
+    }
+
     data class RestoredHome(val page: StatusPage, val target: String? = null, val hasMarker: Boolean = false)
 
     // A missing or deleted marker must not keep paging the entire archive indefinitely.

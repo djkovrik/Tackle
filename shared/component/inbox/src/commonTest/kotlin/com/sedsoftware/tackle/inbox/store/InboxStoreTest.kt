@@ -200,6 +200,27 @@ internal class InboxStoreTest : StoreTest<Intent, State, Label>() {
     }
 
     @Test
+    fun refreshReplacesRemotelyDeletedReplyWithOlderOriginalButAppendDoesNot() = runTest {
+        val original = first.copy(
+            unread = false,
+            lastStatus = status.copy(id = "original", createdAt = kotlinx.datetime.LocalDateTime(2026, 1, 1, 0, 0)),
+        )
+        val reply = first.copy(lastStatus = status.copy(id = "reply", createdAt = kotlinx.datetime.LocalDateTime(2026, 1, 2, 0, 0)))
+        pages.clear()
+        pages.add(CompletableDeferred(ConversationPage(listOf(reply), "A")))
+        pages.add(CompletableDeferred(ConversationPage(listOf(original), null)))
+        pages.add(CompletableDeferred(ConversationPage(listOf(original), "B")))
+        store.init()
+
+        store.accept(Intent.LoadMore)
+        assertThat(store.state.conversations.single()).isEqualTo(reply)
+
+        store.accept(Intent.Refresh())
+        assertThat(store.state).isEqualTo(State(listOf(original), loading = false, nextMaxId = "B"))
+        assertThat(requests).isEqualTo(listOf(null, "A", null))
+    }
+
+    @Test
     fun staleReceiptAndOlderEditsCannotReplaceNewerPost() = runTest {
         val now = kotlinx.datetime.LocalDateTime(2026, 1, 2, 0, 0)
         val earlier = kotlinx.datetime.LocalDateTime(2026, 1, 1, 0, 0)
@@ -214,6 +235,9 @@ internal class InboxStoreTest : StoreTest<Intent, State, Label>() {
         val oldEdit = first.copy(lastStatus = status.copy(createdAt = now, editedAt = earlier))
         pages.add(CompletableDeferred(ConversationPage(listOf(oldEdit, stale), null)))
         store.accept(Intent.LoadMore)
+        assertThat(store.state.conversations.single()).isEqualTo(fresh)
+        pages.add(CompletableDeferred(ConversationPage(listOf(oldEdit), null)))
+        store.accept(Intent.Refresh())
         assertThat(store.state.conversations.single()).isEqualTo(fresh)
     }
 
