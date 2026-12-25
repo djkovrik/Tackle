@@ -128,6 +128,7 @@
     <string name="profile_find">Найти</string>
     <string name="profile_invalid">Введите имя или адрес вида @user@example.org</string>
     <string name="public_profile_actions">Действия профиля</string>
+    <string name="public_profile_blocked">Вы заблокировали этот аккаунт</string>
     <string name="public_profile_moved">Аккаунт переехал</string>
     <string name="public_profile_relationship_loading">Загружаем статус подписки…</string>
     <string name="public_profile_familiar_loading">Загружаем знакомых подписчиков…</string>

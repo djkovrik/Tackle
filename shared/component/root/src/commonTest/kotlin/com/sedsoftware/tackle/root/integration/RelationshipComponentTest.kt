@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.root.integration
 import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.destroy
@@ -12,6 +13,7 @@ import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
+import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.DetailAction
 import com.sedsoftware.tackle.statuslist.StatusListComponent
@@ -38,7 +40,7 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         every { onPullToRefresh() } returns Unit
         every { refreshAfterSafetyChange() } returns Unit
     }
-    private val account = ReplyFixtures.status.account
+    private var account = ReplyFixtures.status.account
     private val id = account.id
     private val initial = Relationship(id)
     private var ownId = "me"
@@ -114,6 +116,78 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
     }
 
     @Test
+    fun blockedRemoteProfileKeepsSafetyAvailableWithoutExposingFeedsOrFollowing() = runTest {
+        account = account.copy(acct = "writer@remote.example")
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(blocking = true))
+        setUp()
+        assertThat(model.feed).isNull()
+        for (section in listOf(ProfileSection.MEDIA, ProfileSection.PINNED, ProfileSection.REPLIES, ProfileSection.POSTS)) {
+            component.onSectionClick(section)
+            assertThat(model.feed).isNull()
+        }
+        component.onFollow()
+        verifySuspend(exactly(0)) { api.follow(any(), any()) }
+        component.onSafetyClick()
+        assertThat(safetyTargets).isEqualTo(listOf(id))
+    }
+
+    @Test
+    fun lateRefreshCannotUndoAConfirmedBlockWhenTheResumeReadFails() = runTest {
+        account = account.copy(acct = "writer@remote.example")
+        setUp()
+        val older = CompletableDeferred<List<Relationship>>()
+        everySuspend { api.getRelationships(listOf(id)) } calls { older.await() }
+        requireNotNull(model.feed).onPullToRefresh()
+        assertThat(model.relationshipBusy).isEqualTo(true)
+
+        lifecycle.pause()
+        component.onReaderBlocksChanged(id)
+        assertThat(model.feed).isNull()
+        assertThat(model.relationship?.blocking).isEqualTo(true)
+        everySuspend { api.getRelationships(listOf(id)) } throws failure
+        lifecycle.resume()
+        assertThat(model.relationshipFailed).isEqualTo(true)
+        assertThat(model.feed).isNull()
+
+        older.complete(listOf(initial))
+        assertThat(model.relationship?.blocking).isEqualTo(true)
+        assertThat(model.relationshipFailed).isEqualTo(true)
+        assertThat(model.feed).isNull()
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial)
+        component.onRetryRelationship()
+        assertThat(model.relationshipFailed).isEqualTo(false)
+        assertThat(model.relationship).isEqualTo(initial)
+        assertThat(model.feed).isNotNull()
+        verifySuspend(exactly(4)) { api.getRelationships(listOf(id)) }
+    }
+
+    @Test
+    fun returningFromSafetyHidesRetainedFeedUntilAnUnblockIsConfirmed() = runTest {
+        account = account.copy(acct = "writer@remote.example")
+        setUp()
+        val beforeBlock = model
+        assertThat(beforeBlock.feed).isNotNull()
+        component.onSafetyClick()
+        lifecycle.pause()
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(blocking = true))
+        lifecycle.resume()
+        assertThat(model.feed).isNull()
+        component.onSectionClick(ProfileSection.MEDIA, beforeBlock)
+        component.onFollow(beforeBlock)
+        assertThat(model.feed).isNull()
+        verifySuspend(exactly(0)) { api.follow(any(), any()) }
+
+        component.onSafetyClick()
+        assertThat(safetyTargets).isEqualTo(listOf(id, id))
+        lifecycle.pause()
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial)
+        lifecycle.resume()
+        assertThat(model.relationship).isEqualTo(initial)
+        assertThat(model.feed).isNotNull()
+        assertThat(errors).isEmpty()
+    }
+
+    @Test
     fun returningFromSafetyRefreshesTheRelationshipAfterABlock() = runTest {
         everySuspend { api.getRelationships(listOf(id)) } returns listOf(initial.copy(following = true))
         setUp()
@@ -151,6 +225,82 @@ class RelationshipComponentTest : ComponentTest<AccountProfileComponent>() {
         verify(exactly(1)) { posts.refreshAfterSafetyChange() }
         verifySuspend(exactly(2)) { api.follow(id, null) }
         verifySuspend(exactly(0)) { api.unfollow(id) }
+    }
+
+    @Test
+    fun openRemoteFollowWaitsForConfirmationBeforeGrantingAccess() = runTest {
+        account = account.copy(acct = "writer@remote.example", locked = false)
+        val following = initial.copy(following = true)
+        val pending = initial.copy(requested = true)
+        val check = CompletableDeferred<List<Relationship>>()
+        everySuspend { api.follow(id, null) } returns following
+        setUp()
+        everySuspend { api.getRelationships(listOf(id)) } calls { check.await() }
+
+        component.onFollow()
+        assertThat(model.relationshipBusy).isEqualTo(true)
+        assertThat(model.relationship).isEqualTo(initial)
+        assertThat(model.successCount).isEqualTo(0)
+        component.onFollow()
+        check.complete(listOf(pending))
+        assertThat(model.relationship).isEqualTo(pending)
+        assertThat(model.successCount).isEqualTo(1)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
+        verify(exactly(0)) { posts.refreshAfterSafetyChange() }
+
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(following)
+        requireNotNull(model.feed).onPullToRefresh()
+        assertThat(model.relationship).isEqualTo(following)
+        assertThat(model.successCount).isEqualTo(1)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
+        verify(exactly(1)) { posts.refreshAfterSafetyChange() }
+        verifySuspend(exactly(1)) { api.follow(id, null) }
+    }
+
+    @Test
+    fun openRemoteFollowUsesTheConfirmedRelationshipWhenAlreadyAccepted() = runTest {
+        account = account.copy(acct = "writer@remote.example", locked = false)
+        val following = initial.copy(following = true)
+        val confirmed = following.copy(followedBy = true)
+        everySuspend { api.follow(id, null) } returns following
+        setUp()
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(confirmed)
+
+        component.onFollow()
+        assertThat(model.relationship).isEqualTo(confirmed)
+        assertThat(model.relationshipBusy).isEqualTo(false)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount + 1)
+        verify(exactly(1)) { posts.refreshAfterSafetyChange() }
+        verifySuspend(exactly(2)) { api.getRelationships(listOf(id)) }
+        verifySuspend(exactly(1)) { api.follow(id, null) }
+    }
+
+    @Test
+    fun failedRemoteFollowConfirmationRetriesOnlyTheRelationshipRead() = runTest {
+        account = account.copy(acct = "writer@remote.example", locked = false)
+        val pending = initial.copy(requested = true)
+        everySuspend { api.follow(id, null) } returns initial.copy(following = true)
+        setUp()
+        everySuspend { api.getRelationships(listOf(id)) } throws failure
+
+        component.onFollow()
+        assertThat(model.relationshipFailed).isEqualTo(true)
+        assertThat(model.changeFailed).isEqualTo(false)
+        assertThat(model.followFailed).isEqualTo(false)
+        assertThat(model.relationshipBusy).isEqualTo(false)
+        assertThat(model.relationshipWriting).isEqualTo(false)
+        assertThat(model.relationship).isEqualTo(initial)
+        assertThat(errors).isEqualTo(listOf(failure))
+        component.onFollow()
+        component.onRetryChange()
+        everySuspend { api.getRelationships(listOf(id)) } returns listOf(pending)
+        component.onRetryRelationship()
+        assertThat(model.relationshipFailed).isEqualTo(false)
+        assertThat(model.relationship).isEqualTo(pending)
+        assertThat(model.account?.followersCount).isEqualTo(account.followersCount)
+        verify(exactly(0)) { posts.refreshAfterSafetyChange() }
+        verifySuspend(exactly(1)) { api.follow(id, null) }
+        verifySuspend(exactly(3)) { api.getRelationships(listOf(id)) }
     }
 
     @Test

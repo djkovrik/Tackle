@@ -82,7 +82,7 @@ interface AccountProfileComponent : ProfileRelationshipActions {
 
         val canRemoveFollower: Boolean get() = canOpenDetail && relationship?.followedBy == true
 
-        val relationshipAvailable: Boolean get() = !relationshipBusy && !relationshipFailed && relationship != null
+        val relationshipAvailable: Boolean get() = !relationshipBusy && !relationshipFailed && relationship?.blocking == false
     }
 
     companion object {
@@ -109,7 +109,7 @@ interface ProfileRelationshipActions {
     val model: Value<AccountProfileComponent.Model>
 
     fun onRetryFamiliar(source: AccountProfileComponent.Model = model.value)
-    fun onReaderBlocksChanged()
+    fun onReaderBlocksChanged(accountId: String)
     fun onRetryRelationship(source: AccountProfileComponent.Model = model.value)
     fun onFollow(source: AccountProfileComponent.Model = model.value)
     fun onUnfollow(source: AccountProfileComponent.Model = model.value)

@@ -17,6 +17,10 @@ internal class RelationshipManager(
 
     suspend fun follow(id: String, options: FollowOptions? = null): Relationship = api.follow(id, options)
 
+    // Mastodon can report following=true for an open remote account before its server accepts the request.
+    fun needsFollowCheck(account: Account, receipt: Relationship): Boolean =
+        receipt.following && !account.locked && '@' in account.acct
+
     suspend fun unfollow(id: String): Relationship = api.unfollow(id)
 
     suspend fun removeFollower(id: String): Relationship = api.removeFollower(id)

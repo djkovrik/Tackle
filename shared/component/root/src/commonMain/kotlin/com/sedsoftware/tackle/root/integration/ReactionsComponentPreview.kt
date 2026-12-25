@@ -61,7 +61,7 @@ class AccountProfileComponentPreview(model: AccountProfileComponent.Model) : Acc
     override fun onMovedRestored() = Unit
     override fun onCollectionsClick() = Unit
     override fun onFeaturedTagClick(tag: String, source: AccountProfileComponent.Model, offset: Int) = Unit
-    override fun onReaderBlocksChanged() = Unit
+    override fun onReaderBlocksChanged(accountId: String) = Unit
     override fun onProfileList(list: ProfileList?, source: AccountProfileComponent.Model) = Unit
     override fun onProfileFocusRestored(source: AccountProfileComponent.Model) = Unit
     override fun onListsClick() = Unit

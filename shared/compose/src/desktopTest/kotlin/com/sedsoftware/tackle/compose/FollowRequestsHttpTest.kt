@@ -24,7 +24,7 @@ class FollowRequestsHttpTest : AlertsHttpSession() {
     private val reject = "POST /api/v1/follow_requests/24/reject"
 
     private fun relation(id: Int, pending: Boolean? = false, accepted: Boolean = false) =
-        """{"id":"$id","following":false,"requested":false,"followed_by":$accepted,"requested_by":$pending}"""
+        """{"id":"$id","following":false,"requested":false,"followed_by":$accepted,"requested_by":$pending,"blocking":false}"""
 
     private fun queueCalls() = calls.filter {
         it.startsWith("POST") || it.contains("/follow_requests") || it.contains("/relationships") ||

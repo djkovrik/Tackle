@@ -71,6 +71,7 @@ internal class AccountProfileComponentDefault(
     private var movedScroll: Int? = null
     private var followIntent: Change? = null
     private var retryChange: (() -> Unit)? = null
+    private var blockRevision = 0
 
     private fun active() = scope.isActive && sessionCurrent() && isCurrentRoute()
 
@@ -206,7 +207,7 @@ internal class AccountProfileComponentDefault(
 
     @OptIn(ExperimentalDecomposeApi::class)
     override fun onSectionClick(section: ProfileSection, source: Model) {
-        if (!isCurrentSection(source)) return
+        if (!isCurrentSection(source) || source.feed == null) return
         val current = state.value
         val id = current.account?.id ?: return
         when (section) {
@@ -228,7 +229,7 @@ internal class AccountProfileComponentDefault(
         val posts = feedHost.create(childContext("Profile feed ${section.name}"), Timeline.Account(id, section)) { event ->
             val shared = event is ComponentOutput.SingleStatus.Updated || event is ComponentOutput.SingleStatus.Deleted ||
                 event is ComponentOutput.Common.ErrorCaught
-            val visible = state.value.section == section && isCurrentRoute()
+            val visible = state.value.feed != null && state.value.section == section && isCurrentRoute()
             val valid = scope.isActive && sessionCurrent()
             if (valid && (shared || visible)) {
                 feedHost.output(event)
@@ -280,7 +281,7 @@ internal class AccountProfileComponentDefault(
     }
 
     override fun onFollow(source: Model) {
-        val relation = source.relationship ?: return
+        val relation = source.relationship?.takeUnless { it.blocking } ?: return
         val account = source.account ?: return
         if (!accepts(source) || account.moved != null || account.suspended) return
         if (!relation.following && !relation.requested) change(Change.FOLLOW) { relationships.follow(it) }
@@ -425,7 +426,8 @@ internal class AccountProfileComponentDefault(
             state.value = loaded.copy(
                 visit = state.value.visit,
                 fullAttempt = state.value.fullAttempt,
-                feed = loaded.account?.let { feed(it.id, ProfileSection.POSTS) },
+                // A public account timeline may contain posts even when the viewer blocks its author.
+                feed = loaded.account?.takeUnless { loaded.canModerate }?.let { feed(it.id, ProfileSection.POSTS) },
             )
             loadSocial()
             val id = state.value.account?.takeIf { it.showFeatured }?.id
@@ -450,9 +452,11 @@ internal class AccountProfileComponentDefault(
         if (!current.familiarBusy) loadFamiliar(id)
     }
 
-    private fun loadRelationship(id: String) {
+    private fun loadRelationship(id: String, confirmingFollow: Boolean = false) {
+        val revision = blockRevision
         state.value = state.value.copy(
-            relationshipBusy = true, relationshipFailed = false, relationshipAttempt = state.value.relationshipAttempt + 1,
+            relationshipBusy = true, relationshipWriting = false, relationshipFailed = false,
+            relationshipAttempt = state.value.relationshipAttempt + 1,
         )
         scope.launch {
             val snapshot = state.value
@@ -460,6 +464,7 @@ internal class AccountProfileComponentDefault(
                 val response = relationships.load(id)
                 response.checkedNote(snapshot)
             }
+            if (revision != blockRevision) return@launch
             val current = state.value
             val before = current.relationship
             val relation = result.getOrNull() ?: before
@@ -467,12 +472,10 @@ internal class AccountProfileComponentDefault(
             // A retained picker must not allow an add after an unverified withdrawal.
             if (result.isSuccess || current.followFailed) onFollowing(id, result.getOrNull()?.following == true)
             val form = current.followSettings
-            val saved = form?.checking == true && result.getOrNull()?.let {
-                it.following && form.draft.equivalentTo(it.options)
-            } == true
+            val saved = form?.confirmedBy(result.getOrNull()) == true
             val detail = current.detail
             val verified = detail?.checking == true && result.getOrNull()?.let(detail::confirmedBy) == true
-            val applied = current.followFailed && confirmed(result.getOrNull())
+            val applied = (confirmingFollow || current.followFailed) && confirmed(result.getOrNull())
             // An accepted request racing withdrawal needs fresh consent to unfollow.
             val superseded = before != null && relation != null && before.statusChanged(relation)
             if (superseded || (before != relation && !current.followFailed)) retryChange = null
@@ -481,6 +484,7 @@ internal class AccountProfileComponentDefault(
                     relationships.updateCounts(account, before, relation)
                 } else account,
                 relationship = relation,
+                feed = visibleFeed(relation, current.section),
                 relationshipBusy = false,
                 relationshipFailed = result.isFailure,
                 followSettings = if (saved) null else form?.refreshed(result),
@@ -495,15 +499,29 @@ internal class AccountProfileComponentDefault(
         }
     }
 
+    private fun visibleFeed(relation: Relationship?, section: ProfileSection): StatusListComponent? =
+        if (relation != null && !relation.blocking) feed(relation.id, section) else null
+
     private fun refreshAccess(before: Relationship?, after: Relationship?) {
-        if (before == null || after == null || before.following == after.following) return
+        if (before == null || after == null) return
+        if (before.following == after.following && before.blocking == after.blocking) return
         // Every retained section can contain followers-only posts or obsolete quote permissions.
         retainedFeeds.forEach { it.refreshAfterSafetyChange() }
     }
 
-    override fun onReaderBlocksChanged() {
+    override fun onReaderBlocksChanged(accountId: String) {
         if (!scope.isActive || !sessionCurrent()) return
-        state.value = state.value.withReaders(state.value.familiarFollowers)
+        val current = state.value.withReaders(state.value.familiarFollowers)
+        // Apply the confirmed block before returning from Safety, even if the next read fails.
+        state.value = if (current.account?.id == accountId) {
+            blockRevision++
+            retryChange = null
+            current.copy(
+                feed = null, relationship = (current.relationship ?: Relationship(accountId)).copy(blocking = true),
+                relationshipBusy = false, relationshipWriting = false, relationshipAttempt = current.relationshipAttempt + 1,
+                followSettings = null, detail = null, changeFailed = false, followFailed = false,
+            )
+        } else current
     }
 
     private fun Model.withReaders(response: List<Account>): Model {
@@ -543,6 +561,7 @@ internal class AccountProfileComponentDefault(
     }
 
     private fun change(kind: Change, operation: suspend (String) -> Relationship) {
+        val revision = blockRevision
         val current = state.value
         val account = current.account ?: return
         val before = current.relationship ?: return
@@ -567,14 +586,9 @@ internal class AccountProfileComponentDefault(
             val result = request {
                 val receipt = operation(account.id)
                 require(receipt.id == account.id)
-                // A private write cannot authorize a change of subscription or settings.
-                when {
-                    detail == null -> if (receipt.noteProvided) receipt else receipt.copy(note = before.note)
-                    !detail.confirmedBy(receipt) -> error("Unconfirmed profile change")
-                    kind == Change.REMOVE_FOLLOWER -> before.copy(followedBy = false)
-                    else -> before.copy(note = receipt.note)
-                }
+                receipt.applyTo(before, detail, kind)
             }
+            if (revision != blockRevision) return@launch
             val after = result.getOrElse { error ->
                 // Never capture a settings payload in the generic retry closure.
                 if (follow) retryChange = { change(kind, operation) }
@@ -590,10 +604,15 @@ internal class AccountProfileComponentDefault(
                 if (verify) loadRelationship(account.id) else onError(error)
                 return@launch
             }
+            if (kind == Change.FOLLOW && relationships.needsFollowCheck(account, after)) {
+                loadRelationship(account.id, confirmingFollow = true)
+                return@launch
+            }
             if (detail == null) onFollowing(account.id, after.following)
             state.value = state.value.copy(
                 account = relationships.updateCounts(account, before, after),
                 relationship = after,
+                feed = state.value.feed.takeUnless { after.blocking },
                 detail = null, notice = detail?.notice(),
                 followSettings = null,
                 relationshipBusy = false, relationshipWriting = false,
@@ -602,6 +621,15 @@ internal class AccountProfileComponentDefault(
             refreshAccess(before, after)
         }
     }
+
+    // A private write cannot authorize a change of subscription or settings.
+    private fun Relationship.applyTo(before: Relationship, detail: ProfileDetail?, kind: Change): Relationship =
+        when {
+            detail == null -> if (noteProvided) this else copy(note = before.note)
+            !detail.confirmedBy(this) -> error("Unconfirmed profile change")
+            kind == Change.REMOVE_FOLLOWER -> before.copy(followedBy = false)
+            else -> before.copy(note = note)
+        }
 
     // Check again on the main dispatcher even when the request failed. An old 401
     // must not end a newer session that happens to have the same credentials.
@@ -636,6 +664,9 @@ internal class ProfileFeedHost(
 private val rejectedWrites = setOf(400, 401, 403, 404, 409, 422, 429)
 
 private fun Throwable.definiteRejection() = this is RemoteServerException && code in rejectedWrites
+
+private fun FollowSettings.confirmedBy(relation: Relationship?): Boolean =
+    checking && relation?.following == true && draft.equivalentTo(relation.options)
 
 private fun FollowSettings.refreshed(result: Result<Relationship>): FollowSettings? {
     val relation = result.getOrNull() ?: return copy(checking = true, failed = true)

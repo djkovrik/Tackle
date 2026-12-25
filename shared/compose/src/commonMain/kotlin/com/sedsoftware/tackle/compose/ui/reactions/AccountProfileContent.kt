@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -82,6 +84,7 @@ import tackle.shared.compose.generated.resources.moderation_account
 import tackle.shared.compose.generated.resources.profile_collections
 import tackle.shared.compose.generated.resources.profile_loading
 import tackle.shared.compose.generated.resources.public_profile_actions
+import tackle.shared.compose.generated.resources.public_profile_blocked
 import tackle.shared.compose.generated.resources.public_profile_familiar_loading
 import tackle.shared.compose.generated.resources.public_profile_familiar_retry
 import tackle.shared.compose.generated.resources.public_profile_relationship_loading
@@ -107,6 +110,7 @@ internal fun AccountProfileContent(component: AccountProfileComponent) = Mulberr
     TackleScreenLayout(topBar = { ProfileBar(component, model) }) {
         val account = model.account
         when {
+            account != null && model.relationship?.blocking == true -> BlockedProfile(component, model, account)
             account != null -> ProfileBody(component, model, account)
             model.loading -> ProfileSkeleton()
             else -> key(model.visit, model.fullAttempt) {
@@ -177,7 +181,39 @@ private fun ProfileBar(component: AccountProfileComponent, model: AccountProfile
 }
 
 @Composable
+private fun BlockedProfile(component: AccountProfileComponent, model: AccountProfileComponent.Model, account: Account) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(TackleSpacing.screenEdge),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text(account.handle(), Modifier.semantics { heading() }, textAlign = TextAlign.Center)
+        Text(
+            stringResource(Res.string.public_profile_blocked),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+        )
+        if (model.relationshipBusy || model.relationshipFailed) {
+            key(model.visit, model.relationshipAttempt) {
+                SocialState(model.relationshipBusy, familiar = false, retry = { component.onRetryRelationship(model) })
+            }
+        }
+        if (model.canModerate) {
+            MulberryButton(stringResource(Res.string.moderation_account), component::onSafetyClick, enabled = !model.relationshipBusy)
+        }
+    }
+}
+
+@Composable
 private fun ProfileBody(component: AccountProfileComponent, model: AccountProfileComponent.Model, account: Account) {
+    if (model.feed == null) {
+        // Keep independent profile reads and retries available while the relationship is unknown.
+        val scroll = rememberLazyListState()
+        LazyColumn(Modifier.fillMaxSize().testTag("public.scroll"), state = scroll) {
+            item { ProfileOverview(component, model, account, scroll) }
+        }
+        return
+    }
     val holder = rememberSaveableStateHolder()
     holder.SaveableStateProvider(model.section.name) {
         ProfileFeed(component, model) { scroll -> ProfileOverview(component, model, account, scroll) }

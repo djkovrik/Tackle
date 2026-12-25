@@ -131,6 +131,7 @@
     <string name="profile_find">Find profile</string>
     <string name="profile_invalid">Enter a username or an address like @user@example.org</string>
     <string name="public_profile_actions">Profile actions</string>
+    <string name="public_profile_blocked">You blocked this account</string>
     <string name="public_profile_moved">Account moved</string>
     <string name="public_profile_relationship_loading">Loading follow status…</string>
     <string name="public_profile_familiar_loading">Loading familiar followers…</string>

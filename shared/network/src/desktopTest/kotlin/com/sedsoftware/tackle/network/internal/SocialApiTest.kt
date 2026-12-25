@@ -19,10 +19,10 @@ import kotlin.test.assertFailsWith
 
 class SocialApiTest {
     private val account = File("src/commonTest/resources/responses/api_v1_accounts_verify_credentials.json").readText()
-    private val pending = """{"id":"003","following":false,"requested":true,"followed_by":false,"languages":null}"""
-    private val idle = """{"id":"003","following":false,"requested":false,"followed_by":false}"""
+    private val pending = """{"id":"003","following":false,"requested":true,"followed_by":false,"blocking":false,"languages":null}"""
+    private val idle = """{"id":"003","following":false,"requested":false,"followed_by":false,"blocking":false}"""
     private val confirmed = """{"id":"003","following":true,"requested":false,"followed_by":true,"requested_by":false,
-        "showing_reblogs":false,"notifying":true,"languages":["ru","en"],"note":"private"}"""
+        "blocking":false,"showing_reblogs":false,"notifying":true,"languages":["ru","en"],"note":"private"}"""
 
     @Test
     fun relationshipsKeepOutgoingRequestsSeparateFromFollows() = runTest {
@@ -39,6 +39,25 @@ class SocialApiTest {
                     options = FollowOptions(reblogs = false, notify = true, languages = listOf("ru", "en")))
             )
             assertThat(getFamiliarFollowers("003").single().username).isEqualTo("tackle")
+        }
+    }
+
+    @Test
+    fun relationshipsDistinguishBlockingFromBeingBlocked() = runTest {
+        val blocked = """{"id":"003","following":false,"requested":false,"followed_by":false,"blocking":true}"""
+        val other = """{"id":"004","following":false,"requested":false,"followed_by":false,"blocking":false,"blocked_by":true}"""
+        requests(Reply("GET accounts/relationships?id[]=003&id[]=004", "[$blocked,$other]")) {
+            val (first, second) = getRelationships(listOf("003", "004"))
+            assertThat(first.blocking).isEqualTo(true)
+            assertThat(second.blocking).isEqualTo(false)
+        }
+    }
+
+    @Test
+    fun relationshipsRejectMissingBlockingState() = runTest {
+        val missing = """{"id":"003","following":false,"requested":false,"followed_by":false}"""
+        requests(Reply("GET accounts/relationships?id[]=003", "[$missing]")) {
+            assertFailsWith<TackleException.SerializationException> { getRelationships(listOf("003")) }
         }
     }
 

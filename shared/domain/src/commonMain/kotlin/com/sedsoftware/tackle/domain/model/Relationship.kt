@@ -11,6 +11,7 @@ data class Relationship(
     val options: FollowOptions = FollowOptions(),
     // A missing field cannot acknowledge deletion of an existing note.
     val noteProvided: Boolean = true,
+    val blocking: Boolean = false,
 )
 
 data class FollowOptions(

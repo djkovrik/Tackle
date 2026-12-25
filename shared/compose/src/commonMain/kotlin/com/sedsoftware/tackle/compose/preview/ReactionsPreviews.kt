@@ -156,6 +156,19 @@ private fun PreviewProfileRequestSent() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewProfileBlocked() = ScreenPreview {
+    val account = readers.first()
+    val model = AccountProfileComponent.Model(
+        account = account,
+        loading = false,
+        canModerate = true,
+        relationship = Relationship(account.id, blocking = true),
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
 private fun PreviewProfileFollowSettings() = ScreenPreview {
     val account = readers.first()
     val model = AccountProfileComponent.Model(

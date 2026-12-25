@@ -9,6 +9,7 @@ internal class RelationshipResponse(
     @SerialName("following") val following: Boolean,
     @SerialName("requested") val requested: Boolean,
     @SerialName("followed_by") val followedBy: Boolean,
+    @SerialName("blocking") val blocking: Boolean,
     @SerialName("requested_by") val requestedBy: Boolean? = null,
     @SerialName("note") val note: String? = null,
     @SerialName("showing_reblogs") val showingReblogs: Boolean = true,

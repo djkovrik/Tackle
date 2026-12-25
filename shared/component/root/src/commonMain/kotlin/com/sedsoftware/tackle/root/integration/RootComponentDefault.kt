@@ -1482,7 +1482,7 @@ private fun Child.accountBlocked(accountId: String) {
         is Child.Main -> component.onAccountBlocked(accountId)
         is Child.Collections -> component.onAccountBlocked(accountId)
         is Child.Inbox -> component.onAccountBlocked(accountId)
-        is Child.AccountProfile -> component.onReaderBlocksChanged()
+        is Child.AccountProfile -> component.onReaderBlocksChanged(accountId)
         else -> Unit
     }
 }

@@ -15,5 +15,6 @@ internal object RelationshipMapper {
             note = from.note.orEmpty(),
             noteProvided = from.note != null,
             options = FollowOptions(from.showingReblogs, from.notifying, from.languages.orEmpty()),
+            blocking = from.blocking,
         )
 }

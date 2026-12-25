@@ -321,7 +321,7 @@ class AlertDecisionsNavigationTest : QueueNavigationFixture() {
             pending.complete(Unit)
         }
         waitForIdle()
-        assertEquals(listOf("read null", "bulk true [Z-8, 007]", "merged"), trace)
+        assertEquals(listOf("read null", "read null", "bulk true [Z-8, 007]", "merged"), trace)
         onNodeWithText("Requests processed · 2").assertIsDisplayed()
         assertEquals(2, queue.model.value.decisionCount)
         assertEquals(listOf(third), queue.model.value.items)
@@ -347,7 +347,7 @@ class AlertDecisionsNavigationTest : QueueNavigationFixture() {
         onNodeWithText("Z-8").assertIsDisplayed()
         onNodeWithText("007").assertDoesNotExist()
         onNodeWithTag("alerts-confirm").performClick()
-        assertEquals(listOf("read null", "read null", "bulk false [Z-8]"), trace)
+        assertEquals(listOf("read null", "read null", "read null", "bulk false [Z-8]"), trace)
     }
 
     @Test
@@ -385,14 +385,14 @@ class AlertDecisionsNavigationTest : QueueNavigationFixture() {
         }
         onNodeWithTag("alerts-select-007").assertIsSelected()
         onNodeWithTag("alerts-select-Z-8").assertDoesNotExist()
-        val reads = listOf("read null", "bulk false [Z-8, 007]", "read null", "read null")
+        val reads = listOf("read null", "read null", "bulk false [Z-8, 007]", "read null", "read null")
         assertEquals(reads, trace)
         enter("alerts-dismiss-selected")
         runOnIdle { obsolete() }
         assertEquals(reads, trace)
         onNodeWithTag("alerts-confirm").performClick()
         onNodeWithText("Requests processed · 1").assertIsDisplayed()
-        assertEquals(reads + "bulk false [007]", trace)
+        assertEquals(reads + listOf("read null", "bulk false [007]"), trace)
     }
 
     @Test
