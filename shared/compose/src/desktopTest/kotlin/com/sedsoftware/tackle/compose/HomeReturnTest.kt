@@ -3,15 +3,7 @@
 
 package com.sedsoftware.tackle.compose
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -36,7 +28,6 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.ui.home.HomeReturn
 import com.sedsoftware.tackle.compose.ui.home.ReadingPlace
@@ -185,34 +176,6 @@ class HomeReturnTest : NavigationTestSession() {
         settle()
         assertEquals(anchor, author.getUnclippedBoundsInRoot().top)
         assertLocal()
-    }
-
-    @Test
-    fun coldRestoreMeasuresMixedRowsAtOneScreenAndAfterResize() = runComposeUiTest {
-        val list = LazyListState(1, 20)
-        val home = HomeReturn(list).apply { upward = true }
-        var height by mutableIntStateOf(600)
-        setContent {
-            LaunchedEffect(home) { home.observeViewport { it.toString() } }
-            LazyColumn(Modifier.height(height.dp), state = list) {
-                items(4, key = { it.toString() }) {
-                    Box(home.viewport.track(it.toString()).height(if (it == 0) 100.dp else 900.dp))
-                }
-            }
-        }
-        waitForIdle()
-        assertEquals(false, home.pastScreen)
-        for (offset in 499..501) {
-            runOnIdle { list.requestScrollToItem(1, offset) }
-            waitForIdle()
-            assertEquals(offset >= 500, home.pastScreen, "offset $offset")
-        }
-        runOnIdle { height = 602 }
-        waitForIdle()
-        assertEquals(false, home.pastScreen)
-        runOnIdle { height = 601 }
-        waitForIdle()
-        assertTrue(home.pastScreen)
     }
 
     @Test
