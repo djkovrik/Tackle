@@ -3,11 +3,16 @@ import SwiftUI
 import ComposeApp
 
 struct ComposeView: UIViewControllerRepresentable {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        IosMotion.shared.reduced = reduceMotion
+        return MainViewControllerKt.MainViewController()
     }
 
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
+        IosMotion.shared.reduced = reduceMotion
+    }
 }
 
 struct ContentView: View {

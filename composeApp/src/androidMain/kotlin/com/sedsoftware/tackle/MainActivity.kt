@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
@@ -128,6 +129,7 @@ class MainActivity : ComponentActivity() {
                 push.rotate()
             },
             onSessionEnded = { push.sessionEnded() },
+            onPostConfirmed = ::confirmPost,
         )
 
         authFlowFactory.registerActivity(this)
@@ -142,6 +144,12 @@ class MainActivity : ComponentActivity() {
                     RootContent(component = root)
                 }
             }
+        }
+    }
+
+    private fun confirmPost() {
+        if (BuildConfig.PUBLISH_HAPTICS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasWindowFocus()) {
+            window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         }
     }
 

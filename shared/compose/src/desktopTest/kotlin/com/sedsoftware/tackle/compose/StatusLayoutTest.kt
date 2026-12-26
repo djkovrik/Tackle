@@ -46,6 +46,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.value.MutableValue
+import com.sedsoftware.tackle.compose.designsystem.LocalReduceMotion
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
@@ -54,6 +55,7 @@ import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.StatusMention
 import com.sedsoftware.tackle.domain.model.StatusPage
+import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.ShortDateUnit
 import com.sedsoftware.tackle.main.StatusComponent
@@ -441,6 +443,94 @@ class StatusLayoutTest : NavigationTestSession() {
             model.value = model.value.copy(spoilerExpandedOverride = expanded)
             if (expanded) events += "expand"
         }
+    }
+}
+
+class SpoilerMotionTest {
+    private class SpoilerRow(
+        preview: StatusComponentPreview = StatusComponentPreview(
+            StatusPreviewStubs.status.copy(spoilerText = "Spoiler", content = "Read #cycling", contentAsPlainText = "Read #cycling")
+        ),
+    ) : StatusComponent by preview {
+        override val model = MutableValue(preview.model.value)
+        override fun onSpoilerExpandedChange(expanded: Boolean) {
+            model.value = model.value.copy(spoilerExpandedOverride = expanded)
+        }
+    }
+
+    @Test
+    fun spoilerClipsTranslatedBodyWhileRetiringItsSemanticsAndReversesInPlace() = render {
+        val row = SpoilerRow()
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalReduceMotion provides false) {
+                TackleTheme { StatusContent(row) }
+            }
+        }
+        val toggle = onNodeWithText("Spoiler")
+        fun actionsTop() = onNodeWithContentDescription("Reply").getUnclippedBoundsInRoot().top
+        val closed = actionsTop()
+        toggle.requestFocus()
+        mainClock.autoAdvance = false
+        toggle.performClick()
+        mainClock.advanceTimeBy(80)
+        val opening = actionsTop()
+        mainClock.advanceTimeBy(200)
+        assertTrue(closed < opening && opening < actionsTop())
+        row.model.value = row.model.value.copy(translationInProgress = true)
+        mainClock.advanceTimeBy(80)
+        val translated = "Un texto con #enlace"
+        row.model.value = row.model.value.copy(
+            translationInProgress = false,
+            translation = Translation(translated, "en", "es", "Test provider"),
+            translationDisplayed = true,
+        )
+        mainClock.advanceTimeBy(250)
+        val open = actionsTop()
+        onNodeWithText(translated, useUnmergedTree = true).assertIsDisplayed()
+        toggle.performClick()
+        mainClock.advanceTimeBy(64)
+        toggle.assertIsFocused()
+        onNodeWithText(translated, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("Test provider", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        val closing = actionsTop()
+        assertTrue(closed < closing && closing < open)
+        toggle.performClick()
+        mainClock.advanceTimeBy(240)
+        assertEquals(open, actionsTop())
+        toggle.performClick()
+        mainClock.advanceTimeBy(240)
+        assertEquals(closed, actionsTop())
+    }
+
+    @Test
+    fun lateTranslationNeverRevealsSpoilerOrSurvivesFilter() = render {
+        val row = SpoilerRow()
+        val longText = "Long story ".repeat(300)
+        row.model.value = row.model.value.copy(
+            spoilerExpandedOverride = true,
+            translationInProgress = true,
+            status = row.model.value.status.copy(content = longText, contentAsPlainText = longText),
+        )
+        setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalReduceMotion provides false) {
+                TackleTheme { StatusContent(row, Modifier.verticalScroll(rememberScrollState())) }
+            }
+        }
+        mainClock.autoAdvance = false
+        onNodeWithText("Spoiler").performClick()
+        mainClock.advanceTimeByFrame()
+        row.model.value = row.model.value.copy(
+            translationInProgress = false, translationDisplayed = true,
+            translation = Translation("Private translation", "en", "es", "Test"),
+        )
+        mainClock.advanceTimeBy(32)
+        onNodeWithText("Long story", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("Private translation", useUnmergedTree = true).assertDoesNotExist()
+        val filter = Filter("1", "Sports", emptyList(), null, FilterAction.HIDE, emptyList(), emptyList())
+        row.model.value = row.model.value.copy(filters = listOf(FilterResult(filter, emptyList(), emptyList())))
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("Spoiler", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Reply").assertDoesNotExist()
     }
 }
 

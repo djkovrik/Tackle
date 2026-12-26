@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.compose.ui.editor.child.poll
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryTextField
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.inlineReveal
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.getTitle
 import com.sedsoftware.tackle.compose.ui.editor.DraftFocus
@@ -76,28 +80,33 @@ internal fun EditorPollContent(
                 val focus = remember { FocusRequester() }
                 val remove = stringResource(Res.string.editor_poll_remove, i + 1)
                 val overLimit = option.text.pollLength() > model.maxLength
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MulberryTextField(
-                        value = option.text, onValueChange = { component.onTextInput(option.id, it) },
-                        label = "${stringResource(Res.string.editor_poll_option)} ${i + 1}",
-                        modifier = Modifier.weight(1f).then(draftFocus.track(focus)).testTag("poll:option:$i"),
-                        enabled = enabled,
-                        errorMessage = if (overLimit) stringResource(Res.string.editor_poll_length, model.maxLength) else null,
-                    )
-                    if (model.deletionAvailable) {
-                        IconButton(
+                // Only a just-added key is new and has a pending focus request. On removal,
+                // the surviving key keeps its transition and only receives focus.
+                val entry = remember { MutableTransitionState(nextFocus != i).apply { targetState = true } }
+                AnimatedVisibility(visibleState = entry, enter = inlineReveal(), exit = ExitTransition.None) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MulberryTextField(
+                            value = option.text, onValueChange = { component.onTextInput(option.id, it) },
+                            label = "${stringResource(Res.string.editor_poll_option)} ${i + 1}",
+                            modifier = Modifier.weight(1f).then(draftFocus.track(focus)).testTag("poll:option:$i"),
                             enabled = enabled,
-                            modifier = Modifier.tackleActionSize().testTag("poll:remove:$i").semantics { contentDescription = remove },
-                            onClick = {
-                                component.onDeletePollOptionClick(option.id)
-                                nextFocus = minOf(i, model.options.lastIndex - 1)
-                            },
-                        ) { AtlasGlyph(AtlasIcon.ATTACHMENT_CANCEL) }
+                            errorMessage = if (overLimit) stringResource(Res.string.editor_poll_length, model.maxLength) else null,
+                        )
+                        if (model.deletionAvailable) {
+                            IconButton(
+                                enabled = enabled,
+                                modifier = Modifier.tackleActionSize().testTag("poll:remove:$i").semantics { contentDescription = remove },
+                                onClick = {
+                                    component.onDeletePollOptionClick(option.id)
+                                    nextFocus = minOf(i, model.options.lastIndex - 1)
+                                },
+                            ) { AtlasGlyph(AtlasIcon.ATTACHMENT_CANCEL) }
+                        }
                     }
-                }
-                if (nextFocus == i) LaunchedEffect(option.id) {
-                    focus.requestFocus()
-                    nextFocus = null
+                    if (nextFocus == i) LaunchedEffect(option.id) {
+                        focus.requestFocus()
+                        nextFocus = null
+                    }
                 }
             }
         }

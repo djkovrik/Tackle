@@ -6,6 +6,17 @@ import com.sedsoftware.tackle.compose.ui.lists.ListsContent
 import com.sedsoftware.tackle.compose.ui.preferences.PreferencesContent
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.compose.ui.quotes.QuotesContent
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.arkivanov.decompose.extensions.compose.experimental.stack.animation.stackAnimator
+import com.arkivanov.decompose.extensions.compose.stack.animation.Direction
+import com.sedsoftware.tackle.compose.designsystem.LocalReduceMotion
+import com.sedsoftware.tackle.compose.designsystem.MotionEasing
+import com.sedsoftware.tackle.compose.designsystem.reduceMotion
+import com.sedsoftware.tackle.main.MainComponent
+import kotlin.math.abs
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
@@ -98,6 +109,7 @@ fun RootContent(
 ) {
     val stack = component.childStack.subscribeAsState().value
     val active = stack.active.instance
+    val reduced = reduceMotion()
     val viewer = active is Child.ViewImage || active is Child.ViewVideo
     SystemAppearance(darkIcons = !viewer && LocalMulberryScheme.current == mulberryColorScheme(false))
     val preferences = stack.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences }
@@ -128,6 +140,7 @@ fun RootContent(
             SharedTransitionLayout {
                 CompositionLocalProvider(
                     CompositionLocalProviders.LocalWindowClose provides component.windowClose,
+                    LocalReduceMotion provides reduced,
                     LocalSharedTransitionScope provides this,
                     LocalReadingPreferences provides reading,
                     LocalHistoryFocus provides historyFocus,
@@ -138,7 +151,15 @@ fun RootContent(
                     ChildStack(
                         stack = component.childStack,
                         animation = stackAnimation(
-                            animator = fade() + scale(),
+                            selector = { child, other, _, predictive ->
+                                val from = child.instance
+                                val to = other.instance
+                                when {
+                                    reduced -> null
+                                    !predictive && isHomeThread(from, to) -> threadAnimator
+                                    else -> fade() + scale()
+                                }
+                            },
                             predictiveBackParams = {
                                 PredictiveBackParams(
                                     backHandler = component.backHandler,
@@ -217,5 +238,24 @@ private fun RootChild(
         is Child.Collections -> CollectionsContent(child.component, child.onAccount)
         is Child.FollowedTags -> FollowedTagsContent(child.component, onBack)
         is Child.ViewTimeline -> StatusWrappedListContent(child.component, title = child.title, tag = child.tag)
+    }
+}
+
+private fun isHomeThread(child: Child, other: Child): Boolean {
+    val main = when {
+        child is Child.Main && other is Child.Thread -> child
+        other is Child.Main && child is Child.Thread -> other
+        else -> return false
+    }
+    return main.component.childStack.value.active.instance is MainComponent.Child.HomeTab
+}
+
+@OptIn(ExperimentalDecomposeApi::class)
+private val threadAnimator = stackAnimator(tween(190, easing = MotionEasing)) { factor, direction ->
+    val layoutDirection = LocalLayoutDirection.current
+    val entering = direction == Direction.ENTER_FRONT || direction == Direction.ENTER_BACK
+    Modifier.graphicsLayer {
+        alpha = 1f - abs(factor)
+        if (entering) translationX = 8.dp.toPx() * factor * if (layoutDirection == LayoutDirection.Rtl) -1 else 1
     }
 }

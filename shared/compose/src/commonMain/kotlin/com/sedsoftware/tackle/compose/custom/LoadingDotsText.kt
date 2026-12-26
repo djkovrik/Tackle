@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.reduceMotion
 
 @Composable
 internal fun LoadingDotsText(
@@ -28,6 +29,10 @@ internal fun LoadingDotsText(
     color: Color = MaterialTheme.colorScheme.primary,
     cycleDuration: Int = 1000,
 ) {
+    if (reduceMotion()) {
+        LoadingDotsFrame(text, style, color, 1, INITIAL_ALPHA, modifier)
+        return
+    }
     val dotsTransition = rememberInfiniteTransition(label = "Text dots")
 
     val dotsCount by dotsTransition.animateValue(
@@ -47,7 +52,7 @@ internal fun LoadingDotsText(
     val alphaTransition = rememberInfiniteTransition(label = "Text alpha")
 
     val alpha by alphaTransition.animateFloat(
-        initialValue = 0.75f,
+        initialValue = INITIAL_ALPHA,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(
@@ -59,6 +64,11 @@ internal fun LoadingDotsText(
         label = "Alpha animation",
     )
 
+    LoadingDotsFrame(text, style, color, dotsCount, alpha, modifier)
+}
+
+@Composable
+private fun LoadingDotsFrame(text: String, style: TextStyle, color: Color, dotsCount: Int, alpha: Float, modifier: Modifier = Modifier) {
     Row(modifier = modifier.alpha(alpha)) {
         Text(
             text = text,
@@ -77,3 +87,4 @@ internal fun LoadingDotsText(
 }
 
 private const val AlphaDurationDivider = 3
+private const val INITIAL_ALPHA = 0.75f

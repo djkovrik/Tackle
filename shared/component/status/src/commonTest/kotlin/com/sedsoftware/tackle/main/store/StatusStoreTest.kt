@@ -579,7 +579,12 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnVoteClicked)
         // then
         assertThat(store.state.baseStatus.poll?.voted).isEqualTo(true)
-        assertThat(labels.single()).isEqualTo(StatusStore.Label.SavedStatusChanged(store.state.baseStatus))
+        assertThat(labels).isEqualTo(
+            listOf(
+                StatusStore.Label.VoteConfirmed(requireNotNull(store.state.baseStatus.poll)),
+                StatusStore.Label.SavedStatusChanged(store.state.baseStatus),
+            ),
+        )
     }
 
     @Test
@@ -592,7 +597,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         // when
         store.accept(StatusStore.Intent.OnVoteClicked)
         // then
-        assertThat(labels.count { it is StatusStore.Label.ErrorCaught }).isEqualTo(1)
+        assertThat(labels.single() is StatusStore.Label.ErrorCaught).isTrue()
     }
 
     @Test

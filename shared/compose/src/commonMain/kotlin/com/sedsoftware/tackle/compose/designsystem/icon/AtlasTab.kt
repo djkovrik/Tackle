@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import com.sedsoftware.tackle.compose.designsystem.reduceMotion as systemReduceMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -80,7 +81,7 @@ internal fun AtlasTabs(
     selected: AtlasTab,
     onSelect: (AtlasTab) -> Unit,
     modifier: Modifier = Modifier,
-    reduceMotion: Boolean = false,
+    reduceMotion: Boolean = systemReduceMotion(),
     focus: AtlasTabFocus = remember { AtlasTabFocus() },
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl

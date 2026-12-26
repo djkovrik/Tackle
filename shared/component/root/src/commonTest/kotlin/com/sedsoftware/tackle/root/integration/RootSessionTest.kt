@@ -35,6 +35,7 @@ import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.essenty.lifecycle.pause
 import com.arkivanov.essenty.lifecycle.resume
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.auth.AuthComponent
@@ -146,6 +147,7 @@ internal abstract class RootSessionFixture : ComponentTest<RootComponent>() {
     protected var stateKeeper = StateKeeperDispatcher()
 
     protected val sessions = mutableListOf<String>()
+    protected val confirmedPosts = mutableListOf<RootComponent.Child>()
     protected val authorized = mock<AuthorizedApi>()
     protected val oauth = mock<OAuthApi>()
     protected val tools = mock<TacklePlatformTools>()
@@ -173,6 +175,7 @@ internal abstract class RootSessionFixture : ComponentTest<RootComponent>() {
         componentContext = DefaultComponentContext(host, backHandler = systemBack, stateKeeper = stateKeeper),
         dispatchers = testDispatchers.withPausedSessionClock(),
         session = testSession(identity, oauth, sessions),
+        onPostConfirmed = { confirmedPosts.add(component.childStack.active.instance) },
         actions = StatusDependencies(DefaultStoreFactory(), authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
             val limits = Instance.Config.Statuses(maxCharacters = 64)
             val instance = Instance(domain = settings.domainShort, config = Instance.Config(statuses = limits))
@@ -222,6 +225,61 @@ internal abstract class RootSessionFixture : ComponentTest<RootComponent>() {
 }
 
 internal class RootSessionTest : RootSessionFixture() {
+    private fun ownPost() = ReplyFixtures.status.copy(
+        account = ReplyFixtures.status.account.copy(id = settings.ownId),
+        editedAt = null,
+    )
+
+    @Test
+    fun publicationFeedbackRunsOnceBeforePopAndNeverReplaysFromAPreviousEditor() {
+        mainOutput(ComponentOutput.HomeTab.EditorRequested)
+        val first = component.childStack.active.instance as RootComponent.Child.Editor
+        val previous = editorOutput
+        val published = ComponentOutput.StatusEditor.StatusPublished(ownPost())
+        previous(ComponentOutput.Common.ErrorCaught(TackleException.RemoteServerException(null, 422, null)))
+        assertThat(confirmedPosts.size).isEqualTo(0)
+        previous(published)
+        assertThat(component.childStack.active.instance).hasClass(RootComponent.Child.Main::class)
+        mainOutput(ComponentOutput.HomeTab.EditorRequested)
+        val second = component.childStack.active.instance as RootComponent.Child.Editor
+        previous(published)
+        assertThat(confirmedPosts).isEqualTo(listOf(first))
+        editorOutput(ComponentOutput.StatusEditor.StatusPublished(ownPost().copy(id = "another")))
+        assertThat(confirmedPosts).isEqualTo(listOf(first, second))
+    }
+
+    @Test
+    fun directUnknownEditedForeignAndReplyResultsDoNotTriggerPublicationFeedback() {
+        val post = ownPost()
+        listOf(
+            post.copy(visibility = StatusVisibility.DIRECT),
+            post.copy(visibility = StatusVisibility.UNKNOWN),
+            post.copy(editedAt = post.createdAt),
+            post.copy(account = post.account.copy(id = "different")),
+            post.copy(inReplyToId = "parent"),
+            post.copy(id = ""),
+        ).forEach {
+            mainOutput(ComponentOutput.HomeTab.EditorRequested)
+            editorOutput(ComponentOutput.StatusEditor.StatusPublished(it))
+        }
+        val quote = QuoteTarget("42", "alex@other.example", StatusVisibility.PUBLIC, false)
+        mainOutput(ComponentOutput.SingleStatus.QuoteCalled(quote))
+        editorOutput(ComponentOutput.StatusEditor.StatusPublished(post))
+        assertThat(confirmedPosts.size).isEqualTo(0)
+    }
+
+    @Test
+    fun publicationFeedbackSkipsBackgroundOrReplacedSession() {
+        mainOutput(ComponentOutput.HomeTab.EditorRequested)
+        host.pause()
+        editorOutput(ComponentOutput.StatusEditor.StatusPublished(ownPost()))
+        host.resume()
+        mainOutput(ComponentOutput.HomeTab.EditorRequested)
+        revision.value++
+        editorOutput(ComponentOutput.StatusEditor.StatusPublished(ownPost().copy(id = "late")))
+        assertThat(confirmedPosts.size).isEqualTo(0)
+    }
+
     @Test
     fun windowCloseProtectsProfileUnderPreferencesWithoutPoppingTheRoute() =
         checkWindowClose(component, mainOutput)
@@ -284,6 +342,7 @@ internal class RootSessionTest : RootSessionFixture() {
         val target = ReplyTarget(parent.id, parent.account.acct, listOf(parent.account.acct), parent.visibility)
         mainOutput(ComponentOutput.SingleStatus.ReplyCalled(target))
         editorOutput(ComponentOutput.StatusEditor.StatusPublished(answer))
+        assertThat(confirmedPosts.size).isEqualTo(0)
         val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
         assertThat(thread.model.value.statusId).isEqualTo(answer.id)
         assertThat(thread.model.value.focusIndex).isEqualTo(1)
@@ -721,6 +780,7 @@ internal class RootSessionTest : RootSessionFixture() {
         val status = ScheduledStatus("42", LocalDateTime(2027, 1, 2, 12, 0), ScheduledStatusParams("Hello"))
         mainOutput(ComponentOutput.HomeTab.EditorRequested)
         editorOutput(ComponentOutput.StatusEditor.ScheduledStatusPublished(status))
+        assertThat(confirmedPosts.size).isEqualTo(0)
         val queue = component.childStack.active.instance as RootComponent.Child.Scheduled
         assertThat(queue.component.model.value.items).isEqualTo(listOf(status))
         queue.component.onBack()
@@ -1432,6 +1492,7 @@ private fun testMain(
         every { openPushNotifications() } returns Unit
         every { removeStatus(ReplyFixtures.status.id) } returns Unit
         every { updateStatus(ReplyFixtures.status) } returns Unit
+        every { showCreatedStatus(any()) } returns Unit
     },
     PreferencesComponentDefault(
         context.childContext("preferences"), DefaultStoreFactory(), dispatchers,

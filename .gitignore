@@ -12,6 +12,7 @@ captures
 .externalNativeBuild
 .cxx
 *.xcodeproj/*
+*.jks
 !*.xcodeproj/project.pbxproj
 !*.xcodeproj/xcshareddata/
 !*.xcodeproj/project.xcworkspace/

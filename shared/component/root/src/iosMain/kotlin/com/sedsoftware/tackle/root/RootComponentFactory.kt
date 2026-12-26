@@ -24,6 +24,7 @@ fun RootComponentFactory(
     platformTools: TacklePlatformTools,
     authFlowFactory: CodeAuthFlowFactory,
     dispatchers: TackleDispatchers,
+    onPostConfirmed: () -> Unit = {},
 ): RootComponent {
     val settingsModule = SettingsModule(
         dependencies = object : SettingsModuleDependencies {
@@ -69,5 +70,6 @@ fun RootComponentFactory(
         settings = settingsModule.settings,
         platformTools = platformTools,
         dispatchers = dispatchers,
+        onPostConfirmed = onPostConfirmed,
     )
 }

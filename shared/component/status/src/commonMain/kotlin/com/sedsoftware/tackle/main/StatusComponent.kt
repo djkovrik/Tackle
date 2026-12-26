@@ -1,9 +1,11 @@
 package com.sedsoftware.tackle.main
 
+import com.arkivanov.decompose.Cancellation
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.AlternateText
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.UserPreferences
@@ -45,6 +47,8 @@ interface StatusComponent : StatusLinks, StatusMediaActions {
     fun onMenuRequest(visible: Boolean)
     fun onPollSelect(index: Int, multiselect: Boolean)
     fun onVoteClick()
+    /** Only this row's confirmed submissions. No replay to a subsequent visitor. */
+    fun observeVote(observer: (Poll) -> Unit): Cancellation = Cancellation {}
     fun onRefreshPollClick()
 
     // Each dialog owns a distinct, single-use decision, including retries for the same post.

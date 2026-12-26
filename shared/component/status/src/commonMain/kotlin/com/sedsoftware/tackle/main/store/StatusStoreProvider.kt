@@ -368,6 +368,8 @@ internal class StatusStoreProvider(
                                 val changed = !current.hasSameChoices(resolved)
                                 confirmedPoll = if (!resolved.voted && !changed) resolved.copy(ownVotes = emptyList()) else resolved
                                 dispatch(Msg.PollUpdated(resolved, changed))
+                                // Only a validated POST response, never a GET or a shared session update.
+                                if (action.vote) publish(Label.VoteConfirmed(receivedPoll))
                                 if (action.vote || resolved.voted || resolved.isClosed) confirmedChange = true
                                 if (changed) forward(Action.RefreshContextMenu)
                             },

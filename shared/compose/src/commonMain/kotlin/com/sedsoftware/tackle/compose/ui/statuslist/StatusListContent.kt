@@ -16,6 +16,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import com.sedsoftware.tackle.compose.designsystem.readyFade
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -129,6 +130,7 @@ internal fun StatusListContent(
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
     val focus = remember(component) { PostDeletionFocus(model.lastDeletedId) }
     focus.Track(childItems.items, model.lastDeletedId, lazyListState, if (header == null) 0 else FeedHeader.ROWS)
+
     val pullToRefreshState: PullToRefreshState = rememberPullToRefreshState()
     val refreshing = model.initialProgressVisible && childItems.items.isNotEmpty()
     val failureId = model.readFailureId
@@ -164,7 +166,7 @@ internal fun StatusListContent(
         },
     ) {
         LazyColumn(
-            modifier = listModifier.fillMaxSize(),
+            modifier = listModifier.fillMaxSize().firstPageFade(model, header, localPosition, childItems.items.isEmpty()),
             contentPadding = contentPadding,
             state = lazyListState,
         ) {
@@ -232,6 +234,20 @@ internal fun StatusListContent(
             itemIndexConverter = { it },
         )
     }
+}
+
+@Composable
+private fun Modifier.firstPageFade(
+    model: StatusListComponent.Model,
+    header: FeedHeader?,
+    localPosition: State<Boolean>?,
+    empty: Boolean,
+): Modifier {
+    val restoring = model.hasMarker || model.restoreId != null || localPosition?.value == true
+    return readyFade(
+        waiting = !restoring && header == null && model.initialProgressVisible && empty,
+        ready = !restoring && !empty,
+    )
 }
 
 // The sticky selector is always in visibleItemsInfo. Using its index as the start of

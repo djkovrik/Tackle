@@ -1,6 +1,5 @@
 package com.sedsoftware.tackle.compose.ui.status.content
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +10,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sedsoftware.tackle.compose.custom.LoadingDotsText
+import com.sedsoftware.tackle.compose.designsystem.readyFade
 import com.sedsoftware.tackle.compose.ui.status.PostLinks
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.utils.TackleRegex
@@ -72,7 +73,14 @@ internal fun StatusText(
         }
     }
     val postStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
-    Column(modifier.fillMaxWidth()) {
+    // The server replaces the original body. Keep its layout and show the translated
+    // text and attribution together only after a visible request in this row.
+    val reveal = if (model.translationInProgress || translation != null) {
+        key(status.id, status.content) {
+            Modifier.readyFade(waiting = model.translationInProgress, ready = translation != null)
+        }
+    } else Modifier
+    Column(modifier.fillMaxWidth().then(reveal)) {
         // Native text links own focus and taps. The post handles taps outside their ranges.
         BasicText(
             text = text,
@@ -91,15 +99,13 @@ internal fun StatusText(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp),
             )
-        } else {
-            AnimatedVisibility(visible = model.translationInProgress) {
-                LoadingDotsText(
-                    text = stringResource(Res.string.status_translating),
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+        } else if (model.translationInProgress) {
+            LoadingDotsText(
+                text = stringResource(Res.string.status_translating),
+                color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }

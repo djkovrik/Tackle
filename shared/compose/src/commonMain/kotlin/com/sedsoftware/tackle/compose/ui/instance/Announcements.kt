@@ -87,7 +87,8 @@ internal fun Announcements(component: InstanceComponent, model: Model, visit: In
         }
         LazyColumn(
             state = state,
-            modifier = Modifier.fillMaxSize().focusRequester(list).testTag("instance-announcements-list"),
+            modifier = Modifier.fillMaxSize().focusRequester(list).testTag("instance-announcements-list")
+                .sectionFade(model, ANNOUNCEMENTS, model.announcements.isNotEmpty()),
             contentPadding = PaddingValues(start = TackleSpacing.screenEdge, end = TackleSpacing.screenEdge, bottom = 20.dp),
         ) {
             if (idle && model.announcements.isEmpty()) {

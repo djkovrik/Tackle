@@ -25,6 +25,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import com.sedsoftware.tackle.compose.designsystem.inlineReveal
 import androidx.compose.runtime.key
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -276,7 +278,11 @@ internal fun EditorContent(
 
                 // Attachments
                 item {
-                    AnimatedVisibility(visible = attachmentsModel.attachmentsContentVisible) {
+                    AnimatedVisibility(
+                        visible = attachmentsModel.attachmentsContentVisible,
+                        enter = inlineReveal(),
+                        exit = ExitTransition.None,
+                    ) {
                         EditorAttachmentsContent(
                             model = attachmentsModel,
                             enabled = !editorModel.sending,

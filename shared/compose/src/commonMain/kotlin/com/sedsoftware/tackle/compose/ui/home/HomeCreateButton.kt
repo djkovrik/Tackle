@@ -10,14 +10,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import com.sedsoftware.tackle.compose.designsystem.reduceMotion as systemReduceMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -112,7 +111,7 @@ internal class HomeScroll(
 internal fun HomeCreateButton(
     visible: Boolean,
     onClick: () -> Unit,
-    reduceMotion: Boolean = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f,
+    reduceMotion: Boolean = systemReduceMotion(),
     size: Dp = 56.dp,
 ) {
     var focused by remember { mutableStateOf(false) }

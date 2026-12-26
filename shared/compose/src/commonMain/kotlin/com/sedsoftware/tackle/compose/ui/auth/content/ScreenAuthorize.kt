@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -36,11 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -96,6 +101,7 @@ import tackle.shared.compose.generated.resources.auth_server_info_fetch
 import tackle.shared.compose.generated.resources.auth_sign_in_title
 import tackle.shared.compose.generated.resources.auth_waiting
 import tackle.shared.compose.generated.resources.default_server
+import kotlin.math.roundToInt
 
 @Composable
 internal fun ScreenAuthorize(
@@ -202,7 +208,12 @@ private fun ServerForm(component: AuthComponent, model: AuthComponent.Model, hel
     val field = remember { FocusRequester() }
     val recommended = stringResource(Res.string.default_server)
     val domain = serverDisplayDomain(model.textInput)
-    val loaded = domain != null && model.isServerInfoLoaded
+    val loaded = model.hasDetails(domain)
+    val disclosure = remember(component, domain) { ServerDisclosure() }
+    // Editing a URL or invitation can invalidate the response without changing its display domain.
+    if (!loaded) SideEffect { disclosure.expanded = false }
+    val progress = disclosure.progress(loaded)
+    val alpha = serverAlpha(loaded, disclosure)
     var rejected by remember(component) { mutableStateOf(false) }
     var attached by remember(component, model) { mutableStateOf(true) }
     DisposableEffect(component, model) { onDispose { attached = false } }
@@ -222,7 +233,7 @@ private fun ServerForm(component: AuthComponent, model: AuthComponent.Model, hel
     var reset by remember(component) { mutableStateOf<Any?>(null) }
     val buffer = reset
     key(buffer) {
-        AddressField(model, field, rejected, onClear = { replace("") }) { value ->
+        AddressField(model, field, rejected, disclosure, onClear = { replace("") }) { value ->
             if (reset === buffer && available() && !component.model.value.isLearnMoreVisible) {
                 val input = value.normalizeScheme()
                 rejected = serverDisplayDomain(input) == null && input.isUnsafeAddress()
@@ -232,46 +243,72 @@ private fun ServerForm(component: AuthComponent, model: AuthComponent.Model, hel
         }
         if (rejected) LaunchedEffect(Unit) { field.requestFocus() }
     }
+    ServerSuggestions(
+        recommended, domain, loaded && !model.hasInvitation, disclosure, progress, help,
+        onRecommend = { replace(recommended) },
+        onHelp = { if (current()) component.onShowLearnMore() },
+    )
+    Column(Modifier.revealHeight { progress.value.coerceAtMost(1f) }.graphicsLayer { this.alpha = alpha.value }) {
+        if (loaded) key(model.textInput) {
+            Column(Modifier.padding(top = 12.dp)) {
+                ServerInfo(domain.orEmpty(), model.serverDescription, disclosure, progress, model.serverName)
+                RegistrationNotice(model)
+            }
+        }
+    }
+    Column {
+        key(model.textInput, loaded, visit, model.browserAttempt) {
+            MulberryButton(
+                stringResource(Res.string.auth_existing_account),
+                { if (current()) component.onAuthenticateClick() },
+                Modifier.padding(top = 24.dp).fillMaxWidth().testTag("auth-login").cancelMovedPress(progress),
+                enabled = loaded,
+            )
+            if (loaded && model.registrationAvailable) {
+                MulberryButton(
+                    stringResource(model.registrationLabel()), { if (current()) component.onRegisterClick() },
+                    Modifier.fillMaxWidth().testTag("auth-register").cancelMovedPress(progress), priority = ButtonPriority.Text,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerSuggestions(
+    recommended: String,
+    domain: String?,
+    keepLoadingSpace: Boolean,
+    disclosure: ServerDisclosure,
+    progress: androidx.compose.runtime.State<Float>,
+    help: FocusRequester,
+    onRecommend: () -> Unit,
+    onHelp: () -> Unit,
+) = Column {
+    // Preserve the loading label's space at the handoff, then release it with the same clock.
+    if (keepLoadingSpace) {
+        Spacer(Modifier.layout { _, _ ->
+            layout(0, (disclosure.loadingHeight * (1f - progress.value).coerceAtLeast(0f)).roundToInt()) {}
+        })
+    }
     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         if (!recommended.equals(domain, ignoreCase = true)) {
             MulberryButton(
-                recommended, { replace(recommended) }, Modifier.testTag("auth-recommend"),
+                recommended, onRecommend, Modifier.testTag("auth-recommend").cancelMovedPress(progress),
                 priority = ButtonPriority.Text, size = ButtonSize.Compact,
             )
         }
         MulberryButton(
             stringResource(Res.string.auth_learn_more),
-            { if (current()) component.onShowLearnMore() },
-            Modifier.testTag("auth-help").focusRequester(help),
+            onHelp,
+            Modifier.testTag("auth-help").focusRequester(help).cancelMovedPress(progress),
             priority = ButtonPriority.Text, size = ButtonSize.Compact,
         )
     }
-    if (loaded) {
-        key(model.textInput) {
-            ServerInfo(
-                name = domain.orEmpty(),
-                description = model.serverDescription,
-                modifier = Modifier.padding(top = 12.dp),
-                title = model.serverName,
-            )
-            RegistrationNotice(model)
-        }
-    }
-    key(model.textInput, loaded, visit, model.browserAttempt) {
-        MulberryButton(
-            stringResource(Res.string.auth_existing_account),
-            { if (current()) component.onAuthenticateClick() },
-            Modifier.padding(top = 24.dp).fillMaxWidth().testTag("auth-login"),
-            enabled = loaded,
-        )
-        if (loaded && model.registrationAvailable) {
-            MulberryButton(
-                stringResource(model.registrationLabel()), { if (current()) component.onRegisterClick() },
-                Modifier.fillMaxWidth().testTag("auth-register"), priority = ButtonPriority.Text,
-            )
-        }
-    }
 }
+
+private fun AuthComponent.Model.hasDetails(domain: String?) =
+    domain != null && isServerInfoLoaded && !isServerInfoError
 
 private val AuthComponent.Model.registrationAvailable: Boolean
     get() = registrationsOpen == true || hasInvitation
@@ -309,6 +346,7 @@ private fun AddressField(
     model: AuthComponent.Model,
     field: FocusRequester,
     rejected: Boolean,
+    disclosure: ServerDisclosure,
     onClear: () -> Unit,
     onEdit: (String) -> Unit,
 ) = Column {
@@ -348,7 +386,10 @@ private fun AddressField(
     }
     if (status != null) {
         Text(
-            stringResource(status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(top = 8.dp),
+            stringResource(status),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }.onSizeChanged {
+                if (model.isLoadingServerInfo) disclosure.loadingHeight = it.height
+            }.padding(top = 8.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

@@ -46,11 +46,11 @@ import tackle.shared.compose.generated.resources.status_sensitive_show
 import tackle.shared.compose.generated.resources.status_show_text
 
 @Composable
-internal fun SpoilerWarning(label: String, expanded: Boolean, onToggle: () -> Unit) {
+internal fun SpoilerWarning(label: String, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val action = stringResource(if (expanded) Res.string.status_hide_text else Res.string.status_show_text)
     Row(
-        Modifier.fillMaxWidth().padding(bottom = TackleSpacing.postBlock)
+        modifier.fillMaxWidth().padding(bottom = TackleSpacing.postBlock)
             .background(colors.warningContainer, TackleShapes.media)
             .clickable(role = Role.Button, onClickLabel = action, onClick = onToggle)
             .padding(horizontal = 12.dp, vertical = TackleSpacing.step).tackleActionSize(),

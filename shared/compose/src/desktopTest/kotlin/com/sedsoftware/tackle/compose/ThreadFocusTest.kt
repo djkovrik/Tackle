@@ -352,7 +352,23 @@ class ThreadFocusTest : NavigationTestSession() {
         return results.single()
     }
 
+    @Test
+    fun returnToHomeFinishesOnceAndReopeningKeepsTheFocusedPost() = mounted(motion = true) { root ->
+        onNodeWithText("Selected post").assertHeading()
+        mainClock.autoAdvance = false
+        runOnUiThread { root.onBack() }
+        mainClock.advanceTimeBy(64)
+        onNodeWithText("Selected post").assertExists()
+        mainClock.advanceTimeBy(240)
+        onNodeWithText("Selected post").assertDoesNotExist()
+        onNodeWithText("Message 42").performClick()
+        mainClock.advanceTimeBy(280)
+        onNodeWithText("Selected post").assertHeading()
+        runOnIdle { root.thread().assertFirstActive(selected) }
+    }
+
     private fun mounted(
+        motion: Boolean = false,
         large: Boolean = false,
         ru: Boolean = false,
         dark: Boolean = false,
@@ -371,6 +387,7 @@ class ThreadFocusTest : NavigationTestSession() {
                         CompositionLocalProvider(
                             LocalLifecycleOwner provides remember { TestAudioLifecycle() },
                             LocalInspectionMode provides true,
+                            com.sedsoftware.tackle.compose.designsystem.LocalReduceMotion provides !motion,
                             LocalFileKitDialogSettings provides settings,
                         ) { TackleTheme(systemIsDark = dark) { RootContent(root) } }
                     }
