@@ -138,6 +138,10 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.sedsoftware.tackle"
             packageVersion = "1.0.0"
+
+            windows { iconFile.set(project.file("icons/tackle.ico")) }
+            macOS { iconFile.set(project.file("icons/tackle.icns")) }
+            linux { iconFile.set(project.file("src/desktopMain/resources/tackle.png")) }
         }
     }
 }

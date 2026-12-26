@@ -1,5 +1,8 @@
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -25,6 +28,7 @@ import com.sedsoftware.tackle.runOnUiThread
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitMacOSSettings
 import io.ktor.client.HttpClient
+import javax.imageio.ImageIO
 
 fun main() {
     val lifecycle = LifecycleRegistry()
@@ -56,7 +60,16 @@ fun main() {
 
     application {
         val windowState = rememberWindowState()
-        Window(onCloseRequest = { root.windowClose.request(::exitApplication) }, state = windowState, title = "Tackle") {
+        val windowIcon = remember {
+            val resource = requireNotNull(Thread.currentThread().contextClassLoader.getResource("tackle.png"))
+            BitmapPainter(ImageIO.read(resource).toComposeImageBitmap())
+        }
+        Window(
+            onCloseRequest = { root.windowClose.request(::exitApplication) },
+            state = windowState,
+            title = "Tackle",
+            icon = windowIcon,
+        ) {
             LifecycleController(lifecycle, windowState, LocalWindowInfo.current)
             val dialogSettings = createDialogSettings(window)
             TackleTheme {
