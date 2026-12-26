@@ -19,10 +19,10 @@ import kotlin.test.assertFailsWith
 
 class SocialApiTest {
     private val account = File("src/commonTest/resources/responses/api_v1_accounts_verify_credentials.json").readText()
-    private val pending = """{"id":"003","following":false,"requested":true,"followed_by":false,"languages":null}"""
-    private val idle = """{"id":"003","following":false,"requested":false,"followed_by":false}"""
+    private val pending = """{"id":"003","following":false,"requested":true,"followed_by":false,"blocking":false,"languages":null}"""
+    private val idle = """{"id":"003","following":false,"requested":false,"followed_by":false,"blocking":false}"""
     private val confirmed = """{"id":"003","following":true,"requested":false,"followed_by":true,"requested_by":false,
-        "showing_reblogs":false,"notifying":true,"languages":["ru","en"],"note":"private"}"""
+        "blocking":false,"showing_reblogs":false,"notifying":true,"languages":["ru","en"],"note":"private"}"""
 
     @Test
     fun relationshipsKeepOutgoingRequestsSeparateFromFollows() = runTest {
@@ -33,12 +33,45 @@ class SocialApiTest {
             Reply("GET accounts/familiar_followers?id[]=003", familiar),
         ) {
             val (first, second) = getRelationships(listOf("003", "004"))
-            assertThat(first).isEqualTo(Relationship("003", requested = true))
+            assertThat(first).isEqualTo(Relationship("003", requested = true, noteProvided = false))
             assertThat(second).isEqualTo(
                 Relationship("004", following = true, followedBy = true, requestedBy = false, note = "private",
                     options = FollowOptions(reblogs = false, notify = true, languages = listOf("ru", "en")))
             )
             assertThat(getFamiliarFollowers("003").single().username).isEqualTo("tackle")
+        }
+    }
+
+    @Test
+    fun relationshipsDistinguishBlockingFromBeingBlocked() = runTest {
+        val blocked = """{"id":"003","following":false,"requested":false,"followed_by":false,"blocking":true}"""
+        val other = """{"id":"004","following":false,"requested":false,"followed_by":false,"blocking":false,"blocked_by":true}"""
+        requests(Reply("GET accounts/relationships?id[]=003&id[]=004", "[$blocked,$other]")) {
+            val (first, second) = getRelationships(listOf("003", "004"))
+            assertThat(first.blocking).isEqualTo(true)
+            assertThat(second.blocking).isEqualTo(false)
+        }
+    }
+
+    @Test
+    fun relationshipsRejectMissingBlockingState() = runTest {
+        val missing = """{"id":"003","following":false,"requested":false,"followed_by":false}"""
+        requests(Reply("GET accounts/relationships?id[]=003", "[$missing]")) {
+            assertFailsWith<TackleException.SerializationException> { getRelationships(listOf("003")) }
+        }
+    }
+
+    @Test
+    fun publicLinksUseTheCapturedSessionAndExactLocalAccountId() = runTest {
+        requests(
+            Reply("GET accounts/familiar_followers?id[]=003", """[{"id":"3","accounts":[$account]}]"""),
+            Reply("GET accounts/003/featured_tags", """[{"id":"007","name":"Café","last_status_at":null}]"""),
+            scoped = true,
+        ) {
+            assertThat(getFamiliarFollowers("003")).isEmpty()
+            val tag = getAccountFeaturedTags("003").single()
+            assertThat(tag.id).isEqualTo("007")
+            assertThat(tag.name).isEqualTo("Café")
         }
     }
 
@@ -55,7 +88,23 @@ class SocialApiTest {
             val options = FollowOptions(reblogs = false, notify = true, languages = listOf("ru", "en"))
             assertThat(follow("003", options).options).isEqualTo(options)
             assertThat(follow("003", FollowOptions()).options.languages).isEmpty()
-            assertThat(unfollow("003")).isEqualTo(Relationship("003"))
+            assertThat(unfollow("003")).isEqualTo(Relationship("003", noteProvided = false))
+        }
+    }
+
+    @Test
+    fun clearingUnknownLanguageSendsEmptyArrayAndBothCurrentSwitches() = runTest {
+        val original = confirmed.replace("""["ru","en"]""", """["ru","zz"]""")
+        val cleared = original.replace("""["ru","zz"]""", "[]").replace("""notifying":true""", """notifying":false""")
+        requests(
+            Reply("GET accounts/relationships?id[]=003", "[$original]"),
+            Reply("POST accounts/003/follow", cleared, body = """{"reblogs":false,"notify":false,"languages":[]}"""),
+            scoped = true,
+        ) {
+            val options = getRelationships(listOf("003")).single().options
+            assertThat(options.languages).isEqualTo(listOf("ru", "zz"))
+            val reset = options.copy(notify = false, languages = emptyList())
+            assertThat(follow("003", reset).options).isEqualTo(reset)
         }
     }
 
@@ -63,12 +112,21 @@ class SocialApiTest {
     fun noteAndRemoveFollowerUseTheTargetAccount() = runTest {
         requests(
             Reply("POST accounts/003/note", confirmed, body = "comment=private"),
+            Reply("POST accounts/003/note", confirmed.replace("private", " a&+\\nb "), body = "comment=+a%26%2B%0Ab+"),
             Reply("POST accounts/003/note", idle, body = "comment="),
+            Reply("GET accounts/relationships?id[]=003", "[$idle]"),
+            Reply("POST accounts/003/note", confirmed.replace("private", ""), body = "comment="),
             Reply("POST accounts/003/remove_from_followers", idle),
             Reply("POST accounts/003/unfollow", idle.replace("003", "004")),
+            scoped = true,
         ) {
             assertThat(setAccountNote("003", "private").note).isEqualTo("private")
-            assertThat(setAccountNote("003", "").note).isEqualTo("")
+            assertThat(setAccountNote("003", " a&+\nb ").note).isEqualTo(" a&+\nb ")
+            assertThat(setAccountNote("003", "").noteProvided).isEqualTo(false)
+            assertThat(getRelationships(listOf("003")).single().noteProvided).isEqualTo(false)
+            val cleared = setAccountNote("003", "")
+            assertThat(cleared.noteProvided).isEqualTo(true)
+            assertThat(cleared.note).isEqualTo("")
             assertThat(removeFollower("003").followedBy).isEqualTo(false)
             assertFailsWith<TackleException.SerializationException> { unfollow("003") }
         }
@@ -115,7 +173,7 @@ class SocialApiTest {
         val code: Int = HTTP_OK,
     )
 
-    private suspend fun requests(vararg replies: Reply, block: suspend TackleAuthorizedApi.() -> Unit) {
+    private suspend fun requests(vararg replies: Reply, scoped: Boolean = false, block: suspend TackleAuthorizedApi.() -> Unit) {
         val queue = ConcurrentLinkedQueue(replies.toList())
         val calls = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -134,7 +192,15 @@ class SocialApiTest {
         }
         server.start()
         try {
-            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            val host = "http://127.0.0.1:${server.address.port}"
+            if (scoped) {
+                val api = TackleAuthorizedApi({ error("Mutable host") }, { error("Mutable token") })
+                kotlinx.coroutines.withContext(com.sedsoftware.tackle.domain.api.PostRequest("profile", host, "token") { true }) {
+                    api.block()
+                }
+            } else {
+                TackleAuthorizedApi({ host }, { "token" }).block()
+            }
             assertThat(calls.toList()).isEqualTo(replies.map { "${it.route} Bearer token [${it.body}]" })
         } finally {
             server.stop(0)

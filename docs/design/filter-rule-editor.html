@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Редактор правила · D08.50 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+
+.bar { position:relative; flex-wrap:nowrap }
+h3 { flex:1; min-width:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.results { flex:1; overflow:auto; scrollbar-width:thin }
+.summary { display:grid; gap:5px; padding:16px; border-bottom:1px solid var(--line) }
+
+small,.summary,.hint { font-size:.875em; color:var(--muted) }
+strong,.add,.cancel,[aria-pressed=true] { color:var(--accent); font-weight:600 }
+.tabs,.row,.actions,.toggle { display:flex; align-items:center }
+.tabs,.row,.add,#C .editor { border-bottom:1px solid var(--line) }
+.tabs button,.add { font-size:.875em; font-weight:600; border-radius:0 }
+.tabs button { flex:1; color:var(--muted) }
+.tabs [aria-pressed=true] { box-shadow:inset 0 -3px var(--accent); color:var(--accent) }
+.add { justify-content:start; gap:8px; padding-inline:16px; width:100% }
+.add svg,.row svg { width:20px; height:20px; flex:none }
+.row { justify-content:space-between; gap:8px; min-height:48px; width:100%; text-align:left; padding:12px 16px; border-radius:0 }
+.row span { display:grid; min-width:0; gap:2px }
+.row svg { color:var(--muted) }
+.scene { position:relative }
+.overlay { position:absolute; inset:0; display:flex; align-items:end; background:#18121c66 }
+.sheet { width:100%; max-height:100%; overflow:auto; background:var(--surface); border-radius:20px 20px 0 0 }
+.sheet::before { content:""; display:block; width:32px; height:4px; background:var(--muted); border-radius:4px; margin:10px auto 0 }
+.editor { padding:16px; min-width:0 }
+#C .editor { background:color-mix(in srgb,var(--tint) 30%,var(--surface)) }
+.editor h3 { display:block; max-width:none; margin-bottom:16px }
+.field { display:block; font-size:.875em; color:var(--muted); margin-bottom:6px }
+input[type=text] { background:var(--surface); color:inherit; font:inherit; border:1px solid var(--muted); border-radius:8px; padding:14px; width:100% }
+input[type=text]:focus { outline:2px solid var(--accent); outline-offset:-2px }
+.hint { margin-top:6px }
+.hint.error { color:var(--error) }
+input[aria-invalid=true] { border-color:var(--error); outline-color:var(--error) !important }
+.toggle { cursor:pointer; margin-top:8px; gap:12px; min-height:48px }
+[role=switch] { cursor:pointer; appearance:none; flex:none; margin:0 0 0 auto; width:40px; height:24px; padding:2px; border-radius:20px; background:var(--neutral); border:1px solid var(--muted) }
+[role=switch]::after { content:""; display:block; width:18px; height:18px; background:var(--muted); border-radius:50% }
+[role=switch]:checked { background:var(--accent); border-color:var(--accent) }
+[role=switch]:checked::after { transform:translateX(16px); background:var(--on-accent) }
+.toggle:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:2px }
+.actions { flex-wrap:wrap; justify-content:end; gap:8px; margin-top:16px; font-size:.875em; font-weight:600 }
+.save span { padding:10px 16px; background:var(--accent); color:var(--on-accent); border-radius:12px }
+.save:disabled { cursor:default; opacity:.5 }
+footer { margin-top:12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.50 · Профиль</nav>
+<h1>Редактор правила</h1>
+<p><strong>Утверждены шторка B на Android и iOS и диалог на Desktop со всеми рекомендациями.</strong> Для ID поста на мобильных устройствах открываем цифровую клавиатуру. После сохранения или отмены нажмите на слово в списке, чтобы его изменить.</p>
+<form id="controls">
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Сценарий<select id="state"><option value="word">Новое слово или фраза</option><option value="edit">Правка слова</option><option value="post">Новый ID поста</option></select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>У каждого варианта свой набор правил до смены сценария или сброса. Для проверки дублей попробуйте «Спойлер» или 115532913754889341. <a href="filter-rules.html#B">Правила фильтра · D08.48</a></footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const escapeText = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const variants = {
+  A:['Отдельный экран','Виден только редактор. Для сверки с другими правилами нужно вернуться в список.'],
+  B:['Нижняя шторка','Форма открывается поверх списка. Название фильтра и выбранная вкладка остаются видны.'],
+  C:['В списке','Форма заменяет строку добавления или выбранное слово. Другие правила остаются рядом.']
+}
+function mount(article) {
+  const id = article.id
+  const scenario = get('state').value
+  const groups = {
+    words:[{text:'спойлер',whole:true},{text:'финал сезона',whole:false},{text:'развязка',whole:true}],
+    posts:[{text:'115532913754889341'},{text:'115532914020361758'}]
+  }
+  let active = scenario === 'post' ? 'posts' : 'words'
+  let draft = scenario === 'edit' ? groups.words[0] : null
+  const offsets = {words:0, posts:0}
+  article.innerHTML = `<h2><span>${id}</span>${variants[id][0]}</h2><p>${variants[id][1]}</p>
+    <div class="viewport"><section class="scene" aria-label="Вариант ${id}"></section></div>`
+  const scene = article.querySelector('.scene')
+  const find = selector => scene.querySelector(selector)
+  const back = icon('M20 12H4m8-8-8 8 8 8')
+  function editor() {
+    const post = active === 'posts'
+    const title = post ? 'Добавить пост' : draft ? 'Изменить слово' : 'Добавить слово'
+    return `<form class="editor" aria-labelledby="title-${id}">
+      <h3 id="title-${id}">${title}</h3>
+      <label class="field" for="value-${id}">${post ? 'ID поста' : 'Слово или фраза'}</label>
+      <input type="text" id="value-${id}" aria-describedby="hint-${id}" autocomplete="off"
+        ${post ? 'inputmode="numeric" placeholder="115532919002014562"' : 'placeholder="Например, финал сериала"'}
+        value="${escapeText(draft?.text ?? '')}">
+      <p class="hint" id="hint-${id}" aria-live="polite"></p>
+      ${post ? '' : `<label class="toggle">Только слова целиком<input type="checkbox" role="switch" ${draft && !draft.whole ? '' : 'checked'}></label>`}
+      <div class="actions"><button type="button" class="cancel">Отмена</button>
+        <button class="save" disabled><span>${draft ? 'Сохранить' : 'Добавить'}</span></button></div>
+    </form>`
+  }
+  function list(open) {
+    const inline = open && id === 'C'
+    const word = active === 'words'
+    const locked = open ? 'inert' : ''
+    const items = groups[active].map((item,index) => {
+      if (inline && item === draft) return editor()
+      const text = escapeText(item.text)
+      return word ? `<button class="row edit" data-index="${index}" ${locked}><span>${text}${item.whole ? '<small>Только слова целиком</small>' : ''}</span>${icon('M4 16l12-12 4 4-12 12H4zM14 6l4 4')}</button>`
+        : `<div class="row"><span>${text}</span></div>`
+    }).join('')
+    return `<header class="bar" ${locked}><button class="back" aria-label="К правилам фильтра">${back}</button><h3>Спойлеры</h3></header>
+      <div class="results">
+        <div class="summary"><strong>Предупреждать</strong>Домашняя лента и списки, Публичные ленты, Профили, Ветки, Уведомления<span>До 25 дек 2026, 20:00</span></div>
+        <div class="tabs" ${locked}>
+          <button data-key="words" aria-pressed="${word}">Слова (${groups.words.length})</button>
+          <button data-key="posts" aria-pressed="${!word}">Посты (${groups.posts.length})</button>
+        </div>
+        ${inline && !draft ? editor() : `<button class="add" ${locked}>${icon('M5 12h14M12 5v14')}Добавить ${word ? 'слово' : 'пост'}</button>`}
+        ${items}
+      </div>`
+  }
+  function close(saved = false) {
+    const field = find('input[type=text]')
+    const toggle = find('[role=switch]')
+    const dirty = field.value !== field.defaultValue || (toggle && toggle.checked !== toggle.defaultChecked)
+    if (!saved && dirty && !confirm('Отменить изменения правила?')) return
+    scene.innerHTML = list(false)
+    find('.results').scrollTop = offsets[active]
+    const target = find(draft ? `[data-index="${groups.words.indexOf(draft)}"]` : saved ? '.row' : '.add')
+    if (saved) target.tabIndex = -1
+    if (saved && target.matches('button')) target.removeAttribute('tabindex')
+    target.focus({preventScroll:true})
+    if (saved) target.scrollIntoView({block:'nearest'})
+    draft = null
+  }
+  function open() {
+    if (id === 'A') {
+      scene.innerHTML = `<header class="bar"><button class="cancel" aria-label="Назад">${back}</button><h3>Спойлеры</h3></header><div class="results">${editor()}</div>`
+    } else {
+      scene.innerHTML = list(true)
+      find('.results').scrollTop = offsets[active]
+      if (id === 'B') {
+        find('.results').inert = true
+        scene.insertAdjacentHTML('beforeend',`<div class="overlay"><div class="sheet" role="dialog" aria-labelledby="title-${id}">${editor()}</div></div>`)
+      } else {
+        const results = find('.results')
+        const form = find('.editor')
+        const delta = form.getBoundingClientRect().bottom - results.getBoundingClientRect().bottom
+        if (delta > 0) results.scrollTop += delta
+      }
+    }
+    const field = find('input')
+    const hint = find('.hint')
+    const post = active === 'posts'
+    function validate(touched) {
+      const value = field.value.trim()
+      let error = ''
+      if (!value) error = post ? 'Введите ID поста.' : 'Введите слово или фразу.'
+      else if (post) {
+        if (value.includes('/')) error = 'Вставьте только числовой ID из адреса поста на вашем сервере.'
+        else if (!/^[1-9][0-9]*$/.test(value)) error = 'Нужны только цифры без нуля в начале.'
+        else if (value.length > 19 || (value.length === 19 && value > '9223372036854775807')) error = 'ID превышает 9223372036854775807.'
+        else if (groups.posts.some(item => item.text === value)) error = 'Этот пост уже есть в фильтре.'
+      } else if (groups.words.some(item => item !== draft && item.text.toLowerCase() === value.toLowerCase())) {
+        error = 'Такое правило уже есть в фильтре.'
+      }
+      const invalid = touched && !!error
+      field.setAttribute('aria-invalid', invalid)
+      hint.classList.toggle('error',invalid)
+      hint.textContent = invalid ? error : post ? 'Введите числовой ID из адреса поста на вашем сервере.' : 'Регистр букв не важен.'
+      find('.save').disabled = !!error
+      return !error
+    }
+    field.oninput = () => validate(true)
+    validate(false)
+    find('form').onsubmit = event => {
+      event.preventDefault()
+      if (!validate(true)) return
+      const item = {text:field.value.trim()}
+      if (!post) item.whole = find('[role=switch]').checked
+      if (draft) Object.assign(draft,item)
+      else groups[active].unshift(item)
+      close(true)
+    }
+  }
+  scene.onkeydown = event => {
+    if (event.key === 'Escape' && find('form')) close()
+  }
+  scene.onclick = event => {
+    if (event.target.matches('.overlay') || event.target.closest('.cancel')) return close()
+    if (find('form')) return
+    const button = event.target.closest('button')
+    if (!button) return
+    if (button.matches('.back')) { location.href = 'filter-rules.html#B'; return }
+    offsets[active] = find('.results').scrollTop
+    if (button.dataset.key) {
+      active = button.dataset.key
+      scene.innerHTML = list(false)
+      find('.results').scrollTop = offsets[active]
+      find('[aria-pressed=true]').focus({preventScroll:true})
+    } else {
+      draft = button.matches('.edit') ? groups.words[button.dataset.index] : null
+      open()
+      find('input').focus()
+    }
+  }
+  open()
+}
+function resetScenes() {
+  document.querySelectorAll('article').forEach(mount)
+}
+function resize() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+}
+document.querySelector('main').innerHTML = Object.keys(variants).map(id => `<article id="${id}"></article>`).join('')
+get('state').onchange = resetScenes
+get('controls').onchange = resize
+get('controls').onreset = () => requestAnimationFrame(() => {resize();resetScenes()})
+resize()
+resetScenes()
+</script>
+</body>
+</html>

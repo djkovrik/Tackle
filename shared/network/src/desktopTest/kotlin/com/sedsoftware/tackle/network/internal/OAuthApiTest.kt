@@ -56,6 +56,8 @@ class OAuthApiTest {
             fixture.login(HTTP_OK, "{}", registration = OAuthRegistration())
             fixture.login(HTTP_OK, "{}")
             val (invited, open, login) = fixture.authorizations
+            assertThat(fixture.authorizations.map { it.parameters["state"] }.distinct().size).isEqualTo(fixture.authorizations.size)
+            fixture.tokenRequests.forEach { assertThat(parseQueryString(it)["client_secret"]).isEqualTo("secret") }
             assertThat(invited.parameters["prompt"]).isEqualTo("create")
             assertThat(invited.parameters["invite_code"]).isEqualTo("abc123")
             assertThat(invited.parameters["force_login"]).isNull()
@@ -173,6 +175,9 @@ class OAuthApiTest {
 
         override fun createAuthFlow(client: OpenIdConnectClient): CodeAuthFlow = object : CodeAuthFlow(client) {
             override suspend fun getAuthorizationCode(request: AuthCodeRequest): AuthCodeResponse {
+                assertThat(request.url.parameters["client_secret"]).isNull()
+                assertThat(request.url.parameters["redirect_uri"]).isEqualTo("tackle://callback")
+                assertThat(request.url.parameters["state"]).isEqualTo(request.state)
                 authorizations.add(request.url)
                 failure?.let { return Result.failure(it) }
                 return Result.success(AuthCodeResult("code", request.state))

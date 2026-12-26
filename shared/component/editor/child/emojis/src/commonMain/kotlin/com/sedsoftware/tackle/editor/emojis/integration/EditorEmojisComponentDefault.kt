@@ -61,7 +61,10 @@ class EditorEmojisComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onEmojiClick(emoji: CustomEmoji) {
-        output(ComponentOutput.StatusEditor.EmojiSelected(emoji))
+        val state = store.state
+        if (settings.isCurrentSession() && state.emojisVisible && emoji in state.emojis[emoji.category].orEmpty()) {
+            output(ComponentOutput.StatusEditor.EmojiSelected(emoji))
+        }
     }
 
     override fun toggleComponentVisibility() {

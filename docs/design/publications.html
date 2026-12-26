@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Публикации · D08.1 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+.post + .post { border-top: 1px solid var(--line) }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.actions { display: flex; justify-content: space-between; column-gap: clamp(0px, 25% - 60px, 8px) }
+.count { white-space: nowrap }
+[data-mode=B].actions { column-gap: clamp(0px, 25% - 60px, 4px) }
+[data-mode=B] .action { flex-direction: column; justify-content: flex-start; gap: 2px; padding-block: 6px }
+[data-mode=B] .action:nth-child(-n+3) { flex: 1 1 auto }
+[data-mode=B] .count {
+  min-height: 1lh; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+.action {
+  display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+.scene { position: relative; height: 628px }
+.shell { display: flex; flex-direction: column; height: 100% }
+.stream { overflow: auto; scrollbar-width: thin }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.tabs { display: flex; position: relative; padding: 6px 0; border-top: 1px solid var(--line) }
+.tabs span { position: relative; flex: 1 }
+.tabs [aria-current] { color: var(--accent) }
+.indicator {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 44px; height: 36px; border-radius: 12px; background: var(--tint);
+}
+
+.tabs span { display: grid; place-items: center; min-height: 48px }
+.tabs span svg { width: 24px; height: 24px }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 4px 12px 4px 16px; min-height: 56px; gap: 0 8px }
+.bar h3 { margin: 0; font-size: 1.25em; font-weight: 600 }
+#B .bar { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%) }
+.filters { display: flex; overflow-x: auto; scrollbar-width: thin; flex: none }
+.filters, #C .bar { box-shadow: inset 0 -1px var(--line) }
+.filters button, .selector { font-size: .875em; font-weight: 600; padding: 4px 8px; color: var(--muted) }
+.filters button { flex: 1 0 max-content; white-space: nowrap; position: relative; border-radius: 0 }
+.filters [aria-selected=true], .selector, [aria-checked=true] { color: var(--accent) }
+.filters [aria-selected=true]::after { content: ""; position: absolute; inset: auto 12px 0; height: 3px; background: currentColor; border-radius: 3px }
+.selector { margin-left: auto; gap: 6px; max-width: 100% }
+.selector svg { width: 18px }
+.selector[aria-expanded=true] svg { transform: rotate(180deg) }
+.panel { position: absolute; z-index: 1; right: 8px; width: min(14em, 100% - 16px); padding: 8px; border-radius: 16px;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 6px 24px #11091130 }
+.panel button { width: 100%; justify-content: space-between; padding: 6px 12px }
+.panel [aria-checked=false] svg { visibility: hidden }
+.stream { flex: 1; min-height: 0; overscroll-behavior: contain; overflow-anchor: none }
+.frame { position: relative; margin-top: 8px; border-radius: 12px; overflow: hidden }
+.photo { display: block; width: 100%; aspect-ratio: 16/9; background: url("single-sample.png") center / cover }
+.alt { position: absolute; bottom: 0; left: 0; font-size: .75em; font-weight: 600; color: white; padding: 8px }
+.alt span { padding: 4px 7px; border-radius: 8px; background: #101016cc }
+.frame button:hover { background-color: transparent }
+.frame button:focus-visible { outline: 3px solid white; outline-offset: -5px; box-shadow: inset 0 0 0 6px #15121a }
+dialog { max-width: min(90vw, 640px); width: 100%; border: 0; border-radius: 16px; background: var(--surface); color: inherit }
+dialog::backdrop { background: #16121db0 }
+dialog button { margin-left: auto; color: var(--accent) }
+dialog p { margin-top: 12px }
+.stream:has(.placeholder) { display: flex; flex-direction: column }
+.placeholder strong { font-size: 1.125em; line-height: 1.33; font-weight: 600 }
+.retry { color: var(--accent); font-size: .875em; font-weight: 600 }
+.more svg { flex: none }
+.placeholder { display: grid; justify-items: center; text-align: center; gap: 8px; margin: auto; padding: 32px 16px }
+.placeholder p { max-width: 30ch; text-wrap: pretty }
+.symbol { display: grid; place-items: center; color: var(--accent) }
+.failure .symbol, .more svg { color: var(--error) }
+.symbol { width: 72px; height: 72px; background: var(--tint); border-radius: 50%; margin-bottom: 8px }
+.failure .symbol { background: color-mix(in srgb, var(--error) 10%, var(--surface)) }
+.symbol svg { width: 40px; height: 40px }
+.face { display: grid; align-items: center; min-height: 36px; padding: 8px 12px; border-radius: 8px }
+.face { background: var(--accent); color: var(--on-accent) }
+.more .face { background: var(--neutral); color: var(--on-neutral) }
+.more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 16px }
+.more p { display: flex; align-items: center; gap: 8px; flex: 1 1 10em; font-size: .875em }
+.more button { margin-left: auto }
+.skeleton { padding: 12px 16px 36px }
+.skeleton i { display: block; height: 12px; border-radius: 8px; background: var(--neutral); margin: 10px 0 }
+.skeleton header div { width: 48% }
+.skeleton i:last-child { width: 64% }
+[hidden] { display: none }
+footer { margin-top: 16px; color: var(--muted) }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.1 · Публикации</nav>
+<h1>Выбор ленты публикаций</h1>
+<p>Утверждён B. Заголовок «Публикации» доступен диктору. Переключение лент горизонтальным свайпом остаётся предложением. Переключите ленту в любом варианте. Выбор общий, а место чтения сохраняется отдельно для каждой ленты в каждом макете.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Состояние<select id="state">
+    <option value="loaded">Посты</option><option value="loading">Первая загрузка</option>
+    <option value="empty">Пустая лента</option><option value="error">Ошибка первой загрузки</option>
+    <option value="more">Ошибка следующей страницы</option>
+  </select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+  <symbol id="icon-tab_home" viewBox="0 0 24 24"><path d="M3 12C3 9.4 3.7 8.3 5.7 6.8L8.7 4.55C11 2.8 13 2.8 15.3 4.55L18.3 6.8C20.3 8.3 21 9.4 21 12V16.3Q21 21 16.7 21Q15 21 15 19.3V16.5a3 3 0 0 0-6 0V19.3Q9 21 7.3 21Q3 21 3 16.3Z"/></symbol>
+  <symbol id="icon-tab_explore" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21"/></symbol>
+  <symbol id="icon-tab_publications" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.35,8.52Q17,7 15.48,7.65L11.52,9.35Q10,10 9.35,11.52L7.65,15.48Q7,17 8.52,16.35L12.48,14.65Q14,14 14.65,12.48Z"/></symbol>
+  <symbol id="icon-tab_notifications" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/></symbol>
+  <symbol id="icon-tab_profile" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 19C4 12 20 12 20 19Q20 21 17 21H7Q4 21 4 19Z"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="M5 9L11 15Q12 16 13 15L19 9"/></symbol>
+  <symbol id="icon-check" viewBox="0 0 24 24"><path d="M4 12L9 17Q10 18 11 17L20 7"/></symbol>
+  <symbol id="icon-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6m0 3v.3"/></symbol>
+  <symbol id="icon-posts" viewBox="0 0 24 24">
+    <rect x="2" y="7" width="15" height="15" rx="4"/><circle cx="6.8" cy="11.9" r="1.65"/>
+    <path d="M6 16h7M6 19h4M6 7q0-4 4-4h3M17 18q4 0 4-4v-4M19 1q.3 3.7 3.8 4Q19.3 5.3 19 9q-.3-3.7-3.8-4Q18.7 4.7 19 1Z"/>
+  </symbol>
+</svg>
+<main></main>
+<footer>В этом примере локальный сервер — social.example, внешний — town.example. Данные и результат повторной загрузки условны, запросов к серверу нет. Нижняя навигация и действия под постами показаны для сравнения.</footer>
+<dialog aria-label="Описание фото">
+  <div class="photo"></div><p>Маяк на берегу в лучах заходящего солнца.</p>
+  <form method="dialog"><button>Закрыть</button></form>
+</dialog>
+<script>
+const posts = [
+  {
+    name: 'Мира Левина', handle: '@mira@social.example', ago: '5 мин',
+    text: 'Последние лучи солнца у маяка.', photo: true,
+    reply: 3, boost: 7, star: 24
+  },
+  {
+    name: 'Илья Ким', handle: '@ilya@town.example', ago: '12 мин',
+    text: 'Кто завтра на велопрогулку?',
+    reply: 6, boost: 2, star: 15
+  },
+  {
+    name: 'Анна Соколова', handle: '@anna@social.example', ago: '17 мин',
+    text: 'В городе наконец похолодало — самое время для долгих прогулок.',
+    reply: 2, boost: 4, star: 12
+  },
+  {
+    name: 'Олег Светлов', handle: '@oleg@town.example', ago: '23 мин',
+    text: 'У старого моста открылся книжный. На втором этаже есть стол у окна с видом на реку.',
+    reply: 1, boost: 3, star: 8
+  },
+  {
+    name: 'Лена Орлова', handle: '@lena@social.example', ago: '31 мин',
+    text: 'В субботу идём рисовать старые дома на Полевой. Встречаемся у фонтана в десять.',
+    reply: 4, boost: 6, star: 29
+  },
+  {
+    name: 'Тим Волков', handle: '@tim@town.example', ago: '42 мин',
+    text: 'Собрал карту тихих дворов. Какие места добавить на севере города?',
+    reply: 7, boost: 8, star: 32
+  },
+  {
+    name: 'Мира Левина', handle: '@mira@social.example', ago: '51 мин',
+    text: 'Забрала из печати вчерашние кадры. Больше всего нравится портрет скрипача у метро.',
+    reply: 2, boost: 1, star: 15
+  },
+  {
+    name: 'Илья Ким', handle: '@ilya@town.example', ago: '1 ч',
+    text: 'Велодорожку через парк снова открыли. Теперь до озера можно доехать за полчаса.',
+    reply: 4, boost: 9, star: 22
+  },
+]
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+
+function action(kind, name, count = '') {
+  return `<span class="action" role="img" aria-label="${name}${count ? ' · ' + count : ''}">
+    ${icon(kind)}<span class="count">${count}</span></span>`
+}
+
+function postRow(post) {
+  return `<section class="post">
+    <header>
+      <span class="avatar" aria-hidden="true">${post.name[0]}</span>
+      <div>${post.name}<small>${post.handle} <time>· ${post.ago}</time></small></div>
+    </header>
+    <div class="text">${post.text}</div>
+    ${post.photo ? `<div class="frame">
+      <button class="photo" aria-label="Открыть фото маяка на закате"></button>
+      <button class="alt" aria-label="ALT · Описание фото"><span>ALT</span></button></div>` : ''}
+    <div class="actions">
+      ${action('reply', 'Ответы', post.reply)}
+      ${action('boost', 'Продвижение', post.boost)}
+      ${action('star', 'Избранное', post.star)}
+      ${action('share', 'Поделиться')}
+      ${action('actions', 'Меню поста')}
+    </div>
+  </section>`
+}
+
+
+const layouts = [
+  ['A', 'Заголовок и вкладки', 'Под названием раздела идёт строка с тремя вкладками.'],
+  ['B', 'Только вкладки', 'Одна строка высотой от 48 dp. При ширине 360 dp и тексте 100% первый пост на 56 dp выше, чем в A.'],
+  ['C', 'Выпадающий список', 'Нажмите на название ленты справа, чтобы увидеть остальные.']
+]
+const tabs = [
+  ['tab_home', 'Главная'], ['tab_explore', 'Обзор'], ['tab_publications', 'Публикации'],
+  ['tab_notifications', 'Уведомления'], ['tab_profile', 'Профиль']
+]
+
+const filters = ['Все', 'Локальные', 'Внешние']
+const main = document.querySelector('main')
+const state = document.querySelector('#state')
+const dialog = document.querySelector('dialog')
+let active = 0
+const positions = { A: {}, B: {}, C: {} }
+
+function scene([id, title, hint]) {
+  const dropdown = id === 'C'
+  return `<article id="${id}">
+    <h2><span>${id}</span>${title}</h2><p>${hint}</p>
+    <div class="viewport scene">
+      <div class="shell">
+        <div class="bar">
+          <h3 id="title-${id}">Публикации</h3>
+          ${dropdown ? `<button class="selector" aria-expanded="false" aria-haspopup="menu" aria-controls="options">
+            <span></span>${icon('down')}</button>` : ''}
+        </div>
+        ${dropdown ? `<div class="panel" id="options" role="menu" aria-label="Выбор ленты" hidden>
+          ${filters.map((name,i) => `<button role="menuitemradio" tabindex="-1" data-filter="${i}">${name}${icon('check')}</button>`).join('')}
+        </div>` : `<div class="filters" role="tablist" aria-labelledby="title-${id}">
+          ${filters.map((name,i) => `<button id="${id}-${i}" role="tab" data-filter="${i}" aria-controls="feed-${id}">${name}</button>`).join('')}
+        </div>`}
+        <div class="stream" id="feed-${id}" tabindex="0" role="${dropdown ? 'region' : 'tabpanel'}"></div>
+        <nav class="tabs" aria-label="Разделы ${id}">
+          <i class="indicator"></i>
+          ${tabs.map(([key,name],i) => `<span role="img" aria-label="${name}" ${i === 2 ? 'aria-current="page"' : ''}>${icon(key)}</span>`).join('')}
+        </nav>
+      </div>
+    </div>
+  </article>`
+}
+
+main.innerHTML = layouts.map(scene).join('')
+const selector = main.querySelector('.selector')
+const panel = main.querySelector('.panel')
+const streams = [...main.querySelectorAll('.stream')]
+
+function content(mode) {
+  if (mode === 'loading') {
+    const skeleton = `<div class="skeleton" aria-hidden="true"><header><span class="avatar"></span>
+      <div><i></i><i></i></div></header><i></i><i></i></div>`
+    return `<div role="progressbar" aria-label="Загрузка ленты">${skeleton.repeat(3)}</div>`
+  }
+  if (mode === 'empty' || mode === 'error') {
+    const failed = mode === 'error'
+    return `<div class="placeholder ${failed ? 'failure' : ''}">
+      <div class="symbol">${icon(failed ? 'error' : 'posts')}</div>
+      <strong>${failed ? 'Не удалось загрузить ленту' : 'В ленте пока нет постов'}</strong>
+      <p>${failed ? 'Проверьте подключение к сети и попробуйте ещё раз.' :
+        ['Здесь появятся общедоступные посты.', 'Здесь появятся посты с вашего сервера.', 'Здесь появятся посты с других серверов.'][active]}</p>
+      <button class="retry"><span class="face">${failed ? 'Повторить' : 'Обновить'}</span></button>
+    </div>`
+  }
+  const feed = posts.filter(post => !active || (post.handle.endsWith('@social.example') ? 1 : 2) === active)
+  if (mode === 'more') return feed.slice(0, -1).map(postRow).join('') + `<div class="more">
+    <p>${icon('error')}Не удалось загрузить следующие посты</p>
+    <button class="retry"><span class="face">Повторить</span></button></div>`
+  return feed.map(postRow).join('')
+}
+
+function render() {
+  for (const button of main.querySelectorAll('[data-filter]')) {
+    const selected = +button.dataset.filter === active
+    if (panel.contains(button)) button.setAttribute('aria-checked', selected)
+    else {
+      button.setAttribute('aria-selected', selected)
+      button.tabIndex = selected ? 0 : -1
+    }
+  }
+  selector.querySelector('span').textContent = filters[active]
+  selector.setAttribute('aria-label', 'Лента публикаций, ' + filters[active])
+  const html = content(state.value)
+  for (const stream of streams) {
+    const id = stream.closest('article').id
+    if (id === 'C') stream.setAttribute('aria-label', 'Публикации, ' + filters[active])
+    else stream.setAttribute('aria-labelledby', id + '-' + active)
+    stream.innerHTML = html
+  }
+  measure()
+  for (const stream of streams) {
+    stream.scrollTop = stream.querySelector('.post') ? positions[stream.closest('article').id][active] ?? 0 : 0
+  }
+}
+
+function save() {
+  for (const stream of streams) {
+    if (stream.querySelector('.post')) positions[stream.closest('article').id][active] = stream.scrollTop
+  }
+}
+
+function toggle(open) {
+  panel.hidden = !open
+  selector.setAttribute('aria-expanded', open)
+  if (open) {
+    panel.style.top = selector.parentElement.offsetHeight + 'px'
+    panel.children[active].focus()
+  }
+}
+
+function choose(button) {
+  if (panel.contains(button)) {
+    toggle(false)
+    selector.focus()
+  }
+  if (active === +button.dataset.filter) return
+  save()
+  active = +button.dataset.filter
+  render()
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (button === selector) return toggle(panel.hidden)
+  if (!panel.hidden && !panel.contains(button)) toggle(false)
+  if (button?.matches('[data-filter]')) choose(button)
+  else if (button?.matches('.retry')) {
+    const stream = button.closest('.stream')
+    save()
+    state.value = 'loaded'
+    render()
+    stream.focus({preventScroll:true})
+  } else if (button?.matches('.frame button')) {
+    dialog.querySelector('.photo').hidden = button.matches('.alt')
+    dialog.showModal()
+  }
+})
+document.addEventListener('focusin', event => {
+  if (!panel.hidden && event.target !== selector && !panel.contains(event.target)) toggle(false)
+})
+main.addEventListener('keydown', event => {
+  const {key, target} = event
+  if (key === 'Escape' && !panel.hidden) {
+    toggle(false)
+    selector.focus()
+    return
+  }
+  if (target === selector && key === 'ArrowDown') {
+    event.preventDefault()
+    toggle(true)
+    return
+  }
+  if (!target.matches('[data-filter]')) return
+  const menu = panel.contains(target)
+  const arrows = menu ? ['ArrowUp','ArrowDown'] : ['ArrowLeft','ArrowRight']
+  if (![...arrows,'Home','End'].includes(key)) return
+  event.preventDefault()
+  const items = target.parentElement.children
+  const index = (+target.dataset.filter + (key === arrows[0] ? -1 : 1) + items.length) % items.length
+  const next = items[key === 'Home' ? 0 : key === 'End' ? items.length - 1 : index]
+  next.focus()
+  if (!menu) choose(next)
+})
+
+state.addEventListener('change', () => {
+  save()
+  render()
+  if (state.value === 'more') {
+    for (const stream of streams) stream.scrollTop = stream.scrollHeight
+  }
+})
+
+function measure() {
+  for (const group of main.querySelectorAll('.filters')) {
+    const selected = group.querySelector('[aria-selected=true]')
+    group.scrollLeft = selected.offsetLeft - group.offsetLeft + (selected.offsetWidth - group.clientWidth) / 2
+  }
+  if (!panel.hidden) panel.style.top = selector.parentElement.offsetHeight + 'px'
+  for (const row of main.querySelectorAll('.actions')) {
+    row.dataset.mode = 'A'
+    if (row.lastElementChild.getBoundingClientRect().right > row.getBoundingClientRect().right) row.dataset.mode = 'B'
+  }
+}
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+  measure()
+}
+render()
+for (const control of document.querySelectorAll('#width, #scale')) control.addEventListener('change', resize)
+resize()
+document.fonts.ready.then(measure)
+const observer = new ResizeObserver(measure)
+streams.forEach(stream => observer.observe(stream))
+</script>
+</body>
+</html>

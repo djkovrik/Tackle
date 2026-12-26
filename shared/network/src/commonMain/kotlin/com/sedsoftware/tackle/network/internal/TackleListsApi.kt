@@ -19,7 +19,7 @@ internal abstract class TackleListsApi(
 
     override suspend fun getLists(): List<MastodonList> =
         doRequest<List<MastodonListResponse>, List<MastodonList>>(
-            requestUrl = "$instanceUrl/api/v1/lists",
+            requestUrl = "${mediaHost()}/api/v1/lists",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { lists -> lists.map(MastodonListMapper::map) },
@@ -27,7 +27,7 @@ internal abstract class TackleListsApi(
 
     override suspend fun getAccountLists(accountId: String): List<MastodonList> =
         doRequest<List<MastodonListResponse>, List<MastodonList>>(
-            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestUrl = "${mediaHost()}/api/v1/accounts",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { lists -> lists.map(MastodonListMapper::map) },
@@ -37,7 +37,7 @@ internal abstract class TackleListsApi(
 
     override suspend fun getList(id: String): MastodonList =
         doRequest<MastodonListResponse, MastodonList>(
-            requestUrl = "$instanceUrl/api/v1/lists",
+            requestUrl = "${mediaHost()}/api/v1/lists",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = MastodonListMapper::map,
@@ -51,7 +51,7 @@ internal abstract class TackleListsApi(
 
     private suspend fun saveList(id: String?, params: ParamsList): MastodonList =
         doRequest<MastodonListResponse, MastodonList>(
-            requestUrl = "$instanceUrl/api/v1/lists",
+            requestUrl = "${mediaHost()}/api/v1/lists",
             requestMethod = if (id == null) HttpMethod.Post else HttpMethod.Put,
             authenticated = true,
             responseMapper = MastodonListMapper::map,
@@ -63,7 +63,7 @@ internal abstract class TackleListsApi(
 
     override suspend fun deleteList(id: String) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/lists",
+            requestUrl = "${mediaHost()}/api/v1/lists",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },
@@ -79,7 +79,7 @@ internal abstract class TackleListsApi(
 
     private suspend fun changeMembers(id: String, accountIds: List<String>, method: HttpMethod) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/lists",
+            requestUrl = "${mediaHost()}/api/v1/lists",
             requestMethod = method,
             authenticated = true,
             responseMapper = { Unit },

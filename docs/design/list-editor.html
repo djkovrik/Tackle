@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Редактор списка · D08.25 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0 }
+.bar button { flex: none }
+.results { overflow-y: auto; scrollbar-width: thin; flex: auto; min-height: 0 }
+:root:has(#height [value=compact]:checked) .scene { height: 388px }
+.bar h3 { font-size: 1.125em; flex: 1 1 7ch; overflow-wrap: normal }
+.action, .save { font-size: .9em; font-weight: 600; color: var(--accent); padding: 0 12px }
+.bar .save { margin-left: auto }
+.results { padding: 14px 16px; scroll-padding: 12px }
+fieldset { border: none; min-width: 0; padding: 0; margin: 0 }
+.field { display: block; position: relative }
+.field input {
+  display: block; width: 100%; padding: 14px 12px; color: inherit; caret-color: var(--accent);
+  border-radius: 8px; border: 1px solid var(--muted); background: transparent; font: inherit; resize: none;
+}
+.field :focus-visible { outline: 2px solid var(--accent) }
+.field > span, .hint, small, legend { font-size: .8125em; line-height: 1.385; color: var(--muted) }
+.field > span { display: block; margin-bottom: 6px }
+.outline > span { position: absolute; top: 0; transform: translateY(-50%); left: 9px; padding: 0 4px; background: var(--surface) }
+.outline:has(:placeholder-shown:not(:focus)) > span { top: 15px; transform: none; font-size: 1em; pointer-events: none }
+.field:focus-within > span, legend { color: var(--accent); font-weight: 600 }
+.hint { display: flex; justify-content: space-between; gap: 8px; margin: 4px 4px 18px }
+.field:has([aria-invalid=true]) > span, .invalid, .error { color: var(--error) }
+.field [aria-invalid=true] { border-color: var(--error); outline-color: var(--error) }
+.choice { display: flex; gap: 12px; min-height: 48px; align-items: center; cursor: pointer; padding: 6px 0 }
+.choice input { flex: none; margin: 0; cursor: inherit; appearance: none; border: 2px solid var(--muted); width: 20px; height: 20px; border-radius: 20px }
+.choice input:focus-visible { outline-offset: 2px }
+.choice input:checked { border-color: var(--accent); background: var(--accent) }
+.choice [type=radio]:checked { box-shadow: inset 0 0 0 3px var(--surface) }
+.choice [role=switch] { width: 40px; height: 24px; margin-left: auto; background: var(--neutral) }
+[role=switch]::before { content: ''; display: block; margin: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted) }
+[role=switch]:checked::before { transform: translateX(16px); background: var(--on-accent) }
+small { display: block; margin-top: 3px }
+.dock { padding: 8px 16px; border-top: 1px solid var(--line) }
+.fill { width: 100%; margin-top: 14px; color: var(--on-accent); background: linear-gradient(var(--accent),var(--accent)) center / 100% calc(100% - 8px) no-repeat; border-radius: 28px }
+.fill:hover { background: var(--accent) }
+.dock .fill { margin: 0 }
+button:disabled, fieldset:disabled { opacity: .55; cursor: default }
+.notice { padding: 12px; border-radius: 12px; background: var(--neutral); margin-bottom: 24px; font-size: .94em }
+.notice button { margin-left: auto }
+.scene { position: relative }
+.panel { position: absolute; inset: 0; background: #10081470; display: grid; align-items: center; overflow: auto; padding: 16px }
+.panel section { padding: 20px; border-radius: 20px; background: var(--surface) }
+.panel h3 { margin-bottom: 12px }
+.panel button { margin-left: auto }
+footer { margin-top: 12px }
+.catalog { position: absolute; inset: 0; overflow: hidden }
+.catalog .bar { border-bottom: 1px solid var(--line); padding-inline: 16px; gap: 16px }
+.tools { display: flex; align-items: center; gap: 16px; margin-left: auto; color: var(--accent); font-size: .875em; font-weight: 600 }
+.row { padding: 10px 16px; font-weight: 600 }
+.row small { font-weight: 400 }
+.links { color: var(--accent); padding: 12px 16px; font-size: .875em; font-weight: 600; border-bottom: 1px solid var(--line) }
+.scrim { position: absolute; inset: 0; background: #100C1666 }
+.editor { position: relative; background: var(--surface); display: flex; flex-direction: column; height: 100% }
+.sheet { height: auto; max-height: calc(100% - 12px); margin-top: auto; border-radius: 20px 20px 0 0 }
+.sheet::before { content: ""; flex: none; margin: 10px auto 0; width: 32px; height: 4px; background: var(--muted); border-radius: 4px }
+.bar .save { padding: 0 8px }
+.toggle { text-align: left; padding: 10px 0; width: 100%; justify-content: space-between; gap: 8px }
+.toggle[aria-expanded=true] svg { transform: rotate(180deg) }
+.exclusive, .danger { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px }
+.delete, .confirm { color: var(--error) }
+.delete { gap: 10px; margin: auto }
+.fill:focus-visible { outline-color: var(--ink) }
+.panel { grid-template-columns: minmax(0,1fr) }
+.panel p { margin-bottom: 12px }
+</style></head><body>
+<nav><a href="lists-catalog.html#C">← Списки</a> D08.25 · Tackle</nav>
+<h1>Редактор списка</h1>
+<p>Выберите, какие ответы попадут в список. Попробуйте вернуть посты в главную ленту и сохранить изменения.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Высота<select id="height"><option value="full">Обычная</option><option value="compact">С клавиатурой</option></select></label>
+  <label>Режим<select id="source"><option value="edit">Правка</option><option value="create">Создание</option></select></label>
+  <label>Сценарий<select id="state">
+    <option value="ready">Обычная форма</option><option value="empty">Пустое название</option>
+    <option value="error">Ошибка сохранения</option><option value="long">Длинное название</option>
+  </select></label>
+  <label>Настройки сервера<select id="support">
+    <option value="all">Обе настройки</option><option value="replies">Только ответы</option>
+    <option value="exclusive">Только главная лента</option><option value="none">Только название</option>
+  </select></label>
+  <button type="button" id="reset" class="action">Сбросить изменения</button>
+</form>
+<main></main>
+<footer>Вариант B утверждён со всеми рекомендациями. На Android и iOS открываем короткую шторку, на Desktop — компактный диалог. При ошибке сохраняем ввод и настройки. Выход с несохранёнными правками требует подтверждения. Перед удалением показываем исходное название списка и поясняем, что подписки сохранятся. Макет работает локально. При открытой клавиатуре показана доступная высота. Настройки, которые сервер не поддерживает или не вернул для списка, скрыты. <a href="collection-editor.html#B">Редактор коллекции · D08.22</a></footer>
+<script>
+const get = id => document.getElementById(id)
+const examples = [
+  ['A','Шторка с кнопкой внизу','Все варианты ответов видны сразу. Кнопка остаётся над клавиатурой.'],
+  ['B','Утверждён B','Нажмите «Ответы», чтобы изменить выбранный вариант прямо в шторке.'],
+  ['C','Отдельный экран','Варианты ответов открыты. Сохранение доступно в верхней панели.']
+]
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const arrow = icon('M20 12H4m8-8-8 8 8 8')
+const options = {
+  LIST: 'Ответы участникам списка',
+  FOLLOWED: 'Ответы тем, на кого вы подписаны',
+  NONE: 'Не показывать ответы'
+}
+function catalog(edit, exclusive) {
+  const rows = ['Велопрогулки','Фотография','Архитектура и транспорт','Книги','Городские новости','Дизайн','Кино']
+  return `<div class="catalog" aria-hidden="true" inert>
+    <div class="bar">${arrow}<h3>Списки</h3><div class="tools">${edit?'Готово':'Управлять'}${icon('M12 4v16M4 12h16')}</div></div>
+    ${rows.map((name,i) => `<div class="row">${name}${exclusive && (i===0 || i===1) ? '<small>Посты скрыты из главной ленты</small>' : ''}</div>
+      ${edit?'<div class="links">Участники　 Изменить</div>':''}`).join('')}</div><div class="scrim" aria-hidden="true"></div>`
+}
+function render() {
+  document.querySelector('main').replaceChildren()
+  for (const [id,title,summary] of examples) {
+    const article = document.createElement('article')
+    article.id = id
+    article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${summary}</p><div class="viewport"><div class="scene"></div></div>`
+    document.querySelector('main').append(article)
+    editor(article.querySelector('.scene'), id, get('state').value)
+  }
+}
+function editor(scene, id, state) {
+  const edit = get('source').value === 'edit'
+  const support = get('support').value
+  const replies = support === 'all' || support === 'replies'
+  const exclusive = support === 'all' || support === 'exclusive'
+  const initial = edit ? 'Велопрогулки' : ''
+  const policy = edit ? 'FOLLOWED' : 'LIST'
+  const save = `<button class="save ${id==='A'?'fill':''}">${edit?'Сохранить':'Создать'}</button>`
+  const choices = `<fieldset class="policy" id="policy${id}" ${id==='B'?'hidden':''}>
+    <legend>Какие ответы показывать в списке</legend>
+    ${Object.entries(options).map(([key,label]) => `<label class="choice">
+      <input type="radio" name="policy${id}" value="${key}" ${policy===key?'checked':''}>${label}</label>`).join('')}
+    </fieldset>`
+  scene.innerHTML = `
+    ${id==='C'?'':catalog(edit,exclusive)}
+    <section class="editor ${id==='C'?'':'sheet'}" aria-labelledby="title${id}">
+      <div class="bar"><button class="back" aria-label="${id==='C'?'Назад':'Закрыть'}">${id==='C'?arrow:icon('M6 6l12 12M18 6L6 18')}</button>
+        <h3 id="title${id}">${edit?'Изменить список':'Новый список'}</h3>${id==='A'?'':save}</div>
+      <div class="results">
+        <div class="notice error" role="status" hidden>Не удалось сохранить список. Правки остались в форме.<button class="retry action">Повторить</button></div>
+        <fieldset class="fields">
+          <label class="field outline"><span>Название</span><input type="text" placeholder=" " required aria-describedby="hint${id}"></label>
+          <div class="hint invalid" id="hint${id}" aria-live="polite"></div>
+          ${replies && id==='B'?`<button class="toggle" aria-expanded="false" aria-controls="policy${id}"><span>Ответы<small></small></span>${icon('M6 9l6 6 6-6')}</button>`:''}
+          ${replies?choices:''}
+          ${exclusive?`<label class="choice exclusive">Скрыть посты участников из главной ленты<input type="checkbox" role="switch" ${edit?'checked':''}></label>`:''}
+          ${edit?`<div class="danger"><button class="action delete">${icon('M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6')}Удалить список</button></div>`:''}
+        </fieldset>
+      </div>
+      ${id==='A'?`<div class="dock">${save}</div>`:''}
+    </section>
+    <div class="panel" hidden></div>`
+  const find = selector => scene.querySelector(selector)
+  const name = find('[type=text]'), action = find('.save'), back = find('.back')
+  const toggle = find('.toggle'), hide = find('[role=switch]'), panel = find('.panel')
+  const selected = () => find('[type=radio]:checked')?.value
+  const notice = find('.notice')
+  let touched = state === 'empty'
+  let busy = false
+  name.value = {ready:initial, empty:'', error:'Велопрогулки по выходным', long:'Велопрогулки по набережным и паркам Санкт-Петербурга и Ленинградской области'}[state]
+  notice.hidden = state !== 'error'
+  function refresh() {
+    const blank = !name.value.trim()
+    const invalid = blank && touched
+    name.setAttribute('aria-invalid',invalid)
+    find('.hint').textContent = invalid ? 'Введите название' : ''
+    action.disabled = busy || blank
+    if (toggle) find('.toggle small').textContent = options[selected()]
+  }
+  if (toggle) toggle.onclick = () => {
+    const group = find('.policy')
+    group.hidden = !group.hidden
+    toggle.setAttribute('aria-expanded', !group.hidden)
+    if (!group.hidden) find('.results').scrollTop = toggle.offsetTop - find('.results').offsetTop
+  }
+  find('.fields').oninput = event => {
+    if (event.target === name) touched = true
+    notice.hidden = true
+    refresh()
+  }
+  function dialog(title, detail, confirm, proceed, anchor) {
+    find('.editor').inert = true
+    panel.hidden = false
+    panel.innerHTML = `<section role="dialog" aria-labelledby="dialog${id}" aria-describedby="detail${id}">
+      <h3 id="dialog${id}">${title}</h3><p id="detail${id}"></p>
+      ${confirm?'<button class="action stay">Отмена</button>':''}
+      <button class="action close ${confirm?'confirm':''}">${confirm || 'Вернуться к примеру'}</button></section>`
+    find('.panel p').textContent = detail
+    if (confirm) find('.stay').onclick = () => {
+      panel.hidden = true
+      find('.editor').inert = false
+      anchor.focus()
+    }
+    find('.close').onclick = () => {
+      if (proceed) return proceed()
+      editor(scene,id,'ready')
+      find('.back').focus()
+    }
+    find('.panel button').focus()
+  }
+  function exit() {
+    if (busy || !panel.hidden) return
+    const dirty = name.value !== initial || (replies && selected() !== policy) || (hide && hide.checked !== edit)
+    if (dirty) dialog('Выйти без сохранения?', 'Все изменения будут потеряны.', 'Выйти без сохранения', null, back)
+    else dialog('Редактор закрыт','Вы вернулись к спискам.')
+  }
+  function request(remove) {
+    if (busy || (!remove && action.disabled)) return
+    busy = true
+    const title = name.value.trim()
+    notice.hidden = panel.hidden = true
+    find('.editor').inert = false
+    find('.fields').disabled = back.disabled = true
+    refresh()
+    action.textContent = remove ? 'Удаляем…' : 'Сохраняем…'
+    setTimeout(() => {
+      if (!scene.isConnected) return
+      busy = false
+      if (remove) dialog('Список удалён','Ваши подписки сохранились.')
+      else dialog(edit?'Изменения сохранены':'Список создан',title + (hide?.checked?' · Посты скрыты из главной ленты':''))
+    },650)
+  }
+  if (edit) find('.delete').onclick = () => dialog('Удалить список «Велопрогулки»?', 'Ваши подписки на участников сохранятся.', 'Удалить', () => request(true), find('.delete'))
+  back.onclick = exit
+  if (find('.scrim')) find('.scrim').onclick = exit
+  scene.onkeydown = event => {
+    if (event.key !== 'Escape') return
+    if (panel.hidden) exit()
+    else find('.panel button').click()
+  }
+  action.onclick = find('.retry').onclick = () => request(false)
+  refresh()
+}
+get('support').onchange = get('source').onchange = get('state').onchange = get('reset').onclick = render
+for (const key of ['width', 'scale']) {
+  const control = get(key)
+  control.onchange = () => document.documentElement.style.setProperty('--' + key, control.value + (key === 'width' ? 'px' : ''))
+  control.onchange()
+}
+render()
+</script></body></html>

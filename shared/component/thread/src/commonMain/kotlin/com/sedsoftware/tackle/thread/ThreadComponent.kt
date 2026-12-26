@@ -29,5 +29,6 @@ interface ThreadComponent {
         val failed: Boolean = false,
         val unavailable: Boolean = false,
         val focusIndex: Int = 0,
+        val lastDeletedId: String? = null,
     )
 }

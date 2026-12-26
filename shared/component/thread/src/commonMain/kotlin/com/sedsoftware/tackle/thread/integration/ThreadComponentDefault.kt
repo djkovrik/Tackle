@@ -113,7 +113,13 @@ class ThreadComponentDefault(
             api = api,
             tools = tools,
             dispatchers = dispatchers,
-            output = ::onStatusComponentOutput,
+            output = { onStatusComponentOutput(it, status.id) },
+            settings = settings,
+            mediaSource = { removed ->
+                val observation = items.subscribe { if (status !in it.items) removed() }
+                observation::cancel
+            },
+            isCurrentSource = { status in items.value.items },
             status = status,
             extendedInfo = status.id == statusId,
             ownId = ownId,
@@ -121,8 +127,11 @@ class ThreadComponentDefault(
         )
     }
 
-    private fun onStatusComponentOutput(event: ComponentOutput) {
-        if (event is ComponentOutput.SingleStatus.Deleted) removeStatus(event.statusId)
+    private fun onStatusComponentOutput(event: ComponentOutput, rowId: String) {
+        if (event is ComponentOutput.SingleStatus.Deleted) {
+            val remaining = items.value.items.withoutDeletedStatuses(setOf(event.statusId))
+            showRows(remaining, rowId)
+        }
         output(event)
     }
 
@@ -153,14 +162,22 @@ class ThreadComponentDefault(
         val rows = items.value.items
         val remaining = rows.withoutDeletedStatuses(setOf(statusId))
         if (remaining == rows) return
-        showRows(remaining)
+        val deletedIndex = rows.indexOfFirst { (it.reblog ?: it).id == statusId }
+        // A removal propagated from another screen must not pull the reader back to an
+        // ancestor. Deletions initiated here still restore focus via onStatusComponentOutput.
+        val ancestor = deletedIndex in 0 until state.value.focusIndex && remaining.any { it.id == this.statusId }
+        showRows(remaining, if (ancestor) null else rows.getOrNull(deletedIndex)?.id)
     }
 
-    private fun showRows(rows: List<Status>) {
+    private fun showRows(rows: List<Status>, deletedRow: String? = null) {
         val visible = rows.filterNot { it.isHiddenIn(FilterContext.THREAD) }
-        navigation.setItems { visible }
         val index = visible.indexOfFirst { it.id == statusId }
-        state.value = Model(statusId, unavailable = index < 0, focusIndex = index.coerceAtLeast(0))
+        val localRemoval = deletedRow != null || (state.value.lastDeletedId != null && items.value.items.none { it.id == statusId })
+        state.value = Model(
+            statusId, unavailable = visible.isEmpty() || (index < 0 && !localRemoval),
+            focusIndex = index.coerceAtLeast(0), lastDeletedId = deletedRow ?: state.value.lastDeletedId,
+        )
+        navigation.setItems { visible }
     }
 
     private companion object {

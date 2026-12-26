@@ -1,53 +1,87 @@
 package com.sedsoftware.tackle.compose.ui.auth.content
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.auth.AuthComponent
-import com.sedsoftware.tackle.compose.custom.LoadingDotsText
-import com.sedsoftware.tackle.compose.widget.TackleButton
-import com.sedsoftware.tackle.compose.widget.TackleTextField
-import org.jetbrains.compose.resources.painterResource
+import com.sedsoftware.tackle.auth.AuthComponent.BrowserNotice
+import com.sedsoftware.tackle.auth.domain.serverDisplayDomain
+import com.sedsoftware.tackle.compose.core.BackHandler
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryTextField
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.icon.SparkIllustration
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.app_label
+import tackle.shared.compose.generated.resources.auth_browser_login_failed
+import tackle.shared.compose.generated.resources.auth_browser_login_hint
+import tackle.shared.compose.generated.resources.auth_browser_registration_failed
+import tackle.shared.compose.generated.resources.auth_browser_registration_hint
+import tackle.shared.compose.generated.resources.auth_browser_reopened
 import tackle.shared.compose.generated.resources.auth_cancel
+import tackle.shared.compose.generated.resources.auth_clear
 import tackle.shared.compose.generated.resources.auth_existing_account
+import tackle.shared.compose.generated.resources.auth_instruction
+import tackle.shared.compose.generated.resources.auth_invited
 import tackle.shared.compose.generated.resources.auth_learn_more
-import tackle.shared.compose.generated.resources.auth_logo
 import tackle.shared.compose.generated.resources.auth_register
 import tackle.shared.compose.generated.resources.auth_register_invite
 import tackle.shared.compose.generated.resources.auth_register_retry
@@ -59,213 +93,339 @@ import tackle.shared.compose.generated.resources.auth_registration_waiting
 import tackle.shared.compose.generated.resources.auth_server_address
 import tackle.shared.compose.generated.resources.auth_server_address_wrong
 import tackle.shared.compose.generated.resources.auth_server_info_fetch
-import tackle.shared.compose.generated.resources.auth_server_recommended
+import tackle.shared.compose.generated.resources.auth_sign_in_title
 import tackle.shared.compose.generated.resources.auth_waiting
 import tackle.shared.compose.generated.resources.default_server
 
 @Composable
 internal fun ScreenAuthorize(
+    component: AuthComponent,
     model: AuthComponent.Model,
     modifier: Modifier = Modifier,
-    onTextInput: (String) -> Unit = {},
-    onLearnMoreClick: () -> Unit = {},
-    onAuthenticateClick: () -> Unit = {},
-    onRegisterClick: () -> Unit = {},
-    onCancelAuthClick: () -> Unit = {},
+    focusOnEntry: Boolean = false,
 ) {
-    val focusManager: FocusManager = LocalFocusManager.current
-    val keyboardController: SoftwareKeyboardController? = LocalSoftwareKeyboardController.current
-    val clearFocus = remember { { focusManager.clearFocus() } }
-    val hideKeyboard = remember { { keyboardController?.hide() } }
-    val defaultServer: String = stringResource(resource = Res.string.default_server)
-    val canRegister = model.isServerInfoLoaded && (model.registrationsOpen == true || model.hasInvitation)
-
-    Column(modifier = modifier.fillMaxSize()) {
-        Column(
-            verticalArrangement = Arrangement.SpaceEvenly,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(weight = 0.5f)
+    MulberryTheme {
+        val heading = remember(component) { FocusRequester() }
+        val visit = component.visit.subscribeAsState().value
+        val waiting = model.isOauthFlowActive
+        val help = remember(component) { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        val focus = LocalFocusManager.current
+        var restore by remember(component) { mutableStateOf(false) }
+        val ime = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        BoxWithConstraints(
+            modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Text(
-                text = stringResource(resource = Res.string.app_label),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.padding(all = 32.dp),
-            )
-
-            Image(
-                painter = painterResource(resource = Res.drawable.auth_logo),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.size(size = 128.dp),
-            )
-        }
-
-        if (model.isOauthFlowActive) {
-            AwaitingSignIn(model, onCancelAuthClick, Modifier.weight(weight = 0.5f))
-            return@Column
-        }
-
-        ScrollableAuthForm(modifier = Modifier.weight(weight = if (canRegister) 0.75f else 0.5f)) {
-            Column(modifier = Modifier.width(width = inputAndInfoWidth)) {
-                TackleTextField(
-                    value = model.textInput,
-                    onValueChange = onTextInput,
-                    singleLine = true,
-                    isError = model.isServerInfoError,
-                    label = {
-                        Text(
-                            text = if (!model.isServerInfoError) {
-                                stringResource(resource = Res.string.auth_server_address)
-                            } else {
-                                stringResource(resource = Res.string.auth_server_address_wrong)
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier
-                                .background(color = MaterialTheme.colorScheme.background)
-                                .padding(horizontal = 8.dp)
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            clearFocus.invoke()
-                            hideKeyboard.invoke()
-                        }
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                )
-
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResource(resource = Res.string.auth_server_recommended),
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Left,
-                        modifier = Modifier
-                            .padding(all = 8.dp)
-                            .weight(weight = 0.5f)
-                            .clickable(onClick = { onTextInput.invoke(defaultServer) }),
-                    )
-
-                    Text(
-                        text = stringResource(resource = Res.string.auth_learn_more),
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Right,
-                        modifier = Modifier
-                            .padding(all = 8.dp)
-                            .weight(weight = 0.5f)
-                            .clickable(onClick = onLearnMoreClick),
-                    )
-                }
-            }
-
-            AnimatedVisibility(visible = model.isLoadingServerInfo) {
-                LoadingDotsText(
-                    text = stringResource(resource = Res.string.auth_server_info_fetch),
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-
-            AnimatedVisibility(visible = model.isServerInfoLoaded) {
-                if (model.isServerInfoLoaded) {
-                    hideKeyboard.invoke()
-                    clearFocus.invoke()
-                }
-
-                ServerInfo(
-                    name = model.serverName,
-                    description = model.serverDescription,
-                    modifier = Modifier
-                        .width(width = inputAndInfoWidth)
-                        .padding(vertical = 8.dp),
-                )
-            }
-
-            if (model.isServerInfoLoaded) RegistrationNotice(model)
-
-            Spacer(modifier = Modifier.weight(weight = 1f))
-
-            if (canRegister) {
-                TextButton(onClick = onRegisterClick) {
-                    val label = when {
-                        model.registrationStarted -> Res.string.auth_register_retry
-                        model.hasInvitation -> Res.string.auth_register_invite
-                        else -> Res.string.auth_register
+            val compact = ime || maxHeight < 560.dp
+            key(waiting) {
+                Column(
+                    Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = if (compact) 12.dp else 32.dp),
+                ) {
+                    SignInHeader(compact)
+                    if (waiting) {
+                        AwaitingSignIn(component, model, heading)
+                    } else {
+                        SignInTitle(heading)
+                        ServerForm(component, model, help)
                     }
-                    Text(text = stringResource(label))
                 }
             }
+        }
+        if (focusOnEntry) {
+            LaunchedEffect(component) {
+                withFrameNanos { }
+                if (component.visit.value.active) heading.requestFocus()
+            }
+        }
+        LaunchedEffect(component, waiting, model.browserAttempt, visit) {
+            val browserScreen = model.browserAttempt > 0 && (waiting || model.isServerInfoLoaded)
+            if (visit.active && !model.isLearnMoreVisible && browserScreen) {
+                keyboard?.hide()
+                withFrameNanos { }
+                heading.requestFocus()
+            }
+        }
+        if (model.isLearnMoreVisible) {
+            LaunchedEffect(component) {
+                restore = true
+                focus.clearFocus()
+                keyboard?.hide()
+            }
+            ServerHelpSheet(component)
+        } else if (restore) {
+            LaunchedEffect(component) {
+                withFrameNanos { }
+                help.requestFocus()
+                restore = false
+            }
+        }
+    }
+}
 
-            TackleButton(
-                text = stringResource(resource = Res.string.auth_existing_account),
-                enabled = model.isServerInfoLoaded,
-                onClick = onAuthenticateClick,
-                modifier = Modifier
-                    .padding(all = 16.dp)
-                    .navigationBarsPadding(),
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SignInHeader(compact: Boolean) = Column {
+    val type = MaterialTheme.typography
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+        modifier = Modifier.padding(bottom = if (compact) 8.dp else 20.dp),
+    ) {
+        SparkIllustration(Modifier.testTag("auth-spark").size(if (compact) 48.dp else 96.dp))
+        Text(
+            stringResource(Res.string.app_label),
+            Modifier.align(Alignment.CenterVertically),
+            color = MaterialTheme.colorScheme.primary,
+            style = if (compact) type.titleLarge else type.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun SignInTitle(target: FocusRequester) = Column {
+    val type = MaterialTheme.typography
+    Text(
+        stringResource(Res.string.auth_sign_in_title),
+        Modifier.testTag("auth-title").focusRequester(target).focusable().semantics { heading() },
+        style = type.headlineSmall,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Text(stringResource(Res.string.auth_instruction), Modifier.padding(top = 8.dp, bottom = 16.dp), style = type.bodyMedium)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ServerForm(component: AuthComponent, model: AuthComponent.Model, help: FocusRequester) = Column {
+    val visit = component.visit.subscribeAsState().value
+    val field = remember { FocusRequester() }
+    val recommended = stringResource(Res.string.default_server)
+    val domain = serverDisplayDomain(model.textInput)
+    val loaded = domain != null && model.isServerInfoLoaded
+    var rejected by remember(component) { mutableStateOf(false) }
+    var attached by remember(component, model) { mutableStateOf(true) }
+    DisposableEffect(component, model) { onDispose { attached = false } }
+
+    fun available() = attached && visit.active && component.visit.value === visit && !model.isLearnMoreVisible
+    fun current() = available() && component.model.value == model
+
+    fun replace(value: String) {
+        if (!current()) return
+        rejected = false
+        component.onTextInput(value)
+        field.requestFocus()
+    }
+
+    // A rejected paste may leave the model unchanged. Drop the field's internal
+    // editing buffer too, so a second paste cannot retain private text in semantics.
+    var reset by remember(component) { mutableStateOf<Any?>(null) }
+    val buffer = reset
+    key(buffer) {
+        AddressField(model, field, rejected, onClear = { replace("") }) { value ->
+            if (reset === buffer && available() && !component.model.value.isLearnMoreVisible) {
+                val input = value.normalizeScheme()
+                rejected = serverDisplayDomain(input) == null && input.isUnsafeAddress()
+                if (rejected) reset = Any()
+                component.onTextInput(if (rejected) "" else input)
+            }
+        }
+        if (rejected) LaunchedEffect(Unit) { field.requestFocus() }
+    }
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (!recommended.equals(domain, ignoreCase = true)) {
+            MulberryButton(
+                recommended, { replace(recommended) }, Modifier.testTag("auth-recommend"),
+                priority = ButtonPriority.Text, size = ButtonSize.Compact,
+            )
+        }
+        MulberryButton(
+            stringResource(Res.string.auth_learn_more),
+            { if (current()) component.onShowLearnMore() },
+            Modifier.testTag("auth-help").focusRequester(help),
+            priority = ButtonPriority.Text, size = ButtonSize.Compact,
+        )
+    }
+    if (loaded) {
+        key(model.textInput) {
+            ServerInfo(
+                name = domain.orEmpty(),
+                description = model.serverDescription,
+                modifier = Modifier.padding(top = 12.dp),
+                title = model.serverName,
+            )
+            RegistrationNotice(model)
+        }
+    }
+    key(model.textInput, loaded, visit, model.browserAttempt) {
+        MulberryButton(
+            stringResource(Res.string.auth_existing_account),
+            { if (current()) component.onAuthenticateClick() },
+            Modifier.padding(top = 24.dp).fillMaxWidth().testTag("auth-login"),
+            enabled = loaded,
+        )
+        if (loaded && model.registrationAvailable) {
+            MulberryButton(
+                stringResource(model.registrationLabel()), { if (current()) component.onRegisterClick() },
+                Modifier.fillMaxWidth().testTag("auth-register"), priority = ButtonPriority.Text,
             )
         }
     }
 }
 
+private val AuthComponent.Model.registrationAvailable: Boolean
+    get() = registrationsOpen == true || hasInvitation
+
+private fun AuthComponent.Model.registrationLabel() = when {
+    registrationStarted -> Res.string.auth_register_retry
+    hasInvitation -> Res.string.auth_register_invite
+    else -> Res.string.auth_register
+}
+
+private fun String.normalizeScheme(): String {
+    val text = trim()
+    return when {
+        text.startsWith("https://", ignoreCase = true) -> "https://" + text.substringAfter("://")
+        text.startsWith("http://", ignoreCase = true) -> "http://" + text.substringAfter("://")
+        else -> this
+    }
+}
+
+private val partialHandle = Regex("""@?[\w.-]*@[\w.-]*""")
+
+private val incompleteOrigin = Regex("""(?:https?://)?[\w.-]+(?::\d{0,5})?/?""")
+
+private fun String.isUnsafeAddress(): Boolean {
+    val text = trim()
+    if ("https://".startsWith(text, true) || "http://".startsWith(text, true) || partialHandle.matches(text)) return false
+    val port = text.removeSuffix("/").substringAfterLast(':', "").toIntOrNull()
+    return !incompleteOrigin.matches(text) || (port != null && port > MAX_PORT)
+}
+
+private const val MAX_PORT = 65535
+
 @Composable
-private fun RegistrationNotice(model: AuthComponent.Model) {
+private fun AddressField(
+    model: AuthComponent.Model,
+    field: FocusRequester,
+    rejected: Boolean,
+    onClear: () -> Unit,
+    onEdit: (String) -> Unit,
+) = Column {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val invited = "/invite/" in model.textInput
+    var done by remember(model.textInput) { mutableStateOf(false) }
+    val incomplete = done && model.textInput.isNotBlank() && serverDisplayDomain(model.textInput) == null
+    val failed = rejected || model.isServerInfoError || incomplete
+    val clear = stringResource(Res.string.auth_clear)
+    // Keep the original invitation solely in Auth. Even unmerged editable semantics get just the domain.
+    MulberryTextField(
+        value = if (invited) serverDisplayDomain(model.textInput).orEmpty() else model.textInput,
+        onValueChange = onEdit,
+        label = stringResource(Res.string.auth_server_address),
+        modifier = Modifier.testTag("auth-address").focusRequester(field),
+        placeholder = "example.social",
+        errorMessage = if (failed) stringResource(Res.string.auth_server_address_wrong) else null,
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = {
+            done = true
+            focus.clearFocus()
+            keyboard?.hide()
+        }),
+        trailingIcon = if (model.textInput.isEmpty() && !rejected) null else {
+            @Composable {
+                IconButton(onClear, Modifier.size(48.dp).testTag("auth-clear").semantics { contentDescription = clear }) {
+                    AtlasGlyph(AtlasIcon.ATTACHMENT_CANCEL)
+                }
+            }
+        },
+    )
+    val status = when {
+        model.isLoadingServerInfo -> Res.string.auth_server_info_fetch
+        invited && !failed -> Res.string.auth_invited
+        else -> null
+    }
+    if (status != null) {
+        Text(
+            stringResource(status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun RegistrationNotice(model: AuthComponent.Model) = Column {
+    model.browserNotice?.let { notice ->
+        val label = when (notice) {
+            BrowserNotice.LOGIN_FAILED -> Res.string.auth_browser_login_failed
+            BrowserNotice.REGISTRATION_FAILED -> Res.string.auth_browser_registration_failed
+            BrowserNotice.REOPENED -> Res.string.auth_browser_reopened
+        }
+        val failure = notice != BrowserNotice.REOPENED
+        Text(
+            stringResource(label),
+            Modifier.padding(top = 12.dp).testTag("auth-browser-status").semantics {
+                liveRegion = if (failure) LiveRegionMode.Assertive else LiveRegionMode.Polite
+            },
+            color = if (failure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     val notice = when {
         model.registrationStarted -> Res.string.auth_registration_pending
         model.registrationsOpen == false && !model.hasInvitation -> Res.string.auth_registration_closed
         model.approvalRequired -> Res.string.auth_registration_approval
-        else -> return
+        else -> return@Column
     }
     Text(
         text = stringResource(notice),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.width(inputAndInfoWidth).padding(horizontal = 16.dp),
+        modifier = Modifier.padding(top = 12.dp).testTag("auth-notice").semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 
 @Composable
-private fun ScrollableAuthForm(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .heightIn(min = maxHeight)
-                .padding(top = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = content,
-        )
+private fun AwaitingSignIn(component: AuthComponent, model: AuthComponent.Model, target: FocusRequester) {
+    val visit = component.visit.subscribeAsState().value
+    val registering = model.registrationActive
+    val colors = MaterialTheme.colorScheme
+    fun cancel() {
+        if (visit.active && component.visit.value === visit && component.model.value == model) component.onCancelAuthClick()
     }
-}
-
-@Composable
-private fun AwaitingSignIn(model: AuthComponent.Model, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    key(visit, model.browserAttempt) { BackHandler(component.backHandler, visit.active, ::cancel) }
     Column(
-        modifier = modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxWidth().onPreviewKeyEvent {
+            if (it.key != Key.Escape) return@onPreviewKeyEvent false
+            if (it.type == KeyEventType.KeyUp) cancel()
+            true
+        },
     ) {
         Text(
-            text = stringResource(if (model.registrationActive) Res.string.auth_registration_waiting else Res.string.auth_waiting),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
+            stringResource(if (registering) Res.string.auth_registration_waiting else Res.string.auth_waiting),
+            Modifier.testTag("auth-waiting").focusRequester(target).focusable().semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
         )
-        Text(text = model.textInput, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
-        TackleButton(
-            text = stringResource(if (model.registrationActive) Res.string.auth_registration_cancel else Res.string.auth_cancel),
-            onClick = onCancel,
+        Text(
+            serverDisplayDomain(model.textInput).orEmpty().lowercase(),
+            Modifier.padding(top = 16.dp, bottom = 8.dp).testTag("auth-domain"),
+            color = colors.primary,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
         )
+        Text(
+            stringResource(if (registering) Res.string.auth_browser_registration_hint else Res.string.auth_browser_login_hint),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        key(visit, model.browserAttempt) {
+            MulberryButton(
+                stringResource(if (registering) Res.string.auth_registration_cancel else Res.string.auth_cancel),
+                ::cancel,
+                Modifier.padding(top = 24.dp).fillMaxWidth().testTag("auth-cancel").border(1.dp, colors.primary, TackleShapes.control),
+                priority = ButtonPriority.Text,
+            )
+        }
     }
 }
-
-private val inputAndInfoWidth = 320.dp

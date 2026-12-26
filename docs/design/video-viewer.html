@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Просмотр видео · D08.7 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+[hidden] { display: none !important }
+.scene { position: relative; overflow-wrap: anywhere; height: 688px }
+.viewer { height: 100%; display: flex; flex-direction: column; background: #0C0B0E; color: #FCFBFC }
+button {
+  min-width: 48px; min-height: 48px; border: 0; border-radius: 12px; color: inherit;
+  background: transparent; cursor: pointer; padding: 0; font: inherit; display: grid; place-items: center;
+}
+button:hover:enabled { background-color: #88888824 }
+button:disabled { cursor: default }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.scene :focus-visible { outline-color: currentColor; outline-offset: -3px }
+header { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; font-weight: 600 }
+i { display: block; width: 24px; height: 24px; background: currentColor; mask: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxwYXRoIGQ9Ik01IDVMMTkgMTlNMTkgNUw1IDE5Ii8+Cjwvc3ZnPgo=) center/contain no-repeat }
+.download i { mask-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxwYXRoIGQ9Ik0xMiAzVjE1TTcgMTFMMTEgMTVRMTIgMTYgMTMgMTVMMTcgMTFNMyAxNFYxNlEzIDIxIDggMjFIMTZRMjEgMjEgMjEgMTZWMTQiLz4KPC9zdmc+Cg==) }
+.download:disabled:not(.complete) i { opacity: .5 }
+.download.complete i { mask-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxwYXRoIGQ9Ik0zIDEyLjVMOCAxNy41UTkgMTguNSAxMCAxNy41TDIxIDYuNSIvPgo8L3N2Zz4K) }
+.description { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain }
+.alt span { padding: 4px 6px; border-radius: 8px; background: #353139; line-height: 1.2 }
+.scrim { position: absolute; inset: 0; background: #0008; display: flex; align-items: end }
+.sheet { width: 100%; display: flex; flex-direction: column; max-height: 86%; border-radius: 20px 20px 0 0; background: var(--surface) }
+.sheet::before { content: ""; flex: none; width: 32px; height: 4px; margin: 12px auto 4px; border-radius: 2px; background: var(--muted) }
+.sheet header { padding: 0 8px 8px 20px }
+h3 { margin: 0; font-size: 1.125em; line-height: 1.25; font-weight: 600 }
+.description { padding: 0 20px 24px }
+.reopen { height: 100%; width: 100%; color: var(--accent); font-weight: 600 }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+.frame { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0 }
+.frame:enabled { background: url(video-sample.png) center/contain no-repeat }
+.viewer header { position: relative; background: linear-gradient(#0c0b0edb, #0c0b0eb3, transparent) }
+.center, .message {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  display: flex; align-items: center; gap: 20px;
+}
+.center button { background: #0C0B0EBF; border-radius: 50% }
+.center button:hover { background: #0C0B0EEB }
+.center .play { width: 64px; height: 64px }
+svg { width: 24px; height: 24px }
+.center svg { width: 32px; height: 32px }
+.controls {
+  position: absolute; bottom: 0; width: 100%; padding: 12px 8px 4px;
+  background: linear-gradient(transparent, #0c0b0ec9 16%, #0c0b0ef2);
+}
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between }
+.time { flex: 1; white-space: nowrap; font-size: .875em; font-variant-numeric: tabular-nums; padding: 0 8px }
+.alt { font-size: .75em; font-weight: 600 }
+.seek { display: block; margin: 0 8px; width: calc(100% - 16px); height: 48px; accent-color: #F39BCB; cursor: pointer; color-scheme: dark }
+.message { width: 100%; text-align: center; flex-direction: column; padding: 0 12px; gap: 8px }
+.retry { background: #353139; padding: 0 16px }
+.viewer.quiet > :not(.frame), .viewer.waiting :is(.center, .row > :not(.alt), .seek) { display: none }
+.scene { container-type: inline-size }
+@container (width < 360px) {
+  .large .time { order: 1; flex-basis: 100%; text-align: center }
+}
+:root:has(#orientation [value=landscape]:checked) article { width: 688px }
+:root:has(#orientation [value=landscape]:checked) .scene { height: var(--width) }
+@media (max-width: 391px) {
+  .large .scene { min-height: 360px }
+}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.7 · Утверждён A</nav>
+<h1>Просмотр видео</h1>
+<p>Выбран A с паузой в центре. Нажмите на кадр, чтобы скрыть или вернуть управление. Перетащите ползунок или используйте стрелки на шкале.</p>
+<form>
+  <label>Состояние<select id="state"><option value="playing">Воспроизведение</option><option value="paused">Пауза</option><option value="loading">Загрузка</option><option value="error">Ошибка</option></select></label>
+  <label>Ориентация<select id="orientation"><option value="portrait">Портретная</option><option value="landscape">Альбомная</option></select></label>
+  <label>Описание<select id="caption"><option value="short">Короткое</option><option value="long">Длинное</option><option value="none">Нет</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>В варианте A двойное нажатие слева перематывает видео на 10 секунд назад, справа — на 10 секунд вперёд. Через 3 секунды воспроизведения управление скрывается. Статичный макет не моделирует двойное нажатие и таймер. Их нужно проверить в M01b. Кадр неподвижен, время меняется вручную. Кнопки имитируют воспроизведение, звук и скачивание. Настройки звука и файлы остаются без изменений. Автозапуск и начальное состояние звука пока не выбраны.</footer>
+<script>
+const find = selector => document.querySelector(selector)
+const state = find('#state')
+const caption = find('#caption')
+const variants = [
+  ['A', 'Пауза в центре', 'Крупная кнопка поверх кадра. Снизу остаются ALT, время, звук и шкала.'],
+  ['B', 'Управление внизу', 'Кадр свободен. Воспроизведение, время, звук и ALT собраны над шкалой.'],
+  ['C', 'Шаг в 10 секунд', 'По сторонам от паузы можно отмотать на 10 секунд назад или вперёд.']
+]
+function icon(content) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${content}</svg>`
+}
+const play = '<button class="play"></button>'
+const skip = icon('<path d="M4 8a9 9 0 1 1 0 8M4 3v5h5"/><text x="12" y="15.5" stroke="none" fill="currentColor" font-size="8" font-weight="600" text-anchor="middle">10</text>')
+function createViewer([id, title, note]) {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `
+    <h2><span>${id}</span>${title}</h2>
+    <div class="scene viewport">
+      <div class="viewer">
+        <button class="frame" aria-label="Скрыть управление"></button>
+        <header>
+          <button class="close" aria-label="Закрыть просмотр"><i></i></button>
+          <button class="download" aria-label="Скачать видео"><i></i></button>
+        </header>
+        <div class="message" role="status" hidden>
+          <span></span><button class="retry">Повторить</button>
+        </div>
+        <div class="center">
+          ${id === 'C' ? `<button class="back" aria-label="Назад на 10 секунд">${skip}</button>` : ''}
+          ${id === 'B' ? '' : play}
+          ${id === 'C' ? `<button class="forward" aria-label="Вперёд на 10 секунд">${skip.replace('d="M4','transform="translate(24 0) scale(-1 1)" d="M4')}</button>` : ''}
+        </div>
+        <div class="controls">
+          <div class="row">
+            ${id === 'B' ? play : ''}
+            <span class="time"></span>
+            <button class="sound"></button>
+            <button class="alt" aria-label="ALT · Описание видео"><span>ALT</span></button>
+          </div>
+          <input class="seek" type="range" min="0" max="42" value="14" aria-label="Позиция видео">
+        </div>
+      </div>
+      <div class="scrim" hidden>
+        <section class="sheet" role="dialog" aria-label="Описание видео">
+          <header><h3>Описание видео</h3><button class="dismiss" aria-label="Закрыть описание"><i></i></button></header>
+          <div class="description" tabindex="0"></div>
+        </section>
+      </div>
+      <button class="reopen" hidden>Открыть видео</button>
+    </div>
+    <p>${note}</p>`
+  find('main').append(article)
+  const get = selector => article.querySelector(selector)
+  const viewer = get('.viewer')
+  const frame = get('.frame')
+  const seek = get('.seek')
+  const alt = get('.alt')
+  if (id !== 'B') get('.row').prepend(alt)
+  const sound = get('.sound')
+  const download = get('.download')
+  const toggle = get('.play')
+  const sheet = get('.scrim')
+  const reopen = get('.reopen')
+
+  function setPlaying(playing) {
+    toggle.ariaLabel = playing ? 'Пауза' : 'Воспроизвести'
+    toggle.innerHTML = icon(playing
+      ? '<path stroke-width="4" d="M8 6v12M16 6v12"/>'
+      : '<path fill="currentColor" d="M7 4v16l13-8Z"/>')
+    toggle.dataset.playing = playing
+  }
+  function updateTime() {
+    const time = '0:' + seek.value.padStart(2, '0')
+    get('.time').textContent = time + ' / 0:42'
+    seek.ariaValueText = time + ' из 0:42'
+    if (seek.value === seek.max) setPlaying(false)
+  }
+  seek.oninput = updateTime
+  toggle.onclick = () => {
+    if (seek.value === seek.max) {
+      seek.value = 0
+      updateTime()
+    }
+    setPlaying(toggle.dataset.playing !== 'true')
+  }
+  if (id === 'C') {
+    get('.back').onclick = () => { seek.stepDown(10); updateTime() }
+    get('.forward').onclick = () => { seek.stepUp(10); updateTime() }
+  }
+  function setMuted(muted) {
+    sound.dataset.muted = muted
+    sound.ariaLabel = muted ? 'Включить звук' : 'Выключить звук'
+    sound.innerHTML = icon('<path d="M3 9h4l5-4v14l-5-4H3Z"/>' + (muted
+      ? '<path d="M16 10l5 5m0-5-5 5"/>'
+      : '<path d="M16 9q3 3 0 6m2.5-9q6 6 0 12"/>'))
+  }
+  setMuted(false)
+  sound.onclick = () => setMuted(sound.dataset.muted !== 'true')
+  download.onclick = () => {
+    download.classList.add('complete')
+    download.ariaLabel = 'Скачивание завершено в макете'
+    download.disabled = true
+  }
+  function hideControls(hidden) {
+    viewer.classList.toggle('quiet', hidden)
+    frame.ariaLabel = hidden ? 'Показать управление' : 'Скрыть управление'
+  }
+  frame.onclick = () => hideControls(!viewer.classList.contains('quiet'))
+  function showDescription(open) {
+    viewer.inert = open
+    sheet.hidden = !open
+    if (open) get('.dismiss').focus()
+    else alt.focus()
+  }
+  alt.onclick = () => showDescription(true)
+  get('.dismiss').onclick = () => showDescription(false)
+  sheet.onclick = event => { if (event.target === sheet) showDescription(false) }
+  get('.close').onclick = () => {
+    viewer.hidden = true
+    reopen.hidden = false
+    reopen.focus()
+  }
+  article.onkeydown = event => {
+    if (event.key !== 'Escape' || viewer.hidden) return
+    if (!sheet.hidden) showDescription(false)
+    else get('.close').click()
+  }
+  function showState(mode) {
+    hideControls(false)
+    viewer.hidden = false
+    reopen.hidden = true
+    download.classList.remove('complete')
+    download.disabled = false
+    download.ariaLabel = 'Скачать видео'
+    const waiting = mode === 'loading' || mode === 'error'
+    viewer.classList.toggle('waiting', waiting)
+    frame.disabled = waiting
+    get('.message').hidden = !waiting
+    get('.message span').textContent = mode === 'error' ? 'Не удалось загрузить видео' : 'Загрузка…'
+    get('.retry').hidden = mode !== 'error'
+    setPlaying(mode === 'playing')
+    seek.value = 14
+    updateTime()
+  }
+  function updateCaption() {
+    alt.hidden = caption.value === 'none'
+    get('.description').textContent = 'Паром на озере в лучах заходящего солнца.' +
+      (caption.value === 'long' ? ' Паром медленно пересекает озеро. На воде за кормой тянется светлая полоса. Закат окрашивает небо и воду в тёплые тона. На дальнем берегу видны тёмные силуэты гор. Камера остаётся на берегу и следит за паромом до конца записи.' : '')
+  }
+  get('.retry').onclick = () => { showState('paused'); toggle.focus() }
+  reopen.onclick = () => { showState(state.value); get('.close').focus() }
+  state.addEventListener('change', () => showState(state.value))
+  caption.addEventListener('change', () => {
+    if (caption.value === 'none' && !sheet.hidden) showDescription(false)
+    updateCaption()
+  })
+  showState(state.value)
+  updateCaption()
+}
+variants.forEach(createViewer)
+function resize() {
+  const root = document.documentElement
+  root.style.setProperty('--width', find('#width').value + 'px')
+  root.style.setProperty('--scale', find('#scale').value)
+  root.classList.toggle('large', find('#scale').value === '1.6')
+}
+find('form').onchange = resize
+resize()
+</script>
+</body>
+</html>

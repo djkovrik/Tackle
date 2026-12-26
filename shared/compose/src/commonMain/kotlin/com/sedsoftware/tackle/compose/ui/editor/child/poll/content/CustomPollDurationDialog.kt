@@ -12,10 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.sedsoftware.tackle.compose.extension.getTitle
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
-import com.sedsoftware.tackle.editor.poll.EditorPollComponent
 import com.sedsoftware.tackle.editor.poll.model.PollDuration
 import com.sedsoftware.tackle.editor.poll.model.PollDuration.NOT_SELECTED
 import com.sedsoftware.tackle.editor.poll.model.PollDuration.THREE_DAYS
@@ -23,24 +21,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
 import tackle.shared.compose.generated.resources.editor_poll_duration
-
-@Composable
-internal fun CustomPollDurationDialog(
-    model: EditorPollComponent.Model,
-    modifier: Modifier = Modifier,
-    onDismiss: () -> Unit = {},
-    onConfirmation: (PollDuration) -> Unit = {},
-) {
-    Dialog(onDismissRequest = { onDismiss() }) {
-        CustomPollDurationDialogContent(
-            availableDurations = model.availableDurations,
-            selectedDuration = model.duration,
-            onDismiss = onDismiss,
-            onConfirmation = onConfirmation,
-            modifier = modifier,
-        )
-    }
-}
 
 @Composable
 private fun CustomPollDurationDialogContent(

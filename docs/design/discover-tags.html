@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Теги · D08.19 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.tabs { display: flex; position: relative; padding: 6px 0; border-top: 1px solid var(--line) }
+.tabs button { position: relative; flex: 1 }
+.tabs [aria-current] { color: var(--accent) }
+[hidden] { display: none !important }
+
+.scene { display: flex; flex-direction: column; height: 656px }
+.scene > * { flex: none }
+.search, .field, .filters, .result, .row { display: flex; align-items: center }
+.search { padding: 8px 16px }
+.field { flex: 1; min-width: 0; border-radius: 14px; color: var(--on-neutral); background: var(--neutral); padding-left: 14px; gap: 10px; min-height: 48px }
+.field svg { flex: none }
+.filters { overflow-x: auto; padding-inline: 8px; scrollbar-width: none; border-bottom: 1px solid var(--line) }
+.filters button { flex: none; padding: 0 8px; font-size: .8125em; font-weight: 500; color: var(--muted) }
+.filters [aria-pressed=true] { color: var(--accent); font-weight: 600; border-radius: 0; box-shadow: inset 0 -2px }
+.scene .results { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin }
+.tabs button { cursor: default }
+.tabs button:hover { background: transparent }
+.tabs [aria-current] svg { background: var(--tint); padding: 6px 10px; width: 44px; height: 36px }
+.tabs [aria-current] svg { border-radius: 12px }
+
+.scene { position: relative }
+.field { font: inherit; justify-content: start; color: var(--muted) }
+.search { padding-right: 4px; gap: 4px }
+.filters { scrollbar-width: thin }
+.filters button { flex: 1 0 auto; padding-inline: 7px }
+button:disabled { cursor: default }
+button:disabled:hover { background: transparent }
+.bar {
+  display: grid; grid-template-columns: 48px minmax(0,1fr) auto; gap: 0 8px;
+  align-items: center; padding: 8px 16px 8px 4px;
+}
+.back { grid-row: 1 / 3 }
+h3 { font-size: 1.25em; font-weight: 600; margin: 0; line-height: 1.25 }
+.title { grid-column: 2; align-self: end }
+.stats { grid-column: 2; align-self: start; margin-top: 2px; text-wrap: pretty }
+.bar:not(.split) { padding-right: 8px; column-gap: 4px }
+.bar:not(.split) .follow { padding-inline: 10px }
+.bar:not(.split) .title:has(+ .stats[hidden]) { align-self: center; grid-row: 1 / 3 }
+.bar button:last-child { grid-column: 3; grid-row: 1 / 3 }
+.split { grid-template-columns: 48px 1fr auto; row-gap: 6px }
+.split .back { grid-row: 1 }
+.split .title { grid-area: 1 / 2 / 2 / 4; align-self: center }
+.split .stats { grid-area: 2 / 1 / 3 / 3; align-self: center; margin: 0 0 0 12px }
+.split button:last-child { grid-row: 2 }
+.split:has(.stats[hidden]) button:last-child { grid-column: 1 / -1; margin-left: 12px }
+.stack .stats { grid-column: 1 / -1 }
+.stack button:last-child { grid-area: 3 / 1 / 4 / -1; margin-left: 12px }
+.follow, .retry, .return { font-size: .875em; font-weight: 600; padding: 8px 16px }
+.bar .follow { white-space: nowrap }
+.follow { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent) }
+.follow:hover { background: var(--accent); opacity: .9 }
+.follow:focus-visible { outline-color: var(--on-accent) }
+.follow.following { color: var(--accent); background: transparent; border-color: currentColor }
+
+.toolbar { display:flex; align-items:center; padding:8px 4px; gap:4px; border-bottom:1px solid var(--line) }
+.toolbar h3 { flex:1 }
+.tag { width:100%; padding:10px 16px; gap:12px; border-radius:0; text-align:left; justify-content:space-between; border-bottom:1px solid var(--line) }
+.tag strong { display:block; font-weight:600 }
+small,.caption { display:block; color:var(--muted); font-size:.8125em; line-height:1.385 }
+.tag small { margin-top:2px }
+.tag svg { width:60px; height:28px; color:var(--accent); stroke-width:1.8 }
+.caption { padding:8px 16px 0; text-align:right }
+.count { font-size:.875em; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap }
+#B .tag { padding-block:8px }
+.feedback { display:grid; text-align:center; justify-items:center; padding:20px 16px; gap:4px }
+.retry { color:var(--accent) }
+.feed { border-bottom:1px solid var(--line) }
+.post { padding:12px 16px; border-bottom:1px solid var(--line) }
+.post small { margin-bottom:8px }
+.post span { color:var(--accent) }
+footer { margin-top:16px }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.19 · Обзор</nav>
+<h1>Популярные теги и подписки</h1>
+<p>Утверждены C для популярных тегов и B для подписок. Сохраняем порядок сервера. Откройте ленту тега, измените подписку и вернитесь стрелкой или Esc. Восстановятся позиция прокрутки и фокус. У каждого варианта свой список подписок.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Раздел<select id="source"><option value="popular">Популярные теги</option><option value="followed">Подписки на теги</option></select></label>
+  <label>Сценарий<select id="state">
+    <option value="ready">Обычный список</option><option value="long">Длинные теги</option>
+    <option value="missing">Пропуски и нули</option><option value="empty">Пусто</option>
+    <option value="error">Ошибка загрузки</option><option value="more">Ошибка дозагрузки</option>
+  </select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-tab_home" viewBox="0 0 24 24"><path d="M3 12C3 9.4 3.7 8.3 5.7 6.8L8.7 4.55C11 2.8 13 2.8 15.3 4.55L18.3 6.8C20.3 8.3 21 9.4 21 12V16.3Q21 21 16.7 21Q15 21 15 19.3V16.5a3 3 0 0 0-6 0V19.3Q9 21 7.3 21Q3 21 3 16.3Z"/></symbol>
+  <symbol id="icon-tab_explore" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21"/></symbol>
+  <symbol id="icon-tab_publications" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.35,8.52Q17,7 15.48,7.65L11.52,9.35Q10,10 9.35,11.52L7.65,15.48Q7,17 8.52,16.35L12.48,14.65Q14,14 14.65,12.48Z"/></symbol>
+  <symbol id="icon-tab_notifications" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/></symbol>
+  <symbol id="icon-tab_profile" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 19C4 12 20 12 20 19Q20 21 17 21H7Q4 21 4 19Z"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></symbol>
+  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.7 5M20 4v6h-6"/></symbol>
+</svg>
+<main></main>
+<footer>Вымышленные данные. При неполной неделе скрываем статистику и график. Ноль учитываем как значение. У каждого графика своя шкала, слева самый ранний день. Подписка и повтор загрузки работают локально. Поиск и вкладки показаны для контекста. <a href="explore-home.html#B">Обзор</a> · <a href="tag-timeline.html#B">Лента тега</a></footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+const tabs = [
+  ['tab_home', 'Главная'], ['tab_explore', 'Обзор'], ['tab_publications', 'Публикации'],
+  ['tab_notifications', 'Уведомления'], ['tab_profile', 'Профиль']
+]
+
+
+const variants = [
+  ['A','Две строки','Под каждым тегом указаны число публикаций и период.'],
+  ['B','Утверждён для подписок','Числа выровнены справа. Период указан один раз над списком.'],
+  ['C','Утверждён для популярных тегов','Справа видно, как менялось число публикаций по дням.']
+]
+const names = ['фотография','город','книги','иллюстрация','opensource','путешествия','музыка','велосипед','архитектура','кофе','дизайн','птицы','кино','наука','лето','керамика','сад','утро','мастерская','прогулки']
+const weeks = [
+  [112,180,135,224,196,192,245], [220,142,102,166,124,152,107],
+  [68,85,192,103,87,105,138], [84,89,123,170,146,75,64],
+  [55,70,56,126,112,97,126], [146,124,86,48,67,62,102]
+]
+const get = id => document.getElementById(id)
+const format = number => String(number).replace(/\B(?=(\d{3})+(?!\d))/g,' ')
+const plural = new Intl.PluralRules('ru')
+function tagData(i,state) {
+  let name = names[i]
+  let days = weeks[i] || weeks[i%6].map(n => Math.floor(n/(i-4)))
+  if (state==='long' && i<3) name = ['фотографияисторическихрайоновСанктПетербурга','InternationalStreetPhotographyChallenge','книжныйклубвыходногодня'][i]
+  if (state==='missing' && i<5) days = [[],[0,0,0,0,0,0,0],[2,5,null,4,1,3,2],[1,2,3],[0,1,0,0,0,0,0]][i]
+  // Each slot represents one specific calendar day, oldest first.
+  if (days.length!==7 || !days.every(n => Number.isSafeInteger(n) && n>=0)) return {i,name,stats:''}
+  const total = days.reduce((sum,n) => sum+n,0)
+  const noun = {one:'публикация',few:'публикации',many:'публикаций'}[plural.select(total)]
+  return {i,name,days,count:format(total),stats:format(total)+' '+noun+' за 7 дней'}
+}
+function graph(days) {
+  const max = Math.max(1,...days)
+  const points = days.map((n,i) => (3+i*9)+','+(25-22*n/max)).join(' ')
+  return '<svg viewBox="0 0 60 28" aria-hidden="true"><polyline points="'+points+'"/></svg>'
+}
+const panels = variants.map(([id,title,detail]) => {
+  const panel = document.createElement('article')
+  panel.id = id
+  panel.innerHTML = '<h2><span>'+id+'</span>'+title+'</h2><p>'+detail+'</p><div class="scene viewport"></div>'
+  document.querySelector('main').append(panel)
+  const scene = panel.querySelector('.scene')
+  const find = selector => scene.querySelector(selector)
+  const subscriptions = new Set(names.map((_,i)=>i).filter(i=>i!==0 && i!==6))
+  const positions = {popular:0,followed:0}
+  let source, state, list, active
+  function showList(reset=false) {
+    if (list && !active) positions[source] = list.scrollTop
+    active = null
+    source = get('source').value
+    state = get('state').value
+    if (reset) positions.popular = positions.followed = 0
+    scene.innerHTML = source==='followed' ? `
+        <div class="toolbar">
+          <button class="back" aria-label="Назад">${icon('back')}</button>
+          <h3>Подписки на теги</h3>
+          <button class="refresh" aria-label="Обновить">${icon('refresh')}</button>
+        </div>
+        <div class="results" tabindex="0" aria-live="polite"></div>` : `
+        <div class="search">
+          <button class="field" disabled>${icon('tab_explore')}Поиск</button>
+          <button class="refresh" aria-label="Обновить">${icon('refresh')}</button>
+        </div>
+        <div class="filters">${['Теги','Посты','Ссылки','Люди'].map(t => `<button disabled aria-pressed="${t==='Теги'}">${t}</button>`).join('')}</div>
+        <div class="results" tabindex="0" aria-live="polite"></div>
+        <nav class="tabs" aria-label="Вкладки ${id}">
+          ${tabs.map(([key,name],i) => `<button disabled aria-label="${name}" ${i===1?'aria-current="page"':''}>${icon(key)}</button>`).join('')}
+        </nav>`
+    list = find('.results')
+    if (find('.back')) find('.back').onclick = () => {
+      get('source').value = 'popular'
+      render()
+      find('.refresh').focus()
+    }
+    find('.refresh').onclick = () => { state='ready'; draw() }
+    draw()
+    list.scrollTop = positions[source]
+  }
+
+  function draw() {
+    let data = names.map((_,i)=>tagData(i,state)).filter(tag=>source==='popular'||subscriptions.has(tag.i))
+    if (state==='more') data = data.slice(0,5)
+    const failure = state==='error'
+    const empty = source==='popular' ? 'Популярных тегов пока нет' : 'Вы пока не подписаны на теги'
+    if (failure || state==='empty' || !data.length) {
+      list.innerHTML = '<div class="feedback">'+(failure?'Не удалось загрузить теги<button class="retry">Повторить</button>':empty)+'</div>'
+    } else {
+      const heading = id==='B' && data.some(tag=>tag.stats) ? '<div class="caption">Постов за 7 дней</div>' : ''
+      list.innerHTML = heading + data.map(tag => `
+        <button class="tag" data-tag="${tag.i}" aria-label="#${tag.name}${tag.stats?', '+tag.stats:''}${id==='C' && tag.days?', по дням от раннего к позднему — '+tag.days.join(', '):''}">
+          <span><strong>#${tag.name}</strong>${id!=='B' && tag.stats?'<small>'+tag.stats+'</small>':''}</span>
+          ${id==='B' && tag.stats?'<span class="count">'+tag.count+'</span>':''}
+          ${id==='C' && tag.days?graph(tag.days):''}
+        </button>`).join('') + (state==='more'?'<div class="feedback">Не удалось загрузить ещё теги<button class="retry">Повторить</button></div>':'')
+      list.querySelectorAll('.tag').forEach((row,index)=>row.onclick = ()=>openTag(data[index],index))
+    }
+    if (find('.retry')) find('.retry').onclick = () => {
+      const offset = list.scrollTop
+      const next = list.querySelectorAll('.tag').length
+      state = 'ready'
+      draw()
+      list.scrollTop = offset
+      ;(list.querySelectorAll('.tag')[next] || list).focus({preventScroll:true})
+    }
+  }
+  function openTag(tag,index) {
+    active = tag
+    positions[source] = list.scrollTop
+    const saved = [...scene.children]
+    scene.innerHTML = `<div class="results" tabindex="0">
+      <div class="bar feed">
+        <button class="back" aria-label="Назад">${icon('back')}</button>
+        <h3 class="title">#${tag.name}</h3>
+        <small class="stats" ${tag.stats?'':'hidden'}>${tag.stats}</small>
+        <button class="follow">Подписаться</button>
+      </div>
+      <div class="post"><strong>Лиза Морина</strong><small>@lisa@photo.social · 9 дн.</small>Собираю подборку по теме <span>#${tag.name}</span>. Что посоветуете добавить?</div>
+      <div class="post"><strong>Илья Соколов</strong><small>@ilya@city.social · 12 дн.</small>По субботам встречаемся в городской библиотеке. Тема следующей встречи — <span>#${tag.name}</span>.</div>
+    </div>`
+    const button = find('.follow')
+    function update() {
+      const following = subscriptions.has(tag.i)
+      button.textContent = following?'Отписаться':'Подписаться'
+      button.classList.toggle('following',following)
+    }
+    button.onclick = () => {
+      if (subscriptions.has(tag.i)) subscriptions.delete(tag.i)
+      else subscriptions.add(tag.i)
+      update()
+    }
+    find('.back').onclick = () => {
+      active = null
+      scene.replaceChildren(...saved)
+      draw()
+      list.scrollTop = positions[source]
+      const rows = list.querySelectorAll('.tag')
+      const target = find('[data-tag="'+tag.i+'"]') || rows[Math.min(index,rows.length-1)] || list
+      target.focus({preventScroll:true})
+    }
+    measure()
+    update()
+    find('.back').focus({preventScroll:true})
+  }
+  function measure() {
+    if (!active) return
+    const bar = find('.bar')
+    const button = find('.follow')
+    const label = button.textContent
+    bar.classList.remove('split','stack')
+    const wraps = el => el.offsetHeight>Math.ceil(parseFloat(getComputedStyle(el).lineHeight))
+    for (const text of ['Подписаться','Отписаться']) {
+      button.textContent = text
+      if (wraps(find('.title')) || wraps(find('.stats'))) {
+        bar.classList.add('split')
+        const stats = find('.stats')
+        if (!stats.hidden && stats.offsetWidth<parseFloat(getComputedStyle(stats).fontSize)*6) bar.classList.add('stack')
+        break
+      }
+    }
+    button.textContent = label
+  }
+  scene.onkeydown = event => {
+    if (event.key==='Escape' && find('.back')) find('.back').click()
+  }
+  new ResizeObserver(measure).observe(scene)
+  return {showList,measure}
+})
+function render(event) {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  for (const panel of panels) {
+    if (!event || ['source','state'].includes(event.target.id)) panel.showList(event?.target.id==='state')
+    else panel.measure()
+  }
+}
+document.querySelector('form').onchange = render
+render()
+document.fonts.ready.then(()=>panels.forEach(panel=>panel.measure()))
+</script>
+</body>
+</html>

@@ -1,245 +1,167 @@
 package com.sedsoftware.tackle.compose.ui.notifications
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.sedsoftware.tackle.compose.widget.TackleButton
-import com.sedsoftware.tackle.compose.widget.TackleTextField
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
-import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.edit_save
-import tackle.shared.compose.generated.resources.history_close
-import tackle.shared.compose.generated.resources.push_all
-import tackle.shared.compose.generated.resources.push_allow
-import tackle.shared.compose.generated.resources.push_app_settings
-import tackle.shared.compose.generated.resources.push_ask
-import tackle.shared.compose.generated.resources.push_channel_settings
-import tackle.shared.compose.generated.resources.push_code
-import tackle.shared.compose.generated.resources.push_disable
-import tackle.shared.compose.generated.resources.push_enable
-import tackle.shared.compose.generated.resources.push_enroll_error
-import tackle.shared.compose.generated.resources.push_error
-import tackle.shared.compose.generated.resources.push_followed
-import tackle.shared.compose.generated.resources.push_follower
-import tackle.shared.compose.generated.resources.push_info
-import tackle.shared.compose.generated.resources.push_none
-import tackle.shared.compose.generated.resources.push_on
-import tackle.shared.compose.generated.resources.push_open
-import tackle.shared.compose.generated.resources.push_rationale
-import tackle.shared.compose.generated.resources.push_request_again
-import tackle.shared.compose.generated.resources.push_retry
-import tackle.shared.compose.generated.resources.push_settings
-import tackle.shared.compose.generated.resources.push_source
-import tackle.shared.compose.generated.resources.push_title
-import tackle.shared.compose.generated.resources.push_types
-import tackle.shared.compose.generated.resources.push_unavailable
-import tackle.shared.compose.generated.resources.push_unsupported
+import androidx.compose.ui.window.DialogProperties
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.ui.reactions.ProfileFormWindow
 
-private val policies = mapOf(
-    "all" to Res.string.push_all,
-    "followed" to Res.string.push_followed,
-    "follower" to Res.string.push_follower,
-    "none" to Res.string.push_none,
-)
+internal enum class PushCategory { SOURCE, TYPES }
+internal enum class PushConfirmation { LEAVE, DISABLE }
 
-private val pushTypes = PushState.types.associateWith { alertTypeLabels.getValue(it) }
-
-@Composable
-internal fun PushSettingsButton(controller: PushController, modifier: Modifier = Modifier) {
-    var open by remember(controller) { mutableStateOf(false) }
-    TextButton(
-        modifier = modifier.testTag("push-open"),
-        onClick = {
-            controller.refresh()
-            open = true
-        },
-    ) {
-        Text(stringResource(Res.string.push_open))
-    }
-    if (open) {
-        Dialog(onDismissRequest = { open = false }) {
-            PushSettings(controller) { open = false }
-        }
-    }
-}
-
-@Composable
-internal fun PushSettings(controller: PushController, modifier: Modifier = Modifier, close: () -> Unit) {
-    val state by controller.state.collectAsState()
-    val scroll = rememberScrollState()
-    LaunchedEffect(state.status, state.permission, state.failed) {
-        scroll.scrollTo(0)
-    }
-    Surface(modifier = modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(scroll).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(stringResource(Res.string.push_title), style = MaterialTheme.typography.titleLarge)
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (state.failed) {
-                Text(
-                    stringResource(if (state.status == PushStatus.OFF) Res.string.push_enroll_error else Res.string.push_error),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            when (state.status) {
-                PushStatus.UNAVAILABLE -> Text(stringResource(Res.string.push_unavailable))
-                PushStatus.UNSUPPORTED -> Text(stringResource(Res.string.push_unsupported))
-                PushStatus.PERMISSION, PushStatus.BLOCKED -> PushPermission(state, controller)
-                PushStatus.OFF, PushStatus.ON -> PushForm(state, controller)
-            }
-            TextButton(onClick = close, modifier = Modifier.align(Alignment.End).testTag("push-close")) {
-                Text(stringResource(Res.string.history_close))
-            }
-        }
-    }
-}
-
-@Composable
-private fun PushPermission(state: PushState, controller: PushController) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val (message, request) = when (state.permission) {
-            PushPermissionAction.REQUEST -> Res.string.push_ask to Res.string.push_allow
-            PushPermissionAction.RATIONALE -> Res.string.push_rationale to Res.string.push_request_again
-            PushPermissionAction.RETRY -> Res.string.push_retry to Res.string.push_request_again
-            PushPermissionAction.APP_SETTINGS -> Res.string.push_app_settings to null
-            PushPermissionAction.CHANNEL_SETTINGS -> Res.string.push_channel_settings to null
-            PushPermissionAction.GRANTED -> null to null
-        }
-        if (message != null) {
-            Text(stringResource(message), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            if (request != null) {
-                TackleButton(
-                    text = stringResource(request),
-                    modifier = Modifier.fillMaxWidth().testTag("push-permission"),
-                    enabled = !state.busy,
-                    onClick = controller::permission,
-                )
-                TextButton(onClick = controller::openSettings, modifier = Modifier.testTag("push-settings")) {
-                    Text(stringResource(Res.string.push_settings))
-                }
-            } else {
-                TackleButton(
-                    text = stringResource(Res.string.push_settings),
-                    modifier = Modifier.fillMaxWidth().testTag("push-settings"),
-                    onClick = controller::openSettings,
-                )
-            }
-        }
-        if (state.status == PushStatus.BLOCKED) DisablePush(controller)
-    }
-}
-
-@Composable
-private fun DisablePush(controller: PushController) {
-    TextButton(onClick = controller::disable, modifier = Modifier.testTag("push-disable")) {
-        Text(stringResource(Res.string.push_disable), color = MaterialTheme.colorScheme.error)
-    }
-}
-
-@Composable
-private fun PushForm(state: PushState, controller: PushController) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val active = state.status == PushStatus.ON
-        var alerts by remember(state.alerts, active) { mutableStateOf(state.alerts) }
-        var policy by remember(state.policy, active) { mutableStateOf(state.policy) }
-        // Never write the beta code to saved state or retain it after submission.
-        var code by remember(active) { mutableStateOf("") }
-        Text(
-            stringResource(if (active) Res.string.push_on else Res.string.push_info),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (active) DisablePush(controller)
-        PushChoices(Res.string.push_types, pushTypes, alerts, !state.busy) {
-            alerts = if (it in alerts) alerts - it else alerts + it
-        }
-        PushChoices(Res.string.push_source, policies, setOf(policy), !state.busy) { policy = it }
-        if (!active) {
-            TackleTextField(
-                value = code,
-                onValueChange = { code = it },
-                label = { Text(stringResource(Res.string.push_code)) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth().testTag("push-code"),
-                enabled = !state.busy,
-                singleLine = true,
-            )
-        }
-        val ready = if (active) alerts != state.alerts || policy != state.policy else code.isNotBlank()
-        TackleButton(
-            text = stringResource(if (active) Res.string.edit_save else Res.string.push_enable),
-            modifier = Modifier.fillMaxWidth().testTag("push-submit"),
-            enabled = ready && alerts.isNotEmpty() && !state.busy,
-            onClick = {
-                if (active) {
-                    controller.update(alerts, policy)
-                } else {
-                    controller.enable(code.trim(), alerts, policy)
-                    code = ""
-                }
-            },
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PushChoices(
-    title: StringResource,
-    options: Map<String, StringResource>,
-    selected: Set<String>,
-    enabled: Boolean,
-    choose: (String) -> Unit,
+internal data class PushDraft(
+    val alerts: Set<String>,
+    val policy: String,
+    val picker: PushCategory? = null,
+    val selection: Set<String> = alerts,
+    val prompt: PushConfirmation? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { (key, name) ->
-                FilterChip(
-                    selected = key in selected,
-                    enabled = enabled,
-                    onClick = { choose(key) },
-                    leadingIcon = if (key in selected) { { Icon(Icons.Default.Check, contentDescription = null) } } else null,
-                    label = { Text(stringResource(name)) },
-                    modifier = Modifier.testTag("push-$key"),
-                )
+    fun dirty(state: PushState) = alerts != state.alerts || policy != state.policy
+}
+
+internal sealed interface PushAction {
+    data object Back : PushAction
+    data object Cancel : PushAction
+    data object Disable : PushAction
+    data object Confirm : PushAction
+    data object Allow : PushAction
+    data object Settings : PushAction
+    data object Submit : PushAction
+    data object Check : PushAction
+    data class Open(val category: PushCategory) : PushAction
+    data class Choose(val value: String) : PushAction
+    data object Done : PushAction
+    class Code(val value: String) : PushAction
+}
+
+// A callback belongs to one revision of one visit. Never retain the enrollment code in saved state.
+private class PushEditor(state: PushState) {
+    var draft by mutableStateOf(PushDraft(state.alerts, state.policy))
+    var code by mutableStateOf("")
+    var ticket by mutableStateOf(Any())
+    var disposed = false
+
+    fun dispose() {
+        disposed = true
+        code = ""
+    }
+
+    fun accept(action: PushAction, state: PushState, controller: PushController, close: () -> Unit) {
+        if (action !is PushAction.Code) ticket = Any()
+        val current = draft
+        fun dismiss() {
+            draft = current.copy(picker = null, prompt = null, selection = current.alerts)
+        }
+        when {
+            action == PushAction.Cancel -> dismiss()
+            current.prompt != null -> if (action == PushAction.Confirm) {
+                dismiss()
+                if (current.prompt == PushConfirmation.DISABLE) controller.disable() else close()
+            }
+            current.picker != null -> pick(action, current)
+            action == PushAction.Back -> {
+                if (current.dirty(state) || code.isNotEmpty()) {
+                    draft = current.copy(prompt = PushConfirmation.LEAVE)
+                } else close()
+            }
+            action == PushAction.Check && state.reconcile -> controller.refresh()
+            action == PushAction.Settings -> controller.openSettings()
+            action == PushAction.Allow -> controller.permission()
+            action == PushAction.Disable && state.status in setOf(PushStatus.ON, PushStatus.BLOCKED) ->
+                draft = current.copy(prompt = PushConfirmation.DISABLE)
+            !state.reconcile -> edit(action, state, controller)
+        }
+    }
+
+    private fun pick(action: PushAction, current: PushDraft) {
+        val selected = current.selection
+        when {
+            action == PushAction.Done && current.picker == PushCategory.TYPES && selected.isNotEmpty() ->
+                draft = current.copy(alerts = selected, picker = null)
+            action is PushAction.Choose && current.picker == PushCategory.SOURCE ->
+                draft = current.copy(policy = action.value, picker = null)
+            action is PushAction.Choose ->
+                draft = current.copy(selection = if (action.value in selected) selected - action.value else selected + action.value)
+        }
+    }
+
+    private fun edit(action: PushAction, state: PushState, controller: PushController) {
+        val current = draft
+        when (action) {
+            is PushAction.Open -> draft = current.copy(picker = action.category, selection = current.alerts)
+            is PushAction.Code -> code = action.value
+            PushAction.Submit -> if (current.alerts.isNotEmpty()) {
+                if (state.status == PushStatus.ON && current.dirty(state)) {
+                    controller.update(current.alerts, current.policy)
+                } else if (state.status == PushStatus.OFF && code.isNotBlank()) {
+                    val input = code.trim()
+                    code = ""
+                    controller.enable(input, current.alerts, current.policy)
+                }
+            }
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+internal fun PushSettings(
+    controller: PushController,
+    modifier: Modifier = Modifier,
+    window: Boolean = false,
+    close: () -> Unit,
+) = key(controller) {
+    val state by controller.state.collectAsState()
+    val snapshot = state
+    var submitted by remember(snapshot.sessionEpoch) { mutableStateOf<PushDraft?>(null) }
+    val editor = remember(snapshot.sessionEpoch, snapshot.status, snapshot.alerts, snapshot.policy) {
+        PushEditor(snapshot).also { editor ->
+            if (snapshot.conflict) submitted?.let { editor.draft = it }
+        }
+    }
+    DisposableEffect(editor) { onDispose { editor.dispose() } }
+    val ticket = editor.ticket
+    val act: (PushAction) -> Unit = { action ->
+        if (!editor.disposed && ticket === editor.ticket && !snapshot.busy) {
+            controller.dispatch(snapshot) {
+                when (action) {
+                    PushAction.Submit -> submitted = editor.draft
+                    PushAction.Check -> Unit
+                    else -> submitted = null
+                }
+                editor.accept(action, snapshot, this, close)
             }
         }
     }
+    val draft = editor.draft
+    val cancel = { act(PushAction.Cancel) }
+    val back = { act(PushAction.Back) }
+    val content: @Composable () -> Unit = {
+        MulberryTheme {
+            val saved = snapshot.status == PushStatus.ON && !snapshot.conflict && submitted?.dirty(snapshot) == false
+            key(snapshot.sessionEpoch) {
+                PushPanel(snapshot, draft, modifier, editor.code, saved, act)
+            }
+            if (draft.picker != null) {
+                ProfileFormWindow(cancel) { PushPicker(draft, act) }
+            }
+            val prompt = draft.prompt
+            if (prompt != null) {
+                Dialog(onDismissRequest = cancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    PushPrompt(prompt == PushConfirmation.DISABLE, cancel) { act(PushAction.Confirm) }
+                }
+            }
+        }
+    }
+    if (window) {
+        Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) { content() }
+    } else content()
 }

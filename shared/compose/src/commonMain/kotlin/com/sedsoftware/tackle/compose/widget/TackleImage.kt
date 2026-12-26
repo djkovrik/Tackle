@@ -5,11 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -20,19 +19,21 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.brys.compose.blurhash.BlurHashImage
 import com.github.panpf.sketch.AsyncImagePainter
 import com.github.panpf.sketch.AsyncImageState
 import com.github.panpf.sketch.PainterState
 import com.github.panpf.sketch.SubcomposeAsyncImage
 import com.github.panpf.sketch.rememberAsyncImageState
-import com.sedsoftware.tackle.compose.custom.shimmerEffectBrush
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.extension.alsoIf
 import com.sedsoftware.tackle.compose.model.TackleImageParams
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePainter
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImageRequestObserver
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPreviewLoadingUrls
 import com.sedsoftware.tackle.utils.extension.orZero
 import org.jetbrains.compose.resources.painterResource
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.editor_attachment_broken
 import tackle.shared.compose.generated.resources.preview_sample
 
 /**
@@ -54,6 +55,7 @@ import tackle.shared.compose.generated.resources.preview_sample
  *  onscreen.
  * @param colorFilter Optional [ColorFilter] to apply for the [AsyncImagePainter] when it is
  *  rendered onscreen.
+ * @param onImageError Optional owner fallback in place of the default broken image.
  * @param filterQuality Sampling algorithm applied to a bitmap when it is scaled and drawn into the
  *  destination.
  */
@@ -70,12 +72,18 @@ internal fun TackleImage(
     alpha: Float = DefaultAlpha,
     colorFilter: ColorFilter? = null,
     filterQuality: FilterQuality = DefaultFilterQuality,
+    onImageError: (() -> Unit)? = null,
 ) {
     val blurhash: String = imageParams?.blurhash.orEmpty()
     val imageRatio: Float = imageParams?.ratio ?: 1f
     if (LocalInspectionMode.current) {
+        LocalImageRequestObserver.current?.let { observer -> SideEffect { observer(imageUrl) } }
+        if (imageUrl in LocalPreviewLoadingUrls.current) {
+            MediaPlaceholder(blurhash, modifier.alsoIf(imageRatio != 1f, Modifier.aspectRatio(imageRatio)), shimmer = true)
+            return
+        }
         Image(
-            painter = painterResource(Res.drawable.preview_sample),
+            painter = LocalImagePainter.current?.invoke(imageUrl) ?: painterResource(Res.drawable.preview_sample),
             contentDescription = contentDescription,
             modifier = modifier.alsoIf(imageRatio != 1f, Modifier.aspectRatio(ratio = imageRatio)),
             alignment = alignment,
@@ -85,7 +93,7 @@ internal fun TackleImage(
         )
         return
     }
-    val state: AsyncImageState = rememberAsyncImageState()
+    val state: AsyncImageState = key(imageUrl, blurhash) { rememberAsyncImageState() }
     val progress: Float = state.progress?.decimalProgress.orZero()
 
     SubcomposeAsyncImage(
@@ -97,22 +105,7 @@ internal fun TackleImage(
             when (state.painterState) {
                 is PainterState.Loading -> {
                     Box {
-                        if (blurhash.isNotEmpty()) {
-                            BlurHashImage(
-                                hash = blurhash,
-                                contentDescription = "",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .alsoIf(imageRatio != 1f, Modifier.aspectRatio(ratio = imageRatio)),
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(brush = shimmerEffectBrush())
-                                    .alsoIf(imageRatio != 1f, Modifier.aspectRatio(ratio = imageRatio)),
-                            )
-                        }
+                        MediaPlaceholder(blurhash, Modifier.fillMaxSize(), shimmer = true)
 
                         if (showProgress) {
                             TackleImageProgress(
@@ -131,24 +124,24 @@ internal fun TackleImage(
                 }
 
                 is PainterState.Error -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(color = MaterialTheme.colorScheme.errorContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(resource = Res.drawable.editor_attachment_broken),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(size = 24.dp),
-                        )
+                    if (onImageError != null) {
+                        SideEffect(onImageError)
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(color = MaterialTheme.colorScheme.errorContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AtlasGlyph(AtlasIcon.EDITOR_ATTACHMENT_BROKEN, tint = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
 
                 else -> {
                     Image(
                         painter = painter,
+                        alignment = alignment,
                         contentDescription = contentDescription,
                         contentScale = contentScale,
                         modifier = Modifier

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tackle · Сравнение DESIGN.3</title>
+<style>
+body {margin:auto; max-width:1120px; padding:1rem; background:#faf7f9; color:#30252f; font:16px/1.5 system-ui,sans-serif}
+a {color:#743866; text-underline-offset:3px}
+h1,h2 {line-height:1.2}
+form,article {background:white; border:1px solid #ddd1dc; padding:1rem; margin:1rem 0; border-radius:1rem}
+form,section {display:flex; flex-wrap:wrap; gap:1rem; align-items:center}
+input,select,button {max-width:100%; background:white; color:inherit; font:inherit; padding:.65rem; border:1px solid #87647f; border-radius:.5rem}
+button:disabled {opacity:.45}
+article {overflow-wrap:anywhere}
+section {align-items:flex-start}
+section>a {flex:1 1 230px; max-width:460px}
+img {display:block; width:100%; margin-top:.5rem}
+footer {display:flex; gap:1rem}
+</style>
+<h1>DESIGN.3 · До и после</h1>
+<a href="review-matrix.md">82 задачи</a> · <a href="promotion.md">Утверждение эталонов</a> · <a href="m09-1.md">Входы</a> · <a href="m09-3.md">Ограничения</a> · <a href="testing-handoff.md">Приёмка</a>
+<p>Сергей утвердил все последние версии снимков в светлой и тёмной темах (881 пара). Ещё 2 обычные сцены сохранили прежние эталоны. В этом архиве 883 пары (1 766 PNG). Сейчас в Paparazzi 886 пар. <a href="promotion.md">Изменения после утверждения</a> · <a href="golden-updates.tsv">Контрольные суммы</a>. Визуальное одобрение снимков не заменяет проверки на устройствах и приёмку релиза.</p>
+<p>Откройте локально после git lfs pull. Поиск по сцене и файлу. Смена темы сохраняет страницу. Фильтр шага сохраняет последнее сравнение, включая последующие изменения. Нажмите снимок для оригинала. Нативные окна и воспроизведение проверяются на хосте.</p>
+<p id="review-2"><a id="latest" href="#review-2">После второго ревью</a> · <a href="candidates/review-2/README.md">Что изменилось</a>. Для новых сцен BlurHash показан только новый снимок.</p>
+<p id="review-1"><a id="changes" href="#review-1">После первого ревью</a> · <a href="candidates/review-1/README.md">Что исправлено</a>. Фильтры ревью показывают снимки до и после правок соответствующего раунда. В общем каталоге слева показан исходный снимок до редизайна, если он есть, а справа — утверждённая версия.</p>
+<noscript>Включите JavaScript для просмотра пар.</noscript>
+<form>
+<input type="search" aria-label="Сцена или файл" placeholder="Например, Thread">
+<select aria-label="Итерация" id="step"><option value="">Все шаги</option></select>
+<select aria-label="Тип" id="kind">
+<option value="">Все сцены</option><option value="old">Утверждённые с исходником</option><option value="new">Утверждённые без исходника</option><option value="ordinary">Обычные</option>
+</select>
+<select aria-label="Тема" id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
+<output aria-live="polite"></output>
+</form>
+<main></main>
+<footer><button id="prev">Назад</button><button id="next">Далее</button><a href="#">К началу</a></footer>
+<script src="review-data.js"></script>
+<script>
+const find = s => document.querySelector(s)
+const main = find("main"), step = find("#step"), query = find("input")
+const themePicker = find("#theme")
+const size = 10
+let page = 0
+let renderedTheme
+const revisions = {
+  "review-2": ["После второго ревью", "#latest", ["HomeTimeline", "HomePositionRetry", "CandidateBlurHashPhoto", "CandidateBlurHashGallery", "CandidateReactionsError", "CandidateReactionsLoading", "ReactionsEmpty"]],
+  "review-1": ["После первого ревью", "#changes", ["CatalogMulberrySheet160", "AlertsRequestDetails", "AlertsRequests", "ExploreLoading", "Bookmarks", "Favourites", "PostCounts", "ProfileTaggedPosts", "DiscoveryTagRetry", "DiscoveryTagTimeline", "FilteredStatuses", "HashtagTimeline", "ListTimeline", "ReadingCollapsed"]]
+}
+for (const [id,[title,selector]] of Object.entries(revisions)) {
+  const label = title + " · " + scenes.filter(row => row[3].includes(id)).length
+  step.add(new Option(label, id))
+  const link = find(selector)
+  link.textContent = label
+  link.onclick = () => {
+    query.value = ""
+    find("#kind").value = ""
+    if (location.hash === "#" + id) applyHash()
+  }
+}
+function rank([name]) {
+  const priority = revisions[step.value][2]
+  const index = priority.indexOf(name)
+  return index < 0 ? priority.length : index
+}
+for (const [id, [title]] of Object.entries(steps)) {
+  if (scenes.some(row => row[3].includes(id))) step.add(new Option(id + " · " + title, id))
+}
+function link(parent, path, label) {
+  const a = document.createElement("a")
+  a.href = path
+  a.textContent = label
+  parent.append(a)
+  return a
+}
+function photo(parent, path, label) {
+  const a = link(parent, path, label)
+  a.target = "_blank"
+  a.rel = "noopener"
+  const img = new Image()
+  img.alt = label + " · проверьте Git LFS, если снимок не загрузился"
+  img.loading = "lazy"
+  img.src = path
+  a.append(img)
+}
+function render() {
+  const theme = themePicker.value, kind = find("#kind").value
+  renderedTheme = theme
+  const rows = scenes.filter(([name,file,original,versions]) =>
+    (!step.value || versions.includes(step.value)) &&
+    (!kind || kind === (!versions.length ? "ordinary" : original ? "old" : "new")) &&
+    (name + " " + file).toLowerCase().includes(query.value.trim().toLowerCase()))
+  const review = Object.hasOwn(revisions, step.value)
+  if (review) rows.sort((a,b) => rank(a) - rank(b))
+  main.replaceChildren()
+  const start = page * size
+  find("output").textContent = rows.length ? (start+1)+"–"+Math.min(start+size,rows.length)+" из "+rows.length : "Нет совпадений"
+  find("#prev").disabled = page === 0
+  find("#next").disabled = start+size >= rows.length
+  for (const [name,file,original,versions] of rows.slice(start,start+size)) {
+    const card = document.createElement("article")
+    const heading = document.createElement("h2")
+    heading.textContent = name
+    card.append(heading)
+    link(card, "../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/preview/"+file, "Preview"+name+" · "+file)
+    const pair = document.createElement("section")
+    const notes = document.createElement("p")
+    const path = id => "candidates/"+id+"/"+name+"-"+theme+".png"
+    const filename = "com.sedsoftware.tackle.compose_ScreenTest_render["+name+"-"+theme+"].png"
+    const originalPath = "originals/"+filename
+    const goldenPath = "../../shared/compose/src/test/snapshots/images/"+filename
+    const position = review ? versions.indexOf(step.value) : versions.length - 1
+    if (review) {
+      if (position > 0) photo(pair,path(versions[position-1]),"До исправлений · " + versions[position-1])
+      else notes.append("Новая сцена. ")
+      if (original) {
+        link(notes,originalPath,"Исходный эталон")
+        notes.append(document.createElement("br"))
+      }
+    } else if (original) photo(pair, originalPath, versions.length ? "До редизайна" : "Обычная сцена без изменений")
+    else notes.append("Исходного снимка нет. ")
+    for (const id of versions) {
+      const [title,decisions,url] = Object.hasOwn(revisions, id)
+        ? [revisions[id][0], "исправления", "candidates/"+id+"/README.md"] : steps[id]
+      link(notes,path(id),id)
+      notes.append(" · ")
+      link(notes,url,title+" · "+decisions)
+      notes.append(document.createElement("br"))
+    }
+    link(notes,goldenPath,"Эталон Paparazzi · " + (theme === "light" ? "светлая тема" : "тёмная тема"))
+    if (versions.length) photo(pair,path(versions[position]),(review ? "После исправлений · " : "Утверждено · ")+versions[position])
+    card.append(notes,pair)
+    main.append(card)
+  }
+}
+function reset() {page = 0; render()}
+function applyHash() {
+  step.value = location.hash.slice(1)
+  if (step.selectedIndex < 0) step.value = ""
+  reset()
+}
+find("form").onsubmit = e => e.preventDefault()
+query.oninput = reset
+find("#kind").onchange = reset
+themePicker.oninput = themePicker.onchange = () => {
+  if (renderedTheme !== themePicker.value) render()
+}
+step.onchange = () => { location.hash = step.value }
+window.onhashchange = applyHash
+find("#prev").onclick = () => {page--; render(); find("form").scrollIntoView()}
+find("#next").onclick = () => {page++; render(); find("form").scrollIntoView()}
+applyHash()
+</script>
+</html>

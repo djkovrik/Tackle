@@ -7,6 +7,7 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.AnnouncementReaction
 import com.sedsoftware.tackle.domain.model.InstanceDocument.EXTENDED_DESCRIPTION
 import com.sedsoftware.tackle.domain.model.InstanceDocument.PRIVACY_POLICY
@@ -15,6 +16,7 @@ import com.sedsoftware.tackle.domain.model.Rule
 import com.sun.net.httpserver.HttpServer
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_GONE
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -155,6 +157,46 @@ class InstanceApiTest {
                     "GET $announcements",
                     "PUT $announcements/a%2Fb/reactions/custom_emoji",
                     "DELETE $announcements/a%2Fb/reactions/x%2Fy",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun overviewUsesTheCapturedOriginAndTokenTogether() = runTest {
+        val requests = ConcurrentLinkedQueue<String>()
+        withServer({ route, account ->
+            requests.add("$account $route")
+            Reply("""{"content":"Policy"}""")
+        }) { url ->
+            val api = client("$url/replacement", "B")
+            withContext(PostRequest("profile", url, "A") { true }) {
+                assertThat(api.getInstanceDocument(PRIVACY_POLICY)).isEqualTo("Policy")
+            }
+            assertThat(requests.toList()).isEqualTo(listOf("A GET $instance/privacy_policy"))
+        }
+    }
+
+    @Test
+    fun announcementReadsAndWritesStayOnTheCapturedOriginWithOpaqueSegments() = runTest {
+        val requests = ConcurrentLinkedQueue<String>()
+        withServer({ route, account ->
+            requests.add("$account $route")
+            Reply(if (route.startsWith("GET")) "[]" else "{}")
+        }) { url ->
+            val api = client("$url/replacement", "B")
+            withContext(PostRequest("profile", url, "A") { true }) {
+                api.getAnnouncements()
+                api.addAnnouncementReaction("00/7", "sea_star")
+                api.removeAnnouncementReaction("00/7", "❤️")
+                api.dismissAnnouncement("00/7")
+            }
+            assertThat(requests.toList()).isEqualTo(
+                listOf(
+                    "A GET $announcements",
+                    "A PUT $announcements/00%2F7/reactions/sea_star",
+                    "A DELETE $announcements/00%2F7/reactions/%E2%9D%A4%EF%B8%8F",
+                    "A POST $announcements/00%2F7/dismiss",
                 ),
             )
         }

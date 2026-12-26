@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Атлас иконок · Tackle</title>
+<style>
+@font-face { font-family: Inter; font-weight: 100 900; src: url("fonts/Inter.ttf") }
+:root {
+  color-scheme: light;
+  --base: #FCFBFC; --ink: #241D26; --accent: #943569; --on-accent: #FFFFFF;
+  --paper: #F4F3F5; --muted: #68616D; --chip: #EDEBEF; --label: #49444F;
+}
+:root.dark {
+  color-scheme: dark;
+  --base: #19161D; --ink: #F4EDF4; --accent: #F39BCB; --on-accent: #40142E;
+  --paper: #26232B; --muted: #BAB3C0; --chip: #353139; --label: #E1DDE6;
+}
+* { box-sizing: border-box }
+body { max-width: 1280px; margin: auto; padding: 20px clamp(12px, 3vw, 40px) 48px;
+  background: var(--paper); color: var(--ink); font: 15px/1.5 Inter, sans-serif }
+nav, .row, .sample, .tabs { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+nav, .row { flex-wrap: wrap }
+a, [aria-pressed=true], strong { color: var(--accent); font-weight: 600 }
+button, input { border: 0; font: inherit; color: inherit; background: var(--base);
+  min-height: 48px; border-radius: 12px; padding: 10px 16px }
+button { cursor: pointer; font-weight: 600 }
+button:hover { background: var(--chip) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+h1 { margin: 24px 0 8px; font: 600 clamp(30px, 4vw, 46px)/1.1 Inter; letter-spacing: -.04em }
+h2 { margin: 28px 0 12px; font: 600 20px/24px Inter; letter-spacing: -.02em }
+p, small, output { color: var(--muted); margin: 4px 0 }
+small { display: block; font-weight: 400; overflow-wrap: anywhere }
+header { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(360px,100%),1fr));
+  background: var(--base); margin: 24px 0; border-radius: 20px; align-items: center }
+.sample { justify-content: center; padding: 20px; gap: 24px }
+.tabs { gap: 0; padding: 6px 0; margin: 16px auto; width: min(360px,95%); position: relative; isolation: isolate }
+.tabs button { position: relative; flex: 1; min-width: 48px; padding: 0; background: transparent }
+.tabs button:focus-visible { outline-offset: -2px }
+.indicator { position: absolute; top: 50%; left: var(--center, 10%); transform: translate(-50%, -50%);
+  background: var(--tint); pointer-events: none }
+.indicator { width: 44px; height: 36px; border-radius: 12px; transition: left 190ms cubic-bezier(.2, 0, .1, 1) }
+.still .indicator { transition: none !important }
+@media (prefers-reduced-motion: reduce) { .indicator { transition: none !important } }
+#actions { display: flex; align-items: center; justify-content: center; gap: 8px }
+#actions button { min-width: 48px; padding: 0 }
+#actions a { display: grid; place-items: center; min-height: 48px }
+#actions a, .motion { font-size: 14px }
+.motion { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer }
+#motion { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent) }
+:root { --tint: #FBE5F1 }
+:root.dark { --tint: #4D243E }
+img { display: block; margin: auto; filter: url(#ink) }
+[aria-pressed=true] img, .sample img { filter: url(#accent) }
+input { width: min(100%,400px) }
+.grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(144px,46%),1fr)); gap: 8px }
+.grid button { padding: 16px 6px 10px; font-size: 14px; overflow-wrap: anywhere }
+.grid img { margin-bottom: 12px }
+dialog { color: inherit; background: var(--base); border-radius: 20px; padding: 24px;
+  width: min(380px,92vw); border: 0; text-align: center }
+dialog::backdrop { background: #19161D99 }
+dialog h2 { margin: 0 }
+dialog button { background: var(--chip) }
+footer { margin-top: 32px }
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="ink"><feFlood style="flood-color:var(--label)"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <filter id="accent"><feFlood style="flood-color:var(--accent)"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+</svg>
+<nav>
+  <a href="rounded-icons.html">← D04.1 · Скругления</a>
+  <button id="theme" aria-pressed="false">Тёмная тема</button>
+</nav>
+<h1>Атлас иконок</h1>
+<p>Согласована «Главная» A2 с плавной крышей без выступов. Для вкладок выбрана подложка B, для действий поста — вариант 2.</p>
+<header>
+  <div class="sample">
+    <img src="icons/tab_home.svg" width="96" height="96" alt="">
+    <div><strong>A2 · Главная</strong><p>96 × 96 · штрих 1,5 на сетке 24</p><a href="icons/tab_home.svg">tab_home.svg</a></div>
+  </div>
+  <div style="text-align:center;padding:16px 0">
+    <strong id="current" aria-live="polite">Главная</strong>
+    <div class="tabs" role="group" aria-label="Вкладки"><span class="indicator"></span></div>
+    <small><a href="selection.html">Сравнить подложки</a> · B · 44 × 36 dp · радиус 12 · 190 мс</small>
+    <label class="motion"><input type="checkbox" id="motion">Без анимации</label>
+  </div>
+</header>
+<h2>Действия поста · вариант 2</h2>
+<p>Нажмите на значок, чтобы сменить состояние. Ссылка под ним открывает текущий SVG.</p>
+<div id="actions" role="group" aria-label="Действия поста"></div>
+<div class="row">
+  <input type="search" aria-label="Поиск по названию или имени файла" placeholder="Найти по названию или имени файла">
+  <output aria-live="polite"></output>
+</div>
+<p>Нажмите на иконку, чтобы увеличить её и открыть исходный SVG.</p>
+<main></main>
+<dialog aria-labelledby="title">
+  <h2 id="title"></h2>
+  <div class="sample"></div>
+  <form method="dialog" class="row"><a></a><button>Закрыть</button></form>
+</dialog>
+<footer><a href="states.html">D04.2 · Сравнить активные состояния →</a></footer>
+<script>
+const groups = [
+  ['Вкладки','tab',{home:'Главная',explore:'Обзор',publications:'Публикации',notifications:'Уведомления',profile:'Профиль'}],
+  ['Главная','home',{new_post:'Новый пост',inbox:'Входящие',lists:'Списки',scheduled_posts:'Запланированные посты'}],
+  ['Публикации','status',{reply:'Ответить',reblog:'Продвинуть',favorite:'В избранное',bookmark:'В закладки',bookmarked:'В закладках',
+    share:'Поделиться',more:'Ещё',pinned:'Закреплено',muted:'Без звука',play:'Воспроизвести',app_info:'О приложении'}],
+  ['Редактор','editor',{back:'Назад',close:'Закрыть',done:'Готово',send:'Отправить',scheduled:'Запланировать',add:'Добавить',
+    attachment:'Прикрепить',attachment_broken:'Ошибка вложения',chart:'Опрос',emoji:'Эмодзи',language:'Язык',alert:'Предупреждение',
+    edit:'Изменить',delete:'Удалить',retry:'Повторить',file_image:'Изображение',file_video:'Видео',file_audio:'Аудио',file_unknown:'Неизвестный файл'}],
+  ['Видимость','visibility',{public:'Для всех',unlisted:'Без публикации в общих лентах',private:'Для подписчиков',direct:'Для упомянутых'}],
+  ['Вложения','attachment',{download:'Скачать',download_alt:'Скачать из просмотра',done:'Готово',cancel:'Отменить'}],
+  ['Запланированные посты','scheduled',{open:'Открыть пост',refresh:'Обновить'}],
+  ['Вход','auth',{retry:'Повторить вход'}],
+  ['Замены Material Icons','material',{search:'Поиск',check:'Подтвердить',close:'Закрыть',expand_less:'Свернуть',expand_more:'Развернуть',
+    open_in_new:'Открыть в новом окне',keyboard_arrow_right:'Перейти'}]
+]
+const find = selector => document.querySelector(selector)
+const glyph = (id,size) => `<img src="icons/${id}.svg" width="${size}" height="${size}" alt="">`
+find('#theme').onclick = event => event.currentTarget.setAttribute('aria-pressed',document.documentElement.classList.toggle('dark'))
+const root = document.documentElement
+const motion = document.querySelector('#motion')
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let manual = motion.checked
+function updateMotion() {
+  motion.disabled = reduced.matches
+  motion.checked = manual || reduced.matches
+  root.classList.toggle('still', motion.checked)
+}
+motion.onchange = () => {
+  manual = motion.checked
+  updateMotion()
+}
+reduced.addEventListener('change', updateMotion)
+updateMotion()
+
+const icons = Object.entries(groups[0][2])
+const bars = document.querySelectorAll('.tabs')
+function select(index) {
+  root.style.setProperty('--center', (index + .5) * 100 / icons.length + '%')
+  find('#current').textContent = icons[index][1]
+  for (const bar of bars) {
+    bar.querySelectorAll('button').forEach((button, i) => {
+      button.setAttribute('aria-pressed', i === index)
+      button.tabIndex = i === index ? 0 : -1
+    })
+  }
+}
+for (const bar of bars) {
+  icons.forEach(([key, label], i) => {
+    const button = document.createElement('button')
+    button.title = label
+    button.setAttribute('aria-label', label)
+    button.innerHTML = `<img width="24" height="24" alt="" src="icons/tab_${key}.svg">`
+    button.onclick = () => select(i)
+    button.onkeydown = event => {
+      const count = icons.length
+      const next = { ArrowLeft: (i + count - 1) % count, ArrowRight: (i + 1) % count,
+        Home: 0, End: count - 1 }[event.key]
+      if (next === undefined) return
+      event.preventDefault()
+      select(next)
+      bar.querySelectorAll('button')[next].focus()
+    }
+    bar.append(button)
+  })
+}
+select(0)
+
+for (const [key, label, active] of [
+  ['reblog', 'Продвинуть', 'active/status_reblog.svg'],
+  ['favorite', 'В избранное', 'active/status_favorite.svg'],
+  ['bookmark', 'В закладки', 'icons/status_bookmarked.svg']
+]) {
+  const item = document.createElement('div')
+  const button = document.createElement('button')
+  button.className = key
+  button.setAttribute('aria-label', label)
+  button.title = label
+  const image = new Image(20, 20)
+  image.alt = ''
+  button.append(image)
+  const link = document.createElement('a')
+  link.textContent = 'SVG'
+  function setActive(pressed) {
+    button.setAttribute('aria-pressed', pressed)
+    image.src = link.href = pressed ? active : 'icons/status_'+key+'.svg'
+    link.setAttribute('aria-label', label + (pressed ? ' · активный SVG' : ' · обычный SVG'))
+  }
+  setActive(true)
+  button.onclick = () => setActive(button.getAttribute('aria-pressed') !== 'true')
+  item.append(button, link)
+  find('#actions').append(item)
+}
+const dialog = find('dialog')
+function showIcon(id,label) {
+  find('#title').textContent = label
+  find('dialog .sample').innerHTML = [96,24].map(size => glyph(id,size)).join('')
+  find('dialog a').href = 'icons/'+id+'.svg'
+  find('dialog a').textContent = id+'.svg'
+  dialog.showModal()
+}
+function render() {
+  const query = find('input[type=search]').value.trim().toLowerCase()
+  const main = find('main')
+  main.replaceChildren()
+  let count = 0
+  for (const [name,prefix,items] of groups) {
+    const grid = document.createElement('div')
+    grid.className = 'grid'
+    for (const [key,label] of Object.entries(items)) {
+      const id = prefix+'_'+key
+      if (!`${name} ${label} ${id}.svg`.toLowerCase().includes(query)) continue
+      const button = document.createElement('button')
+      button.innerHTML = glyph(id,24)+label+`<small>${id}</small>`
+      button.onclick = () => showIcon(id,label)
+      grid.append(button)
+      count++
+    }
+    if (!grid.childElementCount) continue
+    const title = document.createElement('h2')
+    title.textContent = name
+    main.append(title,grid)
+  }
+  find('output').textContent = count ? 'Иконок: '+count : 'Ничего не найдено'
+}
+find('input[type=search]').oninput = render
+render()
+</script>
+</html>

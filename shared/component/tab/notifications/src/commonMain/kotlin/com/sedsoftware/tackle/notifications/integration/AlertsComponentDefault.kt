@@ -48,8 +48,10 @@ class AlertsComponentDefault(
     private val output: (ComponentOutput) -> Unit,
     private val openFollowRequests: () -> Unit,
 ) : AlertsComponent, ComponentContext by componentContext {
+    private val manager = AlertsManager(api, statusApi)
+    private var destroyed = false
     private val store: AlertsStore = instanceKeeper.getStore {
-        AlertsStoreProvider(storeFactory, AlertsManager(api, statusApi), dispatchers.main, dispatchers.io).create(autoInit = false)
+        AlertsStoreProvider(storeFactory, manager, dispatchers.main, dispatchers.io).create(autoInit = false)
     }
 
     private val navigation = ItemsNavigation<Alert>()
@@ -64,14 +66,17 @@ class AlertsComponentDefault(
         val scope = CoroutineScope(dispatchers.main)
         val labels = store.labelsChannel(scope)
         scope.launch {
-            for (label in labels) output(ComponentOutput.Common.ErrorCaught(label.exception))
+            for (label in labels) if (manager.isCurrent()) output(ComponentOutput.Common.ErrorCaught(label.exception))
         }
         scope.launch {
             store.states.map { it.items }.distinctUntilChanged().collect { rows ->
                 navigation.setItems { rows }
             }
         }
-        lifecycle.doOnDestroy { scope.cancel() }
+        lifecycle.doOnDestroy {
+            destroyed = true
+            scope.cancel()
+        }
         store.init()
     }
 
@@ -84,9 +89,10 @@ class AlertsComponentDefault(
             hasMore = state.nextMaxId != null,
             detailsKey = state.detailsKey,
             participants = state.participants,
-            hasMoreAccounts = state.accountsCursor != null,
+            hasMoreAccounts = state.participantPage != null,
+            participantPage = state.participantPage,
             restoreKey = state.restoreKey,
-            canMarkRead = state.canSave && state.items.isNotEmpty(),
+            canMarkRead = state.markTarget != null,
             positionFailed = state.restoreFailed || (state.type == null && state.failedPosition != null),
         )
     }
@@ -101,38 +107,51 @@ class AlertsComponentDefault(
                 dispatchers = dispatchers,
                 output = { event ->
                     // A filter refresh can remove a row between pointer down and the click callback.
-                    if (alert in store.state.items) output(event)
+                    if (active() && alert in store.state.items) output(event)
                 },
                 status = status,
                 extendedInfo = false,
                 ownId = settings.ownUserId,
+                settings = settings,
+                mediaSource = { removed ->
+                    val observation = items.subscribe { if (alert !in it.items) removed() }
+                    observation::cancel
+                },
+                isCurrentSource = { active() && alert in store.state.items },
                 filterContext = FilterContext.NOTIFICATIONS,
             )
         }
     )
 
+    private fun active() = !destroyed && manager.isCurrent()
+    override fun isCurrent(alert: Alert): Boolean = active() && alert in store.state.items
+
     override fun onAccountClick(id: String) {
         val state = store.state
         val known = state.participants.any { it.id == id } || state.items.any { row -> row.accounts.any { it.id == id } }
-        if (known && id.isNotBlank()) output(ComponentOutput.SingleStatus.AuthorRequested(id))
+        if (active() && known && id.isNotBlank()) output(ComponentOutput.SingleStatus.AuthorRequested(id))
     }
 
     override fun onFollowRequestClick(key: String) {
-        if (store.state.items.any { it.key == key && it.type == "follow_request" }) openFollowRequests()
+        if (active() && store.state.items.any { it.key == key && it.type == "follow_request" }) openFollowRequests()
     }
 
-    override fun refresh() = store.accept(Intent.Refresh())
-    override fun refreshAfterSafetyChange() = store.accept(Intent.Refresh(clear = true))
-    override fun updateStatus(status: Status) = store.accept(Intent.StatusChanged(status.id, status))
-    override fun removeStatus(id: String) = store.accept(Intent.StatusChanged(id, null))
-    override fun onRetry() = store.accept(Intent.Retry)
-    override fun onLoadMore() = store.accept(Intent.LoadMore)
-    override fun onTypeClick(type: String?) = store.accept(Intent.Filter(type))
-    override fun onDetailsClick(key: String) = store.accept(Intent.Details(key))
-    override fun onMoreAccounts() = store.accept(Intent.MoreAccounts)
-    override fun onDismiss(key: String) = store.accept(Intent.Dismiss(key))
-    override fun onClear() = store.accept(Intent.Clear)
-    override fun onRestored() = store.accept(Intent.Restored)
-    override fun onPositionChanged(key: String) = store.accept(Intent.PositionChanged(key))
-    override fun onMarkRead() = store.accept(Intent.MarkRead)
+    private fun submit(intent: Intent) {
+        if (active()) store.accept(intent)
+    }
+
+    override fun refresh() = submit(Intent.Refresh())
+    override fun refreshAfterSafetyChange() = submit(Intent.Refresh(clear = true))
+    override fun updateStatus(status: Status) = submit(Intent.StatusChanged(status.id, status))
+    override fun removeStatus(id: String) = submit(Intent.StatusChanged(id, null))
+    override fun onRetry() = submit(Intent.Retry)
+    override fun onLoadMore() = submit(Intent.LoadMore)
+    override fun onTypeClick(type: String?) = submit(Intent.Filter(type))
+    override fun onDetailsClick(key: String) = submit(Intent.Details(key))
+    override fun onMoreAccounts() = submit(Intent.MoreAccounts)
+    override fun onDismiss(key: String) = submit(Intent.Dismiss(key))
+    override fun onClear() = submit(Intent.Clear)
+    override fun onRestored() = submit(Intent.Restored)
+    override fun onPositionChanged(key: String) = submit(Intent.PositionChanged(key))
+    override fun onMarkRead() = submit(Intent.MarkRead)
 }

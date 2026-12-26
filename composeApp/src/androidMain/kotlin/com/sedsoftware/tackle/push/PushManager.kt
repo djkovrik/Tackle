@@ -5,6 +5,7 @@ import com.sedsoftware.tackle.compose.ui.notifications.PushState
 import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.PushApi
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.model.PushSubscription
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -28,11 +29,20 @@ internal class Installation(
     val vapid: String,
     val alerts: Set<String>,
     val policy: String,
+    // A legacy server may omit later types, but a read must retain its previously advertised fields.
+    private val supported: Set<String> = setOf("mention", "follow", "reblog", "favourite"),
+    private val policySupported: Boolean = false,
 ) {
     fun updated(response: PushSubscription, fallback: String): Installation {
         check(response.endpoint == endpoint)
+        check(response.alerts.keys.containsAll(supported))
+        check(!policySupported || response.policy != null)
+        val source = response.policy ?: fallback // Legacy servers omit policy.
+        check(source in PushState.sources)
         return Installation(session, origin, id, secret, keys, endpoint, vapid,
-            response.alerts.filterValues { it }.keys.toSet(), response.policy ?: fallback)
+            PushState.types.filter { response.alerts[it] == true }.toSet(), source,
+            response.alerts.keys.intersect(PushState.types.toSet()), response.policy != null,
+        )
     }
 }
 
@@ -56,14 +66,57 @@ internal class PushManager(
 ) {
     private val requests = Mutex()
     private var generation = 0L
+    private var session = device.login()?.session
+    private var revisions: SessionRevisionSource? = null
+    private var boundRevision: Long? = null
+    private var sessionEpoch = 0L
     private var active = device.load()
     private var rationale = false
     private var attempted = false
     val state = MutableStateFlow(localState())
 
+    // The settings instance owned by Root observes identity writes, including A → B → A.
+    @Synchronized
+    fun sessionReady(source: SessionRevisionSource?) {
+        val next = device.login()?.session
+        val changed = session != next || revisions?.sessionRevision?.value != boundRevision
+        revisions = source
+        boundRevision = source?.sessionRevision?.value
+        if (changed) {
+            session = next
+            sessionEpoch++
+            generation++
+            publish(localState())
+        }
+        refresh()
+    }
+
+    @Synchronized
+    fun sessionEnded() {
+        session = null
+        revisions = null
+        boundRevision = null
+        sessionEpoch++
+        disable()
+    }
+
+    @Synchronized
+    fun current(expected: PushState): Boolean =
+        expected === state.value && matches(device.login()) &&
+            (active == null || active?.session == session)
+
+    private fun matches(login: PushLogin?): Boolean =
+        login != null && session == login.session && revisions?.sessionRevision?.value == boundRevision
+
+    private fun publish(next: PushState) {
+        val previous = state.value
+        val candidate = next.copy(sessionEpoch = sessionEpoch, revision = previous.revision)
+        if (candidate != previous) state.value = candidate.copy(revision = previous.revision + 1)
+    }
+
     private fun localState(): PushState {
         if (relay == null) return PushState(PushStatus.UNAVAILABLE)
-        val value = active
+        val value = active?.takeIf { it.session == session }
         val action = permissionAction(device.permission(), rationale, attempted)
         val allowed = action == PushPermissionAction.GRANTED
         return when {
@@ -84,13 +137,13 @@ internal class PushManager(
         if (previous.status == PushStatus.UNSUPPORTED) return
         val next = localState()
         if (next.permission == PushPermissionAction.GRANTED) attempted = false
-        state.value = next.copy(busy = previous.busy, failed = previous.failed)
+        publish(next.copy(busy = previous.busy, failed = previous.failed, reconcile = previous.reconcile, conflict = previous.conflict))
     }
 
     @Synchronized
     fun current(id: String): Boolean {
         val value = active ?: return false
-        return value.id == id && value.origin == relay?.origin && value.session == device.login()?.session
+        return value.id == id && value.origin == relay?.origin && value.session == session && matches(device.login())
     }
 
     fun receive(data: Map<String, String>) {
@@ -115,7 +168,7 @@ internal class PushManager(
             disable()
             return
         }
-        if (!state.value.busy) state.value = localState()
+        if (item == null && !state.value.busy) publish(localState())
         if (item != null) request { login, _, _ ->
             val result = login.api.get()
             if (result?.endpoint == item.endpoint) item.updated(result, item.policy) else null
@@ -137,7 +190,7 @@ internal class PushManager(
                     if (current(item.id)) check(relay!!.put(item.id, item.secret, token, item.vapid) == item.endpoint)
                 }.onFailure {
                     synchronized(this@PushManager) {
-                        if (current(item.id)) state.value = state.value.copy(failed = true)
+                        if (current(item.id)) publish(state.value.copy(failed = true))
                     }
                 }
             }
@@ -146,12 +199,15 @@ internal class PushManager(
 
     @Synchronized
     fun enable(code: String, alerts: Set<String>, policy: String) {
-        if (active != null || !device.permitted() || code.isBlank()) return
+        if (active != null || !device.permitted() || code.isBlank() || !validChoices(alerts, policy)) return
+        val selected = alerts.toSet()
         request { login, client, valid ->
             val previous = login.api.get()
+            check(valid() && device.permitted())
             val vapid = login.vapid.ifBlank { previous?.serverKey.orEmpty() }
                 .ifBlank { login.api.appVapidPublicKey() }.trimEnd('=')
             if (vapid.isEmpty()) throw MissingKey()
+            check(valid() && device.permitted())
             val id = random()
             val secret = random()
             val keys = WebPushCrypto.generate()
@@ -161,9 +217,9 @@ internal class PushManager(
             try {
                 endpoint = client.put(id, secret, token, vapid, code)
                 check(valid() && device.permitted())
-                val response = login.api.create(endpoint, keys.p256dh, keys.auth, login.standard, flags(alerts), policy)
+                val response = login.api.create(endpoint, keys.p256dh, keys.auth, login.standard, flags(selected), policy)
                 check(response.serverKey.trimEnd('=') == vapid && device.permitted())
-                Installation(login.session, client.origin, id, secret, keys, endpoint, vapid, alerts, policy)
+                Installation(login.session, client.origin, id, secret, keys, endpoint, vapid, selected, policy)
                     .updated(response, policy)
             } catch (failure: Exception) {
                 runCatching { client.delete(id, secret) }
@@ -176,23 +232,41 @@ internal class PushManager(
     @Synchronized
     fun update(alerts: Set<String>, policy: String) {
         val item = active ?: return
+        if (state.value.reconcile || !device.permitted() || !validChoices(alerts, policy)) return
+        val selected = alerts.toSet()
+        if (item.alerts == selected && item.policy == policy) return
         request { login, _, valid ->
-            if (login.api.get()?.endpoint != item.endpoint) return@request null
-            check(valid())
-            item.updated(login.api.update(flags(alerts), policy), policy)
+            val remote = login.api.get() ?: return@request null
+            if (remote.endpoint != item.endpoint) return@request null
+            val confirmed = item.updated(remote, item.policy)
+            // A different client may have changed the bundle since the editor opened.
+            if (confirmed.alerts != item.alerts || confirmed.policy != item.policy) throw BundleConflict(confirmed)
+            check(valid() && device.permitted())
+            val response = try {
+                login.api.update(flags(selected), policy)
+            } catch (failure: TackleException.RemoteServerException) {
+                if (failure.code in setOf<Int?>(400, 403, 422, 429)) throw RejectedUpdate()
+                throw failure
+            }
+            // Compare against the GET so older servers can still return their supported subset.
+            check(remote.policy == null || response.policy != null)
+            check(PushState.types.none { it in remote.alerts && it !in response.alerts })
+            confirmed.updated(response, policy)
         }
     }
 
     // Invalidate pending work before returning to Auth. Remote cleanup uses only captured credentials.
     @Synchronized
-    fun disable() {
+    fun disable() = forget(removeRemote = true)
+
+    private fun forget(removeRemote: Boolean) {
         generation++
         val item = active
         active = null
         if (item != null) device.save(null)
-        state.value = localState()
+        publish(localState())
         if (item == null) return
-        val login = device.login()?.takeIf { it.session == item.session }
+        val login = if (removeRemote) device.login()?.takeIf { it.session == item.session } else null
         scope.launch { requests.withLock { revoke(item, login) } }
     }
 
@@ -210,38 +284,45 @@ internal class PushManager(
     private fun request(work: suspend (PushLogin, RelayClient, () -> Boolean) -> Installation?) {
         val client = relay ?: return
         val login = device.login() ?: return
-        if (state.value.busy) return
+        if (state.value.busy || !matches(login) || (active != null && active?.session != login.session)) return
+        val enrolling = active == null
         val epoch = generation
-        fun valid() = synchronized(this) { epoch == generation && device.login()?.session == login.session }
-        state.value = localState().copy(busy = true)
+        fun valid() = synchronized(this) { epoch == generation && matches(device.login()) }
+        publish(localState().copy(busy = true, reconcile = state.value.reconcile))
         scope.launch {
             requests.withLock {
                 if (!valid()) return@withLock
                 val result = runCatching { work(login, client, ::valid) }
-                val value = result.getOrNull()
+                val conflict = result.exceptionOrNull() as? BundleConflict
+                val value = conflict?.confirmed ?: result.getOrNull()
                 val cleanup = synchronized(this@PushManager) {
-                    if (!valid()) return@synchronized value
+                    if (!valid()) return@synchronized value?.takeIf { enrolling }
                     val failure = result.exceptionOrNull()
                     val code = (failure as? TackleException.RemoteServerException)?.code
                     when {
-                        failure == null && value != null -> {
+                        value != null -> {
                             runCatching { device.save(value) }.onFailure {
-                                active = null
-                                device.save(null)
-                                state.value = localState().copy(failed = true)
-                                return@synchronized value
+                                if (enrolling) {
+                                    active = null
+                                    device.save(null)
+                                }
+                                publish(localState().copy(failed = true, reconcile = !enrolling))
+                                return@synchronized value.takeIf { enrolling }
                             }
                             active = value
-                            state.value = localState()
+                            publish(localState().copy(failed = conflict != null, conflict = conflict != null))
                         }
                         code == 401 -> {
-                            disable()
-                            state.value = PushState(PushStatus.UNSUPPORTED)
+                            forget(removeRemote = false)
+                            publish(PushState(PushStatus.UNSUPPORTED))
                         }
-                        failure == null -> disable()
+                        failure == null -> forget(removeRemote = false)
                         active == null && (failure is MissingKey || code == 403) ->
-                            state.value = PushState(PushStatus.UNSUPPORTED)
-                        else -> state.value = localState().copy(failed = true)
+                            publish(PushState(PushStatus.UNSUPPORTED))
+                        else -> publish(localState().copy(
+                            failed = true,
+                            reconcile = !enrolling && failure !is RejectedUpdate,
+                        ))
                     }
                     null
                 }
@@ -249,6 +330,12 @@ internal class PushManager(
             }
         }
     }
+
+    private class BundleConflict(val confirmed: Installation) : Exception()
+    private class RejectedUpdate : Exception()
+
+    private fun validChoices(alerts: Set<String>, policy: String): Boolean =
+        alerts.isNotEmpty() && PushState.types.containsAll(alerts) && policy in PushState.sources
 
     private fun flags(alerts: Set<String>) = PushState.types.associateWith(alerts::contains)
 

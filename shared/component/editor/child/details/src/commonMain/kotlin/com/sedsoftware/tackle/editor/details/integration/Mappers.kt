@@ -12,6 +12,8 @@ internal val stateToModel: (State) -> Model = {
         focus = it.focus,
         dataChanged = it.dataChanged,
         loading = it.loading,
+        saving = it.saving,
         loadFailed = it.loadFailed,
+        saveFailed = it.saveFailed,
     )
 }

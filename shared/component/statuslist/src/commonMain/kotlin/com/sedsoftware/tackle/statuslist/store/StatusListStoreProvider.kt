@@ -5,6 +5,7 @@ import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.filterContext
@@ -31,6 +32,7 @@ internal class StatusListStoreProvider(
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
     private val timeline: Timeline,
+    ownId: String? = null,
 ) {
 
     @StoreCreate
@@ -44,8 +46,10 @@ internal class StatusListStoreProvider(
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 var pageJob: Job? = null
+                val pendingCreations = mutableSetOf<String>()
                 onIntent<Intent.SafetyChanged> {
                     pageJob?.cancel()
+                    pendingCreations.clear()
                     dispatch(Msg.Reset)
                     forward(Action.LoadNextTimelinePage(forceRefresh = true))
                 }
@@ -54,16 +58,27 @@ internal class StatusListStoreProvider(
                     val before = state()
                     dispatch(Msg.TimelinePageLoadingStarted(action.forceRefresh))
                     pageJob = launch {
-                        val result = withContext(ioContext) { loadPage(before, action.forceRefresh) }
+                        val result = withContext(ioContext + manager.pageContext()) {
+                            if (!manager.isCurrent()) return@withContext null
+                            loadPage(before, action.forceRefresh)
+                        } ?: return@launch
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         unwrap(
                             result = result,
                             onSuccess = { loaded ->
-                                dispatch(loaded)
+                                if (loaded.forcedRefresh && pendingCreations.isNotEmpty()) {
+                                    val created = pendingCreations.toSet()
+                                    pendingCreations.clear()
+                                    dispatch(loaded.copy(createdIds = created))
+                                } else {
+                                    dispatch(loaded)
+                                }
                                 loaded.restoreError?.let { publish(Label.ErrorCaught(it)) }
                             },
                             onError = { throwable: Throwable ->
-                                dispatch(Msg.TimelinePageLoadingFailed(if (action.forceRefresh) Request.REFRESH else Request.APPEND))
+                                val request = if (action.forceRefresh) Request.REFRESH else Request.APPEND
+                                dispatch(Msg.TimelinePageLoadingFailed(request, throwable as? TackleException.RemoteServerException))
                                 publish(Label.ErrorCaught(throwable))
                             },
                         )
@@ -91,14 +106,30 @@ internal class StatusListStoreProvider(
                     }
                 }
 
-                onIntent<Intent.Retry> {
-                    state().failedPosition?.let {
-                        dispatch(Msg.PositionFailure(null))
-                        forward(Action.SavePosition(it))
+                onIntent<Intent.RetryRead> { retry ->
+                    val current = state()
+                    val request = current.failedRequest
+                    if (request != null && !current.isLoading && current.failureId == retry.failureId) {
+                        forward(Action.LoadNextTimelinePage(forceRefresh = request == Request.REFRESH))
                     }
-                    val failed = state().failedRequest
-                    if (!state().isLoading && (failed != null || state().restoreFailed)) {
-                        forward(Action.LoadNextTimelinePage(forceRefresh = failed != Request.APPEND))
+                }
+
+                onIntent<Intent.Retry> {
+                    val current = state()
+                    if (current.failedRequest != null && !current.isLoading) {
+                        forward(Action.LoadNextTimelinePage(forceRefresh = current.failedRequest == Request.REFRESH))
+                    }
+                }
+
+                onIntent<Intent.RetryPosition> {
+                    val current = state()
+                    val position = current.failedPosition
+                    when {
+                        position != null -> {
+                            dispatch(Msg.PositionFailure(null))
+                            forward(Action.SavePosition(position))
+                        }
+                        current.restoreFailed && !current.isLoading -> forward(Action.LoadNextTimelinePage(forceRefresh = true))
                     }
                 }
 
@@ -109,7 +140,7 @@ internal class StatusListStoreProvider(
                 }
 
                 onIntent<Intent.OnLoadMoreRequested> {
-                    if (state().hasMoreItems && !state().isLoading) {
+                    if (state().hasMoreItems && !state().isLoading && state().failedRequest == null) {
                         forward(Action.LoadNextTimelinePage(forceRefresh = false))
                     }
                 }
@@ -119,19 +150,27 @@ internal class StatusListStoreProvider(
                 }
 
                 onIntent<Intent.StatusDeleted> {
-                    dispatch(Msg.StatusDeleted(it.statusId))
+                    pendingCreations.remove(it.statusId)
+                    dispatch(Msg.StatusDeleted(it.statusId, it.rowId))
                 }
 
                 onIntent<Intent.StatusCreated> {
+                    if (chronological) pendingCreations.add(it.status.id)
                     dispatch(Msg.NewStatusCreated(it.status))
                 }
             },
             reducer = { msg ->
                 when (msg) {
-                    Msg.Reset -> State(timeline = timeline, pageRevision = pageRevision, failedPosition = failedPosition)
+                    Msg.Reset -> State(
+                        timeline = timeline,
+                        pageRevision = pageRevision,
+                        failureId = failureId,
+                        failedPosition = failedPosition,
+                    )
 
                     is Msg.TimelinePageLoadingStarted -> copy(
                         failedRequest = null,
+                        readError = null,
                         initialProgressVisible = items.isEmpty() || msg.forcedRefresh,
                         loadMoreProgressVisible = items.isNotEmpty() && !msg.forcedRefresh,
                     )
@@ -147,7 +186,9 @@ internal class StatusListStoreProvider(
                     }
 
                     is Msg.TimelinePageLoadingFailed -> copy(
+                        failureId = failureId + 1,
                         failedRequest = msg.request,
+                        readError = msg.error,
                         deletedDuringLoad = emptySet(),
                         editsDuringLoad = emptyMap(),
                         initialProgressVisible = false,
@@ -168,6 +209,7 @@ internal class StatusListStoreProvider(
                         val remaining = items.withoutDeletedStatuses(setOf(msg.statusId))
                         copy(
                             items = remaining,
+                            lastDeletedId = msg.rowId ?: lastDeletedId,
                             deletedDuringLoad = if (isLoading) deletedDuringLoad + msg.statusId else emptySet(),
                             restoreId = restoreId?.takeIf { id -> remaining.any { it.id == id } },
                             emptyPlaceholderVisible = remaining.isEmpty() && (items.isNotEmpty() || emptyPlaceholderVisible),
@@ -187,8 +229,13 @@ internal class StatusListStoreProvider(
         return timeline == Timeline.Home && ready && items.any { it.id == id }
     }
 
+    // Other accounts may omit the pinned flag. Only our own profile can change membership locally.
+    private val pinnedProfile = (timeline as? Timeline.Account)?.takeIf {
+        it.id == ownId && it.section == com.sedsoftware.tackle.domain.model.type.ProfileSection.PINNED
+    }
+
     private fun List<Status>.withMembership(status: Status): List<Status> {
-        val collection = timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
+        val collection = pinnedProfile != null || timeline == Timeline.Favourites || timeline == Timeline.Bookmarks
         val updated = withUpdatedStatus(status)
         if (!collection || !belongs(status)) return updated
         return if (none { it.id == status.id || it.reblog?.id == status.id }) {
@@ -203,16 +250,20 @@ internal class StatusListStoreProvider(
         val saved = when (timeline) {
             Timeline.Favourites -> status.favourited
             Timeline.Bookmarks -> status.bookmarked
-            else -> true
+            else -> pinnedProfile?.let { row.account.id == it.id && row.pinned } ?: true
         }
         return saved && !row.isHiddenIn(timeline.filterContext)
     }
 
+    private val chronological = timeline == Timeline.Home || timeline is Timeline.Public
+
     private suspend fun loadPage(before: State, refresh: Boolean): Result<Msg.TimelinePageLoaded> {
         val anchor = before.newestId.takeUnless { before.restoreFailed }
-        val chronological = timeline == Timeline.Home || timeline is Timeline.Public
         if (refresh && chronological && anchor != null) {
-            return manager.newer(DEFAULT_PAGE_SIZE, anchor).map { Msg.TimelinePageLoaded(it, refresh, prepend = true) }
+            val previous = StatusPage(before.items, before.nextMaxId)
+            return manager.refreshChronological(DEFAULT_PAGE_SIZE, anchor, previous).map { page ->
+                Msg.TimelinePageLoaded(page, refresh, revalidated = true)
+            }
         }
         val maxId = if (refresh) null else before.nextMaxId
         return manager.loadStatusList(DEFAULT_PAGE_SIZE, maxId).map { page ->
@@ -233,13 +284,9 @@ internal class StatusListStoreProvider(
         val incoming = editsDuringLoad.values.fold(msg.page.items) { rows, edit ->
             if (msg.forcedRefresh) rows.withMembership(edit) else rows.withUpdatedStatus(edit)
         }
-        val combined = when {
-            msg.prepend -> incoming + items
-            msg.forcedRefresh -> incoming
-            else -> items + incoming
-        }
+        val combined = combineRows(msg, incoming)
         val updated = combined.withoutDeletedStatuses(deletedDuringLoad).distinctBy { it.id }.filter(::belongs)
-        val restore = if (msg.forcedRefresh && !msg.prepend) msg.restoreId else restoreId
+        val restore = if (msg.forcedRefresh && !msg.revalidated) msg.restoreId else restoreId
         return copy(
             deletedDuringLoad = emptySet(),
             editsDuringLoad = emptyMap(),
@@ -247,13 +294,24 @@ internal class StatusListStoreProvider(
             loadMoreProgressVisible = false,
             emptyPlaceholderVisible = updated.isEmpty(),
             items = updated,
-            nextMaxId = if (msg.prepend) nextMaxId else msg.page.nextMaxId?.takeUnless { !msg.forcedRefresh && it == nextMaxId },
-            newestId = if (msg.forcedRefresh) incoming.firstOrNull()?.id ?: newestId else newestId,
+            nextMaxId = msg.page.nextMaxId?.takeUnless { !msg.forcedRefresh && it == nextMaxId },
+            newestId = if (msg.forcedRefresh) incoming.firstOrNull()?.id else newestId,
             pageRevision = pageRevision + 1,
             restoreId = restore?.takeIf { id -> updated.any { it.id == id } },
             hasMarker = msg.hasMarker || hasMarker,
             restoreFailed = if (msg.forcedRefresh) msg.restoreError != null else restoreFailed,
         )
+    }
+
+    private fun State.combineRows(msg: Msg.TimelinePageLoaded, incoming: List<Status>): List<Status> = when {
+        // Allow one successful refresh for the timeline to catch up with a local publication.
+        msg.createdIds.isNotEmpty() -> {
+            val head = incoming.firstOrNull()?.id
+            val missing = msg.createdIds - incoming.map { it.id }.toSet()
+            items.filter { it.id in missing && it.id.newerThan(head) } + incoming
+        }
+        msg.forcedRefresh -> incoming
+        else -> items + incoming
     }
 
     private sealed interface Action {
@@ -270,14 +328,15 @@ internal class StatusListStoreProvider(
         data class TimelinePageLoaded(
             val page: StatusPage,
             val forcedRefresh: Boolean,
-            val prepend: Boolean = false,
+            val revalidated: Boolean = false,
+            val createdIds: Set<String> = emptySet(),
             val restoreId: String? = null,
             val restoreError: Throwable? = null,
             val hasMarker: Boolean = false,
         ) : Msg
-        data class TimelinePageLoadingFailed(val request: Request) : Msg
+        data class TimelinePageLoadingFailed(val request: Request, val error: TackleException.RemoteServerException?) : Msg
         data class StatusUpdated(val status: Status) : Msg
-        data class StatusDeleted(val statusId: String) : Msg
+        data class StatusDeleted(val statusId: String, val rowId: String?) : Msg
         data class NewStatusCreated(val status: Status) : Msg
     }
 

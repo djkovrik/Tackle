@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Высота ответов в опросе · D06.3 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --on-accent: white; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --on-accent: #40142E;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+.action {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+button { cursor: pointer; border-radius: 8px }
+button:hover { background: var(--neutral) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+[aria-pressed=true] { color: var(--accent) }
+.star[aria-pressed=true] svg { fill: currentColor }
+[aria-pressed=false] .check { display: none }
+output { display: block; color: var(--muted); font-variant-numeric: tabular-nums }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+
+form label:has(input) { display: flex; align-items: center; gap: 6px; min-height: 48px; cursor: pointer }
+form input { margin: 0; width: 18px; height: 18px; accent-color: var(--accent) }
+.poll { margin: 8px 0 0 }
+.options { display: grid; gap: 4px }
+.options:has(label) { gap: 0 }
+.frame {
+  display: flex; align-items: center; gap: 10px; position: relative; min-height: var(--height);
+  padding: 6px 12px; box-shadow: inset 0 0 0 1px var(--line); border-radius: 8px; isolation: isolate;
+}
+label.option {
+  display: grid; align-items: center; position: relative; min-height: 48px; cursor: pointer;
+  padding-block: 2px;
+}
+.original .options { gap: 6px }
+.original label.option { padding: 0 }
+.original .frame { min-height: 48px; padding-block: 8px }
+.option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; opacity: 0; z-index: 1 }
+.option:has(:focus-visible) .frame { outline: 2px solid var(--accent); outline-offset: 1px }
+.option svg { flex: none; color: var(--muted) }
+.option input:checked + .frame svg, .option.own svg { color: var(--accent) }
+input:not(:checked) + .frame svg .mark { display: none }
+input:checked + .frame svg rect { fill: currentColor }
+input:checked + .frame svg path { stroke: var(--on-accent); stroke-width: 2 }
+input:checked + .frame svg circle { stroke-width: 2 }
+circle.mark { fill: currentColor; stroke: none }
+.percent { margin-left: auto; font-size: .875em; font-weight: 600; font-variant-numeric: tabular-nums }
+.own { font-weight: 600 }
+.fill {
+  position: absolute; inset: 0 auto 0 0; width: var(--fraction); z-index: -1;
+  border-radius: 8px; background: var(--accent); opacity: .17;
+}
+input:checked + .frame { box-shadow: inset 0 0 0 1px var(--accent) }
+.meta, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px }
+.poll-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px }
+.meta { flex: 1 1 auto; padding-top: 4px; padding-bottom: 4px }
+.controls { flex: 1 0 auto; max-width: 100% }
+.poll-footer:has(.vote) .meta { flex-basis: 100% }
+.meta small + small { margin-left: auto }
+.controls { justify-content: space-between }
+.controls .refresh { margin-left: auto }
+.controls button, #reset {
+  min-height: 48px; padding: 0; background: none; border: none; color: var(--accent);
+  font: 600 .875em/1.35 Inter, sans-serif;
+}
+#reset { font-size: 14px }
+.vote span { display: grid; place-items: center; min-height: 36px; padding: 6px 12px; border-radius: 8px; background: var(--accent); color: var(--on-accent) }
+.vote:disabled { cursor: default }
+.vote:disabled span { background: var(--neutral); color: var(--muted) }
+.refresh:hover, #reset:hover { text-decoration: underline }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D06.3 · Вариант A</nav>
+<h1>Высота ответов в опросе</h1>
+<p>Утверждён A2 с рамкой высотой от 40 dp. До голосования каждый ответ занимает минимум 48 dp для нажатия. В результатах между рамками остаётся 4 dp.</p>
+<form>
+  <label>Состояние<select id="state"><option value="vote">До голосования</option><option value="results" selected>Результаты</option><option value="expired">Завершён</option><option value="hidden">Итоги скрыты</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label><input type="checkbox" id="multiple">Несколько ответов</label>
+  <label><input type="checkbox" id="long">Длинный ответ</label>
+  <label><input type="checkbox" id="original">Вместо A1 показать исходный A</label>
+  <button type="button" id="reset">Сбросить голос</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+</svg>
+<main></main>
+<footer>Основа — <a href="post-polls.html#A">опрос A</a>, <a href="post-layout.html#C">компоновка C</a>, <a href="choices.html#B">элементы выбора B</a> и <a href="buttons.html">кнопка Compact</a>.
+В демонстрации доли голосов фиксированы. «Обновить» имитирует проверку без обращения к серверу.</footer>
+<script>
+const layouts = [['A1', 44], ['A2', 40], ['A3', 36]]
+const post = {
+  name: 'Мира Левина', handle: '@mira@social.example', ago: '5 мин',
+  text: 'Куда поедем в субботу?', reply: 3, boost: 7, star: 24
+}
+
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/>
+    ${kind === 'boost' ? '<path class="check" d="M8.5 12L10.8 14.3L15.3 9.8"/>' : ''}</svg>`
+}
+
+function reaction(kind, count, label) {
+  return `<button type="button" class="action ${kind}" data-kind="${kind}" aria-pressed="false" aria-label="${label} · ${count}">
+    ${icon(kind)}<span>${count}</span></button>`
+}
+
+function postRow(post) {
+  const menu = `<span class="action menu" role="img" aria-label="Меню поста">${icon('actions')}</span>`
+  return `<section class="post">
+    <header>
+      <span class="avatar" aria-hidden="true">${post.name[0]}</span>
+      <div>${post.name}<small>${post.handle} <time>· ${post.ago}</time></small></div>
+    </header>
+    <div class="text">${post.text}</div>
+    <div class="poll"></div>
+    <div class="actions">
+      <span class="action" role="img" aria-label="Ответы · ${post.reply}">${icon('reply')}${post.reply}</span>
+      ${reaction('boost', post.boost, 'Продвижение')}
+      ${reaction('star', post.star, 'Избранное')}
+      <span class="action" role="img" aria-label="Поделиться">${icon('share')}</span>
+      ${menu}
+    </div>
+  </section>`
+}
+
+const main = document.querySelector('main')
+main.innerHTML = layouts.map(([id, height]) => `
+  <article id="${id}" style="--height:${height}px">
+    <h2><span>${id}</span>от ${height} dp</h2>
+    <output></output>
+    <div class="viewport scene">${postRow(post)}</div>
+  </article>`).join('')
+
+main.addEventListener('click', event => {
+  const button = event.target.closest('[data-kind]')
+  if (!button) return
+  const kind = button.dataset.kind
+  const active = button.getAttribute('aria-pressed') !== 'true'
+  const count = post[kind] + Number(active)
+  main.querySelectorAll(`.${kind}`).forEach(copy => {
+    copy.setAttribute('aria-pressed', active)
+    copy.setAttribute('aria-label', `${kind === 'boost' ? 'Продвижение' : 'Избранное'} · ${count}`)
+    copy.querySelector('span').textContent = count
+  })
+})
+
+
+const state = document.querySelector('#state')
+const multiple = document.querySelector('#multiple')
+const longAnswer = document.querySelector('#long')
+const selected = new Set([1])
+let updating = false
+
+function indicator(type) {
+  return type === 'checkbox'
+    ? '<rect x=".75" y=".75" width="18.5" height="18.5" rx="5.25"/><path class="mark" d="M5 10.2 8.4 13.6 15 6.6"/>'
+    : '<circle cx="10" cy="10" r="9"/><circle class="mark" cx="10" cy="10" r="5"/>'
+}
+
+function render() {
+  const voting = state.value === 'vote'
+  const hidden = state.value === 'hidden'
+  const expired = state.value === 'expired'
+  const type = multiple.checked ? 'checkbox' : 'radio'
+  const answers = ['Вдоль реки', longAnswer.checked ? 'В сосновый лес по тропе от старой мельницы до смотровой площадки' : 'В сосновый лес', 'К озеру']
+  const shares = [54, 31, 15]
+  for (const article of main.children) {
+    const rows = answers.map((answer, i) => {
+      if (voting) return `<label class="option">
+        <input type="${type}" name="choice-${article.id}" value="${i}">
+        <span class="frame"><svg viewBox="0 0 20 20" aria-hidden="true">${indicator(type)}</svg>${answer}</span>
+      </label>`
+      const own = selected.has(i)
+      return `<div class="option frame${own ? ' own' : ''}">
+        ${own ? '<svg viewBox="0 0 20 20" role="img" aria-label="Ваш выбор"><path stroke-width="2" d="M3 10 8 15 17 5"/></svg>' : ''}
+        <span>${answer}</span>
+        ${hidden ? '' : `<span class="fill" style="--fraction:${shares[i]}%"></span><span class="percent">${shares[i]}%</span>`}
+      </div>`
+    }).join('')
+    article.querySelector('.poll').innerHTML = `
+      <div class="options" role="group" aria-label="${post.text}">${rows}</div>
+      <div class="poll-footer"><div class="meta">
+        <small>${hidden ? 'Итоги скрыты до конца опроса' : '100 участников'}</small>
+        <small>${expired ? 'Опрос завершён' : 'Осталось 3 ч'}</small>
+      </div>
+      <div class="controls">
+        ${voting ? '<button class="vote"><span>Голосовать</span></button>' : ''}
+        <button class="refresh" aria-live="polite">Обновить</button>
+      </div></div>`
+  }
+  sync()
+  measure()
+}
+
+function sync() {
+  main.querySelectorAll('.option input').forEach(input => {
+    input.checked = selected.has(Number(input.value))
+    input.disabled = updating
+  })
+  main.querySelectorAll('.vote').forEach(button => button.disabled = updating || !selected.size)
+  main.querySelectorAll('.refresh').forEach(button => {
+    button.textContent = updating ? 'Обновление…' : 'Обновить'
+    button.setAttribute('aria-disabled', String(updating))
+  })
+}
+
+main.addEventListener('change', event => {
+  const input = event.target
+  if (!multiple.checked) selected.clear()
+  if (input.checked) selected.add(Number(input.value))
+  else selected.delete(Number(input.value))
+  sync()
+})
+
+main.addEventListener('click', event => {
+  if (updating) return
+  if (event.target.closest('.vote')) {
+    const article = event.target.closest('article')
+    state.value = 'results'
+    render()
+    article.querySelector('.refresh').focus()
+  } else if (event.target.closest('.refresh')) {
+    updating = true
+    sync()
+    setTimeout(() => { updating = false; sync() }, 900)
+  }
+})
+
+function changeState() {
+  if (state.value === 'vote') selected.clear()
+  else if (!selected.size) selected.add(1)
+  render()
+}
+state.addEventListener('change', changeState)
+document.querySelector('#reset').addEventListener('click', () => {
+  state.value = 'vote'
+  changeState()
+})
+multiple.addEventListener('change', () => {
+  if (!multiple.checked && selected.size > 1) {
+    const first = selected.values().next().value
+    selected.clear()
+    selected.add(first)
+  }
+  render()
+})
+longAnswer.addEventListener('change', render)
+changeState()
+
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').addEventListener('change', resize)
+resize()
+
+const original = document.querySelector('#original')
+function compareOriginal() {
+  const first = document.querySelector('#A1')
+  first.classList.toggle('original', original.checked)
+  first.querySelector('h2').innerHTML = original.checked
+    ? '<span>A</span>от 48 dp · интервал 6 dp'
+    : '<span>A1</span>от 44 dp'
+}
+original.addEventListener('change', compareOriginal)
+compareOriginal()
+
+function measure() {
+  for (const article of main.children) {
+    const height = element => Math.round(element.getBoundingClientRect().height)
+    const list = article.querySelector('.options')
+    const frames = Array.from(list.querySelectorAll('.frame'), height)
+    article.querySelector('output').textContent =
+      `Рамки · ${frames.join(' / ')} dp · Список · ${height(list)} dp`
+  }
+}
+const observer = new ResizeObserver(measure)
+main.querySelectorAll('.post').forEach(post => observer.observe(post))
+measure()
+</script>
+</body>
+</html>

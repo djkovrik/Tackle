@@ -5,14 +5,21 @@ import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.Relationship
 
-internal class RelationshipManager(private val api: AuthorizedApi) {
+internal class RelationshipManager(
+    private val api: AuthorizedApi,
+    val requestContext: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
+) {
     suspend fun load(id: String): Relationship = api.getRelationships(listOf(id)).single { it.id == id }
 
     suspend fun familiar(id: String): List<Account> = api.getFamiliarFollowers(id)
-        .filter { it.id.isNotBlank() && it.id != id }
+        .filter { it.id.isNotBlank() && it.id == it.id.trim() && it.id != id }
         .distinctBy { it.id }
 
     suspend fun follow(id: String, options: FollowOptions? = null): Relationship = api.follow(id, options)
+
+    // Mastodon can report following=true for an open remote account before its server accepts the request.
+    fun needsFollowCheck(account: Account, receipt: Relationship): Boolean =
+        receipt.following && !account.locked && '@' in account.acct
 
     suspend fun unfollow(id: String): Relationship = api.unfollow(id)
 

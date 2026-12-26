@@ -41,12 +41,37 @@ internal class AuthFlowManager(
         domain.isNotBlank() && config.statuses.maxCharacters > 0 &&
             (apiOrigin ?: "https://$domain") == origin
 
-    suspend fun verifyCredentials(refreshInstance: Boolean = true): Result<Boolean> = runCatching {
+    private fun sessionCheck(): () -> Boolean {
+        val revision = settings.sessionRevision
+        val domain = settings.domainNormalized
+        val token = settings.token
+        val owner = settings.ownId
+        return {
+            revision == settings.sessionRevision && domain == settings.domainNormalized &&
+                token == settings.token && owner == settings.ownId
+        }
+    }
+
+    data class Verification(val result: Result<Boolean>, val current: () -> Boolean)
+
+    suspend fun verifySession(refreshInstance: Boolean): Verification {
+        val result = verifyAccount()
+        // Verification may establish ownId. Pin the resulting generation before any more I/O.
+        val current = sessionCheck()
+        if (result.getOrNull() == true && refreshInstance) refreshCachedInstance(current)
+        return Verification(result, current)
+    }
+
+    private suspend fun verifyAccount(): Result<Boolean> = runCatching {
         if (settings.domainNormalized.isEmpty() || settings.token.isEmpty()) {
             throw TackleException.MissedRegistrationData
         }
 
-        val response: Account = api.verifyCredentials()
+        val current = sessionCheck()
+        val result = runCatching { api.verifyCredentials() }
+        currentCoroutineContext().ensureActive()
+        check(current()) { "Session changed during verification" }
+        val response: Account = result.getOrThrow()
         if (response.id.isBlank() || response.acct.isBlank()) {
             clearCredentials()
             return@runCatching false
@@ -69,21 +94,22 @@ internal class AuthFlowManager(
         return@runCatching true
     }.onFailure {
         if (it is CancellationException) throw it
-        if (it.isUnauthorized) clearCredentials()
-    }.onSuccess { valid ->
-        if (valid && refreshInstance) refreshCachedInstance()
+        if (it.isUnauthorized) {
+            clearCredentials()
+            settings.domainShort = ""
+            settings.domainNormalized = ""
+        }
     }
 
-    private suspend fun refreshCachedInstance() {
+    private suspend fun refreshCachedInstance(current: () -> Boolean) {
         // A failed refresh must leave the verified session and the last usable editor limits intact.
         runCatching {
             val origin = settings.domainNormalized
-            val token = settings.token
             val instance = withTimeoutOrNull(INSTANCE_REFRESH_TIMEOUT_MS) {
                 api.getServerInfo(origin)
             } ?: return
 
-            if (origin != settings.domainNormalized || token != settings.token) return
+            if (!current()) return
             rememberPushCapabilities(instance)
             if (instance.canCacheFor(origin) && instance.cacheDomain == settings.domainShort) {
                 database.cacheInstanceInfo(instance)

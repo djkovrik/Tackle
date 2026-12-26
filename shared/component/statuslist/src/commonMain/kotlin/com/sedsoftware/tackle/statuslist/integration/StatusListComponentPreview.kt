@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.router.items.LazyChildItems
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
@@ -20,6 +21,8 @@ class StatusListComponentPreview(
     extendedStatusId: String? = null,
     failed: Boolean = false,
     positionFailed: Boolean = false,
+    refreshFailed: Boolean = false,
+    readError: TackleException.RemoteServerException? = null,
 ) : StatusListComponent {
 
     override val model: Value<StatusListComponent.Model> =
@@ -29,7 +32,11 @@ class StatusListComponentPreview(
                 initialProgressVisible = initialProgressVisible,
                 loadMoreProgressVisible = loadMoreProgressVisible,
                 emptyPlaceholderVisible = emptyPlaceholderVisible,
-                failed = failed,
+                failed = failed || refreshFailed,
+                readFailureId = 1L.takeIf { failed || refreshFailed },
+                refreshFailed = refreshFailed,
+                readError = readError,
+                lastItemId = statuses.lastOrNull()?.id,
                 positionFailed = positionFailed,
             )
         )
@@ -43,6 +50,8 @@ class StatusListComponentPreview(
 
     override fun onBack() = Unit
     override fun onRetry() = Unit
+    override fun onRetryPosition() = Unit
+    override fun onRetryRead(failureId: Long) = Unit
     override fun onPositionChanged(statusId: String) = Unit
     override fun onRestored() = Unit
     override fun onPullToRefresh() = Unit

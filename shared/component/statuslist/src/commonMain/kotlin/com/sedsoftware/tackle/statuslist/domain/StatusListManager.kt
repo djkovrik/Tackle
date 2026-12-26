@@ -10,6 +10,7 @@ import com.sedsoftware.tackle.domain.model.params.ParamsContent
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponentGateways
+import com.sedsoftware.tackle.main.domain.StatusSessionOwner
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -19,6 +20,18 @@ internal class StatusListManager(
     private val timeline: Timeline,
     private val api: StatusComponentGateways.Api,
 ) {
+
+    private val resourceId = when (timeline) {
+        is Timeline.HashTag -> timeline.hashtag
+        is Timeline.List -> timeline.listId
+        is Timeline.Account -> timeline.id
+        else -> null
+    }
+    private val session = (api as? StatusSessionOwner)?.statusSession.takeIf { resourceId != null }
+
+    fun pageContext() = resourceId?.let { session?.requestContext(it) } ?: kotlin.coroutines.EmptyCoroutineContext
+
+    fun isCurrent(): Boolean = session?.isCurrent() != false
 
     private val markerLock = Mutex()
     private var confirmedId: String? = null
@@ -37,7 +50,6 @@ internal class StatusListManager(
                 content = ParamsContent(
                     local = true.takeIf { timeline.local },
                     remote = true.takeIf { timeline.remote },
-                    onlyMedia = false,
                 ),
             )
             is Timeline.HashTag -> api.hashTagTimeline(timeline.hashtag, pagination, null)
@@ -56,6 +68,48 @@ internal class StatusListManager(
             cursor = result.prevMinId
         }
         StatusPage(pages.asReversed().flatten(), null)
+    }
+
+    // min_id fills the gap but cannot report edits or removals at and below the anchor.
+    // Re-read the head, keeping older pages only if we can join them without a gap.
+    suspend fun refreshChronological(pageSize: Int, anchor: String, previous: StatusPage): Result<StatusPage> = runCatching {
+        val newer = newer(pageSize, anchor).getOrThrow()
+        val head = page(ParamsPagination(limit = pageSize))
+        if (head.nextMaxId == null) return@runCatching head
+
+        val headIds = head.items.mapTo(mutableSetOf()) { it.id }
+        val join = newer.items.indexOfLast { it.id in headIds }
+        val refreshed = if (join < 0) head.items else head.items + newer.items.drop(join + 1)
+        // Overlap with just the gap is insufficient to trust the cached page.
+        val refreshedIds = refreshed.mapTo(headIds) { it.id }
+        val overlap = previous.items.indexOfLast { it.id in refreshedIds }
+        if (overlap < 0 || overlap == previous.items.lastIndex) return@runCatching head
+        val windowSize = (refreshed + previous.items.drop(overlap + 1)).countVisible()
+        verifyTail(head, pageSize, previous.items.last().id, windowSize)
+    }
+
+    // Match the store's first-occurrence deduplication before applying the timeline filter.
+    private fun List<Status>.countVisible(seen: MutableSet<String> = mutableSetOf()): Int =
+        count { seen.add(it.id) && !it.isHiddenIn(timeline.filterContext) }
+
+    // A full page says nothing about edits or deletions below it. Follow fresh links through
+    // the loaded window, bounding the scan even if its last status was deleted.
+    private suspend fun verifyTail(head: StatusPage, pageSize: Int, oldestId: String, windowSize: Int): StatusPage {
+        val rows = head.items.toMutableList()
+        val seen = mutableSetOf<String>()
+        var visible = rows.countVisible(seen)
+        val visited = mutableSetOf<String>()
+        var cursor = head.nextMaxId
+        while (cursor != null && visible < windowSize && visited.size < MAX_PAGES) {
+            currentCoroutineContext().ensureActive()
+            visited.add(cursor)
+            val older = page(ParamsPagination(limit = pageSize, maxId = cursor))
+            rows.addAll(older.items)
+            visible += older.items.countVisible(seen)
+            cursor = older.nextMaxId?.takeUnless { it in visited }
+            if (older.items.isEmpty() || older.items.any { it.id == oldestId }) break
+        }
+        return StatusPage(rows, cursor)
     }
 
     data class RestoredHome(val page: StatusPage, val target: String? = null, val hasMarker: Boolean = false)

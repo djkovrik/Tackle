@@ -14,6 +14,9 @@ interface EditComponent {
     fun onSave()
     fun onRetry()
     fun onBack()
+    fun onDiscard()
+    fun onKeepEditing()
+    fun onSourceChanged(status: Status?) = Unit
 
     data class Model(
         val text: String = "",
@@ -27,12 +30,22 @@ interface EditComponent {
         val saveFailed: Boolean = false,
         val canSave: Boolean = false,
         val pollLocked: Boolean = false,
-    )
+        val unavailable: Boolean = false,
+        val dirty: Boolean = false,
+        val discardRequest: Any? = null,
+        val remaining: Int? = null,
+        val limit: Int = -1,
+    ) {
+        val confirmingDiscard: Boolean get() = discardRequest != null
+    }
 }
 
 interface EditGateway {
     val ownId: String
-    suspend fun minPollSeconds(): Long
+    val sessionValid: Boolean get() = ownId.isNotBlank()
+    fun invalidateSource() = Unit
+    data class Limits(val maxCharacters: Int, val reservedPerUrl: Int = 0, val minPollSeconds: Long = 0L)
+    suspend fun limits(): Limits
     suspend fun getStatus(id: String): Status
     suspend fun getStatusSource(id: String): StatusSource
     suspend fun updateStatus(id: String, edit: StatusUpdate): Status

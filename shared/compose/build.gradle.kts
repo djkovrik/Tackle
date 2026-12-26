@@ -56,6 +56,7 @@ kotlin {
             implementation(project(":shared:component:tab:profile"))
 
             implementation(compose.runtime)
+            implementation(libs.androidx.lifecycle.compose)
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)
@@ -76,7 +77,6 @@ kotlin {
             implementation(libs.lib.sketch.compose.extensions)
             implementation(libs.lib.sketch.ktor3)
             implementation(libs.lib.sketch.gif)
-            implementation(libs.lib.mediaPlayer)
         }
         val desktopTest by getting
         desktopTest.dependencies {
@@ -88,6 +88,21 @@ kotlin {
         }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
+            val os = providers.systemProperty("os.name").get().lowercase()
+            val arch = providers.systemProperty("os.arch").get().lowercase()
+            val classifier = when {
+                os.startsWith("windows") -> "win"
+                os.startsWith("mac") -> "mac"
+                else -> "linux"
+            } + when (arch) {
+                "aarch64", "arm64" -> "-aarch64"
+                else -> ""
+            }
+            for (module in listOf("base", "graphics", "media", "swing")) {
+                implementation("org.openjfx:javafx-$module:${libs.versions.javafx.get()}:$classifier") {
+                    isTransitive = false
+                }
+            }
         }
     }
 }

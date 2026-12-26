@@ -1,7 +1,9 @@
 package com.sedsoftware.tackle.auth.integration
 
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.lifecycle.subscribe
 import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
@@ -45,13 +47,22 @@ class AuthComponentDefault(
 
     private val scope = CoroutineScope(dispatchers.main)
 
+    override val visit = MutableValue(AuthComponent.Visit(false))
+
     init {
+        lifecycle.subscribe(
+            onResume = {
+                visit.value = AuthComponent.Visit(true)
+                deliverAuthorization()
+            },
+            onPause = { visit.value = AuthComponent.Visit(false) },
+        )
         val labels = store.labelsChannel(scope)
 
         scope.launch {
             for (label in labels) {
                 when (label) {
-                    is Label.NavigateToMainScreen -> authOutput(ComponentOutput.Auth.AuthFlowCompleted)
+                    is Label.NavigateToMainScreen -> deliverAuthorization()
                     is Label.ErrorCaught -> authOutput(ComponentOutput.Common.ErrorCaught(label.exception))
                 }
             }
@@ -66,27 +77,36 @@ class AuthComponentDefault(
 
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
+    private fun deliverAuthorization() {
+        if (visit.value.active && store.consumeAuthorization()) authOutput(ComponentOutput.Auth.AuthFlowCompleted)
+    }
+
     override fun onTextInput(text: String) {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.OnTextInput(text))
     }
 
     override fun onRetryButtonClick() {
-        store.accept(AuthStore.Intent.OnRetryButtonClicked)
+        if (visit.value.active) store.accept(AuthStore.Intent.OnRetryButtonClicked)
     }
 
     override fun onAuthenticateClick() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
     }
 
     override fun onRegisterClick() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.OnRegisterClicked)
     }
 
     override fun onCancelAuthClick() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.OnCancelAuthClicked)
     }
 
     override fun onShowLearnMore() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.ShowLearnMore(true))
     }
 
@@ -95,6 +115,7 @@ class AuthComponentDefault(
     }
 
     override fun onJoinMastodonClick() {
+        if (!visit.value.active) return
         store.accept(AuthStore.Intent.ShowLearnMore(false))
         scope.launch {
             runCatching { tools.openUrl(JOIN_MASTODON_URL) }.onFailure {

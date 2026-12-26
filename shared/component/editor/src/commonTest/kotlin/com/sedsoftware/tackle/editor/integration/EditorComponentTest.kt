@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.editor.integration
 
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toInstant
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.isEmpty
@@ -16,8 +18,10 @@ import com.arkivanov.decompose.router.slot.child
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Instance.Config.Statuses
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -55,31 +59,22 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
+internal fun EditorComponent.onSendButtonClick() = onSendButtonClick(model.value.schedule, model.value.textRevision)
+
+internal fun EditorComponent.scheduleTestPost() {
+    openSchedule()
+    applySchedule(checkNotNull(model.value.scheduleRequest), LocalDateTime.parse("2100-01-01T12:00"))
+    checkNotNull(model.value.schedule)
+}
+
 class EditorComponentTest : EditorTestSession() {
-
-    private val editorActiveModel: EditorComponent.Model
-        get() = component.model.value
-
-    private val attachmentsActiveModel: EditorAttachmentsComponent.Model
-        get() = component.attachments.model.value
-
-    private val emojisActiveModel: EditorEmojisComponent.Model
-        get() = component.emojis.model.value
-
-    private val headerActiveModel: EditorHeaderComponent.Model
-        get() = component.header.model.value
-
-    private val pollActiveModel: EditorPollComponent.Model
-        get() = component.poll.model.value
-
-    private val warningActiveModel: EditorWarningComponent.Model
-        get() = component.warning.model.value
 
     private val navigation = SlotNavigation<AttachmentDetailsConfig>()
     private val childComponentOutput: MutableList<ComponentOutput> = mutableListOf()
@@ -181,10 +176,9 @@ class EditorComponentTest : EditorTestSession() {
         val inputText = "Some text and test #hash"
         val inputTextSelection = inputText.length to inputText.length
         val expectedText = "Some text and test #hashtag"
-        val hint = EditorInputHintItem.HashTag("hashtag")
         // when
         component.onTextInput(inputText, inputTextSelection)
-        component.onInputHintSelect(hint)
+        component.onInputHintSelect(editorActiveModel.suggestions.single())
         // then
         assertThat(editorActiveModel.statusText).isEqualTo(expectedText)
     }
@@ -230,23 +224,39 @@ class EditorComponentTest : EditorTestSession() {
     }
 
     @Test
-    fun `onScheduleDatePickerRequest should control date picker`() = runTest {
-        // given
-        // when
-        component.onScheduleDatePickerRequest(true)
-        // then
-        assertThat(editorActiveModel.datePickerVisible).isTrue()
-        // and when
-        component.onScheduleDatePickerRequest(false)
-        // then
-        assertThat(editorActiveModel.datePickerVisible).isFalse()
+    fun scheduleOnlyBecomesDirtyOnApplyAndResetRestoresCleanDraft() = runTest {
+        component.onEmojisButtonClick()
+        component.openSchedule()
+        val first = checkNotNull(editorActiveModel.scheduleRequest)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
+        component.onBackButtonClick()
+        assertThat(editorActiveModel.scheduleRequest).isEqualTo(null)
+        assertThat(componentOutput.contains(ComponentOutput.StatusEditor.BackButtonClicked)).isFalse()
+        assertThat(emojisActiveModel.emojisContentVisible).isTrue()
+        component.onBackButtonClick()
+        assertThat(emojisActiveModel.emojisContentVisible).isFalse()
+        component.openSchedule()
+        val request = checkNotNull(editorActiveModel.scheduleRequest)
+        val local = LocalDateTime.parse("2100-01-01T12:15")
+        component.applySchedule(first, local)
+        assertThat(editorActiveModel.schedule).isEqualTo(null)
+        component.applySchedule(request, local)
+        val applied = checkNotNull(editorActiveModel.schedule)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Changed)
+        component.resetSchedule(applied)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
     }
 
     @Test
     fun cancelledTimePickerKeepsImmediatePublication() = runTest {
         component.onTextInput("Draft", 5 to 5)
-        selectDateAndCancelTime(4_102_444_800_000L)
-        assertThat(editorActiveModel.scheduledDateLabel).isEmpty()
+        component.openSchedule()
+        component.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        component.onBackButtonClick()
+        assertThat(editorActiveModel.schedule).isEqualTo(null)
         component.onSendButtonClick()
         verifySuspend(exactly(1)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
@@ -254,75 +264,26 @@ class EditorComponentTest : EditorTestSession() {
 
     @Test
     fun cancelledTimePickerPreservesPreviousSchedule() = runTest {
-        val original = 4_102_444_800_000L
-        component.onTextInput("Draft", 5 to 5)
-        component.onScheduleDateSelect(original)
-        component.onScheduleTimeSelect(12, 15, true)
-        selectDateAndCancelTime(original + 86_400_000L)
-        assertThat(editorActiveModel.scheduledDate).isEqualTo(original)
-        component.onSendButtonClick()
+        component.onTextInput("Draft", 2 to 4)
+        component.header.onLocalePickerRequest(true)
+        component.header.onLocaleSelect(AppLocale("French", "fr"))
+        component.openSchedule()
+        val request = checkNotNull(editorActiveModel.scheduleRequest)
+        val local = LocalDateTime.parse("2100-01-01T12:15")
+        val original = local.toInstant(request.zone)
+        component.applySchedule(request, local)
+        component.applySchedule(request, LocalDateTime.parse("2100-01-02T12:15"))
+        component.openSchedule()
+        component.onTextInput("Late input", 0 to 0)
+        component.dismissSchedule(checkNotNull(editorActiveModel.scheduleRequest))
+        assertThat(editorActiveModel.schedule?.instant).isEqualTo(original)
+        assertThat(editorActiveModel.statusTextSelection).isEqualTo(2 to 4)
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        repeat(2) { component.onSendButtonClick() }
         verifySuspend(exactly(1)) {
-            api.sendStatusScheduled(matching {
-                it.scheduledAtDate == original && it.scheduledAtHour == 12 && it.scheduledAtMinute == 15
-            })
+            api.sendStatusScheduled(matching { it.language == "fr" && it.status == "Draft" && it.scheduledAt == original })
         }
-    }
-
-    private fun selectDateAndCancelTime(date: Long) {
-        component.onScheduleDatePickerRequest(true)
-        component.onScheduleDateSelect(date)
-        component.onScheduleDatePickerRequest(false)
-        component.onScheduleTimePickerRequest(true)
-        component.onScheduleTimePickerRequest(false)
-    }
-
-    @Test
-    fun `onScheduleTimePickerRequest should control time picker`() = runTest {
-        // given
-        // when
-        component.onScheduleTimePickerRequest(true)
-        // then
-        assertThat(editorActiveModel.timePickerVisible).isTrue()
-        // and when
-        component.onScheduleTimePickerRequest(false)
-        // then
-        assertThat(editorActiveModel.timePickerVisible).isFalse()
-    }
-
-    @Test
-    fun `onScheduleTimeSelect should update scheduled date`() = runTest {
-        // given
-        val hour = 16
-        val minute = 54
-        val format = false
-        // when
-        component.onScheduleTimeSelect(hour, minute, format)
-        // then
-        assertThat(editorActiveModel.scheduledHour).isEqualTo(hour)
-        assertThat(editorActiveModel.scheduledMinute).isEqualTo(minute)
-        assertThat(editorActiveModel.scheduledIn24hrFormat).isEqualTo(format)
-    }
-
-    @Test
-    fun `resetScheduledDateTime should reset scheduled date and time`() = runTest {
-        // given
-        val newDate = 54321L
-        val hour = 16
-        val minute = 54
-        // when
-        // when
-        component.onScheduleDateSelect(newDate)
-        component.onScheduleTimeSelect(hour, minute, true)
-        // then
-        assertThat(editorActiveModel.scheduledHour).isEqualTo(hour)
-        assertThat(editorActiveModel.scheduledMinute).isEqualTo(minute)
-        assertThat(editorActiveModel.scheduledDate).isEqualTo(newDate)
-        // and when
-        component.resetScheduledDateTime()
-        // then
-        assertThat(editorActiveModel.scheduledHour).isEqualTo(-1)
-        assertThat(editorActiveModel.scheduledMinute).isEqualTo(-1)
-        assertThat(editorActiveModel.scheduledDate).isEqualTo(-1L)
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
     }
 
     @Test
@@ -330,8 +291,8 @@ class EditorComponentTest : EditorTestSession() {
         // given
         val text = ""
         component.onTextInput(text, text.length to text.length)
+        component.onWarningButtonClick()
         component.warning.onTextInput("Warning")
-        component.warning.toggleComponentVisibility()
 
         val image = PlatformFileWrapper(
             name = "normal.jpg",
@@ -347,15 +308,18 @@ class EditorComponentTest : EditorTestSession() {
             image.copy(name = "test1.jpg"),
         )
 
+        component.onPollButtonClick()
         component.poll.onTextInput(pollActiveModel.options[0].id, "Text 1")
         component.poll.onTextInput(pollActiveModel.options[1].id, "Text 2")
-        component.poll.toggleComponentVisibility()
+        component.onPollButtonClick()
 
         component.attachments.onWrappedFilesSelect(files)
         // when
         component.onSendButtonClick()
         // then
-        assertThat(editorActiveModel.statusText).isEmpty()
+        verifySuspend(exactly(1)) {
+            api.sendStatus(matching { it.mediaIds.isNotEmpty() && it.pollOptions.isEmpty() && it.sensitive && it.spoilerText == "Warning" })
+        }
     }
 
     @Test
@@ -376,8 +340,8 @@ class EditorComponentTest : EditorTestSession() {
         // given
         val text = "Status text"
         component.onTextInput(text, text.length to text.length)
+        component.onWarningButtonClick()
         component.warning.onTextInput("Warning")
-        component.warning.toggleComponentVisibility()
 
         val image = PlatformFileWrapper(
             name = "normal.jpg",
@@ -393,8 +357,7 @@ class EditorComponentTest : EditorTestSession() {
             image.copy(name = "test1.jpg"),
         )
         component.attachments.onWrappedFilesSelect(files)
-        component.onScheduleDateSelect(1231819497600000L)
-        component.onScheduleTimeSelect(12, 12, true)
+        component.scheduleTestPost()
         // when
         component.onSendButtonClick()
         // then
@@ -414,11 +377,16 @@ class EditorComponentTest : EditorTestSession() {
     fun `attachment details requests shows dialog`() = runTest {
         // given
         val attachment = Instances.fileToAttach
+        everySuspend { api.sendFile(any(), any(), onAccepted = any()) } returns attachment
+        everySuspend { api.getFile(attachment.id) } returns attachment
+        val photo = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        component.attachments.onWrappedFilesSelect(listOf(photo))
 
         val emptySlot = context.childSlot(config = null)
         val dialogSlot = context.childSlot(
             config = AttachmentDetailsConfig(
                 attachmentId = attachment.id,
+                localId = attachmentsActiveModel.attachments.single().id,
                 attachmentType = attachment.type,
                 attachmentUrl = attachment.url,
                 attachmentImageParams = AttachmentParams(
@@ -496,8 +464,7 @@ class EditorComponentTest : EditorTestSession() {
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
         editor.onQuoteApprovalPolicySelect("public")
         editor.onTextInput("Hello", 5 to 5)
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         editor.onSendButtonClick()
         verifySuspend(exactly(1)) {
             api.sendStatusScheduled(matching {
@@ -515,16 +482,18 @@ class EditorComponentTest : EditorTestSession() {
         editor.poll.toggleComponentVisibility()
         assertThat(editor.poll.model.value.pollContentVisible).isTrue()
         editor.onSendButtonClick()
-        editor.poll.toggleComponentVisibility()
-        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
-        editor.attachments.onWrappedFilesSelect(listOf(file))
-        assertThat(editor.attachments.model.value.attachments).isNotEmpty()
-        editor.onSendButtonClick()
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         editor.onSendButtonClick()
         verifySuspend(exactly(0)) { api.sendStatus(any()) }
         verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+
+        editor.poll.toggleComponentVisibility()
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        editor.attachments.onWrappedFilesSelect(listOf(file))
+        assertThat(editor.attachments.model.value.attachments.isEmpty()).isTrue()
+        verifySuspend(exactly(0)) { api.sendFile(any(), any(), onAccepted = any()) }
+        editor.onSendButtonClick()
+        verifySuspend(exactly(1)) { api.sendStatusScheduled(matching { it.quotedStatusId == "19" && it.mediaIds.isEmpty() }) }
     }
 
     @Test
@@ -544,11 +513,12 @@ class EditorComponentTest : EditorTestSession() {
         val editor = createEditor(target)
         val text = "@alex@example.org @jo "
         val initial = editor.model.value
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
         assertThat(initial.replyAuthor).isEqualTo(target.author)
         assertThat(initial.replyVisibility).isEqualTo(StatusVisibility.PRIVATE)
         assertThat(initial.statusText).isEqualTo(text)
         assertThat(initial.statusTextSelection).isEqualTo(text.length to text.length)
-        assertThat(initial.statusCharactersLeft).isEqualTo(Instances.instanceConfig.statuses.maxCharacters - text.length)
+        assertThat(initial.statusCharactersLeft).isEqualTo(Instances.instanceConfig.statuses.maxCharacters - "@alex @jo".length)
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
         editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
@@ -590,18 +560,21 @@ class EditorComponentTest : EditorTestSession() {
         editor.onSendButtonClick()
         assertThat(editor.model.value.sending).isTrue()
         assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onBackButtonClick()
+        assertThat(editor.discardRequest.value.request).isEqualTo(null)
+        assertThat(componentOutput.contains(ComponentOutput.StatusEditor.BackButtonClicked)).isFalse()
 
         editor.onTextInput("Changed", 7 to 7)
         editor.onEmojiSelect(Instances.emoji)
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.openSchedule()
+        assertThat(editor.model.value.scheduleRequest).isEqualTo(null)
         editor.warning.onClearTextInput()
         editor.poll.onTextInput(choices.first().id, "Maybe")
         editor.poll.onAddPollOptionClick()
         editor.onPollButtonClick()
         editor.header.onStatusVisibilitySelect(StatusVisibility.PRIVATE)
         assertThat(editor.model.value.statusText).isEqualTo("Draft")
-        assertThat(editor.model.value.scheduledDate).isEqualTo(-1L)
+        assertThat(editor.model.value.schedule).isEqualTo(null)
         assertThat(editor.warning.model.value.text).isEqualTo("Warning")
         assertThat(editor.poll.model.value).isEqualTo(originalPoll)
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PUBLIC)
@@ -632,7 +605,9 @@ class EditorComponentTest : EditorTestSession() {
         val files = editor.attachments
         files.onWrappedFilesSelect(listOf(file))
         val original = files.model.value.attachments.single()
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.WithAttachments)
         editor.onSendButtonClick()
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.Sending)
         files.onFileDelete(original.id)
         files.onWrappedFilesSelect(listOf(file.copy(name = "second.jpg")))
         files.onFileEdit(original.serverCopy!!)
@@ -735,12 +710,12 @@ class EditorComponentTest : EditorTestSession() {
         val config = Instances.instanceConfig
         val small = config.copy(statuses = Statuses(maxCharacters = 12, maxMediaAttachments = 4))
         everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = small))
-        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex", "jo@example.org"), StatusVisibility.DIRECT))
-        val initial = "@alex @jo@example.org "
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex", "joanna@example.org"), StatusVisibility.DIRECT))
+        val initial = "@alex @joanna@example.org "
         editor.onTextInput(initial, 2 to 2)
         assertThat(editor.model.value.statusText).isEqualTo(initial)
         assertThat(editor.model.value.statusTextSelection).isEqualTo(2 to 2)
-        assertThat(editor.model.value.statusCharactersLeft).isEqualTo(12 - initial.length)
+        assertThat(editor.model.value.statusCharactersLeft).isEqualTo(12 - "@alex @joanna".length)
         assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
         val file = PlatformFileWrapper(
             name = "image.jpg",
@@ -769,8 +744,7 @@ class EditorComponentTest : EditorTestSession() {
         editor.header.onStatusVisibilitySelect(StatusVisibility.UNLISTED)
         val text = "@alex Thanks"
         editor.onTextInput(text, text.length to text.length)
-        editor.onScheduleDateSelect(4_102_444_800_000L)
-        editor.onScheduleTimeSelect(12, 0, true)
+        editor.scheduleTestPost()
         editor.onSendButtonClick()
         verifySuspend(exactly(1)) {
             api.sendStatusScheduled(matching {
@@ -787,14 +761,20 @@ class EditorComponentTest : EditorTestSession() {
         assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.DIRECT)
     }
 
-    private fun quoteEditor(target: QuoteTarget, version: Int = 7): EditorComponentDefault {
-        val config = Instances.instanceConfig.copy(mastodonApiVersion = version)
-        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
-        return createEditor(null, quoteTarget = target)
-    }
+
 }
 
 class DirectEditorTest : EditorTestSession() {
+    @Test
+    fun quoteAndWarningNeverPopulateTheDraftRecipientList() {
+        val editor = quoteEditor(QuoteTarget("1", "alex@example.org", StatusVisibility.PUBLIC, manual = false))
+        editor.onWarningButtonClick()
+        editor.warning.onTextInput("@warning")
+        editor.onTextInput("hello", 5 to 5)
+        assertThat(editor.model.value.recipients).isEmpty()
+        assertThat(editor.model.value.quoteTarget?.acct).isEqualTo("alex@example.org")
+    }
+
     @Test
     fun inboxRequiresAddressedDirectMessageEvenWithPublicPreference() = runTest {
         val editor = createEditor(null, direct = true, preferences = UserPreferences(visibility = StatusVisibility.PUBLIC))
@@ -810,8 +790,9 @@ class DirectEditorTest : EditorTestSession() {
 
         val input = "Hi @alex @alex@ex"
         editor.onTextInput(input, input.length to input.length)
-        editor.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@example.org"))
+        editor.onInputHintSelect(editor.model.value.suggestions.single())
         val addressed = "Hi @alex @alex@example.org"
+        assertThat(editor.model.value.recipients).isEqualTo(listOf("@alex", "@alex@example.org"))
         assertThat(editor.model.value.statusTextSelection).isEqualTo(addressed.length to addressed.length)
         assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
         editor.onSendButtonClick()
@@ -848,11 +829,13 @@ class DirectEditorTest : EditorTestSession() {
         val prefix = "x".repeat(Instances.instanceConfig.statuses.maxCharacters - 6) + " "
         val partial = prefix + "@ale"
         component.onTextInput(partial, partial.length to partial.length)
-        component.onInputHintSelect(EditorInputHintItem.Account("", "alex", "alex@remote.example"))
-        assertThat(component.model.value.statusText).isEqualTo(prefix + "@alex@remote.example")
-        assertThat(component.header.model.value.sendButtonAvailable).isFalse()
+        component.onInputHintSelect(editorActiveModel.suggestions.single { it is EditorInputHintItem.Account && it.acct == "alex@remote.example" })
+        val full = prefix + "@alex@remote.example"
+        assertThat(component.model.value.statusText).isEqualTo(full)
+        assertThat(component.model.value.statusCharactersLeft).isEqualTo(0)
+        assertThat(component.header.model.value.sendButtonAvailable).isTrue()
         component.onSendButtonClick()
-        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(1)) { api.sendStatus(matching { it.status == full && it.visibility == StatusVisibility.DIRECT }) }
     }
 
     @Test
@@ -910,6 +893,24 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
         everySuspend { getFile(any()) } returns Responses.buildAttachmentResponse(null, null)
     }
 
+    protected val editorActiveModel: EditorComponent.Model
+        get() = component.model.value
+
+    protected val attachmentsActiveModel: EditorAttachmentsComponent.Model
+        get() = component.attachments.model.value
+
+    protected val emojisActiveModel: EditorEmojisComponent.Model
+        get() = component.emojis.model.value
+
+    protected val headerActiveModel: EditorHeaderComponent.Model
+        get() = component.header.model.value
+
+    protected val pollActiveModel: EditorPollComponent.Model
+        get() = component.poll.model.value
+
+    protected val warningActiveModel: EditorWarningComponent.Model
+        get() = component.warning.model.value
+
     protected val database: EditorComponentGateways.Database = mock {
         everySuspend { cacheServerEmojis(any()) } returns Unit
         everySuspend { observeCachedEmojis() } returns flowOf(Instances.customEmojiList.groupBy { it.category })
@@ -919,7 +920,8 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
 
     protected val tools: EditorComponentGateways.Tools = EditorComponentToolsStub()
 
-    protected val context: DefaultComponentContext = DefaultComponentContext(lifecycle)
+    protected val systemBack = BackDispatcher()
+    protected val context: DefaultComponentContext = DefaultComponentContext(lifecycle, backHandler = systemBack)
     protected val storeFactory: DefaultStoreFactory = DefaultStoreFactory()
 
     @BeforeTest
@@ -933,6 +935,12 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
     }
 
     override fun createComponent(): EditorComponentDefault = createEditor(null)
+
+    protected fun quoteEditor(target: QuoteTarget, version: Int = 7): EditorComponentDefault {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = version)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        return createEditor(null, quoteTarget = target)
+    }
 
     protected fun createEditor(
         reply: ReplyTarget?,
@@ -954,4 +962,169 @@ abstract class EditorTestSession : ComponentTest<EditorComponent>() {
             dispatchers = testDispatchers,
             editorOutput = { componentOutput.add(it) },
         )
+}
+
+class EditorInputToolsTest : EditorTestSession() {
+    @Test
+    fun pickingAHintPreservesQuoteAndApproval() = runTest {
+        val target = QuoteTarget("048", "alex@example.org", StatusVisibility.PUBLIC, manual = true)
+        val editor = quoteEditor(target)
+        editor.onQuoteApprovalPolicySelect("followers")
+        editor.onTextInput("#ab", 3 to 3)
+        editor.onInputHintSelect(editor.model.value.suggestions.single())
+        assertThat(editor.model.value.statusText).isEqualTo("#abstract")
+        assertThat(editor.model.value.quoteTarget).isEqualTo(target)
+        assertThat(editor.model.value.quoteApprovalPolicy).isEqualTo("followers")
+    }
+
+    @Test
+    fun replyingKeepsPrefillAndAudienceAfterEmojiAndHintDismissal() = runTest {
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex"), StatusVisibility.PRIVATE))
+        editor.onTextInput("@alex #ab", 9 to 9)
+        editor.onBackButtonClick()
+        editor.onEmojisButtonClick()
+        editor.onEmojiSelect(Instances.emoji)
+        assertThat(editor.model.value.statusText).isEqualTo("@alex #ab:${Instances.emoji.shortcode}:")
+        assertThat(editor.model.value.replyAuthor).isEqualTo("alex")
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.PRIVATE)
+        assertThat(componentOutput.contains(ComponentOutput.StatusEditor.BackButtonClicked)).isFalse()
+    }
+
+    @Test
+    fun backClosesSearchThenPanelWithoutDirtyingOrPoppingTheEditor() = runTest {
+        component.onEmojisButtonClick()
+        component.onEmojiQuery("abc")
+        component.onBackButtonClick()
+        assertThat(component.emojiQuery.value).isEqualTo(null)
+        assertThat(emojisActiveModel.emojisContentVisible).isTrue()
+        component.onBackButtonClick()
+        assertThat(emojisActiveModel.emojisContentVisible).isFalse()
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Clean)
+        assertThat(componentOutput.contains(ComponentOutput.StatusEditor.BackButtonClicked)).isFalse()
+    }
+
+    @Test
+    fun pollAndSelectionSurviveDismissalAndOnlyTheSelectedRangeIsReplaced() = runTest {
+        component.onPollButtonClick()
+        component.poll.onTextInput(pollActiveModel.options.first().id, "Yes")
+        val poll = pollActiveModel
+        component.onTextInput("a🌿b", 3 to 1)
+        component.onEmojisButtonClick()
+        val emoji = emojisActiveModel.emojis.values.first().first()
+        component.emojis.onEmojiClick(emoji)
+        component.onBackButtonClick()
+        assertThat(editorActiveModel.statusText).isEqualTo("a:${emoji.shortcode}:b")
+        val cursor = 3 + emoji.shortcode.length
+        assertThat(editorActiveModel.statusTextSelection).isEqualTo(cursor to cursor)
+        assertThat(pollActiveModel).isEqualTo(poll)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.Changed)
+    }
+}
+
+class EditorMetadataCloseTest : EditorTestSession() {
+    @Test
+    fun closeDuringMetadataWriteWaitsForSuccess() = runTest { savingAttachment(true) }
+
+    @Test
+    fun closeDuringMetadataWriteWaitsForFailure() = runTest { savingAttachment(false) }
+
+    private fun savingAttachment(success: Boolean) {
+        val image = Responses.buildAttachmentResponse(null, null)
+        everySuspend { api.sendFile(any(), any(), onAccepted = any()) } returns image
+        everySuspend { api.getFile(image.id) } returns image
+        val response = CompletableDeferred<MediaAttachment>()
+        val gateway = object : EditorComponentGateways.Api by api {
+            override suspend fun updateFile(id: String, description: String?, focus: String?): MediaAttachment = response.await()
+        }
+        val editor = createEditor(ReplyTarget("42", "alex", listOf("alex"), StatusVisibility.PUBLIC), gateway)
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        editor.attachments.onWrappedFilesSelect(listOf(file))
+        editor.attachments.onFileEdit(editor.attachments.model.value.attachments.single().serverCopy!!)
+        val details = editor.attachmentDetailsDialog.value.child!!.instance
+        details.onAttachmentDescriptionInput("Forest")
+        details.onUpdateButtonClick()
+        details.onBackButtonClick()
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.Sending)
+        if (success) response.complete(image) else response.completeExceptionally(IllegalStateException("Offline"))
+        assertThat(editor.draftForClose {}).isEqualTo(EditorComponent.Draft.WithAttachments)
+        assertThat(editor.attachmentDetailsDialog.value.child == null).isEqualTo(success)
+    }
+}
+
+class EditorAudienceComponentTest : EditorTestSession() {
+    @Test
+    fun revokedQuoteCannotReappearOrPublishAfterDelayedSelection() = runTest {
+        val config = Instances.instanceConfig.copy(mastodonApiVersion = 7)
+        everySuspend { database.getCachedInstanceInfo() } returns flowOf(Instances.instanceInfo.copy(config = config))
+        val target = QuoteTarget("42", "alex@other.example", StatusVisibility.PUBLIC, false)
+        val editor = createEditor(null, quoteTarget = target)
+        editor.onTextInput("Draft", 1 to 4)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.PUBLIC)
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        editor.header.onStatusVisibilityPickerRequest(true)
+        editor.invalidateQuote()
+        editor.onQuoteApprovalPolicySelect("followers")
+        assertThat(editor.header.model.value.statusVisibilityPickerDisplayed).isFalse()
+        assertThat(editor.model.value.quoteAvailable).isFalse()
+        assertThat(editor.model.value.quoteTarget?.acct).isEqualTo("")
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        editor.scheduleTestPost()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+        verifySuspend(exactly(0)) { api.sendStatusScheduled(any()) }
+        assertThat(editor.model.value.statusText).isEqualTo("Draft")
+        assertThat(editor.model.value.statusTextSelection).isEqualTo(1 to 4)
+    }
+
+    @Test
+    fun lostServerSupportSuppressesTheQuoteAndIgnoresLateRuleSelectionUntilRecovery() = runTest {
+        val supported = Instances.instanceInfo.copy(config = Instances.instanceConfig.copy(mastodonApiVersion = 7))
+        val cache = MutableStateFlow(supported)
+        everySuspend { database.getCachedInstanceInfo() } returns cache
+        val editor = createEditor(null, quoteTarget = QuoteTarget("42", "alex", StatusVisibility.PUBLIC, manual = true))
+        editor.onTextInput("Keep this", 2 to 6)
+        editor.header.onStatusVisibilitySelect(StatusVisibility.UNLISTED)
+        editor.onQuoteApprovalPolicySelect("followers")
+        cache.value = supported.copy(config = supported.config.copy(mastodonApiVersion = 6))
+        editor.onQuoteApprovalPolicySelect("public")
+        assertThat(editor.model.value.quoteAvailable).isFalse()
+        assertThat(editor.model.value.quoteApprovalPolicy).isEqualTo(null)
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        cache.value = supported
+        assertThat(editor.model.value.quoteAvailable).isTrue()
+        assertThat(editor.header.model.value.statusVisibility).isEqualTo(StatusVisibility.UNLISTED)
+        assertThat(editor.model.value.quoteApprovalPolicy).isEqualTo("followers")
+        assertThat(editor.model.value.statusText).isEqualTo("Keep this")
+        assertThat(editor.model.value.statusTextSelection).isEqualTo(2 to 6)
+        assertThat(editor.header.model.value.sendButtonAvailable).isTrue()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
+    fun directSourceCannotBeShownOrSubmittedAsAQuote() = runTest {
+        val editor = createEditor(null, quoteTarget = QuoteTarget("19", "hidden@example.org", StatusVisibility.DIRECT, manual = false))
+        editor.onTextInput("Comment", 2 to 4)
+        assertThat(editor.model.value.quoteAvailable).isFalse()
+        assertThat(editor.canAcceptFiles).isFalse()
+        assertThat(editor.header.model.value.sendButtonAvailable).isFalse()
+        editor.onSendButtonClick()
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
+
+    @Test
+    fun audienceSelectionDoesNotDropOrResubmitAttachments() = runTest {
+        val file = PlatformFileWrapper("photo.jpg", "jpg", "", "image/jpeg", 4L, "4 B") { ByteArray(4) }
+        component.attachments.onWrappedFilesSelect(listOf(file))
+        val attached = component.attachments.model.value.attachments
+        assertThat(attached).isNotEmpty()
+        component.header.onStatusVisibilityPickerRequest(true)
+        component.header.onStatusVisibilitySelect(StatusVisibility.PRIVATE)
+        component.header.onStatusVisibilityPickerRequest(false)
+        assertThat(component.attachments.model.value.attachments).isEqualTo(attached)
+        assertThat(component.draftForClose {}).isEqualTo(EditorComponent.Draft.WithAttachments)
+        verifySuspend(exactly(1)) { api.sendFile(any(), any(), onAccepted = any()) }
+        verifySuspend(exactly(0)) { api.sendStatus(any()) }
+    }
 }

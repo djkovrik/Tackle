@@ -36,6 +36,7 @@ class EditorAttachmentsComponentDefault(
     private val storeFactory: StoreFactory,
     private val api: EditorAttachmentsGateways.Api,
     private val dispatchers: TackleDispatchers,
+    private val canEdit: () -> Boolean = { true },
     private val output: (ComponentOutput) -> Unit,
 ) : EditorAttachmentsComponent, ComponentContext by componentContext {
 
@@ -73,6 +74,7 @@ class EditorAttachmentsComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onFilesSelect(files: List<PlatformFile>) {
+        if (!canEdit()) return
         val wrapped: List<PlatformFileWrapper> = files.map { wrap(it.name, it.extension, it.path, it::size, it::readBytes) }
         if (wrapped.isNotEmpty()) {
             store.accept(EditorAttachmentsStore.Intent.OnFilesSelected(wrapped))
@@ -80,7 +82,7 @@ class EditorAttachmentsComponentDefault(
     }
 
     override fun onWrappedFilesSelect(files: List<PlatformFileWrapper>) {
-        if (files.isNotEmpty()) {
+        if (canEdit() && files.isNotEmpty()) {
             store.accept(EditorAttachmentsStore.Intent.OnFilesSelected(files))
         }
     }
@@ -90,15 +92,19 @@ class EditorAttachmentsComponentDefault(
     }
 
     override fun onFileDelete(id: String) {
-        store.accept(EditorAttachmentsStore.Intent.OnFileDeleted(id))
+        if (canEdit()) store.accept(EditorAttachmentsStore.Intent.OnFileDeleted(id))
     }
 
     override fun onFileRetry(id: String) {
-        store.accept(EditorAttachmentsStore.Intent.OnFileRetryClicked(id))
+        if (canEdit()) store.accept(EditorAttachmentsStore.Intent.OnFileRetryClicked(id))
     }
 
     override fun onFileEdit(attachment: MediaAttachment) {
-        output(ComponentOutput.StatusEditor.AttachmentDetailsRequested(attachment))
+        if (canEdit()) output(ComponentOutput.StatusEditor.AttachmentDetailsRequested(attachment))
+    }
+
+    fun metadataSaved(localId: String, media: MediaAttachment) {
+        store.accept(EditorAttachmentsStore.Intent.MetadataSaved(localId, media))
     }
 
     override fun changeComponentAvailability(available: Boolean) {

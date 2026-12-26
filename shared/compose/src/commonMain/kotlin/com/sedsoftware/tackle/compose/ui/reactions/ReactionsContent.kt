@@ -1,216 +1,165 @@
 package com.sedsoftware.tackle.compose.ui.reactions
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.TackleScreenTemplate
-import com.sedsoftware.tackle.compose.widget.TackleButton
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.widget.TackleImage
 import com.sedsoftware.tackle.domain.model.Account
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
-import com.sedsoftware.tackle.root.AccountProfileComponent
 import com.sedsoftware.tackle.root.ReactionsComponent
-import org.jetbrains.compose.resources.stringResource
+import com.sedsoftware.tackle.root.ReactionsComponent.Model
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.lists_title
 import tackle.shared.compose.generated.resources.common_retry
-import tackle.shared.compose.generated.resources.editor_back
-import tackle.shared.compose.generated.resources.main_tab_profile
-import tackle.shared.compose.generated.resources.moderation_account
-import tackle.shared.compose.generated.resources.profile_collections
-import tackle.shared.compose.generated.resources.profile_featured_tags
-import tackle.shared.compose.generated.resources.profile_moved
-import tackle.shared.compose.generated.resources.profile_new
-import tackle.shared.compose.generated.resources.profile_replies
+import tackle.shared.compose.generated.resources.feature_expired
+import tackle.shared.compose.generated.resources.feature_unrecommend
+import tackle.shared.compose.generated.resources.profile_address
+import tackle.shared.compose.generated.resources.profile_endorsements
+import tackle.shared.compose.generated.resources.profile_endorsements_empty
 import tackle.shared.compose.generated.resources.profile_media
 import tackle.shared.compose.generated.resources.profile_pinned
-import tackle.shared.compose.generated.resources.reactions_boosts
-import tackle.shared.compose.generated.resources.reactions_empty
-import tackle.shared.compose.generated.resources.reactions_error
-import tackle.shared.compose.generated.resources.reactions_favourites
+import tackle.shared.compose.generated.resources.profile_replies
 import tackle.shared.compose.generated.resources.reactions_followers
-import tackle.shared.compose.generated.resources.profile_endorsements
-import tackle.shared.compose.generated.resources.profile_address
-import tackle.shared.compose.generated.resources.profile_endorsements_empty
 import tackle.shared.compose.generated.resources.reactions_following
-import tackle.shared.compose.generated.resources.reactions_load_more
 import tackle.shared.compose.generated.resources.reactions_posts
-import tackle.shared.compose.generated.resources.reactions_profile_error
-import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
 internal fun ReactionsContent(component: ReactionsComponent) {
     val model by component.model.subscribeAsState()
-    val endorsements = model.section == ProfileSection.ENDORSEMENTS
-    val state = rememberLazyListState()
-    val draft = rememberFeatureDraft(model.successCount)
-    LaunchedEffect(model.changeFailed) {
-        if (model.changeFailed) state.scrollToItem(0)
+    if (model.section == ProfileSection.ENDORSEMENTS) {
+        Endorsements(component, model)
+    } else {
+        ReactionAccounts(component, model)
     }
-    TackleScreenTemplate(
-        titleResource = model.section?.title() ?: if (model.reblogs) Res.string.reactions_boosts else Res.string.reactions_favourites,
-        navigationIcon = Res.drawable.editor_back,
-        navigationDescription = stringResource(Res.string.status_content_description_back),
-        onNavigationClick = component::onBack,
+}
+
+@Composable
+private fun Endorsements(component: ReactionsComponent, model: Model) = MulberryTheme {
+    TackleScreenLayout(
+        modifier = Modifier.imePadding().featureBack(component::onBack),
+        topBar = { ReactionBar(Res.string.profile_endorsements, component::onBack, enabled = !model.busy) },
     ) {
-        LazyColumn(
-            state = state,
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (model.accounts.isEmpty() && !endorsements) Arrangement.Center else Arrangement.Top,
-        ) {
-            if (endorsements) item {
-                FeatureInput(
-                    draft = draft,
-                    label = Res.string.profile_address,
-                    enabled = model.canChange,
-                    valid = draft.text.trim().removePrefix("@").isNotBlank(),
-                    busy = model.busy,
-                    failed = model.changeFailed,
-                    add = {
-                        draft.markAction(model.successCount)
-                        component.onAdd(it)
-                    },
-                    retry = component::onRetryChange,
-                )
-            }
-            items(model.accounts, key = { it.id }) { account ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Identity(
-                        account = account,
-                        modifier = Modifier.weight(1f)
-                            .clickable(role = Role.Button) { component.onAccountClick(account.id) }
-                            .padding(start = 20.dp, end = if (endorsements) 4.dp else 20.dp, top = 12.dp, bottom = 12.dp),
-                    )
-                    if (endorsements) {
-                        RemoveFeature("@${account.acct}", model.canChange) {
-                            draft.markAction()
-                            component.onRemove(account.id)
-                        }
-                    }
-                }
-            }
-            item {
-                when {
-                    model.loading -> CircularProgressIndicator(Modifier.padding(16.dp))
-                    model.failed -> Retry(stringResource(Res.string.reactions_error), component::onRetry)
-                    model.hasMore -> TextButton(onClick = component::onLoadMore, enabled = !model.busy) {
-                        Text(stringResource(Res.string.reactions_load_more))
-                    }
-                    model.accounts.isEmpty() && model.section == ProfileSection.ENDORSEMENTS -> Text(
-                        text = stringResource(Res.string.profile_endorsements_empty),
-                        modifier = Modifier.padding(20.dp),
-                        textAlign = TextAlign.Center,
-                    )
-                    model.accounts.isEmpty() -> Text(stringResource(Res.string.reactions_empty))
-                }
-            }
+        if (model.expired) {
+            Text(stringResource(Res.string.feature_expired), Modifier.padding(16.dp))
+        } else {
+            EndorsementList(component, model)
         }
     }
 }
 
 @Composable
-internal fun AccountProfileContent(component: AccountProfileComponent) {
-    val model by component.model.subscribeAsState()
-    TackleScreenTemplate(
-        titleResource = Res.string.main_tab_profile,
-        actions = {
-            if (model.canModerate) {
-                TextButton(onClick = component::onSafetyClick, enabled = !model.relationshipBusy) {
-                    Text(stringResource(Res.string.moderation_account))
-                }
-            }
-        },
-        navigationIcon = Res.drawable.editor_back,
-        navigationDescription = stringResource(Res.string.status_content_description_back),
-        onNavigationClick = component::onBack,
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val account = model.account
-            when {
-                model.loading || model.failed || account == null -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                ) {
-                    if (model.address.isNotBlank()) Text("@${model.address.removePrefix("@")}")
-                    if (model.loading) CircularProgressIndicator()
-                    else Retry(stringResource(Res.string.reactions_profile_error), component::onRetry)
-                }
-                else -> Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    Identity(account, expanded = true)
-                    if (model.canOpenCollections) {
-                        TextButton(onClick = component::onCollectionsClick) {
-                            Text(stringResource(Res.string.profile_collections))
-                        }
-                    }
-                    if (model.canModerate) {
-                        TextButton(onClick = component::onListsClick, enabled = model.canOpenLists) {
-                            Text(stringResource(Res.string.lists_title))
-                        }
-                    }
-                    RelationshipActions(component, model, account)
-                    account.moved?.takeIf { it.id.isNotBlank() && it.id != account.id }?.let { target ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
-                                .padding(16.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.profile_moved, target.acct),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                            TextButton(onClick = component::onMovedClick) { Text(stringResource(Res.string.profile_new)) }
-                        }
-                    }
-                    if (model.bio.isNotBlank()) Text(model.bio, style = MaterialTheme.typography.bodyLarge)
-                    if (model.featuredTags.isNotEmpty()) {
-                        ProfileFeaturedTags(model.featuredTags, component::onFeaturedTagClick)
-                    }
-                    HorizontalDivider()
-                    ProfileSections(account, component::onSectionClick)
-                }
-            }
+private fun EndorsementList(component: ReactionsComponent, model: Model) {
+    val draft = remember { FeatureDraft() }
+    val state = rememberLazyListState()
+    var previous by remember { mutableStateOf(model) }
+    LaunchedEffect(model) {
+        val before = previous
+        previous = model
+        draft.focusRetry = model.changeFailed && before.failureCount != model.failureCount
+        if (before.removalId != null && model.removalId == null) {
+            val index = before.accounts.indexOfFirst { it.id == before.removalId }.coerceAtMost(model.accounts.lastIndex)
+            draft.focusId = model.accounts.getOrNull(index)?.id
+            draft.focusEditor = draft.focusId == null
+            if (index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.key == draft.focusId }) state.scrollToItem(index + 1)
+        } else if (model.adding != before.adding) {
+            draft.focusEditor = true
+            state.scrollToItem(0)
         }
     }
+    AccountList(
+        component, model, state,
+        header = { EndorsementInput(component, model, draft) },
+        empty = Res.string.profile_endorsements_empty,
+        remove = { account ->
+            val label = stringResource(Res.string.feature_unrecommend, account.address(model.localDomain))
+            val focus = rememberFeatureFocus(draft, account.id)
+            IconButton(
+                onClick = { component.onRemove(account.id, model) },
+                enabled = model.canChange && model.failedAddition == null,
+                modifier = Modifier.padding(end = 8.dp).focusRequester(focus).semantics { contentDescription = label },
+            ) {
+                AtlasGlyph(AtlasIcon.LIST_REMOVE)
+            }
+        },
+    )
+    model.accounts.firstOrNull { it.id == model.removalId }?.let { account ->
+        FeatureRemovalDialog(
+            FeatureRemoval(
+                account.address(model.localDomain), false, model.busy, model.changeFailed, model.checking, model.failureCount,
+            ),
+            { component.onCancelRemove(model) },
+        ) {
+            if (model.changeFailed) component.onRetryChange(model) else component.onConfirmRemove(account.id, model)
+        }
+    }
+}
+
+private fun Account.address(domain: String): String =
+    if ('@' in acct || domain.isBlank()) "@$acct" else "@$acct@$domain"
+
+@Composable
+private fun EndorsementInput(component: ReactionsComponent, model: Model, draft: FeatureDraft) {
+    val text = model.draft
+    val address = text.trim().removePrefix("@")
+    val invalidDomain = address.startsWith('@') || address.endsWith('@') || address.count { it == '@' } > 1
+    val invalid = address.isBlank() || address.any { it.isWhitespace() } || invalidDomain
+    val failed = model.changeFailed && model.failedAddition != null
+    FeatureInput(
+        draft = draft,
+        state = FeatureInputState(
+            text = text,
+            tag = false,
+            adding = model.adding,
+            enabled = model.canChange,
+            busy = model.busy,
+            submitting = model.busy && model.removalId == null,
+            failureCount = model.failureCount,
+            failed = failed,
+            checking = model.checking,
+            validation = if (invalid) Res.string.profile_address else null,
+        ),
+        open = component::onOpenAdd,
+        cancel = { component.onCancelAdd(model) },
+        edit = { component.onEditDraft(it, model) },
+        submit = {
+            if (component.model.value === model) {
+                if (failed) component.onRetryChange(model) else component.onAdd(text, model)
+            }
+        },
+    )
 }
 
 @Composable
@@ -256,45 +205,6 @@ internal fun Identity(account: Account, modifier: Modifier = Modifier, expanded:
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ProfileFeaturedTags(tags: List<String>, open: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(Res.string.profile_featured_tags), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            tags.forEach { tag ->
-                SuggestionChip(onClick = { open(tag) }, label = { Text("#$tag") })
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileSections(account: Account, open: (ProfileSection) -> Unit) {
-    Column {
-        ProfileSection.entries.forEach { section ->
-            if (section == ProfileSection.ENDORSEMENTS) return@forEach
-            if (section == ProfileSection.FOLLOWING) HorizontalDivider()
-            val count = when (section) {
-                ProfileSection.POSTS -> account.statusesCount
-                ProfileSection.FOLLOWERS -> account.followersCount
-                ProfileSection.FOLLOWING -> account.followingCount
-                else -> null
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { open(section) }
-                    .heightIn(min = 56.dp).padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(section.title()), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
-                if (count != null) Text(count.toString(), style = MaterialTheme.typography.titleMedium)
-                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
 internal fun ProfileSection.title(): StringResource = when (this) {
     ProfileSection.POSTS -> Res.string.reactions_posts
     ProfileSection.REPLIES -> Res.string.profile_replies
@@ -313,6 +223,6 @@ internal fun Retry(message: String, onRetry: () -> Unit, enabled: Boolean = true
         modifier = Modifier.padding(20.dp),
     ) {
         Text(message)
-        TackleButton(text = stringResource(Res.string.common_retry), onClick = onRetry, enabled = enabled)
+        MulberryButton(text = stringResource(Res.string.common_retry), onClick = onRetry, enabled = enabled)
     }
 }

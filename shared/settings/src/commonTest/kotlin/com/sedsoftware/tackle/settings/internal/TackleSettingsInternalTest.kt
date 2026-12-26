@@ -23,6 +23,95 @@ class TackleSettingsInternalTest {
     )
 
     @Test
+    fun returningToIdenticalCredentialsCannotRestoreThePreviousGeneration() {
+        settings.token = "first"
+        val original = settings.sessionRevision.value
+        val recreated = TackleSettingsInternal(storage)
+        assertThat(recreated.sessionRevision.value).isEqualTo(original)
+        recreated.token = "other"
+        recreated.token = "first"
+        assertThat(TackleSettingsInternal(storage).sessionRevision.value).isEqualTo(original + 2)
+    }
+
+    @Test
+    fun identityChangesInvalidateEvenAfterSwitchingBack() {
+        settings.domainNormalized = server
+        settings.ownId = "me"
+        settings.token = "first"
+        val revision = settings.sessionRevision.value
+        settings.token = "first"
+        settings.ownUsername = "renamed"
+        assertThat(settings.sessionRevision.value).isEqualTo(revision)
+        settings.token = "second"
+        settings.token = "first"
+        settings.ownId = "other"
+        settings.domainNormalized = "https://other.example"
+        assertThat(settings.sessionRevision.value).isEqualTo(revision + 4)
+    }
+
+    @Test
+    fun scopedLegacyLanguageFollowsApiOriginPortAndExactAccount() {
+        val origin = "https://Api.Social.Example:8443"
+        val suffix = "${origin.length}:${origin}Alice".encodeUtf8().sha256().hex()
+        storage.putString("dn", origin)
+        storage.putString("dns", "social.example")
+        storage.putString("oi", "Alice")
+        storage.putString("lslc.$suffix", "EN")
+        storage.putString("lsln.$suffix", "Английский")
+        storage.putString("lslc", "es")
+        storage.putString("lsln", "Spanish")
+        val migrated = TackleSettingsInternal(storage)
+        migrated.domainNormalized = origin.lowercase()
+        val before = storage.keys.toSet()
+        repeat(2) { assertThat(migrated.recentLanguageCodes).isEqualTo(listOf("EN")) }
+        assertThat(storage.keys).isEqualTo(before)
+        for (code in listOf("ru", "de", "en", "fr", "fr")) migrated.lastSelectedLanguageCode = code
+        val reopened = TackleSettingsInternal(storage)
+        val expected = listOf("fr", "en", "de")
+        assertThat(reopened.recentLanguageCodes).isEqualTo(expected)
+        assertThat(reopened.lastSelectedLanguageCode).isEqualTo("fr")
+        reopened.ownId = "Bob"
+        assertThat(reopened.recentLanguageCodes).isEqualTo(emptyList())
+        reopened.lastSelectedLanguageCode = "zz"
+        reopened.ownId = "Alice"
+        for (other in listOf("https://api.social.example:8444", "https://social.example:8443")) {
+            reopened.domainNormalized = other
+            assertThat(reopened.recentLanguageCodes).isEqualTo(emptyList())
+        }
+        reopened.domainNormalized = origin
+        assertThat(reopened.recentLanguageCodes).isEqualTo(expected)
+        reopened.ownId = "Bob"
+        assertThat(reopened.recentLanguageCodes).isEqualTo(listOf("zz"))
+        assertThat(storage.getStringOrNull("lslc")).isEqualTo("es")
+    }
+
+    @Test
+    fun unknownRegionalLanguageSurvivesReopenAndARepeatedSelection() {
+        settings.domainNormalized = server
+        settings.ownId = "1"
+        settings.lastSelectedLanguageCode = "xx-Unknown"
+        settings.lastSelectedLanguageCode = "EN"
+        settings.lastSelectedLanguageCode = "en"
+        assertThat(TackleSettingsInternal(storage).recentLanguageCodes).isEqualTo(listOf("en", "xx-Unknown"))
+    }
+
+    @Test
+    fun emojiRefreshDateRequiresTheSameServerAndAccount() {
+        storage.putString("et", "legacy")
+        settings.domainNormalized = server
+        settings.ownId = "1"
+        assertThat(settings.emojiLastCachedTimestamp).isEqualTo("")
+        settings.emojiLastCachedTimestamp = "2024-01-01"
+        settings.ownId = "2"
+        assertThat(settings.emojiLastCachedTimestamp).isEqualTo("")
+        settings.ownId = "1"
+        settings.domainNormalized = "https://other.example"
+        assertThat(settings.emojiLastCachedTimestamp).isEqualTo("")
+        settings.domainNormalized = server
+        assertThat(TackleSettingsInternal(storage).emojiLastCachedTimestamp).isEqualTo("2024-01-01")
+    }
+
+    @Test
     fun pushCapabilitiesAreScopedToTheServerBeforeAccountVerification() {
         settings.domainNormalized = server
         assertThat(settings.vapidPublicKey).isEqualTo("")

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
 
@@ -39,13 +40,19 @@ internal class ViewMediaStoreProvider(
                 }
 
                 onIntent<Intent.OnDownloadClicked> {
-                    val index = state().selectedIndex
+                    val index = it.index ?: state().selectedIndex
+                    if (index !in state().attachments.indices) return@onIntent
                     if (state().downloadInProgress[index] || state().downloadCompleted[index]) return@onIntent
                     val url = state().attachments[index].url
                     dispatch(Msg.DownloadProgressChanged(index, 0f))
                     launch {
                         flow { emitAll(manager.downloadFile(url = url, destination = it.destination)) }
                             .flowOn(ioContext)
+                            // The gateway sends 1 only after the destination has closed successfully.
+                            .takeWhile { progress ->
+                                if (progress == 1f) dispatch(Msg.DownloadProgressChanged(index, progress))
+                                progress != 1f
+                            }
                             .catch { throwable: Throwable ->
                                 dispatch(Msg.DownloadFailed(index))
                                 publish(Label.ErrorCaught(throwable))

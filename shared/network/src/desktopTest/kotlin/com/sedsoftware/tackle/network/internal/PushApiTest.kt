@@ -31,6 +31,23 @@ class PushApiTest {
     """.trimIndent()
 
     @Test
+    fun pushSettingsSendOneSourceAndEverySwitchInOnePutThenOnlyRead() = runTest {
+        val choices = mapOf(
+            "mention" to false, "follow" to false, "reblog" to false, "favourite" to false,
+            "follow_request" to false, "status" to false, "poll" to true, "update" to false,
+            "admin.sign_up" to false, "admin.report" to true,
+        )
+        val calls = withServer(Reply(modern), Reply(modern)) { api ->
+            api.update(choices, "followed")
+            api.get()
+        }
+        assertThat(calls.map { it.route }).isEqualTo(listOf("PUT $path", "GET $path"))
+        val expected = choices.entries.associate { (key, value) -> "data[alerts][$key]" to value.toString() }
+        assertThat(calls.first().form).isEqualTo(expected + ("data[policy]" to "followed"))
+        assertThat(calls.last().form.isEmpty()).isTrue()
+    }
+
+    @Test
     fun createReadUpdateDeleteUseSameLoginAndOnlyCreationTransmitsKeys() = runTest {
         val calls = withServer(Reply(modern), Reply(modern), Reply(modern), Reply("{}"), Reply("{}", HTTP_NOT_FOUND)) { api ->
             val created = api.create(endpoint, "p+key=", "a/b=", true)

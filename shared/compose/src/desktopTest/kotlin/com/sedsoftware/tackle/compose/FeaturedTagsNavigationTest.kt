@@ -28,7 +28,8 @@ class FeaturedTagsNavigationTest : AlertsHttpSession() {
         replies[profile] = { Reply(author) }
         replies["$profile/featured_tags"] = { Reply("""[{"id":"87","name":"Kotlin"}]""") }
         replies[posts] = {
-            if (calls.count { it.startsWith(posts) } == 1) {
+            if ("tagged=" !in calls.last { it.startsWith(posts) }) Reply("[]")
+            else if (calls.count { it.startsWith(posts) && "tagged=" in it } == 1) {
                 Reply("[${status(35).replace(account(), author)}]", link = """<https://example.org/?max_id=007>; rel="next"""")
             } else {
                 Reply("[${status(6).replace(account(), author)}]")
@@ -40,12 +41,12 @@ class FeaturedTagsNavigationTest : AlertsHttpSession() {
             click("alerts-participant-2")
             waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasText("#Kotlin")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("#Kotlin").performScrollTo().performClick()
-            awaitCall(posts, count = 2)
+            waitUntil(timeoutMillis = timeoutMs) { calls.count { it.startsWith(posts) && "tagged=" in it } >= 2 }
             waitUntil(timeoutMillis = timeoutMs) { onAllNodes(hasText("Post 6", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("#Kotlin").assertIsDisplayed()
             onNodeWithText("Post 35", substring = true).assertIsDisplayed()
             onNodeWithText("Post 6", substring = true).assertIsDisplayed()
-            val queries = calls.filter { it.startsWith(posts) }.map { it.substringAfter('?').split('&') }
+            val queries = calls.filter { it.startsWith(posts) && "tagged=" in it }.map { it.substringAfter('?').split('&') }
             assertEquals(2, queries.size)
             assertTrue(queries.all { "tagged=Kotlin" in it })
             assertTrue(queries.first().none { it.startsWith("max_id=") })
@@ -53,7 +54,7 @@ class FeaturedTagsNavigationTest : AlertsHttpSession() {
             assertTrue(calls.none { it.startsWith("GET /api/v1/timelines/tag/") })
 
             onNodeWithContentDescription("Close screen").performClick()
-            onNodeWithText("Account safety").assertIsDisplayed()
+            onNodeWithContentDescription("Profile actions").assertIsDisplayed()
             onNodeWithText("@user2@remote.example").performScrollTo().assertIsDisplayed()
             onNodeWithText("#Kotlin").performScrollTo().assertIsDisplayed()
             assertEquals(1, calls.count { it == profile })

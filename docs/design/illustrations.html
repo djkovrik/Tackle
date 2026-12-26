@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Иллюстрация для входа · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --base: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --on-accent: #FFF; --line: #DEDCE1; --size: 128px;
+}
+:root:has(#dark:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --base: #19161D; --ink: #F4EDF4; --muted: #BAB3C0;
+  --accent: #F39BCB; --on-accent: #40142E; --line: #46414B;
+}
+:root:has(#small:checked) { --size: 80px }
+:root:has(#medium:checked) { --size: 96px }
+body {
+  max-width: 1160px; margin: auto; padding: 16px clamp(12px, 2vw, 24px) 32px;
+  background: var(--paper); color: var(--ink); font: 400 16px/1.45 Inter, sans-serif;
+}
+nav, .controls, footer, .group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+nav, .controls, footer { justify-content: space-between; font-size: 14px }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 8px; font-size: clamp(28px, 5vw, 40px); line-height: 1.15; letter-spacing: -.04em }
+h1, h2 { font-weight: 600 }
+p, footer { color: var(--muted); margin: 0 }
+.controls { margin: 16px 0 24px }
+.group { gap: 0; border-radius: 12px; background: var(--base) }
+label { position: relative; cursor: pointer }
+input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+label span { display: grid; place-items: center; min-height: 48px; padding: 0 16px; border-radius: 12px; font-weight: 600 }
+label:hover span { background: var(--line) }
+input:checked + span, .action { background: var(--accent); color: var(--on-accent) }
+input:focus-visible + span, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+h2 { font-size: 19px; line-height: 24px; margin: 0 0 12px; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+.screen {
+  display: grid; justify-items: center; align-items: center; gap: 16px; padding: 24px 16px;
+  background: var(--base); border-radius: 20px; box-shadow: 0 0 0 1px var(--line);
+}
+.brand { color: var(--accent); font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -.04em }
+.art { display: grid; place-items: center; height: 128px; border-radius: 8px }
+.art img { width: var(--size); height: var(--size); object-fit: contain }
+.field, .action { width: min(100%, 320px); min-height: 48px; border-radius: 8px }
+.field { border: 1px solid var(--muted); padding: 0 12px 10px; margin-top: 8px }
+.field span { display: table; margin: -9px 0 4px -4px; padding: 0 4px; background: var(--base); color: var(--muted); font-size: 12px }
+.action { display: grid; place-items: center; text-align: center; font-size: 14px; font-weight: 600; padding: 8px }
+article p { margin: 12px 0 0; font-size: 14px }
+footer { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px }
+@media (max-width: 880px) {
+  .grid { grid-template-columns: minmax(0, 360px); justify-content: center; gap: 32px }
+  body { max-width: 600px }
+  .controls { position: sticky; top: 0; padding: 8px 0; background: var(--paper); z-index: 1 }
+}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a><span>D04.3 · Иллюстрации</span></nav>
+<main>
+  <h1>Иллюстрация для входа</h1>
+  <p>Выбираем только рисунок. Поле и кнопку обсудим на D05, весь экран входа — на D08.</p>
+  <div class="controls">
+    <div class="group" role="group" aria-label="Размер рисунка">
+      <label><input type="radio" name="size" id="large" value="128" checked><span>128 dp</span></label>
+      <label><input type="radio" name="size" id="medium" value="96"><span>96 dp</span></label>
+      <label><input type="radio" name="size" id="small" value="80"><span>80 dp</span></label>
+    </div>
+    <div class="group" role="group" aria-label="Тема">
+      <label><input type="radio" name="theme" id="light" checked><span>Светлая</span></label>
+      <label><input type="radio" name="theme" id="dark"><span>Тёмная</span></label>
+    </div>
+  </div>
+  <div class="grid">
+    <article id="a">
+      <h2><span>A</span>Диалог ✓</h2>
+      <div class="screen">
+        <div class="brand">Tackle</div>
+        <a class="art" href="illustrations/a.png" title="Открыть оригинал"><img src="illustrations/a.png" alt="Два переплетённых речевых облачка"></a>
+        <div class="field"><span>Адрес сервера или ссылка-приглашение</span>mastodon.social</div>
+        <div class="action">Войти в существующий аккаунт</div>
+      </div>
+      <p>Выбрано направление A. <a href="dialog.html">Выбранная A2 «Искра» →</a></p>
+    </article>
+    <article id="b">
+      <h2><span>B</span>Соседи</h2>
+      <div class="screen">
+        <div class="brand">Tackle</div>
+        <a class="art" href="illustrations/b.png" title="Открыть оригинал"><img src="illustrations/b.png" alt="Два домика, соединённые линией"></a>
+        <div class="field"><span>Адрес сервера или ссылка-приглашение</span>mastodon.social</div>
+        <div class="action">Войти в существующий аккаунт</div>
+      </div>
+      <p>У каждого сервера свой дом. Арочные двери повторяют форму значка «Главная» из A2.</p>
+    </article>
+    <article id="c">
+      <h2><span>C</span>Почтальон</h2>
+      <div class="screen">
+        <div class="brand">Tackle</div>
+        <a class="art" href="illustrations/c.png" title="Открыть оригинал"><img src="illustrations/c.png" alt="Сливовая птица с письмом"></a>
+        <div class="field"><span>Адрес сервера или ссылка-приглашение</span>mastodon.social</div>
+        <div class="action">Войти в существующий аккаунт</div>
+      </div>
+      <p>Птица придаёт Tackle характер. Конверт может вызвать ассоциацию с почтовым приложением.</p>
+    </article>
+  </div>
+</main>
+<footer>
+  <span>В приложении рисунок занимает 128 × 128 dp. Нажмите на эскиз, чтобы открыть PNG.</span>
+  <a href="https://www.lazyweb.com/agentic-search/562c4795-b3cb-4027-a579-c5f6103f2c7e">Примеры входа в Lazyweb</a>
+</footer>
+</body>
+</html>

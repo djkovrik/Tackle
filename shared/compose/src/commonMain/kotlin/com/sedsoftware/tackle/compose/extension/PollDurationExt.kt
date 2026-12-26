@@ -3,7 +3,7 @@ package com.sedsoftware.tackle.compose.extension
 import com.sedsoftware.tackle.editor.poll.model.PollDuration
 import org.jetbrains.compose.resources.StringResource
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.editor_poll_duration
+import tackle.shared.compose.generated.resources.editor_poll_no_duration
 import tackle.shared.compose.generated.resources.editor_poll_duration_day
 import tackle.shared.compose.generated.resources.editor_poll_duration_five_minutes
 import tackle.shared.compose.generated.resources.editor_poll_duration_fourteen_days
@@ -20,7 +20,7 @@ import tackle.shared.compose.generated.resources.editor_poll_duration_two_days
 
 @Suppress("CyclomaticComplexMethod")
 internal fun PollDuration.getTitle(): StringResource = when (this) {
-    PollDuration.NOT_SELECTED -> Res.string.editor_poll_duration
+    PollDuration.NOT_SELECTED -> Res.string.editor_poll_no_duration
     PollDuration.FIVE_MINUTES -> Res.string.editor_poll_duration_five_minutes
     PollDuration.TEN_MINUTES -> Res.string.editor_poll_duration_ten_minutes
     PollDuration.THIRTY_MINUTES -> Res.string.editor_poll_duration_thirty_minutes

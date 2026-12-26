@@ -20,6 +20,7 @@ class AuthComponentSettingsTest {
         gateway.token = ""
         gateway.token = "second"
         assertThat(sessions).isEqualTo(listOf("first"))
+        assertThat(settings.emojiLastCachedTimestamp).isEqualTo("")
         assertThat(settings.token).isEqualTo("second")
     }
 }

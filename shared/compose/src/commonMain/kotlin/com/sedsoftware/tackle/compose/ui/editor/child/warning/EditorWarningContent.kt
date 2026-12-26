@@ -1,32 +1,36 @@
 package com.sedsoftware.tackle.compose.ui.editor.child.warning
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
-import com.sedsoftware.tackle.compose.widget.TackleTextField
-import com.sedsoftware.tackle.compose.widget.TackleWarningContainer
-import org.jetbrains.compose.resources.painterResource
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.designsystem.theme.onWarningContainer
+import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
+import com.sedsoftware.tackle.compose.designsystem.theme.warningContainer
+import com.sedsoftware.tackle.compose.ui.editor.DraftFocus
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.editor_close
+import tackle.shared.compose.generated.resources.editor_warning_clear
+import tackle.shared.compose.generated.resources.editor_warning_empty
 import tackle.shared.compose.generated.resources.editor_warning_hint
 
 @Composable
@@ -34,84 +38,50 @@ internal fun EditorWarningContent(
     text: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
+    inputFocus: FocusRequester? = null,
+    draftFocus: DraftFocus? = null,
     onTextInput: (String) -> Unit = {},
     onTextClear: () -> Unit = {},
 ) {
-
-    TackleWarningContainer(modifier = modifier) {
-        TackleTextField(
-            enabled = enabled,
-            value = text,
-            onValueChange = onTextInput,
-            singleLine = false,
-            maxLines = 3,
-            trailingIcon = {
-                AnimatedVisibility(
-                    visible = text.isNotBlank(),
-                    enter = scaleIn() + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
-                ) {
-                    Icon(
-                        painterResource(resource = Res.drawable.editor_close),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier
-                            .size(size = 18.dp)
-                            .clickable(enabled = enabled, onClick = onTextClear),
-                    )
+    val label = stringResource(Res.string.editor_warning_hint)
+    val clear = stringResource(Res.string.editor_warning_clear)
+    val focus = inputFocus ?: remember { FocusRequester() }
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier.fillMaxWidth(), TackleShapes.media, colors.warningContainer, colors.onWarningContainer) {
+        Column(Modifier.padding(start = 8.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.tackleActionSize()) {
+                AtlasGlyph(AtlasIcon.EDITOR_ALERT)
+                Text(label, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.labelLarge)
+                if (text.isNotEmpty() || inputFocus != null) {
+                    IconButton(
+                        enabled = enabled && !readOnly,
+                        onClick = {
+                            focus.requestFocus()
+                            onTextClear()
+                        },
+                        modifier = Modifier.tackleActionSize().testTag("warning:clear").semantics { contentDescription = clear },
+                    ) { AtlasGlyph(AtlasIcon.ATTACHMENT_CANCEL) }
                 }
-            },
-            placeholder = {
+            }
+            BasicTextField(
+                value = text,
+                onValueChange = onTextInput,
+                enabled = enabled,
+                readOnly = readOnly,
+                maxLines = 4,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(colors.onWarningContainer),
+                modifier = Modifier.fillMaxWidth().then(draftFocus?.track(focus) ?: Modifier.focusRequester(focus)).testTag("warning:input")
+                    .semantics { contentDescription = label }.tackleActionSize().padding(end = 8.dp),
+            )
+            if (text.isBlank()) {
                 Text(
-                    text = stringResource(resource = Res.string.editor_warning_hint),
-                    style = MaterialTheme.typography.bodyLarge,
+                    stringResource(Res.string.editor_warning_empty),
+                    modifier = Modifier.testTag("warning:guidance").padding(end = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
                 )
-            },
-            modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .fillMaxWidth()
-                .clip(shape = MaterialTheme.shapes.extraSmall),
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun EditorWarningContentPreviewLight() {
-    TackleScreenPreview {
-        EditorWarningContentPreviewContent()
-    }
-}
-
-
-@Preview
-@Composable
-private fun EditorWarningContentPreviewDark() {
-    TackleScreenPreview(darkTheme = true) {
-        EditorWarningContentPreviewContent()
-    }
-}
-
-@Composable
-private fun EditorWarningContentPreviewContent() {
-    Column(modifier = Modifier.padding(all = 16.dp)) {
-        EditorWarningContent(
-            text = "",
-            modifier = Modifier.padding(all = 2.dp)
-        )
-
-        Spacer(modifier = Modifier.height(height = 16.dp))
-
-        EditorWarningContent(
-            text = "Warning text",
-            modifier = Modifier.padding(all = 2.dp)
-        )
-
-        Spacer(modifier = Modifier.height(height = 16.dp))
-
-        EditorWarningContent(
-            text = "Warning text and more text\nSecond line\nThird line",
-            modifier = Modifier.padding(all = 2.dp)
-        )
+            }
+        }
     }
 }

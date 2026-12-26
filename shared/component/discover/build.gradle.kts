@@ -5,11 +5,6 @@ plugins {
 
 kotlin {
     sourceSets {
-        commonTest {
-            dependencies {
-                implementation(project(":shared:utils"))
-            }
-        }
         desktopTest {
             dependencies {
                 implementation(project(":shared:network"))
@@ -19,6 +14,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(project(":shared:domain"))
+                implementation(project(":shared:utils"))
                 implementation(project(":shared:component:status"))
 
                 implementation(libs.ark.decompose.core)

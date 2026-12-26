@@ -1,8 +1,11 @@
 package com.sedsoftware.tackle.profile
 
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.backhandler.BackHandlerOwner
 
-interface ProfileTabComponent {
+interface ProfileTabComponent : BackHandlerOwner {
+    val sessionValid: Value<Boolean>
+    fun canInteract(): Boolean
     val editor: ProfileEditorComponent
 
     data class Approval(

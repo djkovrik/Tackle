@@ -4,6 +4,7 @@ import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
+import com.sedsoftware.tackle.auth.AuthComponent.BrowserNotice
 import com.sedsoftware.tackle.auth.domain.AuthFlowManager
 import com.sedsoftware.tackle.auth.domain.ServerAddress
 import com.sedsoftware.tackle.auth.model.CredentialsState
@@ -20,6 +21,7 @@ import com.sedsoftware.tackle.utils.extension.isUnauthorized
 import com.sedsoftware.tackle.utils.extension.unwrap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -30,6 +32,8 @@ internal class AuthStoreProvider(
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
 ) {
+
+    private var verifiedSession: () -> Boolean = { false }
 
     @StoreCreate
     fun create(autoInit: Boolean = true): AuthStore =
@@ -47,10 +51,16 @@ internal class AuthStoreProvider(
 
                 onAction<Action.CheckCurrentCredentials> { action ->
                     launch {
+                        val verification = withContext(ioContext) { manager.verifySession(action.refreshInstance) }
+                        if (!verification.current()) {
+                            dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.EXISTING_USER_CHECK_FAILED))
+                            return@launch
+                        }
                         unwrap(
-                            result = withContext(ioContext) { manager.verifyCredentials(action.refreshInstance) },
+                            result = verification.result,
                             onSuccess = { isCredentialsValid: Boolean ->
                                 if (isCredentialsValid) {
+                                    verifiedSession = verification.current
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.AUTHORIZED))
                                     publish(Label.NavigateToMainScreen)
                                 } else {
@@ -65,7 +75,9 @@ internal class AuthStoreProvider(
                                 } else if (throwable is MissedRegistrationData || throwable.isUnauthorized) {
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.UNAUTHORIZED))
                                 } else {
+                                    // The connection screen already explains this failure and offers retry.
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.EXISTING_USER_CHECK_FAILED))
+                                    return@unwrap
                                 }
                                 if (throwable !is MissedRegistrationData) publish(Label.ErrorCaught(throwable))
                             },
@@ -82,13 +94,13 @@ internal class AuthStoreProvider(
                     launch {
                         pending.join()
                         withContext(ioContext) { manager.clearCredentials() }
-                        if (registering) dispatch(Msg.RegistrationStarted)
+                        if (registering) dispatch(Msg.RegistrationStarted())
                         dispatch(Msg.OAuthFlowStateChanged(active = false))
                     }
                 }
 
                 onIntent<Intent.OnTextInput> {
-                    if (state().oauthFlowActive) return@onIntent
+                    if (state().oauthFlowActive || state().credentialsState != CredentialsState.UNAUTHORIZED) return@onIntent
                     browserJob?.cancel()
                     dispatch(Msg.TextInput(text = it.text))
                     job?.cancel()
@@ -115,8 +127,14 @@ internal class AuthStoreProvider(
                     }
                 }
 
+                onIntent<Intent.AuthorizationExpired> {
+                    if (state().credentialsState == CredentialsState.AUTHORIZED) {
+                        dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.EXISTING_USER_CHECK_FAILED))
+                    }
+                }
+
                 onIntent<Intent.OnRetryButtonClicked> {
-                    if (state().oauthFlowActive || state().credentialsState == CredentialsState.RETRYING) return@onIntent
+                    if (state().oauthFlowActive || state().credentialsState != CredentialsState.EXISTING_USER_CHECK_FAILED) return@onIntent
                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.RETRYING))
                     forward(Action.CheckCurrentCredentials(refreshInstance = true))
                 }
@@ -134,11 +152,14 @@ internal class AuthStoreProvider(
                     if (info.registrationOAuth) {
                         forward(Action.Authenticate(OAuthRegistration(current.inviteCode)))
                     } else {
+                        dispatch(Msg.OpeningRegistration)
                         browserJob = launch {
+                            val result = manager.openRegistration(current.instanceUrl, info, current.inviteCode)
+                            ensureActive()
                             unwrap(
-                                result = manager.openRegistration(current.instanceUrl, info, current.inviteCode),
-                                onSuccess = { dispatch(Msg.RegistrationStarted) },
-                                onError = { publish(Label.ErrorCaught(it)) },
+                                result = result,
+                                onSuccess = { dispatch(Msg.RegistrationStarted(reopened = current.registrationStarted)) },
+                                onError = { dispatch(Msg.BrowserFailed(registering = true)) },
                             )
                         }
                     }
@@ -154,7 +175,7 @@ internal class AuthStoreProvider(
                         unwrap(
                             result = withContext(ioContext) { manager.authenticate(domain, action.registration, instance) },
                             onSuccess = { isAuthorized: Boolean ->
-                                if (registering) dispatch(Msg.RegistrationStarted)
+                                if (registering) dispatch(Msg.RegistrationStarted())
                                 if (isAuthorized) {
                                     dispatch(Msg.CredentialsStateChanged(newState = CredentialsState.NOT_CHECKED))
                                     forward(Action.CheckCurrentCredentials(refreshInstance = false))
@@ -162,10 +183,8 @@ internal class AuthStoreProvider(
                                     dispatch(Msg.OAuthFlowStateChanged(active = false))
                                 }
                             },
-                            onError = { throwable: Throwable ->
-                                dispatch(Msg.OAuthFlowStateChanged(active = false))
-                                publish(Label.ErrorCaught(throwable))
-                            },
+                            // Browser exceptions may contain the entire request, including invitation and state.
+                            onError = { dispatch(Msg.BrowserFailed(registering)) },
                         )
                     }
                 }
@@ -179,10 +198,22 @@ internal class AuthStoreProvider(
                         instanceUrl = "",
                         inviteCode = null,
                         registrationStarted = false,
+                        browserNotice = null,
                         instanceInfoState = InstanceInfoState.IDLE,
                     )
 
-                    is Msg.RegistrationStarted -> copy(registrationStarted = true)
+                    is Msg.OpeningRegistration -> copy(browserNotice = null, browserAttempt = browserAttempt + 1)
+
+                    is Msg.RegistrationStarted -> copy(
+                        registrationStarted = true,
+                        browserNotice = if (msg.reopened) BrowserNotice.REOPENED else null,
+                    )
+
+                    is Msg.BrowserFailed -> copy(
+                        registrationActive = false,
+                        oauthFlowActive = false,
+                        browserNotice = if (msg.registering) BrowserNotice.REGISTRATION_FAILED else BrowserNotice.LOGIN_FAILED,
+                    )
 
                     is Msg.ServerInfoLoadingStarted -> copy(
                         userInput = msg.address.display,
@@ -211,17 +242,33 @@ internal class AuthStoreProvider(
 
                     is Msg.CredentialsStateChanged -> copy(
                         credentialsState = msg.newState,
+                        focusAfterRetry = credentialsState == CredentialsState.RETRYING && msg.newState == CredentialsState.UNAUTHORIZED,
                         registrationActive = false,
                         oauthFlowActive = false,
                     )
 
                     is Msg.OAuthFlowStateChanged -> copy(
                         oauthFlowActive = msg.active,
+                        browserNotice = null,
+                        browserAttempt = if (msg.active) browserAttempt + 1 else browserAttempt,
                         registrationActive = msg.registering,
                     )
                 }
             }
-        ) {}
+        ) {
+            // The retained store may finish verification between Activity owners.
+            private var delivered = false
+
+            override fun consumeAuthorization(): Boolean {
+                if (delivered || state.credentialsState != CredentialsState.AUTHORIZED) return false
+                if (!verifiedSession()) {
+                    accept(Intent.AuthorizationExpired)
+                    return false
+                }
+                delivered = true
+                return true
+            }
+        }
 
     private sealed interface Action {
         data class Authenticate(val registration: OAuthRegistration? = null) : Action
@@ -231,7 +278,9 @@ internal class AuthStoreProvider(
     private sealed interface Msg {
         data class TextInput(val text: String) : Msg
         data class ServerInfoLoadingStarted(val address: ServerAddress) : Msg
-        data object RegistrationStarted : Msg
+        data object OpeningRegistration : Msg
+        data class RegistrationStarted(val reopened: Boolean = false) : Msg
+        data class BrowserFailed(val registering: Boolean) : Msg
         data class ServerInfoLoaded(val info: Instance) : Msg
         data object ServerInfoLoadingFailed : Msg
         data class LearnMoreVisibilityChanged(val visible: Boolean) : Msg

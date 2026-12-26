@@ -5,24 +5,40 @@ import com.sedsoftware.tackle.domain.model.AlertPolicy
 import com.sedsoftware.tackle.domain.model.AlertRequest
 import com.sedsoftware.tackle.domain.model.activeFilters
 import com.sedsoftware.tackle.domain.model.type.FilterContext
+import com.sedsoftware.tackle.main.domain.StatusSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal class AlertRequestsManager(
     private val api: AlertsApi,
+    private val boundary: StatusSession? = null,
     private val session: () -> String,
 ) {
+    val request = boundary?.requestContext("alert_requests") ?: kotlin.coroutines.EmptyCoroutineContext
     private val owner by lazy(session)
 
-    fun isCurrent(): Boolean = owner == session()
+    fun isCurrent(): Boolean = boundary?.isCurrent() != false && owner == session()
 
     data class Preview(val request: AlertRequest, val suppressed: Boolean)
-    data class Page(val items: List<Preview>, val nextMaxId: String?)
+    data class Page(val items: List<Preview>, val nextMaxId: String?, val consumed: Set<String>)
 
-    suspend fun load(cursor: String?): Result<Page> = runCatching {
-        check(isCurrent())
-        val page = api.alertRequests(cursor)
-        Page(page.items.map { it.safePreview() }, page.nextMaxId)
+    // Re-read the loaded window atomically so a selection on later pages survives a refresh.
+    suspend fun load(cursor: String?, depth: Int, required: Set<String> = emptySet()): Result<Page> = runCatching {
+        val items = mutableListOf<Preview>()
+        val consumed = mutableSetOf<String>()
+        var next = cursor
+        val missing = required.toMutableSet()
+        do {
+            check(isCurrent())
+            next?.let { consumed.add(it) }
+            val page = api.alertRequests(next)
+            items.addAll(page.items.map { it.safePreview() })
+            page.items.forEach { missing.remove(it.id) }
+            next = page.nextMaxId?.takeUnless { it.isBlank() || it in consumed }
+            // A broken cursor cannot prove that a selected or unacknowledged request vanished.
+            check(next != null || page.nextMaxId == null || missing.isEmpty())
+        } while (next != null && (consumed.size + 1 < depth || missing.isNotEmpty()))
+        Page(items, next, consumed)
     }
 
     suspend fun details(id: String): Result<Preview> = runCatching {

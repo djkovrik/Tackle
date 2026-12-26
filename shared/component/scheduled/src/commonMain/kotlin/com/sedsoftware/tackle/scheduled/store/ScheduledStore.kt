@@ -11,6 +11,8 @@ internal interface ScheduledStore : Store<Intent, State, Label> {
     sealed interface Intent {
         data object LoadMore : Intent
         data object Refresh : Intent
+        data object Invalidate : Intent
+        data class Reconcile(val id: String, val updated: ScheduledStatus?) : Intent
         data object Retry : Intent
     }
 

@@ -4,6 +4,16 @@ import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.Instance
 import kotlinx.coroutines.flow.Flow
 
+/** Live consumers may mount before the first cache insert. Snapshot reads keep their fail-fast contract. */
+interface InstanceObservation {
+    fun observeInstance(): Flow<Instance>
+}
+
+/** Check session ownership after selecting the cache domain, before replacing its public snapshot. */
+interface SessionEmojiCache {
+    suspend fun replaceEmojis(list: List<CustomEmoji>, active: () -> Boolean)
+}
+
 interface TackleDatabase {
 
     /**

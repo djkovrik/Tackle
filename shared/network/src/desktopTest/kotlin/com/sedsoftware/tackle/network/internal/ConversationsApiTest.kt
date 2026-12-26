@@ -6,9 +6,11 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.utils.test.JsonBasedTest
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -87,9 +89,23 @@ class ConversationsApiTest : JsonBasedTest() {
         }
     }
 
+    @Test
+    fun inboxRequestsKeepTheCapturedHostAndTokenTogether() = runTest {
+        requests(
+            Reply("GET conversations", rows.toString()),
+            Reply("POST conversations/0042/read", read.toString()),
+            Reply("DELETE conversations/0042", "{}"),
+            pinned = true,
+        ) {
+            val id = conversations().conversations.first().id
+            readConversation(id)
+            deleteConversation(id)
+        }
+    }
+
     private data class Reply(val route: String, val body: String, val code: Int = HTTP_OK, val link: String? = null)
 
-    private suspend fun requests(vararg replies: Reply, block: suspend TackleAuthorizedApi.() -> Unit) {
+    private suspend fun requests(vararg replies: Reply, pinned: Boolean = false, block: suspend TackleAuthorizedApi.() -> Unit) {
         val queue = ConcurrentLinkedQueue(replies.toList())
         val calls = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -105,7 +121,14 @@ class ConversationsApiTest : JsonBasedTest() {
         }
         server.start()
         try {
-            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            val host = "http://127.0.0.1:${server.address.port}"
+            if (pinned) {
+                withContext(PostRequest("inbox", host, "token") { true }) {
+                    TackleAuthorizedApi({ error("unexpected host lookup") }, { error("unexpected token lookup") }).block()
+                }
+            } else {
+                TackleAuthorizedApi({ host }, { "token" }).block()
+            }
             assertThat(calls.toList()).isEqualTo(replies.map { it.route.replaceFirst(" ", " /api/v1/") + " Bearer token" })
         } finally {
             server.stop(0)

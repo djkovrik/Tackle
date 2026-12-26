@@ -1,0 +1,11 @@
+<resources>
+    <string name="editor_remaining">Осталось символов: %1$d</string>
+    <plurals name="editor_remove">
+        <item quantity="one">Уберите %1$d символ</item>
+        <item quantity="few">Уберите %1$d символа</item>
+        <item quantity="many">Уберите %1$d символов</item>
+        <item quantity="other">Уберите %1$d символа</item>
+    </plurals>
+    <string name="window_close_editor">Неотправленный пост будет потерян.</string>
+    <string name="window_close_editor_media">Неотправленный пост и его вложения будут потеряны.</string>
+</resources>

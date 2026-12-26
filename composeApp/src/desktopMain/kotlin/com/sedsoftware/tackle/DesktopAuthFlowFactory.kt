@@ -2,23 +2,21 @@ package com.sedsoftware.tackle
 
 import com.sun.net.httpserver.HttpServer
 import io.ktor.http.Url
-import io.ktor.http.parseQueryString
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ensureActive
 import org.publicvalue.multiplatform.oidc.OpenIdConnectClient
-import org.publicvalue.multiplatform.oidc.OpenIdConnectException.AuthenticationFailure
 import org.publicvalue.multiplatform.oidc.appsupport.CodeAuthFlowFactory
-import org.publicvalue.multiplatform.oidc.appsupport.openInBrowser
 import org.publicvalue.multiplatform.oidc.flows.AuthCodeResponse
-import org.publicvalue.multiplatform.oidc.flows.AuthCodeResult
 import org.publicvalue.multiplatform.oidc.flows.CodeAuthFlow
 import org.publicvalue.multiplatform.oidc.types.AuthCodeRequest
+import java.awt.Desktop
+import java.net.URI
 import java.net.InetSocketAddress
 import kotlin.coroutines.coroutineContext
 
 // OIDC 0.12.1's JVM listener blocks until a redirect, even after cancellation.
 internal class DesktopAuthFlowFactory(
-    private val openBrowser: (Url) -> Unit = { it.openInBrowser() },
+    private val openBrowser: (Url) -> Unit = { Desktop.getDesktop().browse(URI.create(it.toString())) },
 ) : CodeAuthFlowFactory {
     override fun createAuthFlow(client: OpenIdConnectClient): CodeAuthFlow = object : CodeAuthFlow(client) {
         override suspend fun getAuthorizationCode(request: AuthCodeRequest): AuthCodeResponse {
@@ -29,16 +27,11 @@ internal class DesktopAuthFlowFactory(
             try {
                 server.createContext(redirect.encodedPath) { exchange ->
                     exchange.use {
-                        val params = parseQueryString(it.requestURI.rawQuery.orEmpty())
-                        if (it.requestMethod != "GET" || it.requestURI.path != redirect.encodedPath || params["state"] != request.state) {
+                        val host = it.requestHeaders.getFirst("Host")
+                        val result = request.browserCallback("http://$host${it.requestURI}")
+                        if (it.requestMethod != "GET" || result == null || response.isCompleted) {
                             it.sendResponseHeaders(400, -1)
                             return@use
-                        }
-                        val error = params["error"]
-                        val result = if (error != null) {
-                            Result.failure(AuthenticationFailure(error))
-                        } else {
-                            Result.success(AuthCodeResult(params["code"], request.state))
                         }
                         val message = "You may close this page and return to Tackle.".encodeToByteArray()
                         try {

@@ -10,6 +10,8 @@
     <string name="instance_limited">Too many requests. Try again later.</string>
     <string name="instance_failed">Couldn’t load this section.</string>
     <string name="instance_write_failed">Couldn’t confirm your change.</string>
+    <string name="instance_check_change">Check server state</string>
+    <string name="instance_reactions_disabled">Reactions are disabled.</string>
     <string name="instance_expand">Show document</string>
     <string name="instance_collapse">Hide document</string>
     <string name="instance_browser">Open %1$s in browser</string>
@@ -20,4 +22,8 @@
     <string name="instance_mark_read">Mark as read</string>
     <string name="instance_add_reaction">Add reaction %1$s</string>
     <string name="instance_remove_reaction">Remove reaction %1$s</string>
+    <string name="instance_documents">Documents</string>
+    <string name="instance_show_all">Show all %1$d</string>
+    <string name="instance_hide_rules">Collapse</string>
+    <string name="instance_retry_browser">Retry opening %1$s in browser</string>
 </resources>

@@ -29,6 +29,7 @@ import com.sedsoftware.tackle.notifications.NotificationsTabComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent
 import com.sedsoftware.tackle.profile.ProfileTabComponent.Approval
 import com.sedsoftware.tackle.publications.PublicationsTabComponent
+import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -56,6 +57,9 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @BeforeTest
     fun beforeTest() {
+        every { settings.domainNormalized } returns "https://social.example"
+        every { settings.ownId } returns "42"
+        every { settings.token } returns "test"
         every { settings.ownUsername } returns "alex"
         every { settings.domainShort } returns "social.example"
         every { settings.ownAvatar = any() } returns Unit
@@ -86,6 +90,46 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         component.onTabClick(MainScreenTab.HOME)
         // then
         assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.HomeTab::class)
+    }
+
+    @Test
+    fun returningToHomeDoesNotReselectTheRetainedTab() {
+        val home = component.childStack.active.instance as MainComponent.Child.HomeTab
+        component.onTabClick(MainScreenTab.HOME)
+        assertThat(home.reselections.value).isEqualTo(1L)
+        component.onTabClick(MainScreenTab.EXPLORE)
+        component.onTabClick(MainScreenTab.HOME)
+        assertThat(component.childStack.active.instance).isEqualTo(home)
+        assertThat(home.reselections.value).isEqualTo(1L)
+        component.onTabClick(MainScreenTab.HOME)
+        assertThat(home.reselections.value).isEqualTo(2L)
+    }
+
+    @Test
+    fun emptyHomeOpensAccountSearchAndReturnsToTheSameTimeline() {
+        val home = (component.childStack.active.instance as MainComponent.Child.HomeTab).component
+        assertThat(home.homeTimeline.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        everySuspend { authorizedApi.search(any()) } returns com.sedsoftware.tackle.domain.model.Search(
+            emptyList(), emptyList(), emptyList(),
+        )
+        component.onTabClick(MainScreenTab.EXPLORE)
+        val previous = (component.childStack.active.instance as MainComponent.Child.ExploreTab).component.search
+        previous.onTypeSelected(SearchType.STATUSES)
+        previous.onQueryChanged("old post")
+        previous.onSubmit()
+        assertThat(previous.model.value.submitted).isEqualTo(true)
+        component.onTabClick(MainScreenTab.HOME)
+        home.onFindPeopleClick()
+        val search = (component.childStack.active.instance as MainComponent.Child.ExploreTab).component.search
+        assertThat(search.model.value.query).isEqualTo("")
+        verifySuspend(exactly(1)) { authorizedApi.search(any()) }
+        assertThat(search.model.value.type).isEqualTo(SearchType.ACCOUNTS)
+        assertThat(search.model.value.submitted).isEqualTo(false)
+        component.onTabClick(MainScreenTab.HOME)
+        val returned = (component.childStack.active.instance as MainComponent.Child.HomeTab).component
+        assertThat(returned.homeTimeline === home.homeTimeline).isEqualTo(true)
+        verifySuspend(exactly(1)) { authorizedApi.getHomeTimeline(null, null, null, any()) }
+        assertThat(componentOutput.contains(ComponentOutput.HomeTab.FindPeopleRequested)).isEqualTo(false)
     }
 
     @Test
@@ -177,7 +221,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @Test
     fun safetyChangesReloadHomeAndAllRetainedPublicTimelinesFromProfile() {
-        everySuspend { authorizedApi.getPublicTimeline(any(), any(), false, null, null, null, any()) } returns StatusPage(emptyList(), null)
+        everySuspend { authorizedApi.getPublicTimeline(any(), any(), null, null, null, null, any()) } returns StatusPage(emptyList(), null)
         component.onTabClick(MainScreenTab.PUBLICATIONS)
         val tab = (component.childStack.active.instance as MainComponent.Child.PublicationsTab).component
         val all = tab.childStack.active.instance as PublicationsTabComponent.Child.AllTimeline
@@ -193,9 +237,9 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         component.openProfile()
         component.refreshAfterSafetyChange()
         verifySuspend(exactly(2)) { authorizedApi.getHomeTimeline(null, null, null, any()) }
-        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, null, false, null, null, null, any()) }
-        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(true, null, false, null, null, null, any()) }
-        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, true, false, null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, null, null, null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(true, null, null, null, null, null, any()) }
+        verifySuspend(exactly(2)) { authorizedApi.getPublicTimeline(null, true, null, null, null, null, any()) }
         assertThat(component.childStack.active.instance).hasClass(MainComponent.Child.ProfileTab::class)
     }
 
@@ -308,14 +352,37 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         everySuspend { authorizedApi.updateProfileLocked(null, false) } throws saveFailure
         profile.onApprovalChange(false)
         assertThat(profile.approval.value).isEqualTo(Approval(locked = true, failed = true))
-        assertThat(componentOutput).isEqualTo(
-            listOf(ComponentOutput.Common.ErrorCaught(loadFailure), ComponentOutput.Common.ErrorCaught(saveFailure))
+        // Coroutine stack recovery can wrap exceptions at the request context boundary.
+        val failures = componentOutput.map { (it as ComponentOutput.Common.ErrorCaught).throwable }
+        assertThat(failures.map { it::class to it.message }).isEqualTo(
+            listOf(loadFailure, saveFailure).map { it::class to it.message }
         )
         everySuspend { authorizedApi.updateProfileLocked(null, false) } returns false
         profile.onApprovalRetry()
         profile.onApprovalRetry()
         assertThat(profile.approval.value).isEqualTo(Approval(locked = false))
         verifySuspend(exactly(2)) { authorizedApi.updateProfileLocked(null, false) }
+    }
+
+    @Test
+    fun capturedActionsCannotLeaveTheCurrentTabOrWriteAfterAnAccountSwitch() {
+        val profile = component.openProfile()
+        component.onTabClick(MainScreenTab.HOME)
+        profile.onLogoutClick()
+        profile.onProfileClick()
+        assertThat(profile.onAddressSubmit("alex")).isEqualTo(false)
+        component.openProfile()
+        val pending = CompletableDeferred<Instance>()
+        everySuspend { database.getCachedInstanceInfo() } returns flow { emit(pending.await()) }
+        profile.onApprovalChange(true)
+        every { settings.ownId } returns "replacement"
+        pending.complete(instance)
+        profile.onApprovalRetry()
+        profile.onFollowedTagsClick()
+        profile.onLogoutClick()
+        verifySuspend(exactly(0)) { authorizedApi.updateProfileLocked(any(), any()) }
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
+        assertThat(profile.approval.value.locked).isEqualTo(false)
     }
 
     @Test
@@ -388,9 +455,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         assertThat(editor.model.value.failed).isEqualTo(true)
         assertThat(editor.model.value.profile).isEqualTo(draft)
         assertThat(editor.model.value.dirty).isEqualTo(true)
-        assertThat(componentOutput).isEqualTo(
-            listOf(ComponentOutput.Common.ErrorCaught(loadFailure), ComponentOutput.Common.ErrorCaught(saveFailure))
-        )
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
         everySuspend { authorizedApi.updateProfile(null, update) } returns Unit
         everySuspend { authorizedApi.getEditableProfile(null) } returns draft
         editor.onRetry()
@@ -429,6 +494,33 @@ class MainComponentTest : ComponentTest<MainComponent>() {
     }
 
     @Test
+    fun lostProfileReceiptReconcilesOnlyChangedFieldsBeforeAnyNewWrite() {
+        val editor = component.openProfile().editor
+        val original = EditableProfile(displayName = "Old", note = "Before")
+        everySuspend { authorizedApi.getEditableProfile(8) } returns original
+        editor.onOpen()
+        editor.onChange(original.copy(displayName = "New", note = "Draft"))
+        val lost = com.sedsoftware.tackle.domain.TackleException.NetworkException(IllegalStateException())
+        everySuspend { authorizedApi.updateProfile(8, any()) } throws lost
+        everySuspend { authorizedApi.getEditableProfile(8) } throws lost
+        editor.onSave()
+        assertThat(editor.model.value.checkingReceipt).isEqualTo(true)
+        assertThat(editor.model.value.dirty).isEqualTo(true)
+        editor.onSave()
+        val server = original.copy(displayName = "New", discoverable = true)
+        everySuspend { authorizedApi.getEditableProfile(8) } returns server
+        editor.onRetry()
+        assertThat(editor.model.value.profile).isEqualTo(server.copy(note = "Draft"))
+        assertThat(editor.model.value.readOnly).isEqualTo(false)
+        verifySuspend(exactly(1)) { authorizedApi.updateProfile(any(), any()) }
+        everySuspend { authorizedApi.getEditableProfile(8) } returns server.copy(note = "Draft")
+        editor.onRetry()
+        verifySuspend(exactly(1)) { authorizedApi.updateProfile(8, ProfileUpdate(note = "Draft")) }
+        assertThat(editor.model.value.saved).isEqualTo(true)
+        assertThat(editor.model.value.dirty).isEqualTo(false)
+    }
+
+    @Test
     fun editorRetriesReadWithoutRepeatingSuccessfulDeletion() {
         val original = EditableProfile(avatar = "https://example.org/avatar.jpg")
         everySuspend { authorizedApi.getEditableProfile(8) } returns original
@@ -444,7 +536,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
         editor.onDelete(ProfileImage.AVATAR)
         assertThat(editor.model.value.failed).isEqualTo(true)
         assertThat(editor.model.value.refreshFailed).isEqualTo(true)
-        assertThat(editor.model.value.profile).isEqualTo(null)
+        assertThat(editor.model.value.profile).isEqualTo(original)
         val confirmed = original.copy(avatar = "", avatarStatic = "")
         everySuspend { authorizedApi.getEditableProfile(8) } returns confirmed
         editor.onRetry()

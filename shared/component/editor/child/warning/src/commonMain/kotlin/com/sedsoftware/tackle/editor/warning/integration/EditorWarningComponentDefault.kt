@@ -30,11 +30,15 @@ class EditorWarningComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onTextInput(text: String) {
-        if (canEdit()) store.accept(EditorWarningStore.Intent.OnTextInput(text))
+        if (canEdit() && store.state.warningVisible) store.accept(EditorWarningStore.Intent.OnTextInput(text))
     }
 
     override fun onClearTextInput() {
-        if (canEdit()) store.accept(EditorWarningStore.Intent.OnTextInput(""))
+        if (canEdit() && store.state.warningVisible) store.accept(EditorWarningStore.Intent.OnTextInput(""))
+    }
+
+    override fun resolveDisable(request: Long, confirm: Boolean) {
+        if (canEdit()) store.accept(EditorWarningStore.Intent.ResolveDisable(request, confirm))
     }
 
     override fun toggleComponentVisibility() {

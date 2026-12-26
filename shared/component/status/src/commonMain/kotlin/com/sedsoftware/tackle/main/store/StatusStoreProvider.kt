@@ -1,15 +1,23 @@
 package com.sedsoftware.tackle.main.store
 
+import com.sedsoftware.tackle.main.domain.REJECTED
+import com.sedsoftware.tackle.main.domain.Deletion
+import com.sedsoftware.tackle.main.domain.DeletionRequest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.arkivanov.mvikotlin.core.store.Store
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.CoroutineExecutorScope
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.main.StatusComponent.DeleteConfirmation
 import com.sedsoftware.tackle.main.domain.StatusManager
 import com.sedsoftware.tackle.main.domain.hasSameChoices
 import com.sedsoftware.tackle.main.model.StatusContextAction
@@ -17,9 +25,15 @@ import com.sedsoftware.tackle.main.store.StatusStore.Intent
 import com.sedsoftware.tackle.main.store.StatusStore.Label
 import com.sedsoftware.tackle.main.store.StatusStore.State
 import com.sedsoftware.tackle.utils.extension.unwrap
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
+
+
+private fun Int.afterToggle(active: Boolean): Int =
+    (toLong() + if (active) 1 else -1).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
 internal class StatusStoreProvider(
     private val storeFactory: StoreFactory,
@@ -30,6 +44,19 @@ internal class StatusStoreProvider(
     private val extendedInfo: Boolean,
     private val isOwn: Boolean,
 ) {
+    private val polls = manager.polls
+
+    private suspend fun <T> sessionCall(call: suspend () -> T): T {
+        val session = manager.session
+        val request = session.requestContext((status.reblog ?: status).id)
+        val result = withContext(ioContext + request) {
+            if (!session.isCurrent()) throw kotlinx.coroutines.CancellationException("Expired status session")
+            call()
+        }
+        if (!session.isCurrent()) throw kotlinx.coroutines.CancellationException("Expired status session")
+        return result
+    }
+
     @StoreCreate
     fun create(autoInit: Boolean = true): StatusStore =
         object : StatusStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
@@ -41,11 +68,14 @@ internal class StatusStoreProvider(
             ),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {
+                if (isOwn) dispatch(Action.ObserveDeletion)
                 dispatch(Action.RefreshContextMenu)
+                if ((status.reblog ?: status).poll != null) dispatch(Action.ObservePoll)
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 val pending = mutableSetOf<Intent>()
                 var confirmedChange = false
+                var menuRevision = 0L
                 var deleted = false
                 var confirmedPoll = (status.reblog ?: status).poll
 
@@ -58,17 +88,43 @@ internal class StatusStoreProvider(
                     }
                 }
 
+                onAction<Action.ObserveDeletion> {
+                    val id = targetStatus.id
+                    launch {
+                        manager.session.deletions.map { it[id] }.distinctUntilChanged().collect { change ->
+                            if (change != null) dispatch(Msg.DeletionChanged(change))
+                        }
+                    }
+                }
+
+                onAction<Action.ObservePoll> {
+                    confirmedPoll?.let(polls::confirm)
+                    launch {
+                        polls.changes.collect {
+                            val current = targetStatus.poll ?: return@collect
+                            val resolved = polls.resolve(current)
+                            if (!state().pollInProgress && resolved != current) {
+                                if (resolved.voted) confirmedPoll = resolved
+                                dispatch(Msg.PollUpdated(resolved, false))
+                            }
+                        }
+                    }
+                }
+
                 onAction<Action.RefreshContextMenu> {
+                    val revision = ++menuRevision
                     launch {
                         val snapshot = state()
                         val post = targetStatus
 
                         unwrap(
-                            result = withContext(ioContext) {
+                            result = sessionCall {
                                 manager.buildContextActions(post, isOwn, snapshot.translationDisplayed, snapshot.menuVisible)
                             },
                             onSuccess = {
-                                if (state().translationDisplayed == snapshot.translationDisplayed && targetStatus == post) {
+                                if (revision == menuRevision && targetStatus == post &&
+                                    state().translationDisplayed == snapshot.translationDisplayed
+                                ) {
                                     dispatch(Msg.MenuRefreshed(it))
                                 }
                             },
@@ -77,22 +133,32 @@ internal class StatusStoreProvider(
                     }
                 }
 
-                onIntent<Intent.OnDeleteClicked> { intent ->
-                    if (!pending.add(intent)) return@onIntent
-                    launch {
-                        val statusId = targetStatus.id
-                        dispatch(Msg.MenuVisibilityChanged(false))
+                onIntent<Intent.OnDeleteClicked> {
+                    val snapshot = state()
+                    val unavailable = deleted || snapshot.deleting || snapshot.deleteConfirmation != null
+                    if (unavailable || !isOwn || !manager.session.isCurrent()) return@onIntent
+                    if (StatusContextAction.DELETE !in snapshot.menuActions || targetStatus.id.isBlank()) return@onIntent
+                    dispatch(Msg.DeleteRequested(DeleteConfirmation(targetStatus.id)))
+                }
 
-                        unwrap(
-                            result = withContext(ioContext) { manager.delete(statusId = statusId, deleteMedia = true) },
-                            onSuccess = {
-                                deleted = true
-                                publish(Label.StatusDeleted(statusId))
-                            },
-                            onError = { publish(Label.ErrorCaught(it)) },
-                        )
-                        settle(intent)
+                onIntent<Intent.DeleteDecision> { intent ->
+                    if (state().deleteConfirmation !== intent.confirmation) return@onIntent
+                    val statusId = intent.confirmation.originalId
+                    val authorized = intent.confirmed && statusId == targetStatus.id && isOwn
+                    if (!authorized) {
+                        dispatch(Msg.DeleteCancelled)
+                        return@onIntent
                     }
+                    val operation = DeletionRequest(statusId, status.id, targetStatus.account.id, manager)
+                    val submitted = manager.session.submit(operation, mainContext, ioContext) { error ->
+                        if (error == null) {
+                            deleted = true
+                            if (isActive) publish(Label.StatusDeleted(statusId)) else manager.session.removed(statusId)
+                        } else if (isActive && (error as? TackleException)?.action == TackleException.Action.LOGOUT) {
+                            publish(Label.ErrorCaught(error))
+                        }
+                    }
+                    if (!submitted) dispatch(Msg.DeleteCancelled)
                 }
 
                 onIntent<Intent.OnTranslateClicked> {
@@ -105,7 +171,7 @@ internal class StatusStoreProvider(
                         val revision = state().pollRevision
                         dispatch(Msg.TranslationRequested)
                         unwrap(
-                            result = withContext(ioContext) { manager.translate(post, cached) },
+                            result = sessionCall { manager.translate(post, cached) },
                             onSuccess = { translation: Translation ->
                                 if (revision == state().pollRevision) {
                                     dispatch(Msg.StatusTranslated(translation))
@@ -129,12 +195,12 @@ internal class StatusStoreProvider(
                 onIntent<Intent.OnFavouriteClicked> { forward(Action.ChangeSaved.FAVOURITE) }
                 onIntent<Intent.OnBookmarkClicked> { forward(Action.ChangeSaved.BOOKMARK) }
                 onAction<Action.ChangeSaved> { action ->
-                    if (!pending.add(action.intent)) return@onAction
+                    if (!manager.session.isCurrent() || !pending.add(action.intent)) return@onAction
                     val original = targetStatus
                     dispatch(Msg.MenuVisibilityChanged(false))
                     dispatch(action.optimisticChange(original))
                     launch {
-                        val result = withContext(ioContext) {
+                        val result = sessionCall {
                             when (action) {
                                 Action.ChangeSaved.FAVOURITE -> manager.favourite(original.id, !original.favourited)
                                 Action.ChangeSaved.BOOKMARK -> manager.bookmark(original.id, !original.bookmarked)
@@ -157,18 +223,18 @@ internal class StatusStoreProvider(
                 }
 
                 onIntent<Intent.OnReblogClicked> { intent ->
-                    if (!pending.add(intent)) return@onIntent
+                    if (!manager.session.isCurrent() || !pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.reblogged
                         val newValue = !oldValue
                         val oldCounter = targetStatus.reblogsCount
-                        val newCounter = if (newValue) oldCounter + 1 else oldCounter - 1
+                        val newCounter = oldCounter.afterToggle(newValue)
 
                         dispatch(Msg.StatusReblogged(newValue, newCounter))
 
                         unwrap(
-                            result = withContext(ioContext) { manager.boost(statusId, newValue) },
+                            result = sessionCall { manager.boost(statusId, newValue) },
                             onSuccess = {
                                 val original = it.reblog ?: it
                                 dispatch(Msg.StatusReblogged(original.reblogged, original.reblogsCount))
@@ -186,7 +252,7 @@ internal class StatusStoreProvider(
                 }
 
                 onIntent<Intent.OnPinClicked> { intent ->
-                    if (!pending.add(intent)) return@onIntent
+                    if (!manager.session.isCurrent() || !pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.pinned
@@ -195,7 +261,7 @@ internal class StatusStoreProvider(
                         dispatch(Msg.StatusPinned(newValue))
 
                         unwrap(
-                            result = withContext(ioContext) { manager.pin(statusId, newValue) },
+                            result = sessionCall { manager.pin(statusId, newValue) },
                             onSuccess = {
                                 dispatch(Msg.StatusPinned(it.pinned))
                                 confirmedChange = true
@@ -212,7 +278,7 @@ internal class StatusStoreProvider(
                 }
 
                 onIntent<Intent.OnMuteClicked> { intent ->
-                    if (!pending.add(intent)) return@onIntent
+                    if (!manager.session.isCurrent() || !pending.add(intent)) return@onIntent
                     launch {
                         val statusId = targetStatus.id
                         val oldValue = targetStatus.muted
@@ -221,7 +287,7 @@ internal class StatusStoreProvider(
                         dispatch(Msg.StatusMuted(newValue))
 
                         unwrap(
-                            result = withContext(ioContext) { manager.mute(statusId, newValue) },
+                            result = sessionCall { manager.mute(statusId, newValue) },
                             onSuccess = {
                                 dispatch(Msg.StatusMuted(it.muted))
                                 confirmedChange = true
@@ -256,43 +322,57 @@ internal class StatusStoreProvider(
                     if (it.visible) forward(Action.RefreshContextMenu)
                 }
 
-                onIntent<Intent.OnPollOptionSelected> {
-                    if (state().pollInProgress) return@onIntent
-                    launch {
-                        val currentVotes: List<Int> = targetStatus.poll?.ownVotes.orEmpty()
-                        val newVotes = when {
-                            it.multiselect && currentVotes.contains(it.index) -> currentVotes.filterNot { element -> element == it.index }
-                            it.multiselect && !currentVotes.contains(it.index) -> (currentVotes + listOf(it.index)).sorted()
-                            else -> listOf(it.index)
-                        }
-
-                        dispatch(Msg.PollOptionsUpdated(newVotes))
+                onIntent<Intent.OnPollOptionSelected> { selection ->
+                    val poll = targetStatus.poll ?: return@onIntent
+                    if (state().pollInProgress || !poll.canSelect || selection.index !in poll.options.indices) return@onIntent
+                    if (selection.multiselect != poll.multiple) return@onIntent
+                    val votes = poll.ownVotes.filter { it in poll.options.indices }.distinct()
+                    val updated = when {
+                        !poll.multiple -> listOf(selection.index)
+                        selection.index in votes -> votes - selection.index
+                        else -> (votes + selection.index).sorted()
                     }
+                    dispatch(Msg.PollOptionsUpdated(updated))
                 }
 
                 onIntent<Intent.OnRefreshPollClicked> { forward(Action.UpdatePoll(vote = false)) }
                 onIntent<Intent.OnVoteClicked> { forward(Action.UpdatePoll(vote = true)) }
                 onAction<Action.UpdatePoll> { action ->
+                    if (!manager.session.isCurrent()) return@onAction
                     val current = targetStatus.poll ?: return@onAction
-                    if (state().pollInProgress) return@onAction
-                    val canVote = !current.voted && !current.expired && current.ownVotes.isNotEmpty()
-                    if (action.vote && !canVote) return@onAction
+                    if (state().pollInProgress || current.id.isBlank()) return@onAction
+                    if (action.vote && !current.canSubmit) return@onAction
+                    if (polls.resolve(current) != current || !polls.begin(current)) return@onAction
                     val intent = if (action.vote) Intent.OnVoteClicked else Intent.OnRefreshPollClicked
                     pending.add(intent)
-                    dispatch(Msg.PollStarted)
-                    launch {
+                    dispatch(Msg.PollStarted(action.vote))
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        var ambiguous = action.vote
+                        var received: Poll? = null
+                        val result = try {
+                            sessionCall {
+                                if (action.vote) manager.vote(current) else manager.refreshPoll(current)
+                            }.also {
+                                ensureActive()
+                                received = it.getOrNull()
+                                val code = (it.exceptionOrNull() as? TackleException.RemoteServerException)?.code
+                                ambiguous = action.vote && it.isFailure && code !in REJECTED
+                            }
+                        } finally {
+                            polls.finish(current, received, ambiguous)
+                        }
                         unwrap(
-                            result = withContext(ioContext) {
-                                if (action.vote) manager.vote(current.id, current.ownVotes) else manager.refreshPoll(current)
-                            },
-                            onSuccess = {
-                                val changed = !current.hasSameChoices(it)
-                                confirmedPoll = if (!it.voted && !changed) it.copy(ownVotes = emptyList()) else it
-                                dispatch(Msg.PollUpdated(it, changed))
-                                if (action.vote) confirmedChange = true
+                            result = result,
+                            onSuccess = { receivedPoll ->
+                                val resolved = polls.resolve(receivedPoll)
+                                val changed = !current.hasSameChoices(resolved)
+                                confirmedPoll = if (!resolved.voted && !changed) resolved.copy(ownVotes = emptyList()) else resolved
+                                dispatch(Msg.PollUpdated(resolved, changed))
+                                if (action.vote || resolved.voted || resolved.isClosed) confirmedChange = true
                                 if (changed) forward(Action.RefreshContextMenu)
                             },
                             onError = {
+                                dispatch(Msg.PollUpdated(polls.resolve(current), false))
                                 dispatch(Msg.PollFailed)
                                 publish(Label.ErrorCaught(it))
                             },
@@ -325,6 +405,13 @@ internal class StatusStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
+                    is Msg.DeleteRequested -> copy(menuVisible = false, deleteConfirmation = msg.confirmation, deleteFailed = false)
+                    Msg.DeleteCancelled -> copy(deleteConfirmation = null)
+                    is Msg.DeletionChanged -> copy(
+                        deleteConfirmation = null,
+                        deleting = msg.change.busy,
+                        deleteFailed = !msg.change.busy && msg.change.row == status.id,
+                    )
                     is Msg.MenuRefreshed -> copy(
                         menuActions = msg.actions,
                     )
@@ -403,6 +490,7 @@ internal class StatusStoreProvider(
                     )
 
                     is Msg.PollOptionsUpdated -> copy(
+                        pollFailed = false,
                         baseStatus = baseStatus.copy(
                             poll = baseStatus.poll?.copy(
                                 ownVotes = msg.options,
@@ -415,8 +503,8 @@ internal class StatusStoreProvider(
                         ),
                     )
 
-                    Msg.PollStarted -> copy(pollInProgress = true)
-                    Msg.PollFailed -> copy(pollInProgress = false)
+                    is Msg.PollStarted -> copy(pollInProgress = true, pollSubmitting = msg.submitting, pollFailed = false)
+                    Msg.PollFailed -> copy(pollInProgress = false, pollSubmitting = false, pollFailed = true)
                     is Msg.PollUpdated -> afterPollUpdate(msg)
 
                     is Msg.FilterToggled -> copy(
@@ -435,7 +523,7 @@ internal class StatusStoreProvider(
         } else {
             baseStatus.copy(poll = msg.updatedPoll)
         }
-        val refreshed = copy(baseStatus = updated, pollInProgress = false)
+        val refreshed = copy(baseStatus = updated, pollInProgress = false, pollSubmitting = false)
         if (!msg.choicesChanged) return refreshed
         return refreshed.copy(
             pollRevision = pollRevision + 1,
@@ -446,6 +534,8 @@ internal class StatusStoreProvider(
     }
 
     private sealed interface Action {
+        data object ObserveDeletion : Action
+        data object ObservePoll : Action
         data object RefreshContextMenu : Action
         data class UpdatePoll(val vote: Boolean) : Action
 
@@ -455,8 +545,7 @@ internal class StatusStoreProvider(
 
             fun optimisticChange(post: Status): Msg = when (this) {
                 FAVOURITE -> {
-                    val count = post.favouritesCount + if (post.favourited) -1 else 1
-                    Msg.StatusFavourited(!post.favourited, count.coerceAtLeast(0))
+                    Msg.StatusFavourited(!post.favourited, post.favouritesCount.afterToggle(!post.favourited))
                 }
                 BOOKMARK -> Msg.StatusBookmarked(!post.bookmarked)
             }
@@ -469,6 +558,9 @@ internal class StatusStoreProvider(
     }
 
     private sealed interface Msg {
+        data class DeleteRequested(val confirmation: DeleteConfirmation) : Msg
+        data object DeleteCancelled : Msg
+        data class DeletionChanged(val change: Deletion) : Msg
         data class MenuRefreshed(val actions: List<StatusContextAction>) : Msg
         data class MenuVisibilityChanged(val visible: Boolean) : Msg
         data object TranslationRequested : Msg
@@ -481,7 +573,7 @@ internal class StatusStoreProvider(
         data class StatusPinned(val pinned: Boolean) : Msg
         data class StatusMuted(val muted: Boolean) : Msg
         data class PollOptionsUpdated(val options: List<Int>) : Msg
-        data object PollStarted : Msg
+        data class PollStarted(val submitting: Boolean) : Msg
         data object PollFailed : Msg
         data class PollUpdated(val updatedPoll: Poll, val choicesChanged: Boolean) : Msg
         data class FilterToggled(val action: FilterAction) : Msg

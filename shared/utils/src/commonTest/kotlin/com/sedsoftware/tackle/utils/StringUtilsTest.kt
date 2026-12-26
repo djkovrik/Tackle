@@ -11,6 +11,14 @@ import kotlin.test.assertEquals
 class StringUtilsTest {
 
     @Test
+    fun editorTagsKeepUnicodeLettersAndNumbersAndSkipEmbeddedMentions() {
+        val text = "@Анна@пример.рф, #ǅuro_東京ーⅣ²3! почта@example.org 字@bob ²@bob @@bob (@alice)"
+        val tags = TackleRegex.editorTags.findAll(text).map { it.value }.toList()
+
+        assertThat(tags).isEqualTo(listOf("@Анна@пример.рф", "#ǅuro_東京ーⅣ²3", "@alice"))
+    }
+
+    @Test
     fun mentionLinksKeepTheirFullAddressAndTrailingText() {
         val mentions = mapOf("https://a.example/@jo" to "jo@a.example", "https://b.example/@jo" to "jo@b.example")
         val html = mentions.keys.joinToString(" &amp; ") { """<a class="u-url mention" href="$it">@<span>jo</span></a>""" }

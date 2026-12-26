@@ -10,7 +10,7 @@ import io.github.vinceglb.filekit.PlatformFile
 interface ViewMediaStore : Store<Intent, State, Label> {
     sealed interface Intent {
         data class OnSelectionChanged(val index: Int) : Intent
-        data class OnDownloadClicked(val destination: PlatformFile) : Intent
+        data class OnDownloadClicked(val destination: PlatformFile, val index: Int? = null) : Intent
     }
 
     data class State(

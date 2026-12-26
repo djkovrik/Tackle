@@ -18,14 +18,10 @@ class ListCapabilities private constructor(
     }
 
     companion object {
-        private val versionPrefix = Regex("""^(\d+)\.(\d+)(?:[.\-+]|$)""")
-
         fun from(instance: Instance?): ListCapabilities {
             // Mastodon started advertising api_versions.mastodon in 4.3.
             if ((instance?.config?.mastodonApiVersion ?: 0) > 0) return ListCapabilities(true, true, true)
-            val parts = versionPrefix.find(instance?.version.orEmpty())?.groupValues
-            val major = parts?.get(1)?.toIntOrNull() ?: 0
-            val minor = parts?.get(2)?.toIntOrNull() ?: 0
+            val (major, minor) = instance?.mastodonVersionPrefix() ?: (0 to 0)
             fun supports(firstMajor: Int, firstMinor: Int): Boolean =
                 major > firstMajor || (major == firstMajor && minor >= firstMinor)
 
@@ -36,4 +32,13 @@ class ListCapabilities private constructor(
             )
         }
     }
+}
+
+private val versionPrefix = Regex("""^(\d+)\.(\d+)(?:[.\-+]|$)""")
+
+fun Instance.mastodonVersionPrefix(): Pair<Int, Int>? {
+    val parts = versionPrefix.find(version)?.groupValues
+    val major = parts?.get(1)?.toIntOrNull()
+    val minor = parts?.get(2)?.toIntOrNull()
+    return if (major != null && minor != null) major to minor else null
 }

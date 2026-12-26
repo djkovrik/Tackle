@@ -1,0 +1,4 @@
+<resources>
+    <string name="menu_expanded">Развёрнуто</string>
+    <string name="menu_collapsed">Свёрнуто</string>
+</resources>

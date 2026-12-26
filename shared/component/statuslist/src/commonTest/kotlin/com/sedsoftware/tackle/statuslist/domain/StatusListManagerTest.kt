@@ -59,8 +59,18 @@ class StatusListManagerTest {
         everySuspend { api.publicTimeline(next, any()) } returns StatusPage(listOf(Responses.status), null)
         assertThat(manager.newer(2, "42").getOrThrow().items).isEqualTo(listOf(Responses.status))
         verifySuspend(exactly(2)) {
-            api.publicTimeline(any(), matching { it != null && it.local == null && it.remote == null && it.onlyMedia == false })
+            api.publicTimeline(any(), matching { it != null && it.local == null && it.remote == null && it.onlyMedia == null })
         }
+    }
+
+    @Test
+    fun taggedProfileKeepsAuthorTagAndCursor() = runTest {
+        val pagination = ParamsPagination(limit = 2, maxId = "cursor")
+        val page = StatusPage(listOf(Responses.status), "next")
+        val manager = StatusListManager(Timeline.Account("42", ProfileSection.POSTS, tagged = "cycling"), api)
+        everySuspend { api.accountStatuses("42", ProfileSection.POSTS, pagination, "cycling") } returns page
+        assertThat(manager.loadStatusList(2, pagination.maxId).getOrThrow()).isEqualTo(page)
+        verifySuspend(exactly(1)) { api.accountStatuses("42", ProfileSection.POSTS, pagination, "cycling") }
     }
 
     @Test
@@ -99,7 +109,7 @@ class StatusListManagerTest {
         verifySuspend(exactly(1)) {
             api.publicTimeline(
                 ParamsPagination(limit = 20, maxId = "cursor"),
-                matching { it?.local == true && it.remote == null && it.onlyMedia == false },
+                matching { it?.local == true && it.remote == null && it.onlyMedia == null },
             )
         }
     }
@@ -117,7 +127,7 @@ class StatusListManagerTest {
         verifySuspend(exactly(2)) {
             api.publicTimeline(
                 ParamsPagination(limit = 1, maxId = "cursor"),
-                matching { it?.remote == true && it.local == null && it.onlyMedia == false },
+                matching { it?.remote == true && it.local == null && it.onlyMedia == null },
             )
         }
     }

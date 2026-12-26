@@ -9,6 +9,7 @@ import com.sedsoftware.tackle.inbox.InboxComponent.Model
 class InboxComponentPreview(initial: Model = Model()) : InboxComponent {
     override val model: Value<Model> = MutableValue(initial)
 
+    override fun onAccountBlocked(accountId: String) = Unit
     override fun onBackClick() = Unit
     override fun onNewMessageClick() = Unit
     override fun onConversationClick(id: String) = Unit

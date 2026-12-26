@@ -42,7 +42,6 @@ import com.sedsoftware.tackle.network.response.StatusEditResponse
 import com.sedsoftware.tackle.network.response.StatusResponse
 import com.sedsoftware.tackle.network.response.StatusSourceResponse
 import com.sedsoftware.tackle.network.response.TranslationResponse
-import com.sedsoftware.tackle.utils.DateTimeUtils
 import io.ktor.client.call.body
 import io.ktor.client.plugins.onUpload
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -57,8 +56,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import kotlinx.coroutines.delay
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 import kotlinx.serialization.SerializationException
 
 internal class TackleAuthorizedApi(
@@ -75,7 +72,7 @@ internal class TackleAuthorizedApi(
         onAccepted: (String) -> Unit,
     ): MediaAttachment =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v2/media",
+            requestUrl = "${mediaHost()}/api/v2/media",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = { response ->
@@ -138,7 +135,7 @@ internal class TackleAuthorizedApi(
 
     private suspend fun getProcessedFile(id: String): MediaAttachment? =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/media",
+            requestUrl = "${mediaHost()}/api/v1/media",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { response ->
@@ -163,7 +160,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun updateFile(id: String, thumbnail: PlatformFileWrapper?, description: String?, focus: String?): MediaAttachment =
         doRequest<MediaAttachmentResponse, MediaAttachment>(
-            requestUrl = "$instanceUrl/api/v1/media",
+            requestUrl = "${mediaHost()}/api/v1/media",
             requestMethod = HttpMethod.Put,
             authenticated = true,
             responseMapper = MediaAttachmentMapper::map,
@@ -193,7 +190,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun deleteFile(id: String) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/media",
+            requestUrl = "${mediaHost()}/api/v1/media",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },
@@ -203,7 +200,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun search(bundle: SearchRequestBundle): Search =
         doRequest<SearchResponse, Search>(
-            requestUrl = "$instanceUrl/api/v2/search",
+            requestUrl = "${requestHost()}/api/v2/search",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = SearchMapper::map,
@@ -227,7 +224,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun sendStatus(bundle: NewStatusBundle): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(bundle.idempotencyKey),
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -243,26 +240,23 @@ internal class TackleAuthorizedApi(
 
     override suspend fun sendStatusScheduled(bundle: NewStatusBundle): ScheduledStatus =
         doRequest<ScheduledStatusResponse, ScheduledStatus>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(bundle.idempotencyKey),
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = ScheduledStatusMapper::map,
         ) {
-            val scheduledAt = DateTimeUtils.getDateTimeFromPickers(bundle.scheduledAtDate, bundle.scheduledAtHour, bundle.scheduledAtMinute)
-            val convertedDate = scheduledAt.toInstant(TimeZone.currentSystemDefault()).toString()
-
             headers {
                 append("Idempotency-Key", bundle.idempotencyKey)
             }
 
             contentType(ContentType.Application.Json)
 
-            setBody(bundle.toRequest(scheduledAt = convertedDate))
+            setBody(bundle.toRequest(scheduledAt = requireNotNull(bundle.scheduledAt).toString()))
         }
 
     override suspend fun getScheduledStatuses(maxId: String?): ScheduledStatusPage =
         doRequestWithHeaders<List<ScheduledStatusResponse>, ScheduledStatusPage>(
-            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestUrl = "${mediaHost()}/api/v1/scheduled_statuses",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { statuses, headers ->
@@ -274,7 +268,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getScheduledStatus(id: String): ScheduledStatus =
         doRequest<ScheduledStatusResponse, ScheduledStatus>(
-            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestUrl = "${mediaHost()}/api/v1/scheduled_statuses",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ScheduledStatusMapper::map,
@@ -284,7 +278,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun updateScheduledStatus(id: String, scheduledAt: String): ScheduledStatus =
         doRequest<ScheduledStatusResponse, ScheduledStatus>(
-            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestUrl = "${mediaHost()}/api/v1/scheduled_statuses",
             requestMethod = HttpMethod.Put,
             authenticated = true,
             responseMapper = ScheduledStatusMapper::map,
@@ -296,7 +290,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun deleteScheduledStatus(id: String) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/scheduled_statuses",
+            requestUrl = "${mediaHost()}/api/v1/scheduled_statuses",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },
@@ -306,7 +300,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getQuotes(id: String, maxId: String?): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ::mapStatusPage,
@@ -319,7 +313,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun revokeQuote(id: String, quotingStatusId: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -329,7 +323,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun updateQuotePolicy(id: String, policy: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Put,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -354,12 +348,9 @@ internal class TackleAuthorizedApi(
     override suspend fun getFollowRequests(maxId: String?): AccountPage =
         getAccountPage(maxId, "follow_requests")
 
-    override suspend fun getEndorsements(maxId: String?): AccountPage =
-        getAccountPage(maxId, "endorsements")
-
     private suspend fun getAccountPage(maxId: String?, resource: String, vararg segments: String): AccountPage =
         doRequestWithHeaders<List<AccountResponse>, AccountPage>(
-            requestUrl = "$instanceUrl/api/v1/$resource",
+            requestUrl = "${requestHost()}/api/v1/$resource",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { accounts, headers ->
@@ -367,7 +358,7 @@ internal class TackleAuthorizedApi(
             },
         ) {
             url {
-                if (segments.isNotEmpty()) appendPathSegments(*segments)
+                if (segments.isNotEmpty()) appendPathSegments(*segments, encodeSlash = resource == "lists")
                 maxId?.let { parameters.append("max_id", it) }
             }
         }
@@ -384,7 +375,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun lookupAccount(acct: String): Account =
         doRequest<AccountResponse, Account>(
-            requestUrl = "$instanceUrl/api/v1/accounts/lookup",
+            requestUrl = "${requestHost()}/api/v1/accounts/lookup",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = AccountMapper::map,
@@ -399,7 +390,7 @@ internal class TackleAuthorizedApi(
         tagged: String?,
     ): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/accounts",
+            requestUrl = "${requestHost()}/api/v1/accounts",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ::mapStatusPage,
@@ -425,7 +416,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getPoll(id: String): Poll =
         doRequest<PollResponse, Poll>(
-            requestUrl = "$instanceUrl/api/v1/polls",
+            requestUrl = "${requestHost()}/api/v1/polls",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = PollMapper::map,
@@ -435,7 +426,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getTranslationLanguages(): Map<String, List<String>> =
         doRequest<Map<String, List<String>>, Map<String, List<String>>>(
-            requestUrl = "$instanceUrl/api/v1/instance/translation_languages",
+            requestUrl = "${requestHost()}/api/v1/instance/translation_languages",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { it },
@@ -443,7 +434,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -453,7 +444,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun getStatusSource(id: String): StatusSource =
         doRequest<StatusSourceResponse, StatusSource>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { StatusSource(it.id, it.text, it.spoilerText) },
@@ -463,7 +454,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun updateStatus(id: String, edit: StatusUpdate): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Put,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -500,7 +491,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun deleteStatus(id: String, deleteMedia: Boolean) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/statuses",
+            requestUrl = postUrl(id),
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },
@@ -514,7 +505,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun translateStatus(id: String, lang: String, mentions: Map<String, String>): Translation =
         doRequest<TranslationResponse, Translation>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/translate",
+            requestUrl = "${postUrl(id)}/$id/translate",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = { TranslationMapper.map(it, mentions) },
@@ -530,7 +521,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun favouriteStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/favourite",
+            requestUrl = "${postUrl(id)}/$id/favourite",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -538,7 +529,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unfavouriteStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unfavourite",
+            requestUrl = "${postUrl(id)}/$id/unfavourite",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -546,7 +537,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun boostStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/reblog",
+            requestUrl = "${postUrl(id)}/$id/reblog",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -554,7 +545,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unboostStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unreblog",
+            requestUrl = "${postUrl(id)}/$id/unreblog",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -562,7 +553,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun bookmarkStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/bookmark",
+            requestUrl = "${postUrl(id)}/$id/bookmark",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -570,7 +561,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unbookmarkStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unbookmark",
+            requestUrl = "${postUrl(id)}/$id/unbookmark",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -578,7 +569,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun pinStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/pin",
+            requestUrl = "${postUrl(id)}/$id/pin",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -586,7 +577,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unpinStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unpin",
+            requestUrl = "${postUrl(id)}/$id/unpin",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -594,7 +585,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun muteStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/mute",
+            requestUrl = "${postUrl(id)}/$id/mute",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -602,7 +593,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun unmuteStatus(id: String): Status =
         doRequest<StatusResponse, Status>(
-            requestUrl = "$instanceUrl/api/v1/statuses/$id/unmute",
+            requestUrl = "${postUrl(id)}/$id/unmute",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = StatusMapper::map,
@@ -610,7 +601,7 @@ internal class TackleAuthorizedApi(
 
     override suspend fun votePoll(id: String, choices: List<Int>): Poll =
         doRequest<PollResponse, Poll>(
-            requestUrl = "$instanceUrl/api/v1/polls/$id/votes",
+            requestUrl = "${requestHost()}/api/v1/polls/$id/votes",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = PollMapper::map,
@@ -680,7 +671,7 @@ internal class TackleAuthorizedApi(
         limit: Int?,
     ): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/timelines/tag",
+            requestUrl = "${mediaHost()}/api/v1/timelines/tag",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ::mapStatusPage,
@@ -709,13 +700,13 @@ internal class TackleAuthorizedApi(
         limit: Int?,
     ): StatusPage =
         doRequestWithHeaders<List<StatusResponse>, StatusPage>(
-            requestUrl = "$instanceUrl/api/v1/timelines/list",
+            requestUrl = "${mediaHost()}/api/v1/timelines/list",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = ::mapStatusPage,
         ) {
             url {
-                appendPathSegments(listId)
+                appendPathSegments(listId, encodeSlash = true)
 
                 with(parameters) {
                     maxId?.let { append("max_id", it) }

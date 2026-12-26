@@ -6,11 +6,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal class PollResponse(
     @SerialName("id") val id: String = "",
-    @SerialName("expires_at") val expiresAt: String = "",
+    @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("expired") val expired: Boolean = false,
     @SerialName("multiple") val multiple: Boolean = false,
-    @SerialName("votes_count") val votesCount: Long = 0L,
-    @SerialName("voters_count") val votersCount: Long = 0L,
+    @SerialName("votes_count") val votesCount: Long? = null,
+    @SerialName("voters_count") val votersCount: Long? = null,
     @SerialName("options") val options: List<PollOptionResponse> = emptyList(),
     @SerialName("emojis") val emojis: List<CustomEmojiResponse> = emptyList(),
     @SerialName("voted") val voted: Boolean = false,
@@ -21,5 +21,5 @@ internal class PollResponse(
 @Serializable
 internal class PollOptionResponse(
     @SerialName("title") val title: String = "",
-    @SerialName("votes_count") val votesCount: Long? = 0L,
+    @SerialName("votes_count") val votesCount: Long? = null,
 )

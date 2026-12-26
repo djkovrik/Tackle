@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.CollectionsApi
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
@@ -9,7 +10,11 @@ import com.sedsoftware.tackle.discover.collections.integration.CollectionsCompon
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.quotes.integration.QuotesComponentDefault
 import com.sedsoftware.tackle.root.gateway.QuotesApi
+import com.arkivanov.decompose.Cancellation
+import com.arkivanov.essenty.backhandler.BackCallback
+import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import com.arkivanov.decompose.ComponentContext
+import com.sedsoftware.tackle.main.MainComponent
 import com.arkivanov.decompose.childContext
 import com.sedsoftware.tackle.profile.preferences.integration.PreferencesComponentDefault
 import com.sedsoftware.tackle.root.gateway.PreferencesAdapter
@@ -20,6 +25,10 @@ import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
+import com.arkivanov.essenty.statekeeper.SerializableContainer
+import com.arkivanov.essenty.statekeeper.consumeRequired
+import com.arkivanov.essenty.instancekeeper.InstanceKeeper
+import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
@@ -28,21 +37,27 @@ import com.arkivanov.decompose.router.stack.pushToFront
 import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.router.stack.replaceCurrent
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.decompose.value.operator.map
 import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.sedsoftware.tackle.auth.AuthComponent
 import com.sedsoftware.tackle.auth.integration.AuthComponentDefault
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.MediaSource
+import com.sedsoftware.tackle.root.integration.RootComponentDefault.Config
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.TackleExceptionHandler
+import com.sedsoftware.tackle.main.domain.StatusSession
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.OAuthApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.api.UnauthorizedApi
+import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.ReplyTarget
@@ -55,8 +70,6 @@ import com.sedsoftware.tackle.editor.integration.EditComponentDefault
 import com.sedsoftware.tackle.root.gateway.EditComponentApi
 import com.sedsoftware.tackle.editor.EditorComponent
 import com.sedsoftware.tackle.editor.integration.EditorComponentDefault
-import com.sedsoftware.tackle.main.alternatetext.AlternateTextComponent
-import com.sedsoftware.tackle.main.alternatetext.integration.AlternateTextComponentDefault
 import com.sedsoftware.tackle.main.gateway.StatusComponentApi
 import com.sedsoftware.tackle.main.gateway.StatusComponentSettings
 import com.sedsoftware.tackle.main.gateway.StatusComponentTools
@@ -64,7 +77,10 @@ import com.sedsoftware.tackle.main.integration.MainComponentDefault
 import com.sedsoftware.tackle.main.viewmedia.ViewMediaComponent
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentDefault
 import com.sedsoftware.tackle.root.HistoryComponent
+import com.sedsoftware.tackle.root.ListsComponent
+import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.root.RootComponent
+import com.sedsoftware.tackle.root.WindowClose
 import com.sedsoftware.tackle.root.RootComponent.Child
 import com.sedsoftware.tackle.root.gateway.ScheduledComponentApi
 import com.sedsoftware.tackle.root.gateway.ThreadComponentApi
@@ -88,13 +104,15 @@ import com.sedsoftware.tackle.thread.integration.ThreadComponentDefault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import com.sedsoftware.tackle.profile.safety.integration.FiltersComponentDefault
 import com.sedsoftware.tackle.profile.safety.integration.ModerationComponentDefault
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -128,95 +146,143 @@ fun RootComponentDefault(
     dispatchers: TackleDispatchers,
     onSessionReady: (TackleSettings) -> Unit = {},
     onSessionEnded: (TackleSettings) -> Unit = {},
-): RootComponentDefault = RootComponentDefault(
-    componentContext = componentContext,
-    dispatchers = dispatchers,
-    session = SessionManager(settings, oauthApi, onSessionReady, onSessionEnded),
-    actions = StatusDependencies(storeFactory, authorizedApi, { settings.ownId }, discoveryApi, collectionsApi, {
-        database.getCachedInstanceInfo().firstOrNull()
-    }) { context, id, output ->
-        val api = EditComponentApi(authorizedApi, settings, database)
-        EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
-    },
-    authComponent = { childContext, output ->
-        AuthComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = AuthComponentApi(unauthorizedApi, authorizedApi, oauthApi),
-            database = AuthComponentDatabase(database),
-            settings = AuthComponentSettings(settings, onSessionEnded = onSessionEnded),
-            tools = AuthComponentTools(platformTools),
-            dispatchers = dispatchers,
-            authOutput = output,
-        )
-    },
-    mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers),
-    editorComponent = { childContext, reply, quote, direct, componentOutput ->
-        EditorComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = EditorTabComponentApi(unauthorizedApi, authorizedApi),
-            database = EditorTabComponentDatabase(database),
-            settings = EditorTabComponentSettings(settings),
-            tools = EditorTabComponentTools(platformTools),
-            dispatchers = dispatchers,
-            editorOutput = componentOutput,
-            reply = reply,
-            quoteTarget = quote,
-            direct = direct,
-        )
-    },
-    mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
-        ViewMediaComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = ViewMediaComponentApi(unauthorizedApi),
-            attachments = attachments,
-            selectedIndex = index,
-            onBackClicked = onBackClicked,
-            dispatchers = dispatchers,
-            viewMediaOutput = componentOutput,
-        )
-    },
-    scheduledComponent = { childContext, initial, back, output ->
-        ScheduledComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = ScheduledComponentApi(authorizedApi),
-            onBack = back,
-            output = output,
-            dispatchers = dispatchers,
-            initialStatus = initial,
-        )
-    },
-    threadComponent = { childContext, statusId, onBackClicked, componentOutput ->
-        ThreadComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = StatusComponentApi(authorizedApi, database),
-            settings = StatusComponentSettings(settings),
-            tools = StatusComponentTools(platformTools),
-            dispatchers = dispatchers,
-            output = componentOutput,
-            onBackClicked = onBackClicked,
-            gateway = ThreadComponentApi(authorizedApi),
-            statusId = statusId,
-        )
-    },
-    timelineComponent = { childContext, timeline, onBackClicked, componentOutput ->
-        StatusListComponentDefault(
-            componentContext = childContext,
-            storeFactory = storeFactory,
-            api = StatusComponentApi(authorizedApi, database),
-            settings = StatusComponentSettings(settings),
-            tools = StatusComponentTools(platformTools),
-            dispatchers = dispatchers,
-            output = componentOutput,
-            onBackClicked = onBackClicked,
-            timeline = timeline,
-        )
+): RootComponentDefault {
+    val posts = AccountPosts(settings)
+    componentContext.lifecycle.doOnDestroy { posts.invalidate() }
+    return RootComponentDefault(
+        componentContext = componentContext,
+        dispatchers = dispatchers,
+        session = SessionManager(settings, oauthApi, onSessionReady, posts.onLogout(onSessionEnded)),
+        locales = platformTools::getAvailableLocales,
+        pendingDeletes = { posts().pendingDeletes },
+        actions = statusDependencies(storeFactory, authorizedApi, settings, discoveryApi, collectionsApi, database, dispatchers),
+        authComponent = { childContext, output ->
+            AuthComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = AuthComponentApi(unauthorizedApi, authorizedApi, oauthApi),
+                database = AuthComponentDatabase(database),
+                settings = AuthComponentSettings(settings, onSessionEnded = posts.onLogout(onSessionEnded)),
+                tools = AuthComponentTools(platformTools),
+                dispatchers = dispatchers,
+                authOutput = output,
+            )
+        },
+        mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers, posts),
+        editorComponent = { childContext, reply, quote, direct, componentOutput ->
+            val session = EditorTabComponentSettings(settings, posts()::isCurrent)
+            EditorComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = EditorTabComponentApi(unauthorizedApi, authorizedApi, session),
+                database = EditorTabComponentDatabase(database, session::isCurrentSession),
+                settings = session,
+                tools = EditorTabComponentTools(platformTools),
+                dispatchers = dispatchers,
+                editorOutput = componentOutput,
+                reply = reply, quoteTarget = quote, direct = direct,
+            )
+        },
+        mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
+            ViewMediaComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = ViewMediaComponentApi(unauthorizedApi),
+                attachments = attachments,
+                selectedIndex = index,
+                onBackClicked = onBackClicked,
+                dispatchers = dispatchers,
+                viewMediaOutput = componentOutput,
+            )
+        },
+        scheduledComponent = { childContext, initial, back, output ->
+            ScheduledComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = ScheduledComponentApi(authorizedApi, EditorTabComponentSettings(settings, posts()::isCurrent)),
+                onBack = back,
+                output = output,
+                dispatchers = dispatchers,
+                initialStatus = initial,
+            )
+        },
+        threadComponent = { childContext, statusId, onBackClicked, componentOutput ->
+            ThreadComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = StatusComponentApi(authorizedApi, database, posts()),
+                settings = StatusComponentSettings(settings),
+                tools = StatusComponentTools(platformTools),
+                dispatchers = dispatchers,
+                output = componentOutput,
+                onBackClicked = onBackClicked,
+                gateway = ThreadComponentApi(authorizedApi),
+                statusId = statusId,
+            )
+        },
+        timelineComponent = { childContext, timeline, onBackClicked, componentOutput ->
+            StatusListComponentDefault(
+                componentContext = childContext,
+                storeFactory = storeFactory,
+                api = StatusComponentApi(authorizedApi, database, posts()),
+                settings = StatusComponentSettings(settings),
+                tools = StatusComponentTools(platformTools),
+                dispatchers = dispatchers,
+                output = componentOutput,
+                onBackClicked = onBackClicked,
+                timeline = timeline,
+            )
+        }
+    ).also { posts.removed = it::onDeleted }
+}
+
+private fun statusDependencies(
+    storeFactory: StoreFactory,
+    authorizedApi: AuthorizedApi,
+    settings: TackleSettings,
+    discoveryApi: DiscoveryApi,
+    collectionsApi: CollectionsApi,
+    database: TackleDatabase,
+    dispatchers: TackleDispatchers,
+): StatusDependencies = StatusDependencies(storeFactory, authorizedApi, { settings.ownId }, discoveryApi, collectionsApi, {
+    database.getCachedInstanceInfo().firstOrNull()
+}) { context, id, output ->
+    val api = EditComponentApi(authorizedApi, settings, database)
+    EditComponentDefault(context, storeFactory, api, id, dispatchers, output)
+}
+
+internal class AccountPosts(private val settings: TackleSettings) : () -> StatusSession {
+    private var session = StatusSession()
+    private var matches: () -> Boolean = { false }
+
+    var removed: (String) -> Unit = {}
+
+    fun invalidate() {
+        session.close()
+        matches = { false }
     }
-)
+
+    fun onLogout(notify: (TackleSettings) -> Unit): (TackleSettings) -> Unit = {
+        invalidate()
+        notify(it)
+    }
+
+    override fun invoke(): StatusSession {
+        if (!matches()) {
+            val host = settings.domainNormalized
+            val account = settings.ownId
+            val token = settings.token
+            val revisions = (settings as? SessionRevisionSource)?.sessionRevision
+            val epoch = revisions?.value
+            matches = {
+                revisions?.value == epoch && settings.domainNormalized == host && settings.ownId == account && settings.token == token
+            }
+            session.close()
+            session = StatusSession(matches, host, token) { removed(it) }
+        }
+        return session
+    }
+}
 
 private fun mainFactory(
     storeFactory: StoreFactory,
@@ -226,6 +292,7 @@ private fun mainFactory(
     settings: TackleSettings,
     platformTools: TacklePlatformTools,
     dispatchers: TackleDispatchers,
+    posts: () -> StatusSession,
 ): (ComponentContext, (ComponentOutput) -> Unit) -> Child.Main = { context, output ->
     Child.Main(
         MainComponentDefault(
@@ -237,6 +304,7 @@ private fun mainFactory(
             settings = settings,
             platformTools = platformTools,
             dispatchers = dispatchers,
+            statusSession = posts(),
             mainOutput = output,
         ),
         PreferencesComponentDefault(
@@ -259,36 +327,30 @@ class RootComponentDefault internal constructor(
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
     private val timelineComponent: (ComponentContext, Timeline, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
     private val actions: StatusDependencies,
+    pendingDeletes: () -> Value<Int>? = { null },
+    private val locales: () -> List<AppLocale> = { emptyList() },
 ) : RootComponent, ComponentContext by componentContext {
 
     private val scope: CoroutineScope = CoroutineScope(dispatchers.main)
 
     init {
         lifecycle.doOnDestroy {
+            session.closeQuotes()
             scope.cancel()
         }
     }
 
     private val childNavigation: StackNavigation<Config> = StackNavigation()
 
-    private val alternateTextSlotNavigation: SlotNavigation<AlternateTextConfig> = SlotNavigation<AlternateTextConfig>()
+    private val revocation = instanceKeeper.getOrCreate { Revocation(dispatchers) }
+    private val exceptionHandler = revocation.handler
 
-    override val alternateTextDialog: Value<ChildSlot<*, AlternateTextComponent>> =
-        childSlot(
-            source = alternateTextSlotNavigation,
-            serializer = AlternateTextConfig.serializer(),
-            handleBackButton = true,
-        ) { config, childComponentContext ->
-            AlternateTextComponentDefault(
-                componentContext = childComponentContext,
-                text = config.text,
-                onDismissed = alternateTextSlotNavigation::dismiss,
-            )
+    private fun handleError(error: Throwable) {
+        val current = session.currentSessionCheck()
+        exceptionHandler.consume(error, scope) {
+            if (current()) signOut(revoke = false)
         }
-    private val exceptionHandler: TackleExceptionHandler =
-        TackleExceptionHandler(
-            logoutAction = { signOut(revoke = false) }
-        )
+    }
 
     private val historyNavigation = SlotNavigation<String>()
 
@@ -303,55 +365,71 @@ class RootComponentDefault internal constructor(
                 componentContext = context,
                 dispatchers = dispatchers,
                 load = { actions.api.getStatusHistory(id) },
-                onError = { exceptionHandler.consume(it, scope) },
+                onError = ::handleError,
                 dismiss = historyNavigation::dismiss,
+                current = session.currentSessionCheck(),
             )
         }
+
+    private val routes = SessionRoutes(session)
 
     private val stack: Value<ChildStack<Config, Child>> =
         childStack(
             source = childNavigation,
-            serializer = Config.serializer(),
-            initialConfiguration = Config.Auth,
+            key = "SessionRoutes",
+            initialStack = { listOf<Config>(Config.Auth) },
+            saveStack = { routes.save(it, editors::forSave) },
+            restoreStack = routes::restore,
             handleBackButton = true,
             childFactory = ::createChild,
         )
 
     override val childStack: Value<ChildStack<*, Child>> = stack
+    // Register the transient sheet after the stack so system Back dismisses it first.
+    private val descriptions = AlternateTextSlot(componentContext, scope)
+    override val alternateTextDialog = descriptions.dialog
+    override val windowClose = WindowClose(lifecycle, childStack, session::currentSessionCheck, pendingDeletes)
 
     override val errorMessages: Flow<TackleException>
         get() = exceptionHandler.messaging
 
-    private var pendingPush: (() -> Boolean)? = null
+    private val push = DeferredTabPush { stack.active.instance as? Child.Main }
 
     init {
         // Keep a tap in memory while Auth verifies credentials or a form holds unsaved changes.
-        val subscription = stack.subscribe { state ->
-            val main = state.active.instance as? Child.Main
-            if (main != null && pendingPush != null) {
-                val current = pendingPush
-                pendingPush = null
-                if (current?.invoke() == true) main.component.openPushNotifications()
-            }
+        observeCachePrompt(stack)
+        routes.observeReplacement(scope) {
+            leaveMain()
+            session.closeQuotes()
+            childNavigation.replaceAll(Config.Auth)
         }
-        lifecycle.doOnDestroy { subscription.cancel() }
-    }
-
-    private fun Child.deferPush(): Boolean = when (this) {
-        is Child.Auth, is Child.Editor, is Child.Edit -> true
-        is Child.Moderation -> component.model.value.report != null
-        is Child.Collections -> component.model.value.draft != null
-        else -> false
+        var previous = stack.active.instance
+        val subscription = stack.subscribe { state ->
+            if (previous !== state.active.instance) {
+                historyNavigation.dismiss()
+                descriptions.dismiss()
+            }
+            previous = state.active.instance
+            if (state.active.instance is Child.Main) push.resumePush()
+        }
+        lifecycle.doOnDestroy {
+            subscription.cancel()
+            push.clear()
+        }
     }
 
     override fun openPushNotifications(isCurrent: () -> Boolean) {
+        val sameSession = session.currentSessionCheck()
+        val current = { sameSession() && isCurrent() }
+        val mainChild = stack.value.items.firstNotNullOfOrNull { it.instance as? Child.Main }
         if (stack.value.items.any { it.instance.deferPush() }) {
-            val sameSession = session.currentSessionCheck()
-            pendingPush = { sameSession() && isCurrent() }
+            push.pendingPush = current
+        } else if (mainChild != null && push.deferForTab(mainChild, current)) {
+            return
         } else if (isCurrent()) {
-            pendingPush = null
-            openingEditor?.cancel()
-            alternateTextSlotNavigation.dismiss()
+            push.clear()
+            editors.cancel()
+            descriptions.dismiss()
             historyNavigation.dismiss()
             childNavigation.replaceAll(Config.Main) {
                 val main = stack.active.instance as? Child.Main
@@ -361,32 +439,35 @@ class RootComponentDefault internal constructor(
     }
 
     override fun onBack() {
+        if (alternateTextDialog.value.child != null) return descriptions.dismiss()
+        if (historyDialog.value.child != null) return historyNavigation.dismiss()
         when (val child = stack.active.instance) {
+            Child.Preferences -> if (stack.value.preferences()?.cancelPrompt() != true) childNavigation.pop()
+            is Child.Scheduled -> if (child.component.details.value.child != null) child.component.onBack() else childNavigation.pop()
+            is Child.Quotes -> child.component.onBack()
             is Child.Edit -> child.component.onBack()
+            is Child.Editor -> child.component.onBackButtonClick()
+            is Child.AccountProfile -> child.component.onBack()
+            is Child.FeaturedTags -> child.component.onBack()
+            is Child.Reactions -> child.component.onBack()
             is Child.Lists -> child.component.onBack()
             is Child.Collections -> child.component.onClose()
             is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()
-            is Child.Moderation -> {
-                val model = child.component.model.value
-                if (model.report != null) child.component.onCloseReport() else if (!model.busy) childNavigation.pop()
-            }
+            is Child.Moderation -> child.back { childNavigation.pop() }
             else -> childNavigation.pop()
         }
     }
 
-    private fun outputFor(config: Config, componentContext: ComponentContext): (ComponentOutput) -> Unit = {
-        if (componentContext.lifecycle.state != Lifecycle.State.DESTROYED) {
-            if (it !is ComponentOutput.ProfileTab || stack.active.configuration == config) onChildOutput(it)
-        }
-    }
-
     private fun createChild(config: Config, componentContext: ComponentContext): Child {
-        val output = outputFor(config, componentContext)
+        val output = componentContext.routeOutput(config, session.currentSessionCheck(), { stack.active.configuration }, ::onChildOutput)
+        componentContext.observeMedia(config, { stack.active.configuration }, ::invalidateMedia)
         return when (config) {
             is Config.Auth ->
                 Child.Auth(authComponent(componentContext, output))
 
             Config.Main -> {
+                revocation.signedIn()
+                routes.enter()
                 session.ready()
                 mainComponent(componentContext, output)
             }
@@ -405,8 +486,10 @@ class RootComponentDefault internal constructor(
                     statusId = config.id,
                     ownId = actions.ownId(),
                     gateway = QuotesApi(actions.api),
+                    session = session.quotesSession(),
+                    foreground = { stack.active.configuration == config },
                     openThread = openThreadFrom(config),
-                    close = ::onBack,
+                    close = { childNavigation.pop() },
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                     onUpdated = ::updateRows,
                 )
@@ -418,6 +501,8 @@ class RootComponentDefault internal constructor(
                 FiltersComponentDefault(
                     componentContext, actions.api, { actions.instance()?.config?.mastodonApiVersion }, dispatchers.main,
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                    session = session.profileRequest(session.currentSessionCheck()),
+                    revisions = session.sessionRevision,
                     onChanged = ::refreshAfterSafetyChange,
                 )
             )
@@ -427,13 +512,19 @@ class RootComponentDefault internal constructor(
                     componentContext, actions.api, config.accountId, config.handle, dispatchers.main,
                     onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
                     initialPostId = config.postId,
+                    pendingModeration = session.pendingModeration(),
+                    session = session.profileRequest(session.currentSessionCheck()),
+                    revisions = session.sessionRevision,
                     onAccountBlocked = ::onAccountBlocked,
+                    onAccountUnblocked = session::onAccountUnblocked,
                     onChanged = ::refreshAfterSafetyChange,
                 )
             )
 
             Config.FeaturedTags -> Child.FeaturedTags(
-                FeaturedTagsComponentDefault(componentContext, dispatchers, actions.api, ::onBack) {
+                FeaturedTagsComponentDefault(
+                    componentContext, dispatchers, actions.api, { childNavigation.pop() }, session.management(),
+                ) {
                     output(ComponentOutput.Common.ErrorCaught(it))
                 }
             )
@@ -441,7 +532,7 @@ class RootComponentDefault internal constructor(
             is Config.AccountProfile -> accountProfile(config, componentContext, output)
 
             is Config.Editor ->
-                Child.Editor(editorComponent(componentContext, config.reply, config.quote, config.direct, output))
+                Child.Editor(editorComponent(componentContext, config.reply, config.quote, config.direct, output), config.direct)
 
             is Config.ViewImage ->
                 Child.ViewImage(mediaComponent(componentContext, config.attachments, config.index, childNavigation::pop, output))
@@ -457,7 +548,7 @@ class RootComponentDefault internal constructor(
             is Config.Lists -> lists(config, componentContext, output)
 
             is Config.ListTimeline -> Child.ViewTimeline(
-                timelineComponent(componentContext, Timeline.List(config.id), ::onBack, output),
+                timelineComponent(componentContext, Timeline.List(config.id), listBack(config, componentContext), output),
                 title = config.title,
             )
 
@@ -477,6 +568,10 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    private fun listBack(origin: Config.ListTimeline, context: ComponentContext): () -> Unit = {
+        if (context.lifecycle.state != Lifecycle.State.DESTROYED && stack.active.configuration == origin) onBack()
+    }
+
     private fun openThreadFrom(origin: Config): (String) -> Unit = { id ->
         if (stack.active.configuration == origin) childNavigation.pushToFront(Config.Thread(id))
     }
@@ -486,17 +581,23 @@ class RootComponentDefault internal constructor(
         componentContext: ComponentContext,
         output: (ComponentOutput) -> Unit,
     ): Child = when (config) {
-        Config.Instance -> Child.Instance(
-            InstanceComponentDefault(
-                componentContext = componentContext,
-                storeFactory = actions.storeFactory,
-                api = actions.api,
-                initial = actions.instance,
-                sessionActive = session.currentSessionCheck(),
-                onBack = ::onBack,
-                dispatchers = dispatchers,
+        Config.Instance -> {
+            val sameSession = session.currentSessionCheck()
+            Child.Instance(
+                InstanceComponentDefault(
+                    componentContext = componentContext,
+                    storeFactory = actions.storeFactory,
+                    api = actions.api,
+                    initial = actions.instance,
+                    session = session.profileRequest(sameSession),
+                    sessionRevision = session.sessionRevision,
+                    activeRoute = { stack.active.configuration == config },
+                    sessionActive = sameSession,
+                    onBack = ::onBack,
+                    dispatchers = dispatchers,
+                )
             )
-        )
+        }
         Config.Inbox -> inbox(componentContext, output)
     }
 
@@ -506,7 +607,11 @@ class RootComponentDefault internal constructor(
                 componentContext, actions.storeFactory, actions.api,
                 onBack = ::onBack,
                 openThread = openThreadFrom(Config.Inbox),
-                compose = { if (stack.active.configuration == Config.Inbox) openEditor(Config.Editor(direct = true)) },
+                session = session.profileRequest(session.currentSessionCheck()),
+                sessionRevision = session.sessionRevision,
+                blockedReaders = session.blockedReaders(),
+                isCurrent = { stack.active.configuration == Config.Inbox },
+                compose = { if (stack.active.configuration == Config.Inbox) editors.open(Config.Editor(direct = true)) },
                 output = output,
                 dispatchers = dispatchers,
             )
@@ -531,16 +636,16 @@ class RootComponentDefault internal constructor(
         stack.value.backStack.forEach { entry ->
             (entry.instance as? Child.FollowedTags)?.component?.onTagChanged(tag)
         }
-    }, output = output)
+    }, sessionActive = session.currentSessionCheck(), output = output)
 
-    private fun collections(
-        config: Config.Collections,
-        context: ComponentContext,
-        output: (ComponentOutput) -> Unit,
-    ): Child.Collections = Child.Collections(
-        component = CollectionsComponentDefault(
+    private fun collections(config: Config.Collections, context: ComponentContext, output: (ComponentOutput) -> Unit): Child.Collections {
+        val sameSession = session.currentSessionCheck()
+        val component = CollectionsComponentDefault(
             componentContext = context,
             api = actions.collections,
+            uncertain = session.pendingMemberships(),
+            sessionActive = sameSession,
+            sessionRevision = session.sessionRevision,
             viewerId = actions.ownId(),
             mastodonApiVersion = ::apiVersion,
             lookupAccount = { ProfileManager(actions.api).resolve(it, allowLocalSearch = true) },
@@ -554,9 +659,13 @@ class RootComponentDefault internal constructor(
                     (entry.instance as? Child.Main)?.component?.onCollectionChanged(id, collection)
                 }
             },
-        ),
-        onAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
-    )
+        )
+        return Child.Collections(component) { id ->
+            val current = component.model.value
+            val visible = !current.busy && current.selected != null
+            if (visible && sameSession() && stack.active.configuration == config) openProfile(id)
+        }
+    }
 
     private fun openCollections(profileId: String, collectionId: String? = null) {
         childNavigation.pushNew(Config.Collections(profileId, collectionId, stack.value.items.size))
@@ -573,8 +682,16 @@ class RootComponentDefault internal constructor(
                 componentContext = componentContext,
                 dispatchers = dispatchers,
                 address = config.address,
+                isCurrentRoute = { stack.active.configuration === config },
+                sessionCurrent = sameSession,
+                blockedReaders = session.blockedReaders(),
+                sessionRevision = session.sessionRevision,
+                feedHost = ProfileFeedHost(
+                    { context, timeline, send -> timelineComponent(context, timeline, {}, send) }, ::openProfile, output,
+                ),
                 ownId = actions.ownId(),
-                relationships = RelationshipManager(actions.api),
+                relationships = RelationshipManager(actions.api, session.profileRequest(sameSession)),
+                locales = locales,
                 featuredTags = { id ->
                     if (sameSession()) actions.api.getAccountFeaturedTags(id).map { it.name }.filter(String::isNotBlank) else emptyList()
                 },
@@ -585,22 +702,27 @@ class RootComponentDefault internal constructor(
                 },
                 supportsCollections = { CollectionsComponent.supported(apiVersion()) },
                 openCollections = { id -> if (stack.active.configuration == config) openCollections(id) },
+                onFollowing = { id, following ->
+                    if (sameSession()) stack.value.retainedPickers(id) { it.onFollowingChanged(following) }
+                },
                 onLists = { account, following ->
-                    if (stack.active.configuration == config) {
-                        childNavigation.pushNew(Config.Lists(stack.value.items.size, account.id, account.acct, following))
+                    if (sameSession() && stack.active.configuration == config && account.id != actions.ownId()) {
+                        val handle = account.acct.ifBlank { account.username }
+                        childNavigation.pushNew(Config.Lists(stack.value.items.size, account.id, handle, following))
                     }
                 },
                 onSafety = { account -> openSafety(config, account.id, account.acct) },
-                load = {
-                    if (config.address.isEmpty()) actions.api.getAccount(config.id)
-                    else ProfileManager(actions.api).resolve(config.address)
-                },
-                openAccount = { id -> if (stack.active.configuration == config) openProfile(id) },
+                load = { actions.api.loadProfile(config, sameSession) },
                 openSection = { id, section ->
                     if (stack.active.configuration == config) openSection(id, section)
                 },
-                close = ::onBack,
-                onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+                close = { childNavigation.pop() },
+                onError = { error ->
+                    // Profile failures already have a local recovery action.
+                    if ((error as? TackleException)?.action == TackleException.Action.LOGOUT && sameSession()) {
+                        output(ComponentOutput.Common.ErrorCaught(error))
+                    }
+                },
             )
         )
     }
@@ -613,7 +735,10 @@ class RootComponentDefault internal constructor(
         Child.Lists(
             ListsComponentDefault(
                 componentContext, dispatchers, actions.api, actions.instance,
-                config.accountId, config.handle, config.following,
+                ListOrigin(config.accountId, config.handle, config.following),
+                session = session.listRequest(config.accountId),
+                isCurrentRoute = { stack.active.configuration == config },
+                sessionRevision = session.sessionRevision,
                 close = { if (stack.active.configuration == config) childNavigation.pop() },
                 open = { list ->
                     if (stack.active.configuration == config) {
@@ -621,7 +746,8 @@ class RootComponentDefault internal constructor(
                     }
                 },
                 onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
-                onChanged = ::onListChanged,
+                onUnverified = { account -> stack.value.retainedPickers(account) { it.onInvalidate() } },
+                onChanged = { id, affectsHome -> stack.value.onListChanged(id, affectsHome) },
             )
         )
 
@@ -642,168 +768,96 @@ class RootComponentDefault internal constructor(
         val target = when (section) {
             ProfileSection.FOLLOWERS, ProfileSection.FOLLOWING, ProfileSection.ENDORSEMENTS ->
                 Config.Reactions(id, false, section, depth)
-            else -> Config.AccountTimeline(id, section, depth)
+            else -> return
         }
         childNavigation.pushNew(target)
     }
 
-    private fun reactions(config: Config.Reactions, context: ComponentContext, output: (ComponentOutput) -> Unit) =
-        ReactionsComponentDefault(
+    private fun reactions(config: Config.Reactions, context: ComponentContext, output: (ComponentOutput) -> Unit): ReactionsComponent {
+        val access = if (config.section == ProfileSection.ENDORSEMENTS) session.management(config.id) else ProfileManagement()
+        return ReactionsComponentDefault(
             componentContext = context,
             dispatchers = dispatchers,
             reblogs = config.reblogs,
             section = config.section,
-            profiles = ProfileManager(actions.api),
-            load = { cursor ->
-                when (config.section) {
-                    ProfileSection.ENDORSEMENTS -> actions.api.getEndorsements(cursor)
-                    ProfileSection.FOLLOWERS -> actions.api.accountConnections(config.id, true, cursor)
-                    ProfileSection.FOLLOWING -> actions.api.accountConnections(config.id, false, cursor)
-                    null -> if (config.reblogs) actions.api.getRebloggedBy(config.id, cursor)
-                        else actions.api.getFavouritedBy(config.id, cursor)
-                    else -> error("Expected an account list")
-                }
-            },
+            profiles = ProfileManager(actions.api, access::current),
+            access = access,
+            load = { cursor -> actions.api.reactionPage(config, cursor) },
             openAccount = { id ->
                 if (stack.active.configuration == config) openProfile(id)
             },
-            close = ::onBack,
+            close = { childNavigation.pop() },
             onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
         )
+    }
+
+    private fun leaveMain() {
+        routes.leave()
+        push.clear()
+        editors.cancel()
+        descriptions.dismiss()
+        historyNavigation.dismiss()
+    }
 
     private fun signOut(revoke: Boolean) {
-        pendingPush = null
-        openingEditor?.cancel()
+        leaveMain()
         val revokeToken = session.clear(revoke)
-        alternateTextSlotNavigation.dismiss()
-        historyNavigation.dismiss()
         childNavigation.replaceAll(Config.Auth)
-        if (revokeToken != null) {
-            scope.launch {
-                try {
-                    revokeToken()
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    exceptionHandler.consume(TackleException.TokenRevocationFailed, scope)
-                }
-            }
-        }
+        if (revokeToken != null) revocation.start(revokeToken)
     }
 
     private fun onUpdated(status: Status) {
         if ((stack.active.configuration as? Config.Edit)?.id != status.id) return
-        updateRows(status)
+        updateRows(status, fromEdit = true)
         childNavigation.pop()
     }
 
     private fun onAccountBlocked(accountId: String) {
-        stack.value.backStack.forEach { entry ->
-            when (val child = entry.instance) {
-                is Child.Main -> child.component.onAccountBlocked(accountId)
-                is Child.Collections -> child.component.onAccountBlocked(accountId)
-                else -> Unit
-            }
-        }
-    }
-
-    private fun onListChanged(id: String, affectsHome: Boolean) {
-        stack.value.backStack.forEach { entry ->
-            when (val child = entry.instance) {
-                is Child.Lists -> child.component.onInvalidate()
-                is Child.ViewTimeline -> if (child.component.model.value.timeline == Timeline.List(id)) {
-                    child.component.refreshAfterSafetyChange()
-                }
-                is Child.Main -> if (affectsHome) child.component.reloadHomeAfterListChange()
-                else -> Unit
-            }
-        }
+        session.blockedReaders().add(accountId)
+        session.quotesSession().block(accountId)
+        stack.value.backStack.forEach { it.instance.accountBlocked(accountId) }
     }
 
     private fun refreshAfterSafetyChange() {
         stack.value.backStack.forEach { entry ->
-            when (val child = entry.instance) {
-                is Child.Main -> child.component.refreshAfterSafetyChange()
-                is Child.Inbox -> child.component.refreshAfterSafetyChange()
-                is Child.Thread -> child.component.refreshAfterSafetyChange()
-                is Child.ViewTimeline -> child.component.refreshAfterSafetyChange()
-                else -> Unit
-            }
+            entry.instance.refreshAfterSafetyChange()
         }
     }
 
-    private fun updateRows(status: Status) {
+    private fun invalidateMedia(id: String) {
+        descriptions.invalidate(id)
+        stack.active.closeViewer(id)
+    }
+
+    private fun checkEdit(id: String, status: Status? = null) {
         stack.value.items.forEach { entry ->
-            when (val child = entry.instance) {
-                is Child.Main -> child.component.updateStatus(status)
-                is Child.Inbox -> child.component.updateStatus(status)
-                is Child.Thread -> child.component.updateStatus(status)
-                is Child.ViewTimeline -> child.component.updateStatus(status)
-                else -> Unit
+            if ((entry.configuration as? Config.Edit)?.id == id) {
+                (entry.instance as? Child.Edit)?.component?.onSourceChanged(status)
             }
         }
     }
 
-    private fun onPublished(status: Status) {
-        val editor = stack.active.configuration as? Config.Editor ?: return
-        stack.value.backStack.forEach { (it.instance as? Child.Inbox)?.component?.refresh() }
-        if (editor.reply == null) {
-            childNavigation.pop()
-            (stack.active.instance as? Child.Main)?.component?.showCreatedStatus(status)
-            return
-        }
+    private fun updateRows(status: Status) = updateRows(status, fromEdit = false)
 
-        val history = stack.value.backStack
-        val previous = history.lastOrNull()?.instance
-        var returnToThread = false
-        history.forEach { entry ->
-            val child = entry.instance
-            if (child is Child.Thread && child.component.showReply(status) && child === previous) {
-                returnToThread = true
-            }
-        }
-        if (returnToThread) {
-            childNavigation.pop()
-        } else {
-            childNavigation.replaceCurrent(Config.Thread(status.id))
-        }
+    private fun updateRows(status: Status, fromEdit: Boolean) {
+        val id = (status.reblog ?: status).id
+        if (!fromEdit) checkEdit(id, status.reblog ?: status)
+        editors.checkSource(id, status.reblog ?: status)
+        if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
+        invalidateMedia(id)
+        stack.value.items.forEach { it.instance.updateRow(status) }
     }
 
-    private fun onDeleted(id: String) {
-        stack.value.items.forEach {
-            when (val child = it.instance) {
-                is Child.Main -> child.component.removeStatus(id)
-                is Child.Inbox -> child.component.removeStatus(id)
-                is Child.Thread -> child.component.removeStatus(id)
-                is Child.ViewTimeline -> child.component.removeStatus(id)
-                else -> Unit
-            }
-        }
+    internal fun onDeleted(id: String) {
+        checkEdit(id)
+        editors.checkSource(id)
+        if (historyDialog.value.child?.configuration == id) historyNavigation.dismiss()
+        session.onDeleted(id)
+        invalidateMedia(id)
+        stack.value.items.forEach { it.instance.removeRow(id) }
     }
 
-    private var openingEditor: Job? = null
-
-    private fun openEditor(config: Config.Editor) {
-        val origin = stack.active.instance
-        if (origin is Child.Editor) return
-        openingEditor?.cancel()
-        val model = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences?.model }
-        if (model == null || !model.value.loading || !model.value.useServerPreferences) {
-            childNavigation.pushNew(config)
-            return
-        }
-
-        // Never overwrite edits with a late response. Give the first request a short head start.
-        openingEditor = scope.launch {
-            withTimeoutOrNull(EDITOR_DEFAULTS_WAIT_MS) {
-                callbackFlow {
-                    val subscription = model.subscribe { trySend(it) }
-                    awaitClose { subscription.cancel() }
-                }.first { !it.loading || !it.useServerPreferences }
-            }
-            if (stack.active.instance === origin) childNavigation.pushNew(config)
-        }
-    }
+    private val editors by lazy { EditorNavigation(stack, scope, childNavigation, session) }
 
     private fun onProfileOutput(output: ComponentOutput.ProfileTab) {
         when (output) {
@@ -829,7 +883,7 @@ class RootComponentDefault internal constructor(
             is ComponentOutput.ProfileTab -> onProfileOutput(output)
 
             is ComponentOutput.HomeTab.EditorRequested -> {
-                openEditor(Config.Editor())
+                editors.open(Config.Editor())
             }
 
             is ComponentOutput.StatusEditor.StatusUpdated -> onUpdated(output.status)
@@ -855,7 +909,7 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.StatusEditor.StatusPublished -> {
-                onPublished(output.status)
+                editors.onPublished(output.status)
             }
 
             is ComponentOutput.StatusEditor.ScheduledStatusPublished -> {
@@ -863,12 +917,19 @@ class RootComponentDefault internal constructor(
             }
 
             is ComponentOutput.Common.ErrorCaught -> {
-                exceptionHandler.consume(output.throwable, scope)
+                handleError(output.throwable)
             }
 
             is ComponentOutput.SingleStatus -> onStatusOutput(output)
 
             else -> Unit
+        }
+    }
+
+    private fun openEdit(post: Status) {
+        if (post.account.id.isBlank() || post.account.id != actions.ownId()) return
+        if (post.id.isNotBlank() && post.reblog == null && stack.active.instance !is Child.Edit) {
+            childNavigation.pushNew(Config.Edit(post.id))
         }
     }
 
@@ -882,30 +943,28 @@ class RootComponentDefault internal constructor(
                 }
             }
 
-            is ComponentOutput.SingleStatus.EditRequested -> {
-                if (stack.active.instance !is Child.Edit) childNavigation.pushNew(Config.Edit(output.status.id))
-            }
+            is ComponentOutput.SingleStatus.EditRequested -> openEdit(output.status)
 
             is ComponentOutput.SingleStatus.QuoteCalled -> {
-                openEditor(Config.Editor(quote = output.target))
+                editors.open(Config.Editor(quote = output.target))
             }
 
             is ComponentOutput.SingleStatus.QuotesRequested -> childNavigation.pushToFront(Config.Quotes(output.statusId))
 
             is ComponentOutput.SingleStatus.ReplyCalled -> {
-                openEditor(Config.Editor(output.target))
+                editors.open(Config.Editor(output.target))
             }
 
-            is ComponentOutput.SingleStatus.AlternateTextClicked -> {
-                alternateTextSlotNavigation.activate(AlternateTextConfig(text = output.text))
-            }
+            is ComponentOutput.SingleStatus.AlternateTextClicked -> descriptions.show(output)
 
             is ComponentOutput.SingleStatus.ViewImage -> {
-                childNavigation.pushToFront(Config.ViewImage(output.attachments, output.selectedIndex))
+                childNavigation.pushToFront(
+                    Config.ViewImage(output.attachments, output.selectedIndex, output.statusId, output.source)
+                )
             }
 
             is ComponentOutput.SingleStatus.ViewVideo -> {
-                childNavigation.pushToFront(Config.ViewVideo(output.attachment))
+                childNavigation.pushToFront(Config.ViewVideo(output.attachment, output.statusId, output.source))
             }
 
             is ComponentOutput.SingleStatus.Updated -> updateRows(output.status)
@@ -939,7 +998,7 @@ class RootComponentDefault internal constructor(
     }
 
     @Serializable
-    private sealed interface Config {
+    internal sealed interface Config {
 
         @Serializable
         data object Auth : Config
@@ -1008,10 +1067,14 @@ class RootComponentDefault internal constructor(
         data class Scheduled(@Transient val initialStatus: ScheduledStatus? = null) : Config
 
         @Serializable
-        data class ViewImage(val attachments: List<MediaAttachment>, val index: Int) : Config
+        data class ViewImage(val attachments: List<MediaAttachment>, val index: Int,
+            val statusId: String = "", @Transient val source: MediaSource? = null,
+        ) : Config
 
         @Serializable
-        data class ViewVideo(val attachment: MediaAttachment) : Config
+        data class ViewVideo(val attachment: MediaAttachment,
+            val statusId: String = "", @Transient val source: MediaSource? = null,
+        ) : Config
 
         @Serializable
         data class Thread(val statusId: String) : Config
@@ -1036,9 +1099,420 @@ class RootComponentDefault internal constructor(
         @Serializable
         data class ViewHashTagTimeline(val hashTag: String) : Config
     }
+}
+
+private fun ChildStack<Config, Child>.preferences(): PreferencesComponent? =
+    items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences }
+
+private fun PreferencesComponent.cancelPrompt(): Boolean {
+    val prompt = model.value.confirmation ?: return false
+    onCancelClear(prompt)
+    return true
+}
+
+// Preferences lives with Main, but consent belongs only to this visit.
+private fun ComponentContext.observeCachePrompt(stack: Value<ChildStack<Config, Child>>) {
+    var preferences: PreferencesComponent? = null
+    val back = BackCallback(isEnabled = false) { preferences?.cancelPrompt() }
+    backHandler.register(back)
+    var observing: Cancellation? = null
+    val subscription = stack.subscribe { state ->
+        val next = if (state.active.instance == Child.Preferences) state.preferences() else null
+        if (preferences !== next) {
+            observing?.cancel()
+            back.isEnabled = false
+            preferences?.cancelPrompt()
+            preferences = next
+            observing = next?.model?.subscribe { back.isEnabled = it.confirmation != null }
+        }
+    }
+    lifecycle.doOnDestroy {
+        subscription.cancel()
+        observing?.cancel()
+        backHandler.unregister(back)
+    }
+}
+
+private class DeferredTabPush(private val activeMain: () -> Child.Main?) {
+    private var tabWatch: Cancellation? = null
+    var pendingPush: (() -> Boolean)? = null
+
+    fun clear() {
+        pendingPush = null
+        tabWatch?.cancel()
+        tabWatch = null
+    }
+
+    fun resumePush() {
+        val current = pendingPush ?: return
+        val main = activeMain() ?: return
+        if (deferForTab(main, current)) return
+        pendingPush = null
+        if (current()) main.component.openPushNotifications()
+    }
+
+    // Editing on a retained tab does not change the Root stack.
+    fun deferForTab(main: Child.Main, current: () -> Boolean): Boolean {
+        val tabs = main.component.childStack.value.items
+        val blocked = tabs.firstNotNullOfOrNull { tab ->
+            when (val child = tab.instance) {
+                is MainComponent.Child.ProfileTab -> child.component.editor.model.map { it.open }
+                is MainComponent.Child.NotificationsTab -> child.component.alertRequests.model.map {
+                    it.policyDraft != null || it.policyPicker != null || it.policyDiscard != null
+                }
+                else -> null
+            }?.takeIf { it.value }
+        } ?: return false
+        pendingPush = current
+        tabWatch?.cancel()
+        tabWatch = blocked.subscribe {
+            if (!it) {
+                tabWatch?.cancel()
+                tabWatch = null
+                resumePush()
+            }
+        }
+        return true
+    }
+}
+
+private fun ChildStack<Config, Child>.onListChanged(id: String, affectsHome: Boolean) {
+    backStack.forEach { entry ->
+        when (val child = entry.instance) {
+            is Child.Lists -> child.component.onInvalidate()
+            is Child.ViewTimeline -> if (child.component.model.value.timeline == Timeline.List(id)) {
+                child.component.refreshAfterSafetyChange()
+            }
+            is Child.Main -> if (affectsHome) child.component.reloadHomeAfterListChange()
+            else -> Unit
+        }
+    }
+}
+
+private fun ChildStack<Config, Child>.retainedPickers(account: String, update: (ListsComponent) -> Unit) {
+    backStack.forEach { entry ->
+        if ((entry.configuration as? Config.Lists)?.accountId == account) {
+            (entry.instance as? Child.Lists)?.component?.let(update)
+        }
+    }
+}
+
+private fun QuoteTarget.authorizedBy(post: Status?): Boolean {
+    if (post == null || post.account.acct != acct || post.filtered.isNotEmpty()) return false
+    if (post.visibility > visibility || post.visibility >= StatusVisibility.DIRECT) return false
+    return post.quoteApproval?.currentUser == if (manual) "manual" else "automatic"
+}
+
+private fun Child.updateRow(status: Status) {
+    when (this) {
+        is Child.Main -> component.updateStatus(status)
+        is Child.Inbox -> component.updateStatus(status)
+        is Child.Quotes -> component.updateStatus(status.reblog ?: status)
+        is Child.Thread -> component.updateStatus(status)
+        is Child.AccountProfile -> component.retainedFeeds.forEach { it.updateStatus(status) }
+        is Child.ViewTimeline -> component.updateStatus(status)
+        else -> Unit
+    }
+}
+
+private fun Child.removeRow(id: String) {
+    when (this) {
+        is Child.Main -> component.removeStatus(id)
+        is Child.Inbox -> component.removeStatus(id)
+        is Child.Thread -> component.removeStatus(id)
+        is Child.AccountProfile -> component.retainedFeeds.forEach { it.removeStatus(id) }
+        is Child.ViewTimeline -> component.removeStatus(id)
+        else -> Unit
+    }
+}
+
+private fun List<Config>.withoutViewers(): List<Config> =
+    filterNot { it is Config.ViewImage || it is Config.ViewVideo }.ifEmpty { listOf(Config.Auth) }
+
+private fun Config.mediaSource(): String? = when (this) {
+    is Config.ViewImage -> statusId
+    is Config.ViewVideo -> statusId
+    else -> null
+}
+
+private fun com.arkivanov.decompose.Child.Created<Config, Child>.closeViewer(id: String) {
+    if (configuration.mediaSource() != id) return
+    // Close synchronously before popping. Held callbacks, including picker completions,
+    // must fail even while the old rendering surface is animating out.
+    when (val viewer = instance) {
+        is Child.ViewImage -> viewer.component.onBack()
+        is Child.ViewVideo -> viewer.component.onBack()
+        else -> Unit
+    }
+}
+
+private fun ComponentContext.observeMedia(config: Config, active: () -> Config, invalidate: (String) -> Unit) {
+    val source = when (config) {
+        is Config.ViewImage -> config.source
+        is Config.ViewVideo -> config.source
+        else -> null
+    } ?: return
+    val id = requireNotNull(config.mediaSource())
+    val cancel = source.observeRemoval { if (active() === config) invalidate(id) }
+    lifecycle.doOnDestroy { cancel() }
+}
+
+// Retained lists can still propagate updates and deletions while another destination is active.
+private fun ComponentOutput.opensFromList(config: Config): Boolean =
+    config is Config.ListTimeline && this is ComponentOutput.SingleStatus &&
+        this !is ComponentOutput.SingleStatus.Updated && this !is ComponentOutput.SingleStatus.Deleted
+
+private fun ComponentOutput.isStaleOutput(config: Config, current: () -> Boolean): Boolean {
+    if (config == Config.Main) return !current()
+    if (this !is ComponentOutput.Common.ErrorCaught) return false
+    // Auth handles invalid credentials itself. Public lookups cannot expire another session.
+    return if (config == Config.Auth) (throwable as? TackleException)?.action == TackleException.Action.LOGOUT else !current()
+}
+
+private fun ComponentOutput.opensPostMenuDestination(): Boolean =
+    this is ComponentOutput.SingleStatus.QuotesRequested ||
+        this is ComponentOutput.SingleStatus.ReactionsRequested || this is ComponentOutput.SingleStatus.ReportRequested
+
+private fun ComponentOutput.requiresActiveSession(config: Config): Boolean {
+    val history = this is ComponentOutput.SingleStatus.HistoryRequested
+    val description = this is ComponentOutput.SingleStatus.AlternateTextClicked
+    val media = this is ComponentOutput.SingleStatus.ViewImage || this is ComponentOutput.SingleStatus.ViewVideo
+    val composing = this is ComponentOutput.SingleStatus.QuoteCalled || this is ComponentOutput.SingleStatus.ReplyCalled
+    val edit = this is ComponentOutput.SingleStatus.EditRequested ||
+        (config is Config.Edit && this != ComponentOutput.StatusEditor.BackButtonClicked)
+    return history || description || media || composing || edit || opensPostMenuDestination()
+}
+
+private fun ComponentContext.routeOutput(
+    config: Config,
+    current: () -> Boolean,
+    active: () -> Config,
+    dispatch: (ComponentOutput) -> Unit,
+): (ComponentOutput) -> Unit {
+    return output@{ event ->
+        if (lifecycle.state == Lifecycle.State.DESTROYED) return@output
+        if (event.isStaleOutput(config, current)) return@output
+        val lists = event == ComponentOutput.HomeTab.ListsRequested || config is Config.ListTimeline
+        val protected = event.requiresActiveSession(config)
+        val account = config is Config.AccountProfile || event is ComponentOutput.ProfileTab
+        val scoped = protected || lists || account
+        if (scoped && !current()) return@output
+        val requiresActive = protected || config is Config.Edit || event is ComponentOutput.ProfileTab || event.opensFromList(config)
+        if (requiresActive && active() != config) return@output
+        val statusId = config.mediaSource()
+        if (event is ComponentOutput.SingleStatus.AlternateTextClicked && statusId != null) {
+            dispatch(event.copy(statusId = statusId))
+        } else {
+            dispatch(event)
+        }
+    }
+}
+
+
+private class SessionRoutes(private val session: SessionManager) {
+    private var mainRevision: Long? = null
 
     @Serializable
-    private data class AlternateTextConfig(
-        val text: String,
-    )
+    private data class SavedRoutes(val revision: Long?, val routes: List<Config>)
+
+    fun enter() {
+        mainRevision = session.sessionRevision?.value
+    }
+
+    fun leave() {
+        mainRevision = null
+    }
+
+    // A retained media payload cannot be revalidated against a fresh session.
+    fun save(routes: List<Config>, forSave: (Config) -> Config): SerializableContainer =
+        SerializableContainer(SavedRoutes(mainRevision, routes.withoutViewers().map(forSave)), SavedRoutes.serializer())
+
+    fun restore(container: SerializableContainer): List<Config> {
+        val saved = container.consumeRequired(SavedRoutes.serializer())
+        return if (session.canRestore(saved.revision)) saved.routes.withoutViewers() else listOf(Config.Auth)
+    }
+
+    fun observeReplacement(scope: CoroutineScope, recheck: () -> Unit) {
+        val revisions = session.sessionRevision ?: return
+        scope.launch {
+            revisions.collectLatest { revision ->
+                val previous = mainRevision ?: return@collectLatest
+                if (revision == previous) return@collectLatest
+                // Coalesce synchronous identity changes. The old child cannot emit commands in the meantime.
+                delay(1)
+                if (mainRevision == previous && revisions.value == revision) recheck()
+            }
+        }
+    }
 }
+
+private class Revocation(dispatchers: TackleDispatchers) : InstanceKeeper.Instance {
+    val handler = TackleExceptionHandler()
+    private val scope = CoroutineScope(dispatchers.main)
+
+    // Editing the server or cancelling an OAuth attempt does not end the signed-out visit.
+    private var signedOutVisit: Any? = null
+
+    fun signedIn() {
+        signedOutVisit = null
+    }
+
+    fun start(revoke: suspend () -> Unit) {
+        val visit = Any()
+        signedOutVisit = visit
+        scope.launch {
+            try {
+                revoke()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                if (signedOutVisit === visit) handler.reportRevocationFailure { signedOutVisit === visit }
+            }
+        }
+    }
+
+    override fun onDestroy() = scope.cancel()
+}
+
+private class EditorNavigation(
+    private val stack: Value<ChildStack<Config, Child>>,
+    private val scope: CoroutineScope,
+    private val childNavigation: StackNavigation<Config>,
+    private val session: SessionManager,
+) {
+    private var openingQuote: QuoteTarget? = null
+    private var openingEditor: Job? = null
+
+    fun onPublished(status: Status) {
+        val editor = stack.active.configuration as? Config.Editor ?: return
+        stack.value.backStack.forEach { (it.instance as? Child.Inbox)?.component?.refresh() }
+        if (editor.reply == null) {
+            childNavigation.pop()
+            (stack.active.instance as? Child.Main)?.component?.showCreatedStatus(status)
+            return
+        }
+
+        val history = stack.value.backStack
+        val previous = history.lastOrNull()?.instance
+        var returnToThread = false
+        history.forEach { entry ->
+            val child = entry.instance
+            if (child is Child.Thread && child.component.showReply(status) && child === previous) {
+                returnToThread = true
+            }
+        }
+        if (returnToThread) {
+            childNavigation.pop()
+        } else {
+            childNavigation.replaceCurrent(Config.Thread(status.id))
+        }
+    }
+
+    fun open(config: Config.Editor) {
+        val origin = stack.active.instance
+        if (origin is Child.Editor) return
+        openingEditor?.cancel()
+        openingQuote = config.quote
+        val model = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences?.model }
+        if (model == null || !model.value.loading || !model.value.useServerPreferences) {
+            childNavigation.pushNew(config)
+            return
+        }
+
+        // Never overwrite edits with a late response. Give the first request a short head start.
+        val current = session.currentSessionCheck()
+        openingEditor = scope.launch {
+            withTimeoutOrNull(EDITOR_DEFAULTS_WAIT_MS) {
+                callbackFlow {
+                    val subscription = model.subscribe { trySend(it) }
+                    awaitClose { subscription.cancel() }
+                }.first { !it.loading || !it.useServerPreferences }
+            }
+            if (stack.active.instance === origin && current()) childNavigation.pushNew(config)
+        }
+    }
+
+    fun forSave(config: Config): Config {
+        if (config !is Config.Editor || config.quote == null) return config
+        val entry = stack.value.items.firstOrNull { it.configuration == config }
+        val editor = (entry?.instance as? Child.Editor)?.component
+        // Retain the quote constraints, never convert an unavailable quote to an ordinary post.
+        return if (editor?.model?.value?.sourceUnavailable == false) config
+        else config.copy(quote = config.quote.copy(id = "", acct = ""))
+    }
+
+    fun checkSource(id: String, status: Status? = null) {
+        fun rejected(target: QuoteTarget?): Boolean = target?.id == id && !target.authorizedBy(status)
+        if (rejected(openingQuote)) openingEditor?.cancel()
+        for (entry in stack.value.items) {
+            val config = entry.configuration as? Config.Editor ?: continue
+            if (rejected(config.quote)) (entry.instance as Child.Editor).component.invalidateQuote()
+        }
+    }
+
+    fun cancel() {
+        openingEditor?.cancel()
+        openingQuote = null
+    }
+}
+
+private fun Child.Moderation.back(pop: () -> Unit) {
+    val model = component.model.value
+    when {
+        model.confirmation != null -> component.onCancel(requireNotNull(model.confirmation))
+        model.report != null -> component.onCloseReport()
+        !model.busy -> pop()
+    }
+}
+
+private fun Child.deferPush(): Boolean = when (this) {
+    is Child.Auth, is Child.Editor, is Child.Edit -> true
+    is Child.AccountProfile -> component.model.value.let { it.dirtyNote || (it.detail != null && it.relationshipBusy) }
+    is Child.FeaturedTags -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
+    is Child.Reactions -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
+    is Child.Moderation -> component.model.value.deferNavigation
+    is Child.Collections -> component.model.value.draft != null
+    is Child.Filters -> component.model.value.draft != null
+    is Child.Lists -> component.model.value.let { it.editor != null || it.removal != null || it.pendingMembership != null }
+    else -> false
+}
+
+private fun Child.accountBlocked(accountId: String) {
+    when (this) {
+        is Child.Main -> component.onAccountBlocked(accountId)
+        is Child.Collections -> component.onAccountBlocked(accountId)
+        is Child.Inbox -> component.onAccountBlocked(accountId)
+        is Child.AccountProfile -> component.onReaderBlocksChanged(accountId)
+        else -> Unit
+    }
+}
+
+private fun Child.refreshAfterSafetyChange() {
+    when (this) {
+        is Child.Main -> component.refreshAfterSafetyChange()
+        is Child.Inbox -> component.refreshAfterSafetyChange()
+        is Child.Quotes -> component.refreshAfterSafetyChange()
+        is Child.Thread -> component.refreshAfterSafetyChange()
+        is Child.AccountProfile -> component.retainedFeeds.forEach { it.refreshAfterSafetyChange() }
+        is Child.ViewTimeline -> component.refreshAfterSafetyChange()
+        else -> Unit
+    }
+}
+
+
+private suspend fun AuthorizedApi.loadProfile(config: Config.AccountProfile, current: () -> Boolean) =
+    if (config.id.isNotBlank()) {
+        getAccount(config.id).also { require(it.id == config.id) }
+    } else {
+        ProfileManager(this, current).resolve(config.address)
+    }
+
+private suspend fun AuthorizedApi.reactionPage(config: Config.Reactions, cursor: String?) =
+    when (config.section) {
+        ProfileSection.ENDORSEMENTS -> getEndorsements(cursor)
+        ProfileSection.FOLLOWERS -> accountConnections(config.id, true, cursor)
+        ProfileSection.FOLLOWING -> accountConnections(config.id, false, cursor)
+        null -> if (config.reblogs) getRebloggedBy(config.id, cursor)
+            else getFavouritedBy(config.id, cursor)
+        else -> error("Expected an account list")
+    }

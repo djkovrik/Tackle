@@ -9,9 +9,11 @@ interface EditorWarningComponent {
     fun onTextInput(text: String)
     fun onClearTextInput()
     fun toggleComponentVisibility()
+    fun resolveDisable(request: Long, confirm: Boolean)
 
     data class Model(
         val text: String,
         val warningContentVisible: Boolean,
+        val disableRequest: Long? = null,
     )
 }

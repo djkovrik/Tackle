@@ -3,12 +3,17 @@ package com.sedsoftware.tackle.network.internal
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.FeaturedTag
+import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection.HTTP_ACCEPTED
 import java.net.HttpURLConnection.HTTP_BAD_METHOD
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_OK
+import java.net.HttpURLConnection.HTTP_PARTIAL
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -78,13 +83,13 @@ class ProfileRecommendationsApiTest {
 
     @Test
     fun featureByNameAndRemoveByFeaturedId() = runTest {
-        val tag = """{"id":"009","name":"Café","last_status_at":null}"""
-        val suggestions = """[{"name":"Café","history":[]}]"""
+        val tag = """{"id":"87","name":"Café","last_status_at":null}"""
+        val suggestions = """[{"id":"43","name":"Café","history":[]}]"""
         val calls = requests(HTTP_OK to suggestions, HTTP_OK to tag, HTTP_OK to "[$tag]", HTTP_OK to "", HTTP_OK to "[]") {
             val name = getFeaturedTagSuggestions().single()
             assertThat(name).isEqualTo("Café")
             val created = addFeaturedTag(name)
-            assertThat(created).isEqualTo(FeaturedTag("009", name))
+            assertThat(created).isEqualTo(FeaturedTag("87", name))
             assertThat(getFeaturedTags()).isEqualTo(listOf(created))
             removeFeaturedTag(created.id)
             assertThat(getFeaturedTags()).isEqualTo(emptyList<FeaturedTag>())
@@ -94,7 +99,7 @@ class ProfileRecommendationsApiTest {
                 "GET /api/v1/featured_tags/suggestions Bearer token []",
                 "POST /api/v1/featured_tags Bearer token [name=Caf%C3%A9]",
                 "GET /api/v1/featured_tags Bearer token []",
-                "DELETE /api/v1/featured_tags/009 Bearer token []",
+                "DELETE /api/v1/featured_tags/87 Bearer token []",
                 "GET /api/v1/featured_tags Bearer token []",
             )
         )
@@ -110,8 +115,55 @@ class ProfileRecommendationsApiTest {
         }
     }
 
+    @Test
+    fun accountResolutionAndPagingUseTheCapturedSession() = runTest {
+        val calls = requests(HTTP_NOT_FOUND to "{}", HTTP_OK to "{}", HTTP_OK to "[]") {
+            assertFailsWith<TackleException.RemoteServerException> { lookupAccount("tackle") }
+            search(SearchRequestBundle(query = "tackle", type = "accounts", resolve = false))
+            getEndorsements("007")
+        }
+        assertThat(calls).isEqualTo(
+            listOf(
+                "GET /api/v1/accounts/lookup?acct=tackle Bearer token []",
+                "GET /api/v2/search?q=tackle&type=accounts&resolve=false Bearer token []",
+                "GET /api/v1/endorsements?max_id=007 Bearer token []",
+            )
+        )
+    }
+
+    @Test
+    fun mismatchedReceiptsAndPartialReadsAreNotProofOfSuccess() = runTest {
+        requests(
+            HTTP_OK to """{"id":"004","endorsed":true}""",
+            HTTP_OK to """{"id":"87","name":"Other"}""",
+            HTTP_ACCEPTED to enabled.second,
+            HTTP_ACCEPTED to """{"id":"87","name":"Café"}""",
+            HTTP_ACCEPTED to "{}",
+            HTTP_OK to """[{"id":"","name":"Café"}]""",
+            HTTP_PARTIAL to "[]",
+            HTTP_PARTIAL to "[]",
+        ) {
+            assertFailsWith<TackleException.SerializationException> { setEndorsed("003", true) }
+            assertFailsWith<TackleException.SerializationException> { addFeaturedTag("Café") }
+            assertFailsWith<TackleException.SerializationException> { setEndorsed("003", true) }
+            assertFailsWith<TackleException.SerializationException> { addFeaturedTag("Café") }
+            assertFailsWith<TackleException.SerializationException> { removeFeaturedTag("87") }
+            assertFailsWith<TackleException.SerializationException> { getFeaturedTags() }
+            assertFailsWith<TackleException.SerializationException> { getFeaturedTags() }
+            assertFailsWith<TackleException.SerializationException> { getEndorsements() }
+        }
+    }
+
+    @Test
+    fun invalidContinuationDoesNotConfirmAbsence() = runTest {
+        requests(HTTP_OK to "[]", link = """<https://example.org/api/v1/endorsements?max_id=>; rel="next"""") {
+            assertFailsWith<TackleException.SerializationException> { getEndorsements() }
+        }
+    }
+
     private suspend fun requests(
         vararg responses: Pair<Int, String>,
+        link: String? = null,
         block: suspend TackleAuthorizedApi.() -> Unit,
     ): List<String> {
         val queue = ConcurrentLinkedQueue(responses.toList())
@@ -123,13 +175,22 @@ class ProfileRecommendationsApiTest {
             calls.add("${exchange.requestMethod} ${exchange.requestURI} $auth [$body]")
             val (status, response) = queue.poll() ?: (HTTP_BAD_METHOD to "{}")
             val bytes = response.encodeToByteArray()
+            link?.let { exchange.responseHeaders.set("Link", it) }
             exchange.responseHeaders.set("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
         server.start()
         try {
-            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            val api = TackleAuthorizedApi({ error("Replacement origin") }, { error("Replacement token") })
+            val host = "http://127.0.0.1:${server.address.port}"
+            var current = true
+            withContext(PostRequest("profile", host, "token") { current }) {
+                api.block()
+                current = false
+                assertFailsWith<IllegalStateException> { api.removeFeaturedTag("87") }
+                assertFailsWith<IllegalStateException> { api.setEndorsed("003", false) }
+            }
             assertThat(calls.size).isEqualTo(responses.size)
             return calls.toList()
         } finally {

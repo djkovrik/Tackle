@@ -1,5 +1,9 @@
 package com.sedsoftware.tackle.database.internal
 
+import com.sedsoftware.tackle.domain.api.InstanceObservation
+import com.sedsoftware.tackle.domain.api.SessionEmojiCache
+import kotlinx.coroutines.flow.filterNotNull
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOne
@@ -21,7 +25,7 @@ internal class TackleSharedDatabase(
     private val currentDomainProvider: () -> String,
     private val coroutineContext: CoroutineContext,
     private val driver: SqlDriver,
-) : TackleDatabase {
+) : TackleDatabase, InstanceObservation, SessionEmojiCache {
 
     private val currentDomain: String
         get() = currentDomainProvider.invoke()
@@ -32,9 +36,12 @@ internal class TackleSharedDatabase(
     private val queries: TackleAppDatabaseQueries
         get() = database.tackleAppDatabaseQueries
 
-    override suspend fun insertEmojis(list: List<CustomEmoji>) {
+    override suspend fun insertEmojis(list: List<CustomEmoji>) = replaceEmojis(list) { true }
+
+    override suspend fun replaceEmojis(list: List<CustomEmoji>, active: () -> Boolean) {
         val domain = currentDomain
         queries.transaction {
+            if (!active()) return@transaction
             // Replace the complete snapshot, including legacy rows keyed by shortcode + domain.
             queries.deleteEmojisForDomain(domain)
             list.forEach { emojiItem ->
@@ -62,7 +69,7 @@ internal class TackleSharedDatabase(
             .asFlow()
             .mapToList(coroutineContext)
             .map(ServerEmojiListMapper::map)
-            .map { list -> list.filter { it.shortcode.contains(query) } }
+            .map { list -> list.filter { it.shortcode.startsWith(query, ignoreCase = true) } }
 
     override suspend fun cacheInstanceInfo(info: Instance) {
         val entity: InstanceInfoEntity = InstanceInfoEntityMapper.toEntity(info)
@@ -82,6 +89,13 @@ internal class TackleSharedDatabase(
             config = entity.config,
         )
     }
+
+    override fun observeInstance(): Flow<Instance> =
+        queries.selectInstanceInfo(currentDomain)
+            .asFlow()
+            .mapToOneOrNull(coroutineContext)
+            .filterNotNull()
+            .map(InstanceInfoEntityMapper::fromEntity)
 
     override suspend fun getCachedInstanceInfo(): Flow<Instance> =
         queries.selectInstanceInfo(currentDomain)

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Безопасность аккаунта · D08.52 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+
+.content { overflow:auto; scrollbar-width:thin }
+.address { padding:16px; font-weight:600 }
+section { border-top:1px solid var(--line); padding:8px 16px; font-size:.875em }
+section h4 { margin:6px 0; font-size:1em; color:var(--muted) }
+section button, .choice { display:flex; align-items:center; justify-content:start; gap:12px; min-height:48px; width:100%; text-align:left; padding:8px 0; cursor:pointer }
+.choice:hover { background:var(--neutral) }
+.choice input { width:20px; height:20px; margin:0; accent-color:var(--accent); flex:none }
+section button, dialog button { color:var(--accent); font-weight:600 }
+section button.toggle { justify-content:space-between; color:inherit; padding:6px 0 }
+.toggle small { display:block; font-size:1em; font-weight:400; color:var(--accent); margin-top:4px }
+.toggle[aria-expanded=true] svg { transform:rotate(180deg) }
+.error, button.danger { color:var(--error) }
+section p { margin-bottom:6px }
+.domain { font-weight:600; margin-top:8px }
+dialog button { max-width:100%; padding:6px 0 }
+dialog p + p { margin-top:12px }
+dialog { width:min(calc(var(--width) - 32px), 90vw); border:0; border-radius:20px; background:var(--surface); color:var(--ink); padding:20px }
+dialog::backdrop { background:#17091666 }
+h4 { font-weight:600; font-size:1.125em; margin:0 0 12px }
+dialog p { color:var(--ink) }
+dialog form { margin-top:16px; display:flex; flex-wrap:wrap; justify-content:end; column-gap:20px; font-size:.875em }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.52 · Профиль</nav>
+<h1>Безопасность аккаунта</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Все три режима заглушения видны сразу. Блокировки и жалоба доступны отдельно во всех вариантах.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+
+  <label>Сценарий<select id="state">
+    <option value="remote">Аккаунт с другого сервера</option>
+    <option value="local">Местный аккаунт</option>
+    <option value="long">Длинный адрес</option>
+    <option value="error">Ошибка загрузки</option>
+  </select></label>
+  <label>Ограничения<select id="limits">
+    <option value="none">Без ограничений</option>
+    <option value="posts">Заглушены посты</option>
+    <option value="all">Заглушены посты и уведомления</option>
+    <option value="account">Аккаунт заблокирован</option>
+    <option value="domain">Домен заблокирован</option>
+  </select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Все адреса условные. Изменения действуют только в выбранном макете. Форма жалобы здесь не моделируется.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const variants = {
+  A: ['Команды', 'Под текущим состоянием доступны две команды. После выбора их набор меняется.'],
+  B: ['Радиокнопки', 'Все режимы видны сразу. Нажмите на строку, чтобы применить выбранный режим.'],
+  C: ['Раскрывающаяся строка', 'Нажмите на текущий режим, чтобы увидеть все варианты. После выбора строка свернётся.']
+}
+const modes = ['Не заглушать', 'Только посты', 'Посты и уведомления']
+const commands = ['Снять заглушение', 'Заглушить только посты', 'Заглушить посты и уведомления']
+const statuses = ['Аккаунт не заглушён', 'Посты скрыты. Уведомления включены.', 'Посты и уведомления скрыты.']
+
+function mount(id, [title, description]) {
+  const scenario = get('state').value
+  const limits = get('limits').value
+  const domain = scenario === 'local' ? '' : scenario === 'long' ? 'photography.community.northern-regions.example' : 'art.test'
+  const handle = scenario === 'long' ? '@northern_lights_archive' : '@ira'
+  const address = domain ? handle + '@' + domain : handle
+  let failed = scenario === 'error'
+  let mode = limits === 'posts' ? 1 : limits === 'all' ? 2 : 0
+  let blocked = limits === 'account'
+  let domainBlocked = limits === 'domain'
+  let expanded = false
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport"><div class="scene">
+      <div class="bar"><button class="back" aria-label="Назад">${icon('M20 12H4m8-8-8 8 8 8')}</button><h3>Безопасность</h3></div>
+      <div class="content">
+        <div class="address">${address}</div>
+        <div class="actions"></div>
+        <section><button class="report">${icon('M5 21V4q4-3 8 0t7 0v10q-3 3-7 0t-8 0')}Пожаловаться на аккаунт</button></section>
+      </div>
+      <dialog aria-labelledby="title-${id}" aria-describedby="details-${id}">
+        <h4 id="title-${id}"></h4><div id="details-${id}"></div>
+        <form method="dialog"><button class="cancel" value="cancel" autofocus>Отмена</button><button class="confirm" value="confirm"></button></form>
+      </dialog>
+    </div></div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const dialog = find('dialog')
+  find('.back').onclick = () => location.href = 'profile-header.html#B'
+  find('.report').onclick = () => ask('Жалоба на аккаунт', address, 'Здесь откроется форма жалобы. Ничего не отправлено.')
+
+  function ask(title, target, details, action, onConfirm, onCancel) {
+    find('dialog h4').textContent = title
+    get('details-' + id).innerHTML = `<p>${target}</p><p>${details}</p>`
+    find('.cancel').textContent = action ? 'Отмена' : 'Закрыть'
+    find('.confirm').hidden = !action
+    find('.confirm').textContent = action || ''
+    find('.confirm').classList.toggle('danger', action === 'Заблокировать')
+    dialog.returnValue = ''
+    dialog.oncancel = () => { onCancel?.() }
+    find('dialog form').onsubmit = event => {
+      event.preventDefault()
+      dialog.close()
+      if (event.submitter === find('.confirm')) onConfirm?.()
+      else onCancel?.()
+    }
+    dialog.showModal()
+  }
+
+  function picker() {
+    const choices = modes.map((name, i) => `
+      <label class="choice"><input type="radio" name="mode-${id}" value="${i}" ${mode === i ? 'checked' : ''}>${name}</label>`).join('')
+    if (id === 'C') return `
+      <button class="toggle" aria-expanded="${expanded}" aria-controls="options-${id}">
+        <span>Заглушение<small>${modes[mode]}</small></span>${icon('M6 9l6 6 6-6')}
+      </button><div id="options-${id}" ${expanded ? '' : 'hidden'}>${choices}</div>`
+    const buttons = commands.map((name, i) => i === mode ? '' : `<button data-mode="${i}">${name}</button>`).join('')
+    return `<h4>Заглушение</h4>` + (id === 'B' ? choices : `<p>${statuses[mode]}</p>` + buttons)
+  }
+
+  function render(focus) {
+    const actions = find('.actions')
+    if (failed) {
+      actions.innerHTML = '<section><p class="error">Не удалось загрузить ограничения.</p><button class="retry">Повторить</button></section>'
+      find('.retry').onclick = () => { failed = false; render('.mute') }
+      return
+    }
+    actions.innerHTML = `
+      <section class="mute" tabindex="-1" role="group" aria-label="Заглушение">${picker()}</section>
+      <section>
+        <button class="account ${blocked ? '' : 'danger'}">${blocked ? 'Разблокировать' : 'Заблокировать'} аккаунт</button>
+        <p>Только этот аккаунт.</p>
+      </section>
+      ${domain ? `<section>
+        <div class="domain">${domain}</div>
+        <button class="server ${domainBlocked ? '' : 'danger'}">${domainBlocked ? 'Разблокировать' : 'Заблокировать'} домен</button>
+        <p>Все аккаунты этого домена.</p>
+      </section>` : ''}`
+    if (id === 'C') find('.toggle').onclick = () => { expanded = !expanded; render('.toggle') }
+    actions.querySelectorAll('[data-mode], input').forEach(control => {
+      const next = Number(control.dataset.mode ?? control.value)
+      const apply = () => {
+        mode = next
+        expanded = false
+        render(id === 'A' ? '.mute' : id === 'B' ? 'input:checked' : '.toggle')
+      }
+      control.onclick = event => {
+        if (next === 0 && mode !== 0) {
+          event.preventDefault()
+          ask('Снять заглушение?', address, 'Посты и уведомления этого аккаунта снова могут появляться у вас.', 'Снять заглушение', apply,
+            () => render(id === 'A' ? '[data-mode="0"]' : 'input:checked'))
+        } else apply()
+      }
+    })
+    find('.account').onclick = () => ask(
+      blocked ? 'Разблокировать аккаунт?' : 'Заблокировать аккаунт?', address,
+      blocked ? 'Аккаунт снова сможет подписаться на вас. Прежние подписки не восстановятся.' :
+        'Вы перестанете видеть посты этого аккаунта. Взаимные подписки будут отменены.',
+      blocked ? 'Разблокировать' : 'Заблокировать',
+      () => { blocked = !blocked; render('.account') }
+    )
+    if (domain) find('.server').onclick = () => ask(
+      domainBlocked ? 'Разблокировать домен?' : 'Заблокировать домен?', domain,
+      domainBlocked ? 'Посты с этого домена снова могут появиться в лентах. Отдельные блокировки аккаунтов сохранятся. Подписки не восстановятся.' :
+        'Вы скроете публикации всех аккаунтов этого домена. Подписки на них могут быть отменены.',
+      domainBlocked ? 'Разблокировать' : 'Заблокировать',
+      () => { domainBlocked = !domainBlocked; render('.server') }
+    )
+    if (focus) find(focus).focus()
+  }
+  render()
+}
+
+function updateLayout() {
+  document.documentElement.style.setProperty('--width', get('width').value + 'px')
+  document.documentElement.style.setProperty('--scale', get('scale').value)
+}
+function resetScenes() {
+  const local = get('state').value === 'local'
+  get('limits').querySelector('[value=domain]').disabled = local
+  if (local && get('limits').value === 'domain') get('limits').value = 'none'
+  document.querySelector('main').replaceChildren()
+  for (const [id, variant] of Object.entries(variants)) mount(id, variant)
+}
+get('width').onchange = get('scale').onchange = updateLayout
+get('state').onchange = get('limits').onchange = resetScenes
+document.querySelector('body > form').onreset = () => setTimeout(() => {
+  updateLayout()
+  resetScenes()
+})
+updateLayout()
+resetScenes()
+</script>
+</body>
+</html>

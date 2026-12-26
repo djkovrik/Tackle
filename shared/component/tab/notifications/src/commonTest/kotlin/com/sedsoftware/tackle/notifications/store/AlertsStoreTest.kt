@@ -210,6 +210,39 @@ internal class AlertsStoreTest : StoreTest<Intent, State, Label>() {
     }
 
     @Test
+    fun singleMentionKeepsTheFreshParticipantWithoutRequestingAnAccountsPage() = runTest {
+        val mention = recent.copy(type = "mention", count = 1)
+        val fresh = mention.copy(accounts = listOf(status.account.copy(id = "fresh")))
+        everySuspend { api.alerts(null, null, true) } returns AlertPage(listOf(mention), null)
+        everySuspend { api.alert(mention.key, true) } returns fresh
+        everySuspend { api.alertAccounts(mention.key, null) } returns AccountPage(emptyList(), null)
+        store.init()
+        store.accept(Intent.Details(mention.key))
+        assertThat(store.state.detailsKey).isEqualTo(mention.key)
+        assertThat(store.state.participants).isEqualTo(fresh.accounts)
+        assertThat(store.state.participantPage).isNull()
+        store.accept(Intent.MoreAccounts)
+        verifySuspend(exactly(0)) { api.alertAccounts(any(), any()) }
+        store.accept(Intent.Details(mention.key))
+        assertThat(store.state.detailsKey).isNull()
+        assertThat(store.state.participants.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun singleMentionWithoutAnActorInDetailsLoadsTheParticipantInsteadOfReusingTheFeedPreview() = runTest {
+        val mention = recent.copy(type = "mention", count = 1)
+        val participants = listOf(status.account.copy(id = "resolved"))
+        everySuspend { api.alerts(null, null, true) } returns AlertPage(listOf(mention), null)
+        everySuspend { api.alert(mention.key, true) } returns mention.copy(accounts = emptyList())
+        everySuspend { api.alertAccounts(mention.key, null) } returns AccountPage(participants, null)
+        store.init()
+        store.accept(Intent.Details(mention.key))
+        verifySuspend(exactly(1)) { api.alertAccounts(mention.key, null) }
+        assertThat(store.state.participants).isEqualTo(participants)
+        assertThat(store.state.loading).isFalse()
+    }
+
+    @Test
     fun legacyFeedUsesUngroupedDetailsPagingAndDismissal() = runTest {
         val first = recent.copy(key = recent.notificationId, grouped = false)
         val last = previous.copy(key = previous.notificationId, grouped = false)
@@ -228,6 +261,57 @@ internal class AlertsStoreTest : StoreTest<Intent, State, Label>() {
         assertThat(store.state.items).isEqualTo(listOf(last))
         assertThat(store.state.detailsKey).isNull()
         verifySuspend(exactly(1)) { api.dismissAlert(first.key, false) }
+    }
+
+    @Test
+    fun unknownNeedsValidUnfilteredTargetAndZeroNeverMarks() = runTest {
+        everySuspend { api.unreadAlerts(true) } returns null
+        store.init()
+        assertThat(store.state.unread).isNull()
+        assertThat(store.state.markTarget).isEqualTo(recent.notificationId)
+        for (id in listOf("", "000", "group:opaque")) {
+            everySuspend { api.alerts(null, null, true) } returns page.copy(items = listOf(recent.copy(notificationId = id)))
+            store.accept(Intent.Refresh())
+            assertThat(store.state.markTarget).isNull()
+            store.accept(Intent.MarkRead)
+            store.accept(Intent.PositionChanged(recent.key))
+        }
+        everySuspend { api.alerts(null, null, true) } returns page.copy(items = emptyList())
+        store.accept(Intent.Refresh())
+        assertThat(store.state.markTarget).isNull()
+        everySuspend { api.alerts(null, null, true) } returns page
+        everySuspend { api.unreadAlerts(true) } returns 0
+        store.accept(Intent.Refresh())
+        store.accept(Intent.MarkRead)
+        everySuspend { api.alerts("mention", null, true) } returns page
+        everySuspend { api.unreadAlerts(true) } returns 2
+        store.accept(Intent.Filter("mention"))
+        store.accept(Intent.MarkRead)
+        assertThat(store.state.unread).isEqualTo(2)
+        verifySuspend(exactly(0)) { markers.saveMarker(any(), any()) }
+        val longId = "9".repeat(48)
+        everySuspend { markers.saveMarker(NOTIFICATIONS, longId) } returns Marker(longId, 1)
+        everySuspend { api.alerts(null, null, true) } returns page.copy(items = listOf(recent.copy(notificationId = longId)))
+        store.accept(Intent.Filter(null))
+        store.accept(Intent.PositionChanged(recent.key))
+        verifySuspend(exactly(1)) { markers.saveMarker(NOTIFICATIONS, longId) }
+    }
+
+    @Test
+    fun duplicateMarkAndLostResponseReadBackBeforeRetry() = runTest {
+        val pending = CompletableDeferred<Marker>()
+        everySuspend { markers.saveMarker(NOTIFICATIONS, recent.notificationId) } calls { pending.await() }
+        store.init()
+        store.accept(Intent.MarkRead)
+        store.accept(Intent.MarkRead)
+        pending.completeExceptionally(failure)
+        assertThat(store.state.failedPosition).isEqualTo(recent.notificationId)
+        everySuspend { markers.getMarker(NOTIFICATIONS) } returns Marker(recent.notificationId, 2)
+        store.accept(Intent.Retry)
+        assertThat(store.state.failedPosition).isNull()
+        verifySuspend(exactly(3)) { markers.getMarker(NOTIFICATIONS) }
+        verifySuspend(exactly(1)) { markers.saveMarker(NOTIFICATIONS, recent.notificationId) }
+        verifySuspend(exactly(0)) { markers.saveMarker(HOME, any()) }
     }
 
     @Test

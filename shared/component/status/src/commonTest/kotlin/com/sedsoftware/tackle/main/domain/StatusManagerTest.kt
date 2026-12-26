@@ -2,13 +2,16 @@ package com.sedsoftware.tackle.main.domain
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.sedsoftware.tackle.domain.model.AppLocale
+import com.sedsoftware.tackle.domain.model.QuoteApproval
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.main.Responses
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.main.model.menuGroups
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -26,7 +29,7 @@ class StatusManagerTest {
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any(), any()) } returns Responses.translation
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
-        everySuspend { vote(any(), any()) } returns Responses.poll
+        everySuspend { vote(any(), any()) } returns Responses.poll.copy(voted = true, ownVotes = listOf(0, 1))
         everySuspend { favourite(any()) } returns Responses.status.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns Responses.status.copy(favourited = false)
         everySuspend { boost(any()) } returns Responses.status.copy(reblogged = true)
@@ -44,6 +47,39 @@ class StatusManagerTest {
     }
 
     private val manager: StatusManager = StatusManager(api, tools)
+
+    @Test
+    fun commandGroupsRespectPermissionsOrderAndInverseActions() = runTest {
+        everySuspend { api.supportsQuotes() } returns true
+        val post = Responses.status.copy(
+            language = "en", pinned = true, bookmarked = true, muted = true,
+            quoteApproval = QuoteApproval(currentUser = "manual"),
+        )
+        val own = manager.buildContextActions(post, isOwn = true, translated = false).getOrThrow()
+        assertThat(own.menuGroups(isOwn = true)).isEqualTo(
+            listOf(
+                listOf(StatusContextAction.EDIT, StatusContextAction.UNPIN, StatusContextAction.UNBOOKMARK),
+                listOf(
+                    StatusContextAction.REQUEST_QUOTE, StatusContextAction.QUOTES,
+                    StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY,
+                ),
+                listOf(StatusContextAction.UNMUTE, StatusContextAction.DELETE),
+            )
+        )
+        val reader = manager.buildContextActions(
+            post.copy(quoteApproval = QuoteApproval(currentUser = "automatic")), isOwn = false, translated = true,
+        ).getOrThrow()
+        assertThat(reader.menuGroups(isOwn = false)).isEqualTo(
+            listOf(
+                listOf(StatusContextAction.SHOW_ORIGINAL, StatusContextAction.QUOTE, StatusContextAction.UNBOOKMARK),
+                listOf(StatusContextAction.QUOTES, StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY),
+                listOf(StatusContextAction.UNMUTE, StatusContextAction.REPORT),
+            )
+        )
+        val single = listOf(StatusContextAction.REPORT)
+        assertThat(single.menuGroups(isOwn = false)).isEqualTo(listOf(single))
+        assertThat(emptyList<StatusContextAction>().menuGroups(isOwn = true).isEmpty()).isTrue()
+    }
 
     @Test
     fun `delete should call for api`() = runTest {
@@ -92,9 +128,54 @@ class StatusManagerTest {
         val testPollId = "123"
         val votes = listOf<Int>(0, 1)
         // when
-        manager.vote(testPollId, votes)
+        manager.vote(Responses.poll.copy(id = testPollId, ownVotes = votes)).getOrThrow()
         // then
         verifySuspend { api.vote(testPollId, votes) }
+    }
+
+    @Test
+    fun optionalOwnVotesCanOnlyFallBackToConfirmedChoices() = runTest {
+        val draft = Responses.poll.copy(ownVotes = listOf(1))
+        val partial = draft.copy(voted = true, ownVotes = emptyList())
+        everySuspend { api.vote(draft.id, draft.ownVotes) } returns partial
+        everySuspend { api.getPoll(draft.id) } returns partial
+        val confirmed = manager.vote(draft).getOrThrow()
+        assertThat(confirmed.ownVotes == draft.ownVotes).isTrue()
+        assertThat(manager.refreshPoll(confirmed).getOrThrow().ownVotes == draft.ownVotes).isTrue()
+        assertThat(manager.refreshPoll(draft).getOrThrow().ownVotes.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun incompleteRefreshKeepsKnownFutureDeadlineAndRejectsUnnamedOptions() = runTest {
+        val future = Responses.poll.copy(expiresAtEpochMillis = Long.MAX_VALUE)
+        everySuspend { api.getPoll(future.id) } returns future.copy(expiresAtEpochMillis = null)
+        assertThat(manager.refreshPoll(future).getOrThrow().expiresAtEpochMillis == Long.MAX_VALUE).isTrue()
+        assertThat(!future.copy(options = future.options.map { it.copy(title = " ") }).canSelect).isTrue()
+    }
+
+    @Test
+    fun missingDeadlineCannotReopenALocallyClosedPoll() = runTest {
+        val closed = Responses.poll.copy(expiresAtEpochMillis = 0L)
+        everySuspend { api.getPoll(closed.id) } returns closed.copy(expiresAtEpochMillis = null)
+        assertThat(manager.refreshPoll(closed).getOrThrow().isClosed).isTrue()
+    }
+
+    @Test
+    fun invalidBallotsNeverReachTheGateway() = runTest {
+        val draft = Responses.poll.copy(ownVotes = listOf(1))
+        listOf(
+            draft.copy(id = " "),
+            draft.copy(expired = true),
+            draft.copy(expiresAtEpochMillis = 0L),
+            draft.copy(voted = true),
+            draft.copy(options = draft.options.take(1), ownVotes = listOf(0)),
+            draft.copy(ownVotes = emptyList()),
+            draft.copy(ownVotes = listOf(-1)),
+            draft.copy(ownVotes = listOf(2)),
+            draft.copy(ownVotes = listOf(1, 1)),
+            draft.copy(ownVotes = listOf(0, 1), multiple = false),
+        ).forEach { assertThat(manager.vote(it).isFailure).isTrue() }
+        verifySuspend(exactly(0)) { api.vote(any(), any()) }
     }
 
     @Test

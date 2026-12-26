@@ -7,14 +7,20 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
+import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Draft
+import com.sedsoftware.tackle.scheduled.ScheduledDetailsComponent.Panel
 import com.sedsoftware.tackle.scheduled.domain.ScheduledManager
 import com.sedsoftware.tackle.scheduled.store.ScheduledDetailsStore.Intent
 import com.sedsoftware.tackle.scheduled.store.ScheduledDetailsStore.Label
 import com.sedsoftware.tackle.scheduled.store.ScheduledDetailsStore.State
 import com.sedsoftware.tackle.utils.ScheduledTime
 import com.sedsoftware.tackle.utils.extension.unwrap
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
 import kotlin.coroutines.CoroutineContext
 
 internal class ScheduledDetailsStoreProvider(
@@ -23,6 +29,8 @@ internal class ScheduledDetailsStoreProvider(
     private val id: String,
     private val mainContext: CoroutineContext,
     private val ioContext: CoroutineContext,
+    private val now: () -> Instant = { Clock.System.now() },
+    private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
 
     @StoreCreate
@@ -34,27 +42,30 @@ internal class ScheduledDetailsStoreProvider(
             bootstrapper = coroutineBootstrapper(mainContext) { dispatch(Action.Load) },
             executorFactory = coroutineExecutorFactory(mainContext) {
                 onAction<Action.Load> {
+                    if (!manager.current()) return@onAction dispatch(Msg.Gone)
                     dispatch(Msg.Loading)
                     launch {
+                        val result = withContext(ioContext) { manager.load(id) }
+                        ensureActive()
+                        if (!manager.current()) return@launch dispatch(Msg.Gone)
                         unwrap(
-                            result = withContext(ioContext) { manager.load(id) },
+                            result = result,
                             onSuccess = { dispatch(Msg.Loaded(it)) },
                             onError = { forward(Action.Error(it)) },
                         )
                     }
                 }
                 onAction<Action.Save> { action ->
-                    dispatch(Msg.Saving)
+                    if (!manager.current()) return@onAction dispatch(Msg.Gone)
+                    dispatch(Msg.Saving(action.change))
                     launch {
-                        val result = withContext(ioContext) {
-                            when (val change = action.change) {
-                                Change.Delete -> manager.delete(id)
-                                is Change.Reschedule -> manager.reschedule(id, change.time)
-                            }
-                        }
+                        val result = withContext(ioContext) { save(action.change) }
+                        ensureActive()
+                        if (!manager.current()) return@launch dispatch(Msg.Gone)
+                        if (result == null) return@launch dispatch(Msg.InvalidTime)
                         unwrap(
                             result = result,
-                            onSuccess = { publish(Label.Saved) },
+                            onSuccess = { publish(it) },
                             onError = { forward(Action.Error(it)) },
                         )
                     }
@@ -68,16 +79,43 @@ internal class ScheduledDetailsStoreProvider(
                         publish(Label.ErrorCaught(error))
                     }
                 }
+                onIntent<Intent.Reveal> { intent ->
+                    if (!manager.current()) return@onIntent dispatch(Msg.Gone)
+                    val current = state()
+                    if (current.available && current.status === intent.post) dispatch(Msg.Revealed(intent.reveal))
+                }
                 onIntent<Intent.Retry> {
-                    if (state().failed && state().status == null) forward(Action.Load)
+                    if (!manager.current()) return@onIntent dispatch(Msg.Gone)
+                    val current = state()
+                    if (current.failed && current.panel == null) {
+                        when {
+                            current.status == null -> forward(Action.Load)
+                            current.deleting -> dispatch(Msg.Show(Panel.Confirm()))
+                            else -> dispatch(Msg.Show(Panel.Picker(zone())))
+                        }
+                    }
+                }
+                onIntent<Intent.Menu> {
+                    if (!manager.current()) return@onIntent dispatch(Msg.Gone)
+                    if (state().available) dispatch(Msg.Show(Panel.Menu()))
+                }
+                onIntent<Intent.Edit> {
+                    if (!manager.current()) return@onIntent dispatch(Msg.Gone)
+                    if (state().available) dispatch(Msg.Show(Panel.Picker(zone())))
+                }
+                onIntent<Intent.CancelPost> {
+                    if (!manager.current()) return@onIntent dispatch(Msg.Gone)
+                    if (state().panel === it.menu) dispatch(Msg.Show(Panel.Confirm()))
+                }
+                onIntent<Intent.Dismiss> {
+                    if (state().panel === it.panel) dispatch(Msg.Show(null))
                 }
                 onIntent<Intent.Delete> {
-                    if (state().status != null && !state().saving) forward(Action.Save(Change.Delete))
+                    if (state().panel === it.confirmation) forward(Action.Save(Change.Delete))
                 }
-                onIntent<Intent.Reschedule> { intent ->
-                    if (state().status != null && !state().saving) {
-                        val time = ScheduledTime.resolve(intent.dateMillis, intent.hour, intent.minute)
-                        if (time == null) dispatch(Msg.InvalidTime) else forward(Action.Save(Change.Reschedule(time)))
+                onIntent<Intent.Reschedule> {
+                    if (state().panel === it.picker) {
+                        forward(Action.Save(Change.Reschedule(Draft(it.local, it.picker.zone))))
                     }
                 }
             },
@@ -85,13 +123,38 @@ internal class ScheduledDetailsStoreProvider(
                 when (msg) {
                     Msg.Loading -> State()
                     is Msg.Loaded -> State(status = msg.status, loading = false)
-                    Msg.Saving -> copy(saving = true, invalidTime = false, failed = false)
-                    Msg.InvalidTime -> copy(invalidTime = true, failed = false)
+                    is Msg.Revealed -> copy(revealed = msg.value)
+                    is Msg.Show -> copy(panel = msg.panel)
+                    is Msg.Saving -> copy(
+                        saving = true, invalidTime = false, failed = false, panel = null,
+                        draft = (msg.change as? Change.Reschedule)?.draft ?: draft,
+                        deleting = msg.change == Change.Delete,
+                    )
+                    Msg.InvalidTime -> copy(saving = false, invalidTime = true, failed = false)
                     Msg.Failed -> copy(loading = false, saving = false, failed = true)
                     Msg.Gone -> State(loading = false, gone = true)
                 }
             },
         ) {}
+
+    // Revalidate after the dispatcher hop. A picker can outlive both the
+    // five-minute cutoff and the system zone in which it was opened.
+    private suspend fun save(change: Change): Result<Label.Saved>? {
+        if (!manager.current()) return null
+        return when (change) {
+            Change.Delete -> manager.delete(id).map { Label.Saved(null) }
+            is Change.Reschedule -> {
+                val draft = change.draft
+                val time = if (draft.zone == zone()) ScheduledTime.resolve(draft.local, now(), draft.zone) else null
+                time?.let { manager.reschedule(id, it.toString()).map { updated -> Label.Saved(updated) } }
+            }
+        }
+    }
+
+    private sealed interface Change {
+        data object Delete : Change
+        data class Reschedule(val draft: Draft) : Change
+    }
 
     private sealed interface Action {
         data object Load : Action
@@ -99,15 +162,12 @@ internal class ScheduledDetailsStoreProvider(
         data class Error(val exception: Throwable) : Action
     }
 
-    private sealed interface Change {
-        data object Delete : Change
-        data class Reschedule(val time: String) : Change
-    }
-
     private sealed interface Msg {
         data object Loading : Msg
         data class Loaded(val status: ScheduledStatus) : Msg
-        data object Saving : Msg
+        data class Revealed(val value: Boolean) : Msg
+        data class Show(val panel: Panel?) : Msg
+        data class Saving(val change: Change) : Msg
         data object Failed : Msg
         data object Gone : Msg
         data object InvalidTime : Msg

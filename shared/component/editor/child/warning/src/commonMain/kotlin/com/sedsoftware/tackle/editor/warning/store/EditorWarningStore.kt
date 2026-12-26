@@ -8,11 +8,14 @@ internal interface EditorWarningStore : Store<Intent, State, Nothing> {
 
     sealed interface Intent {
         data class OnTextInput(val text: String) : Intent
+        data class ResolveDisable(val request: Long, val confirm: Boolean) : Intent
         data object ToggleComponentVisibility : Intent
     }
 
     data class State(
         val text: String = "",
         val warningVisible: Boolean = false,
+        val revision: Long = 0,
+        val disableRequest: Long? = null,
     )
 }

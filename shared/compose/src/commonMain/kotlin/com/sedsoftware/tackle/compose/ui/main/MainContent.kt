@@ -1,7 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.main
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -9,7 +8,7 @@ import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.stack.animation.fade
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.custom.navigation.BottomNavigationBar
+import com.sedsoftware.tackle.compose.custom.navigation.AdaptiveNavigation
 import com.sedsoftware.tackle.compose.ui.explore.ExploreTabContent
 import com.sedsoftware.tackle.compose.ui.home.HomeTabContent
 import com.sedsoftware.tackle.compose.ui.notifications.NotificationsTabContent
@@ -33,17 +32,8 @@ internal fun MainContent(
         is MainComponent.Child.ProfileTab -> MainScreenTab.PROFILE
     }
 
-    Column(modifier = modifier) {
-        ChildrenContent(
-            component = component,
-            modifier = Modifier.weight(weight = 1f),
-        )
-
-        BottomNavigationBar(
-            activeTab = activeTab,
-            modifier = Modifier.fillMaxWidth(),
-            onTabClick = component::onTabClick,
-        )
+    AdaptiveNavigation(activeTab, component::onTabClick, modifier) {
+        ChildrenContent(component, Modifier.fillMaxSize())
     }
 }
 
@@ -58,11 +48,14 @@ private fun ChildrenContent(
         modifier = modifier,
     ) {
         when (val child = it.instance) {
-            is MainComponent.Child.HomeTab -> HomeTabContent(component = child.component)
+            is MainComponent.Child.HomeTab -> {
+                val requests by child.reselections.subscribeAsState()
+                HomeTabContent(component = child.component, reselections = requests)
+            }
             is MainComponent.Child.ExploreTab -> ExploreTabContent(component = child.component)
             is MainComponent.Child.PublicationsTab -> PublicationsTabContent(component = child.component)
             is MainComponent.Child.NotificationsTab -> NotificationsTabContent(component = child.component)
-            is MainComponent.Child.ProfileTab -> ProfileTabContent(component = child.component)
+            is MainComponent.Child.ProfileTab -> ProfileTabContent(component = child.component, requests = child.followRequests)
         }
     }
 }

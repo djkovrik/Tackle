@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.editor.store
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.TackleException
@@ -37,20 +38,23 @@ internal class EditStoreTest : StoreTest<Intent, State, Label>() {
     private val minimumSeconds = 300L
     private var accountId = post.account.id
     private var sourceError: Throwable? = null
+    private var sourceText = "Source"
+    private var loadingSource: CompletableDeferred<Unit>? = null
     private var loads = 0
     private val writes = mutableListOf<StatusUpdate>()
     private var result = CompletableDeferred<Status>()
     private val gateway = object : EditGateway {
         override val ownId get() = accountId
 
-        override suspend fun minPollSeconds() = minimumSeconds
+        override suspend fun limits() = EditGateway.Limits(500, minPollSeconds = minimumSeconds)
 
         override suspend fun getStatus(id: String) = post
 
         override suspend fun getStatusSource(id: String): StatusSource {
             loads++
+            loadingSource?.await()
             sourceError?.let { throw it }
-            return StatusSource(id, "Source", "Warning")
+            return StatusSource(id, sourceText, "Warning")
         }
 
         override suspend fun updateStatus(id: String, edit: StatusUpdate): Status {
@@ -67,12 +71,55 @@ internal class EditStoreTest : StoreTest<Intent, State, Label>() {
     fun afterTest() = tearDown()
 
     @Test
+    fun revisionDuringSourceReadNeverRevealsOldText() = runTest {
+        val pending = CompletableDeferred<Unit>()
+        loadingSource = pending
+        store.init()
+        store.accept(Intent.SourceChanged(post.copy(content = "New revision")))
+        pending.complete(Unit)
+        assertThat(store.state.unavailable).isTrue()
+        assertThat(store.state.draft).isNull()
+        assertThat(store.state.canSave).isFalse()
+    }
+
+    @Test
+    fun closedPollDuringSourceReadLocksTheFirstDraft() = runTest {
+        val pending = CompletableDeferred<Unit>()
+        loadingSource = pending
+        val poll = pollClosingIn(minimumSeconds * 2)
+        post = post.copy(poll = poll)
+        store.init()
+        store.accept(Intent.SourceChanged(post.copy(poll = poll.copy(expired = true))))
+        pending.complete(Unit)
+        assertThat(store.state.draft?.update?.text).isEqualTo("Source")
+        assertThat(store.state.pollLocked).isTrue()
+        assertThat(store.state.editable).isFalse()
+    }
+
+    @Test
+    fun expiredPollCannotMaskUnauthorizedResponseForCurrentSession() = runTest {
+        post = post.copy(poll = pollClosingIn(minimumSeconds))
+        store.init()
+        store.accept(Intent.Text("New text"))
+        store.accept(Intent.Save)
+        assertThat(writes.size).isEqualTo(1)
+        now += 1.seconds
+        val failure = TackleException.RemoteServerException(null, 401, null)
+        result.completeExceptionally(failure)
+        assertThat(labels.single()).isEqualTo(Label.ErrorCaught(failure))
+        assertThat(store.state.saving).isFalse()
+    }
+
+    @Test
     fun foreignPostCannotLoadSourceOrSave() = runTest {
-        accountId = "other"
+        post = post.copy(account = post.account.copy(id = "other"))
         store.init()
         store.accept(Intent.Text("change"))
         store.accept(Intent.Save)
-        assertThat(store.state).isEqualTo(State(loading = false, failed = true))
+        assertThat(store.state.loading).isFalse()
+        assertThat(store.state.canSave).isFalse()
+        assertThat(store.state.draft).isEqualTo(null)
+        assertThat(store.state.failed).isTrue()
         assertThat(loads).isEqualTo(0)
         assertThat(writes.isEmpty()).isTrue()
     }
@@ -92,6 +139,80 @@ internal class EditStoreTest : StoreTest<Intent, State, Label>() {
         store.accept(Intent.Save)
         assertThat(store.state.canSave).isFalse()
         assertThat(writes.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun changedSourceBlocksOverwriteAndRetainsLocalText() = runTest {
+        store.init()
+        store.accept(Intent.Text("My revision"))
+        sourceText = "Revision on another device"
+        assertNoOverwrite()
+    }
+
+    @Test
+    fun replacedMediaBlocksOverwriteEvenWithIdenticalSourceText() = runTest {
+        post = post.copy(mediaAttachments = listOf(Instances.fileToAttach))
+        store.init()
+        store.accept(Intent.Text("My revision"))
+        post = post.copy(mediaAttachments = emptyList())
+        assertNoOverwrite()
+    }
+
+    @Test
+    fun forbiddenSourceCannotBeOverwritten() = runTest {
+        store.init()
+        store.accept(Intent.Text("My revision"))
+        sourceError = TackleException.RemoteServerException(null, 403, null)
+        assertNoOverwrite()
+    }
+
+    private fun assertNoOverwrite() {
+        repeat(2) { store.accept(Intent.Save) }
+        assertThat(store.state.draft?.update?.text).isEqualTo("My revision")
+        assertThat(store.state.canSave).isFalse()
+        assertThat(store.state.saving).isFalse()
+        assertThat(writes.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun deletionWhileWritingWaitsForSettlementAndIgnoresTheStaleResult() = runTest {
+        store.init()
+        store.accept(Intent.Text("Revision"))
+        store.accept(Intent.Save)
+        store.accept(Intent.SourceChanged(null))
+        assertThat(store.state.saving).isTrue()
+        result.complete(post.copy(content = "Revision"))
+        assertThat(store.state.saving).isFalse()
+        assertThat(store.state.unavailable).isTrue()
+        assertThat(labels.isEmpty()).isTrue()
+        assertThat(writes.size).isEqualTo(1)
+    }
+
+    @Test
+    fun postVanishingDuringWriteCannotBeRetried() = runTest {
+        store.init()
+        store.accept(Intent.Text("My revision"))
+        store.accept(Intent.Save)
+        result.completeExceptionally(TackleException.RemoteServerException(null, 404, null))
+        store.accept(Intent.Save)
+        assertThat(store.state.canSave).isFalse()
+        assertThat(store.state.saving).isFalse()
+        assertThat(writes.size).isEqualTo(1)
+    }
+
+    @Test
+    fun switchingAccountDuringWriteSuppressesTheOldResponse() = runTest {
+        store.init()
+        store.accept(Intent.Sensitive(true))
+        store.accept(Intent.Save)
+        assertThat(writes.single()).isEqualTo(StatusUpdate("Source", "Warning", true, emptyList(), language = "en"))
+        accountId = "another"
+        result.complete(post.copy(sensitive = true))
+        store.accept(Intent.Save)
+        assertThat(labels.isEmpty()).isTrue()
+        assertThat(store.state.saving).isFalse()
+        assertThat(store.state.canSave).isFalse()
+        assertThat(writes.size).isEqualTo(1)
     }
 
     @Test
@@ -132,6 +253,37 @@ internal class EditStoreTest : StoreTest<Intent, State, Label>() {
         result.complete(post)
         store.accept(Intent.Save)
         assertThat(writes.single()).isEqualTo(StatusUpdate("Source", "New warning", false, emptyList(), poll, "en"))
+    }
+
+    @Test
+    fun serverClosingPollDuringEditRejectsSaveEvenBeforeLocalDeadline() = runTest {
+        val poll = pollClosingIn(minimumSeconds * 2)
+        post = post.copy(poll = poll)
+        store.init()
+        store.accept(Intent.Text("Keep this draft"))
+        post = post.copy(poll = poll.copy(expired = true))
+        store.accept(Intent.Save)
+        assertThat(store.state.pollLocked).isTrue()
+        assertThat(store.state.saving).isFalse()
+        assertThat(store.state.draft?.update?.text).isEqualTo("Keep this draft")
+        assertThat(writes.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun closureAfterSubmissionKeepsWriteLockedAndPublishesSuccessfulResult() = runTest {
+        val poll = pollClosingIn(minimumSeconds * 2)
+        post = post.copy(poll = poll)
+        store.init()
+        store.accept(Intent.Text("Revision"))
+        store.accept(Intent.Save)
+        val closed = post.copy(poll = poll.copy(expired = true))
+        store.accept(Intent.SourceChanged(closed))
+        assertThat(store.state.saving).isTrue()
+        store.accept(Intent.Save)
+        assertThat(writes.size).isEqualTo(1)
+        val saved = closed.copy(content = "Revision")
+        result.complete(saved)
+        assertThat(labels.single()).isEqualTo(Label.Saved(saved))
     }
 
     @Test

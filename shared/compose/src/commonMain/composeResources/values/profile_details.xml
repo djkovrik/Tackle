@@ -1,0 +1,21 @@
+<resources>
+    <string name="note_hint">This note is stored on your account’s server. It does not appear on the public profile.</string>
+    <string name="note_text">Note text</string>
+    <string name="note_delete">Delete note</string>
+    <string name="note_retry_delete">Retry deletion</string>
+    <string name="note_delete_title">Delete private note?</string>
+    <string name="note_delete_warning">The note about %1$s and all edits will be deleted.</string>
+    <string name="note_discard_warning">Your latest changes will be lost.</string>
+    <string name="note_error">Couldn’t save changes. Check your connection and try again.</string>
+    <string name="note_delete_error">Couldn’t delete the note. Try again.</string>
+    <string name="note_saved">Note saved</string>
+    <string name="note_deleted">Note deleted</string>
+    <string name="follower_title">Remove follower?</string>
+    <string name="follower_explain">This account will no longer follow you.</string>
+    <string name="follower_keep">You will still follow this account.</string>
+    <string name="follower_confirm">Remove</string>
+    <string name="follower_error">Couldn’t remove the follower. Try again.</string>
+    <string name="follower_removed">This account no longer follows you.</string>
+    <string name="window_close_note">Changes to your private note will be lost.</string>
+    <string name="note_refresh_error">Could not refresh this profile. Check the current status before continuing.</string>
+</resources>

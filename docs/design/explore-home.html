@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Обзор без запроса · D08.13 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.tabs { display: flex; position: relative; padding: 6px 0; border-top: 1px solid var(--line) }
+.tabs button { position: relative; flex: 1 }
+.tabs [aria-current] { color: var(--accent) }
+[hidden] { display: none !important }
+
+.scene { display: flex; flex-direction: column; height: 656px }
+.scene > * { flex: none }
+header { display: flex; align-items: center; min-height: 56px; padding: 0 16px; font-size: 1.25em; font-weight: 600 }
+.search, .field, .filters, .result, .row { display: flex; align-items: center }
+.search { padding: 8px 16px }
+.search:has(.back:not([hidden])) { padding-left: 4px }
+.field { flex: 1; min-width: 0; border-radius: 14px; color: var(--on-neutral); background: var(--neutral); padding-left: 14px; gap: 10px; min-height: 48px }
+.field svg { flex: none }
+input { background: transparent; color: var(--ink); font: inherit; min-width: 0; flex: 1; border: none; caret-color: var(--accent) }
+input::placeholder { color: var(--muted) }
+input:focus { outline: none }
+.field:focus-within { outline: 2px solid var(--accent) }
+.filters { overflow-x: auto; padding-inline: 8px; scrollbar-width: none; border-bottom: 1px solid var(--line) }
+.filters button { flex: none; padding: 0 8px; font-size: .8125em; font-weight: 500; color: var(--muted) }
+.filters [aria-pressed=true] { color: var(--accent); font-weight: 600; border-radius: 0; box-shadow: inset 0 -2px }
+.scene .results { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin }
+.result { padding: 10px 16px; min-height: 64px; font-weight: 600; gap: 12px; border-bottom: 1px solid var(--line) }
+small { display: block; color: var(--muted); font-size: .8125em; font-weight: 400 }
+
+.tabs button { cursor: default }
+.tabs button:hover { background: transparent }
+.tabs [aria-current] svg { background: var(--tint); padding: 6px 10px; width: 44px; height: 36px }
+.tabs [aria-current] svg { border-radius: 12px }
+.keyboard { height: 224px; background: var(--neutral); padding: 10px 6px; display: grid; gap: 6px }
+.row { gap: 4px; font: 500 16px Inter, sans-serif }
+.row span, .row button { flex: 1; display: grid; place-items: center; background: var(--surface); border-radius: 6px; min-width: 0; height: 100%; min-height: 0; padding: 0 }
+.row .space { flex: 4; font-size: 12px; color: var(--muted) }
+.row .enter { background: var(--accent); color: var(--on-accent) }
+footer { margin-top: 12px }
+.scene { position: relative }
+header, .chooser { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 0 16px }
+header button { color: var(--muted) }
+.search:has(.refresh) { padding-right: 4px; gap: 4px }
+.filters { scrollbar-width: thin }
+.filters button { padding-inline: 12px; white-space: nowrap }
+#B .filters button { flex: 1 0 auto; padding-inline: 7px }
+.chooser { padding-left: 4px; border-bottom: 1px solid var(--line) }
+.choose { font-size: 1.125em; padding: 6px 12px; font-weight: 600; gap: 6px; text-align: left }
+.result > div { min-width: 0; overflow-wrap: anywhere }
+.result small { margin-top: 3px }
+.message { overflow: auto; max-height: 240px; text-align: center; padding: 48px 16px }
+.retry { color: var(--accent); margin: auto; font-weight: 600; padding-inline: 16px }
+.overlay { position: absolute; inset: 0; background: #0006; display: flex; align-items: end }
+.sheet { background: var(--surface); width: 100%; padding: 12px 12px 20px; border-radius: 24px 24px 0 0 }
+.sheet button { width: 100%; justify-content: start; padding: 8px 16px }
+.sheet [aria-pressed=true] { background: var(--tint); color: var(--accent); font-weight: 600 }
+.sheet header { padding-right: 0 }
+.sheet header button { width: 48px; padding: 0; justify-content: center }
+input { min-height: 48px }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.13 · Обзор</nav>
+<h1>Обзор без запроса</h1>
+<p>Утверждён <a href="#B">вариант B</a> со всеми рекомендациями. Поиск и кнопку обновления размещаем в первой строке. Под ними четыре вкладки «Теги», «Посты», «Ссылки» и «Люди». В «Людях» сначала открываем «Кого читать», рядом доступен «Каталог». При возврате восстанавливаем последний выбор внутри «Людей».</p><p>Откройте «Кого читать» и вернитесь к тегам. Варианты переключаются вместе. Нажмите на поле поиска, чтобы проверить возврат.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Список<select id="state"><option value="ready">Обычный</option><option value="long">Длинный тег</option><option value="missing">Нет истории</option><option value="empty">Пусто</option><option value="error">Ошибка</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-editor_close" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></symbol>
+  <symbol id="icon-tab_home" viewBox="0 0 24 24"><path d="M3 12C3 9.4 3.7 8.3 5.7 6.8L8.7 4.55C11 2.8 13 2.8 15.3 4.55L18.3 6.8C20.3 8.3 21 9.4 21 12V16.3Q21 21 16.7 21Q15 21 15 19.3V16.5a3 3 0 0 0-6 0V19.3Q9 21 7.3 21Q3 21 3 16.3Z"/></symbol>
+  <symbol id="icon-tab_explore" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21"/></symbol>
+  <symbol id="icon-tab_publications" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.35,8.52Q17,7 15.48,7.65L11.52,9.35Q10,10 9.35,11.52L7.65,15.48Q7,17 8.52,16.35L12.48,14.65Q14,14 14.65,12.48Z"/></symbol>
+  <symbol id="icon-tab_notifications" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/></symbol>
+  <symbol id="icon-tab_profile" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 19C4 12 20 12 20 19Q20 21 17 21H7Q4 21 4 19Z"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.7 5M20 4v6h-6"/></symbol>
+</svg>
+<main></main>
+<footer>Данные вымышлены. Обновление и повтор имитируют успешную загрузку. Содержимое соседних разделов условное. Переходы из списка и результаты поиска обсудим отдельно. Для ввода используйте физическую клавиатуру. <a href="keyboard-nav.html">Клавиатура</a> · <a href="fields.html#approved">Поля</a></footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+const tabs = [
+  ['tab_home', 'Главная'], ['tab_explore', 'Обзор'], ['tab_publications', 'Публикации'],
+  ['tab_notifications', 'Уведомления'], ['tab_profile', 'Профиль']
+]
+const variants = [
+  ['A', 'Пять вкладок', 'Заголовок с обновлением. Прокрутите ряд под поиском вправо.'],
+  ['B', 'Четыре вкладки', 'Поиск в первой строке. В «Людях» собраны рекомендации и каталог.'],
+  ['C', 'Выбор раздела', 'Под поиском виден текущий раздел. Нажмите на название, чтобы сменить его.']
+]
+const titles = ['Популярные теги', 'Популярные посты', 'Популярные ссылки', 'Каталог', 'Кого читать']
+const tags = [
+  ['фотография', '1 284'], ['горы', '862'], ['музыка', '718'], ['архитектура', '563'],
+  ['кино', '490'], ['книги', '352'], ['велосипед', '284'], ['рисунок', '178'], ['путешествия', '146']
+]
+const samples = [
+  [],
+  [['Сегодня впервые увидела Эльбрус без облаков.', 'Мира Соколова'], ['Какой альбом вы слушаете в дороге?', 'Дамир Алиев']],
+  [['Путеводитель по горным тропам', 'travel.example'], ['Как снимать на плёнку', 'photo.example']],
+  [['Елена Озерова', '@lena@photo.example'], ['Мария Громова', '@maria@art.example']],
+  [['Мира Соколова', '@mira@social.example'], ['Дамир Алиев', '@damir@music.example']]
+]
+const state = document.querySelector('#state')
+let current = 0, people = 4, searching = false, ime = false, query = '', loading
+const panels = []
+const refresh = '<button class="refresh" aria-label="Обновить">' + icon('refresh') + '</button>'
+function buttons(labels, start = 0) {
+  return labels.map((label, i) => `<button data-section="${start + i}">${label}</button>`).join('')
+}
+function keyboard(letters) {
+  return '<div class="row" aria-hidden="true">' + [...letters].map(letter => '<span>' + letter + '</span>').join('') + '</div>'
+}
+
+for (const [id, title, detail] of variants) {
+  const panel = document.createElement('article')
+  panel.id = id
+  panel.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${detail}</p>
+    <div class="viewport scene">
+      ${id === 'A' ? `<header>Обзор${refresh}</header>` : ''}
+      <div class="search">
+        <button class="back" aria-label="Назад">${icon('back')}</button>
+        <div class="field">
+          ${icon('tab_explore')}
+          <input aria-label="Поиск · ${id}" placeholder="Поиск" inputmode="none" enterkeyhint="search">
+          <button class="clear" aria-label="Очистить запрос">${icon('editor_close')}</button>
+        </div>
+        ${id === 'B' ? refresh : ''}
+      </div>
+      <div class="sections">
+        ${id === 'C' ? `
+          <div class="chooser">
+            <button class="choose" aria-haspopup="dialog"><span></span>${icon('down')}</button>${refresh}
+          </div>` : `
+          <div class="filters">${buttons(['Теги','Посты','Ссылки'])}
+            ${id === 'A' ? buttons(titles.slice(3), 3) : '<button data-section="people">Люди</button>'}
+          </div>
+          ${id === 'B' ? '<div class="filters people"><button data-section="4">Кого читать</button><button data-section="3">Каталог</button></div>' : ''}`}
+      </div>
+      <div class="results" tabindex="0" aria-live="polite"></div>
+      <nav class="tabs" aria-label="Вкладки ${id}">
+        ${tabs.map(([key, name], index) => `<button disabled aria-label="${name}" ${index === 1 ? 'aria-current="page"' : ''}>${icon(key)}</button>`).join('')}
+      </nav>
+      <div class="keyboard">
+        ${keyboard('йцукенгшщзхъ')}${keyboard('фывапролджэ')}${keyboard('⇧ячсмитьбю⌫')}
+        <div class="row">
+          <button class="down" aria-label="Скрыть клавиатуру">${icon('down')}</button>
+          <span>123</span><span class="space">Русский</span>
+          <button class="enter" aria-label="Найти">${icon('tab_explore')}</button>
+        </div>
+      </div>
+      ${id === 'C' ? `
+        <div class="overlay" hidden>
+          <div class="sheet" role="dialog" aria-modal="true" aria-label="Разделы">
+            <header>Разделы<button class="close" aria-label="Закрыть">${icon('editor_close')}</button></header>
+            ${buttons(titles)}
+          </div>
+        </div>` : ''}
+    </div>`
+  document.querySelector('main').append(panel)
+  panels.push(panel)
+  const input = panel.querySelector('input')
+  input.onfocus = input.onclick = () => { searching = ime = true; render() }
+  input.oninput = () => { query = input.value; render() }
+  input.onkeydown = e => { if (e.key === 'Enter') hideKeyboard() }
+  panel.querySelector('.field').onclick = () => input.focus()
+  panel.querySelector('.clear').onclick = () => { query = ''; input.focus(); render() }
+  panel.querySelector('.back').onclick = exitSearch
+  panel.querySelector('.down').onclick = panel.querySelector('.enter').onclick = hideKeyboard
+  panel.querySelector('.refresh').onclick = reload
+  panel.querySelectorAll('[data-section]').forEach(button => {
+    button.onclick = () => {
+      const key = button.dataset.section
+      current = key === 'people' ? people : Number(key)
+      if (current >= 3) people = current
+      if (button.closest('.sheet')) sheet(false)
+      render(true)
+    }
+  })
+  panel.querySelectorAll('.filters').forEach(row => {
+    row.onwheel = e => {
+      if (e.deltaX || row.scrollWidth <= row.clientWidth) return
+      row.scrollLeft += e.deltaY
+      e.preventDefault()
+    }
+  })
+}
+const overlay = document.querySelector('.overlay')
+const choose = document.querySelector('.choose')
+function sheet(open) {
+  overlay.hidden = !open
+  for (const child of overlay.parentElement.children) if (child !== overlay) child.inert = open
+  if (open) overlay.querySelector('[aria-pressed=true]').focus()
+  else choose.focus()
+}
+choose.onclick = () => sheet(true)
+overlay.onclick = e => { if (e.target === overlay || e.target.closest('.close')) sheet(false) }
+overlay.onkeydown = e => {
+  if (e.key !== 'Tab') return
+  const items = [...overlay.querySelectorAll('button')]
+  e.preventDefault()
+  items[(items.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
+}
+function hideKeyboard() {
+  ime = false
+  document.activeElement.blur()
+  render()
+}
+function exitSearch() {
+  query = ''
+  searching = ime = false
+  render()
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return
+  if (!overlay.hidden) sheet(false)
+  else if (ime) hideKeyboard()
+  else if (searching) exitSearch()
+})
+function reload() {
+  clearTimeout(loading)
+  loading = setTimeout(() => {
+    loading = null
+    if (['empty','error'].includes(state.value)) state.value = 'ready'
+    render(true)
+  }, 600)
+  render(true)
+}
+function content() {
+  if (loading) return '<div class="message">Обновляем…</div>'
+  if (state.value === 'error') return '<div class="message">Не удалось загрузить раздел<button class="retry">Повторить</button></div>'
+  if (state.value === 'empty') return '<div class="message">Здесь пока пусто</div>'
+  const rows = current ? samples[current] : tags.map(([tag, count], index) => {
+    if (!index && state.value === 'long') tag = 'путешествияпозаповеднымместамсеверногокавказа'
+    const detail = state.value === 'missing' || tag === 'архитектура'
+      ? 'Нет данных об активности' : 'Публикаций за 7 дней: ' + count
+    return ['#' + tag, detail]
+  })
+  return rows.map(([name, detail]) => `<div class="result">
+    ${current >= 3 ? '<span class="avatar">' + name[0] + '</span>' : ''}
+    <div>${name}<small>${detail}</small></div>
+  </div>`).join('')
+}
+function alignTabs() {
+  for (const button of document.querySelectorAll('.filters [aria-pressed=true]')) {
+    const row = button.parentElement
+    const offset = button.getBoundingClientRect().left - row.getBoundingClientRect().left
+    row.scrollLeft += Math.min(0, offset) + Math.max(0, offset + button.offsetWidth - row.clientWidth)
+  }
+}
+function render(reset = false) {
+  choose.querySelector('span').textContent = titles[current]
+  document.querySelector('.people').hidden = current < 3
+  for (const panel of panels) {
+    const get = selector => panel.querySelector(selector)
+    if (panel.id === 'A') get('header').hidden = searching
+    get('.sections').hidden = get('.refresh').hidden = searching
+    get('.refresh').disabled = !!loading
+    get('.back').hidden = !searching
+    get('.keyboard').hidden = !ime
+    get('.tabs').hidden = ime
+    get('.clear').hidden = !query
+    if (get('input').value !== query) get('input').value = query
+    for (const item of panel.querySelectorAll('[data-section]')) {
+      const key = item.dataset.section
+      item.setAttribute('aria-pressed', key === 'people' ? current >= 3 : Number(key) === current)
+    }
+    const list = get('.results')
+    if (!list.hidden && searching && query) list.dataset.position = list.scrollTop
+    list.hidden = searching && !!query
+    if (list.hidden && !get(".hint")) list.insertAdjacentHTML("afterend", '<p class="message hint">Результаты поиска в этом макете не показаны.</p>')
+    if (!list.hidden) get(".hint")?.remove()
+    if (reset) {
+      list.innerHTML = content()
+      list.dataset.position = 0
+      if (get('.retry')) get('.retry').onclick = reload
+    }
+    if (!list.hidden && (reset || list.dataset.wasHidden === "true")) list.scrollTop = Number(list.dataset.position)
+    list.dataset.wasHidden = String(list.hidden)
+  }
+  alignTabs()
+}
+state.onchange = () => {
+  clearTimeout(loading)
+  loading = null
+  if (['long','missing'].includes(state.value)) current = 0
+  exitSearch()
+  render(true)
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', document.querySelector('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', document.querySelector('#scale').value)
+  alignTabs()
+}
+document.querySelector('#width').onchange = document.querySelector('#scale').onchange = resize
+window.addEventListener('resize', alignTabs)
+document.fonts.ready.then(alignTabs)
+resize()
+render(true)
+</script>
+</body>
+</html>

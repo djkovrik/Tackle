@@ -1,0 +1,14 @@
+<resources>
+    <string name="profile_photo_choose">Выбрать изображение</string>
+    <string name="profile_photo_invalid">Не удалось прочитать снимок. Выберите другой файл.</string>
+    <string name="profile_photo_upload">Снимок сразу появится в профиле.</string>
+    <string name="profile_photo_removal">Снимок сразу исчезнет из профиля.</string>
+    <string name="profile_photo_add">Добавить</string>
+    <string name="profile_photo_replace">Заменить</string>
+    <string name="profile_avatar_add">Добавить аватар?</string>
+    <string name="profile_avatar_replace">Заменить аватар?</string>
+    <string name="profile_avatar_delete">Удалить аватар?</string>
+    <string name="profile_cover_add">Добавить обложку?</string>
+    <string name="profile_cover_replace">Заменить обложку?</string>
+    <string name="profile_cover_delete">Удалить обложку?</string>
+</resources>

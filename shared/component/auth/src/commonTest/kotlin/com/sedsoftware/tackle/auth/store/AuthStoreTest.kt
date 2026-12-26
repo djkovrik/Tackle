@@ -8,6 +8,7 @@ import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.auth.AuthComponentGateways
 import com.sedsoftware.tackle.auth.Constants
 import com.sedsoftware.tackle.auth.Responses
+import com.sedsoftware.tackle.auth.AuthComponent.BrowserNotice
 import com.sedsoftware.tackle.auth.domain.AuthFlowManager
 import com.sedsoftware.tackle.auth.model.CredentialsState
 import com.sedsoftware.tackle.auth.model.InstanceInfoState
@@ -177,9 +178,24 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails
         store.accept(AuthStore.Intent.OnRetryButtonClicked)
 
+        store.accept(AuthStore.Intent.OnRetryButtonClicked)
+        verifySuspend(exactly(2)) { api.verifyCredentials() }
         verifySuspend(exactly(1)) { database.cacheInstanceInfo(instance) }
         assertThat(store.state.credentialsState).isEqualTo(CredentialsState.AUTHORIZED)
-        assertThat(labels).contains(AuthStore.Label.NavigateToMainScreen)
+        assertThat(labels).isEqualTo(listOf(AuthStore.Label.NavigateToMainScreen))
+    }
+
+    @Test
+    fun `a verification completed while paused cannot authorize a different session on resume`() {
+        asAuthorized()
+        store.init()
+        settings.token = "another"
+        val auth = store as AuthStore
+        assertThat(auth.consumeAuthorization()).isEqualTo(false)
+        assertThat(auth.state.credentialsState).isEqualTo(CredentialsState.EXISTING_USER_CHECK_FAILED)
+        auth.accept(AuthStore.Intent.OnRetryButtonClicked)
+        assertThat(auth.consumeAuthorization()).isEqualTo(true)
+        assertThat(auth.consumeAuthorization()).isEqualTo(false)
     }
 
     @Test
@@ -260,19 +276,13 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
     }
 
     @Test
-    fun `OnRetryButtonClicked should update state with retrying`() {
-        // given
+    fun `retry is ignored on the sign in form`() {
         asUnauthorized()
-        // when
         store.init()
-        // then
-        assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.UNAUTHORIZED)
-        // and when
         asAuthorized()
         store.accept(AuthStore.Intent.OnRetryButtonClicked)
-        // then
-        assertThat(store.state.credentialsState, "Credentials state").isEqualTo(CredentialsState.AUTHORIZED)
-        assertThat(labels).contains(AuthStore.Label.NavigateToMainScreen)
+        assertThat(store.state.credentialsState).isEqualTo(CredentialsState.UNAUTHORIZED)
+        verifySuspend(exactly(0)) { api.verifyCredentials() }
     }
 
     @Test
@@ -313,7 +323,8 @@ internal class AuthStoreTest : StoreTest<AuthStore.Intent, AuthStore.State, Auth
         store.accept(AuthStore.Intent.OnAuthenticateButtonClicked)
         // then
         assertThat(store.state.oauthFlowActive, "Credentials state").isEqualTo(false)
-        assertThat((labels.last() as AuthStore.Label.ErrorCaught).exception.message).isEqualTo("Test")
+        assertThat(labels.size).isEqualTo(0)
+        assertThat(store.state.browserNotice).isEqualTo(BrowserNotice.LOGIN_FAILED)
         assertThat(settings.clientSecret).isEqualTo("")
     }
 

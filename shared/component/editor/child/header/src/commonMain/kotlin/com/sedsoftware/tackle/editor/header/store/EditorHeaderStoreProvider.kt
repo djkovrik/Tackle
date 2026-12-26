@@ -6,6 +6,7 @@ import com.arkivanov.mvikotlin.extensions.coroutines.coroutineBootstrapper
 import com.arkivanov.mvikotlin.extensions.coroutines.coroutineExecutorFactory
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
+import com.sedsoftware.tackle.editor.header.editorAudiences
 import com.sedsoftware.tackle.editor.header.domain.EditorHeaderManager
 import com.sedsoftware.tackle.editor.header.model.EditorProfileData
 import com.sedsoftware.tackle.editor.header.store.EditorHeaderStore.Intent
@@ -17,6 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
+private const val RECENT_LANGUAGE_LIMIT = 3
+
 internal class EditorHeaderStoreProvider(
     private val storeFactory: StoreFactory,
     private val manager: EditorHeaderManager,
@@ -26,15 +29,24 @@ internal class EditorHeaderStoreProvider(
     private val allowDirect: Boolean = true,
 ) {
 
+    // Capture the opening choice before a delayed catalog load or a manual selection.
+    private val saved = runCatching { manager.savedLocales() }
+    private val opening = saved.mapCatching { manager.getRecommendedLocale(it).getOrThrow() }
+    private val initial = opening.getOrDefault(AppLocale.empty())
+
     @StoreCreate
     fun create(autoInit: Boolean = true): EditorHeaderStore =
         object : EditorHeaderStore, Store<Intent, State, Label> by storeFactory.create<Intent, Action, Msg, State, Label>(
             name = "EditorHeaderStore",
-            initialState = State(statusVisibility = manager.initialVisibility(replyVisibility, allowDirect)),
+            initialState = State(
+                statusVisibility = manager.initialVisibility(replyVisibility, allowDirect),
+                recentLocales = saved.getOrNull().orEmpty(),
+                recommendedLocale = initial,
+                selectedLocale = initial,
+            ),
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(mainContext) {
                 dispatch(Action.FetchProfileData)
-                dispatch(Action.FetchRecommendedLocale)
                 dispatch(Action.FetchAvailableLocales)
             },
             executorFactory = coroutineExecutorFactory(mainContext) {
@@ -43,58 +55,47 @@ internal class EditorHeaderStoreProvider(
                         unwrap(
                             result = withContext(ioContext) { manager.getEditorProfileData() },
                             onSuccess = { profileData: EditorProfileData ->
-                                dispatch(Msg.ProfileDataLoaded(profileData))
+                                if (manager.isCurrentSession()) dispatch(Msg.ProfileDataLoaded(profileData))
                             },
                             onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
-                            }
-                        )
-                    }
-                }
-
-                onAction<Action.FetchRecommendedLocale> {
-                    launch {
-                        unwrap(
-                            result = withContext(ioContext) { manager.getRecommendedLocale() },
-                            onSuccess = { recommended: AppLocale ->
-                                dispatch(Msg.RecommendedLocaleLoaded(recommended))
-                            },
-                            onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
+                                if (manager.isCurrentSession()) publish(Label.ErrorCaught(throwable))
                             }
                         )
                     }
                 }
 
                 onAction<Action.FetchAvailableLocales> {
+                    opening.exceptionOrNull()?.let { if (manager.isCurrentSession()) publish(Label.ErrorCaught(it)) }
                     launch {
                         unwrap(
                             result = withContext(ioContext) { manager.getAvailableLocales() },
                             onSuccess = { availableLocales: List<AppLocale> ->
-                                dispatch(Msg.AvailableLocalesLoaded(availableLocales))
+                                if (manager.isCurrentSession()) dispatch(Msg.AvailableLocalesLoaded(availableLocales))
                             },
                             onError = { throwable: Throwable ->
-                                publish(Label.ErrorCaught(throwable))
+                                if (manager.isCurrentSession()) publish(Label.ErrorCaught(throwable))
                             }
                         )
                     }
                 }
 
-                onIntent<Intent.OnLocalePickerRequested> { dispatch(Msg.LocaleDialogVisibilityChanged(it.show)) }
+                onIntent<Intent.OnLocalePickerRequested> {
+                    if (manager.isCurrentSession()) dispatch(Msg.LocaleDialogVisibilityChanged(it.show))
+                }
 
                 onIntent<Intent.OnLocaleSelected> {
-                    // Keep both account-scoped writes on the same main-thread turn as the selection.
+                    if (!manager.isCurrentSession() || it.language.languageCode.isBlank()) return@onIntent
                     unwrap(
                         result = manager.saveSelectedLocale(it.language),
-                        onSuccess = { locale -> dispatch(Msg.LocaleSelected(locale)) },
-                        onError = { throwable -> publish(Label.ErrorCaught(throwable)) },
+                        onSuccess = { locale -> if (manager.isCurrentSession()) dispatch(Msg.LocaleSelected(locale)) },
+                        onError = { throwable -> if (manager.isCurrentSession()) publish(Label.ErrorCaught(throwable)) },
                     )
                 }
 
                 onIntent<Intent.OnVisibilityPickerRequested> { dispatch(Msg.StatusDialogVisibilityChanged(it.show)) }
 
                 onIntent<Intent.OnVisibilityPickerSelected> {
-                    if (replyVisibility == null || it.visibility in replyVisibility..StatusVisibility.DIRECT) {
+                    if (it.visibility in editorAudiences(replyVisibility, allowDirect)) {
                         dispatch(Msg.VisibilitySelected(it.visibility))
                     }
                 }
@@ -109,12 +110,10 @@ internal class EditorHeaderStoreProvider(
                         domain = msg.data.domain,
                     )
 
-                    is Msg.RecommendedLocaleLoaded -> copy(
-                        recommendedLocale = msg.locale,
-                        selectedLocale = if (selectedLocale.languageCode.isEmpty()) msg.locale else selectedLocale,
-                    )
-
                     is Msg.LocaleSelected -> copy(
+                        localePickerDisplayed = false,
+                        recentLocales = (listOf(msg.locale) + recentLocales)
+                            .distinctBy { it.languageCode.lowercase() }.take(RECENT_LANGUAGE_LIMIT),
                         selectedLocale = msg.locale,
                     )
 
@@ -144,13 +143,11 @@ internal class EditorHeaderStoreProvider(
 
     private sealed interface Action {
         data object FetchProfileData : Action
-        data object FetchRecommendedLocale : Action
         data object FetchAvailableLocales : Action
     }
 
     private sealed interface Msg {
         data class ProfileDataLoaded(val data: EditorProfileData) : Msg
-        data class RecommendedLocaleLoaded(val locale: AppLocale) : Msg
         data class AvailableLocalesLoaded(val locales: List<AppLocale>) : Msg
         data class LocaleDialogVisibilityChanged(val visible: Boolean) : Msg
         data class LocaleSelected(val locale: AppLocale) : Msg

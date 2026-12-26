@@ -24,6 +24,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -37,6 +38,8 @@ class InboxComponentTest : ComponentTest<InboxComponent>() {
         everySuspend { conversations(null) } throws failure
     }
     private val opened = mutableListOf<String>()
+    private val revision = MutableStateFlow(0L)
+    private var visible = true
     private var back = false
     private var composing = false
 
@@ -54,13 +57,13 @@ class InboxComponentTest : ComponentTest<InboxComponent>() {
     @Test
     fun retryAndOpenLastPostOnlyWhenPresent() = runTest {
         assertThat(componentOutput.single()).isEqualTo(ComponentOutput.Common.ErrorCaught(failure))
-        assertThat(component.model.value).isEqualTo(InboxComponent.Model(failed = true))
+        assertThat(component.model.value.copy(revision = 0L)).isEqualTo(InboxComponent.Model(failed = true))
         everySuspend { api.conversations(null) } returns ConversationPage(listOf(row), "cursor")
         everySuspend { api.conversations("cursor") } returns ConversationPage(listOf(missing), null)
         component.onRetryClick()
         assertThat(component.model.value.hasMore).isTrue()
         component.onLoadMore()
-        assertThat(component.model.value).isEqualTo(InboxComponent.Model(listOf(row, missing)))
+        assertThat(component.model.value.copy(revision = 0L)).isEqualTo(InboxComponent.Model(listOf(row, missing)))
         component.onConversationClick("unknown")
         component.onConversationClick(missing.id)
         component.onConversationClick(row.id)
@@ -131,10 +134,10 @@ class InboxComponentTest : ComponentTest<InboxComponent>() {
         assertThat(component.model.value.removing).isEqualTo(read)
         component.onRemoveDismiss()
         component.onRemoveConfirm()
-        assertThat(component.model.value).isEqualTo(InboxComponent.Model(listOf(read, row)))
+        assertThat(component.model.value.copy(revision = 0L)).isEqualTo(InboxComponent.Model(listOf(read, row)))
         component.onRemoveClick(missing.id)
         component.onRemoveConfirm()
-        assertThat(component.model.value).isEqualTo(InboxComponent.Model(listOf(row)))
+        assertThat(component.model.value.copy(revision = 0L)).isEqualTo(InboxComponent.Model(listOf(row)))
         verifySuspend(exactly(1)) { api.readConversation(missing.id) }
         verifySuspend(exactly(1)) { api.deleteConversation(missing.id) }
     }
@@ -146,7 +149,90 @@ class InboxComponentTest : ComponentTest<InboxComponent>() {
         component.onRemoveClick(row.id)
         everySuspend { api.conversations(null) } throws failure
         component.refreshAfterSafetyChange()
-        assertThat(component.model.value).isEqualTo(InboxComponent.Model(failed = true))
+        assertThat(component.model.value.copy(revision = 0L)).isEqualTo(InboxComponent.Model(failed = true))
+    }
+
+    @Test
+    fun replacedRowAndCoveredRouteRejectCapturedActionsEvenWhenTheDataMatchesAgain() = runTest {
+        everySuspend { api.conversations(null) } returns ConversationPage(listOf(row), null)
+        component.refresh()
+        val original = component.model.value
+        component.refresh()
+        component.ifCurrent(original) { onConversationClick(row.id) }
+        component.ifCurrent(original) { onReadClick(row.id) }
+        visible = false
+        component.onReadClick(row.id)
+        component.onRemoveClick(row.id)
+        component.onConversationClick(row.id)
+        component.onNewMessageClick()
+        assertThat(composing).isEqualTo(false)
+        assertThat(component.model.value.removing).isEqualTo(null)
+        assertThat(opened.isEmpty()).isTrue()
+        verifySuspend(exactly(0)) { api.readConversation(row.id) }
+        visible = true
+        component.ifCurrent(component.model.value) { onConversationClick(row.id) }
+        assertThat(opened).isEqualTo(listOf(status.id))
+    }
+
+    @Test
+    fun accountRoundTripInvalidatesPendingReceiptAndAllActions() = runTest {
+        val receipt = CompletableDeferred<Conversation>()
+        everySuspend { api.conversations(null) } returns ConversationPage(listOf(row), "next")
+        everySuspend { api.readConversation(row.id) } calls { receipt.await() }
+        component.refresh()
+        val snapshot = component.model.value
+        component.onReadClick(row.id)
+        revision.value = 1
+        revision.value = 2
+        receipt.complete(row.copy(unread = false))
+        component.ifCurrent(snapshot) { onConversationClick(row.id) }
+        component.onReadClick(row.id)
+        component.onLoadMore()
+        component.refresh()
+        component.onNewMessageClick()
+        assertThat(component.model.value).isEqualTo(InboxComponent.Model(available = false))
+        assertThat(opened.isEmpty()).isTrue()
+        assertThat(composing).isEqualTo(false)
+        verifySuspend(exactly(1)) { api.readConversation(row.id) }
+        verifySuspend(exactly(0)) { api.conversations("next") }
+    }
+
+    @Test
+    fun blockedAuthorAndParticipantsStayAbsentAcrossDelayedPageAndSafetyRefresh() = runTest {
+        val page = CompletableDeferred<ConversationPage>()
+        val byAuthor = row.copy(id = "author", accounts = emptyList())
+        val participant = row.copy(id = "participant", lastStatus = null)
+        val safe = Conversation("safe", false, emptyList(), null)
+        everySuspend { api.conversations(null) } returns ConversationPage(listOf(row, safe), "next")
+        everySuspend { api.conversations("next") } calls { page.await() }
+        component.refresh()
+        component.onLoadMore()
+        component.onAccountBlocked(status.account.id)
+        assertThat(component.model.value.conversations).isEqualTo(listOf(safe))
+        page.complete(ConversationPage(listOf(byAuthor, participant), null))
+        assertThat(component.model.value.conversations).isEqualTo(listOf(safe))
+        component.refreshAfterSafetyChange()
+        assertThat(component.model.value.conversations).isEqualTo(listOf(safe))
+    }
+
+    @Test
+    fun nestedHideSurvivesOverlappingUnfilteredCopyAndWarnOpensOnlyItsOwnPost() = runTest {
+        val rule = Filter("rule", "Topic", emptyList(), null, FilterAction.HIDE, emptyList(), emptyList())
+        val hidden = status.copy(id = "hidden", filtered = listOf(FilterResult(rule, emptyList(), emptyList())))
+        val warn = rule.copy(filterAction = FilterAction.WARN)
+        val warned = status.copy(id = "warn", filtered = listOf(FilterResult(warn, emptyList(), emptyList())))
+        val warningRow = row.copy(id = "second", lastStatus = warned)
+        everySuspend { api.conversations(null) } returns ConversationPage(
+            listOf(row.copy(lastStatus = status.copy(reblog = hidden)), warningRow), "next",
+        )
+        everySuspend { api.conversations("next") } returns ConversationPage(listOf(row), null)
+        component.refresh()
+        component.onConversationClick(row.id)
+        component.onLoadMore()
+        component.onConversationClick(row.id)
+        component.onConversationClick(warningRow.id)
+        assertThat(opened).isEqualTo(listOf(warned.id))
+        assertThat(component.model.value.conversations.first().lastStatus?.filtered).isEqualTo(hidden.filtered)
     }
 
     override fun createComponent(): InboxComponent =
@@ -159,5 +245,7 @@ class InboxComponentTest : ComponentTest<InboxComponent>() {
             compose = { composing = true },
             output = componentOutput::add,
             dispatchers = testDispatchers,
+            sessionRevision = revision,
+            isCurrent = { visible },
         )
 }

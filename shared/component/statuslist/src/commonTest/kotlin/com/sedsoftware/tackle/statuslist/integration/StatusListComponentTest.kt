@@ -2,6 +2,8 @@
 
 package com.sedsoftware.tackle.statuslist.integration
 
+import com.arkivanov.decompose.router.items.setActiveItems
+import com.arkivanov.decompose.router.items.Items
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.isEqualTo
@@ -29,6 +31,7 @@ import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
+import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
@@ -47,6 +50,7 @@ import dev.mokkery.mock
 import dev.mokkery.resetAnswers
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -116,6 +120,118 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun publicRefreshDropsDeletedPostsAndUsesTheReplacementCursorBeforeClearingTheFeed() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val next = first.copy(maxId = "new-next")
+        val remaining = Responses.status.copy(id = "remaining")
+        val deleted = Responses.status.copy(id = "deleted")
+        val older = Responses.status.copy(id = "older")
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(listOf(remaining, deleted), "old-next")
+        val publicList = createList(Timeline.Public(local = true))
+        assertThat(publicList.items.value.items).isEqualTo(listOf(remaining, deleted))
+
+        everySuspend { api.publicTimeline(first.copy(minId = remaining.id), any()) } returns StatusPage(emptyList(), null)
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(listOf(remaining), "probe")
+        everySuspend { api.publicTimeline(first.copy(maxId = "probe"), any()) } returns StatusPage(emptyList(), next.maxId)
+        publicList.onPullToRefresh()
+        assertThat(publicList.items.value.items).isEqualTo(listOf(remaining))
+        everySuspend { api.publicTimeline(next, any()) } returns StatusPage(listOf(older), null)
+        publicList.onLoadMoreRequest()
+        assertThat(publicList.items.value.items).isEqualTo(listOf(remaining, older))
+
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(emptyList(), null)
+        publicList.onPullToRefresh()
+        assertThat(publicList.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(publicList.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        assertThat(publicList.model.value.loadMoreKey).isNull()
+    }
+
+    @Test
+    fun publicTimelineExposesRateLimitAndServerErrorsOnlyForTheFailedRead() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val post = Responses.status.copy(id = "visible")
+        val limited = TackleException.RemoteServerException(null, 429, "Limited", retryAfter = "30")
+        everySuspend { api.publicTimeline(first, any()) } throws limited
+        val feed = createList(Timeline.Public(local = true))
+        assertThat(feed.model.value.readError?.code).isEqualTo(429)
+        assertThat(feed.model.value.readError?.retryAfter).isEqualTo("30")
+        assertThat(feed.model.value.refreshFailed).isFalse()
+
+        everySuspend { api.publicTimeline(first, any()) } returns StatusPage(listOf(post), "older")
+        feed.onRetryRead(requireNotNull(feed.model.value.readFailureId))
+        assertThat(feed.model.value.readError).isNull()
+        assertThat(feed.items.value.items).isEqualTo(listOf(post))
+
+        val newer = first.copy(minId = post.id)
+        everySuspend { api.publicTimeline(newer, any()) } throws TackleException.RemoteServerException(null, 504, null)
+        feed.onPullToRefresh()
+        assertThat(feed.model.value.readError?.code).isEqualTo(504)
+        assertThat(feed.model.value.refreshFailed).isEqualTo(true)
+        assertThat(feed.items.value.items).isEqualTo(listOf(post))
+        everySuspend { api.publicTimeline(newer, any()) } returns StatusPage(emptyList(), null)
+        feed.onRetryRead(requireNotNull(feed.model.value.readFailureId))
+        assertThat(feed.model.value.readError).isNull()
+        assertThat(feed.model.value.readFailureId).isNull()
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
+    fun refreshRetryCannotRepeatAMarkerWriteOrRetryALaterPage() = runTest {
+        val marker = MarkerTimeline.HOME
+        val next = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE, maxId = "server-next")
+        val newer = next.copy(maxId = null, minId = "0")
+        val rows = activeComponents.items
+        everySuspend { api.saveMarker(marker, "1") } throws IllegalStateException("Offline")
+        component.onPositionChanged("1")
+        assertThat(activeModel.positionFailed).isEqualTo(true)
+        everySuspend { api.homeTimeline(newer) } throws IllegalStateException("Offline")
+        component.onPullToRefresh()
+        val refreshId = requireNotNull(activeModel.readFailureId)
+        assertThat(activeModel.refreshFailed).isEqualTo(true)
+        assertThat(activeModel.positionFailed).isEqualTo(true)
+        component.onLoadMoreRequest()
+        verifySuspend(exactly(0)) { api.homeTimeline(next) }
+        assertThat(activeModel.readFailureId).isEqualTo(refreshId)
+        assertThat(activeComponents.items).isEqualTo(rows)
+        everySuspend { api.homeTimeline(newer) } returns StatusPage(emptyList(), null)
+        component.onRetryRead(refreshId)
+        verifySuspend(exactly(2)) { api.homeTimeline(newer) }
+        verifySuspend(exactly(1)) { api.saveMarker(marker, "1") }
+        assertThat(activeModel.positionFailed).isEqualTo(true)
+        everySuspend { api.homeTimeline(next) } throws TackleException.RemoteServerException(null, 502, null)
+        component.onLoadMoreRequest()
+        assertThat(activeModel.refreshFailed).isFalse()
+        assertThat(activeModel.readError?.code).isEqualTo(502)
+        val pageId = requireNotNull(activeModel.readFailureId)
+        assertThat(pageId).isNotEqualTo(refreshId)
+        assertThat(activeModel.positionFailed).isEqualTo(true)
+        everySuspend { api.saveMarker(marker, "1") } returns Marker("1", 1)
+        repeat(2) { component.onRetryPosition() }
+        verifySuspend(exactly(1)) { api.saveMarker(marker, "1") }
+        assertThat(activeModel.positionFailed).isFalse()
+        assertThat(activeModel.readFailureId).isEqualTo(pageId)
+        component.onRetryRead(refreshId)
+        component.onLoadMoreRequest()
+        assertThat(activeModel.readFailureId).isEqualTo(pageId)
+        assertThat(activeModel.readError?.code).isEqualTo(502)
+        assertThat(activeComponents.items).isEqualTo(rows)
+        everySuspend { api.homeTimeline(next) } returns StatusPage(emptyList(), null)
+        component.onRetryRead(pageId)
+        verifySuspend(exactly(2)) { api.homeTimeline(next) }
+        assertThat(activeModel.readFailureId).isNull()
+        assertThat(activeModel.readError).isNull()
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
+    }
+
+    @Test
+    fun sessionExpiryStillReachesRoot() = runTest {
+        val expired = TackleException.RemoteServerException(null, 401, "Expired")
+        everySuspend { api.homeTimeline(any()) } throws expired
+        component.onPullToRefresh()
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.Common.ErrorCaught(expired))
+    }
+
+    @Test
     fun failedSafetyRefreshRemovesRowsUntilRetryWhilePullRefreshPreservesThem() = runTest {
         val old = activeComponents.items
         everySuspend { api.homeTimeline(any()) } throws IllegalStateException("Offline")
@@ -125,11 +241,44 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         assertThat(activeModel.failed).isEqualTo(true)
         assertThat(activeModel.loadMoreKey).isNull()
         assertThat(activeComponents.items.isEmpty()).isEqualTo(true)
+        assertThat(activeModel.emptyPlaceholderVisible).isFalse()
+        assertThat(componentOutput.isEmpty()).isEqualTo(true)
         val fresh = Responses.status.copy(id = "fresh")
         everySuspend { api.homeTimeline(any()) } returns StatusPage(listOf(fresh), null)
         component.onRetry()
         assertThat(activeModel.failed).isFalse()
         assertThat(activeComponents.items).isEqualTo(listOf(fresh))
+    }
+
+    @Test
+    fun profileAccessChangeDropsPrivateRowsAndPendingPageEvenWhenReloadFails() = runTest {
+        val account = Timeline.Account("42", ProfileSection.POSTS)
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val next = first.copy(maxId = "old-cursor")
+        val restricted = Responses.status.copy(visibility = StatusVisibility.PRIVATE)
+        val stale = CompletableDeferred<StatusPage>()
+        val replacement = CompletableDeferred<StatusPage>()
+        everySuspend { api.accountStatuses(account.id, account.section, first) } returns StatusPage(listOf(restricted), next.maxId)
+        everySuspend { api.accountStatuses(account.id, account.section, next) } calls { stale.await() }
+        val profile = createList(account)
+        profile.onLoadMoreRequest()
+        assertThat(profile.model.value.loadMoreProgressVisible).isEqualTo(true)
+
+        everySuspend { api.accountStatuses(account.id, account.section, first) } calls { replacement.await() }
+        profile.refreshAfterSafetyChange()
+        assertThat(profile.items.value.items.isEmpty()).isEqualTo(true)
+        assertThat(profile.model.value.loadMoreKey).isNull()
+        assertThat(profile.model.value.initialProgressVisible).isEqualTo(true)
+        replacement.completeExceptionally(IllegalStateException("Offline"))
+        stale.complete(StatusPage(listOf(restricted.copy(id = "stale")), "old-tail"))
+        assertThat(profile.model.value.failed).isEqualTo(true)
+        assertThat(profile.items.value.items.isEmpty()).isEqualTo(true)
+
+        val fresh = Responses.status.copy(id = "fresh", visibility = StatusVisibility.PUBLIC)
+        everySuspend { api.accountStatuses(account.id, account.section, first) } returns StatusPage(listOf(fresh), null)
+        profile.onRetry()
+        assertThat(profile.items.value.items).isEqualTo(listOf(fresh))
+        verifySuspend(exactly(1)) { api.accountStatuses(account.id, account.section, next) }
     }
 
     @Test
@@ -243,6 +392,26 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     }
 
     @Test
+    fun homeRefreshReplacesRenderedPostAfterRemoteEditThenRemovesItAfterDeletion() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val original = activeComponents.items.first()
+        val edited = original.copy(content = "updated", contentAsPlainText = "updated")
+        assertThat(component.items[original].model.value.status).isEqualTo(original)
+        everySuspend { api.homeTimeline(first.copy(minId = original.id)) } returns StatusPage(emptyList(), null)
+        everySuspend { api.homeTimeline(first) } returns StatusPage(listOf(edited), null)
+
+        component.onPullToRefresh()
+        assertThat(activeComponents.items.single()).isEqualTo(edited)
+        assertThat(component.items[edited].model.value.status).isEqualTo(edited)
+
+        everySuspend { api.homeTimeline(first) } returns StatusPage(emptyList(), null)
+        component.onPullToRefresh()
+        assertThat(activeComponents.items.isEmpty()).isEqualTo(true)
+        assertThat(activeModel.emptyPlaceholderVisible).isEqualTo(true)
+        assertThat(activeModel.lastItemId).isNull()
+    }
+
+    @Test
     fun `refreshing the same empty page enables another load after failure`() = runTest {
         val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
         val next = first.copy(maxId = "more")
@@ -290,8 +459,13 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         val selected = original[1]
         every { settings.ownUserId } returns selected.account.id
 
-        component.items[selected].onMenuActionClick(StatusContextAction.DELETE)
+        component.items.setActiveItems { mapOf(selected to Items.ActiveLifecycleState.RESUMED) }
+        component.items[selected].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
 
+        assertThat(activeModel.lastDeletedId).isEqualTo(selected.id)
         verifySuspend(exactly(1)) { api.delete(selected.id, true) }
         assertThat(activeComponents.items.map { it.id }).isEqualTo(original.map { it.id } - selected.id)
     }
@@ -384,7 +558,7 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         list.onPositionChanged(confirmed.id)
         assertThat(list.model.value.positionFailed).isEqualTo(true)
         everySuspend { api.saveMarker(home, recent.id) } returns Marker(recent.id, 2)
-        list.onRetry()
+        list.onRetryPosition()
         verifySuspend(exactly(2)) { api.saveMarker(home, recent.id) }
         assertThat(list.model.value.positionFailed).isFalse()
     }
@@ -399,14 +573,14 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         list.onPositionChanged("1")
         verifySuspend(exactly(0)) { api.saveMarker(any(), any()) }
         everySuspend { api.getMarker(home) } returns null
-        list.onRetry()
+        list.onRetryPosition()
         assertThat(list.model.value.failed).isFalse()
         everySuspend { api.saveMarker(home, "1") } throws TackleException.RemoteServerException(null, 409, "Conflict")
         list.onPositionChanged("1")
         verifySuspend(exactly(2)) { api.saveMarker(home, "1") }
         assertThat(list.model.value.positionFailed).isEqualTo(true)
         everySuspend { api.saveMarker(home, "1") } returns Marker("1", 1)
-        list.onRetry()
+        list.onRetryPosition()
         list.onPositionChanged("0")
         list.onPositionChanged("1")
         verifySuspend(exactly(1)) { api.saveMarker(home, "1") }
@@ -465,6 +639,34 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
         assertThat(bookmarks.model.value.emptyPlaceholderVisible).isEqualTo(true)
         verifySuspend(exactly(2)) { api.favourites(next) }
         verifySuspend(exactly(1)) { api.bookmarks(next) }
+    }
+
+    @Test
+    fun wrappedListsBecomeEmptyAfterLastRemovalAndKeepTheTagOnRetry() = runTest {
+        val first = ParamsPagination(limit = StatusListStoreProvider.DEFAULT_PAGE_SIZE)
+        val post = Responses.status.copy(id = "42", favourited = true, bookmarked = true)
+        val page = StatusPage(listOf(post), null)
+        everySuspend { api.favourites(first) } returns page
+        everySuspend { api.bookmarks(first) } returns page
+        val favourites = createList(Timeline.Favourites)
+        val bookmarks = createList(Timeline.Bookmarks)
+        favourites.updateStatus(post.copy(favourited = false))
+        assertThat(bookmarks.items.value.items).isEqualTo(listOf(post))
+        bookmarks.updateStatus(post.copy(bookmarked = false))
+
+        val tagged = Timeline.Account("7", ProfileSection.POSTS, tagged = "cycling")
+        everySuspend { api.accountStatuses("7", ProfileSection.POSTS, first, "cycling") } throws IllegalStateException("Offline")
+        val posts = createList(tagged)
+        assertThat(posts.model.value.emptyPlaceholderVisible).isFalse()
+        everySuspend { api.accountStatuses("7", ProfileSection.POSTS, first, "cycling") } returns page
+        posts.onRetryRead(requireNotNull(posts.model.value.readFailureId))
+        assertThat(posts.items.value.items).isEqualTo(listOf(post))
+        posts.removeStatus(post.id)
+        listOf(favourites, bookmarks, posts).forEach { list ->
+            assertThat(list.items.value.items.isEmpty()).isEqualTo(true)
+            assertThat(list.model.value.emptyPlaceholderVisible).isEqualTo(true)
+            assertThat(list.model.value.readFailureId).isNull()
+        }
     }
 
     override fun createComponent(): StatusListComponent = createList(timeline)

@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.compose.theme
 
 import android.app.Activity
 import android.graphics.Color
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalView
@@ -9,17 +10,17 @@ import androidx.core.view.WindowCompat
 
 @Composable
 @Suppress("DEPRECATION")
-internal actual fun SystemAppearance(isDark: Boolean) {
+internal actual fun SystemAppearance(darkIcons: Boolean) {
     val view = LocalView.current
-    val systemBarColor = Color.TRANSPARENT
     val window = (view.context as? Activity)?.window ?: return
-    LaunchedEffect(window, isDark) {
+    LaunchedEffect(window, darkIcons) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = systemBarColor
-        window.navigationBarColor = systemBarColor
+        window.statusBarColor = Color.TRANSPARENT
+        // API 24–25 only support light navigation icons.
+        window.navigationBarColor = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) Color.BLACK else Color.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = isDark
-            isAppearanceLightNavigationBars = isDark
+            isAppearanceLightStatusBars = darkIcons
+            isAppearanceLightNavigationBars = darkIcons
         }
     }
 }

@@ -95,7 +95,7 @@ internal abstract class TackleAlertsApi(
                 requestMethod = HttpMethod.Get,
                 authenticated = true,
                 responseMapper = { it.count },
-            )
+            ) { url { parameters.append("exclude_types[]", "follow_request") } }
         } catch (error: RemoteServerException) {
             if (!error.unsupported()) throw error
             null
@@ -109,8 +109,8 @@ internal abstract class TackleAlertsApi(
     override suspend fun clearAlerts() =
         executeRequest("${notificationsUrl(false)}/clear", HttpMethod.Post, authenticated = true, responseMapper = { Unit })
 
-    private fun notificationsUrl(grouped: Boolean): String =
-        if (grouped) "$instanceUrl/api/v2/notifications" else "$instanceUrl/api/v1/notifications"
+    private suspend fun notificationsUrl(grouped: Boolean): String =
+        if (grouped) "${requestHost()}/api/v2/notifications" else "${requestHost()}/api/v1/notifications"
 
     private fun RemoteServerException.unsupported(): Boolean =
         code == HttpStatusCode.NotFound.value || code == HttpStatusCode.MethodNotAllowed.value

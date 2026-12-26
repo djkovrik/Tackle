@@ -1,0 +1,7 @@
+<resources>
+    <string name="filter_group_areas">Apply in</string>
+    <string name="filter_group_required">Enter a filter name.</string>
+    <string name="filter_group_hint">After saving, add keywords or individual posts to start filtering.</string>
+    <string name="filter_group_done">Done</string>
+    <string name="window_close_filter">Changes to your content filter will be lost.</string>
+</resources>

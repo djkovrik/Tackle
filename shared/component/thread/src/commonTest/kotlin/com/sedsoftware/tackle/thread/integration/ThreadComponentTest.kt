@@ -2,6 +2,8 @@
 
 package com.sedsoftware.tackle.thread.integration
 
+import com.arkivanov.decompose.router.items.setActiveItems
+import com.arkivanov.decompose.router.items.Items
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -149,6 +151,17 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     }
 
     @Test
+    fun externalAncestorRemovalKeepsDetailAndDoesNotRequestDeletionFocus() = runTest {
+        pending.complete(focus)
+        component.removeStatus(ancestor.id)
+        assertThat(rows).isEqualTo(listOf(focus, reply))
+        assertThat(model.focusIndex).isEqualTo(0)
+        assertThat(model.lastDeletedId).isEqualTo(null)
+        assertThat(component.items[focus].model.value.extendedInfo).isTrue()
+        assertThat(component.items[reply].model.value.extendedInfo).isFalse()
+    }
+
+    @Test
     fun contextFailureAllowsRetryWithNoReplies() = runTest {
         fetchContext = { error("Offline") }
         pending.complete(focus)
@@ -181,17 +194,27 @@ class ThreadComponentTest : ComponentTest<ThreadComponent>() {
     }
 
     @Test
-    fun deletingFocusedPostMakesItUnavailableAndNotifiesParent() = runTest {
+    fun deletingFocusedPostKeepsNeighboursAndNotifiesParent() = runTest {
         pending.complete(focus)
-        component.items[focus].onMenuActionClick(StatusContextAction.DELETE)
-        assertThat(model.unavailable).isTrue()
+        component.items.setActiveItems { mapOf(focus to Items.ActiveLifecycleState.RESUMED) }
+        component.items[focus].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
+        assertThat(model.unavailable).isFalse()
+        assertThat(rows).isEqualTo(listOf(ancestor, reply))
+        assertThat(model.lastDeletedId).isEqualTo(focus.id)
         assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.Deleted(focus.id))
     }
 
     @Test
     fun deletingAncestorPreservesFocusedPost() = runTest {
         pending.complete(focus)
-        component.items[ancestor].onMenuActionClick(StatusContextAction.DELETE)
+        component.items.setActiveItems { mapOf(ancestor to Items.ActiveLifecycleState.RESUMED) }
+        component.items[ancestor].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
         assertThat(rows).isEqualTo(listOf(focus, reply))
         assertThat(model.focusIndex).isEqualTo(0)
     }

@@ -3,7 +3,9 @@ package com.sedsoftware.tackle.network.internal
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.runTest
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
@@ -22,7 +24,7 @@ class ProfileLockApiTest {
                 unlocked, locked, locked, unlocked, locked,
                 HTTP_UNAUTHORIZED to """{"error":"Unauthorized"}""",
                 HTTP_OK to "{}",
-                unlocked,
+                unlocked, locked,
             )
         )
         val requests = ConcurrentLinkedQueue<String>()
@@ -49,6 +51,11 @@ class ProfileLockApiTest {
             assertThat(failure.code).isEqualTo(HTTP_UNAUTHORIZED)
             assertFailsWith<TackleException.SerializationException> { api.getProfileLocked(NEWER_VERSION) }
             assertThat(api.updateProfileLocked(NEWER_VERSION, true)).isEqualTo(false)
+            val session = PostRequest("owner", "http://127.0.0.1:${server.address.port}", "original") { true }
+            val replacement = TackleAuthorizedApi({ error("Read replacement host") }, { error("Read replacement token") })
+            withContext(session) {
+                assertThat(replacement.updateProfileLocked(PROFILE_VERSION, true)).isEqualTo(true)
+            }
             assertThat(requests.toList()).isEqualTo(
                 listOf(
                     "GET /api/v1/profile Bearer token []",
@@ -59,6 +66,7 @@ class ProfileLockApiTest {
                     "PATCH /api/v1/accounts/update_credentials Bearer token [locked=false]",
                     "GET /api/v1/profile Bearer token []",
                     "PATCH /api/v1/profile Bearer token [locked=true]",
+                    "PATCH /api/v1/profile Bearer original [locked=true]",
                 )
             )
         } finally {

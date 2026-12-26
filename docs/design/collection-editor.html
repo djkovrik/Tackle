@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Редактор коллекции · D08.22 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+h3 { flex: 1 1 min-content; max-width: none; overflow-wrap: normal }
+.bar { column-gap: 0 }
+.bar button { flex: none }
+.bar .manage { margin-left: auto }
+.results { overflow-y: auto; scrollbar-width: thin; flex: 1 }
+:root:has(#height [value=compact]:checked) .scene { height: 388px }
+.bar h3 { font-size: 1.125em; overflow-wrap: anywhere }
+.action, .save { font-size: .9em; font-weight: 600; color: var(--accent); padding: 0 12px }
+.bar .save { margin-left: auto }
+.results { padding: 14px 16px; scroll-padding: 12px }
+fieldset { border: none; min-width: 0; padding: 0; margin: 0 }
+.field { display: block; position: relative }
+.field input, textarea {
+  display: block; width: 100%; padding: 14px 12px; color: inherit; caret-color: var(--accent);
+  border-radius: 8px; border: 1px solid var(--muted); background: transparent; font: inherit; resize: none;
+}
+.field :focus-visible { outline: 2px solid var(--accent) }
+.field > span, .hint, small, legend { font-size: .8125em; line-height: 1.385; color: var(--muted) }
+.field > span { display: block; margin-bottom: 6px }
+.outline > span { position: absolute; top: 0; transform: translateY(-50%); left: 9px; padding: 0 4px; background: var(--surface) }
+.outline:has(:placeholder-shown:not(:focus)) > span { top: 15px; transform: none; font-size: 1em; pointer-events: none }
+.soft textarea { background: var(--neutral); border-color: transparent; outline: none }
+.soft:focus-within > span { text-decoration: underline; text-underline-offset: 3px }
+.field:focus-within > span, legend { color: var(--accent); font-weight: 600 }
+.hint { display: flex; justify-content: space-between; gap: 8px; margin: 4px 4px 18px }
+.hint span:last-child { white-space: nowrap }
+.field:has([aria-invalid=true]) > span, .invalid, .error { color: var(--error) }
+.field [aria-invalid=true] { border-color: var(--error); outline-color: var(--error) }
+.choice { display: flex; gap: 12px; min-height: 48px; align-items: center; cursor: pointer; padding: 6px 0 }
+.choice input { flex: none; margin: 0; cursor: inherit; appearance: none; border: 2px solid var(--muted); width: 20px; height: 20px; border-radius: 20px }
+.choice input:focus-visible { outline-offset: 2px }
+.choice input:checked { border-color: var(--accent); background: var(--accent) }
+.choice [type=radio]:checked { box-shadow: inset 0 0 0 3px var(--surface) }
+.choice [role=switch] { width: 40px; height: 24px; margin-left: auto; background: var(--neutral) }
+[role=switch]::before { content: ''; display: block; margin: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted) }
+[role=switch]:checked::before { transform: translateX(16px); background: var(--on-accent) }
+small { display: block; margin-top: 3px }
+.choice:last-child { margin-top: 8px }
+.dock { padding: 8px 16px; border-top: 1px solid var(--line) }
+.fill { width: 100%; margin-top: 14px; color: var(--on-accent); background: linear-gradient(var(--accent),var(--accent)) center / 100% calc(100% - 8px) no-repeat; border-radius: 28px }
+.fill:hover { background: var(--accent) }
+.dock .fill { margin: 0 }
+button:disabled, fieldset:disabled { opacity: .55; cursor: default }
+.notice { padding: 12px; border-radius: 12px; background: var(--neutral); margin-bottom: 24px; font-size: .94em }
+.notice button { margin-left: auto }
+.scene { position: relative }
+.panel { position: absolute; inset: 0; background: #10081470; display: grid; align-items: center; overflow: auto; padding: 16px }
+.panel section { padding: 20px; border-radius: 20px; background: var(--surface) }
+.panel h3 { margin-bottom: 12px }
+.panel button { margin-left: auto }
+footer { margin-top: 12px }
+</style></head><body>
+<nav><a href="collection-detail.html#C">← Управление коллекцией</a> D08.22 · Tackle</nav>
+<h1>Редактор коллекции</h1>
+<p>Измените видимость «Велогорода» и попробуйте сохранить правки. Выберите «Пустые поля», чтобы начать с чистого листа.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Высота<select id="height"><option value="full">Обычная</option><option value="compact">С клавиатурой</option></select></label>
+  <label>Режим<select id="source"><option value="create">Создание</option><option value="edit">Правка</option></select></label>
+  <label>Сценарий<select id="state">
+    <option value="ready">Велогород</option><option value="empty">Пустые поля</option>
+    <option value="long">Лимиты превышены</option><option value="error">Ошибка сохранения</option>
+    <option value="paused">Ввод приостановлен</option>
+  </select></label>
+  <button type="button" id="reset" class="action">Сбросить изменения</button>
+</form>
+<main></main>
+<footer>Данные и ответы сервера вымышлены. При открытой клавиатуре показываем только доступную высоту. Выход с несохранёнными изменениями требует подтверждения. <a href="fields.html#approved">Поля · D05.2</a> · <a href="choices.html#B">Выбор · D05.3</a></footer>
+<script>
+const get = id => document.getElementById(id)
+const examples = [
+  ['A','Под полями','Два поля с контуром. Кнопка прокручивается вместе с формой.'],
+  ['B','Утверждён B + C','Кнопка в шапке, описание без рамки. Оба варианта видимости показаны сразу.'],
+  ['C','Внизу','Оба варианта видимости на экране. Кнопка остаётся над клавиатурой.']
+]
+const icons = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg>'
+const empty = { name: '', description: '', discoverable: false, sensitive: false }
+const sample = {
+  ...empty, name: 'Велогород', description: 'Авторы, которые пишут о велодорожках, городских маршрутах и поездках на работу.'
+}
+
+function render() {
+  const edit = get('source').value === 'edit'
+  const scenario = get('state').value
+  const initial = edit ? { ...sample, discoverable: true } : empty
+  const draft = { ...sample, discoverable: edit }
+  if (scenario === 'empty') Object.assign(draft, empty)
+  if (scenario === 'long') {
+    draft.name = 'Велогород 🚲 Маршруты на каждый день и выходные'
+    draft.description += ' Здесь же ищите анонсы совместных прогулок по выходным.'
+  }
+  if (scenario === 'error' || scenario === 'paused') draft.sensitive = true
+  document.querySelector('main').replaceChildren()
+  for (const [id, title, summary] of examples) {
+    const article = document.createElement('article')
+    article.id = id
+    article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${summary}</p><div class="viewport"><div class="scene"></div></div>`
+    document.querySelector('main').append(article)
+    editor(article.querySelector('.scene'), id, edit, scenario, initial, draft)
+  }
+}
+
+function editor(scene, id, edit, scenario, initial, draft) {
+  const save = `<button class="save ${id === 'B' ? '' : 'fill'}">${edit ? 'Сохранить' : 'Создать'}</button>`
+  const visibility = id !== 'A' ? `<fieldset><legend>Видимость</legend>
+    <label class="choice"><input type="radio" required name="visibility${id}" value="link">
+      <span>По ссылке<small>Коллекцию увидят все, у кого есть ссылка.</small></span></label>
+    <label class="choice"><input type="radio" required name="visibility${id}" value="listed">В профиле и рекомендациях</label>
+    </fieldset>` : `<label class="choice"><span>Показывать в профиле и рекомендациях<small class="access"></small></span>
+      <input type="checkbox" role="switch" value="listed"></label>`
+  scene.innerHTML = `
+    <div class="bar"><button class="back" aria-label="Назад">${icons}</button>
+      <h3>${edit ? 'Правка коллекции' : 'Новая коллекция'}</h3>${id === 'B' ? save : ''}</div>
+    <div class="results">
+      <div class="notice" role="status" hidden></div>
+      <fieldset class="fields">
+        <label class="field outline"><span>Название</span>
+          <input type="text" required placeholder=" " aria-describedby="name${id}"></label>
+        <div id="name${id}" class="hint"><span></span><span></span></div>
+        <label class="field ${id === 'A' ? 'outline' : 'soft'}"><span>Описание</span>
+          <textarea rows="3" placeholder=" " aria-describedby="desc${id}"></textarea></label>
+        <div id="desc${id}" class="hint"><span></span><span></span></div>
+        ${visibility}
+        <label class="choice"><span>Деликатный контент<small>Показывать предупреждение перед описанием и списком аккаунтов.</small></span>
+          <input type="checkbox" role="switch" value="sensitive"></label>
+      </fieldset>
+      ${id === 'A' ? save : ''}
+    </div>
+    ${id === 'C' ? `<div class="dock">${save}</div>` : ''}
+    <div class="panel" hidden></div>`
+  const find = selector => scene.querySelector(selector)
+  const name = find('[type=text]'), description = find('textarea')
+  const listed = find('[value=listed]'), sensitive = find('[value=sensitive]')
+  const fields = find('.fields'), action = find('.save'), back = find('.back')
+  const notice = find('.notice'), panel = find('.panel')
+  name.value = draft.name
+  description.value = draft.description
+  listed.checked = draft.discoverable
+  const link = find('[value=link]')
+  if (link) link.checked = !draft.discoverable
+  sensitive.checked = draft.sensitive
+  let paused = scenario === 'paused'
+  let busy = false
+  let touched = false
+  function changed() {
+    return name.value !== initial.name || description.value !== initial.description ||
+      listed.checked !== initial.discoverable || sensitive.checked !== initial.sensitive
+  }
+  function check(input, limit) {
+    const length = Array.from(input.value).length
+    const blank = input.required && !input.value.trim()
+    const excess = length > limit
+    const invalid = excess || (blank && (touched || length > 0))
+    const hint = get(input.getAttribute('aria-describedby'))
+    input.setAttribute('aria-invalid', invalid)
+    hint.classList.toggle('invalid', invalid)
+    hint.firstElementChild.textContent = excess ? 'Уберите лишние символы' : blank ? 'Введите название' : ''
+    hint.lastElementChild.textContent = `${length} / ${limit}`
+    return !blank && !excess
+  }
+  function refresh() {
+    const nameOk = check(name, 40)
+    const descOk = check(description, 100)
+    fields.disabled = paused || busy
+    back.disabled = busy
+    action.disabled = fields.disabled || !nameOk || !descOk || (link && !link.checked && !listed.checked)
+    if (!link) find('.access').textContent = listed.checked
+      ? 'Коллекцию также можно открыть по ссылке.' : 'Коллекция доступна всем, у кого есть ссылка.'
+  }
+  fields.oninput = event => {
+    if (event.target === name) touched = true
+    notice.hidden = true
+    refresh()
+  }
+  function showPanel(title, confirm) {
+    for (const child of scene.children) child.inert = child !== panel
+    panel.hidden = false
+    panel.innerHTML = `<section role="dialog" aria-labelledby="dialog${id}">
+      <h3 id="dialog${id}"></h3>
+      ${confirm ? '<p>Все изменения будут потеряны.</p><button class="action stay">Продолжить правку</button>' : ''}
+      <button class="action close">${confirm ? 'Выйти без сохранения' : 'Вернуться к примеру'}</button></section>`
+    find('h3[id]').textContent = title
+    find('.close').onclick = () => {
+      editor(scene, id, edit, 'ready', initial, confirm ? initial : draft)
+      scene.querySelector('.back').focus()
+    }
+    if (confirm) find('.stay').onclick = () => {
+      panel.hidden = true
+      for (const child of scene.children) child.inert = false
+      back.focus()
+    }
+    panel.onkeydown = event => {
+      if (event.key === 'Escape') find('.panel button').click()
+    }
+    find('.panel button').focus()
+  }
+  back.onclick = () => showPanel(changed() ? 'Выйти без сохранения?' : 'Редактор закрыт', changed())
+  function request() {
+    if (busy || (!paused && action.disabled)) return
+    busy = true
+    refresh()
+    notice.hidden = false
+    notice.classList.remove('error')
+    notice.textContent = paused ? 'Проверяем доступность…' : 'Сохраняем…'
+    find('.results').scrollTop = 0
+    setTimeout(() => {
+      if (!scene.isConnected) return
+      busy = false
+      if (paused) {
+        paused = false
+        notice.textContent = 'Коллекции доступны. Изменения ещё не сохранены.'
+        refresh()
+        name.focus()
+      } else {
+        showPanel(edit ? 'Изменения сохранены' : 'Коллекция создана', false)
+      }
+    }, 650)
+  }
+  action.onclick = request
+  if (paused || scenario === 'error') {
+    notice.hidden = false
+    notice.classList.add('error')
+    notice.textContent = paused ? 'Коллекции временно недоступны. Ввод приостановлен.' : 'Не удалось сохранить коллекцию. Ваши правки остались в форме.'
+    const retry = document.createElement('button')
+    retry.className = 'action'
+    retry.textContent = paused ? 'Проверить доступность' : 'Повторить'
+    retry.onclick = request
+    notice.append(retry)
+  }
+  refresh()
+}
+get('source').onchange = get('state').onchange = get('reset').onclick = render
+for (const key of ['width', 'scale']) {
+  const control = get(key)
+  control.onchange = () => document.documentElement.style.setProperty('--' + key, control.value + (key === 'width' ? 'px' : ''))
+  control.onchange()
+}
+render()
+</script></body></html>

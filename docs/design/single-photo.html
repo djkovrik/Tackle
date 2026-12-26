@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Одно фото в посте · D06.6 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+
+.action {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+button { border-radius: 8px }
+button:hover { background: var(--neutral) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+output { display: block; color: var(--muted); font-variant-numeric: tabular-nums }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+
+
+.frame { position: relative; margin-top: 8px; border-radius: 12px; overflow: hidden; background: var(--neutral) }
+button { font: inherit; cursor: pointer; padding: 0; border: none; background: transparent; color: inherit }
+.open { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; overflow: hidden }
+.photo { display: block; width: 100%; aspect-ratio: var(--ratio); background: url("single-sample.png") center / cover no-repeat }
+.open .photo { position: absolute; left: 0; top: var(--focus); transform: translateY(calc(-1 * var(--focus))) }
+.alt { position: absolute; color: white; font-size: .75em; font-weight: 600; left: 0; bottom: 0; min-width: 48px; min-height: 48px; padding: 8px }
+.alt span { display: block; padding: 4px 7px; border-radius: 8px; background: #101016cc }
+.alt:hover { background: transparent }
+.alt:hover span { background: #101016 }
+.frame button:focus-visible { outline: 3px solid white; outline-offset: -5px; box-shadow: inset 0 0 0 6px #15121a }
+.open:focus-visible::after { content: ""; position: absolute; inset: 0; outline: inherit; outline-offset: inherit; box-shadow: inherit }
+dialog { width: min(94vw, 760px); border: none; padding: 16px; border-radius: 20px; background: var(--surface); color: var(--ink) }
+dialog::backdrop { background: #08060cba }
+#full { max-width: calc(70vh * var(--ratio)); margin: auto; border-radius: 12px }
+#full[hidden] { display: none }
+dialog button { color: var(--accent); min-height: 48px; padding: 0 12px }
+dialog p { color: inherit; margin-top: 8px; font-size: calc(16px * var(--scale)) }
+dialog nav { margin-bottom: 8px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D06.6 · Утверждён C</nav>
+<h1>Одно фото в посте</h1>
+<p>Все пять форматов получены из одного снимка маяка. Сначала выбираем исходный кадр, затем сравниваем его в ленте.</p>
+<p>В варианте C обрезаем только снимки выше формата 4:5. При кадрировании учитываем точку фокуса автора. Если она не задана, используем центр снимка. Нажмите на фото для просмотра целиком или на ALT для описания.</p>
+<form>
+  <label>Исходный кадр<select id="ratio"><option>9:16</option><option>4:5</option><option>1:1</option><option>16:9</option><option>3:1</option></select></label>
+  <label>Фокус в B и C<select id="focus"><option value="center">Центр</option><option value="top">Верх</option><option value="bottom">Низ</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+</svg>
+<main></main>
+<footer>Во всех вариантах используется <a href="post-layout.html#C">компоновка поста C</a>. Фото занимает всю ширину текста.
+Высота и доля видимого кадра измерены без учёта скруглений и плашки ALT. 1 dp равен 1 CSS px. Действия под постом показаны для сравнения.</footer>
+<dialog aria-labelledby="heading" aria-describedby="description">
+  <nav><h2 id="heading"></h2><button autofocus>Закрыть</button></nav>
+  <div id="full" class="photo"></div>
+  <p id="description"></p>
+</dialog>
+<script>
+const layouts = [
+  ['A', 'Без обрезки', 'Высота зависит от снимка', 0],
+  ['B', 'До квадрата', 'Высота до 100% ширины', 1],
+  ['C', 'До формата 4:5 · утверждён', 'Высота до 125% ширины', 4/5]
+]
+const description = 'Маяк на берегу в лучах заходящего солнца.'
+const main = document.querySelector('main')
+const ratio = document.querySelector('#ratio')
+const dialog = document.querySelector('dialog')
+dialog.querySelector('button').onclick = () => dialog.close()
+dialog.querySelector('#description').textContent = description
+
+function action(kind, label, number = '') {
+  return `<span class="action" role="img" aria-label="${label} ${number}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>${number}</span>`
+}
+
+main.innerHTML = layouts.map(([id, title, hint]) => `
+  <article id="${id}">
+    <h2><span>${id}</span>${title}</h2>
+    <p>${hint}</p>
+    <output></output>
+    <div class="viewport scene">
+      <section class="post">
+        <header>
+          <span class="avatar" aria-hidden="true">М</span>
+          <div>Мира Левина<small>@mira@social.example <time>· 5 мин</time></small></div>
+        </header>
+        До маяка добрались к закату.
+        <div class="frame">
+          <button class="open" aria-label="Открыть фото целиком. ${description}"><span class="photo" aria-hidden="true"></span></button>
+          <button class="alt" aria-label="ALT · Описание фото"><span>ALT</span></button>
+        </div>
+        <div class="actions">
+          ${action('reply', 'Ответы', 3)}${action('boost', 'Продвижение', 7)}${action('star', 'Избранное', 24)}
+          ${action('share', 'Поделиться')}${action('actions', 'Меню поста')}
+        </div>
+      </section>
+    </div>
+  </article>`).join('')
+
+main.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  const full = button.classList.contains('open')
+  dialog.querySelector('#heading').textContent = full ? 'Фото ' + ratio.value : 'Описание фото'
+  dialog.querySelector('#full').hidden = !full
+  dialog.showModal()
+})
+
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+  const [w, h] = ratio.value.split(':').map(Number)
+  style.setProperty('--ratio', w / h)
+  const focus = document.querySelector('#focus').value
+  style.setProperty('--focus', {center: '50%', top: '0%', bottom: '100%'}[focus])
+  for (const [id, , , minimumRatio] of layouts) {
+    document.querySelector('#' + id + ' .frame').style.aspectRatio = Math.max(w / h, minimumRatio)
+  }
+}
+document.querySelector('form').addEventListener('change', resize)
+resize()
+
+const observer = new ResizeObserver(() => {
+  for (const article of main.children) {
+    const height = selector => article.querySelector(selector).getBoundingClientRect().height
+    const visible = Math.round(100 * height('.frame') / height('.photo'))
+    article.querySelector('output').textContent = `Фото ${Math.round(height('.frame'))} dp · Видно ${visible}% кадра`
+  }
+})
+main.querySelectorAll('.frame, .photo').forEach(element => observer.observe(element))
+</script>
+</body>
+</html>

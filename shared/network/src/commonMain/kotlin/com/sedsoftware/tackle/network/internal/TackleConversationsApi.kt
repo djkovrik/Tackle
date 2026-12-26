@@ -14,7 +14,7 @@ internal abstract class TackleConversationsApi(
 
     override suspend fun conversations(maxId: String?): ConversationPage =
         doRequestWithHeaders<List<ConversationResponse>, ConversationPage>(
-            requestUrl = "$instanceUrl/api/v1/conversations",
+            requestUrl = "${requestHost()}/api/v1/conversations",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { items, headers ->
@@ -26,7 +26,7 @@ internal abstract class TackleConversationsApi(
 
     override suspend fun readConversation(id: String): Conversation =
         doRequest<ConversationResponse, Conversation>(
-            requestUrl = "$instanceUrl/api/v1/conversations",
+            requestUrl = "${requestHost()}/api/v1/conversations",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = ConversationMapper::map,
@@ -36,7 +36,7 @@ internal abstract class TackleConversationsApi(
 
     override suspend fun deleteConversation(id: String) =
         executeRequest(
-            requestUrl = "$instanceUrl/api/v1/conversations",
+            requestUrl = "${requestHost()}/api/v1/conversations",
             requestMethod = HttpMethod.Delete,
             authenticated = true,
             responseMapper = { Unit },

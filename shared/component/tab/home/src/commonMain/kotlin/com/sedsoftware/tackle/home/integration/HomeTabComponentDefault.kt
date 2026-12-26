@@ -35,6 +35,10 @@ class HomeTabComponentDefault(
             timeline = Timeline.Home,
         )
 
+    override fun onFindPeopleClick() {
+        output(ComponentOutput.HomeTab.FindPeopleRequested)
+    }
+
     override fun onNewPostClick() {
         output(ComponentOutput.HomeTab.EditorRequested)
     }

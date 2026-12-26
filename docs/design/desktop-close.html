@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Закрытие окна Desktop · D08.72 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 400px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+button svg { width:20px; height:20px; flex:none }
+
+[hidden] { display:none }
+.viewport { border-radius:12px }
+.scene { display:grid; min-height:480px; grid-template-rows:auto 1fr; grid-template-columns:minmax(0,1fr) }
+header { display:flex; align-items:center; justify-content:space-between; background:var(--neutral); padding-left:16px; font-size:.875em; font-weight:600 }
+.close { border-radius:0 }
+.close:hover { background:var(--error); color:var(--surface) }
+.editor, .overlay { grid-area:2/1 }
+.editor { padding:20px; display:flex; flex-direction:column; gap:16px }
+h3, h4 { margin:0; font-size:1.25em; font-weight:600; letter-spacing:-.025em }
+.user { display:flex; align-items:center; gap:12px; font-size:.875em }
+.user span { display:grid; place-items:center; width:44px; height:44px; flex:none; background:var(--tint); border-radius:50%; color:var(--accent); font-weight:600 }
+.editor label { color:var(--muted); font-size:.875em }
+textarea, input {
+  width:100%; display:block; margin-top:4px; padding:12px; border:1px solid var(--line);
+  border-radius:10px; color:var(--ink); font:inherit; background:transparent; resize:none
+}
+.attachment { padding:12px; background:var(--neutral); border-radius:12px; font-size:.875em }
+.overlay { display:grid; place-items:center; padding:12px; background:#11081655; z-index:1 }
+.prompt { padding:20px; border-radius:20px; max-width:380px; width:100%; background:var(--surface); box-shadow:0 6px 24px #14081b26 }
+.prompt p { margin:8px 0 16px; font-size:.9375em; color:var(--on-neutral) }
+.actions { display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end }
+button { padding:8px; font-weight:600; color:var(--accent); max-width:100% }
+.actions button { font-size:.875em }
+.discard { color:var(--error) }
+#C .prompt { background:var(--neutral); box-shadow:none; max-width:none; border-radius:12px; padding:16px }
+#C .actions button:hover { background:var(--surface) }
+.closed { grid-area:1/1/3/2; place-self:center; text-align:center }
+.closed button { margin:auto }
+output { display:block; min-height:3em; color:var(--muted) }
+footer { margin-top:20px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.72 · Desktop</nav>
+<h1>Закрытие окна Desktop</h1>
+<p>Утверждён <a href="#B">B «Диалог с пояснением»</a> со всеми рекомендациями. Нажмите «Остаться» или Escape, затем попробуйте снова закрыть окно крестиком.</p>
+<form>
+  <label>Сценарий<select id="scenario">
+    <option value="profile">Правки профиля</option>
+    <option value="post">Новый пост</option>
+    <option value="clean">Без изменений</option>
+    <option value="saving">Сохранение в процессе</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option>320</option><option selected>400</option><option>520</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Окна независимы. Поля доступны только для чтения. Пример не сохраняет данные и не публикует посты.
+В сценарии сохранения нажмите «Завершить сохранение», чтобы имитировать ответ сервера.
+<a href="https://www.lazyweb.com/">Lazyweb</a> — Front и DocuSign. <a href="desktop-close.png">Эскизы</a></footer>
+<script>
+const form = document.querySelector('form')
+const main = document.querySelector('main')
+const scenario = document.querySelector('#scenario')
+const variants = [
+  ['A', 'Общий диалог', 'Одно предупреждение для всех форм. Пользователю нужно вспомнить, что именно он менял.'],
+  ['B', 'Диалог с пояснением', 'Перед закрытием видно, что будет потеряно. Фокус на «Остаться» защищает от случайного Enter.'],
+  ['C', 'Внутри формы', 'Предупреждение оставляет правки на виду. В длинной форме оно может сдвинуть поля.']
+]
+
+function example([id, title, description]) {
+  const post = scenario.value === 'post'
+  let saving = scenario.value === 'saving'
+  const dirty = post || scenario.value === 'profile'
+  const consequence = id === 'A' ? 'Несохранённые изменения будут потеряны.'
+    : post ? 'Текст публикации и вложения будут потеряны.' : 'Изменения профиля не сохранятся.'
+  const prompt = `
+    <section hidden class="prompt" role="${id === 'C' ? 'group' : 'alertdialog'}"
+             aria-labelledby="title-${id}" aria-describedby="message-${id}">
+      <h4 id="title-${id}">Закрыть Tackle?</h4>
+      <p id="message-${id}">${consequence}</p>
+      <div class="actions">
+        <button class="stay">Остаться</button>
+        <button class="discard">Закрыть без сохранения</button>
+      </div>
+    </section>`
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `
+    <h2><span>${id}</span>${title}</h2>
+    <p>${description}</p>
+    <div class="viewport scene">
+      <header>Tackle<button class="close" aria-label="Закрыть Tackle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
+      </button></header>
+      <div class="editor">
+        <h3>${post ? 'Новая публикация' : 'Изменить профиль'}</h3>
+        ${id === 'C' ? prompt : ''}
+        <div class="user"><span>АК</span><div>Анна Котова<p>@anna@mastodon.social</p></div></div>
+        ${post ? `
+          <label>Текст публикации<textarea readonly rows="4">Утро у Финского залива. Впервые за неделю вышло солнце!</textarea></label>
+          <div class="attachment">Фото · zaliv.jpg</div>` : `
+          <label>Имя<input readonly value="Анна Котова"></label>
+          <label>О себе<textarea readonly rows="3">Снимаю на плёнку.${scenario.value === 'clean' ? '' : ' Живу у Финского залива.'}</textarea></label>`}
+        <p class="progress" ${saving ? '' : 'hidden'}>Сохраняем профиль…</p>
+      </div>
+      ${id === 'C' ? '' : `<div class="overlay" hidden>${prompt}</div>`}
+      <div class="closed" hidden>Окно закрыто<button class="reopen">Открыть пример снова</button></div>
+    </div>
+    <output></output>
+    <button class="finish" ${saving ? '' : 'hidden'}>Завершить сохранение</button>`
+  const find = selector => article.querySelector(selector)
+  const close = find('.close')
+  const stay = find('.stay')
+  const status = find('output')
+  const panel = find('.prompt')
+
+  let previous = find('textarea')
+  find('.editor').addEventListener('focusin', e => { if (e.target.matches('textarea,input')) previous = e.target })
+  function confirm(show) {
+    panel.hidden = !show
+    if (id !== 'C') {
+      find('.overlay').hidden = !show
+      find('.editor').inert = show
+    }
+  }
+  function exit() {
+    confirm(false)
+    find('header').hidden = find('.editor').hidden = true
+    find('.closed').hidden = false
+    status.textContent = dirty ? 'Изменения потеряны.' : 'Нет несохранённых изменений.'
+    find('.reopen').focus()
+  }
+  close.onclick = () => {
+    if (saving) {
+      status.textContent = 'Дождитесь окончания сохранения и закройте окно ещё раз.'
+    } else if (dirty) {
+      status.textContent = ''
+      confirm(true)
+      stay.focus()
+    } else exit()
+  }
+  stay.onclick = () => {
+    confirm(false)
+    status.textContent = 'Окно осталось открытым. Правки на месте.'
+    previous.focus({preventScroll:true})
+  }
+  article.onkeydown = event => {
+    if (event.key === 'Escape' && !panel.hidden) {
+      event.preventDefault()
+      stay.click()
+    }
+  }
+  find('.discard').onclick = exit
+  find('.reopen').onclick = () => {
+    const fresh = example([id, title, description])
+    article.replaceWith(fresh)
+    fresh.querySelector(dirty ? '.stay' : '.close').focus()
+  }
+  find('.finish').onclick = () => {
+    saving = false
+    find('.finish').hidden = find('.progress').hidden = true
+    status.textContent = 'Профиль сохранён. Теперь окно можно закрыть.'
+    close.focus()
+  }
+  confirm(dirty)
+  return article
+}
+
+function layout() {
+  document.documentElement.style.setProperty('--width', document.querySelector('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', document.querySelector('#scale').value)
+}
+function render() {
+  main.replaceChildren(...variants.map(example))
+  layout()
+  main.querySelector('.prompt:not([hidden]) .stay')?.focus({preventScroll:true})
+}
+form.onchange = event => event.target === scenario ? render() : layout()
+form.onreset = () => queueMicrotask(render)
+render()
+</script>
+</body>
+</html>

@@ -26,5 +26,12 @@ interface EditorHeaderComponent {
         val statusVisibility: StatusVisibility,
         val statusVisibilityPickerDisplayed: Boolean,
         val sendButtonAvailable: Boolean,
+        val recentLocales: List<AppLocale> = emptyList(),
     )
+}
+
+// Share the same limits between the picker and the store, including late selections.
+fun editorAudiences(source: StatusVisibility?, allowDirect: Boolean): ClosedRange<StatusVisibility> {
+    val last = if (allowDirect) StatusVisibility.DIRECT else StatusVisibility.PRIVATE
+    return (source ?: StatusVisibility.PUBLIC).coerceAtMost(last)..last
 }

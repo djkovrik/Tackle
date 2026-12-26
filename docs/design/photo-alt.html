@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALT в мозаике · D06.4.2 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+
+
+
+.action {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+button { border-radius: 8px }
+button:hover { background: var(--neutral) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+[aria-pressed=true] { color: var(--accent) }
+
+
+output { display: block; color: var(--muted); font-variant-numeric: tabular-nums }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+
+.media { position: relative }
+.frame { position: relative; background: var(--neutral) }
+.gallery {
+  margin-top: 8px;
+  display: grid; gap: 4px; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr;
+  aspect-ratio: 16/10; border-radius: 12px; overflow: hidden;
+}
+.frame:first-child:nth-last-child(3) { grid-row: span 2 }
+button { font: inherit; cursor: pointer; padding: 0; border: none; background: transparent; color: inherit }
+.open, .photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0 }
+.photo { container-type: size; overflow: hidden; display: grid; place-content: center; pointer-events: none }
+/* Cover the frame with one square quadrant. Inset the crop by 1% to avoid sampling adjacent pixels. */
+.photo::before {
+  content: ""; width: 100cqmax; height: 100cqmax;
+  background: url("photo-samples.png") var(--x) var(--y) / 204% 204% no-repeat;
+}
+
+[data-photo="0"], [data-photo="4"] { --x: 1%; --y: 1% }
+[data-photo="1"], [data-photo="5"] { --x: 99%; --y: 1% }
+[data-photo="2"], [data-photo="6"] { --x: 1%; --y: 99% }
+[data-photo="3"], [data-photo="7"] { --x: 99%; --y: 99% }
+.extra::before { background-image: url("photo-extra.png") }
+.alt, .counter { position: absolute; color: white; font-weight: 600; line-height: 1.2 }
+.alt {
+  left: 0; bottom: 0; width: 48px; height: 48px; display: grid; align-items: end; justify-items: start;
+  padding: 4px; font-size: min(.75em, 14px);
+}
+.alt:hover { background: transparent }
+.alt span { padding: 4px 6px; border-radius: 8px; background: #101016cc }
+.counter {
+  inset: 0; display: grid; place-items: center; background: #08060c8c;
+  font-size: min(1.5em, 28px); font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.open:focus-visible, .alt:focus-visible { outline: 3px solid white; outline-offset: -5px; box-shadow: inset 0 0 0 6px #15121a }
+.captions {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; min-width: 48px;
+  color: var(--accent); font-weight: 600; font-size: .875em;
+}
+.captions svg { flex: none }
+#description section { margin: 12px 0; font-size: calc(16px * var(--scale)) }
+#description h3 { margin: 0; font-size: 1em }
+#description p { margin-top: 4px }
+
+dialog {
+  width: min(94vw, 660px); max-height: 94dvh; overflow: auto; overscroll-behavior: contain;
+  border: none; padding: 12px; border-radius: 20px; background: var(--surface); color: var(--ink);
+}
+dialog::backdrop { background: #08060cba }
+dialog nav { gap: 4px; margin-bottom: 8px }
+dialog button { color: var(--accent); min-height: 48px; min-width: 48px; padding: 0 8px }
+dialog button[aria-disabled=true] { opacity: .4; cursor: default }
+dialog p { color: inherit; margin-top: 8px; font-size: calc(16px * var(--scale)) }
+#full { width: min(100%, 60dvh); margin: auto; touch-action: pan-y pinch-zoom; user-select: none }
+#full .photo { position: relative; aspect-ratio: 1; height: auto; border-radius: 12px }
+#controls { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px }
+#controls button { font-size: 24px }
+#position { font-size: calc(16px * var(--scale)); font-variant-numeric: tabular-nums }
+[hidden] { display: none !important }
+@media (max-width: 351px) { body { padding-inline: 0 } nav, form, body > p, h1, footer, article > :not(.viewport) { padding-inline: 8px } }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D06.4.2 · Утверждён B</nav>
+<h1>ALT в мозаике</h1>
+<p>В варианте B одна плашка ALT слева внизу мозаики открывает все доступные описания с исходными номерами фото. Если описаний нет, плашка скрыта.</p>
+<p>Выберите «Только после 4-го» при 5–8 фото. В A эти описания можно прочесть в просмотрщике. Нажмите на +N и листайте от четвёртого фото жестом, кнопками или клавишами ← и →.</p>
+<form>
+  <label>Фото<select id="count"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option><option>8</option></select></label>
+  <label>Описания<select id="coverage">
+    <option value="all">У всех фото</option><option value="some">У части фото</option>
+    <option value="extra">Только после 4-го</option><option value="none">Нет описаний</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+</svg>
+<main></main>
+<footer>Во всех вариантах используется <a href="post-layout.html#C">компоновка поста C</a>. <a href="post-photos.html#B">Мозаика B</a> сохраняет пропорции 16:10, радиус 12 dp и зазор 4 dp. 1 dp равен 1 CSS px. Действия под постом показаны для сравнения.</footer>
+<dialog aria-labelledby="heading" aria-describedby="description">
+  <nav><h2 id="heading"></h2><button autofocus>Закрыть</button></nav>
+  <div id="full"></div>
+  <div id="controls">
+    <button id="prev" aria-label="Предыдущее фото">←</button>
+    <span id="position" aria-live="polite"></span>
+    <button id="next" aria-label="Следующее фото">→</button>
+  </div>
+  <div id="description" aria-live="polite"></div>
+</dialog>
+<script>
+const layouts = [
+  ['A', 'ALT на каждом фото'],
+  ['B', 'Одна плашка ALT'],
+  ['C', 'Кнопка под мозаикой']
+]
+const descriptions = [
+  'Узкая дорожка вдоль озера уходит за поворот. Вдоль берега растут кипарисы, вдали видны горы.',
+  'Оранжевый туристический велосипед с сумками у каменной ограды на берегу озера.',
+  'Вид сверху на белую деревянную лодку с двумя вёслами в прозрачной бирюзовой воде.',
+  'Красный маяк на каменистом мысу. Солнце садится за горы и отражается в озере.',
+  'Жёлтый каяк у берега озера.',
+  'Кафе на берегу с видом на воду.',
+  'Каменный мост над водой.',
+  'Парусник на озере.'
+]
+const main = document.querySelector('main')
+const count = document.querySelector('#count')
+const dialog = document.querySelector('dialog')
+dialog.querySelector('button').onclick = () => dialog.close()
+
+function photo(index) {
+  return `<span class="photo${index >= 4 ? " extra" : ""}" data-photo="${index}" aria-hidden="true"></span>`
+}
+
+const coverage = document.querySelector('#coverage')
+function description(index) {
+  if (coverage.value === 'none' || (coverage.value === 'extra' && index < 4) ||
+      (coverage.value === 'some' && index % 2 === 0)) return ''
+  return descriptions[index]
+}
+
+function frame(index, individual) {
+  const extra = index === 3 ? Number(count.value) - 4 : 0
+  const text = description(index)
+  const label = `Открыть фото ${index + 1} из ${count.value}. ${extra > 0 ? 'Далее ещё ' + extra + ' фото. ' : ''}${text}`
+  const alt = individual && text
+    ? `<button class="alt" data-index="${index}" aria-label="ALT · Описание фото ${index + 1}"><span>ALT</span></button>`
+    : ''
+  return `<div class="frame">
+    <button class="open" data-index="${index}" aria-label="${label}">${photo(index)}
+      ${extra > 0 ? '<span class="counter" aria-hidden="true">+' + extra + '</span>' : ''}
+    </button>
+    ${alt}
+  </div>`
+}
+
+function action(kind, label, number = '') {
+  return `<span class="action" role="img" aria-label="${label} ${number}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>${number}</span>`
+}
+
+main.innerHTML = layouts.map(([id, title]) => `
+  <article id="${id}">
+    <h2><span>${id}</span>${title}</h2>
+    <output></output>
+    <div class="viewport scene">
+      <section class="post">
+        <header>
+          <span class="avatar" aria-hidden="true">М</span>
+          <div>Мира Левина<small>@mira@social.example <time>· 5 мин</time></small></div>
+        </header>
+        На выходных объехали озеро.
+        <div class="media"></div>
+        <div class="actions">
+          ${action('reply', 'Ответы', 3)}${action('boost', 'Продвижение', 7)}${action('star', 'Избранное', 24)}
+          ${action('share', 'Поделиться')}${action('actions', 'Меню поста')}
+        </div>
+      </section>
+    </div>
+  </article>`).join('')
+
+function describedPhotos() {
+  return Array.from({ length: Number(count.value) }, (_, i) => i).filter(description)
+}
+
+function render() {
+  const available = describedPhotos().length
+  for (const article of main.children) {
+    const frames = Array.from({ length: Math.min(4, Number(count.value)) }, (_, i) => frame(i, article.id === 'A'))
+    const media = article.querySelector('.media')
+    media.innerHTML = `<div class="gallery" role="group" aria-label="Фотографии">${frames.join('')}</div>`
+    if (!available || article.id === 'A') continue
+    media.insertAdjacentHTML('beforeend', article.id === 'B'
+      ? '<button class="alt" aria-label="ALT · Описания фото"><span>ALT</span></button>'
+      : `<button class="captions"><svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="4"/><path d="M6 10h12M6 14h8"/>
+        </svg>Описания фото</button>`)
+  }
+}
+count.addEventListener('change', render)
+coverage.addEventListener('change', render)
+render()
+
+const full = dialog.querySelector('#full')
+const controls = dialog.querySelector('#controls')
+const prev = dialog.querySelector('#prev')
+const next = dialog.querySelector('#next')
+let current = 0
+
+function show(index) {
+  if (index < 0 || index >= Number(count.value)) return
+  current = index
+  full.innerHTML = full.hidden ? '' : photo(index)
+  dialog.querySelector('#position').textContent = (index + 1) + '/' + count.value
+  const text = description(index)
+  dialog.querySelector('#description').innerHTML = text ? `<p>${text}</p>` : ''
+  prev.setAttribute('aria-disabled', index === 0)
+  next.setAttribute('aria-disabled', index === Number(count.value) - 1)
+}
+
+main.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  const alt = !button.classList.contains('open')
+  controls.hidden = full.hidden = alt
+  const heading = dialog.querySelector('#heading')
+  if (button.hasAttribute('data-index')) {
+    const index = Number(button.dataset.index)
+    heading.textContent = alt ? 'Описание фото ' + (index + 1) : 'Фотографии'
+    dialog.setAttribute('aria-describedby', 'description')
+    show(index)
+  } else {
+    heading.textContent = 'Описания фото'
+    dialog.removeAttribute('aria-describedby')
+    full.replaceChildren()
+    dialog.querySelector('#description').innerHTML = describedPhotos().map(index =>
+      `<section><h3>Фото ${index + 1}</h3><p>${description(index)}</p></section>`
+    ).join('')
+  }
+  dialog.showModal()
+  dialog.scrollTop = 0
+})
+
+prev.onclick = () => show(current - 1)
+next.onclick = () => show(current + 1)
+dialog.addEventListener('keydown', event => {
+  if (full.hidden || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+  event.preventDefault()
+  show(current + (event.key === 'ArrowLeft' ? -1 : 1))
+})
+
+let start
+full.addEventListener('pointerdown', event => {
+  if (!event.isPrimary) return
+  start = event
+  full.setPointerCapture(event.pointerId)
+})
+full.addEventListener('pointercancel', () => start = null)
+full.addEventListener('pointerup', event => {
+  if (start?.pointerId !== event.pointerId) return
+  const dx = event.clientX - start.clientX
+  const dy = event.clientY - start.clientY
+  start = null
+  if (Math.abs(dx) > Math.max(32, Math.abs(dy))) show(current - Math.sign(dx))
+})
+
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').addEventListener('change', resize)
+resize()
+
+const observer = new ResizeObserver(() => {
+  for (const article of main.children) {
+    const height = selector => Math.round(article.querySelector(selector).getBoundingClientRect().height)
+    article.querySelector('output').textContent = `Галерея ${height('.gallery')} dp · Пост ${height('.post')} dp`
+  }
+})
+main.querySelectorAll('.media, .post').forEach(element => observer.observe(element))
+</script>
+</body>
+</html>

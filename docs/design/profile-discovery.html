@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Рекомендовать мой профиль · D08.43 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:enabled:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+button:disabled { opacity: .48; cursor: default }
+.scene { display: flex; flex-direction: column; height: 640px; container-type: inline-size }
+header { display: flex; flex-wrap: wrap; align-items: center; padding: 4px 10px 4px 4px; border-bottom: 1px solid var(--line) }
+header strong { font-size: 1.2em; font-weight: 600 }
+.save { margin-left: auto; font-size: .875em; color: var(--accent); font-weight: 600 }
+.content { overflow: auto; padding: 0 16px 20px; scrollbar-width: thin }
+
+.title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; padding-top: 16px }
+h3 { font-size: 1em; font-weight: 600; margin: 0 }
+.count, .limit, .empty, .notice { font-size: .875em; color: var(--muted) }
+.pair { display: flex; gap: 4px; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 0 }
+.edit { flex: 1; gap: 8px; padding: 4px 0; text-align: left; justify-content: space-between }
+.edit, .edit > span { min-width: 0; overflow-wrap: anywhere }
+.edit small { display: block; font-size: .875em; color: var(--muted) }
+.edit svg, .remove svg { width: 20px; height: 20px }
+.add, .undo { font-size: .875em; font-weight: 600; color: var(--accent) }
+.add { border: 1px solid var(--line); width: 100%; margin-top: 16px; gap: 8px }
+
+.scene { position: relative }
+.content { flex: 1 }
+.edit, .add { cursor: default }
+.edit:disabled, .add:disabled { opacity: 1 }
+section { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+section p, .sheet p { font-size: .875em; margin-top: 8px }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px }
+.choices button { font-size: .875em; font-weight: 600; color: var(--accent); border: 1px solid var(--line); flex: 1 0 auto; max-width: 100%; padding: 4px 12px }
+#A .choices { gap: 0 }
+#A .choices button { flex: 1; border-radius: 24px 0 0 24px }
+#A .choices button + button { border-radius: 0 24px 24px 0 }
+button[aria-pressed=true], button[aria-pressed=true]:hover { background: var(--tint); border-color: var(--accent) }
+button[aria-pressed=true]::before { content: "✓"; margin-right: 6px }
+.toggle, .open { width: 100%; padding: 0; justify-content: space-between; text-align: left; gap: 12px; font-weight: 600 }
+.open small { display: block; color: var(--accent); font-size: .875em; margin-top: 4px }
+.track { flex: none; padding: 2px; width: 52px; height: 32px; border: 2px solid var(--muted); background: var(--neutral); border-radius: 16px }
+.track::after { content: ""; display: block; border-radius: 50%; background: var(--muted); margin: 4px; width: 16px; height: 16px }
+[aria-checked=true] .track { background: var(--accent); border-color: var(--accent) }
+[aria-checked=true] .track::after { background: var(--on-accent); margin: 0 0 0 auto; width: 24px; height: 24px }
+.undo, .cancel, .reopen { margin: 8px auto 0; color: var(--accent); font-size: .875em; font-weight: 600 }
+.reopen { margin: auto }
+.overlay { position: absolute; inset: 0; background: #150B1D70; display: flex; align-items: flex-end }
+.sheet { width: 100%; max-height: 100%; overflow: auto; background: var(--surface); padding: 24px 16px 12px; border-radius: 24px 24px 0 0 }
+.sheet .choices { flex-direction: column }
+[hidden] { display: none }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.43 · Мой профиль</nav>
+<h1>Рекомендовать мой профиль</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Сервер может не сообщить текущую настройку. Попробуйте выбрать значение, отменить выбор или сохранить его. У каждого варианта свой черновик.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Ответ сервера<select id="scenario">
+    <option value="unknown">Неизвестно</option><option value="on">Включено</option><option value="off">Выключено</option>
+  </select></label>
+  <label>Коллекции<select id="collections"><option value="yes">Поддерживаются</option><option value="no">Не поддерживаются</option></select></label>
+</form>
+<main>
+  <article id="A"><h2><span>A</span>Два сегмента</h2><p>Оба ответа всегда на экране. Если значение неизвестно, ни один не выделен.</p></article>
+  <article id="B"><h2><span>B</span>Переключатель</h2><p>Когда значение неизвестно, вместо переключателя видны две кнопки.</p></article>
+  <article id="C"><h2><span>C</span>Нижняя шторка</h2><p>Строка показывает текущее значение. Нажмите на неё, чтобы выбрать другое.</p></article>
+</main>
+<footer>Поля показаны для контекста. Сохранение действует только в макете. Смена ответа сервера сбрасывает все черновики.
+  <br><a href="profile-fields.html#B">D08.42 · Поля профиля</a>
+</footer>
+<template>
+  <div class="viewport scene">
+    <header>
+      <button class="close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
+      <strong>Профиль</strong><button class="save" disabled>Сохранить</button>
+    </header>
+    <div class="content">
+      <div class="title"><h3>Поля профиля</h3><span class="count">2 из 4</span></div>
+      <div class="pairs"></div>
+      <button class="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Добавить поле</button>
+      <section>
+        <h3>Рекомендовать мой профиль</h3>
+        <button class="toggle" role="switch">Рекомендовать мой профиль<span class="track"></span></button>
+        <button class="open" aria-haspopup="dialog"><span>Рекомендовать мой профиль<small></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        <p class="unknown">Сервер не сообщил текущую настройку. Можно оставить её без изменений.</p>
+        <p class="consent">Если включить эту настройку, другие люди смогут добавлять ваш профиль в коллекции.</p>
+        <div class="choices" role="group" aria-label="Рекомендовать мой профиль">
+          <button data-value="on">Включить</button><button data-value="off">Выключить</button>
+        </div>
+        <button class="undo">Отменить выбор</button>
+      </section>
+    </div>
+    <button class="reopen" hidden>Изменить профиль</button>
+    <div class="overlay" hidden>
+      <div class="sheet" role="dialog" aria-label="Рекомендовать мой профиль">
+        <h3>Рекомендовать мой профиль</h3>
+        <button class="cancel">Отмена</button>
+      </div>
+    </div>
+  </div>
+</template>
+<template id="summary">
+  <button class="edit"><span><small></small><span></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg></button>
+</template>
+<script>
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').onchange = resize
+resize()
+
+for (const article of document.querySelectorAll('article')) {
+  article.append(document.querySelector('template').content.cloneNode(true))
+  const find = selector => article.querySelector(selector)
+  const save = find('.save')
+  const scenario = document.querySelector('#scenario')
+  const collections = document.querySelector('#collections')
+  const choices = find('.choices')
+  const toggle = find('.toggle')
+  const open = find('.open')
+  const overlay = find('.overlay')
+  const content = find('.content')
+  const segmented = article.id === 'A'
+  const sheet = article.id === 'C'
+  let saved, draft
+
+  for (const [name, value] of [['Сайт', 'velo.social'], ['Город', 'Казань']]) {
+    const pair = document.createElement('div')
+    pair.className = 'pair'
+    pair.append(document.querySelector('#summary').content.cloneNode(true))
+    pair.querySelector('small').textContent = name
+    pair.querySelector('span span').textContent = value
+    pair.querySelector('button').disabled = true
+    find('.pairs').append(pair)
+  }
+  find('.add').disabled = true
+  if (segmented) {
+    choices.firstElementChild.textContent = 'Да'
+    choices.lastElementChild.textContent = 'Нет'
+  }
+  if (sheet) find('.cancel').before(find('.unknown').cloneNode(true), find('.consent').cloneNode(true), choices)
+
+  function render() {
+    const unknown = draft === 'unknown'
+    const showSwitch = !segmented && !sheet && !unknown
+    save.disabled = draft === saved
+    find('.undo').hidden = save.disabled
+    find('section h3').hidden = sheet || showSwitch
+    toggle.hidden = !showSwitch
+    toggle.setAttribute('aria-checked', draft === 'on')
+    open.hidden = !sheet
+    open.querySelector('small').textContent = {unknown: 'Неизвестно', on: 'Включено', off: 'Выключено'}[draft]
+    article.querySelectorAll('.unknown').forEach(p => p.hidden = !unknown)
+    article.querySelectorAll('.consent').forEach(p => p.hidden = collections.value !== 'yes')
+    choices.hidden = showSwitch
+    for (const button of choices.children) button.setAttribute('aria-pressed', draft === button.dataset.value)
+  }
+  function showSheet(visible) {
+    overlay.hidden = !visible
+    find('header').inert = content.inert = visible
+    if (visible) (choices.querySelector('[aria-pressed=true]') || choices.firstElementChild).focus()
+    else open.focus()
+  }
+  open.onclick = () => showSheet(true)
+  find('.cancel').onclick = () => showSheet(false)
+  overlay.onclick = e => { if (e.target === overlay) showSheet(false) }
+  overlay.onkeydown = e => {
+    if (e.key === 'Escape') showSheet(false)
+    if (e.key !== 'Tab') return
+    const first = choices.firstElementChild
+    const last = find('.cancel')
+    if (e.target === (e.shiftKey ? first : last)) {
+      e.preventDefault()
+      ;(e.shiftKey ? last : first).focus()
+    }
+  }
+  function change(value) {
+    draft = value
+    render()
+    if (sheet) showSheet(false)
+    else if (!toggle.hidden) toggle.focus()
+    else (choices.querySelector('[aria-pressed=true]') || choices.firstElementChild).focus()
+    content.scrollTop = content.scrollHeight
+  }
+  for (const button of choices.children) button.onclick = () => change(button.dataset.value)
+  toggle.onclick = () => change(draft === 'on' ? 'off' : 'on')
+  find('.undo').onclick = () => change(saved)
+  save.onclick = () => {
+    saved = draft
+    change(saved)
+  }
+  function setEditor(visible) {
+    find('header').hidden = content.hidden = !visible
+    find('.reopen').hidden = visible
+    draft = saved
+    render()
+    content.scrollTop = content.scrollHeight
+  }
+  find('.close').onclick = () => {
+    if (draft !== saved && !confirm('Закрыть редактор без сохранения изменений?')) return
+    setEditor(false)
+    find('.reopen').focus()
+  }
+  find('.reopen').onclick = () => { setEditor(true); find('.close').focus() }
+  function reset() {
+    if (!overlay.hidden) showSheet(false)
+    saved = scenario.value
+    setEditor(true)
+  }
+  scenario.addEventListener('change', reset)
+  collections.addEventListener('change', render)
+  new ResizeObserver(() => content.scrollTop = content.scrollHeight).observe(find('section'))
+  reset()
+}
+</script>
+</body>
+</html>

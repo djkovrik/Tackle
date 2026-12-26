@@ -1,0 +1,7 @@
+<!-- D08.9.8, editor-emojis.html#icon-keyboard -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#000000" android:strokeWidth="2" android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4,5 H20 Q22,5 22,7 V17 Q22,19 20,19 H4 Q2,19 2,17 V7 Q2,5 4,5 Z M6,9h0.2 M10,9h0.2 M14,9h0.2 M18,9h0.2 M6,12h0.2 M10,12h0.2 M14,12h0.2 M18,12h0.2 M9,15h6" />
+</vector>

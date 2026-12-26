@@ -1,6 +1,17 @@
 package com.sedsoftware.tackle.domain.api
 
 import com.sedsoftware.tackle.domain.model.UserPreferences
+import kotlinx.coroutines.flow.StateFlow
+
+/** Invalidates private views without publishing credentials. */
+interface SessionRevisionSource {
+    val sessionRevision: StateFlow<Long>
+}
+
+/** Compare the revision and publish the avatar in the same critical section as identity changes. */
+interface SessionAvatarCache : SessionRevisionSource {
+    fun cacheAvatar(revision: Long, url: String)
+}
 
 interface TackleSettings {
     var domainNormalized: String
@@ -16,6 +27,8 @@ interface TackleSettings {
     var emojiLastCachedTimestamp: String
     var lastSelectedLanguageName: String
     var lastSelectedLanguageCode: String
+    val recentLanguageCodes: List<String>
+        get() = listOf(lastSelectedLanguageCode).filter { it.isNotBlank() }
     var preferences: UserPreferences
     var useServerPreferences: Boolean
 }

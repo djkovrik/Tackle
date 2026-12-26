@@ -2,12 +2,16 @@ package com.sedsoftware.tackle.root.gateway.auth
 
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.auth.AuthComponentGateways
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.api.TackleSettings
 
 internal class AuthComponentSettings(
     private val settings: TackleSettings,
     private val onSessionEnded: (TackleSettings) -> Unit = {},
 ) : AuthComponentGateways.Settings {
+
+    override val sessionRevision: Long?
+        get() = (settings as? SessionRevisionSource)?.sessionRevision?.value
 
     override var domainNormalized: String
         get() = settings.domainNormalized
@@ -39,7 +43,10 @@ internal class AuthComponentSettings(
     override var token: String
         get() = settings.token
         set(value) {
-            if (value.isBlank() && settings.token.isNotBlank()) onSessionEnded(settings)
+            if (value.isBlank() && settings.token.isNotBlank()) {
+                onSessionEnded(settings)
+                settings.emojiLastCachedTimestamp = ""
+            }
             settings.token = value
         }
 

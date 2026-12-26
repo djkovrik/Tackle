@@ -1,8 +1,11 @@
 package com.sedsoftware.tackle.settings.internal
 
 import com.russhwolf.settings.Settings
+import com.sedsoftware.tackle.domain.api.SessionAvatarCache
 import com.sedsoftware.tackle.domain.api.TackleSettings
 import com.sedsoftware.tackle.domain.model.UserPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -10,7 +13,20 @@ import okio.ByteString.Companion.encodeUtf8
 
 internal class TackleSettingsInternal(
     private val settings: Settings,
-) : TackleSettings {
+) : TackleSettings, SessionAvatarCache {
+    private val revision = MutableStateFlow(settings.getLong(PREF_KEY_REVISION, 0L))
+    override val sessionRevision = revision.asStateFlow()
+
+    private fun setIdentity(key: String, value: String) = withIdentityLock {
+        val previous = settings.getValue(key, "")
+        if (previous != value) {
+            // Invalidate saved private routes before replacing any identity field.
+            val next = settings.getLong(PREF_KEY_REVISION, 0L) + 1
+            settings.putLong(PREF_KEY_REVISION, next)
+            settings.setValue(key, value)
+            revision.value = next
+        }
+    }
 
     init {
         restoreAccountPreferences()
@@ -19,7 +35,7 @@ internal class TackleSettingsInternal(
     override var domainNormalized: String
         get() = settings.getValue(PREF_KEY_DOMAIN, "")
         set(value) {
-            settings.setValue(PREF_KEY_DOMAIN, value)
+            setIdentity(PREF_KEY_DOMAIN, value)
         }
 
     override var domainShort: String
@@ -58,13 +74,17 @@ internal class TackleSettingsInternal(
     override var token: String
         get() = settings.getValue(PREF_KEY_TOKEN, "")
         set(value) {
-            settings.setValue(PREF_KEY_TOKEN, value)
+            setIdentity(PREF_KEY_TOKEN, value)
         }
+
+    override fun cacheAvatar(revision: Long, url: String) = withIdentityLock {
+        if (sessionRevision.value == revision) settings.setValue(PREF_KEY_AVATAR, url)
+    }
 
     override var ownAvatar: String
         get() = settings.getValue(PREF_KEY_AVATAR, "")
         set(value) {
-            settings.setValue(PREF_KEY_AVATAR, value)
+            withIdentityLock { settings.setValue(PREF_KEY_AVATAR, value) }
         }
 
     override var ownUsername: String
@@ -76,14 +96,15 @@ internal class TackleSettingsInternal(
     override var ownId: String
         get() = settings.getValue(PREF_KEY_OWN_ID, "")
         set(value) {
-            settings.setValue(PREF_KEY_OWN_ID, value)
+            setIdentity(PREF_KEY_OWN_ID, value)
             restoreAccountPreferences()
         }
 
+    // An unscoped legacy date cannot establish freshness for this account and instance.
     override var emojiLastCachedTimestamp: String
-        get() = settings.getValue(PREF_KEY_EMOJI_TIMESTAMP, "")
+        get() = accountKey(PREF_KEY_EMOJI_TIMESTAMP)?.let { settings.getString(it, "") }.orEmpty()
         set(value) {
-            settings.setValue(PREF_KEY_EMOJI_TIMESTAMP, value)
+            accountKey(PREF_KEY_EMOJI_TIMESTAMP)?.let { settings.putString(it, value) }
         }
 
     // Legacy unscoped language keys have no verifiable owner.
@@ -94,10 +115,32 @@ internal class TackleSettingsInternal(
         }
 
     override var lastSelectedLanguageCode: String
-        get() = accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE)?.let { settings.getString(it, "") }.orEmpty()
+        get() = recentLanguageCodes.firstOrNull().orEmpty()
         set(value) {
-            accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE)?.let { settings.putString(it, value) }
+            val key = accountKey(PREF_KEY_LANGUAGES) ?: return
+            val codes = if (value.isBlank()) emptyList() else distinctLanguages(listOf(value) + recentLanguageCodes)
+            settings.putString(key, json.encodeToString(codes))
         }
+
+    // Read the previous scoped code as a singleton until the first explicit selection.
+    // Looking at the menu never writes preferences. The list becomes authoritative in one write.
+    override val recentLanguageCodes: List<String>
+        get() {
+            val key = accountKey(PREF_KEY_LANGUAGES) ?: return emptyList()
+            val stored = settings.getStringOrNull(key)
+            if (stored != null) {
+                try {
+                    return distinctLanguages(json.decodeFromString<List<String>>(stored))
+                } catch (_: SerializationException) {
+                    // Recover the original scoped choice if the list is unreadable.
+                }
+            }
+            val code = accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_CODE)?.let { settings.getStringOrNull(it) }
+            return listOfNotNull(code?.takeIf { it.isNotBlank() })
+        }
+
+    private fun distinctLanguages(codes: List<String>): List<String> =
+        codes.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(HISTORY_SIZE)
 
     override var useServerPreferences: Boolean
         get() = accountKey(PREF_KEY_USE_SERVER)?.let { settings.getBoolean(it, true) } ?: true
@@ -183,11 +226,14 @@ internal class TackleSettingsInternal(
         const val PREF_KEY_CLIENT_SECRET = "cs"
         const val PREF_KEY_VAPID = "vapid"
         const val PREF_KEY_STANDARD_PUSH = "stdPush"
+        const val PREF_KEY_REVISION = "sessionRevision"
         const val PREF_KEY_TOKEN = "tn"
         const val PREF_KEY_AVATAR = "av"
         const val PREF_KEY_USERNAME = "un"
         const val PREF_KEY_OWN_ID = "oi"
         const val PREF_KEY_EMOJI_TIMESTAMP = "et"
+        const val HISTORY_SIZE = 3
+        const val PREF_KEY_LANGUAGES = "langs"
         const val PREF_KEY_LAST_SELECTED_LANGUAGE_NAME = "lsln"
         const val PREF_KEY_LAST_SELECTED_LANGUAGE_CODE = "lslc"
         val ACCOUNT_KEYS = listOf(

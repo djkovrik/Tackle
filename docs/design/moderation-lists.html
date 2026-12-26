@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Списки модерации · D08.51 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+
+.picker { border-bottom:1px solid var(--line); position:relative }
+.picker label, .picker button { display:flex; min-height:48px; align-items:center; gap:12px; padding:8px 16px; cursor:pointer }
+.picker label:hover { background:var(--neutral) }
+.picker input { accent-color:var(--accent); margin:0; width:20px; height:20px; flex:none }
+.tabs { overflow-x:auto; display:flex; scrollbar-width:thin; scrollbar-color:var(--line) transparent }
+.tabs button { flex:1 0 auto; white-space:nowrap; font-size:.875em; font-weight:600; color:var(--muted); border-radius:0; padding-inline:6px }
+.tabs button[aria-selected=true] { color:var(--accent); box-shadow:inset 0 -3px var(--accent) }
+#C .picker button { width:100%; text-align:left; justify-content:space-between; font-weight:500 }
+.toggle { color:var(--accent) }
+.toggle[aria-expanded=true] svg { transform:rotate(180deg) }
+.menu { position:absolute; top:100%; inset-inline:8px; padding-block:6px; border-radius:14px; background:var(--surface); box-shadow:0 4px 18px #17101938; border:1px solid var(--line) }
+.menu [aria-current=true] { background:var(--tint); color:var(--accent) }
+.menu [aria-current=false] svg { visibility:hidden }
+.results { overflow:auto; scrollbar-width:thin; flex:1; font-size:.875em }
+.entry { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; column-gap:8px; margin:0 16px; padding:4px 0; border-bottom:1px solid var(--line); font-weight:500 }
+.entry span { padding-block:8px }
+.entry span { flex:0 1 max-content; max-width:100% }
+.results button, dialog button { color:var(--accent); font-weight:600; padding:8px 0; max-width:100% }
+.message { padding:72px 16px 16px; text-align:center }
+.retry { margin:4px auto }
+.error { color:var(--error) }
+dialog { width:min(calc(var(--width) - 32px), 90vw); border:0; border-radius:20px; background:var(--surface); color:var(--ink); padding:20px }
+dialog::backdrop { background:#17091666 }
+h4 { font-weight:600; font-size:1.125em; margin:0 0 12px }
+dialog p { color:var(--ink) }
+dialog form { margin-top:16px; display:flex; flex-wrap:wrap; justify-content:end; column-gap:20px; font-size:.875em }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.51 · Профиль</nav>
+<h1>Списки модерации</h1>
+<p><strong>Утверждён адаптивный вариант B → C со всеми рекомендациями.</strong> Если подписи вкладок с отступами не помещаются целиком, показываем меню и сохраняем выбранный раздел. Для сравнения в макете вкладки можно прокручивать на любой ширине.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+
+  <label>Сценарий<select id="state">
+    <option value="ready">Обычные адреса</option>
+    <option value="long">Длинные адреса</option>
+    <option value="empty">Пусто</option>
+    <option value="error">Ошибка загрузки</option>
+  </select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Адреса приведены для примера. Изменения действуют только в выбранном макете. Стрелка из списка ведёт в <a href="profile-tab.html#B">профиль</a>.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+
+const variants = {
+  A: ['Радиокнопки', 'Все три названия видны целиком. При крупном тексте выбор списка занимает больше места.'],
+  B: ['Вкладки', 'Листайте вкладки по горизонтали. Выбранная вкладка автоматически попадает в поле зрения.'],
+  C: ['Меню', 'Нажмите на название текущего списка, чтобы увидеть все варианты с полными названиями.']
+}
+const names = ['Заглушённые аккаунты', 'Заблокированные аккаунты', 'Заблокированные домены']
+const short = ['Заглушённые', 'Заблокированные', 'Домены']
+const empty = ['Нет заглушённых аккаунтов', 'Нет заблокированных аккаунтов', 'Нет заблокированных доменов']
+const addresses = [
+  ['@ira@art.test', '@foto@city.example', '@alex@dev.test', '@radio@music.example', '@fox@lab.test', '@news@science.example'],
+  ['@max@club.test', '@daily@news.example', '@bot@lab.test', '@events@market.example'],
+  ['events.example', 'media.city.test', 'links.example', 'updates.social.test']
+]
+const longAddresses = [
+  '@northern_lights_archive@photography.community.example',
+  '@independent_publications@regional.network.example',
+  'community.publications.northern-regions.example'
+]
+
+function mount(id, [title, description]) {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport"><div class="scene">
+      <div class="bar"><button class="back" aria-label="Назад">${icon('M20 12H4m8-8-8 8 8 8')}</button><h3>Ограничения</h3></div>
+      <div class="picker" aria-label="Список ограничений"></div>
+      <div class="results" id="results-${id}" aria-live="polite" tabindex="-1"></div>
+      <dialog aria-labelledby="title-${id}" aria-describedby="address-${id}">
+        <h4 id="title-${id}"></h4><p id="address-${id}"></p>
+        <form method="dialog"><button class="cancel" value="cancel" autofocus>Отмена</button><button class="confirm" value="confirm"></button></form>
+      </dialog>
+    </div></div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const picker = find('.picker')
+  const results = find('.results')
+  const dialog = find('dialog')
+  find('.back').onclick = () => location.href = 'profile-tab.html#B'
+  const scenario = get('state').value
+  const lists = addresses.map((entries, i) => ({
+    items: scenario === 'empty' ? [] : scenario === 'long' ? [longAddresses[i], ...entries] : [...entries],
+    failed: scenario === 'error'
+  }))
+  let section = 0
+
+  function choose(next) {
+    if (section === next) return
+    section = next
+    results.scrollTop = 0
+    render()
+  }
+  if (id === 'A') {
+    picker.setAttribute('role', 'radiogroup')
+    picker.innerHTML = names.map((name,i) =>
+      `<label><input type="radio" name="section" value="${i}" ${i===0 ? 'checked' : ''}>${name}</label>`).join('')
+    picker.onchange = event => choose(Number(event.target.value))
+  }
+  if (id === 'B') {
+    picker.classList.add('tabs')
+    picker.setAttribute('role', 'tablist')
+    results.setAttribute('role', 'tabpanel')
+    results.tabIndex = 0
+    picker.innerHTML = short.map((name,i) =>
+      `<button id="tab-${i}" role="tab" aria-label="${names[i]}" aria-controls="results-B">${name}</button>`).join('')
+    const tabs = [...picker.children]
+    function reveal() {
+      const tab = tabs[section]
+      picker.scrollLeft = tab.offsetLeft + (tab.offsetWidth - picker.clientWidth) / 2
+    }
+    function select(i) {
+      choose(i)
+      tabs.forEach((tab, index) => {
+        tab.setAttribute('aria-selected', index === i)
+        tab.tabIndex = index === i ? 0 : -1
+      })
+      results.setAttribute('aria-labelledby', tabs[i].id)
+      reveal()
+    }
+    tabs.forEach((tab,i) => tab.onclick = () => select(i))
+    picker.onkeydown = event => {
+      const next = {ArrowRight:(section+1)%3, ArrowLeft:(section+2)%3, Home:0, End:2}[event.key]
+      if (next === undefined) return
+      event.preventDefault()
+      select(next)
+      tabs[next].focus({preventScroll:true})
+    }
+    select(0)
+    const observer = new ResizeObserver(reveal)
+    observer.observe(picker)
+    tabs.forEach(tab => observer.observe(tab))
+    article.cleanup = () => observer.disconnect()
+  }
+  if (id === 'C') {
+    picker.innerHTML = `<button class="toggle" aria-expanded="false" aria-controls="menu"><span>${names[0]}</span>${icon('M6 9l6 6 6-6')}</button>
+      <div class="menu" id="menu" hidden>${names.map((name,i) =>
+        `<button aria-current="${i===0}">${name}${icon('M5 12l4 4L19 6')}</button>`).join('')}</div>`
+    const toggle = find('.toggle')
+    const menu = find('.menu')
+    function expand(open) {
+      toggle.setAttribute('aria-expanded', open)
+      menu.hidden = !open
+      if (open) menu.children[section].focus()
+    }
+    toggle.onclick = () => expand(menu.hidden)
+    ;[...menu.children].forEach((button,i) => button.onclick = () => {
+      choose(i)
+      for (const item of menu.children) item.setAttribute('aria-current', item === button)
+      toggle.firstElementChild.textContent = names[i]
+      expand(false)
+      toggle.focus()
+    })
+    picker.onkeydown = event => {
+      if (event.key === 'Escape') {
+        expand(false)
+        toggle.focus()
+      }
+    }
+    function dismiss(event) {
+      if (!picker.contains(event.target)) expand(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    article.cleanup = () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+    }
+  }
+
+  function render() {
+    const list = lists[section]
+    if (list.failed) {
+      results.innerHTML = '<div class="message"><p class="error">Не удалось загрузить список.</p><button class="retry">Повторить</button></div>'
+      find('.retry').onclick = () => {
+        list.failed = false
+        render()
+        results.focus()
+      }
+      return
+    }
+    if (!list.items.length) {
+      results.innerHTML = `<p class="message">${empty[section]}</p>`
+      return
+    }
+    const action = section === 0 ? 'Снять заглушение' : 'Разблокировать'
+    results.innerHTML = list.items.map(address =>
+      `<div class="entry"><span>${address}</span><button class="undo" aria-label="${action} — ${address}">${action}</button></div>`).join('')
+    results.querySelectorAll('.undo').forEach((button,i) => button.onclick = () => {
+      find('h4').textContent = action + (section === 2 ? ' домен?' : '?')
+      find('dialog p').textContent = list.items[i]
+      find('.confirm').textContent = action
+      dialog.returnValue = ''
+      find('dialog form').onsubmit = event => {
+        event.preventDefault()
+        const confirmed = event.submitter === find('.confirm')
+        dialog.close()
+        if (!confirmed) return
+        list.items.splice(i,1)
+        render()
+        const actions = results.querySelectorAll('.undo')
+        const target = actions[i] || actions[actions.length - 1] || results
+        target.focus()
+      }
+      dialog.showModal()
+    })
+  }
+  render()
+}
+
+function updateLayout() {
+  document.documentElement.style.setProperty('--width', get('width').value + 'px')
+  document.documentElement.style.setProperty('--scale', get('scale').value)
+}
+function resetScenes() {
+  document.querySelectorAll('article').forEach(article => article.cleanup?.())
+  document.querySelector('main').replaceChildren()
+  for (const [id, variant] of Object.entries(variants)) mount(id, variant)
+}
+get('width').onchange = get('scale').onchange = updateLayout
+get('state').onchange = resetScenes
+document.querySelector('body > form').onreset = () => setTimeout(() => {
+  updateLayout()
+  resetScenes()
+})
+updateLayout()
+resetScenes()
+</script>
+</body>
+</html>

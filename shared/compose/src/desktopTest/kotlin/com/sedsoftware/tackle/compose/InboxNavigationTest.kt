@@ -1,9 +1,14 @@
 package com.sedsoftware.tackle.compose
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,6 +35,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalTestApi::class)
 class InboxNavigationTest : NavigationTestSession() {
     override val savedPreferences = UserPreferences(visibility = StatusVisibility.PUBLIC)
+    private val unread = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Unread")
     private val alex = StatusPreviewStubs.status.account.copy(id = "2", acct = "alex@remote.example", avatar = "", avatarStatic = "")
     private val post = StatusPreviewStubs.status.copy(
         id = "82", account = alex, visibility = StatusVisibility.DIRECT,
@@ -98,16 +104,19 @@ class InboxNavigationTest : NavigationTestSession() {
 
     @Test
     fun readAndRemoveUseConversationIdButThreadUsesLastStatusId() = withSession {
-        onNodeWithContentDescription("Inbox").performClick()
-        onNodeWithText("Unread").assertIsDisplayed()
+        openHomeSection("Inbox")
+        onNodeWithTag("inbox-open-17").assertIsDisplayed().assert(unread)
+        onNodeWithTag("inbox-menu-17").performClick()
         onNodeWithText("Mark as read").performClick()
-        onNodeWithText("Unread").assertDoesNotExist()
+        waitUntil { onAllNodes(unread).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("inbox-open-17").assert(!unread)
         assertEquals(listOf("17"), reads)
-        onNodeWithText("@alex@remote.example").performClick()
+        onNodeWithTag("inbox-open-17").performClick()
         onNodeWithText("Selected post").assertIsDisplayed()
         assertEquals(listOf("82"), opened)
         assertEquals(listOf("82"), contexts)
         onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithTag("inbox-menu-17").performClick()
         onNodeWithText("Remove from inbox").performClick()
         assertTrue(removed.isEmpty())
         onNodeWithText("Remove").performClick()
@@ -121,12 +130,14 @@ class InboxNavigationTest : NavigationTestSession() {
     fun retryRestoresConversationWithoutOfferingAMissingThread() = withSession {
         failNextLoad = true
         conversation = conversation.copy(lastStatus = null)
-        onNodeWithContentDescription("Inbox").performClick()
+        openHomeSection("Inbox")
         onNodeWithText("Retry").performClick()
         onNodeWithText("Last post unavailable").assertIsDisplayed()
-        onNodeWithText("@alex@remote.example").assertHasNoClickAction()
+        onNodeWithTag("inbox-open-17").assertHasNoClickAction()
+        onNodeWithTag("inbox-menu-17").performClick()
         onNodeWithText("Mark as read").performClick()
-        onNodeWithText("Unread").assertDoesNotExist()
+        waitUntil { onAllNodes(unread).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("inbox-open-17").assert(!unread)
         assertEquals(listOf("17"), reads)
         assertTrue(opened.isEmpty())
     }
@@ -134,11 +145,11 @@ class InboxNavigationTest : NavigationTestSession() {
     @Test
     fun newMessageKeepsTheDraftAndRetriesTheSameDirectSubmission() = withSession {
         failFirstSend = true
-        onNodeWithContentDescription("Inbox").performClick()
-        onNodeWithText("New message").performClick()
+        openHomeSection("Inbox")
+        onNodeWithContentDescription("New message").performClick()
         onNodeWithText("Direct").assertIsDisplayed()
         onNode(hasSetTextAction()).performTextInput("Meet at noon")
-        onNodeWithContentDescription("Send").assertHasNoClickAction()
+        onNodeWithContentDescription("Send").assertIsNotEnabled()
         val draft = "@alex@remote.example @sam Meet at noon"
         onNode(hasSetTextAction()).performTextReplacement(draft)
         onNodeWithContentDescription("Send").performClick()
@@ -159,17 +170,26 @@ class InboxNavigationTest : NavigationTestSession() {
 
     @Test
     fun threadReplyAddressesTheSenderAndStaysDirect() = withSession {
-        onNodeWithContentDescription("Inbox").performClick()
-        onNodeWithText("@alex@remote.example").performClick()
+        openHomeSection("Inbox")
+        onNodeWithTag("inbox-open-17").performClick()
         // The reply button shows the selected post's reply count.
-        onNodeWithText(post.repliesCount.toString()).performScrollTo().performClick()
+        onNodeWithContentDescription("Reply")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, post.repliesCount.toString()))
+            .performScrollTo().performClick()
         onNodeWithText("Direct").performClick()
         onNodeWithText("Visible to mentioned users only").assertIsDisplayed()
         onNodeWithText("Public").assertDoesNotExist()
         onNodeWithText("Quiet").assertDoesNotExist()
         onNodeWithText("Private").assertDoesNotExist()
-        onNodeWithText("Cancel").performClick()
-        onNode(hasSetTextAction()).performTextInput("See you")
+        onNodeWithContentDescription("Cancel").performClick()
+        onNodeWithText("Replying to @alex@remote.example").assertIsDisplayed()
+        onNodeWithText("Everyone you mention will see this message. There’s no end-to-end encryption.", substring = true)
+            .assertIsDisplayed()
+        onNode(hasSetTextAction()).performTextReplacement("See you")
+        onNodeWithContentDescription("Send").assertIsNotEnabled()
+        onNodeWithText("Replying to @alex@remote.example").assertIsDisplayed()
+        assertTrue(attempts.isEmpty())
+        onNode(hasSetTextAction()).performTextReplacement("@alex@remote.example See you")
         onNodeWithContentDescription("Send").performClick()
         onNodeWithText("Thread").assertIsDisplayed()
         val reply = attempts.single()

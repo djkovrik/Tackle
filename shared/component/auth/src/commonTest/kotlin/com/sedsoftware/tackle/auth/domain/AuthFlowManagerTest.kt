@@ -73,7 +73,7 @@ class AuthFlowManagerTest {
             val config = Instance.Config(vapidPublicKey = version)
             val info = Instance(domain = settings.domainShort, version = version, config = config)
             everySuspend { api.getServerInfo(any()) } returns info
-            assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+            assertThat(manager.verifySession(refreshInstance = true).result.getOrThrow()).isEqualTo(true)
             assertThat(settings.vapidPublicKey).isEqualTo(version)
             assertThat(settings.standardPush).isEqualTo(standard)
             assertThat(settings.token).isEqualTo(Constants.TOKEN)
@@ -88,13 +88,13 @@ class AuthFlowManagerTest {
         settings.standardPush = true
         val unauthorized = TackleException.RemoteServerException(null, 401, null)
         everySuspend { api.getServerInfo(any()) } throws unauthorized
-        assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+        assertThat(manager.verifySession(refreshInstance = true).result.getOrThrow()).isEqualTo(true)
         assertThat(settings.token).isEqualTo(Constants.TOKEN)
         assertThat(settings.vapidPublicKey).isEqualTo("saved")
         assertThat(settings.standardPush).isEqualTo(true)
 
         everySuspend { api.verifyCredentials() } throws unauthorized
-        assertThat(manager.verifyCredentials().exceptionOrNull()).isSameInstanceAs(unauthorized)
+        assertThat(manager.verifySession(refreshInstance = true).result.exceptionOrNull()).isSameInstanceAs(unauthorized)
         assertThat(settings.token).isEqualTo("")
         assertThat(settings.vapidPublicKey).isEqualTo("")
         assertThat(settings.standardPush).isEqualTo(false)
@@ -108,7 +108,7 @@ class AuthFlowManagerTest {
         val config = Instance.Config(vapidPublicKey = "split")
         everySuspend { api.getServerInfo("https://social.example.org") } returns
             Instance(domain = "example.org", version = "4.4.0", config = config)
-        manager.verifyCredentials().getOrThrow()
+        manager.verifySession(refreshInstance = true).result.getOrThrow()
         assertThat(settings.vapidPublicKey).isEqualTo("split")
         assertThat(settings.standardPush).isEqualTo(true)
     }
@@ -124,7 +124,9 @@ class AuthFlowManagerTest {
                 return Instance(domain = "mastodon.social", version = "4.5.0", config = config)
             }
         }
-        AuthFlowManager(switched, database, settings, tools).verifyCredentials().getOrThrow()
+        val verification = AuthFlowManager(switched, database, settings, tools).verifySession(refreshInstance = true)
+        assertThat(verification.result.getOrThrow()).isEqualTo(true)
+        assertThat(verification.current()).isEqualTo(false)
         assertThat(settings.vapidPublicKey).isEqualTo("original")
         assertThat(settings.standardPush).isEqualTo(false)
     }
@@ -142,7 +144,7 @@ class AuthFlowManagerTest {
         settings.preferences = cached
         val source = CredentialAccountSource("", emptyList(), CredentialPrivacy.PRIVATE, true, "ru", 0)
         everySuspend { api.verifyCredentials() } returns Responses.validAccountDetails.copy(source = source)
-        manager.verifyCredentials().getOrThrow()
+        manager.verifySession(refreshInstance = true).result.getOrThrow()
         assertThat(settings.preferences).isEqualTo(
             cached.copy(visibility = StatusVisibility.PRIVATE, language = "ru", sensitive = true)
         )
@@ -160,7 +162,7 @@ class AuthFlowManagerTest {
             val info = serverInfo(limit)
             everySuspend { api.getServerInfo(Constants.DOMAIN) } returns info
 
-            assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+            assertThat(manager.verifySession(refreshInstance = true).result.getOrThrow()).isEqualTo(true)
 
             verifySuspend(exactly(1)) { database.cacheInstanceInfo(info) }
         }
@@ -173,7 +175,7 @@ class AuthFlowManagerTest {
         val failure = IllegalStateException("Verification failed")
         everySuspend { api.verifyCredentials() } throws failure
 
-        assertThat(manager.verifyCredentials().exceptionOrNull()).isSameInstanceAs(failure)
+        assertThat(manager.verifySession(refreshInstance = true).result.exceptionOrNull()).isSameInstanceAs(failure)
 
         verifySuspend(exactly(0)) { api.getServerInfo(any()) }
         verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
@@ -184,7 +186,7 @@ class AuthFlowManagerTest {
         savedSession()
         listOf(serverInfo(500).copy(domain = "other.example"), serverInfo(0)).forEach { info ->
             everySuspend { api.getServerInfo(any()) } returns info
-            assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+            assertThat(manager.verifySession(refreshInstance = true).result.getOrThrow()).isEqualTo(true)
         }
         verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
     }
@@ -194,7 +196,7 @@ class AuthFlowManagerTest {
         savedSession()
         everySuspend { api.getServerInfo(any()) } throws IllegalStateException("Offline")
 
-        assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+        assertThat(manager.verifySession(refreshInstance = true).result.getOrThrow()).isEqualTo(true)
 
         assertThat(settings.token).isEqualTo(Constants.TOKEN)
         assertThat(settings.ownId).isEqualTo(Constants.OWN_USER_ID)
@@ -208,7 +210,7 @@ class AuthFlowManagerTest {
         everySuspend { api.getServerInfo(any()) } returns serverInfo(500)
         everySuspend { database.cacheInstanceInfo(any()) } throws IllegalStateException("Disk full")
 
-        assertThat(manager.verifyCredentials().getOrThrow()).isEqualTo(true)
+        assertThat(manager.verifySession(refreshInstance = true).result.getOrThrow()).isEqualTo(true)
 
         verifySuspend(exactly(1)) { database.cacheInstanceInfo(any()) }
         assertThat(settings.token).isEqualTo(Constants.TOKEN)
@@ -226,7 +228,7 @@ class AuthFlowManagerTest {
         }
         val slowManager = AuthFlowManager(slowApi, database, settings, tools)
 
-        assertThat(slowManager.verifyCredentials().getOrThrow()).isEqualTo(true)
+        assertThat(slowManager.verifySession(refreshInstance = true).result.getOrThrow()).isEqualTo(true)
 
         assertThat(testScheduler.currentTime).isEqualTo(2_000L)
         verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
@@ -237,7 +239,7 @@ class AuthFlowManagerTest {
         savedSession()
         everySuspend { api.getServerInfo(any()) } throws CancellationException("Cancelled")
 
-        assertFailsWith<CancellationException> { manager.verifyCredentials() }
+        assertFailsWith<CancellationException> { manager.verifySession(refreshInstance = true).result }
         verifySuspend(exactly(0)) { database.cacheInstanceInfo(any()) }
     }
 
@@ -257,7 +259,7 @@ class AuthFlowManagerTest {
         settings.domainNormalized = Constants.DOMAIN
         settings.token = Constants.TOKEN
         // when
-        val result = manager.verifyCredentials()
+        val result = manager.verifySession(refreshInstance = true).result
         // then
         assertThat(result.isSuccess, "Successful request")
         assertThat(result.getOrThrow()).isEqualTo(true)
@@ -269,7 +271,7 @@ class AuthFlowManagerTest {
         settings.domainNormalized = ""
         settings.token = Constants.TOKEN
         // when
-        val result = manager.verifyCredentials()
+        val result = manager.verifySession(refreshInstance = true).result
         // then
         assertThat(result.exceptionOrNull()).isSameInstanceAs(TackleException.MissedRegistrationData)
     }
@@ -280,7 +282,7 @@ class AuthFlowManagerTest {
         settings.domainNormalized = Constants.DOMAIN
         settings.token = ""
         // when
-        val result = manager.verifyCredentials()
+        val result = manager.verifySession(refreshInstance = true).result
         // then
         assertThat(result.exceptionOrNull()).isSameInstanceAs(TackleException.MissedRegistrationData)
     }
@@ -291,7 +293,7 @@ class AuthFlowManagerTest {
         settings.domainNormalized = Constants.DOMAIN
         settings.token = Constants.TOKEN
         // when
-        manager.verifyCredentials()
+        manager.verifySession(refreshInstance = true).result.getOrThrow()
         // then
         assertThat(settings.ownAvatar).isEqualTo(Constants.OWN_AVATAR)
         assertThat(settings.ownUsername).isEqualTo(Constants.OWN_USERNAME)

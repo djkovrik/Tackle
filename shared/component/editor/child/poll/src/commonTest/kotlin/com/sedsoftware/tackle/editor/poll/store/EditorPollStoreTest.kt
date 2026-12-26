@@ -35,6 +35,24 @@ internal class EditorPollStoreTest : StoreTest<EditorPollStore.Intent, EditorPol
     }
 
     @Test
+    fun staleControlsCannotDeleteBelowMinimumOrInsertPastRefreshedMaximum() = runTest {
+        store.init()
+        val config = Instances.config
+        store.accept(EditorPollStore.Intent.UpdateInstanceConfig(config))
+        store.accept(EditorPollStore.Intent.ToggleComponentVisibility)
+        store.accept(EditorPollStore.Intent.OnPollOptionDeleted(store.state.options.first().id))
+        assertThat(store.state.options.size).isEqualTo(2)
+        repeat(3) { store.accept(EditorPollStore.Intent.OnPollOptionAdded) }
+        val options = store.state.options
+        assertThat(options.size).isEqualTo(4)
+        store.accept(EditorPollStore.Intent.UpdateInstanceConfig(config.copy(polls = config.polls.copy(maxOptions = 3))))
+        store.accept(EditorPollStore.Intent.OnPollOptionAdded)
+        store.accept(EditorPollStore.Intent.OnPollOptionDeleted("obsolete"))
+        assertThat(store.state.options).isEqualTo(options)
+        assertThat(store.state.insertionAvailable).isFalse()
+    }
+
+    @Test
     fun `UpdateInstanceConfig should update state config`() = runTest {
         // given
         val config = Instances.config
@@ -91,6 +109,7 @@ internal class EditorPollStoreTest : StoreTest<EditorPollStore.Intent, EditorPol
         // given
         store.init()
         // when
+        store.accept(EditorPollStore.Intent.UpdateInstanceConfig(Instances.config))
         store.accept(EditorPollStore.Intent.ToggleComponentVisibility)
         // then
         assertThat(store.state.pollVisible).isTrue()
@@ -118,9 +137,10 @@ internal class EditorPollStoreTest : StoreTest<EditorPollStore.Intent, EditorPol
     @Test
     fun `OnDurationSelected should update selected duration`() = runTest {
         // given
-        val selected = PollDuration.THIRTY_DAYS
+        val selected = PollDuration.ONE_DAY
         // when
         store.init()
+        store.accept(EditorPollStore.Intent.UpdateInstanceConfig(Instances.config))
         store.accept(EditorPollStore.Intent.OnDurationSelected(selected))
         // then
         assertThat(store.state.duration).isEqualTo(selected)

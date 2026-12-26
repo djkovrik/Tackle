@@ -1,0 +1,13 @@
+<resources>
+    <string name="queue_today">Today</string>
+    <string name="queue_tomorrow">Tomorrow</string>
+    <string name="queue_days">Monday Tuesday Wednesday Thursday Friday Saturday Sunday</string>
+    <string name="queue_months">January February March April May June July August September October November December</string>
+    <string name="queue_files">Attachments · %1$d</string>
+    <string name="queue_hidden">Media hidden</string>
+    <string name="queue_show">Show preview</string>
+    <string name="queue_hide">Hide preview</string>
+    <string name="queue_loading">Loading scheduled posts</string>
+    <string name="queue_more_error">Couldn’t load more posts</string>
+    <string name="queue_retry_hint">Check your connection and try again.</string>
+</resources>

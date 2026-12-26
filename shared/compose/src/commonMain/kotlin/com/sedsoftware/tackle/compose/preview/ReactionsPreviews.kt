@@ -1,16 +1,26 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.ui.reactions.AccountProfileContent
+import com.sedsoftware.tackle.compose.ui.reactions.ProfileListBody
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.reactions.ReactionsContent
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
+import com.sedsoftware.tackle.domain.model.Field
 import com.sedsoftware.tackle.domain.model.FollowOptions
 import com.sedsoftware.tackle.domain.model.PollOption
 import com.sedsoftware.tackle.domain.model.Relationship
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
 import com.sedsoftware.tackle.root.AccountProfileComponent
+import com.sedsoftware.tackle.root.ProfileList
 import com.sedsoftware.tackle.root.ReactionsComponent
 import com.sedsoftware.tackle.root.integration.AccountProfileComponentPreview
 import com.sedsoftware.tackle.root.integration.ReactionsComponentPreview
@@ -40,7 +50,7 @@ private fun PreviewReactionsFavourites() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewReactionsBoosts() = ScreenPreview {
-    val model = ReactionsComponent.Model(reblogs = true, accounts = readers, loading = false, failed = true)
+    val model = ReactionsComponent.Model(reblogs = true, accounts = readers, loading = false, failed = true, hasMore = true)
     ReactionsContent(ReactionsComponentPreview(model))
 }
 
@@ -48,6 +58,48 @@ private fun PreviewReactionsBoosts() = ScreenPreview {
 @Composable
 private fun PreviewReactionsEmpty() = ScreenPreview {
     ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model(loading = false)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsLoading() = ScreenPreview {
+    ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model()))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsError() = ScreenPreview {
+    ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model(loading = false, failed = true)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsPageLoading() = ScreenPreview {
+    ReactionsContent(ReactionsComponentPreview(ReactionsComponent.Model(accounts = readers, hasMore = true)))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsRu160() = NarrowReactions("Велосипедное сообщество на набережной")
+
+@Preview
+@Composable
+private fun PreviewCandidateReactionsEn160() = NarrowReactions("Riverside community cycling collective")
+
+@Composable
+private fun NarrowReactions(name: String) = ScreenPreview {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val accounts = listOf(
+            reader(name, "rider@a-very-long-foreign-server-name-for-cycling.community.example.org"),
+            reader("", "local").copy(username = "local"),
+            reader("🚴 Rider", "rider"),
+        )
+        val model = ReactionsComponent.Model(reblogs = true, accounts = accounts, loading = false, failed = true, hasMore = true)
+        val narrow = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
+        CompositionLocalProvider(LocalDensity provides narrow) {
+            ReactionsContent(ReactionsComponentPreview(model))
+        }
+    }
 }
 
 @Preview
@@ -60,8 +112,13 @@ private fun PreviewAccountProfileCollections() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewAccountProfile() = ScreenPreview {
+    val reader = readers.first()
     val model = AccountProfileComponent.Model(
-        account = readers.first(),
+        account = reader.copy(
+            fields = listOf(
+                Field("Routes", """<a href="https://example.org/rides">City &amp; river rides</a>""", reader.createdAt),
+            ),
+        ),
         bio = "Exploring the city by bike. I share traffic-free routes and weekend rides along the river.",
         loading = false,
     )
@@ -99,6 +156,19 @@ private fun PreviewProfileRequestSent() = ScreenPreview {
 
 @Preview
 @Composable
+private fun PreviewProfileBlocked() = ScreenPreview {
+    val account = readers.first()
+    val model = AccountProfileComponent.Model(
+        account = account,
+        loading = false,
+        canModerate = true,
+        relationship = Relationship(account.id, blocking = true),
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
 private fun PreviewProfileFollowSettings() = ScreenPreview {
     val account = readers.first()
     val model = AccountProfileComponent.Model(
@@ -113,7 +183,6 @@ private fun PreviewProfileFollowSettings() = ScreenPreview {
             note = "Met at the Sunday ride",
         ),
         changeFailed = true,
-        editFailed = true,
     )
     AccountProfileContent(AccountProfileComponentPreview(model))
 }
@@ -163,7 +232,9 @@ private fun PreviewProfileFollowers() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewProfileFollowing() = ScreenPreview {
-    val model = ReactionsComponent.Model(section = ProfileSection.FOLLOWING, accounts = readers, loading = false, failed = true)
+    val model = ReactionsComponent.Model(
+        section = ProfileSection.FOLLOWING, accounts = readers, loading = false, failed = true, hasMore = true,
+    )
     ReactionsContent(ReactionsComponentPreview(model))
 }
 
@@ -191,14 +262,19 @@ private fun PreviewProfileEndorsementsError() = ScreenPreview {
 @Preview
 @Composable
 private fun PreviewProfileEndorsementsChangeError() = ScreenPreview {
-    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, changeFailed = true)
+    val model = ReactionsComponent.Model(
+        section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false,
+        adding = true, draft = "@sam@example.org", changeFailed = true, failedAddition = "sam@example.org",
+    )
     ReactionsContent(ReactionsComponentPreview(model))
 }
 
 @Preview
 @Composable
 private fun PreviewProfileEndorsementsSaving() = ScreenPreview {
-    val model = ReactionsComponent.Model(section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, busy = true)
+    val model = ReactionsComponent.Model(
+        section = ProfileSection.ENDORSEMENTS, accounts = readers, loading = false, busy = true, adding = true,
+    )
     ReactionsContent(ReactionsComponentPreview(model))
 }
 
@@ -237,4 +313,126 @@ private fun PreviewStatusPollRefreshing() = ScreenPreview {
 @Composable
 private fun PreviewStatusPollResults() = ScreenPreview {
     StatusContent(StatusComponentPreview(status = routePoll(expired = true)))
+}
+
+private val publicAccount = readers.first().copy(headerStatic = "", header = "", statusesCount = 1284, followingCount = 0)
+private val publicPartial = AccountProfileComponent.Model(
+    account = publicAccount, loading = false, canModerate = true, relationshipFailed = true, familiarFailed = true,
+    bio = "Exploring the city by bike.",
+)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicSkeleton() = ScreenPreview {
+    AccountProfileContent(AccountProfileComponentPreview(AccountProfileComponent.Model()))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicCover() = ScreenPreview {
+    val account = publicAccount.copy(headerStatic = "https://profile.invalid/cover", avatarStatic = "https://profile.invalid/avatar")
+    val model = publicPartial.copy(
+        account = account, relationshipFailed = false, familiarFailed = false, relationship = Relationship(account.id),
+    )
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicPartial() = ScreenPreview {
+    AccountProfileContent(AccountProfileComponentPreview(publicPartial))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicLoading() = ScreenPreview {
+    val model = publicPartial.copy(relationshipFailed = false, familiarFailed = false, relationshipBusy = true, familiarBusy = true)
+    AccountProfileContent(AccountProfileComponentPreview(model))
+}
+
+private val publicMoved = publicPartial.copy(
+    account = publicAccount.copy(moved = readers[2].copy(acct = "riverside@community-for-weekend-rides.example.org")),
+    relationshipFailed = false, familiarFailed = false,
+)
+private val publicError = AccountProfileComponent.Model(
+    loading = false, failed = true, address = "riverside@community-for-weekend-rides.example.org",
+)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicMovedRu160() = NarrowPublic(publicMoved.copy(bio = "Езжу по городу на велосипеде."))
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicMovedEn160() = NarrowPublic(publicMoved)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicPartialRu160() = NarrowPublic(publicPartial.copy(bio = "Езжу по городу на велосипеде."))
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicPartialEn160() = NarrowPublic(publicPartial)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicErrorRu160() = NarrowPublic(publicError)
+
+@Preview
+@Composable
+private fun PreviewCandidatePublicErrorEn160() = NarrowPublic(publicError)
+
+@Composable
+private fun NarrowPublic(model: AccountProfileComponent.Model) = ScreenPreview {
+    BoxWithConstraints {
+        val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
+        CompositionLocalProvider(LocalDensity provides density) {
+            AccountProfileContent(AccountProfileComponentPreview(model))
+        }
+    }
+}
+
+private val profileLinks = AccountProfileComponent.Model(
+    account = publicAccount, loading = false, canModerate = true, relationship = Relationship(publicAccount.id),
+    familiarFollowers = listOf(readers[1], readers.last(), readers[2], reader("Kai", "kai"), reader("Nora", "nora")),
+    featuredTags = listOf("Cycling", "Film", "Café", "CarFree", "CityRides", "WeekendAdventures"),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLinks() = ScreenPreview {
+    AccountProfileContent(AccountProfileComponentPreview(profileLinks))
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLinksRu160() = NarrowPublic(
+    profileLinks.copy(featuredTags = listOf("ВелопрогулкиПоНабережнойНаЗакате", "Кофе")),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileLinksEn160() = NarrowPublic(
+    profileLinks.copy(featuredTags = listOf("WeekendAdventuresAlongTheRiver", "Café")),
+)
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileReaders() = SheetPreview {
+    MulberryTheme {
+        ProfileListBody(AccountProfileComponentPreview(profileLinks), profileLinks, ProfileList.FAMILIAR) {}
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileTagsRu160() = SheetPreview {
+    val model = profileLinks.copy(featuredTags = listOf("ВелопрогулкиПоНабережнойНаЗакате", "Кофе", "Город"))
+    BoxWithConstraints {
+        CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth.toFloat() / 320, 1.6f)) {
+            MulberryTheme {
+                ProfileListBody(AccountProfileComponentPreview(model), model, ProfileList.TAGS) {}
+            }
+        }
+    }
 }

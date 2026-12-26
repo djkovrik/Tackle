@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.network.internal
 
+import com.sedsoftware.tackle.domain.api.PostRequest
+import kotlin.coroutines.coroutineContext
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.network.response.RemoteErrorResponse
 import io.ktor.client.HttpClient
@@ -26,6 +28,22 @@ internal abstract class BaseApi(
     private val domainProvider: () -> String,
     private val tokenProvider: () -> String,
 ) {
+
+    protected suspend fun postUrl(id: String): String {
+        val post = coroutineContext[PostRequest]
+        if (post != null) check(post.postId == id && post.current())
+        return "${post?.host ?: instanceUrl}/api/v1/statuses"
+    }
+
+    // Processing polls and cleanup must never use a replacement account's origin.
+    protected suspend fun mediaHost(): String = requestHost()
+
+    // Resolve the origin and Authorization header from the same immutable request context.
+    protected suspend fun requestHost(): String {
+        val request = coroutineContext[PostRequest] ?: return instanceUrl
+        check(request.current())
+        return request.host
+    }
 
     protected val appToken: String
         get() = tokenProvider.invoke()
@@ -85,7 +103,9 @@ internal abstract class BaseApi(
     ): To {
         try {
 
+            val post = coroutineContext[PostRequest]
             val response: HttpResponse = httpClient.request(requestUrl) {
+                if (post != null) check(post.current())
 
                 method = requestMethod
 
@@ -94,11 +114,13 @@ internal abstract class BaseApi(
                     append(HttpHeaders.UserAgent, Constants.USER_AGENT)
 
                     if (authenticated) {
-                        append(HttpHeaders.Authorization, "${Constants.BEARER} $appToken")
+                        append(HttpHeaders.Authorization, "${Constants.BEARER} ${post?.token ?: appToken}")
                     }
                 }
 
                 additionalConfig.invoke(this)
+                // Preparing a multipart attachment may suspend while reading the local file.
+                if (post != null) check(post.current())
             }
 
             response.ensureSuccess()

@@ -1,13 +1,19 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.main.domain.replyTarget
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
+import com.arkivanov.essenty.lifecycle.Lifecycle
+import com.arkivanov.essenty.lifecycle.doOnStop
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labels
 import com.sedsoftware.tackle.domain.ComponentOutput
+import com.sedsoftware.tackle.domain.MediaSource
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.Status
@@ -42,9 +48,19 @@ class StatusComponentDefault(
     private val extendedInfo: Boolean,
     private val ownId: String,
     private val filterContext: FilterContext = FilterContext.HOME,
+    settings: StatusComponentGateways.Settings? = null,
+    private val isCurrentSource: () -> Boolean = { true },
+    private val mediaSource: MediaSource? = null,
 ) : StatusComponent, ComponentContext by componentContext {
 
-    private val manager = StatusManager(api, tools)
+    private var preferences: UserPreferences? = UserPreferences()
+    private var descriptions: MutableStateFlow<Boolean>? = null
+    private val inactive get() = lifecycle.state < Lifecycle.State.STARTED
+    private val instance = settings as? StatusComponentGateways.InstanceSettings
+    private val domain = instance?.domain
+    private val currentAccount = { (settings == null || settings.ownUserId == ownId) && instance?.domain == domain }
+    private val currentSource: Boolean get() = currentAccount() && isCurrentSource()
+    private val manager = StatusManager(api, tools, currentAccount)
     private val store: StatusStore =
         instanceKeeper.getStore {
             StatusStoreProvider(
@@ -71,10 +87,17 @@ class StatusComponentDefault(
             }
         }
 
+        lifecycle.doOnStop {
+            descriptions?.value = false
+            store.state.deleteConfirmation?.let { onDeleteDecision(it, confirmed = false) }
+        }
         lifecycle.doOnDestroy {
+            descriptions?.value = false
             scope.cancel()
         }
     }
+
+    override val sourceRowId: String get() = status.id
 
     override val model: Value<Model> = store.asValue().map { state ->
         val row = stateToModel(state)
@@ -99,6 +122,7 @@ class StatusComponentDefault(
     }
 
     override fun onHistoryClick() {
+        if (inactive) return
         val row = model.value.status
         val original = row.reblog ?: row
         if (original.editedAt != null) {
@@ -107,23 +131,25 @@ class StatusComponentDefault(
     }
 
     override fun onStatusAction(action: StatusAction) {
+        if (!manager.session.isCurrent()) return
         when (action) {
             StatusAction.FAVOURITE -> store.accept(StatusStore.Intent.OnFavouriteClicked)
             StatusAction.REBLOG -> store.accept(StatusStore.Intent.OnReblogClicked)
             StatusAction.SHARE -> store.accept(StatusStore.Intent.OnShareClicked)
-            StatusAction.REPLY -> output(ComponentOutput.SingleStatus.ReplyCalled(manager.replyTarget(status, ownId)))
+            StatusAction.REPLY -> output(ComponentOutput.SingleStatus.ReplyCalled(status.replyTarget(ownId)))
         }
     }
 
     override fun onMenuActionClick(action: StatusContextAction) {
-        val available = action in model.value.menuActions
+        if (inactive) return
         onMenuRequest(false)
+        // A retained menu callback cannot grant a command after a row or permission change.
+        if (!manager.session.isCurrent() || !currentSource) return
+        val row = model.value
+        if (!row.postVisible || action !in row.menuActions) return
         when (action) {
-            StatusContextAction.QUOTE, StatusContextAction.REQUEST_QUOTE -> {
-                if (!available) return
-                manager.quoteTarget(model.value.status)?.let { output(ComponentOutput.SingleStatus.QuoteCalled(it)) }
-            }
-            StatusContextAction.QUOTES -> if (available) {
+            StatusContextAction.QUOTE, StatusContextAction.REQUEST_QUOTE -> requestQuote()
+            StatusContextAction.QUOTES -> {
                 output(ComponentOutput.SingleStatus.QuotesRequested(model.value.status.id))
             }
             StatusContextAction.FAVOURITED_BY, StatusContextAction.REBLOGGED_BY -> {
@@ -131,14 +157,16 @@ class StatusComponentDefault(
             }
             StatusContextAction.TRANSLATE -> store.accept(StatusStore.Intent.OnTranslateClicked)
             StatusContextAction.SHOW_ORIGINAL -> store.accept(StatusStore.Intent.OnShowOriginalClicked)
-            StatusContextAction.REPORT -> if (available) requestReport()
+            StatusContextAction.REPORT -> requestReport()
             StatusContextAction.EDIT -> {
                 val original = model.value.status
                 if (ownId.isNotBlank() && original.account.id == ownId) {
                     output(ComponentOutput.SingleStatus.EditRequested(original))
                 }
             }
-            StatusContextAction.DELETE -> store.accept(StatusStore.Intent.OnDeleteClicked)
+            StatusContextAction.DELETE -> if (canDelete()) {
+                store.accept(StatusStore.Intent.OnDeleteClicked)
+            }
             StatusContextAction.PIN -> store.accept(StatusStore.Intent.OnPinClicked)
             StatusContextAction.UNPIN -> store.accept(StatusStore.Intent.OnPinClicked)
             StatusContextAction.BOOKMARK -> store.accept(StatusStore.Intent.OnBookmarkClicked)
@@ -146,6 +174,23 @@ class StatusComponentDefault(
             StatusContextAction.MUTE -> store.accept(StatusStore.Intent.OnMuteClicked)
             StatusContextAction.UNMUTE -> store.accept(StatusStore.Intent.OnMuteClicked)
         }
+    }
+
+    private fun requestQuote() {
+        if (!currentSource) return
+        manager.quoteTarget(model.value.status)?.let { output(ComponentOutput.SingleStatus.QuoteCalled(it)) }
+    }
+
+    private fun canDelete(): Boolean {
+        val row = model.value
+        val original = status.reblog ?: status
+        return row.isOwn && row.postVisible && row.status.id == original.id && original.id.isNotBlank() &&
+            original.account.id == ownId && currentSource
+    }
+
+    override fun onDeleteDecision(confirmation: StatusComponent.DeleteConfirmation, confirmed: Boolean) {
+        if (lifecycle.state == Lifecycle.State.DESTROYED || store.state.deleteConfirmation !== confirmation) return
+        store.accept(StatusStore.Intent.DeleteDecision(confirmation, confirmed && !inactive && canDelete()))
     }
 
     private fun requestReport() {
@@ -157,6 +202,8 @@ class StatusComponentDefault(
     }
 
     override fun onMenuRequest(visible: Boolean) {
+        if (lifecycle.state == Lifecycle.State.DESTROYED) return
+        if (visible && (inactive || !currentSource)) return
         store.accept(StatusStore.Intent.OnMenuVisibilityChanged(visible))
     }
 
@@ -169,6 +216,7 @@ class StatusComponentDefault(
     }
 
     override fun onVoteClick() {
+        if (!manager.session.isCurrent()) return
         store.accept(StatusStore.Intent.OnVoteClicked)
     }
 
@@ -187,11 +235,45 @@ class StatusComponentDefault(
     }
 
     override fun onAlternateTextRequest(text: String) {
-        output(ComponentOutput.SingleStatus.AlternateTextClicked(text))
+        if (inactive) return
+        val attachment = model.value.status.mediaAttachments.singleOrNull() ?: return
+        if (attachment.description == text) onAlternateTextRequest(listOf(attachment))
+    }
+
+    override fun onReadingPreferencesChanged(preferences: UserPreferences?) {
+        this.preferences = preferences
+        if (preferences == null || !model.value.expandPost(preferences)) descriptions?.value = false
+    }
+
+    override fun onAlternateTextRequest(source: List<MediaAttachment>, videoIndex: Int?) {
+        if (inactive || !currentSource) return
+        val current = model.value
+        val reading = preferences ?: return
+        val alternateText = current.resolveAlternateText(source, reading.expandSpoilers, videoIndex) ?: return
+        descriptions?.value = false
+        val active = MutableStateFlow(true)
+        descriptions = active
+        val mediaType = when {
+            videoIndex != null -> source[videoIndex].type
+            source.any { it.type == MediaAttachmentType.IMAGE } -> MediaAttachmentType.IMAGE
+            else -> source.firstOrNull { it.type != MediaAttachmentType.UNKNOWN }?.type
+        }
+        output(ComponentOutput.SingleStatus.AlternateTextClicked(alternateText, current.status.id, active, mediaType))
+    }
+
+    override fun canAccessAttachment(attachment: MediaAttachment): Boolean {
+        val reading = preferences ?: return false
+        val current = model.value
+        return !inactive && currentSource &&
+            current.mediaVisible && current.expandPost(reading) && !current.hideMedia(reading) &&
+            current.status.mediaAttachments.singleOrNull { it == attachment } != null
     }
 
     override fun onAttachmentClick(attachment: MediaAttachment) {
-        if (!model.value.mediaVisible) return
+        if (canAccessAttachment(attachment)) openAttachment(attachment)
+    }
+
+    private fun openAttachment(attachment: MediaAttachment) {
         when (attachment.type) {
             MediaAttachmentType.IMAGE -> {
                 val images = model.value.status.mediaAttachments.filter { it.type == MediaAttachmentType.IMAGE }
@@ -199,6 +281,8 @@ class StatusComponentDefault(
                 if (index < 0) return
                 output(
                     ComponentOutput.SingleStatus.ViewImage(
+                        statusId = model.value.status.id,
+                        source = mediaSource,
                         attachments = images,
                         selectedIndex = index,
                     )
@@ -208,6 +292,8 @@ class StatusComponentDefault(
             MediaAttachmentType.GIF -> {
                 output(
                     ComponentOutput.SingleStatus.ViewImage(
+                        statusId = model.value.status.id,
+                        source = mediaSource,
                         attachments = listOf(attachment),
                         selectedIndex = 0,
                     )
@@ -218,6 +304,8 @@ class StatusComponentDefault(
             MediaAttachmentType.VIDEO -> {
                 output(
                     ComponentOutput.SingleStatus.ViewVideo(
+                        statusId = model.value.status.id,
+                        source = mediaSource,
                         attachment = attachment,
                     )
                 )
@@ -230,6 +318,7 @@ class StatusComponentDefault(
 
     override fun onFilterToggle(action: FilterAction) {
         if (action == FilterAction.WARN || action == FilterAction.BLUR) store.accept(StatusStore.Intent.ToggleFilter(action))
+        if (!model.value.mediaVisible) descriptions?.value = false
     }
 
     override fun onMediaHiddenChange(hidden: Boolean) {
@@ -238,5 +327,6 @@ class StatusComponentDefault(
 
     override fun onSpoilerExpandedChange(expanded: Boolean) {
         store.accept(StatusStore.Intent.SetSpoilerExpanded(expanded))
+        if (!expanded) descriptions?.value = false
     }
 }

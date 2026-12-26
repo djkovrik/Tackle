@@ -5,7 +5,10 @@ import com.sedsoftware.tackle.main.StatusComponentGateways
 
 class StatusComponentSettings(
     private val settings: TackleSettings,
-) : StatusComponentGateways.Settings {
+) : StatusComponentGateways.InstanceSettings {
+
+    override val domain: String
+        get() = settings.domainNormalized
 
     override val ownUserId: String
         get() = settings.ownId

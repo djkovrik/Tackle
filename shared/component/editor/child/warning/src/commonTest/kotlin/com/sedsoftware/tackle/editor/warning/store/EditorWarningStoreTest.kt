@@ -26,6 +26,23 @@ internal class EditorWarningStoreTest : StoreTest<EditorWarningStore.Intent, Edi
     }
 
     @Test
+    fun staleConfirmationAndLateClearCannotChangePendingWarning() = runTest {
+        store.init()
+        store.accept(EditorWarningStore.Intent.ToggleComponentVisibility)
+        store.accept(EditorWarningStore.Intent.OnTextInput("Finale"))
+        store.accept(EditorWarningStore.Intent.ToggleComponentVisibility)
+        val pending = store.state
+        val request = requireNotNull(pending.disableRequest)
+        store.accept(EditorWarningStore.Intent.ToggleComponentVisibility)
+        store.accept(EditorWarningStore.Intent.OnTextInput(""))
+        assertThat(store.state).isEqualTo(pending)
+        store.accept(EditorWarningStore.Intent.ResolveDisable(request, false))
+        store.accept(EditorWarningStore.Intent.ResolveDisable(request, true))
+        assertThat(store.state.warningVisible).isTrue()
+        assertThat(store.state.text).isEqualTo("Finale")
+    }
+
+    @Test
     fun `OnTextInput should update state`() = runTest {
         // given
         val text = "test text"

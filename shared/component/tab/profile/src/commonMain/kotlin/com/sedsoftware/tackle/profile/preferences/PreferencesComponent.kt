@@ -8,6 +8,11 @@ interface PreferencesComponent {
     fun onRefresh()
     fun onUseServerPreferencesChange(enabled: Boolean)
     fun onClearCache()
+    fun onCancelClear(confirmation: Confirmation)
+    fun onConfirmClear(confirmation: Confirmation)
+
+    // Each prompt grants one specific decision, even across retries.
+    class Confirmation internal constructor()
 
     data class Model(
         val accountLabel: String,
@@ -18,5 +23,7 @@ interface PreferencesComponent {
         val clearFailed: Boolean = false,
         val cleared: Boolean = false,
         val preferences: UserPreferences = UserPreferences(),
+        val confirmation: Confirmation? = null,
+        val expiredSession: Boolean = false,
     )
 }

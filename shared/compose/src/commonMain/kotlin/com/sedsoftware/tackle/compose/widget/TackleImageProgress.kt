@@ -17,7 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sedsoftware.tackle.compose.custom.RotatingProgress
+import com.sedsoftware.tackle.compose.designsystem.control.RotatingProgress
 import com.sedsoftware.tackle.utils.extension.roundToDecimals
 
 @Composable
@@ -41,8 +41,8 @@ fun TackleImageProgress(
         modifier = modifier
             .size(size = progressSize)
             .clip(shape = CircleShape)
-            .background(color = containerColor)
-            .alpha(alpha = progressAlpha),
+            .alpha(alpha = progressAlpha)
+            .background(color = containerColor),
     ) {
         RotatingProgress(
             progress = progressValue,

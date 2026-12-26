@@ -46,6 +46,29 @@ class EditorHeaderComponentTest : ComponentTest<EditorHeaderComponent>() {
     }
 
     @Test
+    fun recentChoicesMoveToFrontOnceAndCancelLeavesThemAlone() {
+        val choices = listOf(
+            AppLocale("English", "en"), AppLocale("Russian", "ru"), AppLocale("German", "de"),
+            AppLocale("English", "EN"), AppLocale("French", "fr"),
+        )
+        for (choice in choices) {
+            component.onLocalePickerRequest(true)
+            component.onLocaleSelect(choice)
+            assertThat(activeModel.localePickerDisplayed).isFalse()
+        }
+        val expected = listOf("fr", "EN", "de")
+        repeat(2) {
+            component.onLocalePickerRequest(true)
+            assertThat(activeModel.recentLocales.map { it.languageCode }).isEqualTo(expected)
+            component.onLocalePickerRequest(false)
+        }
+        component.onLocalePickerRequest(true)
+        component.onLocaleSelect(activeModel.selectedLocale)
+        assertThat(activeModel.recentLocales.map { it.languageCode }).isEqualTo(expected)
+        assertThat(activeModel.selectedLocale).isEqualTo(choices.last())
+    }
+
+    @Test
     fun `onLocalePickerRequest should change locale picker visibility`() = runTest {
         // given
         // when

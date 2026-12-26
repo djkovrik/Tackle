@@ -23,6 +23,7 @@ internal interface EditorHeaderStore : Store<Intent, State, Label> {
         val domain: String = "",
         val recommendedLocale: AppLocale = AppLocale.empty(),
         val selectedLocale: AppLocale = AppLocale.empty(),
+        val recentLocales: List<AppLocale> = emptyList(),
         val availableLocales: List<AppLocale> = emptyList(),
         val localePickerAvailable: Boolean = false,
         val localePickerDisplayed: Boolean = false,

@@ -19,11 +19,11 @@ internal abstract class TackleAlertRequestsApi(
     tokenProvider: () -> String,
 ) : TackleConversationsApi(domainProvider, tokenProvider) {
 
-    private val requestsUrl get() = "$instanceUrl/api/v1/notifications/requests"
+    private suspend fun requestsUrl() = "${requestHost()}/api/v1/notifications/requests"
 
     override suspend fun alertPolicy(): AlertPolicy =
         doRequest<AlertPolicyResponse, AlertPolicy>(
-            requestUrl = "$instanceUrl/api/v2/notifications/policy",
+            requestUrl = "${requestHost()}/api/v2/notifications/policy",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = AlertMapper::policy,
@@ -31,7 +31,7 @@ internal abstract class TackleAlertRequestsApi(
 
     override suspend fun updateAlertPolicy(policy: AlertPolicy): AlertPolicy =
         doRequest<AlertPolicyResponse, AlertPolicy>(
-            requestUrl = "$instanceUrl/api/v2/notifications/policy",
+            requestUrl = "${requestHost()}/api/v2/notifications/policy",
             requestMethod = HttpMethod.Patch,
             authenticated = true,
             responseMapper = AlertMapper::policy,
@@ -48,7 +48,7 @@ internal abstract class TackleAlertRequestsApi(
 
     override suspend fun alertRequests(maxId: String?): AlertRequestPage =
         doRequestWithHeaders<List<AlertRequestResponse>, AlertRequestPage>(
-            requestUrl = requestsUrl,
+            requestUrl = requestsUrl(),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { rows, headers -> AlertRequestPage(rows.map(AlertMapper::request), headers.nextMaxId()) },
@@ -58,7 +58,7 @@ internal abstract class TackleAlertRequestsApi(
 
     override suspend fun alertRequest(id: String): AlertRequest =
         doRequest<AlertRequestResponse, AlertRequest>(
-            requestUrl = requestsUrl,
+            requestUrl = requestsUrl(),
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { row ->
@@ -67,19 +67,19 @@ internal abstract class TackleAlertRequestsApi(
         ) { url { appendPathSegments(id, encodeSlash = true) } }
 
     override suspend fun respondToAlertRequest(id: String, accept: Boolean) =
-        executeRequest(requestsUrl, HttpMethod.Post, authenticated = true, responseMapper = { Unit }) {
+        executeRequest(requestsUrl(), HttpMethod.Post, authenticated = true, responseMapper = { Unit }) {
             url { appendPathSegments(id, if (accept) "accept" else "dismiss", encodeSlash = true) }
         }
 
     override suspend fun respondToAlertRequests(ids: List<String>, accept: Boolean) =
-        executeRequest(requestsUrl, HttpMethod.Post, authenticated = true, responseMapper = { Unit }) {
+        executeRequest(requestsUrl(), HttpMethod.Post, authenticated = true, responseMapper = { Unit }) {
             url { appendPathSegments(if (accept) "accept" else "dismiss") }
             setBody(FormDataContent(Parameters.build { appendAll("id[]", ids) }))
         }
 
     override suspend fun alertRequestsMerged(): Boolean =
         doRequest<MergedResponse, Boolean>(
-            requestUrl = "$requestsUrl/merged",
+            requestUrl = "${requestsUrl()}/merged",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { it.merged },

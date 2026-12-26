@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.profile.store.ProfileEditorStore.State
 
 internal interface ProfileEditorStore : Store<Intent, State, Throwable> {
     sealed interface Intent {
+        data object Invalidate : Intent
         data object Open : Intent
         data object Close : Intent
         data object Discard : Intent
@@ -28,7 +29,7 @@ internal interface ProfileEditorStore : Store<Intent, State, Throwable> {
         val original: EditableProfile? = null,
         val retry: Change? = null,
     ) {
-        val editable: Boolean get() = model.profile != null && !model.busy && !model.confirmDiscard
+        val editable: Boolean get() = model.profile != null && !model.readOnly && !model.confirmDiscard
         val canUpload: Boolean get() = editable && !model.dirty
 
         fun canDelete(image: ProfileImage): Boolean = canUpload && model.canDelete && when (image) {
@@ -43,11 +44,46 @@ internal interface ProfileEditorStore : Store<Intent, State, Throwable> {
                 avatar = baseline.avatar,
                 avatarStatic = baseline.avatarStatic,
                 header = baseline.header,
-                discoverable = draft.discoverable ?: baseline.discoverable,
+                discoverable = when {
+                    model.supportsDiscovery == true -> draft.discoverable ?: baseline.discoverable
+                    draft.discoverable == baseline.discoverable -> baseline.discoverable
+                    else -> model.profile?.discoverable
+                },
             )
-            return copy(
-                model = model.copy(profile = updated, dirty = updated != baseline, saved = false, failed = false),
+            return if (updated == model.profile) this else copy(
+                model = model.copy(
+                    profile = updated, dirty = updated != baseline, saved = false, failed = false,
+                    reviewCollections = model.reviewCollections && updated.discoverable == true,
+                    discoveryRevision = model.discoveryRevision + if (updated.discoverable == model.profile?.discoverable) 0 else 1,
+                    fieldRevision = model.fieldRevision + if (updated.fields.size == model.profile?.fields?.size) 0 else 1,
+                ),
                 retry = null,
+            )
+        }
+
+        fun reading(checking: Boolean, attempt: Long): State = copy(
+            model = model.copy(
+                busy = true, saving = true, refreshing = true, failed = false, refreshFailed = false,
+                checkingReceipt = checking, dirty = checking && model.dirty, attempt = attempt,
+            ),
+            retry = null,
+        )
+
+        // A lost reply does not prove a write failed. Rebase only the user's edits
+        // on a fresh snapshot, without replaying the request.
+        fun reconcile(snapshot: ProfileApi.Snapshot): State {
+            val before = checkNotNull(original)
+            val draft = checkNotNull(model.profile)
+            val server = snapshot.profile
+            val merged = server.copy(
+                displayName = draft.displayName.takeIf { it != before.displayName } ?: server.displayName,
+                note = draft.note.takeIf { it != before.note } ?: server.note,
+                fields = draft.fields.takeIf { it != before.fields } ?: server.fields,
+                discoverable = draft.discoverable.takeIf { it != before.discoverable } ?: server.discoverable,
+            )
+            val confirmed = loaded(snapshot, saved = merged == server)
+            return if (merged == server) confirmed else confirmed.copy(
+                model = confirmed.model.copy(profile = merged, dirty = true, failed = true),
             )
         }
 
@@ -55,10 +91,12 @@ internal interface ProfileEditorStore : Store<Intent, State, Throwable> {
             model = Model(
                 open = true,
                 profile = snapshot.profile,
+                snapshotId = model.attempt,
                 canDelete = snapshot.canDelete,
                 supportsCollections = snapshot.supportsCollections,
+                supportsDiscovery = snapshot.supportsDiscovery,
                 maxFields = snapshot.maxFields ?: ProfileEditorComponent.DEFAULT_MAX_FIELDS,
-                saved = saved,
+                saved = saved, attempt = model.attempt,
             ),
             original = snapshot.profile,
         )

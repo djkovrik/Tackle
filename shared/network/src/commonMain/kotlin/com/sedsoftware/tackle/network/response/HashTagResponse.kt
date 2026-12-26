@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 internal class HashTagResponse(
     @SerialName("name") val name: String,
     @SerialName("url") val url: String,
-    @SerialName("history") val history: List<HashTagHistoryResponse>,
+    @SerialName("history") val history: List<HashTagHistoryResponse?>? = null,
     @SerialName("following") val following: Boolean = false,
     @SerialName("trendable") val trendable: Boolean = true,
     @SerialName("usable") val usable: Boolean = true,
@@ -16,7 +16,7 @@ internal class HashTagResponse(
 
 @Serializable
 internal class HashTagHistoryResponse(
-    @SerialName("day") val day: String,
-    @SerialName("uses") val uses: String,
-    @SerialName("accounts") val accounts: String,
+    @SerialName("day") val day: String? = null,
+    @SerialName("uses") val uses: String? = null,
+    @SerialName("accounts") val accounts: String? = null,
 )

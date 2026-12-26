@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.network.internal
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.AccountReport
 import com.sedsoftware.tackle.domain.model.DomainPage
 import com.sedsoftware.tackle.domain.model.FilterKeyword
@@ -14,9 +15,11 @@ import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.net.HttpURLConnection.HTTP_ACCEPTED
 import java.net.HttpURLConnection.HTTP_BAD_METHOD
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
@@ -27,6 +30,23 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class SafetyApiTest {
+
+    @Test
+    fun filterReadsAndRemovalUseTheCapturedOriginAndToken() = runTest {
+        val group = """{"id":"007","title":"Match","context":["home"],"filter_action":"warn","expires_at":null}"""
+        val calls = requests(Reply("[$group]"), Reply(group), Reply(""), scoped = true) {
+            val item = getFilters().single()
+            assertThat(getFilter(item.id)).isEqualTo(item)
+            deleteFilterStatus("003")
+        }
+        assertThat(calls).isEqualTo(
+            listOf(
+                "GET /api/v2/filters Bearer captured []",
+                "GET /api/v2/filters/007 Bearer captured []",
+                "DELETE /api/v2/filters/statuses/003 Bearer captured []",
+            )
+        )
+    }
 
     @Test
     fun filterGroupPreservesOrClearsExpiryAndSendsRepeatedContexts() = runTest {
@@ -116,6 +136,71 @@ class SafetyApiTest {
     }
 
     @Test
+    fun incompleteFlagsAndWrongAccountReceiptsNeverImplyAnUnmutedAccount() = runTest {
+        val incomplete = """{"id":"008","blocking":false,"muting":true,"domain_blocking":false}"""
+        val other = """{"id":"8","blocking":false,"muting":false,"muting_notifications":false,"domain_blocking":false}"""
+        val calls = requests(Reply("[]"), Reply("[$incomplete]"), Reply(incomplete), Reply(other)) {
+            assertFailsWith<TackleException.SerializationException> { getSafetyRelationship("008") }
+            assertFailsWith<TackleException.SerializationException> { getSafetyRelationship("008") }
+            assertFailsWith<TackleException.SerializationException> { muteAccount("008", false) }
+            assertFailsWith<TackleException.SerializationException> { unmuteAccount("008") }
+        }
+        assertThat(calls).isEqualTo(
+            listOf(
+                "GET /api/v1/accounts/relationships?id[]=008 Bearer token []",
+                "GET /api/v1/accounts/relationships?id[]=008 Bearer token []",
+                "POST /api/v1/accounts/008/mute Bearer token [notifications=false]",
+                "POST /api/v1/accounts/008/unmute Bearer token []",
+            )
+        )
+    }
+
+    @Test
+    fun moderationUsesCapturedSessionForReadsAndWritesAndRejectsStaleChanges() = runTest {
+        val off = """{"id":"008","blocking":false,"muting":false,"muting_notifications":false,"domain_blocking":false}"""
+        val silent = """{"id":"008","blocking":false,"muting":true,"muting_notifications":true,"domain_blocking":false}"""
+        var current = true
+        val calls = requests(
+            Reply("[$off]"), Reply(silent), Reply("{}"), Reply("[]"), Reply("[]"), Reply("""["public.example"]"""),
+            scoped = true,
+            current = { current },
+        ) {
+            val id = getSafetyRelationship("008").id
+            assertThat(muteAccount(id, true)).isEqualTo(SafetyRelationship("008", false, true, true, false))
+            setDomainBlocked("public.example", true)
+            getMutes(null)
+            getBlocks(null)
+            assertThat(getDomainBlocks(null).items.single()).isEqualTo("public.example")
+            current = false
+            assertFailsWith<IllegalStateException> { setAccountBlocked(id, true) }
+            assertFailsWith<IllegalStateException> { setDomainBlocked("public.example", false) }
+            assertFailsWith<IllegalStateException> { getSafetyRelationship(id) }
+        }
+        assertThat(calls).isEqualTo(
+            listOf(
+                "GET /api/v1/accounts/relationships?id[]=008 Bearer captured []",
+                "POST /api/v1/accounts/008/mute Bearer captured [notifications=true]",
+                "POST /api/v1/domain_blocks Bearer captured [domain=public.example]",
+                "GET /api/v1/mutes Bearer captured []",
+                "GET /api/v1/blocks Bearer captured []",
+                "GET /api/v1/domain_blocks Bearer captured []",
+            )
+        )
+    }
+
+    @Test
+    fun incompleteOrAmbiguousModerationPagesNeverProveAbsence() = runTest {
+        val blank = Reply("[]", next = "")
+        val duplicate = Reply("[]", next = "123&max_id=456")
+        val partial = Reply("[]", code = 206)
+        val invalid = listOf(blank, duplicate, partial)
+        requests(blank, duplicate, partial, blank, duplicate, partial) {
+            invalid.forEach { assertFailsWith<TackleException.SerializationException> { getBlocks(null) } }
+            invalid.forEach { assertFailsWith<TackleException.SerializationException> { getDomainBlocks(null) } }
+        }
+    }
+
+    @Test
     fun listsUseLinkCursorsAndDomainReversalCarriesTheSameDomain() = runTest {
         val account = File("src/commonTest/resources/responses/api_v1_accounts_verify_credentials.json").readText()
         val first = Reply("[$account]", next = "009")
@@ -180,9 +265,38 @@ class SafetyApiTest {
         )
     }
 
+    @Test
+    fun reportUsesCapturedServerAndOnlySendsSelectedOriginalIdsWithoutForwarding() = runTest {
+        val calls = requests(Reply("""{"id":"19"}"""), scoped = true) {
+            reportAccount(AccountReport("007", "spam", "", emptyList(), listOf("0040", "40")))
+        }
+        val body = "account_id=007&category=spam&comment=&status_ids[]=0040&status_ids[]=40"
+        assertThat(calls).isEqualTo(listOf("POST /api/v1/reports Bearer captured [$body]"))
+    }
+
+    @Test
+    fun reportNeedsACompletedResponseAndAnOpaqueId() = runTest {
+        val report = AccountReport("007", "spam", "", emptyList(), emptyList())
+        requests(
+            Reply(""), Reply("{}"), Reply("{"), Reply("""{"id":" "}"""),
+            Reply("""{"id":"007"}""", code = HTTP_ACCEPTED),
+            Reply("""{"id":"A-007","action_taken":false}"""),
+        ) {
+            repeat(UNCONFIRMED_RESPONSES) {
+                assertFailsWith<TackleException.SerializationException> { reportAccount(report) }
+            }
+            reportAccount(report)
+        }
+    }
+
     private data class Reply(val body: String, val next: String? = null, val code: Int = HTTP_OK)
 
-    private suspend fun requests(vararg replies: Reply, block: suspend TackleAuthorizedApi.() -> Unit): List<String> {
+    private suspend fun requests(
+        vararg replies: Reply,
+        scoped: Boolean = false,
+        current: () -> Boolean = { true },
+        block: suspend TackleAuthorizedApi.() -> Unit,
+    ): List<String> {
         val queue = ConcurrentLinkedQueue(replies.toList())
         val calls = ConcurrentLinkedQueue<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -200,7 +314,14 @@ class SafetyApiTest {
         }
         server.start()
         try {
-            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            val host = "http://127.0.0.1:${server.address.port}"
+            if (scoped) {
+                withContext(PostRequest("safety", host, "captured", current)) {
+                    TackleAuthorizedApi({ error("Late host lookup") }, { error("Late token lookup") }).block()
+                }
+            } else {
+                TackleAuthorizedApi({ host }, { "token" }).block()
+            }
             assertThat(calls.size).isEqualTo(replies.size)
             return calls.toList()
         } finally {
@@ -209,6 +330,7 @@ class SafetyApiTest {
     }
 
     private companion object {
+        const val UNCONFIRMED_RESPONSES = 5
         const val HOUR = 3600
     }
 }

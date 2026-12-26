@@ -21,6 +21,7 @@ internal class HistoryComponentDefault(
     private val load: suspend () -> List<StatusEdit>,
     private val onError: (Throwable) -> Unit,
     private val dismiss: () -> Unit,
+    private val current: () -> Boolean,
 ) : HistoryComponent, ComponentContext by componentContext {
 
     private val scope = CoroutineScope(dispatchers.main)
@@ -28,7 +29,10 @@ internal class HistoryComponentDefault(
     override val model: Value<Model> = state
 
     init {
-        lifecycle.doOnDestroy { scope.cancel() }
+        lifecycle.doOnDestroy {
+            scope.cancel()
+            state.value = Model()
+        }
         refresh()
     }
 
@@ -41,7 +45,9 @@ internal class HistoryComponentDefault(
     private fun refresh() {
         state.value = Model()
         scope.launch {
+            if (!current()) return@launch dismiss()
             val result = withContext(dispatchers.io) { runCatching { load() } }
+            if (!current()) return@launch dismiss()
             val edits = result.getOrElse { error ->
                 if (error is CancellationException) throw error
                 state.value = Model(loading = false, failed = true)

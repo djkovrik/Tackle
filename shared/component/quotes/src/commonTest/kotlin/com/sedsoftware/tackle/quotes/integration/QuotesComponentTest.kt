@@ -8,6 +8,7 @@ import assertk.assertions.isTrue
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.lifecycle.destroy
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.QuoteApproval
@@ -20,6 +21,7 @@ import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.quotes.QuotesComponent
 import com.sedsoftware.tackle.quotes.QuotesGateway
+import com.sedsoftware.tackle.quotes.domain.QuotesSession
 import com.sedsoftware.tackle.utils.test.ComponentTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -28,7 +30,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 class QuotesComponentTest : ComponentTest<QuotesComponent>() {
-    private val original = QuotesFixtures.status.copy(quoteApproval = QuoteApproval(listOf("public")))
+    private val original = QuotesFixtures.status.copy(quotesCount = 2, quoteApproval = QuoteApproval(listOf("public")))
     private var first = original.copy(id = "first", quote = StatusQuote(QuoteState.ACCEPTED, original))
     private val second = first.copy(id = "second")
     private val pending = CompletableDeferred<Status>()
@@ -44,13 +46,28 @@ class QuotesComponentTest : ComponentTest<QuotesComponent>() {
     private var fail = false
     private val model get() = component.model.value
 
+    private var current = true
+    private val session = QuotesSession { current }
+    private var latest: Status? = null
+    private var owner: Status? = null
+    private var readCount = 0
+    private var readError: Throwable? = null
+    private var checking: CompletableDeferred<Unit>? = null
+    private var page: CompletableDeferred<Unit>? = null
+
     private val gateway = object : QuotesGateway {
         override suspend fun getStatus(id: String): Status {
-            check(id == original.id)
-            return pending.await()
+            readCount++
+            if (id == original.id) {
+                readError?.let { throw it }
+                return owner ?: pending.await()
+            }
+            checking?.await()
+            return latest ?: listOf(first, second).single { it.id == id }
         }
 
         override suspend fun getQuotes(id: String, maxId: String?): StatusPage {
+            if (maxId != null) page?.await()
             loads.add(maxId)
             check(!fail && id == original.id)
             return StatusPage(if (maxId == null) listOf(first) else listOf(first, second), "cursor")
@@ -58,7 +75,8 @@ class QuotesComponentTest : ComponentTest<QuotesComponent>() {
 
         override suspend fun revokeQuote(id: String, quotingStatusId: String): Status {
             writes.add(quotingStatusId)
-            check(!fail && id == original.id)
+            check(id == original.id)
+            if (fail) throw TackleException.RemoteServerException(null, 403, null)
             return revoked.await()
         }
 
@@ -76,6 +94,7 @@ class QuotesComponentTest : ComponentTest<QuotesComponent>() {
         dispatchers = testDispatchers,
         statusId = original.id,
         ownId = original.account.id,
+        session = session,
         gateway = gateway,
         openThread = { opened.add(it) },
         close = { closed = true },
@@ -138,11 +157,25 @@ class QuotesComponentTest : ComponentTest<QuotesComponent>() {
     }
 
     @Test
+    fun blockedAuthorCannotReturnOnLatePageOrReload() = runTest {
+        pending.complete(original)
+        page = CompletableDeferred()
+        component.onLoadMore()
+        session.block(first.account.id)
+        assertThat(model.statuses.isEmpty()).isTrue()
+        component.refreshAfterSafetyChange()
+        page?.complete(Unit)
+        component.onStatusClick(first.id)
+        assertThat(opened.isEmpty()).isTrue()
+        assertThat(model.statuses.isEmpty()).isTrue()
+    }
+
+    @Test
     fun readerCanOnlyOpenKnownRows() = runTest {
         pending.complete(original.copy(account = original.account.copy(id = "other")))
         assertThat(model.isOwn).isFalse()
         component.onRevoke(first.id)
-        component.onConfirmRevoke()
+        component.onConfirmRevoke(QuotesComponent.Confirmation(first.id))
         component.onPolicyChange("followers")
         assertThat(writes.isEmpty()).isTrue()
         component.onStatusClick("unknown")
@@ -156,30 +189,193 @@ class QuotesComponentTest : ComponentTest<QuotesComponent>() {
     fun revokeRequiresConfirmationAndWillNotRestoreRemovedRowFromNextPage() = runTest {
         pending.complete(original)
         component.onRevoke("unknown")
-        assertThat(model.revokingId).isNull()
+        assertThat(model.confirmation).isNull()
         component.onRevoke(first.id)
+        val cancelled = checkNotNull(model.confirmation)
         component.onBack()
-        component.onConfirmRevoke()
-        assertThat(writes.isEmpty()).isTrue()
-        assertThat(closed).isFalse()
         component.onRevoke(first.id)
+        val prompt = checkNotNull(model.confirmation)
+        component.onConfirmRevoke(cancelled)
+        component.onDismissRevoke(cancelled)
+        assertThat(writes.isEmpty()).isTrue()
         fail = true
-        component.onConfirmRevoke()
-        assertThat(model.revokingId).isEqualTo(first.id)
+        component.onConfirmRevoke(prompt)
         assertThat(model.statuses).isEqualTo(listOf(first))
+        val retry = model.revokeFailures.getValue(first.id)
+        assertThat(retry.uncertain).isFalse()
         fail = false
-        repeat(2) { component.onConfirmRevoke() }
-        assertThat(model.saving).isTrue()
-        component.onDismissRevoke()
-        assertThat(model.revokingId).isEqualTo(first.id)
-        val result = first.copy(quote = StatusQuote(QuoteState.REVOKED))
-        revoked.complete(result)
-        assertThat(model.revokingId).isNull()
-        assertThat(model.statuses.isEmpty()).isTrue()
-        assertThat(updated).isEqualTo(listOf(result))
-        assertThat(writes).isEqualTo(listOf(first.id, first.id))
+        page = CompletableDeferred()
         component.onLoadMore()
+        repeat(2) { component.onRetryRevoke(retry) }
+        assertThat(model.saving).isTrue()
+        assertThat(model.statuses).isEqualTo(listOf(first))
+        val result = first.copy(quote = StatusQuote(QuoteState.REVOKED))
+        owner = original.copy(quotesCount = 1)
+        revoked.complete(result)
+        assertThat(model.statuses.isEmpty()).isTrue()
+        assertThat(updated).isEqualTo(listOf(result, checkNotNull(owner)))
+        assertThat(writes).isEqualTo(listOf(first.id, first.id))
+        page?.complete(Unit)
         assertThat(model.statuses).isEqualTo(listOf(second))
+    }
+
+    @Test
+    fun privateOwnerSharesPendingWorkAndTombstoneAcrossScreens() = runTest {
+        pending.complete(original.copy(visibility = StatusVisibility.PRIVATE))
+        val copy = QuotesComponentDefault(
+            DefaultComponentContext(lifecycle), testDispatchers, original.id, original.account.id,
+            gateway, {}, {}, {}, {}, session,
+        )
+        copy.onRevoke(first.id)
+        val other = checkNotNull(copy.model.value.confirmation)
+        component.onRevoke(first.id)
+        val prompt = checkNotNull(model.confirmation)
+        repeat(2) { component.onConfirmRevoke(prompt) }
+        copy.onConfirmRevoke(other)
+        assertThat(copy.model.value.busyIds).isEqualTo(setOf(first.id))
+        assertThat(writes).isEqualTo(listOf(first.id))
+        revoked.complete(first.copy(quote = StatusQuote(QuoteState.REVOKED)))
+        copy.onLoadMore()
+        assertThat(copy.model.value.statuses).isEqualTo(listOf(second))
+    }
+
+    @Test
+    fun lostResponseOnlyReadsUntilServerConfirmsRevocation() = runTest {
+        pending.complete(original)
+        component.onRevoke(first.id)
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        revoked.completeExceptionally(IllegalStateException("lost"))
+        val retry = model.revokeFailures.getValue(first.id)
+        assertThat(retry.uncertain).isTrue()
+        readError = IllegalStateException("still offline")
+        val start = readCount
+        repeat(2) {
+            val failure = model.revokeFailures.getValue(first.id)
+            assertThat(failure.uncertain).isTrue()
+            component.onRetryRevoke(failure)
+        }
+        assertThat(readCount).isEqualTo(start + 2)
+        readError = null
+        latest = first.copy(quote = StatusQuote(QuoteState.REVOKED))
+        component.onRetryRevoke(model.revokeFailures.getValue(first.id))
+        assertThat(readCount).isEqualTo(start + 4)
+        assertThat(writes).isEqualTo(listOf(first.id))
+        assertThat(model.statuses.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun stillAcceptedAfterTimeoutRequiresAnotherExplicitAction() = runTest {
+        pending.complete(original)
+        component.onRevoke(first.id)
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        revoked.completeExceptionally(IllegalStateException("timeout"))
+        val check = model.revokeFailures.getValue(first.id)
+        repeat(2) { component.onRetryRevoke(check) }
+        assertThat(writes).isEqualTo(listOf(first.id))
+        assertThat(model.revokeFailures.getValue(first.id).uncertain).isFalse()
+    }
+
+    @Test
+    fun staleSelectionAndChangedRightsNeverWrite() = runTest {
+        pending.complete(original)
+        component.onLoadMore()
+        component.onRevoke(first.id)
+        val old = checkNotNull(model.confirmation)
+        component.onDismissRevoke(old)
+        component.onRevoke(second.id)
+        component.onConfirmRevoke(old)
+        latest = second.copy(account = second.account.copy(acct = "changed"))
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        assertThat(model.revokeFailures.isEmpty()).isTrue()
+        assertThat(model.canRevoke(second)).isFalse()
+        latest = first.copy(quote = StatusQuote(QuoteState.ACCEPTED, second))
+        component.onRevoke(first.id)
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        assertThat(model.canRevoke(first)).isFalse()
+        assertThat(writes.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun lostOwnershipClearsBothPermissions() = runTest {
+        pending.complete(original)
+        component.onRevoke(first.id)
+        owner = original.copy(account = original.account.copy(id = "other"))
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        assertThat(model.isOwn).isFalse()
+        assertThat(model.canChangePolicy).isFalse()
+        assertThat(writes.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun updatedRestrictionsApplyToEarlierRowsWithoutMovingThem() = runTest {
+        pending.complete(original)
+        val warn = Filter("1", "Words", listOf(FilterContext.THREAD), null, FilterAction.WARN, emptyList(), emptyList())
+        first = first.copy(filtered = listOf(FilterResult(warn, emptyList(), emptyList())))
+        component.onLoadMore()
+        assertThat(model.warnsAboutText(model.statuses.first())).isTrue()
+        assertThat(model.statuses.map { it.id }).isEqualTo(listOf(first.id, second.id))
+        latest = second.copy(spoilerText = "Heading")
+        fail = true
+        component.onRevoke(second.id)
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        assertThat(model.statuses.last().spoilerText).isEqualTo("Heading")
+        latest = second.copy(filtered = listOf(FilterResult(warn.copy(filterAction = FilterAction.HIDE), emptyList(), emptyList())))
+        component.onRetryRevoke(model.revokeFailures.getValue(second.id))
+        assertThat(model.statuses.map { it.id }).isEqualTo(listOf(first.id))
+        assertThat(writes).isEqualTo(listOf(second.id))
+    }
+
+    @Test
+    fun expiredSessionOnCounterRefreshDoesNotOfferAnotherWrite() = runTest {
+        pending.complete(original)
+        component.onRevoke(first.id)
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        val expired = TackleException.RemoteServerException(null, 401, null)
+        readError = expired
+        revoked.complete(first.copy(quote = StatusQuote(QuoteState.REVOKED)))
+        assertThat(errors.single()).isEqualTo(expired)
+        assertThat(updated.last().quotesCount).isEqualTo(1)
+        assertThat(model.statuses.isEmpty()).isTrue()
+        assertThat(model.revokeFailures.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun deletedDuringVerificationCannotBeRevokedOrRestoredByPagination() = runTest {
+        pending.complete(original)
+        checking = CompletableDeferred()
+        component.onRevoke(first.id)
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        session.removed(first.id)
+        checking?.complete(Unit)
+        component.onLoadMore()
+        assertThat(writes.isEmpty()).isTrue()
+        assertThat(model.statuses).isEqualTo(listOf(second))
+    }
+
+    @Test
+    fun disposedDuringVerificationDoesNotSend() = runTest {
+        pending.complete(original)
+        checking = CompletableDeferred()
+        component.onRevoke(first.id)
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
+        lifecycle.destroy()
+        checking?.complete(Unit)
+        assertThat(writes.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun accountChangeDuringVerificationDoesNotSend() = runTest {
+        pending.complete(original)
+        checking = CompletableDeferred()
+        component.onRevoke(first.id)
+        val prompt = checkNotNull(model.confirmation)
+        component.onConfirmRevoke(prompt)
+        current = false
+        checking?.complete(Unit)
+        session.close()
+        current = true
+        component.onConfirmRevoke(prompt)
+        assertThat(writes.isEmpty()).isTrue()
     }
 
     @Test
@@ -206,12 +402,12 @@ class QuotesComponentTest : ComponentTest<QuotesComponent>() {
         pending.complete(original)
         component.onRevoke(first.id)
         assertThat(back.back()).isTrue()
-        assertThat(model.revokingId).isNull()
+        assertThat(model.confirmation).isNull()
         assertThat(closed).isFalse()
         component.onRevoke(first.id)
-        component.onConfirmRevoke()
+        component.onConfirmRevoke(checkNotNull(model.confirmation))
         assertThat(back.back()).isTrue()
-        assertThat(model.revokingId).isEqualTo(first.id)
+        assertThat(model.busyIds).isEqualTo(setOf(first.id))
         assertThat(closed).isFalse()
         revoked.complete(first.copy(quote = StatusQuote(QuoteState.REVOKED)))
         assertThat(back.back()).isTrue()

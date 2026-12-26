@@ -1,0 +1,14 @@
+<resources>
+    <string name="members_hint">To add a member, open Lists in the profile of someone you follow.</string>
+    <string name="members_loading">Loading members…</string>
+    <string name="members_more">Load more</string>
+    <string name="members_page_failed">Could not load the next page.</string>
+    <string name="members_remove_named">Remove %1$s from the list</string>
+    <string name="members_remove_title">Remove from “%1$s”?</string>
+    <string name="members_follow_preserved">You’ll still follow %1$s.</string>
+    <string name="members_remove">Remove</string>
+    <string name="members_removing">Removing…</string>
+    <string name="members_remove_failed">Could not remove this member. Try again.</string>
+    <string name="members_uncertain">Removal could not be confirmed. Check the list before trying again.</string>
+    <string name="members_check">Check list</string>
+</resources>

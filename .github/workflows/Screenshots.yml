@@ -38,23 +38,28 @@ jobs:
             shared/compose/build/reports/tests/testDebugUnitTest/
 
   report:
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
+    # All PRs get a read-only artifact, including forks and Dependabot.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     outputs:
       artifact-url: ${{ steps.upload.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@v4
         with:
+          # Run only the base renderer and template. Never check out the PR in this job.
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
-          lfs: true
+          persist-credentials: false
       - name: Compare committed golden images
         env:
+          PR: ${{ github.event.pull_request.number }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: python3 .github/scripts/screenshot_report.py "$BASE" "$HEAD" screenshot-changes.html
+        run: |
+          git fetch --no-tags origin "refs/pull/$PR/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD"
+          git lfs fetch --include="shared/compose/src/test/snapshots/images/*.png" origin "$(git merge-base "$BASE" "$HEAD")" "$HEAD"
+          python3 .github/scripts/screenshot_report.py "$BASE" "$HEAD" screenshot-changes.html
       - uses: actions/upload-artifact@v7
         id: upload
         with:
@@ -65,8 +70,12 @@ jobs:
 
   comment:
     needs: report
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.actor != 'dependabot[bot]'
     permissions:
-      contents: read
       pull-requests: write
     uses: ./.github/workflows/ScreenshotComment.yml
     with:

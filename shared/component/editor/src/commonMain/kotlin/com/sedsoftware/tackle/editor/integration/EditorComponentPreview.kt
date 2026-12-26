@@ -1,5 +1,9 @@
 package com.sedsoftware.tackle.editor.integration
 
+import kotlinx.datetime.LocalDateTime
+import com.sedsoftware.tackle.editor.ScheduleRequest
+import com.sedsoftware.tackle.editor.PostSchedule
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
@@ -8,6 +12,7 @@ import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
 import com.sedsoftware.tackle.editor.EditorComponent
+import com.sedsoftware.tackle.editor.EditorComponent.Draft
 import com.sedsoftware.tackle.editor.EditorComponent.Model
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsComponent
 import com.sedsoftware.tackle.editor.attachments.integration.EditorAttachmentsComponentPreview
@@ -45,7 +50,7 @@ class EditorComponentPreview(
     pollOptions: List<PollChoiceOption> = emptyList(),
     multiselectEnabled: Boolean = false,
     duration: PollDuration = PollDuration.FIVE_MINUTES,
-    availableDurations: List<PollDuration> = emptyList(),
+    availableDurations: List<PollDuration> = listOf(duration),
     durationPickerVisible: Boolean = false,
     insertionAvailable: Boolean = false,
     deletionAvailable: Boolean = false,
@@ -56,7 +61,7 @@ class EditorComponentPreview(
     statusText: String = "",
     statusCharactersLeft: Int = -1,
     suggestions: List<EditorInputHintItem> = emptyList(),
-    scheduledDateLabel: String = "",
+    schedule: PostSchedule? = null,
     replyAuthor: String? = null,
     sendingActive: Boolean = false,
     quoteTarget: QuoteTarget? = null,
@@ -64,12 +69,20 @@ class EditorComponentPreview(
     quoteApprovalPolicy: String? = null,
     sendButtonAvailable: Boolean = statusText.isNotEmpty() || attachments.isNotEmpty(),
     direct: Boolean = false,
+    statusCharactersLimit: Int = if (statusCharactersLeft >= 0) PREVIEW_CHARACTER_LIMIT else -1,
+    maxPollOptions: Int = 4,
+    hidePollTotals: Boolean = false,
+    insertionOverflow: Int = 0,
 ) : EditorComponent {
+    override val backHandler = com.arkivanov.essenty.backhandler.BackDispatcher()
+    override fun dismissHints() = Unit
+    override val emojiQuery = MutableStateFlow<String?>(null)
+    override fun onEmojiQuery(query: String?) = Unit
 
     override val attachments: EditorAttachmentsComponent =
         EditorAttachmentsComponentPreview(
             attachments = attachments,
-            attachmentsButtonAvailable = attachmentsButtonAvailable && quoteTarget == null,
+            attachmentsButtonAvailable = attachmentsButtonAvailable && quoteTarget == null && !pollContentVisible,
             attachmentsContentVisible = attachmentsContentVisible,
         )
 
@@ -98,6 +111,8 @@ class EditorComponentPreview(
     override val poll: EditorPollComponent =
         EditorPollComponentPreview(
             options = pollOptions,
+            maxOptions = maxPollOptions,
+            hideTotalsEnabled = hidePollTotals,
             multiselectEnabled = multiselectEnabled,
             duration = duration,
             availableDurations = availableDurations,
@@ -118,16 +133,14 @@ class EditorComponentPreview(
         MutableValue(
             Model(
                 statusText = statusText,
+                publicDomain = domain,
+                insertionOverflow = insertionOverflow,
                 statusTextSelection = (statusText.length to statusText.length),
                 statusCharactersLeft = statusCharactersLeft,
+                statusCharactersLimit = statusCharactersLimit,
                 suggestions = suggestions,
-                datePickerVisible = false,
-                scheduledDate = 0L,
-                timePickerVisible = false,
-                scheduledHour = 0,
-                scheduledMinute = 0,
-                scheduledIn24hrFormat = false,
-                scheduledDateLabel = scheduledDateLabel,
+                scheduleRequest = null,
+                schedule = schedule,
                 sending = sendingActive,
                 replyAuthor = replyAuthor,
                 replyVisibility = if (direct) StatusVisibility.DIRECT else statusVisibility.takeIf { replyAuthor != null },
@@ -140,18 +153,35 @@ class EditorComponentPreview(
     override val attachmentDetailsDialog: Value<ChildSlot<Unit, EditorAttachmentDetailsComponent>> =
         MutableValue(ChildSlot())
 
+    override val discardRequest = MutableValue(com.sedsoftware.tackle.editor.EditorCloseState.DiscardState())
+    override fun resolveDiscard(request: Any, discard: Boolean) = Unit
+
+    override fun draftForClose(watch: (Value<*>) -> Unit): Draft {
+        watch(model)
+        return when {
+            model.value.sending -> Draft.Sending
+            attachments.model.value.attachments.isNotEmpty() -> Draft.WithAttachments
+            model.value.statusText.isNotEmpty() || model.value.schedule != null -> Draft.Changed
+            else -> Draft.Clean
+        }
+    }
+
+    override fun invalidateQuote() = Unit
+    override val canAcceptFiles: Boolean get() = false
+
     override fun onTextInput(text: String, selection: Pair<Int, Int>) = Unit
     override fun onEmojiSelect(emoji: CustomEmoji) = Unit
     override fun onInputHintSelect(hint: EditorInputHintItem) = Unit
     override fun onPollButtonClick() = Unit
     override fun onEmojisButtonClick() = Unit
     override fun onWarningButtonClick() = Unit
-    override fun onScheduleDatePickerRequest(show: Boolean) = Unit
-    override fun onScheduleDateSelect(millis: Long) = Unit
-    override fun onScheduleTimePickerRequest(show: Boolean) = Unit
-    override fun onScheduleTimeSelect(hour: Int, minute: Int, formatIn24hr: Boolean) = Unit
-    override fun resetScheduledDateTime() = Unit
+    override fun openSchedule() = Unit
+    override fun dismissSchedule(request: ScheduleRequest) = Unit
+    override fun applySchedule(request: ScheduleRequest, local: LocalDateTime) = Unit
+    override fun resetSchedule(schedule: PostSchedule) = Unit
     override fun onQuoteApprovalPolicySelect(policy: String?) = Unit
-    override fun onSendButtonClick() = Unit
+    override fun onSendButtonClick(renderedSchedule: PostSchedule?, renderedRevision: Long) = Unit
     override fun onBackButtonClick() = Unit
 }
+
+private const val PREVIEW_CHARACTER_LIMIT = 500

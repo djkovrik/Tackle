@@ -22,12 +22,19 @@ internal object Responses {
     val searchResponseDefault: Search =
         Search(
             accounts = listOf(
-                Instances.accountDetails.copy(id = "1", username = "name1"),
+                Instances.accountDetails.copy(id = "1", username = "abby", acct = "abby"),
+                Instances.accountDetails.copy(id = "5", username = "testtest", acct = "testtest"),
+                Instances.accountDetails.copy(id = "6", username = "jo", acct = "jo@example.org"),
+                Instances.accountDetails.copy(id = "7", username = "alex", acct = "alex@example.org"),
+                Instances.accountDetails.copy(id = "8", username = "alex", acct = "alex@remote.example"),
                 Instances.accountDetails.copy(id = "2", username = "name2"),
                 Instances.accountDetails.copy(id = "3", username = "name3"),
                 Instances.accountDetails.copy(id = "4", username = "name4"),
             ),
             hashtags = listOf(
+                HashTag("hashtag", "", emptyList(), false, false, true, false),
+                HashTag("test", "", emptyList(), false, false, true, false),
+                HashTag("abstract", "", emptyList(), false, false, true, false),
                 HashTag("Tag1", "url1", emptyList(), following = false, trendable = false, usable = true, requiresReview = false),
                 HashTag("Tag2", "url2", emptyList(), following = false, trendable = false, usable = true, requiresReview = false),
                 HashTag("Tag3", "url3", emptyList(), following = false, trendable = false, usable = true, requiresReview = false),

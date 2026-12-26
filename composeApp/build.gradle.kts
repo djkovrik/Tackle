@@ -19,10 +19,8 @@ val relayOrigin = providers.gradleProperty("tackle.pushRelay").orNull.orEmpty().
 
 kotlin {
     androidTarget {
-        compilations.all {
-            kotlinOptions {
-                jvmTarget = "11"
-            }
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
     }
 
@@ -136,7 +134,7 @@ compose.desktop {
         mainClass = "MainKt"
 
         nativeDistributions {
-            modules("jdk.httpserver")
+            modules("java.sql", "jdk.accessibility", "jdk.httpserver", "jdk.unsupported", "jdk.unsupported.desktop")
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.sedsoftware.tackle"
             packageVersion = "1.0.0"

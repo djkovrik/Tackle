@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Строки уведомлений · D08.58 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.scene { position:relative }
+.bar,.strip,.tabs { display:flex; align-items:center; flex:none }
+.bar { gap:8px; padding:4px 6px 4px 16px; min-height:60px; container-type:inline-size }
+h3 { margin:0; font-size:1.25em; letter-spacing:-.03em; font-weight:600 }
+@container (width < 16em) { .bar h3 { font-size:1em } }
+.bar button:last-child { margin-left:auto }
+.count { font-size:.8125em; background:var(--tint); color:var(--accent); border-radius:16px; padding:3px 9px; font-weight:650 }
+.strip { border-bottom:1px solid var(--line); flex-wrap:wrap; padding-inline:6px }
+.strip button,.sheet button { font-size:.875em; font-weight:600; text-align:left; padding:8px 9px; gap:4px; max-width:100% }
+.strip svg { width:16px }
+.strip button { color:var(--accent) }
+.strip .tab { flex:auto; color:var(--muted); border-radius:0 }
+#C .tab { padding-inline:5px }
+.strip [aria-pressed=true],.sheet [aria-pressed=true] { color:var(--accent); box-shadow:inset 0 -3px var(--accent) }
+[data-do=queues] { margin-left:auto }
+.content { overflow:auto; flex:1; scrollbar-width:thin }
+.tabs { border-top:1px solid var(--line); padding:6px 0 }
+.tabs span { flex:1; display:grid; place-items:center; height:48px; color:var(--muted) }
+.tabs svg { width:24px; height:24px }
+.tabs [aria-current] { color:var(--accent); position:relative }
+.tabs [aria-current]::before { content:""; position:absolute; width:44px; height:36px; border-radius:12px; background:var(--tint) }
+.tabs [aria-current] svg {position:relative}
+.bar > svg { margin-left:auto; flex:none }
+.strip { justify-content:space-between; color:var(--accent); padding-inline:14px }
+.strip span { display:flex; align-items:center; min-height:48px; font-size:.875em; font-weight:600 }
+.strip svg { flex:none }
+section { padding:4px 4px 8px 12px; border-bottom:1px solid var(--line); font-size:.9375em }
+.head,.faces,.person { display:flex; align-items:center }
+.head { align-items:flex-start }
+.event,.post,.person { text-align:left; justify-content:flex-start; gap:10px; min-width:0; padding:6px 4px }
+.event { flex:1; flex-wrap:wrap; gap:6px 10px }
+.subject { flex:1 1 6em; min-width:0 }
+.name,.excerpt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.name { -webkit-line-clamp:1 }
+:root:not(:has(#scenario [value=long]:checked)) :is(#B,#C) .name { display:inline; margin-right:.28em }
+.label,.action,.post b { color:var(--accent); font-weight:600 }
+.label,time,small { font-size:.875em }
+time,small,.post { color:var(--muted) }
+time { white-space:nowrap; margin-left:auto }
+.avatar { flex:none; width:36px; height:36px; display:grid; place-items:center; border-radius:50%; font-weight:600;
+  color:#472238; background:#f6d9e7; font-size:16px }
+.avatar[data-id="1"],.avatar[data-id="4"] { background:#c8e9e1; color:#254139 }
+.avatar[data-id="2"],.avatar[data-id="5"] { background:#dbdef9; color:#36355a }
+.faces { gap:4px }
+.identity,.group { flex-basis:100%; display:flex; align-items:center; gap:10px; min-width:0 }
+.group { display:block }
+.post { width:calc(100% - 12px); font-size:.94em; display:block }
+.post[aria-expanded=true] { color:var(--ink) }
+#B .post, #B .request { margin-left:46px; width:calc(100% - 58px) }
+#C .post { border-left:3px solid var(--line); border-radius:0; margin-left:4px; padding-left:12px }
+.info { margin:6px 12px 6px 4px; padding:12px; background:var(--paper); border-radius:14px }
+.info p { font-size:.9em; margin-bottom:6px }
+.person { width:100% }
+.action { font-size:.93em; padding:6px }
+.overlay { position:absolute; inset:0; display:grid; place-items:center; padding:16px; background:#180d2266 }
+.dialog { width:100%; background:var(--surface); border-radius:20px; padding:16px; max-height:100%; overflow:auto }
+.dialog button { width:100%; margin-top:6px }
+.danger { color:var(--error) }
+.content > p { padding:16px }
+.profile {flex:none;width:46px;padding:0}
+#B section:has(.head:not(:has(.profile))) .post {margin-left:0;width:calc(100% - 12px)}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.58 · Уведомления</nav>
+<h1>Строки и группы уведомлений</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Нажмите на событие, чтобы увидеть участников и время. Запись раскрывается отдельно. В меню «⋯» можно убрать уведомление.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+<label>Примеры<select id="scenario"><option value="normal">Обычные</option><option value="long">Длинные имена</option><option value="missing">Неполные данные</option></select></label>
+<button type="reset">Сбросить</button></form>
+<main></main>
+<footer>Число в группе показывает количество событий. Шапка и нижняя панель статичны. Переходы к профилю и заявке показаны условно.
+<p>Ряд аватаров в C опирается на пример реакций в X из <a href="https://www.lazyweb.com/">Lazyweb</a> (X-20260527-211228-04.png).</p></footer>
+<svg hidden aria-hidden="true">
+  <symbol id="icon-tab_home" viewBox="0 0 24 24"><path d="M3 12C3 9.4 3.7 8.3 5.7 6.8L8.7 4.55C11 2.8 13 2.8 15.3 4.55L18.3 6.8C20.3 8.3 21 9.4 21 12V16.3Q21 21 16.7 21Q15 21 15 19.3V16.5a3 3 0 0 0-6 0V19.3Q9 21 7.3 21Q3 21 3 16.3Z"/></symbol>
+  <symbol id="icon-tab_explore" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21"/></symbol>
+  <symbol id="icon-tab_publications" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.35,8.52Q17,7 15.48,7.65L11.52,9.35Q10,10 9.35,11.52L7.65,15.48Q7,17 8.52,16.35L12.48,14.65Q14,14 14.65,12.48Z"/></symbol>
+  <symbol id="icon-tab_notifications" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/></symbol>
+  <symbol id="icon-tab_profile" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 19C4 12 20 12 20 19Q20 21 17 21H7Q4 21 4 19Z"/></symbol>
+</svg>
+<script>
+const tabs = [
+  ['tab_home', 'Главная'], ['tab_explore', 'Обзор'], ['tab_publications', 'Публикации'],
+  ['tab_notifications', 'Уведомления'], ['tab_profile', 'Профиль']
+]
+const get = id => document.getElementById(id)
+const icon = d => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg>`
+const down = icon('M5 9l7 7 7-7')
+const bottom = tabs.map(([key,label],i) => `<span role="img" aria-label="${label}" ${i===3?'aria-current="page"':''}>
+  <svg aria-hidden="true"><use href="#icon-${key}"/></svg></span>`).join('')
+
+const dots = icon('M5 12h.1M12 12h.1M19 12h.1').replace('<path','<path style="stroke-width:4"')
+const variants = [
+  ['A','Сначала событие','Сверху видны тип и время. Под ними идут имя автора и короткий фрагмент записи.'],
+  ['B','Короткая фраза','Имя и действие читаются вместе. Для группы видны один аватар и число событий.'],
+  ['C','Участники группы','До трёх аватаров над названием группы. Линия отделяет фрагмент записи от события.']
+]
+const people = [
+  ['Аня','anya'],['Миша','misha'],['Лена','lena'],['Даша','dasha'],['Артур','artur'],['Вера','vera']
+]
+const samples = [
+  {type:'Упоминание', action:'упомянула вас', ids:[0], age:'2 м', utc:'12:28',
+    text:'Встретимся у маяка? Оттуда можно пройти по берегу до самой пристани.'},
+  {type:'В избранном', count:8, ids:[1,2,3,4,0], age:'8 м', utc:'12:22',
+    text:'Тропа вдоль залива снова открыта. В выходные проверю, как там после дождя.'},
+  {type:'Заявка на подписку', action:'хочет подписаться', ids:[4], age:'15 м', utc:'12:15', request:true},
+  {type:'Упоминание', action:'упомянула вас', ids:[5], age:'23 м', utc:'12:07',
+    warning:'Спойлеры к финалу', text:'Оказалось, что смотритель маяка всё это время жил на острове.'}
+]
+function person(i) {
+  const [name,handle] = people[i]
+  return [get('scenario').value==='long' ? name+' Александровна Северная · Путешествия по Балтике' : name,
+    '@'+handle+(get('scenario').value==='long'?'@verylongcommunityname.example':'@sea.example')]
+}
+function avatar(i) {
+  return '<span aria-hidden="true" class="avatar" data-id="'+i+'">'+people[i][0][0]+'</span>'
+}
+function setup([id,title,description]) {
+  const article = document.createElement('article')
+  article.id=id
+  article.innerHTML=`<h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport scene">
+      <div class="bar"><h3>Уведомления</h3><span class="count" aria-label="12 непрочитанных">12</span>${dots}</div>
+      <div class="strip"><span>Все типы${down}</span><span>Запросы и заявки${down}</span></div>
+      <div class="content" tabindex="0"></div>
+      <nav class="tabs" aria-label="Вкладки ${id}">${bottom}</nav>
+      <div class="overlay" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="prompt-${id}"></div></div>
+    </div>`
+  document.querySelector('main').append(article)
+  const feed=article.querySelector('.content')
+  const overlay=article.querySelector('.overlay')
+  const dialog=article.querySelector('.dialog')
+  const rows=samples.map((item,index)=>{
+    if(get('scenario').value!=='missing') return item
+    if(index===0) return {...item,ids:[],age:null,utc:null,text:null}
+    if(index===1) return {...item,ids:[1],age:null,utc:null}
+    if(index===3) return {...item,ids:[]}
+    return item
+  })
+  function row(item,index) {
+    const {type,count,ids,age,request,action,text}=item
+    const first=ids[0]
+    const name=ids.length ? `<strong class="name">${person(first)[0]}</strong>` : ''
+    const faces=ids.length ? `<span class="faces">${ids.slice(0,id==='C'?3:1).map(avatar).join('')}</span>` : ''
+    const label=`<span class="label">${type}${count?' · '+count:''}</span>`
+    const time=age?`<time>${age}</time>`:''
+    let event=(id==='B'?'':faces)+`<span class="subject">${count||!name?label:name+action}</span>`+time
+    if(id==='A') event=label+time+(name?`<span class="identity">${faces}<span class="subject">${name}</span></span>`:'')
+    if(id==='C' && count) event=faces+time+`<span class="group">${label}</span>`
+    return `<section data-row="${index}">
+      <div class="head">
+        ${id==='B'&&ids.length?`<button class="profile" data-person="${first}" aria-label="Профиль · ${person(first)[0]}">${faces}</button>`:''}
+        <button class="event"  aria-expanded="false" aria-controls="${id}-info-${index}">${event}</button>
+        <button class="menu" aria-label="Меню уведомления · ${type}">${dots}</button>
+      </div>
+      <div class="info" id="${id}-info-${index}" hidden></div>
+      ${request?'<button class="action request">К заявкам</button>':''}
+      ${text?'<button class="post" aria-expanded="false"></button>':''}
+    </section>`
+  }
+  function post(button,item,open) {
+    button.setAttribute('aria-expanded',open)
+    const warning=item.warning?`<b>${item.warning} · ${open?'Скрыть':'Показать'}</b>`:''
+    button.innerHTML=warning+(open?`<span style="display:block">${item.text}</span>`:
+      warning?'':`<span class="excerpt">${item.text}</span>`)
+  }
+  feed.innerHTML=rows.map(row).join('')
+  feed.querySelectorAll('.post').forEach(button=>post(button,rows[button.closest('section').dataset.row],false))
+  function participants(info,item,all=false) {
+    const ids=item.ids.slice(0,all?item.ids.length:3)
+    info.innerHTML=(item.utc?`<p>19 декабря 2026 · ${item.utc} UTC</p>`:'')+
+      (ids.length?'<strong>Участники</strong>':'<p>Нет данных об участниках</p>')+
+      ids.map(i=>`<button class="person" data-person="${i}">${avatar(i)}
+        <span>${person(i)[0]}<br><small>${person(i)[1]}</small></span></button>`).join('')+
+      (ids.length<item.ids.length?'<button class="action more">Показать ещё</button>':'')
+    if(all) info.querySelectorAll('.person')[3].focus()
+  }
+  let origin
+  function show(prompt,buttons) {
+    feed.inert=true
+    overlay.hidden=false
+    dialog.innerHTML=`<strong id="prompt-${id}">${prompt}</strong>${buttons}<button class="action cancel">${buttons?'Отмена':'Закрыть'}</button>`
+    dialog.querySelector('.cancel').focus()
+  }
+  function close(remove=false) {
+    overlay.hidden=true
+    feed.inert=false
+    if(!remove) return origin.focus()
+    const section=origin.closest('section')
+    const next=section.nextElementSibling||section.previousElementSibling
+    section.remove()
+    if(!next) feed.innerHTML='<p role="status">Здесь пока нет уведомлений.</p>'
+    ;(next?.querySelector('.event')||feed).focus()
+  }
+  feed.onclick=e=>{
+    const button=e.target.closest('button')
+    if(!button) return
+    const section=button.closest('section')
+    const item=rows[section.dataset.row]
+    const info=section.querySelector('.info')
+    origin=button
+    if(button.matches('.event')) {
+      const open=info.hidden
+      feed.querySelectorAll('.info').forEach(panel=>panel.hidden=true)
+      feed.querySelectorAll('.event').forEach(element=>element.setAttribute('aria-expanded',false))
+      if(open) {
+        participants(info,item)
+        info.hidden=false
+        button.setAttribute('aria-expanded',true)
+        button.scrollIntoView({block:'nearest'})
+      }
+    }
+    if(button.matches('.more')) participants(info,item,true)
+    if(button.matches('.person,.profile')) show('Профиль · '+person(button.dataset.person).join(' '),'')
+    if(button.matches('.request')) show('Заявка на подписку · '+person(item.ids[0]).join(' '),'')
+    if(button.matches('.post')) post(button,item,button.getAttribute('aria-expanded')==='false')
+    if(button.matches('.menu')) show(item.type,'<button class="danger dismiss">Убрать</button>')
+  }
+  overlay.onclick=e=>{
+    if(e.target===overlay||e.target.matches('.cancel')) return close()
+    if(e.target.matches('.dismiss')) {
+      const count=rows[origin.closest('section').dataset.row].count
+      show(count?`Убрать всю группу из ${count} уведомлений?`:'Убрать уведомление?',
+        '<button class="danger confirm">'+(count?'Убрать группу':'Убрать')+'</button>')
+    }
+    if(e.target.matches('.confirm')) close(true)
+  }
+  overlay.onkeydown=e=>{
+    if(e.key==='Escape') close()
+    if(e.key==='Tab') {
+      e.preventDefault()
+      const buttons=[...dialog.querySelectorAll('button')]
+      buttons[(buttons.indexOf(document.activeElement)+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()
+    }
+  }
+}
+function update() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+}
+function reset() {
+  update()
+  document.querySelector('main').replaceChildren()
+  variants.forEach(setup)
+}
+document.querySelector('form').onchange=e=>e.target.id==='scenario'?reset():update()
+document.querySelector('form').onreset=()=>setTimeout(reset)
+reset()
+</script>
+</body>
+</html>

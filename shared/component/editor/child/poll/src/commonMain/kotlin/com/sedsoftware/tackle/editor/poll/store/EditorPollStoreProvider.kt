@@ -60,53 +60,27 @@ internal class EditorPollStoreProvider(
                             config = msg.config,
                             configLoaded = true,
                             options = choices,
-                            insertionAvailable = choices.size < msg.config.polls.maxOptions,
-                            deletionAvailable = choices.size > MINIMUM_POLL_OPTIONS,
-                            maxTextOptionLength = msg.config.polls.maxCharactersPerOption,
                             availableDurations = msg.durations,
                             duration = duration.takeIf { it in msg.durations } ?: msg.durations.firstOrNull() ?: PollDuration.NOT_SELECTED,
+                            durationEdited = durationEdited && duration in msg.durations,
                         )
                     }
 
-                    is Msg.DurationDialogVisibilityChanged -> copy(
-                        durationPickerVisible = msg.visible,
-                    )
-
-                    is Msg.DurationSelected -> copy(
-                        duration = msg.duration,
-                    )
-
-                    is Msg.MultiselectEnabled -> copy(
-                        multiselectEnabled = msg.enabled,
-                    )
-
-                    is Msg.HideTotalsEnabled -> copy(
-                        hideTotalsEnabled = msg.enabled,
-                    )
-
-                    is Msg.ComponentAvailabilityChanged -> copy(
-                        pollAvailable = msg.available,
-                    )
-
-                    is Msg.ComponentVisibilityToggled -> copy(
-                        pollVisible = !pollVisible,
-                    )
-
-                    is Msg.TextInput -> copy(
-                        options = options.applyInput(msg.id, msg.text.take(maxTextOptionLength)),
-                    )
-
-                    is Msg.PollOptionAdded -> copy(
-                        options = options + listOf(emptyPollOption),
-                        insertionAvailable = options.size + 1 < config.polls.maxOptions,
-                        deletionAvailable = true,
-                    )
-
-                    is Msg.PollOptionDeleted -> copy(
-                        options = options.filterNot { it.id == msg.id },
-                        deletionAvailable = options.size - 1 > MINIMUM_POLL_OPTIONS,
-                        insertionAvailable = options.size - 1 < config.polls.maxOptions,
-                    )
+                    is Msg.DurationDialogVisibilityChanged -> copy(durationPickerVisible = msg.visible)
+                    is Msg.DurationSelected -> if (msg.duration in availableDurations && msg.duration != duration) {
+                        copy(duration = msg.duration, durationEdited = msg.duration != availableDurations.first())
+                    } else this
+                    is Msg.MultiselectEnabled -> copy(multiselectEnabled = msg.enabled)
+                    is Msg.HideTotalsEnabled -> copy(hideTotalsEnabled = msg.enabled)
+                    is Msg.ComponentAvailabilityChanged -> copy(pollAvailable = msg.available)
+                    Msg.ComponentVisibilityToggled -> if (pollVisible || canOpen) {
+                        copy(pollVisible = !pollVisible, durationPickerVisible = false)
+                    } else this
+                    is Msg.TextInput -> copy(options = options.applyInput(msg.id, msg.text))
+                    Msg.PollOptionAdded -> if (insertionAvailable) copy(options = options + emptyPollOption) else this
+                    is Msg.PollOptionDeleted -> if (deletionAvailable) {
+                        copy(options = options.filterNot { it.id == msg.id })
+                    } else this
                 }
             },
         ) {}
@@ -122,9 +96,5 @@ internal class EditorPollStoreProvider(
         data class TextInput(val id: String, val text: String) : Msg
         data object PollOptionAdded : Msg
         data class PollOptionDeleted(val id: String) : Msg
-    }
-
-    private companion object {
-        const val MINIMUM_POLL_OPTIONS = 2
     }
 }

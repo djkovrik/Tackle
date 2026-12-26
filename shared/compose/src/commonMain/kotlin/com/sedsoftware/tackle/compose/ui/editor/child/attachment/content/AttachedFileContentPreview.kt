@@ -3,7 +3,6 @@ package com.sedsoftware.tackle.compose.ui.editor.child.attachment.content
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -18,13 +17,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.platform.toImageBitmap
 import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
 import com.sedsoftware.tackle.compose.widget.TackleImage
+import com.sedsoftware.tackle.compose.model.TackleImageParams
+import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
 import com.sedsoftware.tackle.editor.attachments.model.AttachedFile.Status.PENDING
@@ -35,14 +37,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
-import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.editor_file_audio
-import tackle.shared.compose.generated.resources.editor_file_image
-import tackle.shared.compose.generated.resources.editor_file_unknown
-import tackle.shared.compose.generated.resources.editor_file_video
 
 @Composable
 internal fun AttachedFileImageThumbnail(
@@ -73,20 +68,20 @@ internal fun AttachedFileImageThumbnail(
             modifier = modifier,
         )
     } ?: AttachedFilePlaceholder(
-        resource = Res.drawable.editor_file_image,
+        resource = AtlasIcon.EDITOR_FILE_IMAGE,
         modifier = modifier,
     )
 }
 
 @Composable
 internal fun AttachedFileVideoThumbnail(
-    url: String,
+    media: MediaAttachment?,
     modifier: Modifier = Modifier,
 ) {
-    if (url.isNotEmpty()) {
+    if (media != null && media.previewUrl.isNotBlank()) {
         TackleImage(
-            imageUrl = url,
-            imageParams = null,
+            imageUrl = media.previewUrl,
+            imageParams = TackleImageParams(media.blurhash, 1f),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = modifier.fillMaxSize(),
@@ -101,10 +96,10 @@ internal fun AttachedFileContentGeneric(
 ) {
     AttachedFilePlaceholder(
         resource = when {
-            attachment.file.isAudio -> Res.drawable.editor_file_audio
-            attachment.file.isImage -> Res.drawable.editor_file_image
-            attachment.file.isVideo -> Res.drawable.editor_file_video
-            else -> Res.drawable.editor_file_unknown
+            attachment.file.isAudio -> AtlasIcon.EDITOR_FILE_AUDIO
+            attachment.file.isImage -> AtlasIcon.EDITOR_FILE_IMAGE
+            attachment.file.isVideo -> AtlasIcon.EDITOR_FILE_VIDEO
+            else -> AtlasIcon.EDITOR_FILE_UNKNOWN
         },
         modifier = modifier,
     )
@@ -112,33 +107,14 @@ internal fun AttachedFileContentGeneric(
 
 @Composable
 internal fun AttachedFilePlaceholder(
-    resource: DrawableResource,
+    resource: AtlasIcon,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(
+    Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                    alpha = 0.75f
-                )
-            )
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        val halfMultiplier = 0.5f
-        val imageSize = (constraints.maxHeight * halfMultiplier).dp
-
-        Image(
-            painter = painterResource(resource = resource),
-            contentScale = ContentScale.Fit,
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(
-                color = MaterialTheme.colorScheme.outline.copy(
-                    alpha = 0.5f,
-                )
-            ),
-            modifier = Modifier.size(size = imageSize),
-        )
+        AtlasGlyph(resource, Modifier.size(36.dp), MaterialTheme.colorScheme.primary)
     }
 }
 

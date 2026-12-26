@@ -4,6 +4,7 @@ package com.sedsoftware.tackle.compose
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -18,6 +19,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.TackleSettings
+import com.sedsoftware.tackle.domain.model.Account
+import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.InstanceDocument
 import com.sedsoftware.tackle.network.NetworkModule
 import com.sedsoftware.tackle.network.NetworkModuleDependencies
@@ -78,7 +82,7 @@ class InstanceNavigationTest : NavigationTestSession() {
             overview("Be kind")
             overview("Cycling community")
             onNodeWithContentDescription("Close screen").performClick()
-            onNodeWithContentDescription("About this server").assertIsDisplayed()
+            onNodeWithContentDescription("Home menu").assertIsDisplayed().assertIsFocused()
         }
     }
 
@@ -113,6 +117,9 @@ class InstanceNavigationTest : NavigationTestSession() {
             onNodeWithTag(chip).assertIsNotSelected()
             assertEquals(listOf("A $dismiss", "A PUT $reaction"), writes.toList())
             click("instance-retry-write")
+            awaitLoaded()
+            assertEquals(listOf("A $dismiss", "A PUT $reaction"), writes.toList())
+            click(chip)
             visible("👍 1")
             onNodeWithTag(chip).assertIsSelected()
         }
@@ -177,11 +184,16 @@ class InstanceNavigationTest : NavigationTestSession() {
     private fun enter(account: String, block: ComposeUiTest.() -> Unit) {
         credentials = Credentials(id = account, token = "session-$account", username = account)
         withSession(version = 10) {
-            onNodeWithContentDescription("About this server").performClick()
+            openHomeSection("About this server")
             awaitLoaded()
             block()
         }
     }
+
+    override fun testSettings(instance: Instance, own: Account): TackleSettings =
+        object : TackleSettings by super.testSettings(instance, own) {
+            override var domainNormalized = "http://127.0.0.1:${server.address.port}"
+        }
 
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi {
         val token = credentials.token

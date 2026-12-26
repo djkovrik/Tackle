@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.editor.details.integration
 
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent
 import com.sedsoftware.tackle.editor.details.EditorAttachmentDetailsComponent.Model
@@ -15,7 +16,11 @@ class EditorAttachmentDetailsComponentPreview(
     loadFailed: Boolean = false,
     type: MediaAttachmentType = MediaAttachmentType.IMAGE,
     url: String = "landscape.webp",
+    saving: Boolean = false,
+    saveFailed: Boolean = false,
 ) : EditorAttachmentDetailsComponent {
+
+    override val backHandler = BackDispatcher()
 
     override val model: Value<Model> =
         MutableValue(
@@ -30,8 +35,10 @@ class EditorAttachmentDetailsComponentPreview(
                     ratio = 588f / 392f,
                 ),
                 focus = focus,
-                dataChanged = updatingAvailable && !sending && !loadFailed,
-                loading = sending,
+                dataChanged = updatingAvailable && !sending && !saving && !loadFailed,
+                loading = sending || saving,
+                saving = saving,
+                saveFailed = saveFailed,
                 loadFailed = loadFailed,
             )
         )

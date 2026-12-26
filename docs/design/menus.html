@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Контекстные меню · D05.4 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article p { font-size: 13px }
+.viewport { overflow-x: auto; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+button {
+  min-height: 48px; min-width: 48px; border: none; padding: 0 12px; border-radius: 8px;
+  background: var(--neutral); color: var(--on-neutral); font: 600 14px Inter, sans-serif; cursor: pointer;
+}
+#reset { background: transparent; color: var(--accent) }
+button:enabled:hover { box-shadow: inset 0 0 0 100px #8882 }
+button:disabled { cursor: default }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.scene { position: relative; overflow-wrap: anywhere }
+.post { padding: 8px 16px 0; border-bottom: 1px solid var(--line) }
+header, .actions { display: flex; align-items: center; gap: 8px }
+header { font-size: .9375em; font-weight: 600; margin-bottom: 8px }
+small { display: block; font-size: .8125em; font-weight: 400; color: var(--muted) }
+.avatar {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: none;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+.actions { color: var(--muted); justify-content: space-between; margin: 0 -8px }
+svg { width: 20px; height: 20px; flex: none; pointer-events: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+.trigger { background: transparent; color: inherit; display: grid; place-items: center }
+.trigger[aria-expanded=true] { background: var(--neutral); color: var(--accent); border-radius: 50% }
+.tail { height: 352px; overflow: hidden }
+.menu {
+  position: absolute; right: 8px; top: calc(100% - 349px); max-height: 341px;
+  width: min(272px, 100% - 16px); overflow: auto; padding: 8px 0;
+  background: var(--surface); border-radius: 12px;
+  box-shadow: 0 4px 18px #0003, 0 0 0 1px var(--line);
+}
+#A .menu { width: min(224px, 100% - 16px) }
+#C .scene:has(.menu:not([hidden]))::before {
+  content: ""; position: absolute; inset: 0; background: #100C164D; pointer-events: none;
+}
+#C .menu { top: auto; bottom: 0; right: 0; width: 100%; max-height: calc(100% - 56px); border-radius: 20px 20px 0 0 }
+#C .menu::before { content: ""; display: block; margin: 4px auto 12px; width: 32px; height: 4px; background: var(--muted); border-radius: 4px }
+.menu button {
+  display: flex; align-items: center; width: 100%; padding: 8px 16px; gap: 12px;
+  text-align: left; font: inherit; color: inherit; background: transparent; border-radius: 0;
+}
+.menu [data-action=delete] { color: var(--error) }
+hr { border: 0; border-top: 1px solid var(--line); margin: 4px 16px }
+.scene :focus-visible { outline-offset: -3px }
+.toggle { width: 100% }
+output { display: block; margin-top: 8px; color: var(--muted) }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D05.4 · Утверждены A и C</nav>
+<h1>Контекстные меню</h1>
+<p>Desktop — A. Android и iOS — C. На Desktop остаётся троеточие. В мобильном примере пока показано троеточие, для шторки утверждён <a href="sheet-icons.html">значок B — две строки с точками</a>. Выбор пункта только закроет меню. Для навигации используйте стрелки, для выхода — Esc.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Пост<select id="state"><option value="reader">Чужой</option><option value="author">Свой</option></select></label>
+  <button type="button" id="reset">Открыть все меню</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-more" viewBox="0 0 24 24"><path d="M12 4.8V5.2M12 11.8V12.2M12 18.8V19.2"/></symbol>
+  <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M5 18V8Q5 3 10 3H14Q19 3 19 8V18C19 24 15 17 12 17S5 24 5 18Z"/></symbol>
+  <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M3 21L21 3M4.7 16.1C5.3 14.8 5 13 5 10A7 7 0 0 1 16.8 4.9M19 9C19 14 21 14 21 16S18 18.3 12 18.3Q9.8 18.3 8.3 18.2M10 21Q12 23 14 21"/></symbol>
+  <symbol id="icon-flag" viewBox="0 0 24 24"><path d="M5 21V4C11 0 13 8 20 4V15C13 19 11 11 5 15"/></symbol>
+  <symbol id="icon-quote" viewBox="0 0 24 24"><path d="M9 6H4V13H9Q9 18 5 19M9 6V13M20 6H15V13H20Q20 18 16 19M20 6V13"/></symbol>
+  <symbol id="icon-quotes" viewBox="0 0 24 24"><path d="M4 7H20M4 12H20M4 17H14"/></symbol>
+  <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M4.36,20.77Q3,21 3.23,19.64L3.77,16.36Q4,15 6.94,12.06L14.06,4.94Q17,2 18.13,3.13L20.87,5.87Q22,7 19.06,9.94L11.94,17.06Q9,20 7.64,20.23ZM13 6L18 11"/></symbol>
+  <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 16V21M9 3H15C18 3 18 5.3 16.2 6.5Q15.5 7 15.5 8V9C15.5 11.5 19 11.7 19 14.5Q19 16 16 16H8Q5 16 5 14.5C5 11.7 8.5 11.5 8.5 9V8Q8.5 7 7.8 6.5C6 5.3 6 3 9 3Z"/></symbol>
+  <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M3 6H21M8.5 6Q8.5 2.5 12 2.5T15.5 6M5 6L6 17Q6.4 21 10 21H14Q17.6 21 18 17L19 6M10 10V16M14 10V16"/></symbol>
+</svg>
+<main></main>
+<template>
+  <article>
+    <h2><span></span></h2>
+    <p></p>
+    <div class="viewport">
+      <div class="scene">
+        <div class="post">
+          <header><span class="avatar" aria-hidden="true">М</span><div>Марина <small>@marina · 5 мин</small></div></header>
+          Сегодня открыли велодорожку вдоль реки. Кто завтра со мной?
+          <div class="actions">
+            <svg aria-hidden="true"><use href="#icon-reply"/></svg> <svg aria-hidden="true"><use href="#icon-boost"/></svg> <svg aria-hidden="true"><use href="#icon-star"/></svg> <svg aria-hidden="true"><use href="#icon-share"/></svg>
+            <button class="trigger" aria-label="Действия с постом"><svg aria-hidden="true"><use href="#icon-more"/></svg></button>
+          </div>
+        </div>
+        <div class="tail" aria-hidden="true">
+          <div class="post">
+            <header><span class="avatar">А</span><div>Артём <small>@artem · 12 мин</small></div></header>
+            На выходных в парке пройдёт обмен книгами. Захвачу пару сборников рассказов.
+            <div class="actions"><svg aria-hidden="true"><use href="#icon-reply"/></svg> <svg aria-hidden="true"><use href="#icon-boost"/></svg> <svg aria-hidden="true"><use href="#icon-star"/></svg> <svg aria-hidden="true"><use href="#icon-share"/></svg> <svg aria-hidden="true"><use href="#icon-more"/></svg></div>
+          </div>
+          <div class="post">
+            <header><span class="avatar">Л</span><div>Лена <small>@lena · 24 мин</small></div></header>
+            Нашла на чердаке плёночную камеру. Где сейчас проявляют плёнку?
+            <div class="actions"><svg aria-hidden="true"><use href="#icon-reply"/></svg> <svg aria-hidden="true"><use href="#icon-boost"/></svg> <svg aria-hidden="true"><use href="#icon-star"/></svg> <svg aria-hidden="true"><use href="#icon-share"/></svg> <svg aria-hidden="true"><use href="#icon-more"/></svg></div>
+          </div>
+        </div>
+        <div class="menu" role="group" aria-label="Действия с постом"></div>
+      </div>
+    </div>
+    <button class="toggle"></button>
+    <output></output>
+  </article>
+</template>
+<footer>Inter · 16/22 sp · значки 20 dp · строка от 48 dp. В длинном меню прокрутите список до конца. Один CSS px соответствует одному dp.</footer>
+<script>
+const get = id => document.getElementById(id);
+const actions = {
+  bookmark: ['В закладки', '<svg aria-hidden="true"><use href="#icon-bookmark"/></svg>'],
+  mute: ['Не уведомлять', '<svg aria-hidden="true"><use href="#icon-mute"/></svg>'],
+  favourite: ['Кто добавил в избранное', '<svg aria-hidden="true"><use href="#icon-star"/></svg>'],
+  boost: ['Кто продвинул', '<svg aria-hidden="true"><use href="#icon-boost"/></svg>'],
+  report: ['Пожаловаться на пост', '<svg aria-hidden="true"><use href="#icon-flag"/></svg>'],
+  quote: ['Цитировать', '<svg aria-hidden="true"><use href="#icon-quote"/></svg>'],
+  quotes: ['Цитаты', '<svg aria-hidden="true"><use href="#icon-quotes"/></svg>'],
+  edit: ['Редактировать', '<svg aria-hidden="true"><use href="#icon-edit"/></svg>'],
+  pin: ['Закрепить', '<svg aria-hidden="true"><use href="#icon-pin"/></svg>'],
+  delete: ['Удалить', '<svg aria-hidden="true"><use href="#icon-delete"/></svg>']
+};
+const groups = {
+  reader: [['bookmark', 'mute'], ['favourite', 'boost'], ['report']],
+  author: [['bookmark', 'mute'], ['quote', 'quotes', 'favourite', 'boost'], ['edit', 'pin'], ['delete']]
+};
+
+function show(article, open, focus = true) {
+  const menu = article.querySelector('.menu');
+  const trigger = article.querySelector('.trigger');
+  const toggle = article.querySelector('.toggle');
+  menu.hidden = !open;
+  menu.scrollTop = 0;
+  trigger.setAttribute('aria-expanded', open);
+  if (article.id === 'C') trigger.tabIndex = open ? -1 : 0;
+  toggle.setAttribute('aria-expanded', open);
+  toggle.textContent = open ? 'Закрыть меню' : 'Открыть меню';
+  article.querySelector('output').textContent = '';
+  if (focus) (open ? menu.querySelector('button') : trigger).focus();
+}
+
+function populate(article) {
+  const menu = article.querySelector('.menu');
+  menu.replaceChildren();
+  groups[get('state').value].forEach((group, index) => {
+    if (index && (article.id !== 'A' || group.length === 1)) menu.append(document.createElement('hr'));
+    for (const action of group) {
+      const [label, icon] = actions[action];
+      const button = document.createElement('button');
+      button.dataset.action = action;
+      if (article.id !== 'A') button.innerHTML = icon;
+      button.append(label);
+      button.onclick = () => {
+        show(article, false);
+        article.querySelector('output').textContent = 'Выбрано «' + label + '». Это пример.';
+      };
+      menu.append(button);
+    }
+  });
+  show(article, true, false);
+}
+
+for (const [id, title, spec] of [
+  ['A', 'Только текст', 'Компактное меню у троеточия.'],
+  ['B', 'Текст и значки', 'Меню с разделителями между группами.'],
+  ['C', 'Нижний лист', 'Те же группы на всю ширину экрана.']
+]) {
+  const article = document.querySelector('template').content.firstElementChild.cloneNode(true);
+  article.id = id;
+  article.querySelector('h2 span').textContent = id;
+  article.querySelector('h2').append(title);
+  article.querySelector('p').textContent = spec;
+  const menu = article.querySelector('.menu');
+  menu.id = 'menu-' + id;
+  for (const control of article.querySelectorAll('.trigger, .toggle')) {
+    control.setAttribute('aria-controls', menu.id);
+    control.onclick = () => show(article, menu.hidden);
+  }
+  article.querySelector('.scene').onclick = event => {
+    if (!menu.hidden && !event.target.closest('.menu, .trigger')) show(article, false);
+  };
+  article.onkeydown = event => {
+    if (menu.hidden) return;
+    if (event.key === 'Escape') return show(article, false);
+    const items = [...menu.querySelectorAll('button')];
+    const index = items.indexOf(event.target);
+    const next = { ArrowDown: (index + 1) % items.length, ArrowUp: index <= 0 ? items.length - 1 : index - 1,
+      Home: 0, End: items.length - 1 }[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      items[next].focus();
+    }
+  };
+  document.querySelector('main').append(article);
+}
+
+function update() {
+  document.documentElement.style.setProperty('--width', get('width').value + 'px');
+  document.documentElement.style.setProperty('--scale', get('scale').value);
+}
+document.querySelector('form').onchange = update;
+get('state').onchange = get('reset').onclick = () => document.querySelectorAll('article').forEach(populate);
+update();
+get('reset').click();
+</script>
+</body>
+</html>

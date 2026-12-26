@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Форма жалобы · D08.53 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.bar { border-bottom: 1px solid var(--line) }
+
+.content { overflow:auto; scrollbar-width:thin }
+.address { padding:16px; font-weight:600 }
+section { border-top:1px solid var(--line); padding:8px 16px; font-size:.875em }
+section h4 { margin:6px 0; font-size:1em; color:var(--muted) }
+section button, .choice { display:flex; align-items:center; justify-content:start; gap:12px; min-height:48px; width:100%; text-align:left; padding:8px 0; cursor:pointer }
+.choice:hover { background:var(--neutral) }
+.choice input { width:20px; height:20px; margin:0; accent-color:var(--accent); flex:none }
+section button, dialog button { color:var(--accent); font-weight:600 }
+section button.toggle { justify-content:space-between; color:inherit; padding:6px 0 }
+.toggle small { display:block; font-size:1em; font-weight:400; color:var(--accent); margin-top:4px }
+.toggle[aria-expanded=true] svg { transform:rotate(180deg) }
+dialog button { max-width:100%; padding:6px 0 }
+dialog p + p { margin-top:12px }
+dialog { width:min(calc(var(--width) - 32px), 90vw); border:0; border-radius:20px; background:var(--surface); color:var(--ink); padding:20px }
+dialog::backdrop { background:#17091666 }
+h4 { font-weight:600; font-size:1.125em; margin:0 0 12px }
+dialog p { color:var(--ink) }
+dialog form { margin-top:16px; display:flex; flex-wrap:wrap; justify-content:end; column-gap:20px; font-size:.875em }
+.bar, .actions { flex:none }
+.content { flex:1; min-height:0 }
+.address p { font-size:.875em; font-weight:400; margin-top:4px }
+fieldset { margin:0; padding:0; border:0; min-width:0 }
+legend, .comment { display:block; padding:0; font-weight:600; margin:6px 0 }
+textarea {
+  display:block; width:100%; margin-top:8px; background:transparent; border:1px solid var(--muted);
+  border-radius:8px; padding:10px; color:inherit; font:400 1em/1.45 Inter,sans-serif; resize:vertical;
+}
+.posts .choice + .choice { border-top:1px solid var(--line) }
+.choice small { display:block; color:var(--accent); font-weight:600; font-size:.95em }
+.step { color:var(--accent); font-weight:600; margin-bottom:8px }
+.actions { border-top:1px solid var(--line); padding:12px 16px }
+.primary { background:var(--accent); color:var(--on-accent); width:100%; border-radius:32px; font-size:.875em; font-weight:600 }
+.primary:hover:enabled { background:var(--accent); filter:brightness(.92) }
+.primary:disabled { color:var(--muted); background:var(--neutral); cursor:default }
+.primary:focus-visible { outline-color:var(--on-accent); outline-offset:-5px }
+dialog { font-size:inherit; overflow-wrap:anywhere }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.53 · Профиль</nav>
+<h1>Форма жалобы</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Список постов раскрывается по нажатию на строку «Приложить посты». В каждом варианте можно проверить жалобу перед отправкой.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Вход<select id="source"><option value="account">Из аккаунта</option><option value="post">Из поста</option></select></label>
+  <label>Правила сервера<select id="rules"><option value="yes">Есть</option><option value="no">Нет</option></select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Это макет. Данные вымышлены, жалобы никуда не отправляются. Смена входа или наличия правил открывает новые формы.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const variants = {
+  A: ['Единый список', 'Посты видны сразу под комментарием. Прокрутите форму, чтобы выбрать несколько.'],
+  B: ['Выбор постов', 'Строка под комментарием показывает число выбранных постов. Нажмите, чтобы раскрыть список.'],
+  C: ['Два шага', 'Сначала выберите причину, затем добавьте подробности и посты. Стрелка вернёт к выбору причины.']
+}
+const reasons = { SPAM:'Спам', VIOLATION:'Нарушение правил сервера', OTHER:'Другая причина' }
+const rules = ['Не публикуйте чужие работы без разрешения.', 'Не оскорбляйте других участников.']
+const posts = ['Новая серия иллюстраций уже в продаже. За подробностями пишите в личку.',
+  'Открыла предзаказ на набор открыток с городскими пейзажами.', 'Выложила эскизы к летней коллекции.',
+  'Ищу типографию для печати постеров. Что посоветуете?']
+
+function mount(id, [title, description]) {
+  const fromPost = get('source').value === 'post'
+  const hasRules = get('rules').value === 'yes'
+  const wizard = id === 'C'
+  const article = document.createElement('article')
+  article.id = id
+  const choices = (items, name) => items.map((text, i) => {
+    const initial = name === 'post' && fromPost && i === 0
+    return `<label class="choice"><input type="checkbox" name="${name}" value="${i}" ${initial ? 'checked' : ''}>
+      <span>${initial ? '<small>Исходный пост</small>' : ''}${text}</span></label>`
+  }).join('')
+  article.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport"><div class="scene">
+      <div class="bar">
+        <button class="back" aria-label="Назад">${icon('M20 12H4m7-7-7 7 7 7')}</button>
+        <h3 tabindex="-1">Жалоба</h3>
+      </div>
+      <div class="content">
+        <div class="address">@ira@art.test<p>Жалобу получат модераторы вашего сервера.</p></div>
+        <section class="reason">
+          ${wizard ? '<p class="step">Шаг 1 из 2</p>' : ''}
+          <fieldset><legend>Почему вы жалуетесь на аккаунт?</legend>
+          ${Object.entries(reasons).filter(([key]) => hasRules || key !== 'VIOLATION').map(([key, label]) =>
+            `<label class="choice"><input type="radio" name="reason-${id}" value="${key}" ${key === 'OTHER' ? 'checked' : ''}>${label}</label>`
+          ).join('')}
+          </fieldset>
+        </section>
+        <div class="details">
+          <section class="summary" hidden><p class="step">Шаг 2 из 2</p><strong></strong></section>
+          <section class="rules" hidden>
+            <fieldset><legend>Выберите хотя бы одно нарушенное правило</legend>${choices(rules,'rule')}</fieldset>
+          </section>
+          <section><label class="comment"><span></span><textarea rows="2"></textarea></label></section>
+          <section>
+            ${id === 'B' ? `<button class="toggle" aria-expanded="false" aria-controls="posts-${id}">
+              <span>Приложить посты (необязательно)<small aria-live="polite"></small></span>${icon('m6 9 6 6 6-6')}</button>`
+              : '<h4>Приложить посты (необязательно)</h4>'}
+            <div class="posts" id="posts-${id}" ${id === 'B' ? 'hidden' : ''}>${choices(posts,'post')}</div>
+          </section>
+        </div>
+      </div>
+      <div class="actions"><button class="primary"></button></div>
+      <dialog aria-labelledby="confirm-${id}">
+        <h4 id="confirm-${id}">Отправить жалобу на @ira@art.test?</h4>
+        <p>Её получат модераторы вашего сервера.</p><p class="review"></p>
+        <form method="dialog"><button value="cancel" autofocus>Отмена</button><button value="send">Отправить</button></form>
+      </dialog>
+    </div></div>`
+  const find = selector => article.querySelector(selector)
+  const action = find('.primary')
+  const comment = find('textarea')
+  const dialog = find('dialog')
+  const reason = () => find('input[type=radio]:checked').value
+  const count = () => 'Выбрано постов: ' + article.querySelectorAll('[name=post]:checked').length
+  let first = wizard
+  function update() {
+    const other = reason() === 'OTHER'
+    const violation = reason() === 'VIOLATION'
+    find('.reason').hidden = wizard && !first
+    find('.details').hidden = first
+    find('.summary').hidden = !wizard
+    find('.summary strong').textContent = reasons[reason()]
+    find('.rules').hidden = !violation
+    find('.comment span').textContent = other ? 'Опишите причину (обязательно)' : 'Подробности (необязательно)'
+    comment.required = other
+    if (id === 'B') find('.toggle small').textContent = count() +
+      (fromPost && find('[name=post]').checked ? ' · Исходный пост выбран' : '')
+    action.textContent = first ? 'Далее' : 'Отправить'
+    action.disabled = !first && (other && !comment.value.trim() || violation && !find('[name=rule]:checked'))
+  }
+  article.oninput = event => {
+    if (event.target.type === 'radio') article.querySelectorAll('[name=rule]').forEach(box => box.checked = false)
+    update()
+  }
+  if (id === 'B') find('.toggle').onclick = event => {
+    const list = find('.posts')
+    list.hidden = !list.hidden
+    event.currentTarget.setAttribute('aria-expanded', String(!list.hidden))
+    if (!list.hidden) find('.content').scrollTop = event.currentTarget.getBoundingClientRect().top -
+      find('.content').getBoundingClientRect().top + find('.content').scrollTop
+  }
+  function step() {
+    first = !first
+    update()
+    find('.content').scrollTop = 0
+    find('h3').focus()
+  }
+  function finish(message) {
+    find('.scene').innerHTML = `<div class="address" role="status">${message}</div>
+      <div class="actions"><button class="primary">Открыть заново</button></div>`
+    find('.primary').onclick = () => {
+      const replacement = mount(id, variants[id])
+      article.replaceWith(replacement)
+      replacement.querySelector('h3').focus()
+    }
+    find('.primary').focus()
+  }
+  find('.back').onclick = () => wizard && !first ? step() : finish('Форма закрыта')
+  action.onclick = () => {
+    if (first) return step()
+    find('.review').textContent = reasons[reason()] + ' · ' + count()
+    dialog.returnValue = ''
+    dialog.showModal()
+  }
+  find('dialog form').onsubmit = event => {
+    event.preventDefault()
+    dialog.close()
+    if (event.submitter?.value === 'send') finish('Жалоба отправлена (имитация)')
+  }
+  update()
+  return article
+}
+function size() {
+  document.documentElement.style.setProperty('--width', get('width').value + 'px')
+  document.documentElement.style.setProperty('--scale', get('scale').value)
+}
+function render() {
+  size()
+  document.querySelector('main').replaceChildren(...Object.entries(variants).map(([id, data]) => mount(id, data)))
+}
+get('width').onchange = get('scale').onchange = size
+get('source').onchange = get('rules').onchange = render
+document.querySelector('body > form').onreset = () => queueMicrotask(render)
+render()
+</script>
+</body>
+</html>

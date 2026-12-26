@@ -1,0 +1,5 @@
+<resources>
+    <string name="post_delete_title">Delete post?</string>
+    <string name="post_delete_warning">The post will disappear from your profile. This cannot be undone.</string>
+    <string name="post_delete_failure">Could not delete post.</string>
+</resources>

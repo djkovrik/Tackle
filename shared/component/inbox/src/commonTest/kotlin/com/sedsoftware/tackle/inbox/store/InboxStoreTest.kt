@@ -90,6 +90,7 @@ internal class InboxStoreTest : StoreTest<Intent, State, Label>() {
         assertThat(store.state.busyId).isEqualTo(first.id)
         read.completeExceptionally(failure)
         assertThat(store.state.conversations).isEqualTo(listOf(first))
+        pages.add(CompletableDeferred(ConversationPage(listOf(first), "A")))
         read = CompletableDeferred(first.copy(unread = false))
         store.accept(Intent.Read(first.id))
         assertThat(reads).isEqualTo(listOf(first.id, first.id))
@@ -156,6 +157,139 @@ internal class InboxStoreTest : StoreTest<Intent, State, Label>() {
         pages.add(CompletableDeferred(ConversationPage(listOf(other), null)))
         store.accept(Intent.Retry)
         assertThat(store.state).isEqualTo(State(listOf(other), loading = false))
+    }
+
+    @Test
+    fun overlapUpdatesInPlaceAndDeletionSurvivesLaterPagesAndReceipt() = runTest {
+        val latest = status.copy(id = "latest", content = "new", contentAsPlainText = "new")
+        val updated = first.copy(lastStatus = latest)
+        pages.add(CompletableDeferred(ConversationPage(listOf(other, first, updated), "B")))
+        pages.add(CompletableDeferred(ConversationPage(listOf(updated), null)))
+        store.init()
+        store.accept(Intent.LoadMore)
+        assertThat(store.state.conversations).isEqualTo(listOf(updated, other))
+        store.accept(Intent.StatusChanged(latest.id, null))
+        store.accept(Intent.LoadMore)
+        val deleted = updated.copy(lastStatus = null)
+        assertThat(store.state.conversations).isEqualTo(listOf(deleted, other))
+        store.accept(Intent.Read(first.id))
+        read.complete(updated.copy(unread = false))
+        assertThat(store.state.conversations).isEqualTo(listOf(deleted.copy(unread = false), other))
+    }
+
+    @Test
+    fun acknowledgedMissingAndDeletedPostsCannotBecomeUnreadOnOverlap() = runTest {
+        val missing = first.copy(lastStatus = null)
+        pages.clear()
+        pages.add(CompletableDeferred(ConversationPage(listOf(missing, other.copy(lastStatus = status)), "A")))
+        store.init()
+        store.accept(Intent.Read(first.id))
+        read.complete(missing.copy(unread = false))
+        store.accept(Intent.StatusChanged(status.id, null))
+        read = CompletableDeferred(other.copy(unread = false))
+        store.accept(Intent.Read(other.id))
+        pages.add(CompletableDeferred(ConversationPage(listOf(missing, other.copy(lastStatus = status)), "B")))
+        store.accept(Intent.LoadMore)
+        store.accept(Intent.Read(first.id))
+        store.accept(Intent.Read(other.id))
+        assertThat(store.state.conversations).isEqualTo(listOf(missing.copy(unread = false), other.copy(unread = false)))
+        assertThat(reads).isEqualTo(listOf(first.id, other.id))
+        pages.add(CompletableDeferred(ConversationPage(listOf(first.copy(lastStatus = status.copy(id = "new"))), null)))
+        store.accept(Intent.LoadMore)
+        assertThat(store.state.conversations.first().unread).isTrue()
+    }
+
+    @Test
+    fun refreshReplacesRemotelyDeletedReplyWithOlderOriginalButAppendDoesNot() = runTest {
+        val original = first.copy(
+            unread = false,
+            lastStatus = status.copy(id = "original", createdAt = kotlinx.datetime.LocalDateTime(2026, 1, 1, 0, 0)),
+        )
+        val reply = first.copy(lastStatus = status.copy(id = "reply", createdAt = kotlinx.datetime.LocalDateTime(2026, 1, 2, 0, 0)))
+        pages.clear()
+        pages.add(CompletableDeferred(ConversationPage(listOf(reply), "A")))
+        pages.add(CompletableDeferred(ConversationPage(listOf(original), null)))
+        pages.add(CompletableDeferred(ConversationPage(listOf(original), "B")))
+        store.init()
+
+        store.accept(Intent.LoadMore)
+        assertThat(store.state.conversations.single()).isEqualTo(reply)
+
+        store.accept(Intent.Refresh())
+        assertThat(store.state).isEqualTo(State(listOf(original), loading = false, nextMaxId = "B"))
+        assertThat(requests).isEqualTo(listOf(null, "A", null))
+    }
+
+    @Test
+    fun staleReceiptAndOlderEditsCannotReplaceNewerPost() = runTest {
+        val now = kotlinx.datetime.LocalDateTime(2026, 1, 2, 0, 0)
+        val earlier = kotlinx.datetime.LocalDateTime(2026, 1, 1, 0, 0)
+        val fresh = first.copy(lastStatus = status.copy(createdAt = now, editedAt = now))
+        val stale = first.copy(lastStatus = status.copy(id = "old", createdAt = earlier))
+        pages.clear()
+        pages.add(CompletableDeferred(ConversationPage(listOf(stale, fresh, stale), "A")))
+        store.init()
+        store.accept(Intent.Read(first.id))
+        read.complete(stale.copy(unread = false))
+        assertThat(store.state.conversations.single()).isEqualTo(fresh)
+        val oldEdit = first.copy(lastStatus = status.copy(createdAt = now, editedAt = earlier))
+        pages.add(CompletableDeferred(ConversationPage(listOf(oldEdit, stale), null)))
+        store.accept(Intent.LoadMore)
+        assertThat(store.state.conversations.single()).isEqualTo(fresh)
+        pages.add(CompletableDeferred(ConversationPage(listOf(oldEdit), null)))
+        store.accept(Intent.Refresh())
+        assertThat(store.state.conversations.single()).isEqualTo(fresh)
+    }
+
+    @Test
+    fun lostReadChecksPagesWithoutChangingTheCursorOrAcknowledgingANewPost() = runTest {
+        store.init()
+        store.accept(Intent.Read(first.id))
+        read.completeExceptionally(failure)
+        pages.add(CompletableDeferred(ConversationPage(listOf(other), "X")))
+        pages.add(CompletableDeferred(ConversationPage(emptyList(), "X")))
+        store.accept(Intent.Read(first.id))
+        assertThat(store.state.conversations).isEqualTo(listOf(first))
+        val fresh = first.copy(lastStatus = status.copy(id = "fresh"))
+        pages.add(CompletableDeferred(ConversationPage(listOf(other), "Y")))
+        pages.add(CompletableDeferred(ConversationPage(listOf(fresh), null)))
+        store.accept(Intent.Read(first.id))
+        assertThat(requests).isEqualTo(listOf(null, null, "X", null, "Y"))
+        assertThat(reads).isEqualTo(listOf(first.id))
+        assertThat(store.state.conversations).isEqualTo(listOf(fresh))
+        assertThat(store.state.nextMaxId).isEqualTo("A")
+    }
+
+    @Test
+    fun mismatchedReceiptCannotChangeAnotherConversationOrLoseCursor() = runTest {
+        pages.add(CompletableDeferred(ConversationPage(listOf(other), "B")))
+        store.init()
+        store.accept(Intent.LoadMore)
+        val before = store.state
+        store.accept(Intent.Read(first.id))
+        store.accept(Intent.Read(first.id))
+        store.accept(Intent.LoadMore)
+        read.complete(other.copy(unread = false))
+        assertThat(store.state).isEqualTo(before)
+        assertThat(labels.size).isEqualTo(1)
+        assertThat(reads).isEqualTo(listOf(first.id))
+        assertThat(requests).isEqualTo(listOf(null, "A"))
+    }
+
+    @Test
+    fun overlappingPageKeepsAcknowledgementUntilTheLastPostChanges() = runTest {
+        val newer = first.copy(lastStatus = status.copy(id = "new"))
+        pages.add(CompletableDeferred(ConversationPage(listOf(first), "B")))
+        pages.add(CompletableDeferred(ConversationPage(listOf(newer), null)))
+        store.init()
+        store.accept(Intent.Read(first.id))
+        read.complete(first.copy(unread = false))
+        store.accept(Intent.LoadMore)
+        store.accept(Intent.Read(first.id))
+        assertThat(reads).isEqualTo(listOf(first.id))
+        assertThat(store.state.conversations.single().unread).isEqualTo(false)
+        store.accept(Intent.LoadMore)
+        assertThat(store.state.conversations).isEqualTo(listOf(newer))
     }
 
     override fun createStore(): Store<Intent, State, Label> =

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D03.1 · Отступы в ленте · Tackle</title>
+<style>
+@font-face { font-family: Inter; font-weight: 100 900; src: url("fonts/Inter.ttf") }
+:root {
+  color-scheme: light;
+  --base: #FCFBFC; --ink: #241D26; --accent: #943569; --on-accent: #FFFFFF;
+  --paper: #F4F3F5; --muted: #68616D; --chip: #EDEBEF; --label: #49444F;
+}
+:root.dark {
+  color-scheme: dark;
+  --base: #19161D; --ink: #F4EDF4; --accent: #F39BCB; --on-accent: #40142E;
+  --paper: #26232B; --muted: #BAB3C0; --chip: #353139; --label: #E1DDE6;
+}
+* { box-sizing: border-box }
+body { background: var(--paper); color: var(--ink); font: 15px/1.5 Inter, sans-serif;
+  margin: auto; max-width: 1376px; padding: 24px clamp(12px, 3vw, 40px) 48px; text-size-adjust: none }
+nav, .controls, .group, h2, header, footer, footer span { display: flex; align-items: center; gap: 12px }
+nav { justify-content: space-between; font-weight: 600 }
+a, .tag { color: var(--accent) }
+h1 { margin: 24px 0 8px; font: 600 clamp(30px, 4vw, 46px)/1.1 Inter; letter-spacing: -.04em }
+p, h2, h3, blockquote { margin: 0 }
+.note, output, small, footer, .edge { color: var(--muted) }
+.controls { flex-wrap: wrap; margin: 22px 0 }
+.group { gap: 2px; background: var(--chip); border-radius: 12px; padding: 3px }
+button { font: inherit; font-weight: 600; background: transparent; color: var(--label);
+  border: none; border-radius: 9px; cursor: pointer; padding: 10px clamp(8px, 1vw, 14px) }
+button[aria-pressed=true], .letter { background: var(--accent); color: var(--on-accent) }
+label { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; font-weight: 600 }
+input { margin: 0; width: 20px; height: 20px; accent-color: var(--accent) }
+button:hover { text-decoration: underline }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+main { display: flex; gap: 18px; overflow-x: auto; padding: 5px 4px 14px;
+  scroll-snap-type: x proximity; scroll-padding: 4px }
+section { flex: none; width: var(--width); scroll-snap-align: start }
+section:first-child { margin-left: auto }
+section:last-child { margin-right: auto }
+h2 { font-size: 19px; font-weight: 600; letter-spacing: -.02em }
+.letter { width: 28px; line-height: 28px; border-radius: 50%; text-align: center; font-size: 14px }
+.roles, output, .edge { font-size: 13px; font-variant-numeric: tabular-nums }
+.roles { color: var(--label); margin: 10px 0 6px }
+.roles b { font-weight: 600; color: var(--accent) }
+output { display: block; margin-bottom: 12px }
+.phone { height: 720px; background: var(--base); border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--chip); overflow-y: auto; scrollbar-width: none;
+  overflow-wrap: anywhere; font-synthesis: none; font-optical-sizing: none }
+.phone::-webkit-scrollbar { display: none }
+h3, article { border-bottom: 1px solid var(--chip); padding: 16px }
+h3 { font: 600 var(--title) Inter }
+article { padding: var(--vertical) var(--side); font: 400 var(--body) Inter }
+.avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid;
+  place-items: center; background: var(--chip); color: var(--label); font: 600 16px Inter }
+strong { display: block; font: 600 var(--name) Inter }
+small, footer { display: flex; font: 400 var(--meta) Inter }
+article p { margin-top: var(--gap) }
+p + p { margin-top: 12px }
+blockquote { margin-top: var(--vertical); padding: var(--quote-inset); box-shadow: inset 4px 0 var(--accent);
+  background: var(--paper); border-radius: 0 10px 10px 0; font: 400 var(--quote) Inter }
+blockquote b { display: block; font-weight: 600; margin-bottom: 4px }
+footer { margin-top: var(--before-actions); justify-content: space-between; gap: 4px; flex-wrap: wrap }
+footer span { gap: 4px; min-width: 48px; min-height: 48px; justify-content: center }
+.zones footer span { outline: 1px dashed var(--accent); outline-offset: -1px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent) }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round }
+.edge { margin-top: 10px; text-align: center }
+aside { margin-top: 12px; font-size: 14px }
+</style>
+<nav><a href="README.md">← Tackle</a><a href="scale.html">D02.2 · Шкала Inter</a></nav>
+<h1>Отступы в ленте</h1>
+<p class="note">D03.1 · Сетка 4 dp, Inter по шкале B. Согласован гибрид A и B. Рядом показаны исходные варианты.</p>
+<div class="controls">
+  <div class="group" role="group" aria-label="Тема">
+    <button aria-pressed="true" data-theme="light">Светлая</button>
+    <button aria-pressed="false" data-theme="dark">Тёмная</button>
+  </div>
+  <div class="group" role="group" aria-label="Масштаб текста">
+    <button aria-pressed="true" data-scale="1">100%</button>
+    <button aria-pressed="false" data-scale="1.3">130%</button>
+    <button aria-pressed="false" data-scale="1.6">160%</button>
+  </div>
+  <div class="group" role="group" aria-label="Ширина экрана">
+    <button aria-pressed="false" data-width="320">320 px</button>
+    <button aria-pressed="true" data-width="360">360 px</button>
+    <button aria-pressed="false" data-width="412">412 px</button>
+  </div>
+  <label><input type="checkbox" id="zones"> Зоны нажатия</label>
+</div>
+<p id="status" role="status">Загружаю Inter…</p>
+<noscript>Включите JavaScript для сравнения отступов.</noscript>
+<main aria-label="Утверждённая лента и три исходных варианта" tabindex="0"></main>
+<aside class="note">В макете 1 dp соответствует 1 CSS px. Масштаб меняет только текст. Аватар 40 dp, значки 20 dp, зоны действий от 48 × 48 dp. Высота первого поста включает разделитель, число строк учитывает только основной текст. Ленты прокручиваются независимо. Переносы в Compose могут отличаться.</aside>
+<template id="sample">
+  <section>
+    <h2><span class="letter"></span><span class="variant"></span></h2>
+    <div class="roles"></div>
+    <output></output>
+    <div class="phone" tabindex="0" role="region">
+      <h3>Главная</h3>
+      <article>
+        <header><div class="avatar" aria-hidden="true">МЛ</div><div><strong>Мира Левина</strong><small>@mira · 5 мин</small></div></header>
+        <p>Вышла к причалу до рассвета. В городе ещё тихо, а на воде уже видны первые лодки. <span class="tag">#море</span></p>
+        <blockquote lang="en"><b>Alex Bell</b>The last ferry left at 11:45.</blockquote>
+      </article>
+      <article>
+        <header><div class="avatar" aria-hidden="true">ИК</div><div><strong>Илья Ким</strong><small>@ilya · 18 мин</small></div></header>
+        <p>Нашёл в библиотеке план набережной за 1912 год. Там, где мы вчера пили кофе, раньше был остров. Если идти от моста вдоль трамвайных путей, можно обойти его по старой береговой линии.</p>
+        <p>В субботу в 10:30 встречаемся у почты. Возьму копию карты и покажу, где искать следы канала. <span class="tag">#прогулки</span></p>
+      </article>
+      <article>
+        <header><div class="avatar" aria-hidden="true">АС</div><div><strong>Анна Соколова</strong><small>@anna@photos.example · 1 ч</small></div></header>
+        <p>Проявила первую плёнку с маяка. На всех кадрах в левом нижнем углу видна одна и та же чайка. Я меняла объективы, переставляла штатив, а она терпеливо шла за мной по парапету.</p>
+        <p>Оставлю в серии три снимка. На последнем чайка смотрит прямо в объектив. <span class="tag">#фотография</span></p>
+      </article>
+    </div>
+    <p class="edge">Граница экрана · 720 px</p>
+  </section>
+</template>
+<template id="actions">
+  <footer>
+    <span><svg viewBox="0 0 24 24"><title>Ответы</title><path d="M10 5 3 12l7 7v-5q8 0 11 5-1-10-11-10Z"/></svg></span>
+    <span><svg viewBox="0 0 24 24"><title>Продвижения</title><path d="m14 3 4 4-4 4M18 7H6q-3 0-3 3v3m7 8-4-4 4-4m-4 4h12q3 0 3-3v-3"/></svg></span>
+    <span><svg viewBox="0 0 24 24"><title>Избранное</title><path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></svg></span>
+    <span><svg viewBox="0 0 24 24"><title>Ещё</title><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3"/></svg></span>
+  </footer>
+</template>
+<script>
+const variants = [
+  ["Гибрид A + B", 16, 8, 8, 0, 12],
+  ["Компактная", 12, 8, 4, 0],
+  ["Средняя", 16, 12, 8, 4],
+  ["Просторная", 20, 16, 12, 8]
+];
+const typography = {title: [19,24], name: [16,21], body: [16,22], quote: [15,20], meta: [13,18]};
+const counts = [[12,38,104], [8,16,72], [5,23,96]];
+const main = document.querySelector("main");
+function addSample([name, side, vertical, gap, actions, inset = vertical], index) {
+  const section = document.querySelector("#sample").content.firstElementChild.cloneNode(true);
+  section.querySelector(".letter").textContent = "✓ABC"[index];
+  section.querySelector(".variant").textContent = name;
+  section.querySelector(".phone").setAttribute("aria-label", name + " лента");
+  section.style.setProperty("--quote-inset", inset + "px");
+  section.style.setProperty("--side", side + "px");
+  section.style.setProperty("--vertical", vertical + "px");
+  section.style.setProperty("--gap", gap + "px");
+  section.style.setProperty("--before-actions", actions + "px");
+  section.querySelector(".roles").innerHTML =
+    "<b>Поля " + side + " dp</b> · Сверху и снизу по " + vertical + " dp" +
+    "<br>До текста " + gap + " · До действий " + actions + " dp" +
+    "<br>До цитаты " + vertical + " · Внутри " + inset + " dp";
+  section.querySelectorAll("article").forEach((post, i) => {
+    const footer = document.querySelector("#actions").content.cloneNode(true);
+    footer.querySelectorAll("span:not(:last-child)").forEach((span, j) => span.append(String(counts[i][j])));
+    post.append(footer);
+  });
+  main.append(section);
+}
+function render() {
+  const options = {};
+  document.querySelectorAll('[aria-pressed="true"]').forEach(button => Object.assign(options, button.dataset));
+  document.documentElement.classList.toggle("dark", options.theme === "dark");
+  main.style.setProperty("--width", options.width + "px");
+  for (const [role, sizes] of Object.entries(typography)) {
+    const pair = sizes.map(value => value * options.scale + "px");
+    main.style.setProperty("--" + role, pair.join("/"));
+  }
+  main.querySelectorAll("section").forEach(section => {
+    const text = section.querySelector("article p");
+    const lines = Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight));
+    const height = Math.round(section.querySelector("article").getBoundingClientRect().height);
+    section.querySelector("output").textContent = "Строк текста — " + lines + " · Весь пост — " + height + " px";
+  });
+}
+document.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
+  for (const option of button.parentElement.children) option.setAttribute("aria-pressed", option === button);
+  if (!button.dataset.theme) main.querySelectorAll(".phone").forEach(phone => phone.scrollTop = 0);
+  render();
+}));
+const zones = document.querySelector("#zones");
+function showZones() {
+  main.classList.toggle("zones", zones.checked);
+}
+zones.addEventListener("change", showZones);
+showZones();
+async function start() {
+  const status = document.querySelector("#status");
+  try {
+    const faces = await Promise.all([400, 600].map(weight => document.fonts.load(weight + " 16px Inter", "Мира Alex 104")));
+    if (faces.some(list => !list.length)) throw new Error();
+  } catch {
+    status.textContent = "Не удалось загрузить Inter. Проверьте доступ к fonts/Inter.ttf.";
+    return;
+  }
+  status.hidden = true;
+  variants.forEach(addSample);
+  render();
+}
+start();
+</script>
+</html>

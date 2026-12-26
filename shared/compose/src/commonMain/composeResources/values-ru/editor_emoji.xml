@@ -1,0 +1,7 @@
+<resources>
+    <string name="editor_emoji_search">Поиск по коду</string>
+    <string name="editor_emoji_close_search">Закрыть поиск эмодзи</string>
+    <string name="editor_emoji_keyboard">К клавиатуре</string>
+    <string name="editor_emoji_empty">На сервере нет доступных эмодзи.</string>
+    <string name="editor_emoji_no_results">Ничего не найдено. Попробуйте другой код.</string>
+</resources>

@@ -29,6 +29,7 @@ class ScheduledStatusMapperTest : JsonBasedTest() {
         with(mapped) {
             assertThat(id).isEqualTo("149954")
             assertThat(scheduledAt).isEqualTo(Instant.parse("2024-08-28T13:19:00Z").toLocalDateTime(TimeZone.currentSystemDefault()))
+            assertThat(scheduledInstant).isEqualTo(Instant.parse("2024-08-28T13:19:00Z"))
             assertThat(params.text).isEqualTo("Poll scheduled")
             assertThat(params.language).isEqualTo("en")
             assertThat(params.visibility).isEqualTo(StatusVisibility.PUBLIC)

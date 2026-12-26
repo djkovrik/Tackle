@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D04.1 · Иконки · Tackle</title>
+<style>
+@font-face { font-family: Inter; font-weight: 100 900; src: url("fonts/Inter.ttf") }
+:root {
+  color-scheme: light;
+  --base: #FCFBFC; --ink: #241D26; --accent: #943569; --on-accent: #FFFFFF;
+  --paper: #F4F3F5; --muted: #68616D; --chip: #EDEBEF; --label: #49444F;
+}
+:root.dark {
+  color-scheme: dark;
+  --base: #19161D; --ink: #F4EDF4; --accent: #F39BCB; --on-accent: #40142E;
+  --paper: #26232B; --muted: #BAB3C0; --chip: #353139; --label: #E1DDE6;
+}
+* { box-sizing: border-box }
+body { margin: auto; max-width: 1300px; padding: 24px clamp(12px, 3vw, 40px) 48px;
+  background: var(--paper); color: var(--ink); font: 15px/1.5 Inter, sans-serif }
+nav, .controls, h2, .row, header, .zoom, label { display: flex; align-items: center; gap: 12px }
+nav, .row, .zoom { justify-content: space-between }
+nav, label, button, strong { font-weight: 600 }
+a, .tag, .row [aria-pressed=true] { color: var(--accent) }
+h1 { margin: 24px 0 8px; font: 600 clamp(30px, 4vw, 46px)/1.1 Inter; letter-spacing: -.04em }
+p, h2, h3 { margin: 0 }
+.controls { margin: 20px 0 4px; flex-wrap: wrap; gap: 8px 20px }
+.group { display: flex; background: var(--chip); border-radius: 12px; padding: 4px }
+button, label { min-height: 48px; cursor: pointer }
+button { border: none; border-radius: 8px; color: inherit; background: transparent;
+  font: 600 15px Inter; padding: 8px 12px }
+button:hover { background: var(--chip) }
+.group button:hover { text-decoration: underline }
+input { margin: 0; width: 20px; height: 20px; accent-color: var(--accent) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.group [aria-pressed=true], .letter, .compose { background: var(--accent); color: var(--on-accent) }
+.note, small, footer, section > p { color: var(--muted) }
+main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 24px auto }
+h2, h3 { font: 600 19px/24px Inter; letter-spacing: -.02em }
+.letter { width: 28px; line-height: 28px; border-radius: 50%; text-align: center; font-size: 14px }
+section > p { margin: 8px 0 12px; font-size: 14px }
+.phone, .zoom { background: var(--base); box-shadow: 0 0 0 1px var(--chip); overflow-wrap: anywhere }
+.phone { border-radius: 20px }
+.row { padding: 4px 16px; gap: 0; color: var(--label); flex-wrap: wrap }
+.toolbar { border-bottom: 1px solid var(--chip); --size: 22px }
+.tabs { border-top: 1px solid var(--chip); --size: 24px }
+.hit, .avatar { display: flex; align-items: center; justify-content: center; gap: 4px;
+  position: relative; font: 400 13px/18px Inter }
+.hit { min-width: 48px; min-height: 48px; padding: 0; border-radius: 8px }
+.targets .hit { box-shadow: inset 0 0 0 1px currentColor }
+.targets .compose { outline: 1px dashed var(--accent); outline-offset: 2px }
+article { padding: 8px 16px; font: 400 16px/22px Inter }
+.avatar { flex: none; border-radius: 50%; width: 40px; height: 40px;
+  background: var(--chip); color: var(--label); font: 600 16px Inter }
+strong { display: block; line-height: 21px }
+small { display: block; font: 400 13px/18px Inter }
+article p { margin-top: 8px }
+.actions { --size: 20px; padding: 0 }
+.compose { width: 48px; margin: 8px 0 8px auto; --size: 24px }
+h3 { margin: 20px 0 8px; font-size: 15px }
+.zoom { --size: 60px; padding: 16px; border-radius: 12px; color: var(--label); gap: 4px; flex-wrap: wrap }
+.zoom .hit { min-height: 80px }
+svg { width: var(--size); height: var(--size); fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; fill-rule: evenodd }
+.A svg { stroke-width: 1.5 }
+.C svg { stroke-linecap: square; stroke-linejoin: miter; stroke-miterlimit: 3 }
+.A [aria-pressed=true]::after { content: ""; position: absolute; bottom: 3px;
+  left: calc(50% - 8px); width: 16px; height: 3px; border-radius: 2px; background: currentColor }
+.solid { display: none; fill: currentColor; stroke: none }
+:is(.B,.C) [aria-pressed=true] .solid { display: block }
+:is(.B,.C) [aria-pressed=true] .line { display: none }
+footer { font-size: 14px }
+@media (max-width: 980px) {
+  main { max-width: 412px; grid-template-columns: 1fr; gap: 32px }
+}
+</style>
+<nav><a href="README.md">Tackle · Дизайн</a><a href="rounded-icons.html">D04.1 · Скругления варианта A →</a></nav>
+<h1>Иконки в ленте</h1>
+<p>Выберите вкладку внизу или нажмите звезду под постом. Все три образца изменятся одновременно.</p>
+<div class="controls">
+  <div class="group" role="group" aria-label="Тема">
+    <button data-theme="light" aria-pressed="true">Светлая</button>
+    <button data-theme="dark" aria-pressed="false">Тёмная</button>
+  </div>
+  <label><input id="targets" type="checkbox">Показать зоны нажатия</label>
+</div>
+<p class="note">Навигация и карандаш 24 dp · верхняя панель 22 dp · действия 20 dp · зона нажатия от 48 × 48 dp</p>
+<main></main>
+<noscript>Для сравнения иконок включите JavaScript.</noscript>
+<footer>Все три набора предложены для обсуждения. При масштабе браузера 100% одному dp в образце соответствует один CSS px.
+  Состав панелей и расположение действий обсудим отдельно на D06 и D07.</footer>
+<script>
+// Each entry contains an accessible name, rounded path, optional angular path
+// and, for interactive glyphs, separate filled silhouettes with cutouts.
+const icons = {
+  home: ['Главная',
+    'M3 10Q3 9 4 8.2L11 2.8Q12 2 13 2.8L20 8.2Q21 9 21 10V19Q21 21 19 21H15V15Q15 14 14 14H10Q9 14 9 15V21H5Q3 21 3 19Z',
+    'M3 9L12 2.5L21 9V21H15V14H9V21H3Z',
+    'M2 10Q2 8.5 3.4 7.4L10.4 2Q12 .8 13.6 2L20.6 7.4Q22 8.5 22 10V19Q22 22 19 22H14V15H10V22H5Q2 22 2 19Z',
+    'M2 8.5L12 1.3L22 8.5V22H14V15H10V22H2Z'],
+  search: ['Поиск', 'M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21', null,
+    'M19 10.5a8.5 8.5 0 1 0-3.6 6.95L20 22a1.4 1.4 0 0 0 2-2L17.45 15.4A8.5 8.5 0 0 0 19 10.5ZM6 10.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0',
+    'M19 10.5a8.5 8.5 0 1 0-3.6 6.95L20.5 22.5L22.5 20.5L17.45 15.4A8.5 8.5 0 0 0 19 10.5ZM6 10.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0'],
+  compass: ['Публикации', 'M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.5 7.5L10 10L7.5 16.5L14 14Z', null,
+    'M22.5 12a10.5 10.5 0 1 0-21 0a10.5 10.5 0 1 0 21 0M18 6L9.5 9.5L6 18L14.5 14.5Z'],
+  bell: ['Уведомления',
+    'M5 10a7 7 0 1 1 14 0Q19 14 21 16.5Q22 18 20 18H4Q2 18 3 16.5Q5 14 5 10ZM10 21Q12 23 14 21',
+    'M5 10a7 7 0 1 1 14 0V14L21 18H3L5 14ZM10.5 21.5H13.5',
+    'M4 10a8 8 0 1 1 16 0Q20 14 22 16.5Q23 19 20 19H4Q1 19 2 16.5Q4 14 4 10ZM9 20Q12 25.5 15 20Z',
+    'M4 10a8 8 0 1 1 16 0V14L22.5 19H1.5L4 14ZM9.5 20.5H14.5V22.5H9.5Z'],
+  profile: ['Профиль',
+    'M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 21V20C4 12 20 12 20 20V21Z',
+    'M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 21V17L9 14H15L20 17V21Z',
+    'M17 7a5 5 0 1 1-10 0a5 5 0 1 1 10 0M3 22V20C3 11 21 11 21 20V22Z',
+    'M17 7a5 5 0 1 1-10 0a5 5 0 1 1 10 0M3 22V16.5L9 13H15L21 16.5V22Z'],
+  inbox: ['Входящие', 'M3 13L6 4H18L21 13V18Q21 20 19 20H5Q3 20 3 18ZM3 13H8Q12 20 16 13H21',
+    'M3 13L6 4H18L21 13V20H3ZM3 13H8L10 16H14L16 13H21'],
+  lists: ['Списки', 'M4 5H5M4 12H5M4 19H5M10 5H21M10 12H21M10 19H21'],
+  star: ['Избранное', 'M12 2L15 8.4L22 9.5L17 14.5L18.2 21.5L12 18L5.8 21.5L7 14.5L2 9.5L9 8.4Z', null,
+    'M12 1L15.6 7.6L23 9L18 15L19 22.5L12 19L5 22.5L6 15L1 9L8.4 7.6Z'],
+  bookmark: ['Закладки', 'M5 21V5Q5 3 7 3H17Q19 3 19 5V21L12 16Z', 'M5 21V3H19V21L12 16Z'],
+  clock: ['Отложенные посты', 'M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12 6V12L16 15'],
+  reply: ['Ответить', 'M10 4L3 11L10 18V14Q18 14 21 20Q21 9 10 9Z', 'M10 4L3 11L10 18V14H16L21 19V14L16 9H10Z'],
+  reblog: ['Продвинуть', 'M2 9L6 5L10 9M6 5V16Q6 19 9 19H12M22 15L18 19L14 15M18 19V8Q18 5 15 5H12',
+    'M2 9L6 5L10 9M6 5V19H12M22 15L18 19L14 15M18 19V5H12'],
+  share: ['Поделиться', 'M12 15V3M7 8L12 3L17 8M4 12V19Q4 21 6 21H18Q20 21 20 19V12',
+    'M12 15V3M7 8L12 3L17 8M4 12V21H20V12'],
+  pencil: ['Новый пост', 'M3 21L4 15L16 3Q17 2 18 3L21 6Q22 7 21 8L9 20ZM13 6L18 11',
+    'M3 21V16L16.5 2.5L21.5 7.5L8 21ZM13 6L18 11']
+}
+
+function sample(style, title, description) {
+  function glyph(name, action = '', count = '') {
+    const [label, rounded, angular, solid, sharpSolid] = icons[name]
+    const path = style === 'C' && angular || rounded
+    const fill = style === 'C' && sharpSolid || solid
+    const tag = action ? 'button' : 'span'
+    const attrs = action ? `data-${action}="${name}" aria-pressed="${name === 'home'}"` : 'role="img"'
+    return `<${tag} class="hit ${name === 'pencil' ? 'compose' : ''}" ${attrs}
+      aria-label="${label} ${count}" title="${label}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="${path}"/>
+        ${fill ? `<path class="solid" d="${fill}"/>` : ''}</svg>${count}</${tag}>`
+  }
+  return `<section class="${style}" aria-label="Вариант ${style}">
+    <h2><span class="letter">${style}</span>${title}</h2>
+    <p>${description}</p>
+    <div class="phone">
+      <div class="row toolbar">${['inbox','lists','star','bookmark','clock'].map(key => glyph(key)).join('')}</div>
+      <article>
+        <header><div class="avatar">МК</div><div><strong>Мария Ким</strong><small>@maria@social.example · 8 мин</small></div></header>
+        <p>Вышла к реке до рассвета. Сначала из тумана показался мост, а потом и весь город. <span class="tag">#фотопрогулка</span></p>
+        <div class="row actions">${glyph('reply','','3')}${glyph('reblog','','6')}${glyph('star','favorite','12')}${glyph('share')}</div>
+        ${glyph('pencil')}
+      </article>
+      <div class="row tabs" role="group" aria-label="Вкладки">
+        ${['home','search','compass','bell','profile'].map(key => glyph(key,'tab')).join('')}
+      </div>
+    </div>
+    <h3>Увеличение · 60 px</h3>
+    <div class="zoom row">${glyph('home','tab')}${glyph('bell','tab')}${glyph('star','favorite')}${glyph('reblog')}</div>
+  </section>`
+}
+document.querySelector('main').innerHTML = [
+  sample('A', 'Тонкий контур', '1,5 / 24 · Круглые концы, выбор с чертой'),
+  sample('B', 'Мягкий контур', '2 / 24 · Круглые концы, выбор с заливкой'),
+  sample('C', 'Строгий контур', '2 / 24 · Прямые срезы, выбор с заливкой')
+].join('')
+
+document.querySelector('#targets').onchange = event =>
+  document.body.classList.toggle('targets', event.target.checked)
+document.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  if (button.dataset.theme) document.documentElement.classList.toggle('dark', button.dataset.theme === 'dark')
+  const pressed = button.getAttribute('aria-pressed') === 'true'
+  for (const key of ['theme', 'tab', 'favorite']) {
+    if (!button.dataset[key]) continue
+    document.querySelectorAll(`[data-${key}]`).forEach(peer => {
+      const selected = key === 'favorite' ? !pressed : peer.dataset[key] === button.dataset[key]
+      peer.setAttribute('aria-pressed', selected)
+      if (key === 'favorite' && peer.closest('.actions')) {
+        const count = selected ? '13' : '12'
+        peer.lastChild.textContent = count
+        peer.setAttribute('aria-label', 'Избранное ' + count)
+      }
+    })
+  }
+})
+</script>
+</html>

@@ -1,0 +1,20 @@
+<resources>
+    <string name="schedule_title">Publication time</string>
+    <string name="schedule_date">Date · %1$s</string>
+    <string name="schedule_time">Time (HH:MM)</string>
+    <string name="schedule_expand">Calendar collapsed</string>
+    <string name="schedule_collapse">Calendar expanded</string>
+    <string name="schedule_previous">Previous month</string>
+    <string name="schedule_next">Next month</string>
+    <string name="schedule_weekdays">Mo Tu We Th Fr Sa Su</string>
+    <string name="schedule_format">Enter a 24-hour time, such as 09:30.</string>
+    <string name="schedule_minimum">Choose a time at least 5 minutes from now.</string>
+    <string name="schedule_hour">In an hour</string>
+    <string name="schedule_tomorrow">Tomorrow at 09:00</string>
+    <string name="schedule_apply">Apply</string>
+    <string name="schedule_edit">Change publication time</string>
+    <string name="schedule_reset">Reset</string>
+    <string name="schedule_close">Close</string>
+    <string name="schedule_today">Today, %1$s</string>
+    <string name="schedule_next_day">Tomorrow, %1$s</string>
+</resources>

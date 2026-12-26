@@ -1,0 +1,21 @@
+<resources>
+    <string name="note_hint">Заметка хранится на сервере вашего аккаунта. В публичном профиле она не отображается.</string>
+    <string name="note_text">Текст заметки</string>
+    <string name="note_delete">Удалить заметку</string>
+    <string name="note_retry_delete">Повторить удаление</string>
+    <string name="note_delete_title">Удалить личную заметку?</string>
+    <string name="note_delete_warning">Заметка об аккаунте %1$s и все правки будут удалены.</string>
+    <string name="note_discard_warning">Вы потеряете последние изменения.</string>
+    <string name="note_error">Не удалось сохранить изменения. Проверьте соединение и повторите попытку.</string>
+    <string name="note_delete_error">Не удалось удалить заметку. Попробуйте ещё раз.</string>
+    <string name="note_saved">Заметка сохранена</string>
+    <string name="note_deleted">Заметка удалена</string>
+    <string name="follower_title">Удалить из подписчиков?</string>
+    <string name="follower_explain">Этот аккаунт больше не будет подписан на вас.</string>
+    <string name="follower_keep">Ваша подписка сохранится.</string>
+    <string name="follower_confirm">Удалить</string>
+    <string name="follower_error">Не удалось удалить подписчика. Попробуйте ещё раз.</string>
+    <string name="follower_removed">Этот аккаунт больше не подписан на вас.</string>
+    <string name="window_close_note">Изменения личной заметки будут потеряны.</string>
+    <string name="note_refresh_error">Не удалось обновить данные профиля. Проверьте текущее состояние перед продолжением.</string>
+</resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="members_hint">Чтобы добавить участника, откройте «Списки» в профиле того, на кого вы подписаны.</string>
+    <string name="members_loading">Загружаем участников…</string>
+    <string name="members_more">Загрузить ещё</string>
+    <string name="members_page_failed">Не удалось загрузить следующую страницу.</string>
+    <string name="members_remove_named">Убрать %1$s из списка</string>
+    <string name="members_remove_title">Убрать из списка «%1$s»?</string>
+    <string name="members_follow_preserved">Подписка на %1$s сохранится.</string>
+    <string name="members_remove">Убрать</string>
+    <string name="members_removing">Убираем…</string>
+    <string name="members_remove_failed">Не удалось убрать участника. Попробуйте ещё раз.</string>
+    <string name="members_uncertain">Не удалось подтвердить исключение. Проверьте состав списка перед повтором.</string>
+    <string name="members_check">Проверить список</string>
+</resources>

@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.PreviewCard
 import com.sedsoftware.tackle.domain.model.QuoteApproval
 import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.QuoteTarget
@@ -20,6 +21,7 @@ import com.sedsoftware.tackle.domain.model.StatusMention
 import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.FilterAction
+import com.sedsoftware.tackle.domain.model.type.PreviewCardType
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.type.StatusVisibility
@@ -44,15 +46,15 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 
-class StatusComponentTest : ComponentTest<StatusComponent>() {
+abstract class StatusComponentFixture : ComponentTest<StatusComponent>() {
 
-    private val testStatus: Status = Responses.status.copy(language = "ru")
+    protected val testStatus: Status = Responses.status.copy(language = "ru")
 
-    private val api: StatusComponentGateways.Api = mock {
+    protected val api: StatusComponentGateways.Api = mock {
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any(), any()) } returns Responses.translation
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
-        everySuspend { vote(any(), any()) } returns Responses.poll
+        everySuspend { vote(any(), any()) } returns requireNotNull(testStatus.poll).copy(voted = true, ownVotes = listOf(1))
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns testStatus.copy(favourited = false)
         everySuspend { boost(any()) } returns testStatus.copy(reblogged = true)
@@ -65,13 +67,13 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         everySuspend { unmute(any()) } returns testStatus.copy(muted = false)
     }
 
-    private val tools: StatusComponentGateways.Tools = mock {
+    protected val tools: StatusComponentGateways.Tools = mock {
         every { getCurrentLocale() } returns AppLocale("English", "en")
         every { openUrl(any()) } returns Unit
         every { shareUrl(any(), any()) } returns Unit
     }
 
-    private val activeModel: StatusComponent.Model
+    protected val activeModel: StatusComponent.Model
         get() = component.model.value
 
     @BeforeTest
@@ -84,6 +86,121 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         tearDown()
     }
 
+    override fun createComponent(): StatusComponent = createRow(testStatus)
+
+    protected fun createRow(
+        status: Status,
+        context: FilterContext = FilterContext.HOME,
+        settings: StatusComponentGateways.Settings? = null,
+        current: () -> Boolean = { true },
+    ): StatusComponent =
+        StatusComponentDefault(
+            componentContext = DefaultComponentContext(lifecycle),
+            storeFactory = DefaultStoreFactory(),
+            api = api,
+            tools = tools,
+            dispatchers = testDispatchers,
+            output = { componentOutput.add(it) },
+            status = status,
+            extendedInfo = false,
+            ownId = testStatus.account.id,
+            filterContext = context,
+            settings = settings,
+            isCurrentSource = current,
+        )
+}
+
+class StatusMediaSourceTest : StatusComponentFixture() {
+    @Test
+    fun removedSourceAndReaderCannotInvokeRetainedAuthorCommands() = runTest {
+        var current = true
+        val author = createRow(testStatus, current = { current })
+        val reader = createRow(testStatus.copy(account = testStatus.account.copy(id = "another")))
+        current = false
+        for (row in listOf(author, reader)) {
+            row.onMenuActionClick(StatusContextAction.EDIT)
+            row.onMenuActionClick(StatusContextAction.PIN)
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            assertThat(row.model.value.deleteConfirmation == null).isTrue()
+        }
+        author.onMenuActionClick(StatusContextAction.FAVOURITED_BY)
+        author.onMenuActionClick(StatusContextAction.BOOKMARK)
+        verifySuspend(exactly(0)) { api.pin(any()) }
+        verifySuspend(exactly(0)) { api.bookmark(any()) }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun retainedDescriptionAndAttachmentRequireLiveRowAndCurrentAccount() {
+        val settings = object : StatusComponentGateways.InstanceSettings {
+            override var domain = "one.example"
+            override var ownUserId = testStatus.account.id
+        }
+        val image = MediaAttachment("1", MediaAttachmentType.IMAGE, "https://example.org/image", "", "", "Private", "", null)
+        val post = testStatus.copy(mediaAttachments = listOf(image), sensitive = false, spoilerText = "")
+        var current = false
+        val row = createRow(post, settings = settings, current = { current })
+        fun open() {
+            row.onAlternateTextRequest(listOf(image))
+            row.onAttachmentClick(image)
+        }
+        open()
+        current = true
+        settings.ownUserId = "other"
+        open()
+        settings.ownUserId = testStatus.account.id
+        settings.domain = "two.example"
+        open()
+        assertThat(componentOutput.isEmpty()).isTrue()
+        settings.domain = "one.example"
+        open()
+        assertThat(componentOutput.size).isEqualTo(2)
+    }
+}
+
+class StatusDeletionTest : StatusComponentFixture() {
+    @Test
+    fun deletionBindsToOriginalAndConsumesEachDecisionOnce() = runTest {
+        val row = createRow(testStatus.copy(id = "boost", reblog = testStatus))
+        row.onMenuActionClick(StatusContextAction.DELETE)
+        val cancelled = requireNotNull(row.model.value.deleteConfirmation)
+        row.onDeleteDecision(cancelled, confirmed = false)
+        row.onMenuActionClick(StatusContextAction.DELETE)
+        val current = requireNotNull(row.model.value.deleteConfirmation)
+        row.onDeleteDecision(cancelled, confirmed = true)
+        component.onDeleteDecision(current, confirmed = true)
+        verifySuspend(exactly(0)) { api.delete(any(), any()) }
+        row.onDeleteDecision(current, confirmed = true)
+        row.onDeleteDecision(current, confirmed = true)
+        verifySuspend(exactly(1)) { api.delete(testStatus.id, true) }
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.Deleted(testStatus.id))
+    }
+
+    @Test
+    fun deletionRechecksAccountDomainAndSourceAtConfirmation() = runTest {
+        val settings = object : StatusComponentGateways.InstanceSettings {
+            override var domain = "one.example"
+            override var ownUserId = testStatus.account.id
+        }
+        var current = true
+        val row = createRow(testStatus, settings = settings, current = { current })
+        fun tryDelete(change: () -> Unit) {
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            val confirmation = requireNotNull(row.model.value.deleteConfirmation)
+            change()
+            row.onDeleteDecision(confirmation, confirmed = true)
+            assertThat(row.model.value.deleteConfirmation == null).isTrue()
+        }
+        tryDelete { settings.ownUserId = "another-user" }
+        settings.ownUserId = testStatus.account.id
+        tryDelete { settings.domain = "two.example" }
+        settings.domain = "one.example"
+        tryDelete { current = false }
+        verifySuspend(exactly(0)) { api.delete(any(), any()) }
+    }
+}
+
+class StatusComponentTest : StatusComponentFixture() {
     @Test
     fun reportMenuTargetsOriginalPostAndAuthorEvenOnMyBoost() {
         val author = testStatus.account.copy(id = "other", acct = "alex@example.org")
@@ -134,7 +251,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         row.onFilterToggle(FilterAction.BLUR)
         assertThat(row.model.value.mediaVisible).isTrue()
         row.onAttachmentClick(image)
-        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0))
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0, testStatus.id))
         row.onFilterToggle(FilterAction.WARN)
         assertThat(row.model.value.mediaVisible).isFalse()
         assertThat(createRow(boost, FilterContext.ACCOUNT).model.value.mediaVisible).isTrue()
@@ -319,6 +436,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     fun `onMenuActionClick should run menu actions`() = runTest {
         // given
         // when
+        component.onMenuRequest(true)
         component.onMenuActionClick(StatusContextAction.TRANSLATE)
         // then
         assertThat(activeModel.translation).isNotNull()
@@ -327,12 +445,6 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         component.onMenuActionClick(StatusContextAction.SHOW_ORIGINAL)
         // then
         assertThat(activeModel.translationDisplayed).isFalse()
-        // when
-        component.onMenuActionClick(StatusContextAction.DELETE)
-        // then
-        verifySuspend(exactly(1)) { api.delete(testStatus.id, true) }
-        val output = componentOutput.firstOrNull { it is ComponentOutput.SingleStatus.Deleted } as ComponentOutput.SingleStatus.Deleted
-        assertThat(output.statusId).isEqualTo(testStatus.id)
         // when
         component.onMenuRequest(true)
         component.onMenuActionClick(StatusContextAction.PIN)
@@ -489,12 +601,12 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
     @Test
     fun `onVoteClick should call for vote`() = runTest {
         // given
-        component.onPollSelect(1, false)
+        component.onPollSelect(1, true)
         // when
         component.onVoteClick()
 
         // then
-        assertThat(activeModel.status.poll).isEqualTo(Responses.poll)
+        assertThat(activeModel.status.poll).isEqualTo(testStatus.poll?.copy(voted = true, ownVotes = listOf(1)))
         verifySuspend(exactly(1)) { api.vote(activeModel.status.poll?.id.orEmpty(), listOf(1)) }
     }
 
@@ -520,6 +632,72 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
 
 
     @Test
+    fun localActionsCannotReopenARestrictedQuoteOnTheSameRevision() = runTest {
+        val accepted = StatusQuote(QuoteState.ACCEPTED, testStatus.copy(id = "quoted"))
+        val stale = testStatus.copy(quote = accepted, bookmarked = true)
+        for (state in QuoteState.entries.filterNot { it == QuoteState.ACCEPTED }) {
+            val row = testStatus.copy(quote = StatusQuote(state))
+            val current = listOf(row).withUpdatedStatus(stale).single()
+            assertThat(current.quote).isEqualTo(row.quote)
+            assertThat(current.bookmarked).isTrue()
+            createRow(current).onStatusClick(quoted = true)
+            val boost = testStatus.copy(id = "boost", reblog = row)
+            val incoming = boost.copy(reblog = stale)
+            assertThat(listOf(boost).withUpdatedStatus(incoming).single().reblog?.quote).isEqualTo(row.quote)
+        }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun unsafeLinkNeverReachesPlatformTools() = runTest {
+        component.onUrlClick("https://trails.example/<bad>")
+        component.onUrlClick("file:///local")
+        component.onUrlClick("https://trails.example@other.example/")
+        verify(exactly(0)) { tools.openUrl(any()) }
+    }
+
+    @Test
+    fun boostedPreviewPreservesOriginalWebAddressAtPlatformBoundary() = runTest {
+        val addresses = listOf(
+            "HTTPS://Trails.example:8443/@rider?q=ab%2Fc&to=https://other.example/@jo#map",
+            "http://trails.example:8080/a?next=@other.example",
+            "https://[2001:db8::2]:8443/path",
+            "trails.example/@rider",
+            "https://пример.рф/дорожка",
+            "https://[::ffff:192.0.2.1]/map",
+            "https://trails.example/@trails.example/path",
+            "https://trails.example/?next=https://other.example/map",
+        )
+        for (address in addresses) {
+            val card = PreviewCard(address, "", "", PreviewCardType.LINK, emptyList(), "", "", "", 0, 0, "", "", "")
+            val post = testStatus.copy(id = "original", card = card)
+            createRow(testStatus.copy(reblog = post)).onUrlClick(address)
+            val expected = if (address.contains("://")) address else "https://$address"
+            verify(exactly(1)) { tools.openUrl(expected) }
+        }
+        assertThat(componentOutput.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun filesUseTheFirstValidAbsoluteDestinationOnlyWhileRevealed() = runTest {
+        val remote = "HTTPS://[::1]:8080/@rider?next=https://other.example/post#map"
+        val file = MediaAttachment("a", MediaAttachmentType.UNKNOWN, "https://a.test:99999/f", "", remote, "", "", null)
+        val row = createRow(testStatus.copy(mediaAttachments = listOf(file), spoilerText = "Warning", sensitive = true))
+        val open = { row.onAttachmentClick(file) }
+        row.onSpoilerExpandedChange(true)
+        row.onMediaHiddenChange(true)
+        open()
+        row.onMediaHiddenChange(false)
+        row.onSpoilerExpandedChange(false)
+        open()
+        row.onSpoilerExpandedChange(true)
+        row.onAttachmentClick(file.copy(id = "replaced"))
+        verify(exactly(0)) { tools.openUrl(any()) }
+        open()
+        verify(exactly(1)) { tools.openUrl(remote) }
+    }
+
+    @Test
     fun unknownAttachmentOpensOnlyWebLinksAndDoesNotEnterImageGallery() = runTest {
         val remote = "https://cdn.example.org/file?x=3"
         val file = MediaAttachment("a", MediaAttachmentType.UNKNOWN, "javascript:void(0)", "", remote, "", "", null)
@@ -530,7 +708,7 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         row.onAttachmentClick(file.copy(remoteUrl = "file:///secret"))
         verify(exactly(0)) { tools.openUrl(any()) }
         row.onAttachmentClick(image)
-        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0))
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.SingleStatus.ViewImage(listOf(image), 0, testStatus.id))
     }
 
     @Test
@@ -647,20 +825,4 @@ class StatusComponentTest : ComponentTest<StatusComponent>() {
         assertThat(target.recipients).isEqualTo(listOf("alex@example.org", "jo"))
         assertThat(target.visibility).isEqualTo(StatusVisibility.PRIVATE)
     }
-
-    override fun createComponent(): StatusComponent = createRow(testStatus)
-
-    private fun createRow(status: Status, context: FilterContext = FilterContext.HOME): StatusComponent =
-        StatusComponentDefault(
-            componentContext = DefaultComponentContext(lifecycle),
-            storeFactory = DefaultStoreFactory(),
-            api = api,
-            tools = tools,
-            dispatchers = testDispatchers,
-            output = { componentOutput.add(it) },
-            status = status,
-            extendedInfo = false,
-            ownId = testStatus.account.id,
-            filterContext = context,
-        )
 }

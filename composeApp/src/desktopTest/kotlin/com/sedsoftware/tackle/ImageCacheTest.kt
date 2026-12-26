@@ -35,6 +35,8 @@ class ImageCacheTest {
         val image = ByteArrayOutputStream().apply {
             ImageIO.write(BufferedImage(32, 32, BufferedImage.TYPE_INT_RGB), "png", this)
         }.toByteArray()
+        val unrelated = folder.resolve("outside-cache.png")
+        Files.write(unrelated, image)
         val hits = AtomicInteger()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/avatar.png") { exchange ->
@@ -69,6 +71,7 @@ class ImageCacheTest {
             assertTrue(sketch.resultCache.size > 0)
 
             repeat(2) { tools.clearImageCaches() }
+            assertTrue(image.contentEquals(Files.readAllBytes(unrelated)))
             assertEquals(0L, sketch.downloadCache.size)
             assertEquals(0L, sketch.resultCache.size)
             assertEquals(0L, withContext(Dispatchers.Main) { sketch.memoryCache.size })

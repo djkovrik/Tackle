@@ -6,7 +6,14 @@ data class Announcement(
     val read: Boolean,
     val reactions: List<AnnouncementReaction>,
     val reactionsAllowed: Boolean = true,
-)
+    // Acknowledged additions not yet present in server counters.
+    val confirmedAdditions: Set<String> = emptySet(),
+) {
+    companion object {
+        // Available add actions, never part of the server's reaction list or counts.
+        val quickReactions: List<String> = listOf("👍", "❤️", "🎉")
+    }
+}
 
 data class AnnouncementReaction(
     val name: String,

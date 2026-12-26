@@ -1,6 +1,10 @@
 package com.sedsoftware.tackle.compose.preview
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.ui.main.MainContent
 import com.sedsoftware.tackle.domain.model.EditableProfile
 import com.sedsoftware.tackle.domain.model.ProfileField
@@ -18,7 +22,7 @@ private val profile = EditableProfile(
     avatar = "https://example.org/avatar.jpg",
     header = "https://example.org/header.jpg",
 )
-private val editor = Model(open = true, profile = profile, canDelete = true)
+private val editor = Model(open = true, profile = profile, canDelete = true, supportsDiscovery = true)
 
 @Composable
 private fun EditorPreview(state: Model) = ScreenPreview {
@@ -32,7 +36,7 @@ private fun PreviewProfileEditor() = EditorPreview(editor)
 @Preview
 @Composable
 private fun PreviewProfileEditorUnknown() = EditorPreview(
-    editor.copy(profile = profile.copy(discoverable = null, avatar = "", header = ""), canDelete = false)
+    editor.copy(profile = profile.copy(discoverable = null, avatar = "", header = ""), originalDiscovery = null, canDelete = false)
 )
 
 @Preview
@@ -56,3 +60,39 @@ private fun PreviewProfileCollectionConsent() = EditorPreview(editor.copy(suppor
 private fun PreviewProfileDiscovery() = ScreenPreview {
     MainContent(MainComponentPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview(collectionsAvailable = true))))
 }
+
+private const val NARROW_WIDTH = 320
+private const val LARGE_TEXT = 1.6f
+
+@Composable
+private fun NarrowEditor(state: Model) = ScreenPreview {
+    BoxWithConstraints {
+        CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth.toFloat() / NARROW_WIDTH, LARGE_TEXT)) {
+            MainContent(MainComponentPreview(MainComponent.Child.ProfileTab(ProfileTabComponentPreview(editorState = state))))
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileEditorSaving() = EditorPreview(editor.copy(dirty = true, busy = true, saving = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileEditorReading() = EditorPreview(editor.copy(busy = true, saving = true, refreshing = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileEditorReloadRu160() = NarrowEditor(editor.copy(failed = true, refreshFailed = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileEditorReloadEn160() = NarrowEditor(editor.copy(failed = true, refreshFailed = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileEditorWriteRu160() = NarrowEditor(editor.copy(dirty = true, failed = true))
+
+@Preview
+@Composable
+private fun PreviewCandidateProfileEditorWriteEn160() = NarrowEditor(editor.copy(dirty = true, failed = true))

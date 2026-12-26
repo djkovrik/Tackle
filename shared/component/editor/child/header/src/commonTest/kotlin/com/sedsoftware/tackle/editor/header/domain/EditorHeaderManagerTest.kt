@@ -27,6 +27,17 @@ class EditorHeaderManagerTest {
     private val manager: EditorHeaderManager = EditorHeaderManager(settings, tools)
 
     @Test
+    fun failedCodeWriteCannotRelabelThePreviousUnknownCode() {
+        settings.lastSelectedCode = "x-old"
+        settings.lastSelectedName = "Legacy"
+        settings.writeFailure = IllegalStateException("Storage unavailable")
+        assertThat(manager.saveSelectedLocale(AppLocale("German", "de")).isFailure).isTrue()
+        assertThat(settings.lastSelectedName).isEqualTo("Legacy")
+        val reopened = EditorHeaderManager(settings, tools)
+        assertThat(reopened.savedLocales()).isEqualTo(listOf(AppLocale("x-old", "x-old")))
+    }
+
+    @Test
     fun `getEditorProfileData returns profile data`() = runTest {
         // given
         settings.avatar = "avatar"
@@ -63,18 +74,18 @@ class EditorHeaderManagerTest {
         val result = manager.getRecommendedLocale()
         // then
         assertThat(result.isSuccess).isTrue()
-        assertThat(result.getOrThrow().languageName).isEqualTo("ab")
+        assertThat(result.getOrThrow().languageName).isEqualTo("cd")
         assertThat(result.getOrThrow().languageCode).isEqualTo("cd")
     }
 
     @Test
     fun explicitLanguageOverridesServerThenDeviceDefault() {
         val configured = EditorHeaderManager(settings, tools, UserPreferences(language = "ru"))
-        assertThat(configured.getRecommendedLocale().getOrThrow()).isEqualTo(AppLocale("Russian", "ru"))
+        assertThat(configured.getRecommendedLocale().getOrThrow().languageCode).isEqualTo("ru")
         val regional = EditorHeaderManager(settings, tools, UserPreferences(language = "pt-BR"))
         assertThat(regional.getRecommendedLocale().getOrThrow().languageCode).isEqualTo("pt-BR")
         configured.saveSelectedLocale(AppLocale("English", "en")).getOrThrow()
-        assertThat(configured.getRecommendedLocale().getOrThrow()).isEqualTo(AppLocale("English", "en"))
+        assertThat(configured.getRecommendedLocale().getOrThrow().languageCode).isEqualTo("en")
     }
 
     @Test
@@ -106,7 +117,7 @@ class EditorHeaderManagerTest {
         val result = manager.saveSelectedLocale(targetLocale)
         // then
         assertThat(result.isSuccess).isTrue()
-        assertThat(settings.lastSelectedLanguageName).isEqualTo(targetLocale.languageName)
+        assertThat(settings.lastSelectedLanguageName).isEqualTo("")
         assertThat(settings.lastSelectedLanguageCode).isEqualTo(targetLocale.languageCode)
     }
 }

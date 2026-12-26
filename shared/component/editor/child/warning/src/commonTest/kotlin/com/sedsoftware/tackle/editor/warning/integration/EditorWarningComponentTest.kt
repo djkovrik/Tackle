@@ -34,6 +34,7 @@ class EditorWarningComponentTest : ComponentTest<EditorWarningComponent>() {
         // given
         val text = "test text"
         // when
+        component.toggleComponentVisibility()
         component.onTextInput(text)
         // then
         assertThat(activeModel.text).isEqualTo(text)
@@ -44,6 +45,7 @@ class EditorWarningComponentTest : ComponentTest<EditorWarningComponent>() {
         // given
         val text = "test text"
         // when
+        component.toggleComponentVisibility()
         component.onTextInput(text)
         component.onClearTextInput()
         // then

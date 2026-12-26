@@ -21,6 +21,7 @@ class AuthComponentPreview(
     approvalRequired: Boolean = false,
     registrationStarted: Boolean = false,
     registrationActive: Boolean = false,
+    browserNotice: AuthComponent.BrowserNotice? = null,
 ) : AuthComponent {
 
     override val backHandler: BackHandler =
@@ -30,6 +31,7 @@ class AuthComponentPreview(
             override fun unregister(callback: BackCallback) = Unit
         }
 
+    override val visit = MutableValue(AuthComponent.Visit(true))
     override val model: Value<Model> =
         MutableValue(
             Model(
@@ -48,6 +50,7 @@ class AuthComponentPreview(
                 approvalRequired = approvalRequired,
                 registrationStarted = registrationStarted,
                 registrationActive = registrationActive,
+                browserNotice = browserNotice,
                 isOauthFlowActive = isOauthFlowActive,
                 isLearnMoreVisible = isLearnMoreVisible,
             )

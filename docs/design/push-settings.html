@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Push-уведомления · D08.62 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, body > form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, body > form label, p, footer { margin: 0; color: var(--muted) }
+body > form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+body > form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 4.5em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.scene { position:relative }
+.scene {container-type:inline-size}
+.screen,dialog {display:flex;flex-direction:column;min-height:0;background:var(--surface);color:inherit}
+.screen {flex:1}
+#A .scene {padding:32px 14px;background:linear-gradient(#150F1D66,#150F1D66),var(--neutral)}
+#A .screen {border-radius:26px;overflow:hidden}
+header,.row,label.choice {display:flex;align-items:center;gap:12px}
+header {padding:8px}
+h3 {margin:0;font-size:1.15em;letter-spacing:-.03em;font-weight:600;flex:1}
+h4 {margin:16px 0 6px;color:var(--accent);font-size:.875em}
+.scroll {overflow:auto;scrollbar-width:thin;padding:8px 16px 16px;flex:1}
+label.choice,.row {min-height:54px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row {width:100%;text-align:left;justify-content:space-between;border-radius:0;padding:16px 0}
+.row svg {color:var(--muted)}
+.row span {min-width:0}
+.row small:first-of-type {color:var(--accent);font-weight:500}
+small,.scene p {display:block;font-size:.875em;color:var(--muted);margin:4px 0}
+.status {background:var(--tint);padding:14px;border-radius:16px;margin-bottom:8px}
+.status strong {display:flex;align-items:center;gap:10px;color:var(--accent)}
+.status p {color:var(--on-neutral)}
+.status svg {flex:none}
+input {accent-color:var(--accent)}
+.choice input {width:22px;height:22px;flex:none;margin:0}
+[role=switch] {appearance:none;background:var(--neutral);border:2px solid var(--muted);border-radius:24px;order:2;margin-left:auto!important;width:44px!important;height:26px!important;cursor:pointer}
+[role=switch]::after {content:"";display:block;width:16px;height:16px;border-radius:50%;background:var(--muted);margin:3px}
+[role=switch]:checked {background:var(--accent);border-color:var(--accent)}
+[role=switch]:checked::after {margin-left:20px;background:var(--on-accent)}
+input[type=password] {display:block;width:100%;margin:6px 0;padding:12px;font:inherit;border:1px solid var(--muted);border-radius:10px;background:transparent;color:inherit}
+.code {display:block;margin-top:18px}
+.actions {padding:10px 16px;border-top:1px solid var(--line)}
+.primary,.secondary,.danger {width:100%;font-size:.9em;font-weight:600;margin:4px 0;padding:10px}
+.primary {background:var(--accent);color:var(--on-accent);border-radius:32px}
+.primary:hover {background:var(--accent);filter:brightness(.94)}
+button:disabled {color:var(--muted);background:var(--neutral);cursor:default}
+.secondary {color:var(--accent)}
+.danger,.scene .error {color:var(--error)}
+.notice {font-size:.875em;color:var(--accent)}
+dialog {position:absolute;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:94%;border:0;padding:0;border-radius:24px 24px 0 0;z-index:2}
+dialog:not([open]) {display:none}
+dialog header {padding-left:16px}
+dialog .scroll {flex:auto}
+.scene:has(dialog[open])::before {content:"";position:absolute;inset:0;background:#140e1c88;z-index:1}
+.screen .actions:has(button[hidden]):has(.notice:empty),.screen button[hidden] {display:none}
+#B [data-do=disable] {justify-content:flex-start;padding-inline:0}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.62 · Android</nav>
+<h1>Push-уведомления</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Измените источник и типы уведомлений, затем сохраните выбор. В сценарии подключения используйте только выдуманный код.</p><form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Сценарий<select id="scenario">
+
+    <option value="on">Включены</option>
+    <option value="off">Выключены · бета</option>
+    <option value="permission">Запрос разрешения</option>
+    <option value="rationale">Объяснение после отказа</option>
+    <option value="retry">Повторный запрос</option>
+    <option value="app">Блокировка приложения</option>
+    <option value="channel">Блокировка канала</option>
+    <option value="unavailable">Сборка без push</option>
+    <option value="unsupported">Сеанс без поддержки push</option>
+    <option value="failed">Ошибка первого сохранения</option>
+    <option value="enroll">Ошибка первого подключения</option>
+  </select></label>
+  <button type="reset">Сбросить</button>
+</form>
+<main></main>
+<footer>Все действия Android и ответы сервера имитируются. Код никуда не отправляется. При смене сценария все три варианта сбрасываются.
+<p>Ориентир для списка категорий — Bing в <a href="https://www.lazyweb.com/">Lazyweb</a> (2025_05_18_17-25-14_7D58BA5C.png).</p></footer>
+<script>
+const get = id => document.getElementById(id)
+const types = ['Упоминания','Новые подписчики','Репосты','Избранное','Заявки на подписку','Новые записи','Результаты опросов','Изменённые записи','Новые регистрации','Жалобы']
+const sources = ['От всех','От моих подписок','От подписчиков','Ни от кого']
+const variants = [
+  ['A','Диалог','Типы и источники в одном прокручиваемом окне.'],
+  ['B','Две категории','Откройте «От кого» или «Типы уведомлений», чтобы изменить выбор.'],
+  ['C','Список','Переключатели всех типов на экране. Источник выбирается отдельно.']
+]
+const messages = {
+  permission:'Разрешите Tackle показывать уведомления на этом устройстве.',
+  rationale:'Разрешение нужно для фоновых уведомлений. Без него лента уведомлений в Tackle по-прежнему доступна.',
+  retry:'Разрешение пока не получено. Повторите запрос или проверьте настройки Android.',
+  app:'Уведомления для Tackle отключены в Android. Подписка на push активна.',
+  channel:'Канал «Уведомления» отключён в Android. Подписка на push активна.',
+  unavailable:'В этой сборке для доставки уведомлений нужно настроить Firebase и сервер пересылки.',
+  unsupported:'Push недоступен для текущего сеанса. Лента уведомлений по-прежнему работает.'
+}
+const icon = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
+const button = (action,label,style='secondary') => `<button class="${style}" data-do="${action}">${label}</button>`
+const closeButton = (action,back=false) => `<button data-do="${action}" aria-label="${back?'Назад':'Закрыть'}">${icon(back?'M20 12H4l8-8M4 12l8 8':'M6 6l12 12M6 18L18 6')}</button>`
+function setup([id,title,description]) {
+  const card = document.createElement('article')
+  card.id=id
+  card.innerHTML=`<h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport"><div class="scene"><section class="screen"></section><dialog aria-labelledby="title${id}"></dialog></div></div>`
+  document.querySelector('main').append(card)
+  const find = selector => card.querySelector(selector)
+  const screen=find('.screen'), sheet=find('dialog')
+  const scenario=get('scenario').value
+  let mode=({failed:'on',enroll:'off'})[scenario] || scenario
+  let fail=['failed','enroll'].includes(scenario), error=false, busy=false
+  let selected=types.map((_,i)=>i<4), source=0, saved=selected.slice(), savedSource=0
+  let draft, opener, disconnected=false
+  const count = list => list.filter(Boolean).length
+  function summary() {
+    const names=types.filter((_,i)=>selected[i])
+    return names.slice(0,4).join(', ')+(names.length>4?' и ещё '+(names.length-4):'')
+  }
+  const dirty = () => source!==savedSource || selected.some((v,i)=>v!==saved[i])
+  const code = () => find('input[type=password]')
+  const rows = (list,asSwitch=false) => types.map((name,i)=>`<label class="choice">
+    <input type="checkbox" ${asSwitch?'role="switch"':''} data-type="${i}" ${list[i]?'checked':''}>${name}</label>`).join('')
+  const radios = () => sources.map((name,i)=>`<label class="choice"><input type="radio" name="source${id}" data-source="${i}" ${i===source?'checked':''}>${name}</label>`).join('')
+  const category = (action,label,value,detail='') => button(action,
+    `<span>${label}<small>${value}</small>${detail?'<small>'+detail+'</small>':''}</span>${icon('M9 6l6 6-6 6')}`,'row')
+  function choices() {
+    const from = id==='A' ? '<h4>От кого</h4>'+radios() : category('source','От кого',sources[source])
+    const events = id==='B' ? category('types','Типы уведомлений',count(selected)+' из 10',summary()) :
+      '<h4>Типы уведомлений</h4>'+rows(selected,id==='C')
+    const note='<p class="none" hidden>Уведомления приходить не будут. Подписка останется активной после сохранения.</p>'
+    return (id==='A'?events+from+note:from+note+events) + (mode==='off'?`
+      <label class="code">Код бета-теста<input type="password" autocomplete="off" aria-describedby="hint${id}"></label>
+      <small id="hint${id}">Введите выдуманный код для макета.</small>`:'')
+  }
+  function update() {
+    const submit=find('[data-do=submit]')
+    if (!submit) return
+    find('.none').hidden=source!==3
+    submit.hidden=mode==='on'&&!dirty()&&!busy
+    submit.disabled=busy || !count(selected) || (mode==='on'?!dirty():!code().value.trim())
+    submit.textContent=busy?'Синхронизация…':error?'Повторить':mode==='on'?'Сохранить':'Включить push'
+    find('.notice').textContent=!count(selected)?'Выберите хотя бы один тип уведомлений.':error?
+      (mode==='on'?'Не удалось сохранить настройки. Проверьте подключение.':'Не удалось включить push. Проверьте подключение и введите код ещё раз.'):''
+    find('.notice').classList.toggle('error',error)
+  }
+  function render(result='') {
+    const active=mode==='on', form=active||mode==='off'
+    const blocked=mode==='app'||mode==='channel'
+    const request=['permission','rationale','retry'].includes(mode)
+    const heading='<h3>Push-уведомления</h3>'
+    const status=active?'Включены':mode==='off'?'Выключены':blocked?(disconnected?'Выключены':'Доставка приостановлена'):request?'Нужно разрешение':'Недоступны'
+    const text=(blocked && disconnected ? messages[mode].replace('Подписка на push активна.','Для подключения разрешите доставку в Android.') : messages[mode]) || (active?'Для этого аккаунта на этом устройстве.':'В бета-версии уведомления без превью приходят через сервер пересылки и Google Firebase. Настройки действуют только на этом устройстве.')
+    screen.innerHTML=`<header>${id==='A'?heading+closeButton('back'):closeButton('back',true)+heading}</header>
+      <div class="scroll"><div class="status"><strong>${icon('M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3ZM10 20q2 3 4 0'+(active?'':'M3 3l18 18'))}${status}</strong><p>${text}</p></div>
+      ${form?choices():''}
+      ${request?button('permission',mode==='permission'?'Разрешить уведомления':'Повторить запрос','primary'):''}
+      ${request||blocked?button('settings','Открыть настройки',blocked?'primary':'secondary'):''}
+      ${active||(blocked&&!disconnected)?button('disable','Отключить push','danger'):''}</div>
+      ${form?'<div class="actions"><div class="notice" role="status"></div>'+button('submit','','primary')+'</div>':''}`
+    update()
+    if(result) find('.notice').textContent=result
+  }
+
+  function open(title,content,actions='') {
+    opener=document.activeElement
+    screen.inert=true
+    sheet.innerHTML=`<header><h3 id="title${id}">${title}</h3>${closeButton('cancel')}</header>
+      <div class="scroll">${content}</div>${actions?'<div class="actions">'+actions+'</div>':''}`
+    sheet.show()
+    sheet.querySelector('button').focus({preventScroll:true})
+  }
+  function close() {
+    sheet.close()
+    screen.inert=false
+    sheet.innerHTML=''
+    opener?.focus({preventScroll:true})
+  }
+  function syncSheet() {
+    const done=find('[data-do=done]')
+    done.disabled=!count(draft)
+    find('.counter').textContent=count(draft)?count(draft)+' из 10':'Выберите хотя бы один тип.'
+  }
+  function leave() {
+    selected=saved.slice()
+    source=savedSource
+    error=false
+    screen.innerHTML='<header><h3>Уведомления</h3></header>'+button('reopen','Push-уведомления')
+    find('button').focus({preventScroll:true})
+  }
+  card.oninput=e=>{
+    const input=e.target
+    if (input.hasAttribute('data-type')) {
+      if(sheet.open) {
+        draft[input.dataset.type]=input.checked
+        syncSheet()
+        return
+      }
+      selected[input.dataset.type]=input.checked
+    }
+    if (input.hasAttribute('data-source')) {
+      source=Number(input.dataset.source)
+      if(sheet.open) {
+        close()
+        find('[data-do=source] small').textContent=sources[source]
+      }
+    }
+    update()
+  }
+  card.onkeydown=e=>{
+    if(e.key==='Escape' && sheet.open) close()
+  }
+  card.onclick=e=>{
+    if (busy) return
+    if (sheet.open && e.target===find('.scene')) return close()
+    switch(e.target.closest('button')?.dataset.do) {
+      case 'source': open('От кого',radios()); break
+      case 'types':
+        draft=selected.slice()
+        open('Типы уведомлений',rows(draft),'<div class="counter notice" role="status"></div>'+button('done','Готово','primary'))
+        syncSheet()
+        break
+      case 'cancel': close(); break
+      case 'done':
+        selected=draft
+        close()
+        find('[data-do=types] small').textContent=count(selected)+' из 10'
+        find('[data-do=types] small:last-child').textContent=summary()
+        update()
+        break
+      case 'back':
+        if(dirty()||code()?.value) open('Выйти без сохранения?','Правки будут потеряны.',button('leave','Выйти','danger')+button('cancel','Отмена'))
+        else leave()
+        break
+      case 'leave': close(); leave(); break
+      case 'reopen': render(); break
+      case 'disable':
+        open('Отключить push?','Уведомления для этого аккаунта перестанут приходить на это устройство. Лента в Tackle останется доступна.',button('confirm','Отключить','danger')+button('cancel','Отмена'))
+        break
+      case 'confirm':
+        close()
+        if(['app','channel'].includes(mode)) disconnected=true
+        else mode='off'
+        selected=saved.slice()
+        source=savedSource
+        error=false
+        render()
+        break
+      case 'permission':
+        open('Android · имитация','Разрешить Tackle отправлять уведомления?',button('allow','Разрешить','primary')+button('deny','Не разрешать'))
+        break
+      case 'settings':
+        open('Android · имитация',mode==='channel'?'Канал «Уведомления» в Tackle':'Уведомления приложения Tackle',button('allow','Включить и вернуться','primary')+button('cancel','Назад'))
+        break
+      case 'allow':
+        close()
+        mode=['app','channel'].includes(mode)&&!disconnected?'on':'off'
+        render()
+        break
+      case 'deny':
+        close()
+        mode=mode==='permission'?'rationale':'retry'
+        render()
+        break
+      case 'submit':
+        if(code()) code().value=''
+        busy=true
+        error=false
+        update()
+        screen.inert=true
+        setTimeout(()=>{
+          busy=false
+          screen.inert=false
+          error=fail
+          fail=false
+          if(error) {
+            update()
+            ;(code()||find('[data-do=submit]')).focus({preventScroll:true})
+          } else {
+            saved=selected.slice()
+            savedSource=source
+            const message=mode==='on'?'Настройки сохранены':'Push включён'
+            mode='on'
+            render(message)
+          }
+        },550)
+    }
+  }
+  render()
+}
+function reset() {
+  document.querySelector('main').replaceChildren()
+  variants.forEach(setup)
+  resize()
+}
+function resize() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+}
+get('width').onchange=get('scale').onchange=resize
+get('scenario').onchange=reset
+document.querySelector('form').onreset=()=>queueMicrotask(reset)
+reset()
+if(location.hash) get(location.hash.slice(1))?.scrollIntoView()
+</script>
+</body>
+</html>

@@ -12,12 +12,14 @@ class EditorPollComponentPreview(
     options: List<PollChoiceOption> = emptyList(),
     multiselectEnabled: Boolean = false,
     duration: PollDuration = PollDuration.FIVE_MINUTES,
-    availableDurations: List<PollDuration> = emptyList(),
+    availableDurations: List<PollDuration> = listOf(duration),
     durationPickerVisible: Boolean = false,
     insertionAvailable: Boolean = false,
     deletionAvailable: Boolean = false,
     pollButtonAvailable: Boolean = true,
     pollContentVisible: Boolean = false,
+    maxOptions: Int = 4,
+    hideTotalsEnabled: Boolean = false,
 ) : EditorPollComponent {
 
     override val model: Value<Model> =
@@ -25,7 +27,9 @@ class EditorPollComponentPreview(
             Model(
                 options = options,
                 multiselectEnabled = multiselectEnabled,
-                hideTotalsEnabled = false,
+                hideTotalsEnabled = hideTotalsEnabled,
+                maxOptions = maxOptions,
+                maxLength = 50,
                 duration = duration,
                 availableDurations = availableDurations,
                 durationPickerVisible = durationPickerVisible,

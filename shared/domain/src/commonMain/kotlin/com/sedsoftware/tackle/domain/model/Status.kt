@@ -101,6 +101,8 @@ data class ScheduledStatus(
     val scheduledAt: LocalDateTime,
     val params: ScheduledStatusParams,
     val mediaAttachments: List<MediaAttachment> = emptyList(),
+    // Keep the server instant so a retained queue can follow changes of time zone.
+    val scheduledInstant: Instant? = null,
 )
 
 data class ScheduledStatusPoll(

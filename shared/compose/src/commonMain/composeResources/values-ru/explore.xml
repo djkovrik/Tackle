@@ -1,0 +1,19 @@
+<resources>
+    <string name="explore_search">Поиск</string>
+    <string name="explore_tags">Теги</string>
+    <string name="explore_posts">Посты</string>
+    <string name="explore_people">Люди</string>
+    <string name="explore_filters">Настройки каталога</string>
+    <string name="explore_summary">Настройки каталога. %1$s. %2$s. Изменено: %3$d</string>
+    <string name="explore_order">Сортировка</string>
+    <string name="explore_servers">Серверы</string>
+    <string name="explore_all">Все серверы</string>
+    <string name="explore_reset">Сбросить</string>
+    <string name="explore_apply">Применить</string>
+    <string name="explore_loading">Загрузка…</string>
+    <string name="explore_unsupported">Сервер не поддерживает этот раздел.</string>
+    <string name="search_back">Назад</string>
+    <string name="search_all_category">Все · %1$s</string>
+    <string name="search_page_error">Не удалось загрузить ещё</string>
+    <string name="search_loading">Ищем…</string>
+</resources>

@@ -4,11 +4,15 @@ package com.sedsoftware.tackle.compose
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.network.NetworkModule
 import com.sedsoftware.tackle.network.NetworkModuleDependencies
@@ -29,9 +33,17 @@ abstract class AlertsHttpSession : NavigationTestSession() {
     protected val timeoutMs = 10.seconds.inWholeMilliseconds
     private lateinit var server: HttpServer
     protected val calls = CopyOnWriteArrayList<String>()
+    protected open val networkRelationships = false
     protected val replies = mutableMapOf<String, () -> Reply>()
 
     protected data class Reply(val json: String, val code: Int = HTTP_OK, val link: String? = null)
+
+    override fun testSettings(
+        instance: com.sedsoftware.tackle.domain.model.Instance,
+        own: com.sedsoftware.tackle.domain.model.Account,
+    ) = object : com.sedsoftware.tackle.domain.api.TackleSettings by super.testSettings(instance, own) {
+        override var domainNormalized = "http://127.0.0.1:${server.address.port}"
+    }
 
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi {
         val network = NetworkModule(object : NetworkModuleDependencies {
@@ -42,7 +54,8 @@ abstract class AlertsHttpSession : NavigationTestSession() {
         return object : AuthorizedApi by network.authorized {
             override suspend fun verifyCredentials() = default.verifyCredentials()
             override suspend fun getPreferences() = default.getPreferences()
-            override suspend fun getRelationships(ids: List<String>) = default.getRelationships(ids)
+            override suspend fun getRelationships(ids: List<String>) =
+                if (networkRelationships) network.authorized.getRelationships(ids) else default.getRelationships(ids)
             override suspend fun getSafetyRelationship(id: String) = default.getSafetyRelationship(id)
             override suspend fun getFamiliarFollowers(id: String) = default.getFamiliarFollowers(id)
         }
@@ -93,6 +106,13 @@ abstract class AlertsHttpSession : NavigationTestSession() {
         onNodeWithTag(tag).performClick()
     }
 
+    protected fun ComposeUiTest.choose(trigger: String, label: String) {
+        click(trigger)
+        val command = hasText(label) and hasAnyAncestor(isPopup())
+        waitUntil(timeoutMillis = timeoutMs) { onAllNodes(command).fetchSemanticsNodes().isNotEmpty() }
+        onNode(command).performScrollTo().performClick()
+    }
+
     protected fun ComposeUiTest.awaitCall(prefix: String, count: Int = 1) {
         waitUntil(timeoutMillis = timeoutMs) { calls.count { it.startsWith(prefix) } >= count }
         waitForIdle()
@@ -116,8 +136,8 @@ abstract class AlertsHttpSession : NavigationTestSession() {
         """.trimIndent()
     }
 
-    protected fun group(id: String, key: String, post: Int? = null, type: String = "mention"): String = """
-        {"group_key":"$key","notifications_count":1,"type":"$type","most_recent_notification_id":$id,
+    protected fun group(id: String, key: String, post: Int? = null, type: String = "mention", count: Int = 1): String = """
+        {"group_key":"$key","notifications_count":$count,"type":"$type","most_recent_notification_id":$id,
          "latest_page_notification_at":"2024-01-03T11:12:13.000Z","sample_account_ids":["2"],"status_id":$post}
     """.trimIndent()
 

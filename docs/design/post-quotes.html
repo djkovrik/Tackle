@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Цитата в посте · D06.2 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+.action {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+button { cursor: pointer; border-radius: 8px }
+button:hover { background: var(--neutral) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+[aria-pressed=true] { color: var(--accent) }
+.star[aria-pressed=true] svg { fill: currentColor }
+[aria-pressed=false] .check { display: none }
+output { display: block; color: var(--muted); font-variant-numeric: tabular-nums }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+
+.preview { margin-top: 8px }
+.quote {
+  display: block; position: relative; overflow: hidden; width: 100%; min-height: 48px;
+  border: 0; border-radius: 12px; background: var(--paper); color: inherit;
+  padding: 12px; font: inherit; text-align: left; overflow-wrap: anywhere;
+}
+.quote::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent) }
+button.quote:hover { background: var(--paper); box-shadow: inset 0 0 0 1px var(--accent) }
+.quote-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 600; line-height: 1.3125 }
+.quote-head .avatar { width: 32px; height: 32px; font-size: 14px }
+#A .quote-head { display: block; color: var(--accent); font-size: .8125em; line-height: calc(18 / 13) }
+:is(#B, #B2) .avatar.quote-avatar { width: 24px; height: 24px; font-size: 12px }
+:is(#B, #B2) .identity { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline }
+#B2 .identity { min-width: 0; flex: 1 }
+#B2 .identity > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#B2 .identity small { max-width: 100%; word-break: break-all }
+#B2 .split small { flex-basis: 100% }
+#B2 .split .domain { display: block }
+#B2 .stacked { align-items: start }
+#C .quote-head > small { margin-left: auto; align-self: start }
+.quote-text, .unavailable { font-size: .9375em; line-height: calc(20 / 15) }
+.quote-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden }
+.unavailable { color: var(--muted) }
+.nested { margin-top: 4px }
+dialog { width: var(--width); padding: 0; border: none; border-radius: 16px; background: var(--surface); color: inherit }
+dialog::backdrop { background: rgb(12 8 16 / 55%) }
+dialog form { margin: 0; align-items: center; border-bottom: 1px solid var(--line); padding: 4px 8px }
+dialog .post { padding-bottom: 16px }
+.back { border: none; background: transparent; color: var(--accent); min-height: 48px; font: inherit; padding: 0 8px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D06.2 · Утверждён B2</nav>
+<h1>Автор цитаты</h1>
+<p>Пост во всех трёх примерах собран по <a href="post-layout.html#C">варианту C</a>. В B2 имя занимает одну строку и при необходимости сокращается многоточием. Адрес виден целиком и при нехватке места переходит под имя.</p>
+<p>В ленте видны до четырёх строк текста. Нажмите на цитату, чтобы прочитать оригинал. Предупреждение оставляет текст скрытым.</p>
+<form>
+  <label>Сравнение<select id="compare">
+    <option value="base">A · B · C</option>
+    <option value="approved" selected>B · B2 · C</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Цитата<select id="state">
+    <option value="short">Короткая</option>
+    <option value="long">Длинная</option>
+    <option value="nested">С вложенной цитатой</option>
+    <option value="spoiler">С предупреждением</option>
+    <option value="unavailable">Недоступная</option>
+  </select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+</svg>
+<main></main>
+<dialog id="original" aria-labelledby="original-title">
+  <form method="dialog"><button class="back" autofocus>← Назад</button><h2 id="original-title">Оригинал</h2></form>
+  <div class="scene post">
+    <header><span class="avatar" aria-hidden="true">И</span>
+      <div class="identity"></div>
+    </header>
+    <div class="text"></div>
+  </div>
+</dialog>
+<footer>Высота цитаты включает шапку и внутренние поля 12 dp. В образце 1 dp равен 1 CSS px.
+Звезда и продвижение меняют счётчики во всех вариантах. Остальные значки показаны для сравнения.
+<a href="https://www.lazyweb.com/agentic-search/2ce75808-0211-4ac7-a324-ef0ab1bee2f3">Примеры цитат в Lazyweb</a>.</footer>
+<script>
+const layouts = [
+  ['A', 'Только адрес', 'Без аватара'],
+  ['B', 'В одну строку', 'Аватар 24 dp · адрес может переноситься'],
+  ['B2', 'Адаптивная шапка', 'Утверждён · аватар 24 dp · полный адрес'],
+  ['C', 'В две строки', 'Аватар 32 dp · время справа']
+]
+const short = 'В субботу открываем веломаршрут вдоль реки. Встречаемся у старого моста в 10:00.'
+const extra = ' Поедем по тихой стороне набережной до парка. После короткой остановки у маяка вернёмся к мосту. Всего проедем 18 км. Можно присоединиться по пути, у входа в парк будем примерно в 10:30.'
+const state = document.querySelector('#state')
+const compare = document.querySelector('#compare')
+const original = document.querySelector('#original')
+const post = { reply: 3, boost: 7, star: 24 }
+
+function content() {
+  if (state.value === 'spoiler') return 'Предупреждение о содержании · Подробности аварии на веломаршруте'
+  return short + (state.value === 'long' ? extra : '')
+}
+
+function nested() {
+  return state.value === 'nested' ? '<small class="nested">Содержит ещё одну цитату</small>' : ''
+}
+
+function author() {
+  return state.value === 'long'
+    ? { name: 'Илья Ким · Велопрогулки по городу', handle: '@ilya.kim@cycling-community.town.example' }
+    : { name: 'Илья Ким', handle: '@ilya@town.example' }
+}
+
+function quote(id) {
+  if (state.value === 'unavailable') {
+    return '<div class="quote unavailable">Цитируемая публикация недоступна</div>'
+  }
+  const avatar = '<span class="avatar quote-avatar" aria-hidden="true">И</span>'
+  const {name, handle} = author()
+  const identity = `<span class="identity"><span>${name}</span><small>${handle}</small></span>`
+  const domain = handle.lastIndexOf('@')
+  const heads = {
+    A: handle,
+    B: avatar + identity,
+    B2: avatar + `<span class="identity"><span>${name}</span><small>${handle.slice(0, domain)}<span class="domain">${handle.slice(domain)}</span></small></span>`,
+    C: avatar + identity + '<small><time>12 мин</time></small>'
+  }
+  return `<button type="button" class="quote" aria-haspopup="dialog" aria-controls="original" aria-label="Открыть цитируемую публикацию" aria-describedby="author-${id} content-${id}">
+    <span class="quote-head" id="author-${id}">${heads[id]}</span>
+    <span id="content-${id}"><span class="quote-text">${content()}</span>${nested()}</span>
+  </button>`
+}
+
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/>
+    ${kind === 'boost' ? '<path class="check" d="M8.5 12L10.8 14.3L15.3 9.8"/>' : ''}</svg>`
+}
+
+function reaction(kind, count, label) {
+  return `<button type="button" class="action ${kind}" data-kind="${kind}" aria-pressed="false" aria-label="${label} · ${count}">
+    ${icon(kind)}<span>${count}</span></button>`
+}
+
+function postRow(id) {
+  return `<section class="post">
+    <header>
+      <span class="avatar" aria-hidden="true">М</span>
+      <div>Мира Левина<small>@mira@social.example <time>· 5 мин</time></small></div>
+    </header>
+    <div class="text">Кажется, у нас есть план на субботу.</div>
+    <div class="preview">${quote(id)}</div>
+    <div class="actions">
+      <span class="action" role="img" aria-label="Ответы · ${post.reply}">${icon('reply')}${post.reply}</span>
+      ${reaction('boost', post.boost, 'Продвижение')}
+      ${reaction('star', post.star, 'Избранное')}
+      <span class="action" role="img" aria-label="Поделиться">${icon('share')}</span>
+      <span class="action menu" role="img" aria-label="Меню поста">${icon('actions')}</span>
+    </div>
+  </section>`
+}
+
+const main = document.querySelector('main')
+function renderComparison() {
+  observer.disconnect()
+  const base = compare.value === 'base'
+  const visible = layouts.filter(([id]) => id !== (base ? 'B2' : 'A'))
+  main.innerHTML = visible.map(([id, title, hint]) => `
+    <article id="${id}">
+      <h2><span>${id}</span>${title}</h2>
+      <p>${hint}</p>
+      <output></output>
+      <div class="viewport scene">${postRow(id)}</div>
+    </article>`).join('')
+  main.querySelectorAll('.preview').forEach(preview => observer.observe(preview))
+}
+
+main.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  if (button.matches('.quote')) {
+    const {name, handle} = author()
+    original.querySelector('.identity').innerHTML = `${name}<small>${handle} <time>· 12 мин</time></small>`
+    original.querySelector('.text').innerHTML = content() + nested()
+    original.showModal()
+    return
+  }
+  const kind = button.dataset.kind
+  const active = button.getAttribute('aria-pressed') !== 'true'
+  const count = post[kind] + Number(active)
+  main.querySelectorAll(`.${kind}`).forEach(copy => {
+    copy.setAttribute('aria-pressed', active)
+    copy.setAttribute('aria-label', `${kind === 'boost' ? 'Продвижение' : 'Избранное'} · ${count}`)
+    copy.querySelector('span').textContent = count
+  })
+})
+
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('body > form').addEventListener('change', resize)
+resize()
+
+function fitIdentity(head) {
+  const handle = head.querySelector('small')
+  head.classList.remove('split')
+  const height = handle.getBoundingClientRect().height
+  if (height > parseFloat(getComputedStyle(handle).lineHeight) + 1) {
+    head.classList.add('split')
+    if (handle.getBoundingClientRect().height > height) head.classList.remove('split')
+  }
+  const name = handle.previousElementSibling
+  head.classList.toggle('stacked', handle.offsetTop >= name.offsetTop + name.offsetHeight - 1)
+}
+
+const observer = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    const head = target.querySelector('.quote-head')
+    if (head?.id === 'author-B2') fitIdentity(head)
+    const height = element => Math.round(element.getBoundingClientRect().height)
+    target.closest('article').querySelector('output').textContent =
+      `Цитата ${height(target)} dp · Шапка ${head ? height(head) + ' dp' : '—'}`
+  }
+})
+const preset = new URLSearchParams(location.search).get('compare')
+compare.value = preset === 'base' ? 'base' : 'approved'
+state.value = preset === 'long' ? 'long' : 'short'
+function updateUrl() {
+  const url = new URL(location.href)
+  if (compare.value === 'base') url.searchParams.set('compare', 'base')
+  else if (state.value === 'long') url.searchParams.set('compare', 'long')
+  else url.searchParams.delete('compare')
+  if (location.protocol !== 'file:') history.replaceState(null, '', url)
+}
+compare.addEventListener('change', () => {
+  updateUrl()
+  renderComparison()
+})
+renderComparison()
+state.addEventListener('change', () => {
+  updateUrl()
+  original.querySelector('.text').replaceChildren()
+  original.querySelector('.identity').replaceChildren()
+  for (const article of main.children) {
+    article.querySelector('.preview').innerHTML = quote(article.id)
+  }
+})
+</script>
+</body>
+</html>

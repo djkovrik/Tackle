@@ -1,0 +1,8 @@
+<resources>
+    <string name="editor_file_waiting">Ожидание</string>
+    <string name="editor_file_ready">Готово</string>
+    <string name="editor_file_remove">Удалить вложение %1$d, %2$s</string>
+    <string name="editor_file_retry">Повторить загрузку вложения %1$d, %2$s</string>
+    <string name="editor_file_add_alt">Добавить ALT к вложению %1$d, %2$s</string>
+    <string name="editor_file_edit_alt">Изменить ALT вложения %1$d, %2$s</string>
+</resources>

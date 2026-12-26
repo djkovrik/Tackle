@@ -6,6 +6,10 @@ import com.sedsoftware.tackle.auth.model.CredentialsState
 
 interface AuthComponent : BackHandlerOwner {
 
+    enum class BrowserNotice { LOGIN_FAILED, REGISTRATION_FAILED, REOPENED }
+
+    class Visit(val active: Boolean)
+    val visit: Value<Visit>
     val model: Value<Model>
 
     fun onTextInput(text: String)
@@ -33,5 +37,8 @@ interface AuthComponent : BackHandlerOwner {
         val approvalRequired: Boolean = false,
         val registrationStarted: Boolean = false,
         val registrationActive: Boolean = false,
+        val browserNotice: AuthComponent.BrowserNotice? = null,
+        val browserAttempt: Long = 0,
+        val focusAfterRetry: Boolean = false,
     )
 }

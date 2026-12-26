@@ -2,8 +2,10 @@ package com.sedsoftware.tackle.push
 
 import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
 import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
+import com.sedsoftware.tackle.compose.ui.notifications.PushState
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.PushApi
+import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.model.PushSubscription
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -13,6 +15,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
@@ -108,6 +111,7 @@ class PushManagerTest {
         first.appKey = ""
         val login = PushLogin("session-old", first, "", false)
         device.account = login
+        manager.sessionReady(null)
         manager.enable("beta", setOf("mention"), "all")
         drain()
         assertEquals(PushStatus.UNSUPPORTED, manager.state.value.status)
@@ -194,6 +198,7 @@ class PushManagerTest {
         assertNotNull(first.subscription)
         val second = FakeApi()
         device.account = PushLogin("session-B", second, "", false)
+        manager.sessionReady(null)
         val next = enroll()
         assertNull(first.subscription)
         assertEquals(1, first.deletes)
@@ -253,6 +258,7 @@ class PushManagerTest {
         first.beforeReply = {
             manager.disable()
             device.account = PushLogin("session-B", second, "vapid", true)
+            manager.sessionReady(null)
             manager.enable("beta", setOf("mention"), "all")
         }
         manager.enable("beta", setOf("mention"), "all")
@@ -269,6 +275,289 @@ class PushManagerTest {
         assertEquals("session-B", saved.session)
         assertEquals(second.subscription?.endpoint, saved.endpoint)
         assertTrue(manager.current(saved.id))
+    }
+
+    @Test
+    fun androidLaunchersRequireExplicitActionAndGrantDoesNotEnroll() = scenario {
+        device.allowed = false
+        controller.refresh()
+        assertEquals(0, prompts)
+        controller.permission()
+        controller.permission()
+        assertEquals(1, prompts)
+        controller.updatePermission(requestFinished = true)
+        assertEquals(PushPermissionAction.RETRY, manager.state.value.permission)
+        controller.permission()
+        rationale = true
+        controller.updatePermission(requestFinished = true)
+        assertEquals(PushPermissionAction.RATIONALE, manager.state.value.permission)
+        device.allowed = true
+        controller.updatePermission()
+        assertEquals(PushStatus.OFF, manager.state.value.status)
+        device.blocked = PushPermissionAction.CHANNEL_SETTINGS
+        controller.updatePermission()
+        controller.permission()
+        controller.openSettings()
+        device.blocked = PushPermissionAction.APP_SETTINGS
+        controller.updatePermission()
+        controller.openSettings()
+        drain()
+        assertEquals(listOf(true, false), settings)
+        assertEquals(2, prompts)
+        assertEquals(0, device.tokenReads)
+        assertEquals(0, first.reads)
+        assertTrue(engine.requestHistory.isEmpty())
+    }
+
+    @Test
+    fun blockedChannelKeepsSubscriptionAndRoutesOnlyToChannelSettings() = scenario {
+        val item = enroll()
+        device.blocked = PushPermissionAction.CHANNEL_SETTINGS
+        controller.updatePermission()
+        assertEquals(PushStatus.BLOCKED, manager.state.value.status)
+        controller.permission()
+        controller.openSettings()
+        controller.update(setOf("poll"), "followed")
+        drain()
+        assertTrue(first.updates.isEmpty())
+        assertEquals(listOf(true), settings)
+        assertEquals(0, prompts)
+        assertEquals(item, device.saved)
+        device.blocked = null
+        controller.updatePermission()
+        assertEquals(PushStatus.ON, manager.state.value.status)
+        assertEquals(1, device.tokenReads)
+    }
+
+    @Test
+    fun failedRefreshStillAllowsLocalDisableWhenOnOrBlocked() = scenario {
+        for (blocked in listOf(null, PushPermissionAction.CHANNEL_SETTINGS)) {
+            device.blocked = null
+            first.failure = null
+            controller.updatePermission()
+            val installation = enroll()
+            device.blocked = blocked
+            first.failure = IOException()
+            controller.refresh()
+            drain()
+            assertTrue(manager.state.value.reconcile)
+            assertEquals(if (blocked == null) PushStatus.ON else PushStatus.BLOCKED, manager.state.value.status)
+            val before = engine.requestHistory.size
+            controller.disable()
+            controller.disable()
+            assertNull(device.saved)
+            assertFalse(manager.current(installation.id))
+            drain()
+            assertEquals(before + 1, engine.requestHistory.size)
+            assertEquals(HttpMethod.Delete, engine.requestHistory.last().method)
+            assertEquals(0, first.deletes)
+        }
+    }
+
+    @Test
+    fun oneSnapshotWritesEveryFlagAndSourceOnceDespiteBusyDuplicates() = scenario {
+        controller.enable("fixture", emptySet(), "all")
+        assertFalse(manager.state.value.busy)
+        val item = enroll()
+        controller.update(emptySet(), "none")
+        controller.update(setOf("unknown"), "all")
+        controller.update(setOf("poll"), "invalid")
+        controller.update(item.alerts, item.policy)
+        assertFalse(manager.state.value.busy)
+        val selected = mutableSetOf("poll", "admin.report")
+        controller.update(selected, "followed")
+        selected.clear()
+        assertTrue(manager.state.value.busy)
+        controller.update(setOf("mention"), "none")
+        controller.disable()
+        controller.refresh()
+        drain()
+        val expected = mapOf(
+            "mention" to false, "follow" to false, "reblog" to false, "favourite" to false,
+            "follow_request" to false, "status" to false, "poll" to true, "update" to false,
+            "admin.sign_up" to false, "admin.report" to true,
+        )
+        assertEquals(listOf(expected to "followed"), first.updates)
+        assertEquals(item.endpoint, device.saved?.endpoint)
+        assertEquals(setOf("poll", "admin.report"), manager.state.value.alerts)
+        assertEquals("followed", manager.state.value.policy)
+        assertEquals(1, engine.requestHistory.size)
+    }
+
+    @Test
+    fun lostReceiptAndFailedReadRequireReadOnlyReconciliation() = scenario {
+        val old = enroll()
+        first.afterUpdate = { throw IOException() }
+        controller.update(setOf("follow"), "follower")
+        drain()
+        assertTrue(manager.state.value.reconcile)
+        assertEquals(old, device.saved)
+        controller.update(setOf("follow"), "follower")
+        first.failure = IOException()
+        controller.refresh()
+        drain()
+        assertTrue(manager.state.value.reconcile)
+        controller.update(setOf("follow"), "follower")
+        first.failure = null
+        controller.refresh()
+        controller.refresh()
+        drain()
+        assertEquals(4, first.reads)
+        assertEquals(1, first.updates.size)
+        assertEquals(1, engine.requestHistory.size)
+        assertFalse(manager.state.value.reconcile)
+        assertFalse(manager.state.value.failed)
+        assertEquals("follower", device.saved?.policy)
+        assertEquals(setOf("follow"), device.saved?.alerts)
+    }
+
+    @Test
+    fun incompletePutReceiptCannotReplaceTheConfirmedBundleOrTriggerAnotherWrite() = scenario {
+        val old = enroll()
+        first.partialReceipt = true
+        controller.update(setOf("poll"), "follower")
+        drain()
+        assertTrue(manager.state.value.reconcile)
+        assertEquals(old, device.saved)
+        val full = checkNotNull(first.subscription)
+        first.subscription = full.copy(alerts = mapOf("mention" to false))
+        controller.refresh()
+        drain()
+        assertEquals(old, device.saved)
+        assertTrue(manager.state.value.reconcile)
+        first.subscription = full
+        controller.update(setOf("poll"), "follower")
+        controller.refresh()
+        drain()
+        assertEquals(1, first.updates.size)
+        assertEquals(4, first.reads)
+        assertEquals("follower", manager.state.value.policy)
+        assertEquals(setOf("poll"), manager.state.value.alerts)
+        assertFalse(manager.state.value.reconcile)
+    }
+
+    @Test
+    fun rejectedWritePreservesConfirmedBundleUntilExplicitRetry() = scenario {
+        val old = enroll()
+        first.reject = TackleException.RemoteServerException(null, 422, null)
+        controller.update(setOf("poll"), "none")
+        drain()
+        assertEquals(old, device.saved)
+        assertTrue(manager.state.value.failed)
+        assertFalse(manager.state.value.reconcile)
+        assertEquals(1, first.updates.size)
+        first.reject = null
+        controller.update(setOf("poll"), "none")
+        drain()
+        assertEquals(2, first.updates.size)
+        assertEquals(first.updates.first(), first.updates.last())
+        assertFalse(manager.state.value.failed)
+        assertEquals("none", device.saved?.policy)
+    }
+
+    @Test
+    fun remoteChangesWinOverStaleDraftBeforePut() = scenario {
+        enroll()
+        first.subscription = first.subscription!!.copy(alerts = PushState.types.associateWith { it == "poll" }, policy = "follower")
+        controller.update(setOf("status"), "none")
+        drain()
+        assertTrue(first.updates.isEmpty())
+        assertTrue(manager.state.value.conflict)
+        assertTrue(manager.state.value.failed)
+        assertEquals("follower", manager.state.value.policy)
+        assertEquals(setOf("poll"), manager.state.value.alerts)
+    }
+
+    @Test
+    fun changedLoginRejectsActionsAndLateReadEvenAfterSwitchingBack() = scenario {
+        val revisions = object : SessionRevisionSource {
+            override val sessionRevision = MutableStateFlow(0L)
+        }
+        manager.sessionReady(revisions)
+        val old = enroll()
+        val displayed = manager.state.value
+        val original = device.account
+        val second = FakeApi()
+        device.account = PushLogin("session-B", second, "", false)
+        assertFalse(controller.current(displayed))
+        controller.update(setOf("follow"), "none")
+        controller.disable()
+        assertEquals(old, device.saved)
+        device.account = original
+        first.afterRead = { revisions.sessionRevision.value += 2 }
+        controller.update(setOf("follow"), "none")
+        drain()
+        assertTrue(first.updates.isEmpty())
+        assertEquals(0, second.reads)
+        assertFalse(controller.current(manager.state.value))
+        first.afterRead = {}
+        manager.sessionReady(revisions)
+        drain()
+        assertTrue(controller.current(manager.state.value))
+        assertNotEquals(displayed.sessionEpoch, manager.state.value.sessionEpoch)
+        assertFalse(controller.current(displayed))
+        controller.dispatch(displayed) { disable() }
+        assertEquals(PushStatus.ON, manager.state.value.status)
+        val epoch = manager.state.value.sessionEpoch
+        controller.disable()
+        assertEquals(epoch, manager.state.value.sessionEpoch)
+        manager.sessionEnded()
+        assertNotEquals(epoch, manager.state.value.sessionEpoch)
+        drain()
+    }
+
+    @Test
+    fun stalePermissionAndEnrollmentAreRejectedEvenWithIdenticalVisibleState() = scenario {
+        val original = device.account
+        val before = manager.state.value
+        device.allowed = false
+        controller.updatePermission()
+        val ask = manager.state.value
+        manager.sessionEnded()
+        device.account = PushLogin("session-B", FakeApi(), "", false)
+        manager.sessionReady(null)
+        manager.sessionEnded()
+        device.account = original
+        manager.sessionReady(null)
+        controller.dispatch(ask) { permission() }
+        controller.dispatch(ask) { openSettings() }
+        device.allowed = true
+        controller.updatePermission()
+        controller.dispatch(before) { enable("fixture", setOf("mention"), "all") }
+        drain()
+        assertEquals(0, prompts)
+        assertTrue(settings.isEmpty())
+        assertEquals(0, first.reads)
+        assertEquals(0, device.tokenReads)
+        assertTrue(engine.requestHistory.isEmpty())
+    }
+
+    @Test
+    fun latePutAfterAccountRoundTripCannotCommitOrRevokeTheRestoredInstallation() = scenario {
+        val revisions = object : SessionRevisionSource {
+            override val sessionRevision = MutableStateFlow(0L)
+        }
+        manager.sessionReady(revisions)
+        val item = enroll()
+        first.afterUpdate = {
+            val original = device.account
+            device.account = PushLogin("session-B", FakeApi(), "", false)
+            revisions.sessionRevision.value++
+            device.account = original
+            revisions.sessionRevision.value++
+        }
+        controller.update(setOf("poll"), "follower")
+        drain()
+        assertEquals(item, device.saved)
+        assertFalse(manager.current(item.id))
+        assertEquals(0, first.deletes)
+        manager.sessionReady(revisions)
+        drain()
+        assertTrue(manager.current(item.id))
+        assertEquals(setOf("poll"), device.saved?.alerts)
+        assertEquals("follower", device.saved?.policy)
+        assertEquals(1, first.updates.size)
+        assertEquals(1, engine.requestHistory.size)
     }
 
     private fun scenario(test: suspend Fixture.() -> Unit) = runBlocking {
@@ -294,6 +583,11 @@ class PushManagerTest {
         val client = HttpClient(engine)
         val manager = PushManager(device, RelayClient(origin, client), scope)
 
+        var rationale = false
+        var prompts = 0
+        val settings = mutableListOf<Boolean>()
+        val controller = AndroidPushController(manager, { rationale }, { prompts++ }, { settings.add(it) })
+
         suspend fun drain() {
             // Revocation can enqueue another job while a refresh is finishing.
             val owner = scope.coroutineContext.job
@@ -312,6 +606,7 @@ class PushManagerTest {
     }
 
     private class FakeDevice(var account: PushLogin?) : PushDevice {
+        var blocked: PushPermissionAction? = null
         var allowed = true
         var fcm = "initial"
         var tokenReads = 0
@@ -321,7 +616,7 @@ class PushManagerTest {
         override fun login() = account
         override fun load() = saved
         override fun save(value: Installation?) { saved = value }
-        override fun permission() = if (allowed) PushPermissionAction.GRANTED else PushPermissionAction.REQUEST
+        override fun permission() = blocked ?: if (allowed) PushPermissionAction.GRANTED else PushPermissionAction.REQUEST
         override fun token(): String {
             tokenReads++
             return fcm
@@ -334,13 +629,21 @@ class PushManagerTest {
         var publicKey = ""
         var auth = ""
         var deletes = 0
+        var reads = 0
+        val updates = mutableListOf<Pair<Map<String, Boolean>, String>>()
+        var reject: Exception? = null
+        var partialReceipt = false
+        var afterUpdate: () -> Unit = {}
+        var afterRead: () -> Unit = {}
         var failure: Exception? = null
         var beforeReply: () -> Unit = {}
 
         var appKey = "vapid="
         override suspend fun appVapidPublicKey() = appKey
         override suspend fun get(): PushSubscription? {
+            reads++
             failure?.let { throw it }
+            afterRead()
             return subscription
         }
 
@@ -360,8 +663,14 @@ class PushManagerTest {
             return result
         }
 
-        override suspend fun update(alerts: Map<String, Boolean>, policy: String): PushSubscription =
-            checkNotNull(subscription).copy(alerts = alerts, policy = policy).also { subscription = it }
+        override suspend fun update(alerts: Map<String, Boolean>, policy: String): PushSubscription {
+            updates.add(alerts to policy)
+            reject?.let { throw it }
+            val result = checkNotNull(subscription).copy(alerts = alerts, policy = policy)
+            subscription = result
+            afterUpdate()
+            return if (partialReceipt) result.copy(alerts = mapOf("mention" to false)) else result
+        }
 
         override suspend fun delete() {
             deletes++

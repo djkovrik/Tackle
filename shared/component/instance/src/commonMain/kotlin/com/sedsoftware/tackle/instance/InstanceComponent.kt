@@ -8,6 +8,10 @@ import com.sedsoftware.tackle.domain.model.InstanceDocument
 interface InstanceComponent {
     val model: Value<Model>
 
+    fun ifCurrent(snapshot: Model, action: () -> Unit) {
+        if (model.value === snapshot) action()
+    }
+
     fun onBackClick()
     fun refresh()
     fun onRetryClick(section: Section)
@@ -33,5 +37,7 @@ interface InstanceComponent {
         val errors: Map<Section, Failure> = emptyMap(),
         val busyId: String? = null,
         val failedId: String? = null,
+        // Distinguish equal snapshots after a fast reload so captured controls expire.
+        val revision: Long = 0L,
     )
 }

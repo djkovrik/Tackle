@@ -26,6 +26,35 @@ import kotlin.test.Test
 
 class DiscoveryFlowTest {
     @Test
+    fun directoryAppliesOneAtomicRequestAndRetriesTheSameParameters() {
+        val calls = runFixture("[]", null, "[]") { context, api, dispatcher ->
+            val component = DiscoveryComponentDefault(
+                context, api.discovery, { null }, DiscoveryComponent.Section.Directory(), dispatcher,
+            ) {}
+            component.model.awaitIdle { it.busy }
+            component.onOpenFilters()
+            checkNotNull(component.editor.value).run {
+                local(true)
+                reset()
+                cancel()
+            }
+            component.onOpenFilters()
+            checkNotNull(component.editor.value).run {
+                local(true)
+                active(false)
+                applyFilters()
+            }
+            val failed = component.model.awaitIdle { it.busy }
+            assertThat(failed.feedback).isEqualTo(DiscoveryComponent.Feedback.LOAD_FAILED)
+            assertThat(failed.filterCount).isEqualTo(2)
+            component.onRetry()
+            assertThat(component.model.awaitIdle { it.busy }.feedback).isEqualTo(null)
+        }
+        val path = "GET /api/v1/directory?offset=0&limit=20&local="
+        assertThat(calls).isEqualTo(listOf("${path}false&order=active", "${path}true&order=new", "${path}true&order=new"))
+    }
+
+    @Test
     fun tagFollowRetriesAfterServerFailureWithoutLosingTheLoadedTag() {
         val tag = """{"name":"kotlin","url":"https://example.org/tags/kotlin","history":[],"following":false}"""
         val calls = runFixture(tag, null, tag.replace("false", "true")) { context, api, dispatcher ->
@@ -43,6 +72,32 @@ class DiscoveryFlowTest {
         }
         val follow = "POST /api/v1/tags/kotlin/follow"
         assertThat(calls).isEqualTo(listOf("GET /api/v1/tags/kotlin", follow, follow))
+    }
+
+    @Test
+    fun ownerRemovalRequiresRevealAndManagementAndDeletesOnlyTheItem() {
+        val detail = """
+            {"collection":{"id":"71","account_id":"82","name":"Friends","discoverable":true,"sensitive":true,
+            "items":[{"id":"13","account_id":"24","state":"accepted"},{"id":"15","account_id":"26","state":"accepted"}]}}
+        """.trimIndent()
+        val calls = runFixture(detail, "{}") { context, api, dispatcher ->
+            val component = CollectionsComponentDefault(
+                context, api.collections, "82", { COLLECTIONS_VERSION }, { error("Unexpected lookup") },
+                dispatcher, onError = { throw it }, onDismiss = {}, initialCollectionId = "71",
+            )
+            component.model.awaitIdle { it.busy }
+            component.onToggleManage()
+            component.onRemove("13")
+            component.onReveal()
+            component.onToggleManage()
+            component.onRemove("13")
+            component.onToggleManage()
+            component.onRemove("26")
+            component.onRemove("15")
+            val result = component.model.awaitIdle { it.busy }
+            assertThat(result.selected?.items?.single()?.id).isEqualTo("13")
+        }
+        assertThat(calls).isEqualTo(listOf("GET /api/v1/collections/71", "DELETE /api/v1/collections/71/items/15"))
     }
 
     @Test

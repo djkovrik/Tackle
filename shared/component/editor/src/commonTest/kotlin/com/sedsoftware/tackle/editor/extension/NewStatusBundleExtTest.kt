@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.editor.extension
 
+import kotlinx.datetime.Instant
 import assertk.assertThat
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
@@ -18,9 +19,7 @@ class NewStatusBundleExtTest {
 
         val bundle2 = NewStatusBundle.Builder()
             .status("Test")
-            .scheduledAtDate(123L)
-            .scheduledAtHour(23)
-            .scheduledAtMinute(55)
+            .scheduledAt(Instant.parse("2030-01-15T13:19:00Z"))
             .build()
         // when
         val result1 = bundle1.hasScheduledDate

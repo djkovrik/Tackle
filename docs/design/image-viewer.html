@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Просмотр фото · D08.6 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+[hidden] { display: none !important }
+.scene { position: relative; overflow-wrap: anywhere; height: 688px }
+.viewer { height: 100%; display: flex; flex-direction: column; background: #0C0B0E; color: #FCFBFC }
+#A .viewer { background: var(--surface); color: var(--ink) }
+button {
+  min-width: 48px; min-height: 48px; border: 0; border-radius: 12px; color: inherit;
+  background: transparent; cursor: pointer; padding: 0; font: inherit; display: grid; place-items: center;
+}
+button:hover:enabled { background-color: #88888824 }
+button:disabled { cursor: default }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.scene :focus-visible { outline-color: currentColor; outline-offset: -3px }
+header { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; font-weight: 600 }
+#A header, #A .caption { background: var(--neutral); color: var(--on-neutral) }
+i { display: block; width: 24px; height: 24px; background: currentColor; mask: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxwYXRoIGQ9Ik01IDVMMTkgMTlNMTkgNUw1IDE5Ii8+Cjwvc3ZnPgo=) center/contain no-repeat }
+.download i { mask-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxwYXRoIGQ9Ik0xMiAzVjE1TTcgMTFMMTEgMTVRMTIgMTYgMTMgMTVMMTcgMTFNMyAxNFYxNlEzIDIxIDggMjFIMTZRMjEgMjEgMjEgMTZWMTQiLz4KPC9zdmc+Cg==) }
+.download:disabled:not(.complete) i { opacity: .5 }
+.download.complete i { mask-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxwYXRoIGQ9Ik0zIDEyLjVMOCAxNy41UTkgMTguNSAxMCAxNy41TDIxIDYuNSIvPgo8L3N2Zz4K) }
+.progress { display: flex; align-items: center; gap: 12px; font-size: .875em; margin: 0 16px 8px }
+progress { min-width: 0; flex: 1; accent-color: #F39BCB }
+#A progress { accent-color: var(--accent) }
+.photo {
+  flex: 1; min-height: 0; width: 100%; container-type: size; touch-action: pan-y;
+  user-select: none; border-radius: 0;
+}
+.photo:hover:enabled { background: transparent }
+.photo span { pointer-events: none; width: 100%; height: 100%; background: url(single-sample.png) center/contain no-repeat }
+.photo:not([data-frame="2"]) span {
+  width: 100cqmin; height: 100cqmin; background-image: url(photo-samples.png); background-size: 200% 200%;
+}
+.photo[data-frame="1"] span { background-position: left top }
+.photo[data-frame="3"] span { background-position: right top }
+.photo[data-frame="4"] span { background-position: left bottom }
+.photo[data-frame="5"] span { background-position: right bottom }
+.caption, .description { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain }
+.caption { padding: 16px; min-height: 64px; max-height: 160px }
+.alt { align-self: start; margin: 0 8px 8px; font-size: .75em; font-weight: 600 }
+.alt span { padding: 4px 6px; border-radius: 8px; background: #353139; line-height: 1.2 }
+.excerpt { padding: 12px 16px 16px; text-align: left; grid-template-columns: 1fr 24px; gap: 12px; justify-items: start }
+.excerpt span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.excerpt i { mask-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxwYXRoIGQ9Ik02IDE1TDEwLjIgMTAuOFExMiA5IDEzLjggMTAuOEwxOCAxNSIvPgo8L3N2Zz4K) }
+.scrim { position: absolute; inset: 0; background: #0008; display: flex; align-items: end }
+.sheet { width: 100%; display: flex; flex-direction: column; max-height: 86%; border-radius: 20px 20px 0 0; background: var(--surface) }
+.sheet::before { content: ""; flex: none; width: 32px; height: 4px; margin: 12px auto 4px; border-radius: 2px; background: var(--muted) }
+.sheet header { padding: 0 8px 8px 20px }
+h3 { margin: 0; font-size: 1.125em; line-height: 1.25; font-weight: 600 }
+.description { padding: 0 20px 24px }
+.reopen { height: 100%; width: 100%; color: var(--accent); font-weight: 600 }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.6 · Утверждён B</nav>
+<h1>Просмотр фото</h1>
+<p>В варианте B фото целиком помещается на тёмном фоне в обеих темах. Номер виден только при нескольких фото. Отдельная кнопка справа вверху скачивает текущий снимок. Листайте свайпом или стрелками ← и → внутри каждого окна. Нажмите на фото, чтобы скрыть или вернуть управление.</p>
+<form>
+  <label>Набор<select id="count"><option value="5">Пять фото</option><option value="1">Одно фото</option></select></label>
+  <label>Начальный кадр<select id="frame"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
+  <label>Описание<select id="caption"><option value="short">Короткое</option><option value="long">Длинное</option><option value="none">Нет</option></select></label>
+  <label>Размер файла<select id="size"><option value="known">Известен</option><option value="unknown">Неизвестен</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>Крестик закрывает просмотр. Esc сначала закрывает шторку. Кнопка скачивания имитирует сохранение текущего фото. Смена размера файла сбрасывает прогресс во всех окнах. Макет не открывает системный диалог, не записывает файлы и не моделирует увеличение двумя пальцами.</footer>
+<script>
+const find = selector => document.querySelector(selector)
+const photos = [
+  ['Дорожка вдоль озера уходит за поворот.', 'Вдоль берега растут кипарисы. За поворотом дорожка пропадает из виду. На другом берегу озера видны горы.'],
+  ['Маяк на берегу в лучах заходящего солнца.', 'Высокая башня выделяется на фоне вечернего неба. У её основания берег спускается к воде. Тёплый свет заката ложится на камни и отражается на поверхности воды.'],
+  ['Оранжевый велосипед у каменной ограды.', 'На велосипеде закреплены дорожные сумки. За невысокой оградой открывается вид на озеро и дальний берег.'],
+  ['Белая лодка с двумя вёслами на озере.', 'Снимок сделан сверху. Сквозь прозрачную бирюзовую воду видно дно. Белые борта лодки хорошо различимы на фоне воды.'],
+  ['Красный маяк на каменистом мысу.', 'Солнце садится за горы на противоположном берегу. Отражение солнца тянется по озеру к камням на переднем плане.']
+]
+const variants = [
+  ['A', 'Открытый текст', 'Фон следует теме. Описание можно прокрутить в области высотой до 160 dp.'],
+  ['B', 'Плашка ALT', 'ALT внизу слева открывает шторку с описанием текущего фото. Если описания нет, ALT скрыта.'],
+  ['C', 'Две строки', 'На тёмном фоне видны первые строки. Нажмите на текст или шеврон, чтобы прочитать всё.']
+]
+const frame = find('#frame')
+const count = find('#count')
+const caption = find('#caption')
+function createViewer([id, title, note]) {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `
+    <h2><span>${id}</span>${title}</h2>
+    <div class="scene viewport">
+      <div class="viewer">
+        <header>
+          <button class="close" aria-label="Закрыть просмотр"><i></i></button>
+          <span class="counter" aria-live="polite"></span>
+          <button class="download" aria-label="Скачать фото"><i></i></button>
+        </header>
+        <div class="progress" hidden>
+          <progress max="100" aria-label="Скачивание"></progress><span role="status"></span>
+        </div>
+        <button class="photo"><span role="img"></span></button>
+        ${id === 'A' ? '<div class="caption" tabindex="0"></div>' :
+          '<button aria-haspopup="dialog" class="' + (id === 'B' ? 'alt' : 'excerpt') + '"><span></span>' +
+          (id === 'C' ? '<i></i>' : '') + '</button>'}
+      </div>
+      <div class="scrim" hidden>
+        <section class="sheet" role="dialog" aria-labelledby="heading-${id}">
+          <header><h3 id="heading-${id}"></h3><button aria-label="Закрыть описание"><i></i></button></header>
+          <div class="description" tabindex="0"></div>
+        </section>
+      </div>
+      <button class="reopen" hidden>Открыть фото</button>
+    </div>
+    <p>${note}</p>`
+  find('main').append(article)
+  const $ = selector => article.querySelector(selector)
+  const viewer = $('.viewer')
+  const photo = $('.photo')
+  const control = $('.caption, .alt, .excerpt')
+  const scrim = $('.scrim')
+  const download = $('.download')
+  const downloads = new Map()
+  let current, visible = true
+  function showDownload() {
+    const percent = downloads.get(current)
+    const complete = percent === 100
+    download.classList.toggle('complete', complete)
+    download.disabled = percent !== undefined
+    download.ariaLabel = complete ? 'Фото скачано' : download.disabled ? 'Идёт скачивание' : 'Скачать фото'
+    $('.progress').hidden = !visible || !download.disabled
+    $('progress').hidden = complete
+    const known = find('#size').value === 'known'
+    if (known) $('progress').value = percent ?? 0
+    else $('progress').removeAttribute('value')
+    $('.progress span').textContent = complete ? 'Фото скачано' : known ? percent + '%' : 'Скачивание…'
+  }
+  download.onclick = () => {
+    const key = current
+    downloads.set(key, 0)
+    showDownload()
+    photo.focus()
+    const task = setInterval(() => {
+      const percent = downloads.get(key) + 5
+      downloads.set(key, percent)
+      if (current === key) showDownload()
+      if (percent >= 100) {
+        clearInterval(task)
+        jobs.delete(task)
+      }
+    }, 200)
+    jobs.add(task)
+  }
+  function render() {
+    const [short, extra] = photos[current - 1]
+    const text = caption.value === 'none' ? '' : caption.value === 'short' ? short :
+      short + ' ' + extra + ' Кадр из серии о поездке вокруг озера. По дороге мы то поднимались высоко над водой, то возвращались к самому берегу. На этом участке остановились на несколько минут, чтобы рассмотреть детали и сделать снимок.'
+    const number = count.value === '5' ? current + ' из 5' : ''
+    $('.counter').textContent = number
+    $('header').hidden = !visible
+    photo.dataset.frame = current
+    photo.ariaLabel = visible ? 'Скрыть управление' : 'Показать управление'
+    photo.setAttribute('aria-description', [number, text].filter(Boolean).join('. '))
+    $('.photo span').ariaLabel = text || 'Фото'
+    control.hidden = !visible || !text
+    if (id === 'A') control.textContent = text
+    else {
+      $('h3').textContent = 'Описание фото' + (number ? ' ' + current : '')
+      $('.description').textContent = text
+      $('button[aria-haspopup] span').textContent = id === 'B' ? 'ALT' : text
+      control.ariaLabel = (id === 'B' ? 'ALT' : short) + ' · Открыть описание фото'
+    }
+    showDownload()
+  }
+  function toggle() {
+    visible = !visible
+    render()
+  }
+  function move(delta) {
+    if (count.value === '1' || current + delta < 1 || current + delta > 5) return
+    current += delta
+    control.scrollTop = 0
+    render()
+    photo.focus({preventScroll: true})
+  }
+  let start, swiped = false
+  photo.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return
+    photo.setPointerCapture(event.pointerId)
+    swiped = false
+    start = event.clientX
+  }
+  photo.onpointercancel = () => { start = undefined }
+  photo.onpointerup = event => {
+    if (!event.isPrimary || start === undefined) return
+    const distance = event.clientX - start
+    start = undefined
+    swiped = Math.abs(distance) > 36
+    if (swiped) move(Math.sign(-distance))
+  }
+  photo.onclick = event => {
+    if (!swiped || !event.detail) toggle()
+    swiped = false
+  }
+  function sheet(open) {
+    viewer.inert = open
+    scrim.hidden = !open
+    if (open) {
+      $('.description').scrollTop = 0
+      $('.sheet button').focus()
+    } else control.focus()
+  }
+  if (id !== 'A') control.onclick = () => sheet(true)
+  scrim.onclick = event => { if (event.target === scrim) sheet(false) }
+  $('.sheet button').onclick = () => sheet(false)
+  function close(closed) {
+    viewer.hidden = closed
+    $('.reopen').hidden = !closed
+    if (!closed) {
+      visible = true
+      render()
+    }
+    const target = closed ? $('.reopen') : photo
+    target.focus()
+  }
+  $('.close').onclick = () => close(true)
+  $('.reopen').onclick = () => close(false)
+  article.onkeydown = event => {
+    if (viewer.hidden) return
+    if (event.key === 'Escape') {
+      if (!scrim.hidden) sheet(false)
+      else close(true)
+    } else if (scrim.hidden && ['ArrowLeft','ArrowRight'].includes(event.key)) {
+      event.preventDefault()
+      move(event.key === 'ArrowLeft' ? -1 : 1)
+    }
+  }
+  return function reset(clear) {
+    if (clear) downloads.clear()
+    current = Number(frame.value)
+    visible = true
+    viewer.inert = viewer.hidden = false
+    scrim.hidden = $('.reopen').hidden = true
+    control.scrollTop = 0
+    render()
+  }
+}
+const jobs = new Set()
+const viewers = variants.map(createViewer)
+function configure(event) {
+  const changed = event?.target.id
+  document.documentElement.style.setProperty('--width', find('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', find('#scale').value)
+  if (['width', 'scale', 'theme'].includes(changed)) return
+  const clear = changed === 'size'
+  if (clear) {
+    jobs.forEach(job => clearInterval(job))
+    jobs.clear()
+  }
+  viewers.forEach(reset => reset(clear))
+}
+find('form').onchange = configure
+configure()
+</script>
+</body>
+</html>

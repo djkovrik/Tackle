@@ -9,6 +9,8 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.ExperimentalDecomposeApi
+import com.arkivanov.decompose.router.items.Items
+import com.arkivanov.decompose.router.items.setActiveItems
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
@@ -17,6 +19,8 @@ import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AlertPage
 import com.sedsoftware.tackle.domain.model.AppLocale
 import com.sedsoftware.tackle.domain.model.Marker
+import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.MarkerTimeline.NOTIFICATIONS
 import com.sedsoftware.tackle.domain.model.type.FilterAction
 import com.sedsoftware.tackle.domain.model.type.FilterContext
@@ -145,6 +149,26 @@ internal class AlertsComponentTest : ComponentTest<AlertsComponent>() {
         component.onFollowRequestClick(recent.key)
         component.onFollowRequestClick(request.key)
         assertThat(followRequests).isEqualTo(1)
+    }
+
+    @Test
+    fun replacedAlertInvalidatesItsViewerAndDisallowsOpeningFromTheOldRow() = runTest {
+        val photo = MediaAttachment("i", MediaAttachmentType.IMAGE, "https://example.invalid/i", "", "", "Before", "", null)
+        val post = status.copy(sensitive = false, spoilerText = "", mediaAttachments = listOf(photo))
+        everySuspend { api.alerts(null, null, true) } returns AlertPage(listOf(recent.copy(status = post)), null)
+        component.refresh()
+        component.items.setActiveItems { mapOf(rows.single() to Items.ActiveLifecycleState.RESUMED) }
+        val row = requireNotNull(component.items[rows.single()].status)
+        row.onAttachmentClick(photo)
+        val request = componentOutput.single() as ComponentOutput.SingleStatus.ViewImage
+        var invalidated = false
+        val stop = requireNotNull(request.source).observeRemoval { invalidated = true }
+        assertThat(invalidated).isFalse()
+        component.updateStatus(post.copy(mediaAttachments = emptyList()))
+        assertThat(invalidated).isTrue()
+        stop()
+        row.onAttachmentClick(photo)
+        assertThat(componentOutput.size).isEqualTo(1)
     }
 
     @Test

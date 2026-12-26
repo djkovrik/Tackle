@@ -5,7 +5,6 @@
     <string name="filters_empty">Создайте фильтр и добавьте ключевые слова или отдельные посты.</string>
     <string name="filters_failed">Не удалось загрузить фильтры. Проверьте подключение и повторите попытку.</string>
     <string name="filters_change_failed">Не удалось обновить фильтр. Повторите попытку.</string>
-    <string name="filters_delete">Удалить «%1$s»?</string>
     <string name="filters_name">Название фильтра</string>
     <string name="filters_contexts">Выберите хотя бы один раздел</string>
     <string name="filters_home">Домашняя лента и списки</string>
@@ -33,5 +32,28 @@
     <string name="filters_hint">Введите числовой ID из адреса поста на вашем сервере.</string>
     <string name="filters_duplicate">Уже добавлено в фильтр</string>
     <string name="filters_none">Правил пока нет. Добавьте слово или пост, чтобы фильтр начал работать.</string>
-    <string name="filters_summary">Слова · %1$d   Посты · %2$d</string>
+    <string name="filters_open_failed">Не удалось открыть «%1$s».</string>
+    <string name="filters_menu">Действия с фильтром</string>
+    <string name="filters_words">Слова (%1$d)</string>
+    <string name="filters_posts">Посты (%1$d)</string>
+    <string name="filters_expired">Истёк</string>
+    <string name="filters_no_rules">Нет правил</string>
+    <string name="filters_no_words">Слов пока нет</string>
+    <string name="filters_no_posts">Постов пока нет</string>
+    <string name="filters_remove_rule">Убрать «%1$s» из фильтра</string>
+    <string name="filters_remove_word">Убрать «%1$s» из фильтра?</string>
+    <string name="filters_remove_post">Убрать пост %1$s из фильтра? Сам пост останется на сервере.</string>
+    <string name="filters_delete_all">Удалить фильтр «%1$s» и все его правила? Он больше не будет влиять на показ постов.</string>
+    <string name="filters_session">Сеанс изменился. Откройте фильтры заново.</string>
+    <string name="filters_loading">Загрузка фильтров…</string>
+    <string name="filters_add">Добавить</string>
+    <string name="filters_edit_keyword">Изменить слово</string>
+    <string name="filters_case">Регистр букв не важен.</string>
+    <string name="filters_keyword_required">Введите слово или фразу.</string>
+    <string name="filters_post_required">Введите ID поста.</string>
+    <string name="filters_post_link">Вставьте только числовой ID из адреса поста на вашем сервере.</string>
+    <string name="filters_post_digits">Введите цифры от 0 до 9 без нуля в начале.</string>
+    <string name="filters_post_max">Максимальный ID — 9223372036854775807.</string>
+    <string name="filters_check">Проверить</string>
+    <string name="filters_check_hint">Сохранение не подтверждено. Перед повтором проверьте результат на сервере.</string>
 </resources>

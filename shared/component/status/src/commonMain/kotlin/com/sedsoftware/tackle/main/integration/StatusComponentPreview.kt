@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -25,6 +26,8 @@ class StatusComponentPreview(
     val translationDisplayed: Boolean = false,
     val mediaHiddenOverride: Boolean? = null,
     val pollInProgress: Boolean = false,
+    val pollSubmitting: Boolean = false,
+    val pollFailed: Boolean = false,
 ) : StatusComponent {
 
     override val model: Value<Model> =
@@ -42,6 +45,8 @@ class StatusComponentPreview(
                 translationDisplayed = translationDisplayed,
                 mediaHiddenOverride = mediaHiddenOverride,
                 pollInProgress = pollInProgress,
+                pollSubmitting = pollSubmitting,
+                pollFailed = pollFailed,
             )
         )
 
@@ -58,6 +63,9 @@ class StatusComponentPreview(
     override fun onHashTagClick(hashTag: String) = Unit
     override fun onMentionClick(mention: String) = Unit
     override fun onAlternateTextRequest(text: String) = Unit
+    override fun onReadingPreferencesChanged(preferences: UserPreferences?) = Unit
+    override fun onAlternateTextRequest(source: List<MediaAttachment>, videoIndex: Int?) = Unit
+    override fun canAccessAttachment(attachment: MediaAttachment) = false
     override fun onAttachmentClick(attachment: MediaAttachment) = Unit
     override fun onFilterToggle(action: FilterAction) = Unit
     override fun onMediaHiddenChange(hidden: Boolean) = Unit

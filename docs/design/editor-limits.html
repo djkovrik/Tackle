@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Автор и лимит · D08.9.12 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+#toggle, #all { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+.row { display: flex; align-items: center }
+.keyboard { height: 224px; background: var(--neutral); padding: 10px 6px; display: grid; gap: 6px }
+.row { gap: 4px; font: 500 16px Inter, sans-serif }
+.row span, .row button { flex: 1; display: grid; place-items: center; background: var(--surface); border-radius: 6px; min-width: 0; height: 100%; min-height: 0; padding: 0 }
+.row .space { flex: 4; font-size: 12px; color: var(--muted) }
+.row .enter { background: var(--accent); color: var(--on-accent) }
+footer { margin-top: 12px }
+
+header, .settings, .author, .toolbar { display: flex; align-items: center; gap: 8px }
+header { padding: 4px 12px 4px 4px; min-height: 64px; flex-wrap: wrap }
+.identity { min-width: 0; font-size: .9375em; font-weight: 600 }
+.identity span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.domain { font-size: .8667em; font-weight: 400; color: var(--muted) }
+.send { margin-left: auto; font-size: .875em; font-weight: 600; padding: 0 14px; color: var(--on-accent); background: var(--accent) }
+.send:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.send:disabled { background: var(--neutral); color: var(--muted) }
+:disabled { cursor: default }
+.settings { margin: 0 16px; flex-wrap: wrap }
+.picker { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 0 10px; position: relative;
+  color: var(--on-neutral); font-size: .875em; font-weight: 500; cursor: pointer }
+.picker::before { content: ''; position: absolute; inset: 5px 0; border-radius: 12px; background: var(--neutral) }
+.picker > * { position: relative }
+.picker svg { flex: none }
+.scene textarea { flex: 1; min-height: calc(1.375em + 28px); padding: 14px 16px; resize: none; font: inherit; color: var(--ink);
+  caret-color: var(--accent); background: transparent; border: 0; outline: none; scrollbar-width: thin }
+textarea::placeholder { color: var(--muted) }
+textarea:focus-visible { box-shadow: inset 2px 0 var(--accent) }
+.toolbar { gap: 0; border-top: 1px solid var(--line); padding: 3px 8px; color: var(--on-neutral); flex-wrap: wrap }
+.counter { font-weight: 500; font-size: .875em; margin: 0 8px 0 auto; color: var(--muted); font-variant-numeric: tabular-nums }
+article { container-type: inline-size }
+@container (width < 350px) {
+  header { gap: 4px; padding-right: 8px }
+  .send { padding-inline: 10px }
+  .avatar { width: 32px; height: 32px }
+  .toolbar { padding-inline: 4px }
+}
+.large header .author { flex-basis: calc(100% - 64px) }
+.large header .send { margin-block: 2px }
+:root { --warn: #8A5100 }
+:root:has(#theme [value=dark]:checked) { --warn: #FFC36C }
+.scene { position: relative; --meter: var(--accent) }
+.scene.near { --meter: var(--warn) }
+.scene.over { --meter: var(--error) }
+.editor { height: 100%; display: flex; flex-direction: column; overflow: auto }
+.editor > :not(textarea) { flex: none }
+
+header { position: relative }
+.author { flex: 1; min-width: 0; padding: 0; text-align: left; justify-content: start }
+.picker { cursor: default }
+.static { display: grid; place-items: center; width: 48px; height: 48px }
+.static svg { width: 24px; height: 24px }
+.detail { background: var(--surface) }
+.card { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px }
+.handle { flex: 1; min-width: 0; font-size: .875em; font-weight: 500; user-select: all }
+#A .detail { width: 100%; border-top: 1px solid var(--line) }
+#B .detail { position: absolute; z-index: 1; top: 100%; left: 12px; right: 12px; max-width: 328px;
+  box-shadow: 0 4px 18px #17091e30; border-radius: 12px; border: 1px solid var(--line) }
+#C .detail { position: absolute; inset: 0; display: flex; align-items: end; background: rgb(12 5 14 / 30%) }
+#C .card { width: 100%; padding: 12px 8px 28px 16px; border-radius: 20px 20px 0 0;
+  background: var(--surface); display: grid; grid-template-columns: 1fr auto; max-height: 90%; overflow: auto }
+#C .handle { grid-column: 1/-1; padding-right: 8px }
+#C .close { grid-area: 1/2 }
+.error { color: var(--error); padding: 8px 16px; font-size: .875em }
+.count { display: flex; align-items: center; gap: 6px; min-height: 32px; margin-left: auto }
+.near .counter, .over .counter { color: var(--meter); font-weight: 650 }
+.ring { width: 20px; height: 20px; transform: rotate(-90deg); stroke: var(--line); stroke-width: 2; stroke-linecap: butt }
+.ring circle + circle { stroke: var(--meter); stroke-dasharray: var(--percent) 100 }
+.bar { height: 3px; background: var(--line) }
+.bar::before { content: ''; display: block; height: 100%; width: calc(var(--percent) * 1%); background: var(--meter) }
+#C .toolbar { border: 0 }
+@container (width < 350px) {
+  .counter { margin-right: 0 }
+  .count { gap: 3px }
+}
+@container (width < 315px) {
+  header .author { flex-basis: calc(100% - 64px) }
+}
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a><a href="editor-shell.html#B">D08.9.1 · Редактор B</a></nav>
+<h1>Автор и лимит поста</h1>
+<p id="approved">D08.9.12 · Для внедрения утверждён гибрид B + A. По нажатию на автора полный адрес откроется в окне под ним, как в B. Остаток покажем числом без кольца и полосы, как в A.</p>
+<p>Нажмите на автора, чтобы увидеть полный адрес. Закройте его крестиком или клавишей Esc. Попробуйте дописать пост в любом окне. Текст общий для всех трёх вариантов.</p>
+<form>
+  <label>Остаток<select id="state">
+    <option value="normal">Обычный</option><option value="near" selected>Осталось 12</option>
+    <option value="zero">Ровно 0</option><option value="over">Перебор на 12</option>
+    <option value="custom" disabled>Свой текст</option>
+  </select></label>
+  <label>Лимит<select id="limit"><option>500</option><option>5000</option></select></label>
+  <label>Адрес<select id="address"><option value="long">Длинный</option><option value="short">Короткий</option></select></label><label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <button type="button" id="all">Закрыть все адреса</button><button type="button" id="toggle">Скрыть клавиатуру</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+
+<symbol id="icon-editor_attachment" viewBox="0 0 24 24"><path d="M19 12L11.5 19.5A5 5 0 0 1 4.5 12.5L13.5 3.5A4 4 0 0 1 19.2 9.2L10 18.4A2.1 2.1 0 0 1 7 15.4L15 7.4"/></symbol>
+<symbol id="icon-editor_alert" viewBox="0 0 24 24"><path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/></symbol>
+<symbol id="icon-editor_chart" viewBox="0 0 24 24"><path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/></symbol>
+<symbol id="icon-editor_emoji" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M8.5 9V10M15.5 9V10M8 14Q12 19 16 14"/></symbol>
+<symbol id="icon-editor_back" viewBox="0 0 24 24"><path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/></symbol>
+<symbol id="icon-editor_scheduled" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12 6L12 10.26Q12 12 13.16 12.87L16 15"/></symbol>
+<symbol id="icon-visibility_public" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0ZM3 12H21M15.7 12C15.7 24 8.3 24 8.3 12S15.7 0 15.7 12Z"/></symbol>
+<symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<main></main>
+
+<footer>Порог предупреждения — 10% лимита с округлением вверх, максимум 50 символов. От порога до нуля включительно число янтарное. При нуле пост можно отправить, если остальные условия выполнены. При превышении показываем отрицательный остаток красным, поясняем, сколько символов убрать, и блокируем отправку. Весь набранный и вставленный из буфера текст сохраняем без обрезки. Правила вставки эмодзи и подсказок остаются прежними.</footer>
+<p>В приложении обычный ввод пока может обрезаться. В примере считаем длину в единицах UTF-16 без серверных поправок. Клавиатура условная. Инструменты, аудитория и язык показаны для контекста. Публикация имитируется локально.</p>
+<p role="status"></p><script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function keyboard(letters) {
+  return '<div class="row" aria-hidden="true">' + [...letters].map(letter => '<span>' + letter + '</span>').join('') + '</div>'
+}
+
+const $ = selector => document.querySelector(selector)
+const examples = [
+  ['A', 'В шапке', 'Адрес сдвигает текст вниз. Справа от инструментов только число.'],
+  ['B', 'Под автором', 'Адрес поверх настроек. Кольцо рядом с числом показывает долю занятого лимита.'],
+  ['C', 'В шторке', 'Адрес открывается снизу. Полоса над инструментами растёт по мере ввода.']
+]
+const tools = [
+  ['attachment', 'Добавить файл'], ['emoji', 'Эмодзи'], ['chart', 'Опрос'],
+  ['alert', 'Предупреждение о содержимом'], ['scheduled', 'Запланировать публикацию']
+]
+const panels = []
+for (const [id, title, description] of examples) {
+  const panel = document.createElement('article')
+  const find = selector => panel.querySelector(selector)
+  panel.id = id
+  const detail = `<div class="detail" id="address-${id}" ${id === 'C' ? 'role="dialog" aria-label="Автор поста"' : ''}>
+    <div class="card">
+      ${id === 'C' ? '<strong>Автор поста</strong>' : ''}
+      <span class="handle"></span>
+      <button class="close" aria-label="Закрыть адрес"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M6 18L18 6"/></svg></button>
+    </div>
+  </div>`
+  panel.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <section class="viewport scene" aria-label="Новый пост · ${title}">
+      <div class="editor">
+      <header>
+        <button class="back" aria-label="Назад">${icon('editor_back')}</button>
+        <button class="author" aria-controls="address-${id}" aria-expanded="true">
+          <span class="avatar" aria-hidden="true">МС</span>
+          <span class="identity"><span class="name"></span><span class="domain"></span></span>
+        </button>
+        <button class="send">Опубликовать</button>
+        ${id === 'C' ? '' : detail}
+      </header>
+      <div class="settings">
+        <span class="picker">${icon('visibility_public')}<span>Публичный</span>${icon('down')}</span>
+        <span class="picker"><span>RU</span>${icon('down')}</span>
+      </div>
+      <textarea aria-label="Текст поста" aria-describedby="error-${id} left-${id}" placeholder="О чём думаете?" spellcheck="false"></textarea>
+      <div class="error" id="error-${id}" hidden></div>
+      ${id === 'C' ? '<div class="bar" aria-hidden="true"></div>' : ''}
+      <div class="toolbar">
+        ${tools.map(([name, label]) => `<span class="static" title="${label}">${icon('editor_' + name)}</span>`).join('')}
+        <div class="count">
+          ${id === 'B' ? '<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="8" pathLength="100"/></svg>' : ''}
+          <output id="left-${id}" class="counter" aria-label="Осталось символов"></output>
+        </div>
+      </div>
+      <div class="keyboard">
+        ${keyboard('йцукенгшщзхъ')}${keyboard('фывапролджэ')}${keyboard('⇧ячсмитьбю⌫')}
+        <div class="row">
+          <button class="down" aria-label="Скрыть клавиатуру">${icon('down')}</button>
+          <span>123</span><span class="space">Русский</span>
+          <span class="enter">↵</span>
+        </div>
+      </div>
+      </div>
+      ${id === 'C' ? detail : ''}
+    </section>`
+  $('main').append(panel)
+  panels.push(panel)
+  const field = find('textarea')
+  field.oninput = () => {
+    $('#state').value = 'custom'
+    updateText(field.value)
+  }
+  field.onfocus = field.onclick = () => {
+    if (id === 'B') setOpen(panel, false)
+    showKeyboard(true)
+  }
+  find('.down').onclick = () => showKeyboard(false)
+  find('.author').onclick = () => setOpen(panel, find('.detail').hidden, true)
+  find('.close').onclick = () => setOpen(panel, false, true)
+  find('.back').onclick = () => {
+    if (find('.detail').hidden) showKeyboard(false)
+    else setOpen(panel, false, true)
+  }
+  find('.detail').onclick = event => {
+    if (event.target === find('.detail')) setOpen(panel, false, true)
+  }
+  find('.send').onclick = () => {
+    $('[role=status]').textContent = 'Пост укладывается в лимит. В макете отправка отключена.'
+  }
+}
+
+function setOpen(panel, open, focus = false) {
+  const author = panel.querySelector('.author')
+  panel.querySelector('.detail').hidden = !open
+  author.setAttribute('aria-expanded', open)
+  if (panel.id === 'C') panel.querySelector('.editor').inert = open
+  if (focus) (open ? panel.querySelector('.close') : author).focus({preventScroll: true})
+  $('#all').textContent = $('.detail[hidden]') ? 'Открыть все адреса' : 'Закрыть все адреса'
+}
+function updateAddress() {
+  const long = $('#address').value === 'long'
+  const name = long ? '@mira_photography_and_travel' : '@mira'
+  const domain = long ? 'social.community.photographers.example' : 'social.example'
+  for (const panel of panels) {
+    panel.querySelector('.name').textContent = name
+    panel.querySelector('.domain').textContent = domain
+    panel.querySelector('.handle').replaceChildren(name, document.createElement('wbr'), '@' + domain)
+    panel.querySelector('.author').setAttribute('aria-label', 'Адрес автора ' + name + '@' + domain)
+  }
+}
+function showKeyboard(visible) {
+  document.querySelectorAll('.keyboard').forEach(keyboard => keyboard.hidden = !visible)
+  $('#toggle').textContent = visible ? 'Скрыть клавиатуру' : 'Показать клавиатуру'
+}
+function updateText(text) {
+  const limit = Number($('#limit').value)
+  const left = limit - text.length
+  const threshold = Math.min(50, Math.ceil(limit / 10))
+  $('[role=status]').textContent = ''
+  for (const panel of panels) {
+    const field = panel.querySelector('textarea')
+    if (field.value !== text) field.value = text
+    field.setAttribute('aria-invalid', left < 0)
+    const scene = panel.querySelector('.scene')
+    scene.style.setProperty('--percent', Math.min(100, 100 * text.length / limit))
+    scene.classList.toggle('near', left >= 0 && left <= threshold)
+    scene.classList.toggle('over', left < 0)
+    panel.querySelector('.counter').textContent = left
+    panel.querySelector('.send').disabled = !text.trim() || left < 0
+    const error = panel.querySelector('.error')
+    error.hidden = left >= 0
+    const word = {one: 'символ', few: 'символа', many: 'символов'}[new Intl.PluralRules('ru').select(-left)]
+    error.textContent = left < 0 ? `Уберите ${-left} ${word}` : ''
+  }
+}
+const sample = 'В субботу идём на фотопрогулку вдоль реки. Встречаемся в девять у старого моста. Кто с нами?'
+const story = sample + '\n\nПройдём через старый квартал к набережной, заглянем на рынок и закончим прогулку в кофейне у причала. По дороге поищем необычные отражения в витринах и лужах. Если повезёт со светом, успеем снять и утренний туман над водой.\n\nБерите любую камеру, подойдёт и телефон. В прошлый раз мы снимали только на чёрно-белую плёнку, а в этот раз попробуем собрать целую серию в одном цвете. Свои идеи для маршрута пишите в ответах.\n\n'
+function updateExample() {
+  const state = $('#state').value
+  const length = Number($('#limit').value) - ({near: 12, zero: 0, over: -12}[state] || 0)
+  if (state === 'custom') updateText($('textarea').value)
+  else if (state === 'normal') updateText(sample)
+  else updateText(story.repeat(Math.ceil(length / story.length)).slice(0, length))
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', $('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', $('#scale').value)
+  document.body.classList.toggle('large', $('#scale').value === '1.6')
+}
+$('#toggle').onclick = () => showKeyboard($('.keyboard').hidden)
+$('#all').onclick = () => {
+  const open = Boolean($('.detail[hidden]'))
+  panels.forEach(panel => setOpen(panel, open))
+}
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return
+  const active = event.target.closest('article')
+  if (active && !active.querySelector('.detail').hidden) setOpen(active, false, true)
+  else if ($('.detail:not([hidden])')) panels.forEach(panel => setOpen(panel, false))
+  else showKeyboard(false)
+})
+$('#width').onchange = $('#scale').onchange = resize
+$('#state').onchange = $('#limit').onchange = updateExample
+$('#address').onchange = updateAddress
+resize()
+updateAddress()
+updateExample()
+panels.forEach(panel => setOpen(panel, true))
+</script></body></html>

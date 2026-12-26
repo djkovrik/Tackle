@@ -3,7 +3,9 @@ package com.sedsoftware.tackle.editor.details.integration
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
+import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.doOnDestroy
+import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.extensions.coroutines.labels
@@ -33,6 +35,8 @@ class EditorAttachmentDetailsComponentDefault(
     private val api: EditorAttachmentDetailsGateways.Api,
     private val dispatchers: TackleDispatchers,
     private val output: (ComponentOutput) -> Unit,
+    private val canEdit: () -> Boolean = { true },
+    private val onSaved: (MediaAttachment) -> Unit = {},
     private val onDismiss: () -> Unit,
 ) : EditorAttachmentDetailsComponent, ComponentContext by componentContext {
 
@@ -46,19 +50,28 @@ class EditorAttachmentDetailsComponentDefault(
             ).create(attachmentType, attachmentUrl, attachmentId, attachmentImageParams)
         }
 
+    private var destroyed = false
+
     init {
+        val back = BackCallback { onBackButtonClick() }
+        backHandler.register(back)
         val scope = CoroutineScope(dispatchers.main)
 
         scope.launch {
             store.labels.collect { label ->
                 when (label) {
-                    is Label.AttachmentDataUpdated -> output(ComponentOutput.StatusEditor.AttachmentDataUpdated)
+                    is Label.AttachmentDataUpdated -> if (canEdit()) {
+                        onSaved(label.media)
+                        output(ComponentOutput.StatusEditor.AttachmentDataUpdated)
+                    }
                     is Label.ErrorCaught -> output(ComponentOutput.Common.ErrorCaught(label.throwable))
                 }
             }
         }
 
         lifecycle.doOnDestroy {
+            destroyed = true
+            backHandler.unregister(back)
             scope.cancel()
         }
     }
@@ -66,22 +79,22 @@ class EditorAttachmentDetailsComponentDefault(
     override val model: Value<Model> = store.asValue().map(stateToModel)
 
     override fun onAttachmentDescriptionInput(text: String) {
-        store.accept(EditorAttachmentDetailsStore.Intent.OnAlternateTextInput(text))
+        if (!destroyed && canEdit()) store.accept(EditorAttachmentDetailsStore.Intent.OnAlternateTextInput(text))
     }
 
     override fun onAttachmentFocusInput(x: Float, y: Float) {
-        store.accept(EditorAttachmentDetailsStore.Intent.OnFocusInput(x, y))
+        if (!destroyed && canEdit()) store.accept(EditorAttachmentDetailsStore.Intent.OnFocusInput(x, y))
     }
 
     override fun onUpdateButtonClick() {
-        store.accept(EditorAttachmentDetailsStore.Intent.SendAttachmentUpdate)
+        if (!destroyed && canEdit()) store.accept(EditorAttachmentDetailsStore.Intent.SendAttachmentUpdate)
     }
 
     override fun onRetryClick() {
-        store.accept(EditorAttachmentDetailsStore.Intent.RetryLoad)
+        if (!destroyed && canEdit()) store.accept(EditorAttachmentDetailsStore.Intent.RetryLoad)
     }
 
     override fun onBackButtonClick() {
-        onDismiss.invoke()
+        if (!destroyed && !store.state.saving) onDismiss.invoke()
     }
 }

@@ -22,6 +22,7 @@ class ExploreTabComponentDefault(
     discoveryApi: DiscoveryApi,
     apiVersion: suspend () -> Int?,
     dispatchers: TackleDispatchers,
+    searchSessionActive: () -> Boolean = { true },
     output: (ComponentOutput) -> Unit,
 ) : ExploreTabComponent, ComponentContext by componentContext {
 
@@ -30,6 +31,7 @@ class ExploreTabComponentDefault(
         api = discoveryApi,
         mastodonApiVersion = apiVersion,
         dispatcher = dispatchers.main,
+        sessionActive = searchSessionActive,
         output = output,
     )
 
@@ -37,13 +39,19 @@ class ExploreTabComponentDefault(
         componentContext = childContext("Explore search"),
         storeFactory = storeFactory,
         api = api,
+        sessionActive = searchSessionActive,
         supportsCollections = { CollectionsComponent.supported(apiVersion()) },
         dispatchers = dispatchers,
         output = output,
     )
 
     init {
-        val subscription = search.model.subscribe { if (it.query.isNotBlank()) discovery.onCloseLink() }
+        val subscription = search.model.subscribe {
+            if (it.query.isNotBlank()) {
+                discovery.editor.value?.cancel()
+                discovery.onCloseLink()
+            }
+        }
         lifecycle.doOnDestroy { subscription.cancel() }
     }
 }

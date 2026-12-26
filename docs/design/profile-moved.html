@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Переезд аккаунта · D08.38 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bike { background: url("photo-samples.png") 99% 1% / 204% 204% }
+header, .row, .stats { display: flex; align-items: center; gap: 12px }
+header { padding: 4px; font-size: 1.25em; font-weight: 600 }
+header strong { flex: 1; font-weight: inherit }
+.cover { height: 96px; overflow: hidden; display: grid; align-content: center }
+.cover::before { content: ""; width: 100%; aspect-ratio: 1; background: url("photo-samples.png") 1% 1% / 204% 204% }
+.profile { padding: 8px 16px 0 }
+.row { justify-content: space-between; flex-wrap: wrap }
+.name { font-size: 1.25em; line-height: 1.25; font-weight: 650 }
+.address { margin-top: 3px; color: var(--muted); font-size: .875em }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface) }
+.cover + .profile .avatar { align-self: start; margin-top: -40px }
+.identity { margin-top: 8px }
+.follow { max-width: 100%; padding: 4px 0; font-size: .875em; font-weight: 600 }
+.follow span { display: grid; place-items: center; width: 100%; padding: 6px 16px; min-height: 40px; border-radius: 20px; background: var(--accent); color: var(--on-accent) }
+.bio { margin: 10px 0; color: inherit }
+.stats { gap: 0; margin: 0 -8px 12px; align-items: stretch }
+.stats > div { display:flex; align-items:center; justify-content:center; min-height:48px; flex: 1; flex-direction: column; gap: 2px; color: var(--muted); font-size: .8125em; padding: 6px 2px }
+.stats b { color: var(--ink); font-weight: 600; font-size: 1.23em }
+.stats.vertical { flex-direction: column }
+.stats.vertical > div { flex-direction: row-reverse; justify-content: space-between; padding-inline: 8px }
+.row { min-height: 48px }
+.row > :nth-child(2) { margin-left: auto }
+.quiet { color: var(--muted); font-size: .875em }
+.back { display: grid; place-items: center; width: 48px }
+.back svg { width: 24px; height: 24px }
+
+.follow svg { width:20px; height:20px }
+.follow.following span { border:0; padding-right:10px; display:flex; align-items:center; gap:4px; background:var(--neutral); color:var(--on-neutral) }
+[hidden] { display:none !important }
+.tags { display:flex; align-items:center; flex-wrap:wrap; column-gap:6px; margin-bottom:8px; color:var(--accent); font-size:.875em; font-weight:600 }
+.tags .chip { max-width:100%; padding:0; text-align:left }
+.tags span { min-width:0; padding:6px 4px }
+.tags { flex-wrap:nowrap }
+.tags .chip:not(.all) { flex:none; max-width:none; white-space:nowrap }
+.tags span { border-radius:12px; padding:6px 10px; background:var(--tint); min-width:48px; text-align:center }
+.more span { color:var(--on-neutral); background:var(--neutral) }
+.tags .all { width:100%; justify-content:start; gap:8px; color:var(--ink); white-space:normal }
+.all b { margin-left:auto; font-weight:500; color:var(--muted) }
+.all svg { width:20px; color:var(--muted) }
+.post { padding: 8px 16px }
+.chip { display:flex; align-items:center; justify-content:center; min-height:48px }
+.scene { scrollbar-gutter:stable; overflow-y:auto; scrollbar-width:thin; position:relative }
+.post header { padding:0; font-size:1em }
+.post .avatar { width:40px; height:40px }
+.message { text-align:center; padding:32px 16px; color:var(--muted) }
+.retry { margin:8px auto 0; padding:0 16px; color:var(--accent); font-weight:600 }
+
+.scene { height:780px; scroll-padding-top:80px }
+.overview > header { position:sticky; top:0; background:var(--surface); z-index:1; min-height:56px }
+.move { margin:12px 0; text-align:left; font-size:.875em; padding:0; gap:10px }
+.move b { display:block; font-weight:600; font-size:1.07em }
+.move svg { width:20px; height:20px; flex:none }
+#A .move { color:var(--accent); flex-direction:column; align-items:start; gap:2px }
+#A .move b { color:var(--ink) }
+#B .move { width:100%; background:var(--neutral); color:var(--on-neutral); padding:10px 12px }
+#B .move .bike { width:36px; height:36px; flex:none; border-radius:50% }
+#B .move svg { margin-left:auto }
+#B .move:hover { background:var(--tint) }
+#C .panel { padding:12px 14px 8px; background:var(--tint); border-radius:12px; margin-top:12px; font-size:.9375em }
+#C .move { margin:6px 0 0; font-size:.94em; font-weight:600 }
+#C .move span { padding:8px 16px; border-radius:20px; background:var(--accent); color:var(--on-accent) }
+.tabs { border-block:1px solid var(--line); display:flex; justify-content:space-around; color:var(--muted); font-size:.875em; font-weight:600 }
+.tabs span { display:flex; align-items:center; white-space:nowrap; padding:0 8px; min-height:48px }
+.tabs span:first-child { color:var(--accent); box-shadow:inset 0 -3px }
+.tabs.compact { justify-content:start }
+.tabs.compact span:not(:first-child) { display:none }
+.post { padding:12px 16px; border-bottom:1px solid var(--line) }
+.post p { color:inherit }
+.post small { display:block; color:var(--muted); font-weight:400; font-size:.8125em }
+.menu { background:var(--neutral); padding:8px 12px; border-radius:12px; font-size:.875em }
+.menu a,.menu button { display:flex; align-items:center; min-height:48px }
+.menu button { color:var(--error); font-weight:600; padding:0 }
+.menu .cancel { color:var(--ink) }
+footer { margin-top:12px }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.38 · Публичный профиль</nav>
+<h1>Переезд аккаунта</h1>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Найдите новый профиль Анны и вернитесь к старым постам. Сравните, насколько легко заметить новый адрес и сколько места остаётся для описания.</p>
+<form>
+  <label>Новый аккаунт<select id="target"><option value="valid">Обычный адрес</option><option value="long">Длинный адрес</option><option value="blank">Пустой ID</option><option value="self">Ссылка на себя</option></select></label>
+  <label>Старый аккаунт<select id="relation"><option value="none">Без подписки</option><option value="following">Вы подписаны</option><option value="requested">Заявка отправлена</option></select></label>
+  <label>Загрузка<select id="load"><option value="ok">Успех</option><option value="error">Сбой при открытии</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<main></main>
+<footer>Данные вымышлены. При пустом ID и ссылке на себя переход скрыт. Управление старой подпиской показано схематично по <a href="profile-follow.html#B">D08.31</a>. Остальные действия профиля, теги и вкладки даны для контекста.</footer>
+<script>
+const variants = [
+  ['A','Текстовая ссылка','Новый адрес со стрелкой под старым. Обе строки открывают профиль.'],
+  ['B','Строка с аватаром','На нейтральном фоне видны аватар и адрес. Нажимается вся строка.'],
+  ['C','Отдельная кнопка','Панель выделена цветом. Для перехода нажмите кнопку под адресом.']
+]
+const byId = id => document.getElementById(id)
+const main = document.querySelector('main')
+const icon = path => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+const chevron = icon('m9 6 6 6-6 6')
+const tags = ['Вело','Фото','Маршруты','Плёнка','Выходные','Город']
+function tagSection() {
+  return '<section class="tags" aria-label="Теги в профиле">'+
+    tags.map(tag => '<div class="chip" data-tag><span>#'+tag+'</span></div>').join('')+
+    '<div class="chip more"><span></span></div><div class="chip all">Теги в профиле<b>'+tags.length+'</b>'+chevron+'</div></section>'
+}
+function fitTags(row) {
+  const buttons = [...row.querySelectorAll('[data-tag]')]
+  const more = row.querySelector('.more')
+  const all = row.querySelector('.all')
+  all.hidden = more.hidden = true
+  buttons.forEach(button => button.hidden = false)
+  const fits = button => button.getBoundingClientRect().right <= row.getBoundingClientRect().right
+  if (fits(buttons.at(-1))) return
+  more.hidden = false
+  for (let i = buttons.length - 1; i > 0; i--) {
+    buttons[i].hidden = true
+    const count = buttons.length - i
+    more.firstElementChild.textContent = '+'+count
+    more.setAttribute('aria-label','Теги в профиле, ещё '+count)
+    if (fits(more)) return
+  }
+  buttons[0].hidden = more.hidden = true
+  all.hidden = false
+}
+
+function measure() {
+  main.querySelectorAll('.overview:not([hidden]) .tags').forEach(fitTags)
+  for (const stats of main.querySelectorAll('.overview:not([hidden]) .stats')) {
+    stats.classList.remove('vertical')
+    const wrapped = [...stats.querySelectorAll('span,b')].some(el => el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1)
+    stats.classList.toggle('vertical',wrapped)
+  }
+
+
+  for (const tabs of main.querySelectorAll('.tabs')) {
+    tabs.classList.remove('compact')
+    tabs.classList.toggle('compact',tabs.scrollWidth > tabs.clientWidth)
+  }
+}
+
+const oldAddress = '@anna@velo.social'
+const back = icon('M20 12H4m8-8-8 8 8 8')
+const down = icon('m6 9 6 6 6-6')
+function moved(id,address) {
+  if (['blank','self'].includes(byId('target').value)) return ''
+  const label = `<b>Аккаунт переехал</b>`
+  if (id === 'A') return `<button class="move">${label}<span>${address} →</span></button>`
+  if (id === 'B') return `<button class="move"><span class="bike"></span><span>${label}${address}</span>${chevron}</button>`
+  return `<div class="panel">${label}<div>${address}</div>
+    <button class="move" aria-label="Открыть новый профиль ${address}"><span>Открыть новый профиль</span></button></div>`
+}
+
+function connect(article) {
+  const scene = article.querySelector('.scene')
+  const address = byId('target').value === 'long'
+    ? '@anna.vetrova.photography@cycling.community.city.social' : '@anna@city.social'
+  let relation = byId('relation').value
+  const following = relation === 'following'
+  const action = following ? 'Отписаться' : 'Отозвать заявку'
+  let position = 0
+  let previous
+  let removed = false
+
+  function show(page) {
+    const current = page === 'new'
+    const handle = current ? address : oldAddress
+    const status = following ? 'Вы подписаны' : 'Заявка отправлена'
+    const control = current || relation === 'none' ? '' :
+      `<button class="follow following" aria-expanded="false"><span>${status}${down}</span></button>`
+    const content = page === 'error' ? `<div class="message" role="alert">Не удалось загрузить профиль<br>${address}
+      <button class="retry">Повторить</button></div>` :
+    `<div class="cover"></div>
+    <div class="profile">
+      <div class="row"><span class="avatar bike"></span>${control}</div>
+      <div class="menu" hidden></div>
+      <div class="identity"><div class="name">Анна Ветрова</div><div class="address">${handle}</div></div>
+      ${current ? '' : moved(article.id,address)}
+      <p class="bio">${current ? 'Теперь пишу здесь. Снимаю город и собираю веломаршруты.' : 'Езжу на велосипеде вдоль озёр. Делюсь маршрутами и снимками из поездок.'}</p>
+      ${tagSection()}
+      <div class="stats">
+        <div><b>${current ? 12 : '1,3 К'}</b><span>Посты</span></div>
+        <div><b>${current ? 86 : 218}</b><span>Подписки</span></div>
+        <div><b>${current ? 513 : removed ? 946 : 947}</b><span>Подписчики</span></div>
+      </div>
+    </div>
+    <div class="tabs"><span>Посты${down}</span><span>Медиа</span><span>Закреплённые</span></div>
+    ${(current ? ['Первый маршрут на новом месте! Завтра встречаемся у северного моста.', 'Спасибо всем, кто нашёл меня здесь.'] :
+      ['Утром на набережной было так тихо, что слышно, как перекатывается галька.', 'В субботу едем вокруг озера. Старт в девять у старой пристани.', 'Нашла короткую дорогу через сосновый лес. Покрытие отличное даже после дождя.'])
+      .map((text,i) => `<section class="post"><header><span class="avatar bike"></span><div>Анна Ветрова<small>${handle} · ${i+1} д.</small></div></header><p>${text}</p></section>`).join('')}
+    `
+    scene.innerHTML = `<div class="overview"><header>
+      ${page === 'old' ? `<span class="back">${back}</span>` : `<button class="return" aria-label="Назад">${back}</button>`}
+      <strong tabindex="-1">Профиль</strong><span class="back">${icon('M5 12h.1M12 12h.1M19 12h.1')}</span>
+    </header>${content}</div>`
+    measure()
+    scene.scrollTop = page === 'old' ? position : 0
+  }
+  function focus(selector) {
+    scene.querySelector(selector).focus({preventScroll:true})
+  }
+  scene.onclick = event => {
+    const button = event.target.closest('button')
+    if (!button) return
+    const menu = scene.querySelector('.menu')
+    const control = scene.querySelector('.follow')
+    if (button.matches('.move')) {
+      previous = scene.firstElementChild
+      position = scene.scrollTop
+      const error = byId('load').value === 'error'
+      show(error ? 'error' : 'new')
+      focus(error ? '.retry' : '.return')
+    } else if (button.matches('.return')) {
+      scene.replaceChildren(previous)
+      measure()
+      scene.scrollTop = position
+      focus('.move')
+    } else if (button.matches('.retry')) {
+      show('new')
+      focus('.return')
+    } else if (button.matches('.cancel') || (button === control && !menu.hidden)) {
+      menu.hidden = true
+      control.setAttribute('aria-expanded','false')
+      focus('.follow')
+    } else if (button === control) {
+      menu.hidden = false
+      control.setAttribute('aria-expanded','true')
+      menu.innerHTML = `${following ? '<a href="profile-follow-settings.html#B">Настройки подписки</a>' : 'Заявка отправлена'}
+        <button class="remove">${action}</button><button class="cancel">Закрыть</button>`
+      menu.querySelector('a,button').focus()
+    } else if (button.matches('.remove')) {
+      menu.innerHTML = `${following ? 'Отписаться от' : 'Отозвать заявку на подписку на'} ${oldAddress}?
+        <button class="cancel">Отмена</button><button class="confirm">${action}</button>`
+      menu.querySelector('.cancel').focus()
+    } else if (button.matches('.confirm')) {
+      removed = following
+      relation = 'none'
+      show('old')
+      focus('strong')
+    }
+  }
+  show('old')
+}
+function render() {
+  document.documentElement.style.setProperty('--width',byId('width').value+'px')
+  document.documentElement.style.setProperty('--scale',byId('scale').value)
+  main.innerHTML = variants.map(([id,title,description]) => `<article id="${id}">
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <div class="viewport scene"></div></article>`).join('')
+  main.querySelectorAll('article').forEach(connect)
+}
+document.querySelector('form').onchange = event => {
+  if (event.target.id !== 'theme') render()
+}
+window.addEventListener('resize',measure)
+render()
+document.fonts.ready.then(measure)
+</script>
+</body>
+</html>

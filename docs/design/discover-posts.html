@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Посты в Обзоре · D08.18 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.tabs { display: flex; position: relative; padding: 6px 0; border-top: 1px solid var(--line) }
+.tabs button { position: relative; flex: 1 }
+.tabs [aria-current] { color: var(--accent) }
+[hidden] { display: none !important }
+
+.scene { display: flex; flex-direction: column; height: 656px }
+.scene > * { flex: none }
+.search, .field, .filters, .result, .row { display: flex; align-items: center }
+.search { padding: 8px 16px }
+.field { flex: 1; min-width: 0; border-radius: 14px; color: var(--on-neutral); background: var(--neutral); padding-left: 14px; gap: 10px; min-height: 48px }
+.field svg { flex: none }
+.filters { overflow-x: auto; padding-inline: 8px; scrollbar-width: none; border-bottom: 1px solid var(--line) }
+.filters button { flex: none; padding: 0 8px; font-size: .8125em; font-weight: 500; color: var(--muted) }
+.filters [aria-pressed=true] { color: var(--accent); font-weight: 600; border-radius: 0; box-shadow: inset 0 -2px }
+.scene .results { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin }
+.tabs button { cursor: default }
+.tabs button:hover { background: transparent }
+.tabs [aria-current] svg { background: var(--tint); padding: 6px 10px; width: 44px; height: 36px }
+.tabs [aria-current] svg { border-radius: 12px }
+
+.scene { position: relative }
+.field { font: inherit; justify-content: start; color: var(--muted) }
+.search { padding-right: 4px; gap: 4px }
+.filters { scrollbar-width: thin }
+.filters button { flex: 1 0 auto; padding-inline: 7px }
+button:disabled { cursor: default }
+button:disabled:hover { background: transparent }
+:root { --warning:#7E5009; --amber:#FFF1D6 }
+:root:has(#theme [value=dark]:checked) { --warning:#FFD38C; --amber:#40301A }
+.post, .selected { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:12px 16px; width:100%; border-radius:0; text-align:left; border-bottom:1px solid var(--line) }
+#A .post { padding-block:10px; gap:4px }
+.author { display:flex; align-items:center; gap:8px }
+.avatar { flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--tint); color:var(--accent); font-size:15px; font-weight:600 }
+.by { display:grid; flex:1; min-width:0 }
+.name { font-size:.9375em; line-height:1.333; font-weight:600 }
+.handle, small { font-size:.8125em; color:var(--muted); line-height:1.385 }
+.post .name, #A .post .handle { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.author small { align-self:start; white-space:nowrap }
+.summary { display:flex; gap:12px; align-items:start }
+.text { flex:1; min-width:0 }
+.post .text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden }
+.warn { background:var(--amber); color:var(--warning); font-size:.875em; padding:8px 12px; border-radius:8px }
+img { display:block; width:100%; aspect-ratio:2; object-fit:cover; border-radius:8px }
+#B .post .summary img { width:64px; height:64px; flex:none }
+.selected .text { font-size:1.125em; line-height:1.389 }
+.selected img { aspect-ratio:auto }
+.message { padding:24px 16px; text-align:center; color:var(--muted) }
+.retry { margin:auto; color:var(--accent); font-weight:600 }
+header { display:flex; align-items:center; padding:4px; gap:8px; font-weight:600; border-bottom:1px solid var(--line) }
+header small { display:block; font-weight:400 }
+.scene .thread { flex:1; min-height:0; overflow:auto }
+footer { margin-top:16px }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.18 · Обзор</nav>
+<h1>Посты в «Обзоре»</h1>
+<p>Нажмите на строку, чтобы открыть обсуждение. Стрелка назад или Esc вернёт вас к тому же посту.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Раздел<select id="source"><option value="popular">Популярные посты</option><option value="link">Посты по ссылке</option></select></label>
+  <label>Сценарий<select id="state">
+    <option value="ready">Обычный список</option><option value="long">Длинные имена и текст</option>
+    <option value="hidden">Медиа скрыты</option><option value="sensitive">Чувствительные фото</option>
+    <option value="filtered">Фильтр поста и размытие фото</option><option value="empty">Пусто</option>
+    <option value="error">Ошибка загрузки</option><option value="more">Ошибка дозагрузки</option>
+  </select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-editor_close" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></symbol>
+  <symbol id="icon-tab_home" viewBox="0 0 24 24"><path d="M3 12C3 9.4 3.7 8.3 5.7 6.8L8.7 4.55C11 2.8 13 2.8 15.3 4.55L18.3 6.8C20.3 8.3 21 9.4 21 12V16.3Q21 21 16.7 21Q15 21 15 19.3V16.5a3 3 0 0 0-6 0V19.3Q9 21 7.3 21Q3 21 3 16.3Z"/></symbol>
+  <symbol id="icon-tab_explore" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21"/></symbol>
+  <symbol id="icon-tab_publications" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.35,8.52Q17,7 15.48,7.65L11.52,9.35Q10,10 9.35,11.52L7.65,15.48Q7,17 8.52,16.35L12.48,14.65Q14,14 14.65,12.48Z"/></symbol>
+  <symbol id="icon-tab_notifications" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/></symbol>
+  <symbol id="icon-tab_profile" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 19C4 12 20 12 20 19Q20 21 17 21H7Q4 21 4 19Z"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.7 5M20 4v6h-6"/></symbol>
+  <symbol id="icon-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="icon-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+<main></main>
+<footer>Примеры вымышлены. Обсуждение и повтор загрузки показаны упрощённо. Поиск и вкладки даны для контекста. <a href="explore-home.html#B">Обзор</a> · <a href="discover-links.html#C">Ссылки</a> · <a href="post-warnings.html#B">Предупреждения</a> · <a href="thread-focus.html#B">Обсуждение</a></footer>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+const tabs = [
+  ['tab_home', 'Главная'], ['tab_explore', 'Обзор'], ['tab_publications', 'Публикации'],
+  ['tab_notifications', 'Уведомления'], ['tab_profile', 'Профиль']
+]
+
+const variants = [
+  ['A','Как в поиске','Адрес и до трёх строк текста. Вложения без текста обозначены подписью.'],
+  ['B','Утверждён гибрид B + C','Справа от текста — фото 64 × 64 dp. Фото без текста занимает всю ширину, как в C.'],
+  ['C','Широкое фото','Та же шапка и до трёх строк текста. Фото под ними занимает всю ширину.']
+]
+const examples = [
+  {name:'Анна Лесная', handle:'anna@velo.social', time:'12 мин', text:'Открыли велодорожку вдоль озера! Теперь от моста до пристани можно доехать за двадцать минут. У воды поставили скамейки и питьевой фонтанчик.', image:'link-sample', alt:'Велодорожка у озера'},
+  {name:'Илья Соколов', handle:'ilya@city.social', time:'28 мин', text:'Кто завтра едет к озеру? Встречаемся у моста в девять.'},
+  {name:'Велоклуб', handle:'club@velo.social', time:'42 мин', warning:'Результаты гонки'},
+  {name:'Лиза Морина', handle:'lisa@photo.social', time:'1 ч', image:'single-sample', alt:'Маяк на закате'},
+  {name:'Павел', handle:'pavel@city.social', time:'2 ч', text:'На северном берегу открылся прокат. Есть и детские велосипеды.'},
+  {name:'Даша', handle:'dasha@velo.social', time:'3 ч', text:'За маяком ещё идёт ремонт. Объезд через парк уже отметили на карте.'},
+  {name:'Городской транспорт', handle:'bus@city.social', time:'4 ч', text:'В выходные до пристани будет ходить дополнительный автобус.'},
+  {name:'Миша', handle:'misha@velo.social', time:'5 ч', text:'У моста поставили станцию для ремонта велосипедов. Насос тоже есть.'}
+]
+const get = id => document.getElementById(id)
+function render() {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  const state = get('state').value
+  const link = get('source').value === 'link'
+  const data = examples.map((post,i) => {
+    if (state==='filtered' && !i) return {...post, filtered:true}
+    if (state==='long' && !i) return {...post, name:'Анна Лесная · Велопутешествия по северному побережью',handle:'anna.lesnaya@cycling.northern-coast.example',text:post.text+' #велопутешествияпосеверномупобережью'}
+    return post
+  })
+  document.querySelector('main').replaceChildren()
+  for (const [id,title,detail] of variants) {
+    const panel = document.createElement('article')
+    panel.id = id
+    panel.innerHTML = `
+      <h2><span>${id}</span>${title}</h2><p>${detail}</p>
+      <div class="scene viewport">
+        <div class="search">
+          <button class="field" disabled>${icon('tab_explore')}Поиск</button>
+          <button class="refresh" aria-label="Обновить">${icon('refresh')}</button>
+        </div>
+        <div class="filters">${['Теги','Посты','Ссылки','Люди'].map(t => `<button disabled aria-pressed="${t==='Посты'}">${t}</button>`).join('')}</div>
+        <div class="results" tabindex="0" aria-live="polite"></div>
+        <nav class="tabs" aria-label="Вкладки ${id}">
+          ${tabs.map(([key,name],i) => `<button disabled aria-label="${name}" ${i===1?'aria-current="page"':''}>${icon(key)}</button>`).join('')}
+        </nav>
+      </div>`
+    document.querySelector('main').append(panel)
+    const find = selector => panel.querySelector(selector)
+    const results = find('.results')
+    if (link) {
+      find('.filters').remove()
+      find('.field').outerHTML = '<a href="discover-links.html#C" aria-label="К списку ссылок" style="display:grid;place-items:center;width:48px;height:48px;color:inherit">'+icon('back')+'</a><strong style="flex:1">Посты по ссылке<br><small>velo.example/lake</small></strong>'
+    }
+    function content(post, full=false) {
+      const compact = id==='A' && !full
+      const handle = `<span class="handle">@${post.handle}</span>`
+      const author = compact ? handle : `<span class="author">
+        <span class="avatar" aria-hidden="true">${post.name[0]}</span>
+        <span class="by"><span class="name">${post.name}</span>${handle}</span>
+        ${full?'':`<small>${post.time}</small>`}</span>`
+      if (post.filtered || post.warning) {
+        return author + `<span class="warn">${post.filtered?'Пост скрыт фильтром':'Предупреждение · '+post.warning}</span>`
+      }
+      const hidden = post.image && ({hidden:'Медиа скрыты', sensitive:'Чувствительное фото скрыто', filtered:'Фото скрыто фильтром'})[state]
+      const photo = post.image && !compact && !hidden ? `<img src="${post.image}.png" alt="${post.alt}">` : ''
+      const inline = id==='B' && !full && post.text
+      const text = post.text || (compact && !hidden ? 'Вложения' : '')
+      const summary = text ? `<span class="summary"><span class="text">${text}</span>${inline?photo:''}</span>` : ''
+      return author + summary + (inline?'':photo) + (hidden?`<span class="warn">${hidden}</span>`:'')
+    }
+    function row(i) {
+      return `<button class="post" data-post="${i}">${content(data[i])}</button>`
+    }
+    function show(mode) {
+      if (mode==='empty') {
+        results.innerHTML = `<div class="message">${link?'По этой ссылке пока нет постов':'Популярных постов пока нет'}</div>`
+        return
+      }
+      const error = mode==='error'
+      const more = mode==='more'
+      results.innerHTML = error ? '' : data.slice(0,more?4:data.length).map((_,i)=>row(i)).join('')
+      if (error || more) results.insertAdjacentHTML('beforeend',`<div class="message" role="alert">
+        Не удалось загрузить ${more?'следующие ':''}посты.<button class="retry">Повторить</button></div>`)
+    }
+    show(state)
+    find('.refresh').onclick = () => {
+      show('ready')
+      results.scrollTop = 0
+    }
+    results.onclick = event => {
+      if (event.target.closest('.retry')) {
+        const start = results.querySelectorAll('.post').length
+        find('.message').remove()
+        results.insertAdjacentHTML('beforeend',data.slice(start).map((_,i)=>row(i+start)).join(''))
+        find(`[data-post="${start}"]`).focus()
+        return
+      }
+      const button = event.target.closest('.post')
+      if (!button) return
+      const post = data[button.dataset.post]
+      const position = results.scrollTop
+      const previous = panel.querySelectorAll('.search, .filters, .results')
+      previous.forEach(el=>el.hidden=true)
+      const thread = document.createElement('div')
+      thread.className = 'thread'
+      thread.innerHTML = `<header><button class="back" aria-label="Назад">${icon('back')}</button>Обсуждение</header>
+        <section class="selected" aria-label="Выбранный пост">${content(post,true)}<small>${post.time} назад</small></section>`
+      find('.tabs').before(thread)
+      find('.back').onclick = () => {
+        thread.remove()
+        previous.forEach(el=>el.hidden=false)
+        results.scrollTop = position
+        button.focus({preventScroll:true})
+      }
+      find('.back').focus({preventScroll:true})
+    }
+    panel.onkeydown = event => {
+      if (event.key==='Escape') find('.back')?.click()
+    }
+  }
+}
+document.querySelector('form').onchange = render
+render()
+</script>
+</body></html>

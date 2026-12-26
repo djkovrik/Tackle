@@ -55,6 +55,20 @@ class CollectionsApiTest {
     }
 
     @Test
+    fun byLinkAndSensitiveProfileCarryExactUnicodeMetadata() = runTest {
+        val calls = requests(Reply(wrapped), Reply(wrapped)) {
+            val draft = CollectionDraft("🚲", "Новое")
+            val created = createCollection(draft)
+            updateCollection(created.id, draft.copy(discoverable = true, sensitive = true))
+        }
+        val create = """{"name":"🚲","description":"Новое","discoverable":false,"sensitive":false}"""
+        val edit = """{"name":"🚲","description":"Новое","discoverable":true,"sensitive":true}"""
+        assertThat(calls).isEqualTo(
+            listOf("POST /api/v1/collections Bearer token [$create]", "PATCH /api/v1/collections/007 Bearer token [$edit]")
+        )
+    }
+
+    @Test
     fun writesOnlyMetadataAndAcceptsEmptyDeleteResponse() = runTest {
         val calls = requests(Reply(wrapped), Reply(wrapped), Reply()) {
             val draft = CollectionDraft("Artists", discoverable = true)

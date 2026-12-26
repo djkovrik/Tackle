@@ -1,0 +1,9 @@
+<resources>
+    <string name="editor_remaining">Characters remaining: %1$d</string>
+    <plurals name="editor_remove">
+        <item quantity="one">Remove %1$d character</item>
+        <item quantity="other">Remove %1$d characters</item>
+    </plurals>
+    <string name="window_close_editor">Your unsent post will be lost.</string>
+    <string name="window_close_editor_media">Your unsent post and its attachments will be lost.</string>
+</resources>

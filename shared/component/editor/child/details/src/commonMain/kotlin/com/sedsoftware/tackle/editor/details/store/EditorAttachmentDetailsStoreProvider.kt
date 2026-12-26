@@ -67,7 +67,7 @@ internal class EditorAttachmentDetailsStoreProvider(
                 onIntent<Intent.SendAttachmentUpdate> {
                     val current = state()
                     if (!current.dataChanged) return@onIntent
-                    dispatch(Msg.Loading)
+                    dispatch(Msg.Saving)
                     launch {
                         unwrap(
                             result = withContext(ioContext) {
@@ -79,7 +79,7 @@ internal class EditorAttachmentDetailsStoreProvider(
                             },
                             onSuccess = { attachment: MediaAttachment ->
                                 dispatch(Msg.AttachmentLoaded(attachment))
-                                publish(Label.AttachmentDataUpdated)
+                                publish(Label.AttachmentDataUpdated(attachment))
                             },
                             onError = { throwable: Throwable ->
                                 dispatch(Msg.SaveFailed)
@@ -94,24 +94,31 @@ internal class EditorAttachmentDetailsStoreProvider(
                 }
 
                 onIntent<Intent.OnFocusInput> {
-                    if (state().editable && it.x in -1f..1f && it.y in -1f..1f) dispatch(Msg.FocusInput(it.x to it.y))
+                    val visual = attachmentType == MediaAttachmentType.IMAGE || attachmentType == MediaAttachmentType.VIDEO
+                    val valid = it.x in -1f..1f && it.y in -1f..1f
+                    val hasSource = visual && attachmentUrl.isNotBlank()
+                    if (hasSource && state().editable && valid) {
+                        dispatch(Msg.FocusInput(it.x to it.y))
+                    }
                 }
             },
             reducer = { msg ->
                 when (msg) {
                     is Msg.AttachmentLoaded -> copy(
                         loading = false,
+                        saving = false,
                         initialDescription = msg.attachment.description,
                         description = msg.attachment.description,
                         initialFocus = msg.attachment.meta?.focus?.let { it.x to it.y } ?: (0f to 0f),
                         focus = msg.attachment.meta?.focus?.let { it.x to it.y } ?: (0f to 0f),
                     )
 
-                    is Msg.DescriptionInput -> copy(description = msg.text)
-                    is Msg.FocusInput -> copy(focus = msg.focus)
+                    is Msg.DescriptionInput -> copy(description = msg.text, saveFailed = false)
+                    is Msg.FocusInput -> copy(focus = msg.focus, saveFailed = false)
                     Msg.Loading -> copy(loading = true, loadFailed = false)
                     Msg.LoadFailed -> copy(loading = false, loadFailed = true)
-                    Msg.SaveFailed -> copy(loading = false)
+                    Msg.Saving -> copy(loading = true, saving = true, saveFailed = false)
+                    Msg.SaveFailed -> copy(loading = false, saving = false, saveFailed = true)
                 }
             },
         ) {}
@@ -124,6 +131,7 @@ internal class EditorAttachmentDetailsStoreProvider(
         data class AttachmentLoaded(val attachment: MediaAttachment) : Msg
         data class DescriptionInput(val text: String) : Msg
         data class FocusInput(val focus: Pair<Float, Float>) : Msg
+        data object Saving : Msg
         data object Loading : Msg
         data object LoadFailed : Msg
         data object SaveFailed : Msg

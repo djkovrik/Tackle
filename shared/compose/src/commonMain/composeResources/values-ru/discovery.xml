@@ -1,5 +1,4 @@
 <resources>
-    <string name="discovery_trending">Сейчас популярно</string>
     <string name="discovery_links">Ссылки</string>
     <string name="discovery_directory">Каталог</string>
     <string name="discovery_suggestions">Кого читать</string>
@@ -8,15 +7,26 @@
     <string name="discovery_local">Только местные</string>
     <string name="discovery_hide">Скрыть рекомендацию @%1$s</string>
     <string name="discovery_followed_tags">Подписки на теги</string>
-    <string name="discovery_history">Публикаций за 7 дней: %1$s</string>
-    <string name="discovery_no_history">Нет данных об активности</string>
+    <string name="discovery_period">Постов за 7 дней</string>
+    <string name="discovery_daily">По дням от раннего к позднему: %1$s</string>
+    <string name="discovery_following">Вы подписаны на тег</string>
+    <string name="discovery_not_following">Вы не подписаны на тег</string>
+    <plurals name="discovery_week">
+        <item quantity="one">%1$s публикация за 7 дней</item>
+        <item quantity="few">%1$s публикации за 7 дней</item>
+        <item quantity="many">%1$s публикаций за 7 дней</item>
+        <item quantity="other">%1$s публикаций за 7 дней</item>
+    </plurals>
     <string name="discovery_empty">Пока ничего нет</string>
     <string name="discovery_empty_followed">Откройте тег и подпишитесь на него, чтобы он появился здесь.</string>
     <string name="discovery_load_error">Не удалось загрузить раздел.</string>
     <string name="discovery_save_error">Не удалось сохранить изменение.</string>
     <string name="discovery_tag_error">Не удалось загрузить информацию о теге.</string>
     <string name="discovery_link_error">Публикации по этой ссылке больше недоступны.</string>
-    <string name="discovery_link_posts">Показать публикации с этой ссылкой</string>
+    <string name="discovery_site">Открыть сайт</string>
+    <string name="discovery_site_failed">Не удалось открыть сайт.</string>
+    <string name="discovery_actions">Действия со ссылкой</string>
+    <string name="discovery_link_posts">Посты по ссылке</string>
     <string name="discovery_links_disabled">На этом сервере ленты ссылок недоступны.</string>
     <string name="discovery_back_links">К ссылкам</string>
 </resources>

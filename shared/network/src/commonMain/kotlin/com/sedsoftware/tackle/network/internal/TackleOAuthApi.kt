@@ -28,6 +28,8 @@ internal class TackleOAuthApi(
         val flow: CodeAuthFlow = authFlowFactory.createAuthFlow(client)
         return try {
             flow.getAccessToken(configureAuthUrl = {
+                // OIDC 0.12.1 also appends the token-exchange secret to the browser query.
+                parameters.remove("client_secret")
                 if (registration == null) {
                     parameters.append("force_login", "true")
                 } else {

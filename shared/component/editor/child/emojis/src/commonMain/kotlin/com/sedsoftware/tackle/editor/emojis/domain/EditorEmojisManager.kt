@@ -3,7 +3,11 @@ package com.sedsoftware.tackle.editor.emojis.domain
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.editor.emojis.EditorEmojisGateways
 import com.sedsoftware.tackle.utils.extension.toLocalDateCustom
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -16,18 +20,23 @@ internal class EditorEmojisManager(
     private val today: LocalDate = today(),
 ) {
 
+    fun isCurrentSession(): Boolean = settings.isCurrentSession()
+
     suspend fun fetchServerEmojis(): Result<Unit> = runCatching {
+        if (!isCurrentSession()) return@runCatching
         val lastSyncDate: LocalDate = settings.emojiLastCachedTimestamp.toLocalDateCustom()
 
         if (isDateNotToday(lastSyncDate)) {
             val response: List<CustomEmoji> = api.getServerEmojis()
+            currentCoroutineContext().ensureActive()
+            if (!isCurrentSession()) return@runCatching
             database.insertEmojis(response)
-            settings.emojiLastCachedTimestamp = today.toString()
+            if (isCurrentSession()) settings.emojiLastCachedTimestamp = today.toString()
         }
     }
 
-    suspend fun observeCachedEmojis(): Flow<Map<String, List<CustomEmoji>>> {
-        return database.observeEmojis()
+    fun observeCachedEmojis(): Flow<Map<String, List<CustomEmoji>>> = flow {
+        if (isCurrentSession()) emitAll(database.observeEmojis())
     }
 
     private fun isDateNotToday(first: LocalDate): Boolean =

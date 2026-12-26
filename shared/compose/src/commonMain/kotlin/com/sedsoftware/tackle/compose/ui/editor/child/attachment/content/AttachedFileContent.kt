@@ -1,371 +1,233 @@
 package com.sedsoftware.tackle.compose.ui.editor.child.attachment.content
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.getTypeTitle
 import com.sedsoftware.tackle.compose.extension.hasError
-import com.sedsoftware.tackle.compose.extension.isProcessing
 import com.sedsoftware.tackle.compose.extension.hasVideoThumbnail
-import com.sedsoftware.tackle.compose.model.AttachedFilePreviewType
-import com.sedsoftware.tackle.compose.theme.TackleScreenPreview
-import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
+import com.sedsoftware.tackle.compose.extension.isProcessing
 import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
+import com.sedsoftware.tackle.editor.attachments.model.AttachedFile.Status
 import com.sedsoftware.tackle.utils.extension.isImage
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
 import tackle.shared.compose.generated.resources.Res
-import tackle.shared.compose.generated.resources.common_delete
-import tackle.shared.compose.generated.resources.status_menu_edit
+import tackle.shared.compose.generated.resources.common_retry
 import tackle.shared.compose.generated.resources.editor_attachment_failed
-import tackle.shared.compose.generated.resources.editor_delete
-import tackle.shared.compose.generated.resources.editor_done
-import tackle.shared.compose.generated.resources.editor_edit
+import tackle.shared.compose.generated.resources.editor_attachment_processing
+import tackle.shared.compose.generated.resources.editor_file_add_alt
+import tackle.shared.compose.generated.resources.editor_file_edit_alt
+import tackle.shared.compose.generated.resources.editor_file_ready
+import tackle.shared.compose.generated.resources.editor_file_remove
+import tackle.shared.compose.generated.resources.editor_file_retry
+import tackle.shared.compose.generated.resources.editor_file_waiting
 import tackle.shared.compose.generated.resources.preview_sample
+import kotlin.math.roundToInt
+
+private val overlay = Color.Black.copy(alpha = 0.84f)
 
 @Composable
 internal fun AttachedFileContent(
     attachment: AttachedFile,
+    number: Int,
+    single: Boolean,
+    enabled: Boolean,
+    onRetry: () -> Unit,
+    onDelete: () -> Unit,
+    onEdit: () -> Unit,
+    removeFocus: FocusRequester,
+    altFocus: FocusRequester,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
-    onRetry: () -> Unit = {},
-    onDelete: () -> Unit = {},
-    onEdit: () -> Unit = {},
     previewImage: @Composable (() -> Unit)? = null,
 ) {
-    val animatedProgress: Float by animateFloatAsState(
-        targetValue = attachment.uploadProgress,
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-    )
-
-    val animatedProgressAlpha: Float by animateFloatAsState(
-        targetValue = if (attachment.status == AttachedFile.Status.LOADED) 0.5f else 1f,
-        animationSpec = tween(easing = LinearEasing)
-    )
-
-    val animatedDoneIconState: Float by animateFloatAsState(
-        targetValue = if (attachment.status == AttachedFile.Status.LOADED) 1f else 0f,
-        animationSpec = tween(
-            easing = LinearEasing,
-            durationMillis = LOADED_ICON_ANIM_DURATION,
-        )
-    )
-
-    val animatedEditIconState: Float by animateFloatAsState(
-        targetValue = if (attachment.status == AttachedFile.Status.LOADED) 1f else 0f,
-        animationSpec = tween(
-            easing = LinearEasing,
-            durationMillis = LOADED_ICON_ANIM_DURATION,
-        )
-    )
-
-    Column(
-        modifier = modifier
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(
-                    alpha = 0.25f,
-                ),
-                shape = MaterialTheme.shapes.medium
-            )
-            .clip(shape = MaterialTheme.shapes.medium),
-    ) {
-        // Image
+    val photo = attachment.file.isImage
+    val colors = MaterialTheme.colorScheme
+    val removeLabel = stringResource(Res.string.editor_file_remove, number, attachment.file.name)
+    val remove: @Composable () -> Unit = {
         Box(
+            Modifier.focusRequester(removeFocus).testTag("attachment:remove:${attachment.id}")
+                .semantics { contentDescription = removeLabel }
+                .clickable(enabled = enabled, role = Role.Button, onClick = onDelete).size(48.dp),
             contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(height = 200.dp)
         ) {
-            AnimatedContent(
-                targetState = when {
-                    attachment.file.isImage && previewImage != null -> AttachedFilePreviewType.PREVIEW_STUB
-                    attachment.file.isImage && previewImage == null -> AttachedFilePreviewType.LOCAL_IMAGE
-                    attachment.hasVideoThumbnail -> AttachedFilePreviewType.VIDEO_THUMBNAIL
-                    else -> AttachedFilePreviewType.GENERIC_STUB
-                },
-                transitionSpec = {
-                    fadeIn() togetherWith fadeOut()
-                },
-            ) { state: AttachedFilePreviewType ->
-                when (state) {
-                    AttachedFilePreviewType.PREVIEW_STUB -> {
-                        previewImage?.invoke()
-                    }
-
-                    AttachedFilePreviewType.LOCAL_IMAGE -> {
-                        AttachedFileImageThumbnail(
-                            file = attachment.file,
-                        )
-                    }
-
-                    AttachedFilePreviewType.VIDEO_THUMBNAIL -> {
-                        AttachedFileVideoThumbnail(
-                            url = attachment.serverCopy?.previewUrl.orEmpty(),
-                        )
-                    }
-
-                    AttachedFilePreviewType.GENERIC_STUB -> {
-                        AttachedFileContentGeneric(
-                            attachment = attachment,
-                        )
-                    }
-                }
+            AtlasGlyph(
+                AtlasIcon.ATTACHMENT_CANCEL,
+                Modifier.background(if (photo) overlay else Color.Transparent, CircleShape).padding(6.dp).size(20.dp),
+                tint = if (photo) Color.White else colors.onSurfaceVariant,
+            )
+        }
+    }
+    val action: @Composable () -> Unit = {
+        when (attachment.status) {
+            Status.LOADED -> if (!attachment.serverCopy?.id.isNullOrBlank()) {
+                AttachmentAction(attachment, number, enabled, onEdit, Modifier.focusRequester(altFocus))
             }
-
-            // Upload failed indicator
-            if (enabled && attachment.hasError) {
-                AttachedFileUploadFailed(
-                    onClick = onRetry,
-                    indicatorSize = 48.dp,
-                    modifier = Modifier
-                        .padding(all = 16.dp)
-                        .align(alignment = Alignment.TopEnd)
-                )
+            Status.ERROR -> AttachmentAction(attachment, number, enabled, onRetry)
+            Status.PENDING, Status.LOADING -> if (photo) UploadStatus(attachment)
+        }
+    }
+    if (photo) {
+        val description = attachment.serverCopy?.description.orEmpty()
+        Box(modifier.clip(TackleShapes.media)) {
+            Box(Modifier.matchParentSize().semantics {
+                contentDescription = description.ifBlank { attachment.file.name }
+            }) {
+                if (previewImage != null) previewImage() else AttachedFileImageThumbnail(attachment.file, Modifier.fillMaxSize())
             }
-
-            if (attachment.isProcessing) {
-                AttachedFileProcessing(
-                    modifier = Modifier
-                        .padding(all = 16.dp)
-                        .align(alignment = Alignment.BottomEnd)
-                )
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = if (single) 204.dp else 124.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(Modifier.align(Alignment.End)) { remove() }
+                action()
             }
         }
-
-        Column(
-            modifier = Modifier
-                .background(
-                    color = if (attachment.hasError) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        containerColor
-                    }
-                )
-                .fillMaxWidth()
-                .padding(all = 4.dp)
+    } else {
+        Row(
+            modifier.heightIn(min = 92.dp).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Progress
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .alpha(alpha = animatedProgressAlpha)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-
-            // Info bar
-            // (size + media type) --- buttons: edit - retry - delete
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(resource = attachment.getTypeTitle()),
-                            color = if (attachment.hasError) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                contentColor
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
-                        )
-
-                        Image(
-                            painter = painterResource(resource = Res.drawable.editor_done),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(color = contentColor),
-                            modifier = Modifier
-                                .size(size = 14.dp)
-                                .alpha(alpha = animatedDoneIconState)
-                                .scale(scale = animatedDoneIconState)
-                        )
-                    }
-                    Text(
-                        text = if (attachment.hasError) {
-                            stringResource(resource = Res.string.editor_attachment_failed)
-                        } else {
-                            attachment.file.sizeLabel
-                        },
-                        color = if (attachment.hasError) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            contentColor.copy(alpha = 0.75f)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+            Box(Modifier.size(64.dp, 72.dp).clip(TackleShapes.media)) {
+                if (attachment.hasVideoThumbnail) {
+                    AttachedFileVideoThumbnail(attachment.serverCopy)
+                } else {
+                    AttachedFileContentGeneric(attachment)
                 }
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(attachment.file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                UploadStatus(attachment)
+            }
+            action()
+            remove()
+        }
+    }
+}
 
-                Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
-
-                AttachmentActions(
-                    loaded = attachment.status == AttachedFile.Status.LOADED,
-                    enabled = enabled,
-                    contentColor = contentColor,
-                    editScale = animatedEditIconState,
-                    onEdit = onEdit,
-                    onDelete = onDelete,
-                )
+@Composable
+private fun AttachmentAction(
+    attachment: AttachedFile,
+    number: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val retry = attachment.hasError
+    val photo = attachment.file.isImage
+    val hasAlt = !attachment.serverCopy?.description.isNullOrBlank()
+    val label = stringResource(
+        when {
+            retry -> Res.string.editor_file_retry
+            hasAlt -> Res.string.editor_file_edit_alt
+            else -> Res.string.editor_file_add_alt
+        },
+        number, attachment.file.name,
+    )
+    val colors = MaterialTheme.colorScheme
+    val tint = when {
+        retry && photo -> colors.onError
+        retry -> colors.error
+        photo -> Color.White
+        else -> colors.primary
+    }
+    val background = when {
+        !photo -> Color.Transparent
+        retry -> colors.error
+        else -> overlay
+    }
+    val action = if (retry) "retry" else "alt"
+    Box(
+        modifier.testTag("attachment:$action:${attachment.id}").semantics { contentDescription = label }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).tackleActionSize().padding(4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.background(background, TackleShapes.media).padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (retry) {
+                if (photo) {
+                    Text(stringResource(Res.string.common_retry), color = tint, style = MaterialTheme.typography.labelLarge)
+                } else {
+                    AtlasGlyph(AtlasIcon.AUTH_RETRY, tint = tint)
+                }
+            } else {
+                AtlasGlyph(if (hasAlt) AtlasIcon.ATTACHMENT_DONE else AtlasIcon.EDITOR_ADD, Modifier.size(20.dp), tint)
+                Text("ALT", color = tint, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
 }
 
 @Composable
-private fun AttachmentActions(
-    loaded: Boolean,
-    enabled: Boolean,
-    contentColor: Color,
-    editScale: Float,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val tint = contentColor.copy(alpha = if (enabled) 0.75f else 0.38f)
-    Row {
-        if (loaded) {
-            IconButton(enabled = enabled, onClick = onEdit) {
-                Icon(
-                    painterResource(resource = Res.drawable.editor_edit),
-                    contentDescription = stringResource(Res.string.status_menu_edit),
-                    tint = tint,
-                    modifier = Modifier.alpha(editScale).scale(editScale).size(24.dp),
-                )
-            }
-        }
-        IconButton(enabled = enabled, onClick = onDelete) {
-            Icon(
-                painterResource(resource = Res.drawable.editor_delete),
-                contentDescription = stringResource(Res.string.common_delete),
-                tint = tint,
-                modifier = Modifier.size(24.dp),
-            )
+private fun UploadStatus(attachment: AttachedFile) {
+    val photo = attachment.file.isImage
+    val progress = attachment.uploadProgress.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    val percent = 100
+    val status = when {
+        attachment.isProcessing -> stringResource(Res.string.editor_attachment_processing)
+        attachment.hasError -> stringResource(Res.string.editor_attachment_failed)
+        attachment.status == Status.LOADED -> stringResource(Res.string.editor_file_ready)
+        attachment.status == Status.PENDING -> stringResource(Res.string.editor_file_waiting)
+        else -> "${(progress * percent).roundToInt()}%"
+    }
+    val colors = MaterialTheme.colorScheme
+    val tint = when {
+        photo -> Color.White
+        attachment.hasError -> colors.error
+        else -> colors.onSurfaceVariant
+    }
+    Column(if (photo) Modifier.padding(8.dp).background(overlay, TackleShapes.media).padding(6.dp) else Modifier) {
+        Text(
+            if (photo) status else "${stringResource(attachment.getTypeTitle())} · $status",
+            style = MaterialTheme.typography.bodySmall,
+            color = tint,
+        )
+        if (attachment.status == Status.LOADING && !attachment.isProcessing) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = tint)
         }
     }
 }
-
-private const val LOADED_ICON_ANIM_DURATION = 150
 
 @Composable
 internal fun AttachmentPreviewImageStub() {
     Image(
-        painter = painterResource(resource = Res.drawable.preview_sample),
+        painter = painterResource(Res.drawable.preview_sample),
         contentScale = ContentScale.Crop,
         contentDescription = null,
+        modifier = Modifier.fillMaxSize(),
     )
-}
-
-@Preview
-@Composable
-private fun AttachedFileContentPreview() {
-    val platformFile = PlatformFileWrapper(
-        name = "test.jpg",
-        extension = "jpg",
-        path = "",
-        mimeType = "image/jpeg",
-        size = 0L,
-        sizeLabel = "123 Mb",
-        readBytes = { ByteArray(0) },
-    )
-
-    val image = AttachedFile(id = "id", file = platformFile, status = AttachedFile.Status.LOADING, uploadProgress = 0.75f)
-
-    TackleScreenPreview {
-        Column {
-            // Image
-            Box(modifier = Modifier.width(width = 420.dp).padding(all = 8.dp)) {
-                AttachedFileContent(attachment = image) {
-                    AttachmentPreviewImageStub()
-                }
-            }
-            // Error
-            Box(modifier = Modifier.width(width = 420.dp).padding(all = 8.dp)) {
-                AttachedFileContent(attachment = image.copy(status = AttachedFile.Status.ERROR))
-            }
-            // Loaded
-            Box(modifier = Modifier.width(width = 420.dp).padding(all = 8.dp)) {
-                AttachedFileContent(attachment = image.copy(status = AttachedFile.Status.LOADED)) {
-                    AttachmentPreviewImageStub()
-                }
-            }
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun AttachedFileContentPlaceholdersPreview() {
-    val platformFile = PlatformFileWrapper(
-        name = "test.jpg",
-        extension = "jpg",
-        path = "",
-        mimeType = "image/jpeg",
-        size = 0L,
-        sizeLabel = "123 Mb",
-        readBytes = { ByteArray(0) },
-    )
-
-    val image = AttachedFile(id = "id", file = platformFile, status = AttachedFile.Status.LOADING, uploadProgress = 0.75f)
-
-    TackleScreenPreview {
-        Column {
-            // Audio
-            Box(modifier = Modifier.width(width = 420.dp).padding(all = 8.dp)) {
-                AttachedFileContent(attachment = image.copy(file = platformFile.copy(mimeType = "audio")))
-            }
-            // Video
-            Box(modifier = Modifier.width(width = 420.dp).padding(all = 8.dp)) {
-                AttachedFileContent(attachment = image.copy(file = platformFile.copy(mimeType = "video")))
-            }
-            // Unknown
-            Box(modifier = Modifier.width(width = 420.dp).padding(all = 8.dp)) {
-                AttachedFileContent(attachment = image.copy(file = platformFile.copy(mimeType = "abc")))
-            }
-        }
-    }
 }

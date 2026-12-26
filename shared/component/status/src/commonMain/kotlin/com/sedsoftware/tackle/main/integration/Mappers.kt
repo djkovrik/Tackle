@@ -18,11 +18,16 @@ internal val stateToModel: (State) -> Model = {
         isOwn = it.isOwn,
         menuVisible = it.menuVisible,
         menuActions = it.menuActions,
+        deleteConfirmation = it.deleteConfirmation,
+        deleting = it.deleting,
+        deleteFailed = it.deleteFailed,
         translation = it.translation,
         translationInProgress = it.translationInProgress,
         translationDisplayed = it.translationDisplayed,
         mediaHiddenOverride = it.mediaHiddenOverride,
         spoilerExpandedOverride = it.spoilerExpandedOverride,
         pollInProgress = it.pollInProgress,
+        pollSubmitting = it.pollSubmitting,
+        pollFailed = it.pollFailed,
     )
 }

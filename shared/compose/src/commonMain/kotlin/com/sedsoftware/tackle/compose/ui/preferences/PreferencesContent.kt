@@ -1,46 +1,72 @@
 package com.sedsoftware.tackle.compose.ui.preferences
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.sedsoftware.tackle.compose.TackleScreenTemplate
+import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
+import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
+import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
+import com.sedsoftware.tackle.compose.ui.reactions.featureBack
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent.Model
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.common_cancel
 import tackle.shared.compose.generated.resources.common_retry
-import tackle.shared.compose.generated.resources.editor_back
+import tackle.shared.compose.generated.resources.preferences_session
+import tackle.shared.compose.generated.resources.preferences_account
+import tackle.shared.compose.generated.resources.preferences_cache_summary
 import tackle.shared.compose.generated.resources.preferences_clear
 import tackle.shared.compose.generated.resources.preferences_clear_failed
 import tackle.shared.compose.generated.resources.preferences_clear_retry
 import tackle.shared.compose.generated.resources.preferences_cleared
 import tackle.shared.compose.generated.resources.preferences_clearing
+import tackle.shared.compose.generated.resources.preferences_confirm
+import tackle.shared.compose.generated.resources.preferences_confirm_title
 import tackle.shared.compose.generated.resources.preferences_details
+import tackle.shared.compose.generated.resources.preferences_device
 import tackle.shared.compose.generated.resources.preferences_load_failed
 import tackle.shared.compose.generated.resources.preferences_loading
 import tackle.shared.compose.generated.resources.preferences_refresh
@@ -51,110 +77,173 @@ import tackle.shared.compose.generated.resources.preferences_use_server
 import tackle.shared.compose.generated.resources.status_content_description_back
 
 @Composable
-internal fun PreferencesContent(component: PreferencesComponent, onBack: () -> Unit) {
-    val model by component.model.subscribeAsState()
-    TackleScreenTemplate(
-        titleResource = Res.string.preferences_title,
-        navigationIcon = Res.drawable.editor_back,
-        navigationDescription = stringResource(Res.string.status_content_description_back),
-        onNavigationClick = onBack,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
+internal fun PreferencesContent(
+    component: PreferencesComponent,
+    isCurrent: () -> Boolean = { true },
+    onBack: () -> Unit,
+) = MulberryTheme {
+    key(component) {
+        val model by component.model.subscribeAsState()
+        val prompt = model.confirmation
+        val focus = remember { CacheFocus() }
+        val back = {
+            if (isCurrent() && prompt === component.model.value.confirmation) {
+                if (prompt == null) onBack() else component.onCancelClear(prompt)
+            }
+        }
+        TackleScreenLayout(
+            modifier = Modifier.featureBack(back),
+            topBar = { PreferencesHeader(back, focus) },
         ) {
-            Column(
-                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                ServerPreferences(model, component)
-                HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                ImageCache(model, component::onClearCache)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    if (model.expiredSession) {
+                        Text(stringResource(Res.string.preferences_session), Modifier.padding(16.dp).testTag("preferences.expired"))
+                    } else {
+                        ServerPreferences(model, component, isCurrent, focus)
+                        HorizontalDivider()
+                        ImageCache(model, focus) { if (isCurrent()) component.onClearCache() }
+                    }
+                }
+            }
+        }
+        if (prompt != null) {
+            Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                CachePrompt(back) { if (isCurrent()) component.onConfirmClear(prompt) }
             }
         }
     }
 }
 
 @Composable
+private fun PreferencesHeader(back: () -> Unit, focus: CacheFocus) {
+    val description = stringResource(Res.string.status_content_description_back)
+    Column {
+        Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back, focus.other.testTag("preferences.back").semantics { contentDescription = description }) {
+                AtlasGlyph(AtlasIcon.EDITOR_BACK)
+            }
+            Text(
+                stringResource(Res.string.preferences_title), Modifier.weight(1f).padding(6.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+        HorizontalDivider()
+    }
+}
+
+@Composable
 private fun SectionTitle(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.semantics { heading() },
+        text, Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
     )
 }
 
 @Composable
-private fun ServerPreferences(model: Model, component: PreferencesComponent) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(model.accountLabel)
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-                value = model.useServerPreferences,
-                role = Role.Switch,
-                onValueChange = component::onUseServerPreferencesChange,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(Res.string.preferences_use_server), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(checked = model.useServerPreferences, onCheckedChange = null)
-        }
-        Text(
-            text = stringResource(Res.string.preferences_details),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun ServerPreferences(model: Model, component: PreferencesComponent, isCurrent: () -> Boolean, focus: CacheFocus) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionTitle(stringResource(Res.string.preferences_account))
+        Text(model.accountLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MulberryChoice(
+            stringResource(Res.string.preferences_use_server), ChoiceKind.Switch, model.useServerPreferences,
+            { if (isCurrent()) component.onUseServerPreferencesChange(it) }, focus.other.testTag("preferences.toggle"),
+            supportingText = stringResource(Res.string.preferences_details),
         )
-        if (model.loadFailed) StatusMessage(Res.string.preferences_load_failed, failed = true)
-        ActionButton(
-            busy = model.loading,
-            progress = Res.string.preferences_loading,
-            label = if (model.loadFailed) Res.string.common_retry else Res.string.preferences_refresh,
-            onClick = component::onRefresh,
+        if (model.loadFailed) StatusMessage(stringResource(Res.string.preferences_load_failed), "preferences.error", true)
+        val label = when {
+            model.loading -> Res.string.preferences_loading
+            model.loadFailed -> Res.string.common_retry
+            else -> Res.string.preferences_refresh
+        }
+        val tag = when {
+            model.loading -> "preferences.loading"
+            model.loadFailed -> "preferences.loadRetry"
+            else -> "preferences.ready"
+        }
+        MulberryButton(
+            stringResource(label), { if (isCurrent()) component.onRefresh() },
+            focus.other.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
+            priority = ButtonPriority.Text, enabled = !model.loading,
         )
     }
 }
 
+internal class CacheFocus {
+    var restore = false
+    val other = Modifier.onFocusChanged { if (it.isFocused) restore = false }
+}
+
 @Composable
-private fun ImageCache(model: Model, onClearCache: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(stringResource(Res.string.preferences_storage))
+internal fun ImageCache(model: Model, focus: CacheFocus = remember { CacheFocus() }, onClearCache: () -> Unit) {
+    val origin = remember { FocusRequester() }
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionTitle(stringResource(Res.string.preferences_device))
+        Text(stringResource(Res.string.preferences_storage), style = MaterialTheme.typography.titleMedium)
         Text(
-            text = stringResource(Res.string.preferences_storage_details),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            stringResource(Res.string.preferences_cache_summary),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         when {
-            model.clearFailed -> StatusMessage(Res.string.preferences_clear_failed, failed = true)
-            model.cleared -> StatusMessage(Res.string.preferences_cleared, failed = false)
+            model.clearFailed -> StatusMessage(stringResource(Res.string.preferences_clear_failed), "preferences.failed", true)
+            model.cleared -> StatusMessage(stringResource(Res.string.preferences_cleared), "preferences.cleared", false)
         }
-        ActionButton(
-            busy = model.clearing,
-            progress = Res.string.preferences_clearing,
-            label = if (model.clearFailed) Res.string.preferences_clear_retry else Res.string.preferences_clear,
-            onClick = onClearCache,
+        val label = when {
+            model.clearing -> Res.string.preferences_clearing
+            model.clearFailed -> Res.string.preferences_clear_retry
+            else -> Res.string.preferences_clear
+        }
+        MulberryButton(
+            stringResource(label), onClearCache,
+            Modifier.focusRequester(origin).testTag(if (model.clearing) "preferences.clearing" else "preferences.clear")
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            priority = ButtonPriority.Text, enabled = !model.clearing,
         )
     }
-}
-
-@Composable
-private fun ActionButton(busy: Boolean, progress: StringResource, label: StringResource, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = !busy) {
-        if (busy) {
-            StatusMessage(progress, failed = false)
-        } else {
-            Text(stringResource(label))
+    LaunchedEffect(model.confirmation, model.clearing) {
+        if (model.confirmation != null) {
+            focus.restore = true
+        } else if (!model.clearing && focus.restore) {
+            withFrameNanos { }
+            if (focus.restore) origin.requestFocus()
+            focus.restore = false
         }
     }
 }
 
 @Composable
-private fun StatusMessage(message: StringResource, failed: Boolean) {
+private fun StatusMessage(message: String, tag: String, failed: Boolean) {
     Text(
-        text = stringResource(message),
+        message, Modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
         color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CachePrompt(onCancel: () -> Unit, onConfirm: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    Surface(Modifier.widthIn(max = 432.dp).padding(16.dp).featureBack(onCancel), shape = TackleShapes.media) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    stringResource(Res.string.preferences_confirm_title), Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(stringResource(Res.string.preferences_storage_details), style = MaterialTheme.typography.bodyMedium)
+            }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                MulberryButton(
+                    stringResource(Res.string.common_cancel), onCancel,
+                    Modifier.focusRequester(focus).testTag("preferences.cancel"), priority = ButtonPriority.Text,
+                )
+                MulberryButton(stringResource(Res.string.preferences_confirm), onConfirm, Modifier.testTag("preferences.confirm"))
+            }
+        }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 }

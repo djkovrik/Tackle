@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Графика и тема · Tackle</title>
+<style>
+@font-face{font-family:OpenSans;font-weight:700;font-style:normal;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_bold.ttf')}
+@font-face{font-family:OpenSans;font-weight:700;font-style:italic;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_bold_italic.ttf')}
+@font-face{font-family:OpenSans;font-weight:500;font-style:normal;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_medium.ttf')}
+@font-face{font-family:OpenSans;font-weight:500;font-style:italic;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_medium_italic.ttf')}
+@font-face{font-family:OpenSans;font-weight:400;font-style:normal;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_regular.ttf')}
+@font-face{font-family:OpenSans;font-weight:400;font-style:italic;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_italic.ttf')}
+@font-face{font-family:OpenSans;font-weight:300;font-style:normal;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_light.ttf')}
+@font-face{font-family:OpenSans;font-weight:300;font-style:italic;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_light_italic.ttf')}
+@font-face{font-family:OpenSans;font-weight:600;font-style:normal;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_semibold.ttf')}
+@font-face{font-family:OpenSans;font-weight:600;font-style:italic;src:url('../../shared/compose/src/commonMain/composeResources/font/open_sans_semibold_italic.ttf')}
+
+*{box-sizing:border-box}
+body{font:16px/1.5 "Segoe UI",sans-serif;margin:auto;padding:24px 4vw 80px;max-width:1320px;color:#292127}
+a{color:#824775;text-underline-offset:4px}
+nav,.line{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px}
+nav{padding-bottom:18px;border-bottom:1px solid #eee5eb}
+nav a{text-decoration:none;font-weight:600}
+nav a:first-child{margin-right:auto}
+a:hover{text-decoration:underline}
+h1{font-size:36px;letter-spacing:-1px;margin:32px 0 12px}
+h2{font-size:24px;margin:0 auto 0 0}
+section{padding-top:36px}
+section+section{border-top:1px solid #eee5eb;margin-top:42px}
+h3{font-size:17px;margin:28px 0 12px}
+p,small{color:#6f606b}
+small{display:block;font-size:13px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(146px,100%),1fr))}
+.big{grid-template-columns:repeat(auto-fill,minmax(min(206px,100%),1fr))}
+.box,.palette,.row{border:1px solid #eee5eb;border-radius:16px;overflow:hidden}
+.box{display:flex;flex-direction:column;text-align:center;text-decoration:none;color:inherit;overflow-wrap:anywhere;font-size:14px;padding:10px;gap:6px}
+a.box:hover{border-color:#824775;background:#fffbfd}
+.view{height:76px;display:grid;place-items:center;background:#faf7f9;border-radius:10px;margin-bottom:4px}
+.big .view{height:142px}
+img,svg{width:34px;height:34px;object-fit:contain}
+.big img,.big svg{width:100%;height:120px}
+.view.dark{background:#54404e}
+code{font-size:13px;overflow-wrap:anywhere}
+.row{display:grid;grid-template-columns:230px 1fr;align-items:center;padding:16px 20px;margin-top:8px;gap:10px}
+.sample{font-family:OpenSans,sans-serif;font-synthesis:none;overflow-wrap:anywhere}
+.palette{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.2fr));align-items:stretch}
+.palette>*{padding:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #eee5eb}
+.palette>*:nth-child(3n){background:#1f1a1d;color:#eae0e3;border-color:#4f444a}
+.palette>*:nth-child(3n+2){background:#fafafa}
+i{background:var(--color,#8e437d);width:50%;height:34px;display:block;border-radius:8px;box-shadow:inset 0 0 0 1px #81737b55}
+input{padding:10px 14px;border-radius:12px;border:1px solid #81737b;color:inherit;font:inherit;max-width:100%}
+[hidden]{display:none}
+@media(max-width:640px){.row{grid-template-columns:1fr}.palette>*{padding:8px;gap:4px}.palette i{width:100%}.palette{grid-template-columns:40% 30% 30%}.grid:not(.big){grid-template-columns:1fr 1fr}nav a:first-child{width:100%}}
+</style>
+<nav id="top"><a href="catalog.html">← Tackle · Каталог</a><a href="#icons">Графика</a><a href="#type">Шрифт</a><a href="#colors">Цвета</a><a href="#spacing">Формы и отступы</a></nav>
+<h1>Графика и тема Tackle</h1>
+<section id="icons">
+<div class="line"><h2>Изображения и значки</h2><input type="search" placeholder="Поиск по имени или группе" aria-label="Поиск по имени или группе"></div>
+<p>54 общих ресурса, значки платформ и Material. Нажмите на карточку ресурса, чтобы открыть исходный файл.</p>
+<small role="status"></small>
+<article><h3>Вход и примеры для превью</h3><div class="grid big">
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/auth_logo.webp"><span class="view dark"><img src="../../shared/compose/src/commonMain/composeResources/drawable/auth_logo.webp" alt=""></span>auth_logo<small>WEBP · 512 × 512</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/auth_retry.webp"><span class="view dark"><img src="../../shared/compose/src/commonMain/composeResources/drawable/auth_retry.webp" alt=""></span>auth_retry<small>WEBP · 512 × 512</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/emoji_sample.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/emoji_sample.webp" alt=""></span>emoji_sample<small>WEBP · 128 × 122</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/emoji_sample2.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/emoji_sample2.webp" alt=""></span>emoji_sample2<small>WEBP · 20 × 20</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/preview_sample.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/preview_sample.webp" alt=""></span>preview_sample<small>WEBP · 850 × 566</small></a>
+</div></article>
+<article><h3>Вкладки</h3><div class="grid ">
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/tab_explore.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/tab_explore.webp" alt=""></span>tab_explore<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/tab_home.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/tab_home.webp" alt=""></span>tab_home<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/tab_notifications.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/tab_notifications.webp" alt=""></span>tab_notifications<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/tab_profile.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/tab_profile.webp" alt=""></span>tab_profile<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/tab_publications.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/tab_publications.webp" alt=""></span>tab_publications<small>WEBP · 128 × 128</small></a>
+</div></article>
+<article><h3>Главная и отложенные публикации</h3><div class="grid ">
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/home_inbox.xml"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4,4.5h16a2,2 0,0 1,2 2v11a2,2 0,0 1,-2 2H4a2,2 0,0 1,-2 -2v-11a2,2 0,0 1,2 -2zM3,6l9,7 9,-7" fill="none" stroke="#000000FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg></span>home_inbox<small>XML · 24 dp</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/home_lists.xml"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3,5h3v3H3zM3,10.5h3v3H3zM3,16h3v3H3zM9,5.5h12v2H9zM9,11h12v2H9zM9,16.5h12v2H9z" fill="#000000FF"/>
+</svg></span>home_lists<small>XML · 24 dp</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/home_new_post.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/home_new_post.webp" alt=""></span>home_new_post<small>WEBP · 110 × 110</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/home_scheduled_posts.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/home_scheduled_posts.webp" alt=""></span>home_scheduled_posts<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/scheduled_open.xml"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9,6 L15,12 L9,18" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg></span>scheduled_open<small>XML · 24 dp</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/scheduled_refresh.xml"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20,4 L20,10 L14,10 M20,10 A8,8 0,1 0,19.5 15" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg></span>scheduled_refresh<small>XML · 24 dp</small></a>
+</div></article>
+<article><h3>Публикация</h3><div class="grid ">
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_app_info.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_app_info.webp" alt=""></span>status_app_info<small>WEBP · 110 × 110</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_bookmark.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_bookmark.webp" alt=""></span>status_bookmark<small>WEBP · 110 × 110</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_bookmarked.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_bookmarked.webp" alt=""></span>status_bookmarked<small>WEBP · 64 × 64</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_favorite.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_favorite.webp" alt=""></span>status_favorite<small>WEBP · 110 × 110</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_more.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_more.webp" alt=""></span>status_more<small>WEBP · 110 × 110</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_muted.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_muted.webp" alt=""></span>status_muted<small>WEBP · 64 × 64</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_pinned.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_pinned.webp" alt=""></span>status_pinned<small>WEBP · 64 × 64</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_play.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_play.webp" alt=""></span>status_play<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_reblog.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_reblog.webp" alt=""></span>status_reblog<small>WEBP · 110 × 110</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_reply.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_reply.webp" alt=""></span>status_reply<small>WEBP · 110 × 110</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/status_share.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/status_share.webp" alt=""></span>status_share<small>WEBP · 110 × 110</small></a>
+</div></article>
+<article><h3>Видимость</h3><div class="grid ">
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/visibility_direct.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/visibility_direct.webp" alt=""></span>visibility_direct<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/visibility_private.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/visibility_private.webp" alt=""></span>visibility_private<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/visibility_public.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/visibility_public.webp" alt=""></span>visibility_public<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/visibility_unlisted.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/visibility_unlisted.webp" alt=""></span>visibility_unlisted<small>WEBP · 128 × 128</small></a>
+</div></article>
+<article><h3>Вложения</h3><div class="grid ">
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/attachment_cancel.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/attachment_cancel.webp" alt=""></span>attachment_cancel<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/attachment_done.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/attachment_done.webp" alt=""></span>attachment_done<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/attachment_download.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/attachment_download.webp" alt=""></span>attachment_download<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/attachment_download_alt.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/attachment_download_alt.webp" alt=""></span>attachment_download_alt<small>WEBP · 128 × 128</small></a>
+</div></article>
+<article><h3>Редактор</h3><div class="grid ">
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_add.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_add.webp" alt=""></span>editor_add<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_alert.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_alert.webp" alt=""></span>editor_alert<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_attachment.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_attachment.webp" alt=""></span>editor_attachment<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_attachment_broken.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_attachment_broken.webp" alt=""></span>editor_attachment_broken<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_back.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_back.webp" alt=""></span>editor_back<small>WEBP · 108 × 108</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_chart.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_chart.webp" alt=""></span>editor_chart<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_close.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_close.webp" alt=""></span>editor_close<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_delete.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_delete.webp" alt=""></span>editor_delete<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_done.png"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_done.png" alt=""></span>editor_done<small>PNG · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_edit.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_edit.webp" alt=""></span>editor_edit<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_emoji.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_emoji.webp" alt=""></span>editor_emoji<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_file_audio.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_file_audio.webp" alt=""></span>editor_file_audio<small>WEBP · 256 × 256</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_file_image.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_file_image.webp" alt=""></span>editor_file_image<small>WEBP · 256 × 256</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_file_unknown.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_file_unknown.webp" alt=""></span>editor_file_unknown<small>WEBP · 256 × 256</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_file_video.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_file_video.webp" alt=""></span>editor_file_video<small>WEBP · 256 × 256</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_language.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_language.webp" alt=""></span>editor_language<small>WEBP · 100 × 100</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_retry.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_retry.webp" alt=""></span>editor_retry<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_scheduled.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_scheduled.webp" alt=""></span>editor_scheduled<small>WEBP · 128 × 128</small></a>
+<a class="box" href="../../shared/compose/src/commonMain/composeResources/drawable/editor_send.webp"><span class="view"><img src="../../shared/compose/src/commonMain/composeResources/drawable/editor_send.webp" alt=""></span>editor_send<small>WEBP · 128 × 128</small></a>
+</div></article>
+<article><h3>Android · PNG в размере xxxhdpi и слои адаптивной иконки</h3><div class="grid big">
+<a class="box" href="../../composeApp/src/androidMain/res/mipmap-xxxhdpi/ic_launcher.png"><span class="view"><img src="../../composeApp/src/androidMain/res/mipmap-xxxhdpi/ic_launcher.png" alt=""></span>ic_launcher<small>PNG · 192 × 192</small></a>
+<a class="box" href="../../composeApp/src/androidMain/res/mipmap-xxxhdpi/ic_launcher_round.png"><span class="view"><img src="../../composeApp/src/androidMain/res/mipmap-xxxhdpi/ic_launcher_round.png" alt=""></span>ic_launcher_round<small>PNG · 192 × 192</small></a>
+<a class="box" href="../../composeApp/src/androidMain/res/drawable/ic_launcher_background.xml"><span class="view"><svg aria-hidden="true" viewBox="0 0 108 108"><path d="M0,0h108v108h-108z" fill="#3DDC84"/>
+<path d="M9,0L9,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M19,0L19,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M29,0L29,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M39,0L39,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M49,0L49,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M59,0L59,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M69,0L69,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M79,0L79,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M89,0L89,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M99,0L99,108" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,9L108,9" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,19L108,19" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,29L108,29" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,39L108,39" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,49L108,49" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,59L108,59" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,69L108,69" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,79L108,79" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,89L108,89" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M0,99L108,99" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M19,29L89,29" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M19,39L89,39" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M19,49L89,49" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M19,59L89,59" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M19,69L89,69" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M19,79L89,79" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M29,19L29,89" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M39,19L39,89" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M49,19L49,89" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M59,19L59,89" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M69,19L69,89" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+<path d="M79,19L79,89" fill="#00000000" stroke="#FFFFFF33" stroke-width="0.8"/>
+</svg></span>ic_launcher_background<small>XML · 108 dp</small></a>
+<a class="box" href="../../composeApp/src/androidMain/res/drawable-v24/ic_launcher_foreground.xml"><span class="view dark"><svg aria-hidden="true" viewBox="0 0 108 108"><defs><linearGradient id="shadow" gradientUnits="userSpaceOnUse" x1="42.9492" y1="49.59793" x2="85.84757" y2="92.4963"><stop stop-opacity=".267"/><stop offset="1" stop-opacity="0"/></linearGradient></defs><path d="M31,63.928c0,0 6.4,-11 12.1,-13.1c7.2,-2.6 26,-1.4 26,-1.4l38.1,38.1L107,108.928l-32,-1L31,63.928z" fill="url(#shadow)"/>
+<path d="M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z" fill="#FFFFFF" stroke="#00000000" stroke-width="1"/>
+</svg></span>ic_launcher_foreground<small>XML · 108 dp</small></a>
+</div></article>
+<p id="adaptive">Общие слои для Android 8+ используют <a href="../../composeApp/src/androidMain/res/mipmap-anydpi-v26/ic_launcher.xml">ic_launcher.xml</a> и <a href="../../composeApp/src/androidMain/res/mipmap-anydpi-v26/ic_launcher_round.xml">ic_launcher_round.xml</a>.</p>
+<article><h3>Android · уведомления</h3><div class="grid ">
+<a class="box" href="../../composeApp/src/androidMain/res/drawable/ic_push.xml"><span class="view dark"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12,2a2,2 0,0 0,-2,2v0.35A6,6 0,0 0,6,10v5l-2,2v1h16v-1l-2,-2v-5a6,6 0,0 0,-4,-5.65V4a2,2 0,0 0,-2,-2M10,20a2,2 0,0 0,4,0z" fill="#FFFFFFFF"/>
+</svg></span>ic_push<small>XML · 24 dp</small></a>
+</div></article>
+<article><h3>iOS</h3><div class="grid big">
+<a class="box" href="../../iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png"><span class="view"><img src="../../iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png" alt=""></span>app-icon-1024<small>PNG · 1024 × 1024</small></a>
+</div></article>
+<article><h3>Material Icons · схематические образцы библиотечных значков</h3><p>Оригиналы в том же порядке в последнем ряду сцены кнопок · <a href="../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render[CatalogButtons-light].png">Светлая тема</a> · <a href="../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render[CatalogButtons-dark].png">Тёмная тема</a></p><div class="grid">
+<div class="box"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Check<small>Icons.Default</small></div>
+<div class="box"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Close<small>Icons.Default</small></div>
+<div class="box"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>ExpandLess<small>Icons.Default</small></div>
+<div class="box"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>ExpandMore<small>Icons.Default</small></div>
+<div class="box"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4H4V20H20V13M14 4H20V10M20 4L10 14" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>OpenInNew<small>Icons.Default</small></div>
+<div class="box"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 10a6 6 0 1 1-12 0a6 6 0 1 1 12 0M14 14L20 20" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Search<small>Icons.Default</small></div>
+<div class="box"><span class="view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>KeyboardArrowRight<small>AutoMirrored.Filled</small></div>
+</div></article></section>
+<section id="type"><div class="line"><h2>Open Sans</h2><a href="../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/theme/TackleFonts.kt">TackleFonts.kt</a><a href="#top">Наверх ↑</a></div>
+<p>Пять насыщенностей в прямом и курсивном начертании. Для сравнения в браузере 1 sp принят за 1 CSS-пиксель.</p><div class="grid">
+<div class="box"><span class="sample" style="font-size:24px;font-weight:300">Аа <em>Бб</em> 12</span>Light · 300</div>
+<div class="box"><span class="sample" style="font-size:24px;font-weight:400">Аа <em>Бб</em> 12</span>Normal · 400</div>
+<div class="box"><span class="sample" style="font-size:24px;font-weight:500">Аа <em>Бб</em> 12</span>Medium · 500</div>
+<div class="box"><span class="sample" style="font-size:24px;font-weight:600">Аа <em>Бб</em> 12</span>SemiBold · 600</div>
+<div class="box"><span class="sample" style="font-size:24px;font-weight:700">Аа <em>Бб</em> 12</span>Bold · 700</div>
+</div><h3>Стили темы</h3><p>Под именем стиля указаны кегль / высота строки, межбуквенный интервал в sp и насыщенность.</p>
+<div class="row"><div><code>headlineLarge</code><small>40 / 48 · 0.0 · 700</small></div><div class="sample" style="font-size:40px;line-height:48px;letter-spacing:0.0px;font-weight:700;font-style:normal">Главная</div></div>
+<div class="row"><div><code>headlineMedium</code><small>36 / 44 · 0.0 · 500</small></div><div class="sample" style="font-size:36px;line-height:44px;letter-spacing:0.0px;font-weight:500;font-style:normal">Главная</div></div>
+<div class="row"><div><code>headlineSmall</code><small>32 / 40 · 0.0 · 400</small></div><div class="sample" style="font-size:32px;line-height:40px;letter-spacing:0.0px;font-weight:400;font-style:normal">Главная</div></div>
+<div class="row"><div><code>titleLarge</code><small>28 / 34 · 0.0 · 500</small></div><div class="sample" style="font-size:28px;line-height:34px;letter-spacing:0.0px;font-weight:500;font-style:normal">Новая публикация</div></div>
+<div class="row"><div><code>titleMedium</code><small>24 / 30 · 0.2 · 400</small></div><div class="sample" style="font-size:24px;line-height:30px;letter-spacing:0.2px;font-weight:400;font-style:normal">Новая публикация</div></div>
+<div class="row"><div><code>titleSmall</code><small>20 / 26 · 0.1 · 400</small></div><div class="sample" style="font-size:20px;line-height:26px;letter-spacing:0.1px;font-weight:400;font-style:normal">Новая публикация</div></div>
+<div class="row"><div><code>bodyLarge</code><small>16 / 24 · 0.5 · 400</small></div><div class="sample" style="font-size:16px;line-height:24px;letter-spacing:0.5px;font-weight:400;font-style:normal">Сегодня в ленте много фотографий города.</div></div>
+<div class="row"><div><code>bodyMedium</code><small>14 / 20 · 0.2 · 400</small></div><div class="sample" style="font-size:14px;line-height:20px;letter-spacing:0.2px;font-weight:400;font-style:normal">Сегодня в ленте много фотографий города.</div></div>
+<div class="row"><div><code>bodySmall</code><small>12 / 16 · 0.4 · 400</small></div><div class="sample" style="font-size:12px;line-height:16px;letter-spacing:0.4px;font-weight:400;font-style:normal">Сегодня в ленте много фотографий города.</div></div>
+<div class="row"><div><code>labelLarge</code><small>16 / 20 · 0.1 · 500</small></div><div class="sample" style="font-size:16px;line-height:20px;letter-spacing:0.1px;font-weight:500;font-style:normal">Показать ещё</div></div>
+<div class="row"><div><code>labelMedium</code><small>14 / 18 · 0.5 · 400</small></div><div class="sample" style="font-size:14px;line-height:18px;letter-spacing:0.5px;font-weight:400;font-style:normal">Показать ещё</div></div>
+<div class="row"><div><code>labelSmall</code><small>14 / 18 · 0.5 · 400 · курсив</small></div><div class="sample" style="font-size:14px;line-height:18px;letter-spacing:0.5px;font-weight:400;font-style:italic">Показать ещё</div></div>
+</section>
+<section id="colors"><div class="line"><h2>Палитра</h2><a href="../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/theme/TackleColors.kt">TackleColors.kt</a><a href="#top">Наверх ↑</a></div>
+<p>29 ролей, явно заданных в обеих схемах Material 3.</p><div class="palette"><b>Роль</b><b>Светлая</b><b>Тёмная</b>
+<code>primary</code><code><i style="--color:#8E437D"></i>#8E437D</code><code><i style="--color:#FFACE7"></i>#FFACE7</code>
+<code>onPrimary</code><code><i style="--color:#FFFFFF"></i>#FFFFFF</code><code><i style="--color:#57124C"></i>#57124C</code>
+<code>primaryContainer</code><code><i style="--color:#FFD7F0"></i>#FFD7F0</code><code><i style="--color:#722B64"></i>#722B64</code>
+<code>onPrimaryContainer</code><code><i style="--color:#3A0032"></i>#3A0032</code><code><i style="--color:#FFD7F0"></i>#FFD7F0</code>
+<code>secondary</code><code><i style="--color:#9C4238"></i>#9C4238</code><code><i style="--color:#FFB4A9"></i>#FFB4A9</code>
+<code>onSecondary</code><code><i style="--color:#FFFFFF"></i>#FFFFFF</code><code><i style="--color:#5F150F"></i>#5F150F</code>
+<code>secondaryContainer</code><code><i style="--color:#FFDAD5"></i>#FFDAD5</code><code><i style="--color:#7D2B23"></i>#7D2B23</code>
+<code>onSecondaryContainer</code><code><i style="--color:#410001"></i>#410001</code><code><i style="--color:#FFDAD5"></i>#FFDAD5</code>
+<code>tertiary</code><code><i style="--color:#954A05"></i>#954A05</code><code><i style="--color:#FFB787"></i>#FFB787</code>
+<code>onTertiary</code><code><i style="--color:#FFFFFF"></i>#FFFFFF</code><code><i style="--color:#502400"></i>#502400</code>
+<code>tertiaryContainer</code><code><i style="--color:#FFDCC7"></i>#FFDCC7</code><code><i style="--color:#723600"></i>#723600</code>
+<code>onTertiaryContainer</code><code><i style="--color:#311300"></i>#311300</code><code><i style="--color:#FFDCC7"></i>#FFDCC7</code>
+<code>error</code><code><i style="--color:#BA1A1A"></i>#BA1A1A</code><code><i style="--color:#FFB4AB"></i>#FFB4AB</code>
+<code>errorContainer</code><code><i style="--color:#FFDAD6"></i>#FFDAD6</code><code><i style="--color:#93000A"></i>#93000A</code>
+<code>onError</code><code><i style="--color:#FFFFFF"></i>#FFFFFF</code><code><i style="--color:#690005"></i>#690005</code>
+<code>onErrorContainer</code><code><i style="--color:#410002"></i>#410002</code><code><i style="--color:#FFDAD6"></i>#FFDAD6</code>
+<code>background</code><code><i style="--color:#FAFAFA"></i>#FAFAFA</code><code><i style="--color:#1F1A1D"></i>#1F1A1D</code>
+<code>onBackground</code><code><i style="--color:#1F1A1D"></i>#1F1A1D</code><code><i style="--color:#EAE0E3"></i>#EAE0E3</code>
+<code>surface</code><code><i style="--color:#FAFAFA"></i>#FAFAFA</code><code><i style="--color:#1F1A1D"></i>#1F1A1D</code>
+<code>onSurface</code><code><i style="--color:#1F1A1D"></i>#1F1A1D</code><code><i style="--color:#EAE0E3"></i>#EAE0E3</code>
+<code>surfaceVariant</code><code><i style="--color:#EFDEE6"></i>#EFDEE6</code><code><i style="--color:#4F444A"></i>#4F444A</code>
+<code>onSurfaceVariant</code><code><i style="--color:#4F444A"></i>#4F444A</code><code><i style="--color:#D2C2CA"></i>#D2C2CA</code>
+<code>outline</code><code><i style="--color:#81737B"></i>#81737B</code><code><i style="--color:#9B8D94"></i>#9B8D94</code>
+<code>inverseOnSurface</code><code><i style="--color:#FAFAFA"></i>#FAFAFA</code><code><i style="--color:#1F1A1D"></i>#1F1A1D</code>
+<code>inverseSurface</code><code><i style="--color:#342F32"></i>#342F32</code><code><i style="--color:#EAE0E3"></i>#EAE0E3</code>
+<code>inversePrimary</code><code><i style="--color:#FFACE7"></i>#FFACE7</code><code><i style="--color:#8E437D"></i>#8E437D</code>
+<code>surfaceTint</code><code><i style="--color:#8E437D"></i>#8E437D</code><code><i style="--color:#FFACE7"></i>#FFACE7</code>
+<code>outlineVariant</code><code><i style="--color:#D2C2CA"></i>#D2C2CA</code><code><i style="--color:#4F444A"></i>#4F444A</code>
+<code>scrim</code><code><i style="--color:#000000"></i>#000000</code><code><i style="--color:#000000"></i>#000000</code>
+</div></section>
+<section id="spacing"><div class="line"><h2>Формы и отступы</h2><a href="../../shared/compose/src/commonMain/kotlin/com/sedsoftware/tackle/compose/theme/TackleTheme.kt">TackleTheme.kt</a><a href="#top">Наверх ↑</a></div>
+<h3>Радиусы скругления</h3><div class="grid">
+<div class="box"><span style="background:#ffd7f0;height:74px;border-radius:8px"></span>extraSmall<small>8 dp</small></div>
+<div class="box"><span style="background:#ffd7f0;height:74px;border-radius:14px"></span>small<small>14 dp</small></div>
+<div class="box"><span style="background:#ffd7f0;height:74px;border-radius:20px"></span>medium<small>20 dp</small></div>
+<div class="box"><span style="background:#ffd7f0;height:74px;border-radius:26px"></span>large<small>26 dp</small></div>
+<div class="box"><span style="background:#ffd7f0;height:74px;border-radius:32px"></span>extraLarge<small>32 dp</small></div>
+</div><h3>Отступы и интервалы</h3><p>Значения из вызовов <code>padding</code> и <code>spacedBy</code> в общем коде Compose. Разрыв между полосами соответствует числу в dp при масштабе 1:1. В теме отдельной шкалы нет.</p><div class="grid">
+<div class="box"><span style="display:flex;justify-content:center;gap:2px"><i style="width:18px"></i><i style="width:18px"></i></span>2 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:4px"><i style="width:18px"></i><i style="width:18px"></i></span>4 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:6px"><i style="width:18px"></i><i style="width:18px"></i></span>6 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:8px"><i style="width:18px"></i><i style="width:18px"></i></span>8 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:10px"><i style="width:18px"></i><i style="width:18px"></i></span>10 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:12px"><i style="width:18px"></i><i style="width:18px"></i></span>12 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:16px"><i style="width:18px"></i><i style="width:18px"></i></span>16 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:20px"><i style="width:18px"></i><i style="width:18px"></i></span>20 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:24px"><i style="width:18px"></i><i style="width:18px"></i></span>24 dp</div>
+<div class="box"><span style="display:flex;justify-content:center;gap:32px"><i style="width:18px"></i><i style="width:18px"></i></span>32 dp</div>
+</div></section>
+<script>
+const search = document.querySelector('input');
+search.addEventListener('input', () => {
+  const query = search.value.toLowerCase().trim();
+  let matches = 0;
+  for (const group of document.querySelectorAll('article')) {
+    const title = group.querySelector('h3').textContent.toLowerCase();
+    for (const card of group.querySelectorAll('.box')) {
+      card.hidden = !title.includes(query) && !card.textContent.toLowerCase().includes(query);
+      if (!card.hidden) matches++;
+    }
+    group.hidden = !group.querySelector('.box:not([hidden])');
+  }
+  document.querySelector('#adaptive').hidden = !!query;
+  document.querySelector('[role=status]').textContent = query ? 'Найдено карточек: ' + matches : '';
+});
+</script>
+</html>

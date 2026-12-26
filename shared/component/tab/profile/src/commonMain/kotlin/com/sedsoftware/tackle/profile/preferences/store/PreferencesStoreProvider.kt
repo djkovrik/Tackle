@@ -8,6 +8,7 @@ import com.sedsoftware.tackle.domain.StoreCreate
 import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.sedsoftware.tackle.profile.preferences.PreferencesComponent.Confirmation
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent.Model
 import com.sedsoftware.tackle.profile.preferences.domain.PreferencesManager
 import com.sedsoftware.tackle.profile.preferences.store.PreferencesStore.Intent
@@ -29,8 +30,9 @@ internal class PreferencesStoreProvider(
             autoInit = autoInit,
             bootstrapper = coroutineBootstrapper(dispatchers.main) { dispatch(Load) },
             executorFactory = coroutineExecutorFactory(dispatchers.main) {
+                onIntent<Intent.Expire> { dispatch(Msg.Expired) }
                 onIntent<Intent.Refresh> {
-                    if (!state().loading) forward(Load)
+                    if (manager.isCurrent() && !state().loading) forward(Load)
                 }
                 onAction<Load> {
                     dispatch(Msg.Loading)
@@ -38,6 +40,7 @@ internal class PreferencesStoreProvider(
                         val fetched = withContext(dispatchers.io) { manager.fetch() }
                         // Persist on main only while this session's store is still alive.
                         ensureActive()
+                        if (!manager.isCurrent()) return@launch
                         unwrap(
                             result = fetched.mapCatching(manager::save),
                             onSuccess = { dispatch(Msg.Loaded(it)) },
@@ -49,7 +52,7 @@ internal class PreferencesStoreProvider(
                     }
                 }
                 onIntent<Intent.SetEnabled> { change ->
-                    if (change.enabled != state().useServerPreferences) {
+                    if (manager.isCurrent() && change.enabled != state().useServerPreferences) {
                         unwrap(
                             result = manager.setEnabled(change.enabled),
                             onSuccess = { dispatch(Msg.Enabled(change.enabled)) },
@@ -57,18 +60,27 @@ internal class PreferencesStoreProvider(
                         )
                     }
                 }
-                onIntent<Intent.Clear> {
-                    if (!state().clearing) {
+                onIntent<Intent.RequestClear> {
+                    if (manager.isCurrent() && !state().clearing && state().confirmation == null) {
+                        dispatch(Msg.Prompt(Confirmation()))
+                    }
+                }
+                onIntent<Intent.Cancel> {
+                    if (it.confirmation === state().confirmation) dispatch(Msg.Prompt(null))
+                }
+                onIntent<Intent.Confirm> {
+                    if (it.confirmation === state().confirmation && manager.isCurrent()) {
                         dispatch(Msg.Clearing)
                         launch {
                             val result = withContext(dispatchers.io) { manager.clear() }
                             ensureActive()
+                            if (!manager.isCurrent()) return@launch
                             unwrap(
                                 result = result,
                                 onSuccess = { dispatch(Msg.Cleared) },
                                 onError = {
                                     dispatch(Msg.ClearFailed)
-                                    publish(it.asTackleException())
+                                    publish(TackleException.Unknown(it))
                                 },
                             )
                         }
@@ -77,11 +89,13 @@ internal class PreferencesStoreProvider(
             },
             reducer = { msg ->
                 when (msg) {
+                    Msg.Expired -> Model(accountLabel = "", expiredSession = true, useServerPreferences = false)
                     Msg.Loading -> copy(loading = true, loadFailed = false)
                     Msg.LoadFailed -> copy(loading = false, loadFailed = true)
                     is Msg.Loaded -> copy(loading = false, preferences = msg.preferences)
                     is Msg.Enabled -> copy(useServerPreferences = msg.enabled)
-                    Msg.Clearing -> copy(clearing = true, cleared = false, clearFailed = false)
+                    is Msg.Prompt -> copy(confirmation = msg.confirmation)
+                    Msg.Clearing -> copy(confirmation = null, clearing = true, cleared = false, clearFailed = false)
                     Msg.ClearFailed -> copy(clearing = false, clearFailed = true)
                     Msg.Cleared -> copy(clearing = false, cleared = true)
                 }
@@ -91,10 +105,12 @@ internal class PreferencesStoreProvider(
     private data object Load
 
     private sealed interface Msg {
+        data object Expired : Msg
         data object Loading : Msg
         data object LoadFailed : Msg
         data class Loaded(val preferences: UserPreferences) : Msg
         data class Enabled(val enabled: Boolean) : Msg
+        data class Prompt(val confirmation: Confirmation?) : Msg
         data object Clearing : Msg
         data object ClearFailed : Msg
         data object Cleared : Msg

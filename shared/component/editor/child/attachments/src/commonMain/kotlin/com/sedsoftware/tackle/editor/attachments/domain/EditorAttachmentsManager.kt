@@ -6,22 +6,14 @@ import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.PlatformFileWrapper
 import com.sedsoftware.tackle.editor.attachments.EditorAttachmentsGateways
 import com.sedsoftware.tackle.editor.attachments.model.AttachedFile
-import com.sedsoftware.tackle.editor.attachments.model.UploadProgress
 import com.sedsoftware.tackle.utils.extension.isImage
 import com.sedsoftware.tackle.utils.extension.isVideo
 import com.sedsoftware.tackle.utils.generateUUID
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 
 internal class EditorAttachmentsManager(
     private val api: EditorAttachmentsGateways.Api,
 ) {
-
-    private val uploadProgress: MutableStateFlow<UploadProgress> =
-        MutableStateFlow(UploadProgress("", 0f))
-
-    fun observeUploadProgress(): Flow<UploadProgress> = uploadProgress
 
     fun prepare(platformFile: PlatformFileWrapper, config: Instance.Config): Result<AttachedFile> = runCatching {
         if (platformFile.size == 0L) {
@@ -57,9 +49,8 @@ internal class EditorAttachmentsManager(
     suspend fun upload(
         attachment: AttachedFile,
         onAccepted: (String) -> Unit = {},
-        onUpload: (Float) -> Unit = { updateProgress(attachment.id, it) },
+        onUpload: (Float) -> Unit = {},
     ): Result<MediaAttachment> = runCatching {
-        updateProgress(attachment.id, 0f)
         api.sendFile(
             file = attachment.file,
             onUpload = onUpload,
@@ -76,10 +67,6 @@ internal class EditorAttachmentsManager(
         if ((config.mastodonApiVersion ?: 0) >= DELETE_MEDIA_API_VERSION) {
             api.deleteFile(id)
         }
-    }
-
-    private fun updateProgress(id: String, progress: Float) {
-        uploadProgress.value = UploadProgress(id, progress)
     }
 
     private companion object {

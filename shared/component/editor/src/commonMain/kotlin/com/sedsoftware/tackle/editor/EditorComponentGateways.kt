@@ -47,6 +47,8 @@ interface EditorComponentGateways {
     }
 
     interface Settings {
+        fun isCurrentSession(): Boolean
+        fun invalidateQuote()
         val preferences: UserPreferences
         val ownAvatar: String
         val ownNickname: String
@@ -54,6 +56,8 @@ interface EditorComponentGateways {
         var emojiLastCachedTimestamp: String
         var lastSelectedLanguageName: String
         var lastSelectedLanguageCode: String
+        val recentLanguageCodes: List<String>
+            get() = listOf(lastSelectedLanguageCode).filter { it.isNotBlank() }
     }
 
     interface Tools {

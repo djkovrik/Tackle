@@ -50,7 +50,7 @@ class AlertsApiTest : JsonBasedTest() {
             Reply("GET $v2/$key", single.toString()),
             Reply("GET $v2/$key/accounts", accounts.toString(), link = next),
             Reply("GET $v2/$key/accounts?max_id=007", "[]"),
-            Reply("GET $v2/unread_count", """{"count":$unreadCount}"""),
+            Reply("GET $v2/unread_count?exclude_types[]=follow_request", """{"count":$unreadCount}"""),
             Reply("GET /api/v1/markers?timeline[]=notifications", marker),
             Reply("POST /api/v1/markers notifications[last_read_id]=$notificationId", marker),
             Reply("POST $v2/$key/dismiss", "{}"),
@@ -81,7 +81,7 @@ class AlertsApiTest : JsonBasedTest() {
             Reply("GET $v1?types[]=mention", "[$legacy]", link = next),
             Reply("GET $v1?types[]=mention&max_id=007", "[]"),
             Reply("GET $v1/$notificationId", legacy),
-            Reply("GET $v1/unread_count", "{}", HTTP_NOT_FOUND),
+            Reply("GET $v1/unread_count?exclude_types[]=follow_request", "{}", HTTP_NOT_FOUND),
             Reply("POST $v1/$notificationId/dismiss", "{}"),
         ) {
             val page = alerts("mention")
@@ -104,7 +104,7 @@ class AlertsApiTest : JsonBasedTest() {
             Reply("GET $v2", "{}", HttpStatusCode.TooManyRequests.value),
             Reply("GET $v2", "{}", HTTP_UNAVAILABLE),
             Reply("GET $v2?max_id=007", "{}", HTTP_NOT_FOUND),
-            Reply("GET $v2/unread_count", "{}", HTTP_UNAVAILABLE),
+            Reply("GET $v2/unread_count?exclude_types[]=follow_request", "{}", HTTP_UNAVAILABLE),
         ) {
             failures.forEach { code ->
                 assertThat(assertFailsWith<TackleException.RemoteServerException> { alerts() }.code).isEqualTo(code)

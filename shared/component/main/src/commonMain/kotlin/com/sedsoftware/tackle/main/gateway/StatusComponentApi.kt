@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.main.gateway
 
+import com.sedsoftware.tackle.main.domain.StatusSessionOwner
+import com.sedsoftware.tackle.main.domain.StatusSession
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.model.Marker
@@ -19,7 +21,8 @@ import kotlinx.coroutines.sync.withLock
 class StatusComponentApi(
     private val authorizedApi: AuthorizedApi,
     private val database: TackleDatabase,
-) : StatusComponentGateways.Api {
+    override val statusSession: StatusSession = StatusSession(),
+) : StatusComponentGateways.Api, StatusSessionOwner {
     private val languageLock = Mutex()
     private val languages = mutableMapOf<String, Map<String, List<String>>>()
 
@@ -33,6 +36,8 @@ class StatusComponentApi(
     }
 
     override suspend fun getPoll(id: String): Poll = authorizedApi.getPoll(id)
+
+    override suspend fun readForDeletion(statusId: String): Status = authorizedApi.getStatus(statusId)
 
     override suspend fun delete(statusId: String, deleteMedia: Boolean) =
         authorizedApi.deleteStatus(statusId, deleteMedia)

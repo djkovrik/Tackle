@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Коллекции · D08.20 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { height: 656px; display: flex; flex-direction: column }
+.bar { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; column-gap: 6px }
+h3 { font-size: 1.25em; letter-spacing: -.02em; font-weight: 600; margin: 0; max-width: calc(100% - 54px) }
+.tabs { display: flex; border-bottom: 1px solid var(--line) }
+.tabs button { flex: 1; font-size: .875em; font-weight: 500; color: var(--muted); border-radius: 0 }
+.tabs [aria-pressed=true] { color: var(--accent); box-shadow: inset 0 -2px; font-weight: 600 }
+.results { flex: 1; overflow: auto; scrollbar-width: thin }
+.create, .retry, .return { font-size: .875em; color: var(--accent); font-weight: 600; gap: 6px; padding: 8px 12px }
+.bar .create { margin-left: auto }
+.row, .first { width: 100%; padding: 12px 16px; text-align: left; justify-content: start }
+.row { flex-direction: column; align-items: start; gap: 3px }
+.row strong { font-weight: 600 }
+.row span { color: var(--muted); font-size: .875em }
+.row small { color: var(--muted); font-size: .8125em; display: flex; align-items: center; gap: 6px }
+.row .warning { color:#7E5009; background:#FFF1D6; padding:2px 6px; border-radius:6px }
+:root:has(#theme [value=dark]:checked) .row .warning { color:#FFD38C; background:#40301A }
+.row small svg { width: 16px; height: 16px }
+#A .row, .first { border-radius: 0; border-bottom: 1px solid var(--line) }
+.first { font-size: 1em; min-height: 56px; gap: 10px }
+#B .row { padding-block: 9px; gap: 1px }
+#C .row { margin: 8px 12px; width: calc(100% - 24px); background: var(--neutral); border-radius: 14px; padding: 10px 12px }
+#C .row:hover { background: var(--tint) }
+.notice { padding: 16px; text-align: center; display: grid; justify-items: center; gap: 8px }
+.notice:only-child { padding-top: 96px }
+.notice p { font-size: .875em }
+.notice .create { background: var(--accent); color: var(--on-accent); padding: 10px 18px; margin-top: 8px }
+.notice .create:focus-visible { outline-color: var(--on-accent) }
+.error { color: var(--error) }
+footer { margin-top: 12px }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.20 · Коллекции</nav>
+<h1>Коллекции аккаунтов</h1>
+<p>Утверждён вариант B. Откройте любую строку. Чтобы вернуться, нажмите стрелку или Esc.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Профиль<select id="source"><option value="own">Свой</option><option value="other">Чужой</option></select></label>
+  <label>Сценарий<select id="state">
+    <option value="ready">Обычный список</option><option value="empty">Пусто</option>
+    <option value="unsupported">Нет поддержки</option><option value="error">Ошибка загрузки</option>
+    <option value="more">Ошибка дозагрузки</option><option value="long">Длинные строки</option>
+  </select></label>
+</form>
+<main></main>
+<footer>Данные вымышлены. Переходы в профиль, редактор и коллекцию условные. Повтор загрузки работает локально.</footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+const plus = icon('M12 4v16M4 12h16')
+const link = icon('M10 14l4-4M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3')
+const mine = [
+  {name:'Велогород', description:'Кто делает город удобнее для велосипедистов'},
+  {name:'Фотографы', description:'Уличная фотография и портреты', unlisted:true},
+  {name:'Горные маршруты', description:'Гиды и путешественники с Кавказа'},
+  {name:'Книжный клуб', sensitive:true},
+  {name:'Архитекторы'},
+  {name:'Местные новости', description:'Редакции городских изданий'},
+  {name:'Студии керамики', description:'Мастерские и курсы'},
+  {name:'Книжные магазины'},
+  {name:'Музыканты', description:'Инди-сцена и новые альбомы'},
+  {name:'Путешествия'}
+]
+const shared = [
+  {name:'Веломастерские', description:'Ремонт и сборка городских велосипедов'},
+  {name:'Фотопрогулки', description:'Встречи по воскресеньям'},
+  {name:'Путевые заметки', sensitive:true},
+  {name:'Издатели'}
+]
+const long = {name:'Городские прогулки с плёночной камерой', description:'Уличные фотографы и авторы путеводителей по тихим дворам и переулкам Санкт-Петербурга'}
+const variants = [
+  ['A','Создание в списке','Первая строка открывает редактор. Между коллекциями тонкая линия.'],
+  ['B','Плюс в шапке','Список сразу под вкладками. До текста только внутренний отступ строки 9 dp.'],
+  ['C','Подписанное действие','Кнопка «Создать» в шапке. У каждой коллекции своя подложка.']
+]
+const panels = variants.map(([id,title,caption]) => {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${caption}</p>
+    <div class="viewport"><div class="scene">
+      <header class="bar"><button class="back" aria-label="Назад">${icon('M20 12H4m8-8-8 8 8 8')}</button><h3>Коллекции</h3></header>
+      <nav class="tabs" aria-label="Коллекции"><button data-tab="mine">Мои</button><button data-tab="featured">Со мной</button></nav>
+      <div class="results"></div>
+    </div></div>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  const results = find('.results')
+  const tabs = find('.tabs')
+  const create = '<button class="create" aria-label="Создать коллекцию">'+plus+(id==='C'?'Создать':'')+'</button>'
+  let featured, origin, own, scenario
+  function showList() {
+    origin = null
+    find('h3').textContent = 'Коллекции'
+    find('.bar .create')?.remove()
+    tabs.hidden = !own || scenario==='unsupported'
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed',tab.dataset.tab===(featured?'featured':'mine'))
+    const canCreate = own && !featured && scenario!=='unsupported' && scenario!=='empty'
+    if (canCreate && id!=='A') find('.bar').insertAdjacentHTML('beforeend',create)
+    let content = canCreate && id==='A' ? `<button class="create first">${plus}Новая коллекция</button>` : ''
+    if (scenario==='unsupported') {
+      content = '<div class="notice"><p>Этот сервер не поддерживает коллекции.</p></div>'
+    } else if (scenario==='empty') {
+      const empty = featured ? 'Вас пока не добавили в коллекции.' : own ? 'У вас пока нет коллекций.' : 'В профиле пока нет коллекций.'
+      content = `<div class="notice"><strong>${empty}</strong>${own && !featured?
+        '<p>Соберите аккаунты по теме и поделитесь подборкой.</p><button class="create">Создать коллекцию</button>':''}</div>`
+    } else {
+      const rows = [...(featured || !own ? shared : mine)]
+      if (scenario==='long') rows.unshift(long)
+      const count = scenario==='error'?0:scenario==='more'?2:rows.length
+      for (const row of rows.slice(0,count)) {
+        const text = row.sensitive ? 'Деликатный контент' : row.description
+        content += `<button class="row"><strong>${row.name}</strong>${text?`<span class="${row.sensitive?'warning':''}">${text}</span>`:''}
+          ${row.unlisted?`<small>${link}Скрыта из профиля · Доступна по ссылке</small>`:''}</button>`
+      }
+      if (count<rows.length) content += `<div class="notice"><p class="error">Не удалось загрузить ${count?'ещё ':''}коллекции.</p><button class="retry">Повторить</button></div>`
+    }
+    results.innerHTML = content
+    results.scrollTop = 0
+  }
+  function back() {
+    if (origin) {
+      const {selector,scroll} = origin
+      showList()
+      results.scrollTop = scroll
+      find(selector).focus({preventScroll:true})
+    } else openPage('Профиль','.back')
+  }
+  function openPage(name,selector) {
+    origin = {selector,scroll:results.scrollTop}
+    find('h3').textContent = name
+    find('.bar .create')?.remove()
+    tabs.hidden = true
+    results.innerHTML = '<div class="notice"><p>Демонстрация перехода</p><button class="return">Вернуться к коллекциям</button></div>'
+    find('.return').focus()
+  }
+  article.onclick = event => {
+    const button = event.target.closest('button')
+    if (!button) return
+    if (button.matches('.back,.return')) back()
+    if (button.matches('.create')) openPage('Новая коллекция','.create')
+    if (button.matches('.row')) openPage(button.querySelector('strong').textContent,`.row:nth-child(${[...results.children].indexOf(button)+1})`)
+    if (button.dataset.tab && button.getAttribute('aria-pressed')==='false') {
+      featured = !featured
+      scenario = get('state').value
+      showList()
+    }
+    if (button.matches('.retry')) {
+      const index = results.querySelectorAll('.row').length
+      scenario = 'ready'
+      showList()
+      results.querySelectorAll('.row')[index].focus()
+    }
+  }
+  article.onkeydown = event => { if (event.key==='Escape' && origin) back() }
+  return reset => {
+    own = get('source').value==='own'
+    if (reset) featured = false
+    scenario = get('state').value
+    showList()
+  }
+})
+function render(event) {
+  document.documentElement.style.setProperty('--width',get('width').value+'px')
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  if (!event || ['state','source'].includes(event.target.id)) panels.forEach(update=>update(event?.target.id!=='state'))
+}
+document.querySelector('form').onchange = render
+render()
+</script>
+</body>
+</html>

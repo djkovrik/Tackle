@@ -9,7 +9,11 @@ import com.sedsoftware.tackle.inbox.store.InboxStore.State
 
 internal interface InboxStore : Store<Intent, State, Label> {
 
+    fun isCurrent(): Boolean
+
     sealed interface Intent {
+        data object Expire : Intent
+        data object BlocksChanged : Intent
         data class Refresh(val clear: Boolean = false) : Intent
         data object Retry : Intent
         data object LoadMore : Intent
@@ -27,6 +31,7 @@ internal interface InboxStore : Store<Intent, State, Label> {
         val nextMaxId: String? = null,
         val busyId: String? = null,
         val removingId: String? = null,
+        val available: Boolean = true,
     ) {
         val idle: Boolean get() = !loading && busyId == null && removingId == null
     }

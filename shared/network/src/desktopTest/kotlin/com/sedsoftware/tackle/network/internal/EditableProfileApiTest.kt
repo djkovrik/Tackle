@@ -51,6 +51,51 @@ class EditableProfileApiTest {
     }
 
     @Test
+    fun fourOrderedFieldsTransmitOnlyIndexedNamesAndValues() = runTest {
+        val fields = listOf(
+            ProfileField("Site", "https://example.org/новый/"), ProfileField("Bike", "Road"),
+            ProfileField("Site", "West & East"), ProfileField("Route", "Hills"),
+        )
+        for (version in listOf(PROFILE_VERSION, null)) {
+            val calls = replay(listOf(HTTP_OK to "{}")) { api ->
+                api.updateProfile(version, ProfileUpdate(fields = fields))
+            }
+            val expected = buildMap {
+                fields.forEachIndexed { index, field ->
+                    put("fields_attributes[$index][name]", field.name)
+                    put("fields_attributes[$index][value]", field.value)
+                }
+            }
+            assertThat(calls.single().form()).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    fun discoveryChangesOnlyTheRequestedFlagOnBothContracts() = runTest {
+        for (version in listOf(PROFILE_VERSION, null)) {
+            val calls = replay(listOf(HTTP_OK to "{}", HTTP_OK to "{}")) { api ->
+                api.updateProfile(version, ProfileUpdate(discoverable = true))
+                api.updateProfile(version, ProfileUpdate(discoverable = false))
+            }
+            val path = if (version == null) "accounts/update_credentials" else "profile"
+            assertThat(calls.map { it.route }).isEqualTo(List(2) { "PATCH /api/v1/$path" })
+            assertThat(calls.map { it.body }).isEqualTo(listOf("discoverable=true", "discoverable=false"))
+        }
+    }
+
+    @Test
+    fun bioOnlyPatchNeverReplaysThePreviousName() = runTest {
+        for (version in listOf(PROFILE_VERSION, null)) {
+            val calls = replay(listOf(HTTP_OK to "{}")) { api ->
+                api.updateProfile(version, ProfileUpdate(note = "Only this changed"))
+            }
+            val path = if (version == null) "accounts/update_credentials" else "profile"
+            assertThat(calls.single().route).isEqualTo("PATCH /api/v1/$path")
+            assertThat(calls.single().form()).isEqualTo(mapOf("note" to "Only this changed"))
+        }
+    }
+
+    @Test
     fun absentDiscoveryAndPlaceholderImagesAndExplicitClears() = runTest {
         val modern = """{"display_name":"","note":"","fields":[],"avatar":null,"header":null,
             "avatar_static":"https://example.org/avatars/original/missing.png?123"}"""

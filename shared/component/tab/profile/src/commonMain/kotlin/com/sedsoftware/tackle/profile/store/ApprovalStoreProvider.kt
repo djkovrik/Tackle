@@ -17,6 +17,7 @@ internal class ApprovalStoreProvider(
     private val storeFactory: StoreFactory,
     private val manager: ProfileManager,
     private val dispatchers: TackleDispatchers,
+    private val currentSession: () -> Boolean,
 ) {
     @StoreCreate
     fun create(): ApprovalStore =
@@ -29,8 +30,10 @@ internal class ApprovalStoreProvider(
                 onAction<Request> { request ->
                     dispatch(Msg.Started)
                     launch {
+                        val result = withContext(dispatchers.io) { manager.approval(request.change) }
+                        if (!currentSession()) return@launch
                         unwrap(
-                            result = withContext(dispatchers.io) { manager.approval(request.change) },
+                            result = result,
                             onSuccess = { dispatch(Msg.Confirmed(it)) },
                             onError = {
                                 dispatch(Msg.Failed)

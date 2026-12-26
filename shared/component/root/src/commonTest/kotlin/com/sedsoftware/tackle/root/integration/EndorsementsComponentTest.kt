@@ -96,6 +96,7 @@ class EndorsementsComponentTest : ComponentTest<ReactionsComponent>() {
         failNextPage = true
         component.onLoadMore()
         component.onRemove(first.id)
+        component.onConfirmRemove(first.id)
         assertThat(component.model.value.accounts).isEmpty()
         assertThat(component.model.value.failed).isEqualTo(true)
         failNextPage = false
@@ -119,21 +120,74 @@ class EndorsementsComponentTest : ComponentTest<ReactionsComponent>() {
     }
 
     @Test
+    fun oldDraftAndRemovalCommandsCannotTargetAReopenedInteraction() = runTest {
+        setUp()
+        component.onOpenAdd()
+        val old = component.model.value
+        component.onEditDraft("a", old)
+        component.onEditDraft("alex", old)
+        assertThat(component.model.value.draft).isEqualTo("alex")
+        component.onCancelAdd()
+        component.onOpenAdd()
+        component.onEditDraft("new")
+        component.onEditDraft("stale", old)
+        component.onCancelAdd(old)
+        assertThat(component.model.value.draft).isEqualTo("new")
+        component.onCancelAdd()
+        component.onLoadMore()
+        component.onRemove(first.id)
+        val earlier = component.model.value
+        component.onCancelRemove()
+        component.onRemove(other.id)
+        component.onCancelRemove(earlier)
+        assertThat(component.model.value.removalId).isEqualTo(other.id)
+        verifySuspend(exactly(0)) { api.setEndorsed(any(), any()) }
+    }
+
+    @Test
     fun retryRemovalKeepsPageLoadedAfterFailure() = runTest {
         everySuspend { api.setEndorsed(first.id, false) } throws failure
         setUp()
         component.onRemove("unknown")
         component.onRemove(first.id)
+        val old = component.model.value
+        component.onCancelRemove()
+        component.onRemove(first.id)
+        component.onConfirmRemove(first.id, old)
+        component.onConfirmRemove(other.id)
+        verifySuspend(exactly(0)) { api.setEndorsed(any(), any()) }
+        component.onConfirmRemove(first.id)
         assertThat(errors.single()).isEqualTo(failure)
         assertThat(component.model.value.changeFailed).isEqualTo(true)
         component.onLoadMore()
         assertThat(component.model.value.accounts).isEqualTo(listOf(first, other))
         everySuspend { api.setEndorsed(first.id, false) } returns Unit
-        repeat(2) { component.onRetryChange() }
+        component.onRetryChange()
+        verifySuspend(exactly(1)) { api.setEndorsed(first.id, false) }
+        component.onRetryChange()
         assertThat(component.model.value.accounts).isEqualTo(listOf(other))
         assertThat(component.model.value.changeFailed).isEqualTo(false)
         assertThat(component.model.value.hasMore).isEqualTo(false)
-        verifySuspend(exactly(2)) { api.setEndorsed(first.id, false) }
+        // The verification before the explicit retry consumed the first invocation.
+        verifySuspend(exactly(1)) { api.setEndorsed(first.id, false) }
+    }
+
+    @Test
+    fun lostAddReceiptUsesResolvedIdAcrossPagesAndDoesNotResolveAgain() = runTest {
+        everySuspend { api.lookupAccount(other.acct) } returns other
+        everySuspend { api.setEndorsed(other.id, true) } throws failure
+        setUp()
+        component.onAdd(other.acct)
+        failNextPage = true
+        component.onRetryChange()
+        assertThat(component.model.value.checking).isEqualTo(true)
+        assertThat(component.model.value.accounts).isEqualTo(listOf(first))
+        failNextPage = false
+        component.onRetryChange()
+        assertThat(component.model.value.accounts).isEqualTo(listOf(other, first))
+        assertThat(cursors).isEqualTo(listOf(null, null, "009", null, "009"))
+        verifySuspend(exactly(1)) { api.lookupAccount(any()) }
+        verifySuspend(exactly(1)) { api.setEndorsed(any(), any()) }
     }
 
     @Test

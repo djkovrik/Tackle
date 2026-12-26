@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новый пост · D08.9.1 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+#toggle { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+.row { display: flex; align-items: center }
+.keyboard { height: 224px; background: var(--neutral); padding: 10px 6px; display: grid; gap: 6px }
+.row { gap: 4px; font: 500 16px Inter, sans-serif }
+.row span, .row button { flex: 1; display: grid; place-items: center; background: var(--surface); border-radius: 6px; min-width: 0; height: 100%; min-height: 0; padding: 0 }
+.row .space { flex: 4; font-size: 12px; color: var(--muted) }
+.row .enter { background: var(--accent); color: var(--on-accent) }
+footer { margin-top: 12px }
+
+header, .settings, .author, .toolbar { display: flex; align-items: center; gap: 8px }
+header { padding: 4px 12px 4px 4px; min-height: 64px; flex-wrap: wrap }
+.heading { font-size: 1.125em; font-weight: 600; flex: 1; min-width: 4em }
+.author { flex: 1; min-width: 0 }
+#A .author { margin: 4px 16px; flex: none }
+.identity { min-width: 0; font-size: .9375em; font-weight: 600 }
+.identity span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.domain { font-size: .8667em; font-weight: 400; color: var(--muted) }
+.send { margin-left: auto; font-size: .875em; font-weight: 600; padding: 0 14px; color: var(--on-accent); background: var(--accent) }
+.send:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.send:disabled { background: var(--neutral); color: var(--muted) }
+:disabled { cursor: default }
+.settings { margin: 0 16px; flex-wrap: wrap }
+#C .settings { margin: 4px 12px 8px }
+.picker { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 0 10px; position: relative;
+  color: var(--on-neutral); font-size: .875em; font-weight: 500; cursor: pointer }
+.picker::before { content: ''; position: absolute; inset: 5px 0; border-radius: 12px; background: var(--neutral) }
+.picker > * { position: relative }
+.picker svg { flex: none }
+.picker select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit }
+.picker:focus-within { outline: 2px solid var(--accent); border-radius: 12px }
+.picker:has(:disabled), .toolbar button:disabled { opacity: .55; cursor: default }
+.policy { margin: 0 16px 6px; padding: 0; flex-wrap: wrap; gap: 2px 6px; color: var(--muted); font-size: .8125em }
+.policy::before { display: none }
+.policy b { color: var(--accent); font-weight: 500; display: inline-flex; align-items: center }
+.scene textarea { flex: 1; min-height: 0; padding: 14px 16px; resize: none; font: inherit; color: var(--ink);
+  caret-color: var(--accent); background: transparent; border: 0; outline: none; scrollbar-width: thin }
+textarea::placeholder { color: var(--muted) }
+textarea:focus-visible { box-shadow: inset 2px 0 var(--accent) }
+.toolbar { gap: 0; border-top: 1px solid var(--line); padding: 3px 8px; color: var(--on-neutral); flex-wrap: wrap }
+.counter { font-weight: 500; font-size: .875em; margin: 0 8px 0 auto; color: var(--muted); font-variant-numeric: tabular-nums }
+.counter.over { color: var(--error) }
+progress { width: 100%; height: 4px; accent-color: var(--accent) }
+form .check { display: flex; align-items: center; min-height: 48px; gap: 4px }
+input { accent-color: var(--accent); width: 18px; height: 18px }
+footer { min-height: 3em }
+article { container-type: inline-size }
+@container (width < 350px) {
+  header { gap: 4px; padding-right: 8px }
+  .send { padding-inline: 10px }
+  .avatar { width: 32px; height: 32px }
+  .toolbar { padding-inline: 4px }
+}
+.large #B header .author { flex-basis: calc(100% - 64px) }
+.large #B header .send { margin-block: 2px }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a> D08.9.1 · Редактор</nav>
+<h1>Новый пост</h1>
+<p>Утверждён вариант B. Вместо заголовка виден автор, справа — «Опубликовать». Поле текста без рамки. Введите текст в любом окне. Изменения видны сразу во всех трёх.</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <label>Пример<select id="state">
+    <option value="empty">Пусто</option><option value="draft" selected>Черновик</option>
+    <option value="long">Длинный адрес</option><option value="limit">Превышен лимит</option>
+    <option value="sending">Отправка</option>
+  </select></label>
+  <label class="check"><input type="checkbox" id="quotes" checked>Сервер поддерживает цитаты</label>
+<button type="button" id="toggle">Скрыть клавиатуру</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+
+<symbol id="icon-editor_attachment" viewBox="0 0 24 24"><path d="M19 12L11.5 19.5A5 5 0 0 1 4.5 12.5L13.5 3.5A4 4 0 0 1 19.2 9.2L10 18.4A2.1 2.1 0 0 1 7 15.4L15 7.4"/></symbol>
+<symbol id="icon-editor_alert" viewBox="0 0 24 24"><path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/></symbol>
+<symbol id="icon-editor_chart" viewBox="0 0 24 24"><path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/></symbol>
+<symbol id="icon-editor_emoji" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M8.5 9V10M15.5 9V10M8 14Q12 19 16 14"/></symbol>
+<symbol id="icon-editor_back" viewBox="0 0 24 24"><path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/></symbol>
+<symbol id="icon-editor_scheduled" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12 6L12 10.26Q12 12 13.16 12.87L16 15"/></symbol>
+<symbol id="icon-visibility_public" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0ZM3 12H21M15.7 12C15.7 24 8.3 24 8.3 12S15.7 0 15.7 12Z"/></symbol>
+<symbol id="icon-visibility_direct" viewBox="0 0 24 24"><path d="M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0ZM15.5 8.5V13C15.5 17.2 21 16.4 21 12a9 9 0 1 0-4.5 7.79"/></symbol>
+<symbol id="icon-visibility_private" viewBox="0 0 24 24"><path d="M4.5 15Q4.5 10 9.5 10H14.5Q19.5 10 19.5 15V16Q19.5 21 14.5 21H9.5Q4.5 21 4.5 16ZM12 14.5V16.5M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10"/></symbol>
+<symbol id="icon-visibility_unlisted" viewBox="0 0 24 24"><path d="M4.5 15Q4.5 10 9.5 10H14.5Q19.5 10 19.5 15V16Q19.5 21 14.5 21H9.5Q4.5 21 4.5 16ZM12 14.5V16.5M7.5 10V7.5a4.5 4.5 0 0 1 9 0"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<main></main>
+
+<footer>Ещё предстоит уточнить, как открыть полный адрес автора на сенсорном экране и как предупредить о приближении к лимиту символов.
+Клавиатура условная (224 dp). Для ввода используйте свою клавиатуру. Счётчик вычитает символы из 500 без серверных поправок.
+Пять инструментов показаны только для сравнения компоновок. Данные вымышлены, ничего не отправляется и не сохраняется на сервере.</footer>
+<p role="status"></p>
+<script>
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function keyboard(letters) {
+  return '<div class="row" aria-hidden="true">' + [...letters].map(letter => '<span>' + letter + '</span>').join('') + '</div>'
+}
+
+const $ = selector => document.querySelector(selector)
+const examples = [
+  ['A', 'С заголовком', 'Под заголовком видны автор, сервер и настройки публикации.'],
+  ['B', 'Автор в шапке', 'Утверждено. Имя и сервер занимают место заголовка.'],
+  ['C', 'Публикация внизу', 'Аудитория и кнопка публикации рядом, над инструментами. Язык остаётся в шапке.']
+]
+const tools = [
+  ['attachment', 'Добавить файл'], ['emoji', 'Эмодзи'], ['chart', 'Опрос'],
+  ['alert', 'Предупреждение о содержимом'], ['scheduled', 'Запланировать публикацию']
+]
+const author = `<div class="author"><div class="avatar" aria-hidden="true">МС</div>
+  <div class="identity"><span class="name"></span><span class="domain"></span></div></div>`
+const publish = '<button class="send">Опубликовать</button>'
+const audience = `<label class="picker"><span class="audienceIcon" style="display:flex"></span>
+  <span class="value"></span>${icon('down')}
+  <select class="visibility" aria-label="Аудитория">
+    <option value="public">Публичный</option><option value="unlisted">Тихий</option>
+    <option value="private">Скрытый</option><option value="direct">Личный</option>
+  </select></label>`
+const language = `<label class="picker"><span class="value"></span>${icon('down')}
+  <select class="language" aria-label="Язык поста"><option>RU</option><option>EN</option><option>DE</option></select></label>`
+const panels = []
+for (const [id, title, description] of examples) {
+  const panel = document.createElement('article')
+  panel.id = id
+  panel.innerHTML = `
+    <h2><span>${id}</span>${title}</h2><p>${description}</p>
+    <section class="viewport scene" aria-label="Новый пост · ${title}">
+      <header>
+        <button class="back" aria-label="Назад">${icon('editor_back')}</button>
+        ${id === 'A' ? '<div class="heading">Новый пост</div>' : author}
+        ${id === 'C' ? language : publish}
+      </header>
+      <progress hidden aria-label="Отправка"></progress>
+      ${id === 'A' ? author : ''}
+      ${id !== 'C' ? '<div class="settings">' + audience + language + '</div>' : ''}
+      <textarea aria-label="Текст поста" placeholder="О чём думаете?" spellcheck="false"></textarea>
+      <label class="picker policy"><span>Кто может цитировать?</span>
+        <b><span class="value"></span>${icon('down')}</b>
+        <select class="approval" aria-label="Кто может цитировать?">
+          <option>Как в профиле</option><option>Все</option><option>Подписчики</option><option>Только я</option>
+        </select>
+      </label>
+      ${id === 'C' ? '<div class="settings">' + audience + publish + '</div>' : ''}
+      <div class="toolbar">
+        ${tools.map(([name, label]) => `<button aria-label="${label}" title="${label}">${icon('editor_' + name)}</button>`).join('')}
+        <output class="counter" aria-label="Осталось символов"></output>
+      </div>
+      <div class="keyboard">
+        ${keyboard('йцукенгшщзхъ')}${keyboard('фывапролджэ')}${keyboard('⇧ячсмитьбю⌫')}
+        <div class="row">
+          <button class="down" aria-label="Скрыть клавиатуру">${icon('down')}</button>
+          <span>123</span><span class="space">Русский</span>
+          <span class="enter">↵</span>
+        </div>
+      </div>
+    </section>`
+  $('main').append(panel)
+  panels.push(panel)
+  const field = panel.querySelector('textarea')
+  field.onfocus = field.onclick = () => showKeyboard(true)
+  field.oninput = () => {
+    if (field.value.trim() && [...field.value].length <= 500) draft = field.value
+    if (['empty', 'limit'].includes($('#state').value)) $('#state').value = 'draft'
+    updateText(field.value)
+  }
+  panel.querySelector('.down').onclick = panel.querySelector('.back').onclick = () => showKeyboard(false)
+  panel.querySelectorAll('select').forEach(select => {
+    select.onchange = () => {
+      for (const other of panels) other.querySelector('.' + select.className).value = select.value
+      updateSettings()
+    }
+  })
+  panel.querySelector('.send').onclick = () => {
+    $('[role=status]').textContent = 'Это пример отправки. Чтобы вернуться к тексту, выберите «Черновик».'
+    draft = field.value
+    $('#state').value = 'sending'
+    updateExample()
+  }
+  panel.querySelectorAll('.toolbar button').forEach(button => {
+    button.onclick = () => {
+      $('[role=status]').textContent = '«' + button.title + '» откроется в отдельном примере.'
+    }
+  })
+}
+
+function showKeyboard(visible) {
+  document.querySelectorAll('.keyboard').forEach(keyboard => keyboard.hidden = !visible)
+  $('#toggle').textContent = visible ? 'Скрыть клавиатуру' : 'Показать клавиатуру'
+}
+function updateSettings() {
+  for (const panel of panels) {
+    const visibility = panel.querySelector('.visibility').value
+    panel.querySelector('.audienceIcon').innerHTML = icon('visibility_' + visibility)
+    panel.querySelector('.policy').hidden = !$('#quotes').checked || !['public', 'unlisted'].includes(visibility)
+    panel.querySelectorAll('.picker').forEach(label => {
+      label.querySelector('.value').textContent = label.querySelector('select').selectedOptions[0].textContent
+    })
+  }
+}
+function updateText(text) {
+  const left = 500 - [...text].length
+  for (const panel of panels) {
+    const field = panel.querySelector('textarea')
+    if (field.value !== text) field.value = text
+    field.setAttribute('aria-invalid', left < 0)
+    const counter = panel.querySelector('.counter')
+    counter.textContent = left
+    counter.classList.toggle('over', left < 0)
+    panel.querySelector('.send').disabled = field.disabled || !text.trim() || left < 0
+  }
+}
+const sample = 'В субботу идём на фотопрогулку вдоль реки. Встречаемся в девять у старого моста. Кто с нами?'
+let draft = sample
+function updateExample() {
+  const state = $('#state').value
+  const sending = state === 'sending'
+  const long = state === 'long'
+  if (!sending) $('[role=status]').textContent = ''
+  for (const panel of panels) {
+    const name = panel.querySelector('.name')
+    const domain = panel.querySelector('.domain')
+    name.textContent = name.title = long ? '@mira_photography_and_travel' : '@mira'
+    domain.textContent = domain.title = long ? 'social.community.photographers.example' : 'social.example'
+    panel.querySelector('progress').hidden = !sending
+    panel.querySelectorAll('button:not(.down), textarea, select').forEach(control => control.disabled = sending)
+  }
+  const limit = (sample + '\n\n').repeat(6).slice(0, 512)
+  updateText(state === 'empty' ? '' : state === 'limit' ? limit : draft)
+}
+function resize() {
+  document.documentElement.style.setProperty('--width', $('#width').value + 'px')
+  document.documentElement.style.setProperty('--scale', $('#scale').value)
+  document.body.classList.toggle('large', $('#scale').value === '1.6')
+}
+$('#toggle').onclick = () => showKeyboard($('.keyboard').hidden)
+document.addEventListener('keydown', event => { if (event.key === 'Escape') showKeyboard(false) })
+$('#width').onchange = $('#scale').onchange = resize
+$('#state').onchange = updateExample
+$('#quotes').onchange = updateSettings
+resize()
+updateExample()
+updateSettings()
+</script></body></html>

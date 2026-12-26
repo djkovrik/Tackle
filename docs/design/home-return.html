@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>К началу ленты · D07.3 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+.post + .post { border-top: 1px solid var(--line) }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.context {
+  display: grid; gap: 4px; padding-bottom: 8px; color: var(--muted);
+  font-size: .8125em; line-height: calc(18 / 13); font-weight: 500;
+}
+.label { display: flex; gap: 6px; align-items: flex-start }
+.label svg { width: 16px; height: 16px; flex: none; margin-top: calc((1lh - 16px) / 2) }
+.label.pin {
+  width: fit-content; max-width: 100%; border-radius: 8px; padding: 3px 8px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.actions { display: flex; justify-content: space-between; column-gap: clamp(0px, 25% - 60px, 8px) }
+.count { white-space: nowrap }
+[data-mode=B].actions { column-gap: clamp(0px, 25% - 60px, 4px) }
+[data-mode=B] .action { flex-direction: column; justify-content: flex-start; gap: 2px; padding-block: 6px }
+[data-mode=B] .action:nth-child(-n+3) { flex: 1 1 auto }
+[data-mode=B] .count {
+  min-height: 1lh; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
+.action {
+  display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+.scene { position: relative; height: 628px }
+.shell { display: flex; flex-direction: column; height: 100% }
+.feed { position: relative; flex: 1; min-height: 0 }
+.stream { overflow: auto; height: 100%; scrollbar-width: thin }
+.fab-space { padding-bottom: 80px }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+.bar { display: flex; align-items: center; padding: 4px; border-bottom: 1px solid var(--line); font-size: 1.25em; font-weight: 600 }
+.bar strong { margin-left: 8px; font-weight: inherit }
+.menu { position: relative; margin-left: auto; margin-right: 6px }
+.jump-title { gap: 6px; padding: 0 8px }
+.jump-title svg, .jump svg { width: 18px; height: 18px }
+.jump-title svg { color: var(--accent) }
+.jump, .undo {
+  position: absolute; gap: 6px; color: var(--accent); font-size: .875em; font-weight: 600;
+}
+.jump { left: 50%; top: 6px; transform: translateX(-50%); padding: 0 14px; isolation: isolate }
+.jump:hover { background: transparent }
+.jump::before {
+  content: ""; position: absolute; inset: 5px 0; z-index: -1; border-radius: 20px;
+  background: var(--tint); box-shadow: 0 2px 8px #100C1633;
+}
+.jump:hover::before { filter: brightness(.95) }
+.undo {
+  left: 12px; bottom: 16px; max-width: calc(100% - 96px); padding: 6px 12px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), 0 3px 14px #100C1633;
+}
+.fab {
+  position: absolute; right: 16px; bottom: 16px; width: 56px; height: 56px; border-radius: 20px;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 3px 8px #1c091c30;
+}
+.fab:hover { background: var(--accent); filter: brightness(.9) }
+.scene .fab:focus-visible { outline-color: var(--on-accent); outline-offset: -4px }
+.fab.away:not(:focus-visible) { opacity: 0; transform: translateY(80px); pointer-events: none }
+@media (prefers-reduced-motion: no-preference) {
+  .fab:not(:focus-visible) { transition: opacity 150ms, transform 170ms ease-out }
+}
+.feed { overflow: hidden }
+.stream { overscroll-behavior: contain }
+.tabs { display: flex; position: relative; padding: 6px 0; border-top: 1px solid var(--line) }
+.tabs button { position: relative; flex: 1 }
+.tabs [aria-current] { color: var(--accent) }
+.indicator {
+  position: absolute; left: 10%; top: 50%; transform: translate(-50%, -50%);
+  width: 44px; height: 36px; border-radius: 12px; background: var(--tint);
+}
+@media (prefers-reduced-motion: no-preference) { .indicator { transition: left 190ms cubic-bezier(.2,0,.1,1) } }
+.overlay { position: absolute; inset: 0 }
+.panel {
+  position: absolute; top: 56px; right: 8px; width: min(17em, 100% - 16px); max-height: calc(100% - 64px);
+  padding: 8px; border-radius: 16px; overflow: auto; overscroll-behavior: contain;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 6px 24px #11091130;
+}
+.panel .item { width: 100%; justify-content: start; gap: 12px; text-align: left; padding: 8px 12px }
+.panel hr { margin: 6px 12px; border: none; border-top: 1px solid var(--line) }
+#reset { padding: 0 16px; background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.destination { height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center }
+.destination svg { width: 40px; height: 40px; color: var(--accent) }
+.destination button { color: var(--accent); padding: 0 16px; font-weight: 600 }
+[hidden] { display: none }
+footer { margin-top: 16px; color: var(--muted) }
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D07.3 · Главная</nav>
+<h1>К началу ленты</h1>
+<p>Утверждён <a href="#C">вариант C</a>. Нажмите «Наверх» или активную вкладку «Главная», затем «К месту чтения».</p>
+<form>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+  <button type="button" id="reset">Повторить сценарий</button>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+  <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 16V21M9 3H15C18 3 18 5.3 16.2 6.5Q15.5 7 15.5 8V9C15.5 11.5 19 11.7 19 14.5Q19 16 16 16H8Q5 16 5 14.5C5 11.7 8.5 11.5 8.5 9V8Q8.5 7 7.8 6.5C6 5.3 6 3 9 3Z"/></symbol>
+  <symbol id="icon-home_lists" viewBox="0 0 24 24"><path d="M4 5h0.21000000000000002M10 5H21M4 12h0.21000000000000002M10 12H21M4 19h0.21000000000000002M10 19H21"/></symbol>
+  <symbol id="icon-status_bookmark" viewBox="0 0 24 24"><path d="M5 18V8Q5 3 10 3H14Q19 3 19 8V18C19 24 15 17 12 17S5 24 5 18Z"/></symbol>
+  <symbol id="icon-home_scheduled_posts" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12,6L12.00,10.26Q12,12 13.16,12.87L16,15"/></symbol>
+  <symbol id="icon-status_app_info" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0ZM12 7.5V7.8M12 11.5V16.5"/></symbol>
+  <symbol id="icon-home_new_post" viewBox="0 0 24 24"><path d="M4.36,20.77Q3,21 3.23,19.64L3.77,16.36Q4,15 6.94,12.06L14.06,4.94Q17,2 18.13,3.13L20.87,5.87Q22,7 19.06,9.94L11.94,17.06Q9,20 7.64,20.23ZM13 6L18 11"/></symbol>
+  <symbol id="icon-editor_close" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19"/></symbol>
+  <symbol id="icon-tab_home" viewBox="0 0 24 24"><path d="M3 12C3 9.4 3.7 8.3 5.7 6.8L8.7 4.55C11 2.8 13 2.8 15.3 4.55L18.3 6.8C20.3 8.3 21 9.4 21 12V16.3Q21 21 16.7 21Q15 21 15 19.3V16.5a3 3 0 0 0-6 0V19.3Q9 21 7.3 21Q3 21 3 16.3Z"/></symbol>
+  <symbol id="icon-tab_explore" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16L21 21"/></symbol>
+  <symbol id="icon-tab_publications" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M16.35,8.52Q17,7 15.48,7.65L11.52,9.35Q10,10 9.35,11.52L7.65,15.48Q7,17 8.52,16.35L12.48,14.65Q14,14 14.65,12.48Z"/></symbol>
+  <symbol id="icon-tab_notifications" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0C19 13 21 14 21 16S18 18.3 12 18.3S3 18 3 16S5 13 5 10ZM10 21Q12 23 14 21"/></symbol>
+  <symbol id="icon-tab_profile" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M4 19C4 12 20 12 20 19Q20 21 17 21H7Q4 21 4 19Z"/></symbol>
+  <symbol id="icon-mail" viewBox="0 0 24 24"><path d="M8 4.5H16Q22 4.5 22 10V14Q22 19.5 16 19.5H8Q2 19.5 2 14V10Q2 4.5 8 4.5ZM3 7L9 11.5Q12 14 15 11.5L21 7"/></symbol>
+  <symbol id="icon-menu" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></symbol>
+  <symbol id="icon-up" viewBox="0 0 24 24"><path d="M5 10L11 4Q12 3 13 4L19 10M12 4V20"/></symbol>
+</svg>
+<main></main>
+<footer>Переход ведёт к первому загруженному посту. В начале ленты повторное нажатие ничего не меняет.
+Другие вкладки и разделы <a href="home-overflow.html#B">меню</a> сохраняют место чтения.
+В макете нет обновления ленты и синхронизации с сервером.</footer>
+<script>
+const posts = [
+  {
+    name: 'Мира Левина', handle: '@mira@social.example', ago: '5 мин',
+    text: 'Утром на набережной почти никого.',
+    reply: 3, boost: 7, star: 24
+  },
+  {
+    name: 'Илья Ким', handle: '@ilya@town.example', ago: '12 мин',
+    text: 'Кто завтра на велопрогулку?',
+    reply: 6, boost: 2, star: 15
+  },
+  {
+    name: 'Анна Соколова', handle: '@anna@social.example', ago: '17 мин',
+    text: 'В городе наконец похолодало — самое время для долгих прогулок.',
+    reply: 2, boost: 4, star: 12
+  },
+  {
+    name: 'Олег Светлов', handle: '@oleg@town.example', ago: '23 мин',
+    text: 'У старого моста открылся книжный. На втором этаже есть стол у окна с видом на реку.',
+    reply: 1, boost: 3, star: 8
+  },
+  {
+    name: 'Лена Орлова', handle: '@lena@social.example', ago: '31 мин',
+    text: 'В субботу идём рисовать старые дома на Полевой. Встречаемся у фонтана в десять.',
+    reply: 4, boost: 6, star: 29
+  },
+  {
+    name: 'Тим Волков', handle: '@tim@town.example', ago: '42 мин',
+    text: 'Собрал карту тихих дворов. Какие места добавить на севере города?',
+    reply: 7, boost: 8, star: 32
+  },
+  {
+    name: 'Мира Левина', handle: '@mira@social.example', ago: '51 мин',
+    text: 'Забрала из печати вчерашние кадры. Больше всего нравится портрет скрипача у метро.',
+    reply: 2, boost: 1, star: 15
+  },
+  {
+    name: 'Илья Ким', handle: '@ilya@town.example', ago: '1 ч',
+    text: 'Велодорожку через парк снова открыли. Теперь до озера можно доехать за полчаса.',
+    reply: 4, boost: 9, star: 22
+  },
+]
+const boost = ['boost', 'Продвижение · Анна Соколова']
+const pin = ['pin', 'Закреплено']
+const thread = ['reply', 'Ответ в ветке']
+const reply = ['reply', 'Ответ для @mira@social.example']
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+
+function action(kind, name, count = '') {
+  return `<span class="action" role="img" aria-label="${name}${count ? ' · ' + count : ''}">
+    ${icon(kind)}<span class="count">${count}</span></span>`
+}
+
+function context(labels) {
+  if (!labels.length) return ''
+  return `<div class="context">${labels.map(([kind, text]) =>
+    `<div class="label ${kind}">${icon(kind)}<span>${text}</span></div>`).join('')}</div>`
+}
+
+function postRow(post, index) {
+  const labels = [[boost, thread], [pin, reply]][index] ?? []
+  const belowHeader = ([kind]) => kind === 'reply'
+  return `<section class="post" data-index="${index}">
+    ${context(labels.filter(label => !belowHeader(label)))}
+    <header>
+      <span class="avatar" aria-hidden="true">${post.name[0]}</span>
+      <div>${post.name}<small>${post.handle} <time>· ${post.ago}</time></small></div>
+    </header>
+    ${context(labels.filter(belowHeader))}
+    <div class="text">${post.text}</div>
+    <div class="actions">
+      ${action('reply', 'Ответы', post.reply)}
+      ${action('boost', 'Продвижение', post.boost)}
+      ${action('star', 'Избранное', post.star)}
+      ${action('share', 'Поделиться')}
+      ${action('actions', 'Меню поста')}
+    </div>
+  </section>`
+}
+
+
+const layouts = [
+  ['A', 'Только вкладка', 'Повторное нажатие на домик внизу ведёт к началу ленты.'],
+  ['B', 'Заголовок', 'Пролистайте экран и нажмите «Главная» в шапке.'],
+  ['C', 'Кнопка над лентой', 'Утверждён C. «Наверх» появляется при прокрутке вверх за первым экраном.']
+]
+const tabs = [
+  ['tab_home', 'Главная'], ['tab_explore', 'Обзор'], ['tab_publications', 'Публикации'],
+  ['tab_notifications', 'Уведомления'], ['tab_profile', 'Профиль']
+]
+const items = [
+  ['mail', 'Входящие'],
+  ['home_lists', 'Списки'], ['star', 'Избранное'], ['status_bookmark', 'Закладки'],
+  ['home_scheduled_posts', 'Запланированные'], ['status_app_info', 'О сервере']
+]
+
+function scene([id, title, hint]) {
+  return `<article id="${id}">
+    <h2><span>${id}</span>${title}</h2><p>${hint}</p>
+    <div class="viewport scene">
+      <div class="shell">
+        <div class="bar">
+          <strong>Главная</strong>
+          ${id === 'B' ? `<button class="jump-title" hidden aria-label="Главная, к началу ленты">Главная${icon('up')}</button>` : ''}
+          <button class="menu" aria-label="Меню" aria-expanded="false" aria-haspopup="dialog" aria-controls="menu-${id}">
+            ${icon('menu')}
+          </button>
+        </div>
+        <div class="feed">
+          <div class="stream fab-space" tabindex="0" role="region" aria-label="Лента">
+            ${posts.map(postRow).join('')}
+          </div>
+          ${id === 'C' ? `<button class="jump" hidden>${icon('up')}Наверх</button>` : ''}
+          <div aria-live="polite"><button class="undo" hidden>К месту чтения</button></div>
+          <button class="compose fab" aria-label="Написать пост" data-screen="home_new_post">${icon('home_new_post')}</button>
+        </div>
+        <div class="destination" hidden>
+          <strong></strong>
+          <button class="back">Вернуться на главную</button>
+        </div>
+        <nav class="tabs" aria-label="Вкладки ${id}">
+          <span class="indicator"></span>
+          ${tabs.map(([key, name], i) => `<button aria-label="${name}" data-screen="${key}" ${i ? '' : 'aria-current="page"'}>${icon(key)}</button>`).join('')}
+        </nav>
+      </div>
+      <div class="overlay" hidden>
+        <div class="panel" role="dialog" aria-label="Разделы" id="menu-${id}">
+          ${items.map(([key, name], i) => `
+            ${i === 1 || i === 5 ? '<hr>' : ''}
+            <button class="item" data-screen="${key}" data-name="${name}">
+              ${icon(key)}<span>${name}</span>
+            </button>`).join('')}
+        </div>
+      </div>
+    </div>
+  </article>`
+}
+
+function connect(article) {
+  const find = selector => article.querySelector(selector)
+  const menu = find('.menu')
+  const overlay = find('.overlay')
+  const destination = find('.destination')
+  const buttons = [...article.querySelectorAll('.tabs button')]
+  let origin = menu
+
+  const stream = find('.stream')
+  const fab = find('.fab')
+  const title = find('.jump-title')
+  const jump = find('.jump')
+  const undo = find('.undo')
+  let previous = 0
+  let anchor = 0
+  let saved = 0
+  let timeout
+
+  function updateControls(y, upward) {
+    const pastScreen = y >= stream.clientHeight
+    if (title) {
+      find('.bar strong').hidden = pastScreen
+      title.hidden = !pastScreen
+    }
+    if (jump) jump.hidden = !pastScreen || !upward
+    buttons[0].setAttribute('aria-label', y > 0 ? 'Главная, к началу ленты' : 'Главная')
+    previous = y
+  }
+
+  stream.addEventListener('scroll', () => {
+    const y = Math.max(0, Math.min(stream.scrollTop, stream.scrollHeight - stream.clientHeight))
+    if (y === previous) return
+    const hidden = fab.classList.contains('away')
+    anchor = hidden ? Math.max(anchor, y) : Math.min(anchor, y)
+    if (y <= 24 || Math.abs(y - anchor) >= 16) {
+      fab.classList.toggle('away', y > 24 && y > anchor)
+      anchor = y
+    }
+    updateControls(y, y < previous)
+  })
+
+  function moveTo(y) {
+    stream.scrollTop = y
+    anchor = stream.scrollTop
+    fab.classList.remove('away')
+    updateControls(anchor, true)
+  }
+
+  function dismiss() {
+    clearTimeout(timeout)
+    undo.hidden = true
+  }
+
+  function expire() {
+    clearTimeout(timeout)
+    if (!undo.matches(':hover, :focus')) timeout = setTimeout(dismiss, 7000)
+  }
+  undo.addEventListener('mouseenter', expire)
+  undo.addEventListener('mouseleave', expire)
+  undo.addEventListener('focus', expire)
+  undo.addEventListener('blur', expire)
+
+  function toTop() {
+    if (stream.scrollTop <= 0) return
+    saved = stream.scrollTop
+    moveTo(0)
+    stream.focus({preventScroll: true})
+    undo.hidden = false
+    expire()
+  }
+
+  undo.addEventListener('click', () => {
+    stream.focus({preventScroll: true})
+    dismiss()
+    moveTo(saved)
+  })
+
+  function toggle(open, focus = true) {
+    overlay.hidden = !open
+    find('.shell').inert = open
+    menu.setAttribute('aria-expanded', open)
+    if (focus) (open ? find('.item') : menu).focus()
+  }
+
+  function navigate(button) {
+    if (!overlay.hidden) toggle(false)
+    const index = button ? buttons.indexOf(button) : 0
+    const home = index === 0
+    if (!home) dismiss()
+    if (destination.hidden && !home) origin = button.matches('.item') ? menu : button
+    find('.shell .bar').hidden = find('.feed').hidden = !home
+    destination.hidden = home
+    buttons.forEach(tab => tab.removeAttribute('aria-current'))
+    buttons[Math.max(0, index)].setAttribute('aria-current', 'page')
+    find('.indicator').style.left = (10 + 20 * Math.max(0, index)) + '%'
+    buttons[0].setAttribute('aria-label', home && previous > 0 ? 'Главная, к началу ленты' : 'Главная')
+    if (home) {
+      measure()
+      if (!button) origin.focus()
+      return
+    }
+    const name = button.dataset.name || button.getAttribute('aria-label') || button.textContent
+    destination.querySelector('strong').textContent = name
+    destination.querySelector('svg')?.remove()
+    destination.insertAdjacentHTML('afterbegin', icon(button.dataset.screen))
+    find('.back').setAttribute('aria-label', name + '. Вернуться на главную')
+    if (index < 0) find('.back').focus()
+  }
+
+  article.addEventListener('click', event => {
+    const button = event.target.closest('button')
+    if (event.target === overlay) toggle(false)
+    else if (button && (button === title || button === jump || (button === buttons[0] && destination.hidden))) toTop()
+    else if (button === menu) toggle(true)
+    else if (button === find('.back')) navigate()
+    else if (button?.dataset.screen) navigate(button)
+  })
+  article.addEventListener('keydown', event => {
+    if (!overlay.hidden && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault()
+      const list = [...article.querySelectorAll('.item')]
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      const next = (list.indexOf(event.target) + step + list.length) % list.length
+      list[event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : next].focus()
+    }
+    if (event.key === 'Escape') {
+      if (!overlay.hidden) toggle(false)
+      else if (!destination.hidden) navigate()
+    }
+  })
+  return function reset() {
+    if (!overlay.hidden) toggle(false, false)
+    if (!destination.hidden) navigate(buttons[0])
+    dismiss()
+    const post = find('[data-index="4"]')
+    const top = post.getBoundingClientRect().top - stream.getBoundingClientRect().top + stream.scrollTop
+    moveTo(Math.max(stream.clientHeight + 24, top - 64))
+  }
+}
+
+const main = document.querySelector('main')
+main.innerHTML = layouts.map(scene).join('')
+const resets = [...main.children].map(connect)
+function restart() {
+  resets.forEach(reset => reset())
+}
+document.querySelector('#reset').addEventListener('click', restart)
+
+function measure() {
+  for (const row of main.querySelectorAll('.actions')) {
+    row.dataset.mode = 'A'
+    if (row.lastElementChild.getBoundingClientRect().right > row.getBoundingClientRect().right) row.dataset.mode = 'B'
+  }
+}
+
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+  measure()
+  restart()
+}
+for (const control of document.querySelectorAll('#width, #scale')) control.addEventListener('change', resize)
+resize()
+document.fonts.ready.then(resize)
+const observer = new ResizeObserver(measure)
+main.querySelectorAll('.stream').forEach(stream => observer.observe(stream))
+</script>
+</body>
+</html>

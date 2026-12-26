@@ -5,11 +5,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal class FeaturedTagResponse(
-    @SerialName("id") val id: String,
+    @Serializable(with = IdSerializer::class) @SerialName("id") val id: String,
     @SerialName("name") val name: String,
 )
 
 @Serializable
 internal class EndorsementResponse(
+    @Serializable(with = IdSerializer::class) @SerialName("id") val id: String,
     @SerialName("endorsed") val endorsed: Boolean,
 )

@@ -5,11 +5,13 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.sedsoftware.tackle.domain.TackleException
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.model.MastodonList
 import com.sedsoftware.tackle.domain.model.params.ParamsList
 import com.sedsoftware.tackle.domain.model.type.ListRepliesPolicy
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -93,6 +95,40 @@ class ListsApiTest {
     }
 
     @Test
+    fun readsUseCapturedSessionAndKeepOpaqueIdsInOnePathSegment() = runTest {
+        requests(
+            Reply("GET lists", "[]"),
+            Reply("GET accounts/00%2F1/lists", "[]"),
+            Reply("GET timelines/list/00%2F2?max_id=008", "[]"),
+            captured = true,
+        ) {
+            getLists()
+            getAccountLists("00/1")
+            getListTimeline("00/2", "008", null, null, null)
+        }
+    }
+
+    @Test
+    fun managementPinsWritesAndVerificationToTheOriginalSessionAndOpaqueListId() = runTest {
+        requests(
+            Reply("POST lists", legacy, """{"title":"Old"}"""),
+            Reply("PUT lists/00%2F1", legacy, """{"title":"Old"}"""),
+            Reply("GET lists/00%2F1", legacy),
+            Reply("GET lists/00%2F1/accounts", "[]"),
+            Reply("DELETE lists/00%2F1/accounts", "{}", """{"account_ids":["009"]}"""),
+            Reply("DELETE lists/00%2F1", "{}"),
+            captured = true,
+        ) {
+            createList(ParamsList("Old"))
+            updateList("00/1", ParamsList("Old"))
+            getList("00/1")
+            getListAccounts("00/1")
+            removeListAccounts("00/1", listOf("009"))
+            deleteList("00/1")
+        }
+    }
+
+    @Test
     fun selectedListCanRetryAnEmptyTimelineWithoutLosingItsId() = runTest {
         val route = "GET timelines/list/002"
         requests(
@@ -127,6 +163,25 @@ class ListsApiTest {
         }
     }
 
+    @Test
+    fun pickerUsesOnlyTheSelectedListAndOneOpaqueAccountId() = runTest {
+        val body = """{"account_ids":["00/2"]}"""
+        requests(
+            Reply("POST lists/00%2F1/accounts", """{"error":"Rejected"}""", body, code = HTTP_UNPROCESSABLE),
+            Reply("POST lists/00%2F1/accounts", "{}", body),
+            Reply("GET accounts/00%2F2/lists", "[]"),
+            Reply("DELETE lists/001/accounts", "{}", body),
+            captured = true,
+        ) {
+            val ids = listOf("00/2")
+            val rejection = assertFailsWith<TackleException.RemoteServerException> { addListAccounts("00/1", ids) }
+            assertThat(rejection.code).isEqualTo(HTTP_UNPROCESSABLE)
+            addListAccounts("00/1", ids)
+            getAccountLists(ids.single())
+            removeListAccounts("001", ids)
+        }
+    }
+
     private data class Reply(
         val route: String,
         val response: String,
@@ -135,7 +190,7 @@ class ListsApiTest {
         val code: Int = HTTP_OK,
     )
 
-    private suspend fun requests(vararg replies: Reply, block: suspend TackleAuthorizedApi.() -> Unit) {
+    private suspend fun requests(vararg replies: Reply, captured: Boolean = false, block: suspend TackleAuthorizedApi.() -> Unit) {
         val queue = ConcurrentLinkedQueue(replies.toList())
         val calls = ConcurrentLinkedQueue<String>()
         val bodies = ConcurrentLinkedQueue<String>()
@@ -153,7 +208,20 @@ class ListsApiTest {
         }
         server.start()
         try {
-            TackleAuthorizedApi({ "http://127.0.0.1:${server.address.port}" }, { "token" }).block()
+            val host = "http://127.0.0.1:${server.address.port}"
+            if (captured) {
+                val api = TackleAuthorizedApi({ error("replacement origin") }, { error("replacement token") })
+                var current = true
+                withContext(PostRequest("00/2", host, "token") { current }) {
+                    api.block()
+                    current = false
+                    assertFailsWith<IllegalStateException> { api.getLists() }
+                    assertFailsWith<IllegalStateException> { api.getAccountLists("00/1") }
+                    assertFailsWith<IllegalStateException> { api.getListTimeline("00/2", null, null, null, null) }
+                }
+            } else {
+                TackleAuthorizedApi({ host }, { "token" }).block()
+            }
             assertThat(calls.toList()).isEqualTo(replies.map { it.route.replaceFirst(" ", " /api/v1/") + " Bearer token" })
             bodies.zip(replies.toList()).forEach { (body, reply) ->
                 if (reply.body.isEmpty()) {
@@ -167,3 +235,5 @@ class ListsApiTest {
         }
     }
 }
+
+private const val HTTP_UNPROCESSABLE = 422

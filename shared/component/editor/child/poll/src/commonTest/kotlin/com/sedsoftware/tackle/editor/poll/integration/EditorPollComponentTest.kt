@@ -35,6 +35,8 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
     fun `onDurationPickerRequest should show duration picker`() = runTest {
         // given
         // when
+        component.updateInstanceConfig(Instances.config)
+        component.toggleComponentVisibility()
         component.onDurationPickerRequest(true)
         // then
         assertThat(activeModel.durationPickerVisible).isTrue()
@@ -47,8 +49,10 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
     @Test
     fun `onDurationSelect should set duration`() = runTest {
         // given
-        val duration = PollDuration.THREE_DAYS
+        val duration = PollDuration.ONE_DAY
         // when
+        component.updateInstanceConfig(Instances.config)
+        component.toggleComponentVisibility()
         component.onDurationSelect(duration)
         // then
         assertThat(activeModel.duration).isEqualTo(duration)
@@ -58,6 +62,8 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
     fun `onMultiselectEnable should enable multiselect`() = runTest {
         // given
         // when
+        component.updateInstanceConfig(Instances.config)
+        component.toggleComponentVisibility()
         component.onMultiselectEnable(true)
         // then
         assertThat(activeModel.multiselectEnabled).isTrue()
@@ -71,6 +77,8 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
     fun `onHideTotalsEnable should enable multiselect`() = runTest {
         // given
         // when
+        component.updateInstanceConfig(Instances.config)
+        component.toggleComponentVisibility()
         component.onHideTotalsEnable(true)
         // then
         assertThat(activeModel.hideTotalsEnabled).isTrue()
@@ -84,6 +92,7 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
     fun `onTextInput should update input`() = runTest {
         // given
         component.updateInstanceConfig(Instances.config)
+        component.toggleComponentVisibility()
         val id = activeModel.options.first().id
         val text = "text"
         // when
@@ -110,6 +119,7 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
     fun `toggleComponentVisibility should toggle component visibility`() = runTest {
         // given
         // when
+        component.updateInstanceConfig(Instances.config)
         component.toggleComponentVisibility()
         // then
         assertThat(activeModel.pollContentVisible).isTrue()
@@ -135,6 +145,7 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
         assertThat(activeModel.options).isEqualTo(draft.options)
         assertThat(activeModel.insertionAvailable).isFalse()
         assertThat(activeModel.deletionAvailable).isTrue()
+        assertThat(activeModel.duration).isEqualTo(activeModel.availableDurations.first())
         assertThat(activeModel.duration).isEqualTo(PollDuration.TEN_MINUTES)
     }
 
@@ -143,6 +154,7 @@ class EditorPollComponentTest : ComponentTest<EditorPollComponent>() {
         // given
         component.updateInstanceConfig(Instances.config)
         // when
+        component.toggleComponentVisibility()
         component.onAddPollOptionClick()
         // then
         assertThat(activeModel.options.size).isEqualTo(3)

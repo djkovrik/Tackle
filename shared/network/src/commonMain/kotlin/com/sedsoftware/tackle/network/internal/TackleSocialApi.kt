@@ -27,7 +27,7 @@ internal abstract class TackleSocialApi(
 
     override suspend fun getRelationships(ids: List<String>): List<Relationship> =
         doRequest<List<RelationshipResponse>, List<Relationship>>(
-            requestUrl = "$instanceUrl/api/v1/accounts/relationships",
+            requestUrl = "${requestHost()}/api/v1/accounts/relationships",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { relationships -> relationships.map(RelationshipMapper::map) },
@@ -37,7 +37,7 @@ internal abstract class TackleSocialApi(
 
     override suspend fun getFamiliarFollowers(id: String): List<Account> =
         doRequest<List<FamiliarFollowersResponse>, List<Account>>(
-            requestUrl = "$instanceUrl/api/v1/accounts/familiar_followers",
+            requestUrl = "${requestHost()}/api/v1/accounts/familiar_followers",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { result ->
@@ -75,7 +75,7 @@ internal abstract class TackleSocialApi(
         configure: HttpRequestBuilder.() -> Unit = {},
     ): Relationship =
         doRequest<RelationshipResponse, Relationship>(
-            requestUrl = "$instanceUrl/api/v1/$resource",
+            requestUrl = "${requestHost()}/api/v1/$resource",
             requestMethod = HttpMethod.Post,
             authenticated = true,
             responseMapper = { result ->
@@ -89,7 +89,7 @@ internal abstract class TackleSocialApi(
 
     override suspend fun getFollowRequestNotifications(maxId: String?): AccountPage =
         doRequestWithHeaders<List<FollowNotificationResponse>, AccountPage>(
-            requestUrl = "$instanceUrl/api/v1/notifications",
+            requestUrl = "${requestHost()}/api/v1/notifications",
             requestMethod = HttpMethod.Get,
             authenticated = true,
             responseMapper = { notifications, headers ->

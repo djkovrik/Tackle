@@ -23,6 +23,7 @@ import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.domain.StatusManager
 import com.sedsoftware.tackle.main.model.StatusContextAction
 import com.sedsoftware.tackle.utils.test.StoreTest
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.every
@@ -47,7 +48,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         everySuspend { delete(any(), any()) } returns Unit
         everySuspend { translate(any(), any(), any()) } returns Responses.translation.copy(language = "en")
         everySuspend { translationLanguages() } returns mapOf("ru" to listOf("en"))
-        everySuspend { vote(any(), any()) } returns Responses.poll.copy(voted = true)
+        everySuspend { vote(any(), any()) } returns requireNotNull(testStatus.poll).copy(voted = true, ownVotes = listOf(0, 1))
         everySuspend { favourite(any()) } returns testStatus.copy(favourited = true)
         everySuspend { unfavourite(any()) } returns testStatus.copy(favourited = false)
         everySuspend { boost(any()) } returns testStatus.copy(reblogged = true)
@@ -138,7 +139,7 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnTranslateClicked)
         assertThat(store.state.translation).isEqualTo(translated)
         assertThat(store.state.translationDisplayed).isTrue()
-        store.accept(StatusStore.Intent.OnPollOptionSelected(0, false))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(0, true))
         store.accept(StatusStore.Intent.OnRefreshPollClicked)
         assertThat(store.state.baseStatus.poll).isEqualTo(updated)
         assertThat(store.state.translation).isNull()
@@ -179,15 +180,17 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         val initial = requireNotNull(testStatus.poll)
         everySuspend { api.getPoll(initial.id) } throws IllegalStateException("offline")
         store.init()
-        store.accept(StatusStore.Intent.OnPollOptionSelected(0, false))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(0, true))
         store.accept(StatusStore.Intent.OnRefreshPollClicked)
         assertThat(labels.single() is StatusStore.Label.ErrorCaught).isTrue()
         assertThat(store.state.pollInProgress).isFalse()
+        assertThat(store.state.pollFailed).isTrue()
         assertThat(store.state.baseStatus.poll).isEqualTo(initial.copy(ownVotes = listOf(0)))
-        val updated = initial.copy(votesCount = initial.votesCount + 1)
+        val updated = initial.copy(votesCount = requireNotNull(initial.votesCount) + 1)
         everySuspend { api.getPoll(initial.id) } returns updated
         store.accept(StatusStore.Intent.OnRefreshPollClicked)
         assertThat(store.state.baseStatus.poll).isEqualTo(updated.copy(ownVotes = listOf(0)))
+        assertThat(store.state.pollFailed).isFalse()
     }
 
     @Test
@@ -211,27 +214,41 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     }
 
     @Test
-    fun `OnDeleteClicked should publish StatusDeleted label on success`() = runTest {
-        // given
+    fun deleteWaitsForConfirmationAndPublishesOnlyOneSuccess() = runTest {
+        val response = CompletableDeferred<Unit>()
+        everySuspend { api.delete(any(), any()) } calls { response.await() }
         store.init()
-        // when
         store.accept(StatusStore.Intent.OnDeleteClicked)
-        // then
-        assertThat(labels.count { it is StatusStore.Label.StatusDeleted }).isEqualTo(1)
-        val label = labels.firstOrNull { it is StatusStore.Label.StatusDeleted } as StatusStore.Label.StatusDeleted
-        assertThat(label.statusId).isEqualTo(testStatus.id)
+        val decision = StatusStore.Intent.DeleteDecision(requireNotNull(store.state.deleteConfirmation), confirmed = true)
+        verifySuspend(exactly(0)) { api.delete(any(), any()) }
+        store.accept(decision)
+        store.accept(decision)
+        assertThat(store.state.deleting).isTrue()
+        assertThat(store.state.deleteConfirmation).isNull()
+        assertThat(labels).isEmpty()
+        response.complete(Unit)
+        store.accept(decision)
+        store.accept(StatusStore.Intent.OnDeleteClicked)
+        assertThat(store.state.deleteConfirmation).isNull()
+        assertThat(labels.single()).isEqualTo(StatusStore.Label.StatusDeleted(testStatus.id))
+        verifySuspend(exactly(1)) { api.delete(testStatus.id, true) }
     }
 
     @Test
-    fun `OnDeleteClicked should publish ErrorCaught label on failure`() = runTest {
-        // given
-        everySuspend { api.delete(any(), any()) } throws IllegalStateException("Test")
-        // when
+    fun deleteFailureKeepsPostAndRequiresFreshConfirmation() = runTest {
+        everySuspend { api.delete(any(), any()) } throws IllegalStateException("offline")
         store.init()
         store.accept(StatusStore.Intent.OnDeleteClicked)
-        // then
-        assertThat(labels.count { it is StatusStore.Label.ErrorCaught }).isEqualTo(1)
-        assertThat(labels.count { it is StatusStore.Label.StatusDeleted }).isEqualTo(0)
+        val decision = StatusStore.Intent.DeleteDecision(requireNotNull(store.state.deleteConfirmation), confirmed = true)
+        store.accept(decision)
+        assertThat(store.state.baseStatus).isEqualTo(testStatus)
+        assertThat(store.state.deleteFailed).isTrue()
+        assertThat(store.state.deleting).isFalse()
+        assertThat(labels).isEmpty()
+        store.accept(StatusStore.Intent.OnDeleteClicked)
+        store.accept(decision)
+        assertThat(store.state.deleteFailed).isFalse()
+        verifySuspend(exactly(1)) { api.delete(testStatus.id, true) }
     }
 
     @Test
@@ -277,11 +294,31 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
     }
 
     @Test
+    fun optimisticCountersDoNotWrapAtTheStatusLimit() = runTest {
+        val post = testStatus.copy(reblogsCount = Int.MAX_VALUE, favouritesCount = Int.MAX_VALUE)
+        val row = StatusStoreProvider(
+            DefaultStoreFactory(), manager, Dispatchers.Unconfined, Dispatchers.Unconfined, post, extendedInfo = false, isOwn = true,
+        ).create(autoInit = false)
+        val boost = CompletableDeferred<Status>()
+        val favourite = CompletableDeferred<Status>()
+        pendingBoost = boost
+        pendingFavourite = favourite
+        row.init()
+        row.accept(StatusStore.Intent.OnReblogClicked)
+        row.accept(StatusStore.Intent.OnFavouriteClicked)
+        assertThat(row.state.baseStatus.reblogsCount).isEqualTo(Int.MAX_VALUE)
+        assertThat(row.state.baseStatus.favouritesCount).isEqualTo(Int.MAX_VALUE)
+        boost.complete(post.copy(reblogged = true))
+        favourite.complete(post.copy(favourited = true))
+        row.dispose()
+    }
+
+    @Test
     fun favouriteWaitsForFailedBoostAndDoesNotPublishDraftVotes() = runTest {
         val pending = CompletableDeferred<Status>()
         pendingBoost = pending
         store.init()
-        store.accept(StatusStore.Intent.OnPollOptionSelected(1, false))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(1, true))
         store.accept(StatusStore.Intent.OnReblogClicked)
         store.accept(StatusStore.Intent.OnFavouriteClicked)
         assertThat(store.state.baseStatus.reblogged).isTrue()
@@ -523,10 +560,13 @@ internal class StatusStoreTest : StoreTest<StatusStore.Intent, StatusStore.State
         store.accept(StatusStore.Intent.OnPollOptionSelected(0, true))
         // then
         assertThat(store.state.baseStatus.poll?.ownVotes).isNullOrEmpty()
-        // when
+        // Ignore stale modes and invalid indices even when called directly.
         store.accept(StatusStore.Intent.OnPollOptionSelected(1, false))
-        store.accept(StatusStore.Intent.OnPollOptionSelected(0, false))
-        assertThat(store.state.baseStatus.poll?.ownVotes).isEqualTo(listOf(0))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(-1, true))
+        store.accept(StatusStore.Intent.OnPollOptionSelected(3, true))
+        store.accept(StatusStore.Intent.OnVoteClicked)
+        assertThat(store.state.baseStatus.poll?.ownVotes).isNullOrEmpty()
+        verifySuspend(exactly(0)) { api.vote(any(), any()) }
     }
 
     @Test

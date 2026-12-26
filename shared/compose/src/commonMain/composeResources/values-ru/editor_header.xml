@@ -1,0 +1,13 @@
+<resources>
+    <string name="editor_publish_action">Опубликовать</string>
+    <string name="editor_schedule_action">Запланировать</string>
+    <string name="editor_author_address">Адрес автора %1$s</string>
+    <string name="editor_author_close">Закрыть адрес автора</string>
+    <string name="editor_choose_language">Язык поста %1$s</string>
+    <string name="editor_language_recent">Последние языки</string>
+    <string name="editor_language_all">Все языки</string>
+    <string name="editor_language_title">Язык публикации</string>
+    <string name="editor_language_search">Название или код</string>
+    <string name="editor_language_empty">Ничего не найдено. Проверьте название или код языка.</string>
+    <string name="editor_language_recommended">Рекомендованный</string>
+</resources>

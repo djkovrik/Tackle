@@ -1,7 +1,7 @@
 package com.sedsoftware.tackle.compose
 
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithTag
+import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.CollectionsApi
 import com.sedsoftware.tackle.domain.model.Account
@@ -11,6 +11,7 @@ import com.sedsoftware.tackle.domain.model.CollectionsPage
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performScrollToIndex
@@ -29,6 +32,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.statekeeper.StateKeeperDispatcher
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
@@ -60,6 +64,7 @@ import com.sedsoftware.tackle.domain.model.type.FilterContext
 import com.sedsoftware.tackle.domain.model.Search
 import com.sedsoftware.tackle.domain.model.SearchRequestBundle
 import com.sedsoftware.tackle.domain.model.StatusContext
+import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.root.integration.RootComponentDefault
 import java.lang.reflect.Proxy
@@ -75,12 +80,13 @@ class SafetyNavigationTest : NavigationTestSession() {
     @Test
     fun preferencesSurviveClosingAndReopeningTheScreen() = withProfile {
         onNodeWithText("App settings").performScrollTo().performClick()
-        onNodeWithText("Use server preferences").assertIsOn().performClick()
-        onNodeWithText("Clear image cache").performScrollTo().performClick()
-        onNodeWithText("Image cache cleared.").performScrollTo().assertIsDisplayed()
-        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithTag("preferences.toggle").assertIsOn().performClick()
+        onNodeWithTag("preferences.clear").performScrollTo().performClick()
+        onNodeWithTag("preferences.confirm").performClick()
+        onNodeWithTag("preferences.cleared").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("preferences.back").performClick()
         onNodeWithText("App settings").performScrollTo().performClick()
-        onNodeWithText("Use server preferences").assertIsOff()
+        onNodeWithTag("preferences.toggle").assertIsOff()
     }
 
     @Test
@@ -89,7 +95,7 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithText("New filter").performClick()
         onNodeWithText("Filter name").performTextInput("Sports")
         onNodeWithText("Blur media").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithText("Save").assertIsDisplayed().performClick()
         onNodeWithText("Add keyword").assertIsDisplayed()
         onNodeWithContentDescription("Close screen").performClick()
         onNodeWithText("New filter").assertIsDisplayed()
@@ -97,21 +103,24 @@ class SafetyNavigationTest : NavigationTestSession() {
         mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
         onNodeWithContentDescription("Close screen").performClick()
         onNodeWithText("Mutes and blocks").performScrollTo().performClick()
-        onNodeWithText("Blocked accounts").performClick()
+        onNodeWithTag("moderation-BLOCKED").performClick()
         onNodeWithText("@alex@example.org").assertIsDisplayed()
     }
 
     @Test
     fun lookingUpAnAccountOffersMuteAndReport() = withProfile {
+        onNodeWithText("Find by address").performScrollTo().performClick()
         onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
         onNodeWithText("Find profile").performScrollTo().performClick()
+        onNodeWithContentDescription("Profile actions").performClick()
         onNodeWithText("Account safety").performClick()
-        onNodeWithText("Mute posts and notifications").performClick()
-        onNodeWithText("Posts and notifications are muted.").assertIsDisplayed()
-        onNodeWithText("Report account").performScrollTo().performClick()
+        onNodeWithTag("moderation-MUTE_WITH_NOTIFICATIONS").performScrollTo().performClick()
+        onNodeWithTag("moderation-MUTE_WITH_NOTIFICATIONS").assertIsSelected()
+        onNodeWithTag("moderation-report").performScrollTo().performClick()
         onNodeWithText("Spam").performClick()
-        onNodeWithText("Send report").performScrollTo().performClick()
-        onNodeWithText("Send your report about @alex@example.org and the selected posts to your server moderators?").assertIsDisplayed()
+        onNodeWithText("Send report").performClick()
+        onNodeWithTag("report-target").performScrollTo().assertIsDisplayed()
+        onNodeWithText("No posts attached").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -120,14 +129,17 @@ class SafetyNavigationTest : NavigationTestSession() {
         onNodeWithContentDescription("Post actions").assertDoesNotExist()
         onNodeWithText("Show").performClick()
         onNodeWithContentDescription("Post actions").performClick()
-        onNodeWithText("Report post").performClick()
-        onNodeWithText("Original post #42").performScrollTo().assertIsSelected()
+        onNodeWithText("Report post").performScrollTo().performClick()
+        onNodeWithTag("report-list").performScrollToIndex(1)
+        onNodeWithTag("report-posts").performClick()
+        onNodeWithTag("report-list").performScrollToIndex(2)
+        onNodeWithText("Original post #42").performScrollTo().assertIsOn()
     }
 
     @Test
     fun removingAFavouriteUpdatesTheHomeCard() = withSession(library = true) {
         onNodeWithContentDescription("Remove from favourites").assertIsDisplayed()
-        onNodeWithContentDescription("Favourites").performClick()
+        openHomeSection("Favourites")
         onNodeWithText("Favourites").assertIsDisplayed()
         onNodeWithContentDescription("Remove from favourites").performClick()
         onNodeWithText("No favourites yet.", substring = true).assertIsDisplayed()
@@ -137,7 +149,7 @@ class SafetyNavigationTest : NavigationTestSession() {
 
     @Test
     fun unbookmarkViaSavedPostMenuUpdatesTheHomeMenu() = withSession(library = true) {
-        onNodeWithContentDescription("Bookmarks").performClick()
+        openHomeSection("Bookmarks")
         onNodeWithText("Bookmarks").assertIsDisplayed()
         onNodeWithContentDescription("Post actions").performClick()
         onNodeWithText("Unbookmark").performClick()
@@ -149,11 +161,13 @@ class SafetyNavigationTest : NavigationTestSession() {
 
     @Test
     fun listsOpenMembersAndAnEmptyTimelineFromHome() = withSession {
-        onNodeWithContentDescription("Lists").performClick()
+        openHomeSection("Lists")
+        onNodeWithText("Manage").performClick()
         onNodeWithText("Members").performClick()
-        onNodeWithContentDescription("Remove @alex@example.org").performClick()
+        onNodeWithTag("member-remove-2").performClick()
+        onNodeWithTag("member-confirm").performClick()
         onNodeWithText("No members yet").assertIsDisplayed()
-        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithTag("lists-back").performClick()
         onNodeWithText("Friends").performClick()
         onNodeWithText("No posts in this list yet.").assertIsDisplayed()
         onNodeWithText("Friends").assertIsDisplayed()
@@ -161,26 +175,32 @@ class SafetyNavigationTest : NavigationTestSession() {
 
     @Test
     fun listEditorCreatesRenamesAndConfirmsDeletion() = withSession {
-        onNodeWithContentDescription("Lists").performClick()
-        onNodeWithText("New list").performClick()
-        onNodeWithText("List name").performTextInput("Nature")
-        onNodeWithText("No replies").performScrollTo().performClick()
-        onNodeWithText("Hide members’ posts from Home").performScrollTo().performClick()
-        onNodeWithText("Save").performScrollTo().performClick()
+        openHomeSection("Lists")
+        onNodeWithContentDescription("New list").performClick()
+        onNodeWithTag("list-name").performTextInput("Nature")
+        onNodeWithTag("list-policy").performScrollTo().performClick()
+        onNodeWithTag("list-policy-NONE").performScrollTo().performClick()
+        onNodeWithTag("list-exclusive").performScrollTo().performClick()
+        onNodeWithTag("list-save").performClick()
+        onNodeWithText("Manage").performClick()
         onNodeWithContentDescription("Edit Nature").performScrollTo().performClick()
-        onNode(hasSetTextAction()).performTextReplacement("Birds")
-        onNodeWithText("Save").performScrollTo().performClick()
+        onNodeWithTag("list-name").performTextReplacement("Birds")
+        onNodeWithTag("list-save").performClick()
         onNodeWithContentDescription("Edit Birds").performScrollTo().performClick()
-        onNodeWithText("Delete list").performScrollTo().performClick()
-        onNodeWithText("Delete").performClick()
+        onNodeWithTag("list-name").performTextReplacement("Unsaved")
+        onNodeWithTag("list-delete").performScrollTo().performClick()
+        onNodeWithText("Delete “Birds”? You will still follow its members.").assertIsDisplayed()
+        onNodeWithTag("list-confirm-delete").performClick()
         onNodeWithText("Birds").assertDoesNotExist()
         onNodeWithText("Friends").assertIsDisplayed()
     }
 
     @Test
     fun followedProfileCanJoinAndLeaveAList() = withProfile {
+        onNodeWithText("Find by address").performScrollTo().performClick()
         onNodeWithText("Account address").performScrollTo().performTextInput("alex@example.org")
         onNodeWithText("Find profile").performScrollTo().performClick()
+        onNodeWithContentDescription("Profile actions").performClick()
         onNodeWithText("Lists").performScrollTo().performClick()
         val membership = onNodeWithContentDescription("Membership in Friends")
         membership.assertIsOff().performClick()
@@ -194,6 +214,26 @@ class SafetyNavigationTest : NavigationTestSession() {
         for (tab in listOf("All", "Local", "Remote")) {
             onNodeWithText(tab).performClick().assertIsSelected()
             onNodeWithText("No public posts here yet.").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun scheduledPostsReturnToTheSelectedRowAndMenuTrigger() {
+        val writes = mutableListOf<String>()
+        withSession(writes = writes, ids = 52 downTo 32) {
+            onNodeWithText("Author 42").assertIsDisplayed()
+            val authorIndex = (52 downTo 32).indexOf(47)
+            onNode(hasScrollToIndexAction()).performScrollToIndex(authorIndex)
+            val author = onNodeWithText("Author 47")
+            val before = author.assertIsDisplayed().getUnclippedBoundsInRoot().top
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            openHomeSection("Scheduled")
+            onNodeWithText("No scheduled posts").assertIsDisplayed()
+            onNodeWithContentDescription("Close screen").performClick()
+            onNodeWithContentDescription("Home menu").assertIsFocused()
+            kotlin.test.assertEquals(before, author.assertIsDisplayed().getUnclippedBoundsInRoot().top)
+            mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
+            kotlin.test.assertEquals(listOf("47"), writes)
         }
     }
 
@@ -234,6 +274,30 @@ class SafetyNavigationTest : NavigationTestSession() {
 @OptIn(ExperimentalTestApi::class)
 class ExploreNavigationTest : NavigationTestSession() {
     @Test
+    fun findPeopleOpensFreshAccountSearchWithoutReplayingPosts() {
+        val writes = mutableListOf<String>()
+        val requests = mutableListOf<SearchRequestBundle>()
+        withSession(writes = writes, search = { request ->
+            requests.add(request)
+            Search(emptyList(), emptyList(), emptyList())
+        }) {
+            onNodeWithContentDescription("Explore").performClick()
+            onNode(hasSetTextAction()).performTextInput("cycling")
+            onNode(hasText("Posts") and hasClickAction()).performClick().assertIsSelected()
+            onNodeWithContentDescription("Search").performClick()
+            onNodeWithText("No results").assertIsDisplayed()
+            onNodeWithContentDescription("Home").performClick()
+            onNodeWithText("Find people").performClick()
+            onNodeWithText("cycling").assertDoesNotExist()
+            onNodeWithText("No results").assertDoesNotExist()
+            onNode(hasSetTextAction()).performTextInput("alex")
+            onNode(hasText("People") and hasClickAction()).assertIsSelected()
+            assertEquals(listOf(SearchRequestBundle("cycling", limit = 20, type = "statuses")), requests)
+            assertEquals(emptyList(), writes)
+        }
+    }
+
+    @Test
     fun exploreResolvesAnAddressAndReturnsToResultsFromTheProfile() {
         val requests = mutableListOf<SearchRequestBundle>()
         val alex = StatusPreviewStubs.status.account.copy(id = "2", acct = "alex@example.org", avatar = "", avatarStatic = "")
@@ -247,7 +311,7 @@ class ExploreNavigationTest : NavigationTestSession() {
             assertEquals(emptyList(), requests)
             onNodeWithContentDescription("Search").performClick()
             onNodeWithText("@alex@example.org").performClick()
-            onNodeWithText("Account safety").assertIsDisplayed()
+            onNodeWithContentDescription("Profile actions").assertIsDisplayed()
             onNodeWithContentDescription("Close screen").performClick()
             onNodeWithText("@alex@example.org").assertIsDisplayed()
             assertEquals(listOf(SearchRequestBundle(alex.acct, resolve = true, limit = 20)), requests)
@@ -267,13 +331,15 @@ class ExploreNavigationTest : NavigationTestSession() {
             onNodeWithContentDescription("Explore").performClick()
             onNode(hasSetTextAction()).performTextInput("ride")
             onNodeWithContentDescription("Search").performClick()
-            onNodeWithText("More posts").performScrollTo().performClick()
+            onNodeWithContentDescription("All · Posts").assertDoesNotExist()
+            onNode(hasText("Posts") and hasClickAction()).performClick()
+            onNodeWithText("Load more").performScrollTo().performClick()
             onNodeWithText("First ride").assertIsDisplayed()
             onNodeWithText("Second ride").performScrollTo().performClick()
             onNodeWithText("Thread").assertIsDisplayed()
             onNodeWithText("Selected post").assertIsDisplayed()
             val query = SearchRequestBundle("ride", limit = 20)
-            assertEquals(listOf(query, query.copy(type = "statuses", offset = 20)), requests)
+            assertEquals(listOf(query, query.copy(type = "statuses"), query.copy(type = "statuses", offset = 20)), requests)
         }
     }
 
@@ -283,7 +349,7 @@ class ExploreNavigationTest : NavigationTestSession() {
         withSession(search = { Search(emptyList(), emptyList(), listOf(tag)) }) {
             onNodeWithContentDescription("Explore").performClick()
             onNode(hasSetTextAction()).performTextInput("cycling")
-            onNodeWithText("Hashtags").performClick()
+            onNodeWithText("Tags").performClick()
             onNode(hasSetTextAction()).performImeAction()
             onNodeWithText("#cycling").performClick()
             onNodeWithContentDescription("Close screen").assertIsDisplayed()
@@ -347,11 +413,12 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithText("Collections").performScrollTo().performClick()
         onNodeWithText("Weekend rides").performClick()
         onNodeWithText("@alex@example.org").performScrollTo().performClick()
+        onNodeWithContentDescription("Profile actions").performClick()
         onNodeWithText("Account safety").performClick()
-        onNodeWithText("Block account").performClick()
-        onNode(hasText("Block account") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
-        onNodeWithText("Unblock account").assertIsDisplayed()
-        onNodeWithContentDescription("Close screen").performClick()
+        onNodeWithTag("moderation-BLOCK").performScrollTo().performClick()
+        onNodeWithTag("moderation-confirm").performClick()
+        onNodeWithTag("moderation-UNBLOCK").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("moderation-back").performClick()
         mainClock.advanceTimeBy(1.seconds.inWholeMilliseconds)
         onNodeWithContentDescription("Close screen").performClick()
         onNodeWithText("Weekend rides").assertIsDisplayed()
@@ -381,41 +448,52 @@ class DiscoveryNavigationTest : NavigationTestSession() {
         onNodeWithText("Follow").performClick()
         onNodeWithText("Unfollow").assertIsDisplayed()
         onNodeWithContentDescription("Close screen").performClick()
-        onNodeWithText("Who to follow").performClick()
+        onNodeWithText("People").performClick()
+        onNodeWithText("Who to follow").assertIsSelected()
         onNodeWithContentDescription("Hide suggestion for @alex@example.org").performClick()
         onNodeWithText("Nothing to show yet").assertIsDisplayed()
         onNode(hasText("Directory") and hasClickAction()).performClick()
+        onNodeWithTag("directory.filters").performClick()
         onNodeWithText("Local only").performClick()
+        onNodeWithText("Apply").performClick()
         onNodeWithText("@alex@example.org").performClick()
-        onNodeWithText("Account safety").assertIsDisplayed()
+        onNodeWithContentDescription("Profile actions").assertIsDisplayed()
     }
 
     @Test
     fun profileCollectionFormSurvivesInvalidInputAndMissingConsentBlocksAdding() = withSession(version = 10) {
         onNodeWithContentDescription("Profile").performClick()
         onNodeWithText("Collections").performScrollTo().performClick()
-        onNodeWithText("New collection").performClick()
-        val label = "Name (up to 40 characters)"
+        onNodeWithContentDescription("Create collection").performClick()
+        val name = onNodeWithTag("collection.name")
         val tooLong = "a".repeat(41)
-        onNodeWithText(label).performTextInput(tooLong)
-        onNodeWithText("Save").performScrollTo().performClick()
-        onNodeWithText("Enter a name and check the length of both fields.").assertIsDisplayed()
-        onNodeWithText(tooLong).performTextReplacement("Friends")
-        onNodeWithText("Save").performScrollTo().performClick()
-        onNodeWithText("Account address").performTextInput("alex@example.org")
-        onNodeWithText("Find account").performScrollTo().performClick()
+        name.performTextInput(tooLong)
+        onNodeWithText("Create").assertIsNotEnabled()
+        onNodeWithText("Remove extra characters").assertIsDisplayed()
+        name.performTextReplacement("Friends")
+        onNodeWithText("Create").performClick()
+        onNodeWithText("Manage").performClick()
+        onNodeWithText("Add account").performScrollTo().performClick()
+        onNodeWithTag("picker.address").performScrollTo().performTextInput("alex@example.org")
+        onNodeWithTag("picker.search").performScrollTo().performClick()
         onNodeWithText("This account has not granted permission to be featured.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Add account").assertDoesNotExist()
+        onNodeWithTag("picker.action").assertDoesNotExist()
     }
 }
 
 @OptIn(ExperimentalTestApi::class)
 abstract class NavigationTestSession {
+    protected lateinit var systemBack: BackDispatcher
+        private set
+
     protected data class Credentials(val id: String, val token: String, val username: String)
     protected open val credentials = Credentials(id = "1", token = "test", username = "me")
+    protected open fun cachedInstances(instance: Instance): kotlinx.coroutines.flow.Flow<Instance> = flowOf(instance)
     protected open val savedPreferences = UserPreferences()
     protected open val mainDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined
+    protected open fun collectionsApi(default: CollectionsApi): CollectionsApi = default
     protected open fun authorizedApi(default: AuthorizedApi): AuthorizedApi = default
+    protected open fun unauthorizedApi(default: UnauthorizedApi): UnauthorizedApi = default
 
     protected fun withSession(
         library: Boolean = false,
@@ -441,25 +519,51 @@ abstract class NavigationTestSession {
         }
     }
 
-    private fun testSettings(instance: Instance, own: Account): TackleSettings = fake<TackleSettings>(
+    protected open fun testSettings(instance: Instance, own: Account): TackleSettings = fake<TackleSettings>(
             "getDomainNormalized" to "https://example.org", "getDomainShort" to instance.domain,
             "getToken" to credentials.token, "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
             "getUseServerPreferences" to true, "getPreferences" to savedPreferences,
             "getEmojiLastCachedTimestamp" to "2020-01-01", "setEmojiLastCachedTimestamp" to Unit,
+            "getRecentLanguageCodes" to emptyList<String>(),
             "getLastSelectedLanguageCode" to "", "getLastSelectedLanguageName" to "",
             "setUseServerPreferences" to Unit, "setPreferences" to Unit,
             "setOwnAvatar" to Unit, "setOwnUsername" to Unit, "setOwnId" to Unit,
         )
 
+    protected open val editorEmojis: List<com.sedsoftware.tackle.domain.model.CustomEmoji> = emptyList()
+
+    protected open fun oauth(api: com.sedsoftware.tackle.domain.api.OAuthApi) = api
+
     private fun testDatabase(instance: Instance): TackleDatabase = fake(
-        "getCachedInstanceInfo" to flowOf(instance), "cacheInstanceInfo" to Unit,
-        "observeEmojis" to flowOf(emptyMap<String, List<Any>>()), "insertEmojis" to Unit,
+        "getCachedInstanceInfo" to cachedInstances(instance), "cacheInstanceInfo" to Unit,
+        "observeEmojis" to flowOf(editorEmojis.groupBy { it.category }), "insertEmojis" to Unit,
+        "findEmoji" to flowOf(editorEmojis),
     )
 
-    private fun testTools(): TacklePlatformTools = fake(
+    protected open val editorLocales = listOf(AppLocale("English", "en"))
+
+    protected open fun testTools(): TacklePlatformTools = fake(
         "getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit,
-        "getAvailableLocales" to listOf(AppLocale("English", "en")),
+        "getAvailableLocales" to editorLocales,
     )
+
+    protected open fun discoveryApi(default: DiscoveryApi): DiscoveryApi = default
+
+    protected var retainedRoot: com.arkivanov.essenty.instancekeeper.InstanceKeeperDispatcher? = null
+
+    protected fun createHomeRoot(
+        lifecycle: LifecycleRegistry,
+        keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
+        version: Int = HOME_API_VERSION,
+    ): RootComponentDefault = createRoot(lifecycle, false, null, IntRange.EMPTY, null, version, keeper)
+
+    private fun ownAccount() = StatusPreviewStubs.status.account.copy(
+        id = credentials.id, acct = credentials.username, avatar = "", avatarStatic = "",
+    )
+
+    private fun rootContext(lifecycle: LifecycleRegistry, keeper: StateKeeperDispatcher) =
+        retainedRoot?.let { DefaultComponentContext(lifecycle, stateKeeper = keeper, backHandler = systemBack, instanceKeeper = it) }
+            ?: DefaultComponentContext(lifecycle, stateKeeper = keeper, backHandler = systemBack)
 
     private fun createRoot(
         lifecycle: LifecycleRegistry,
@@ -468,10 +572,9 @@ abstract class NavigationTestSession {
         ids: IntProgression,
         search: ((SearchRequestBundle) -> Search)?,
         version: Int?,
+        keeper: StateKeeperDispatcher = StateKeeperDispatcher(),
     ): RootComponentDefault {
-        val own = StatusPreviewStubs.status.account.copy(
-            id = credentials.id, acct = credentials.username, avatar = "", avatarStatic = "",
-        )
+        val own = ownAccount()
         val config = Instance.Config(mastodonApiVersion = version, statuses = Instance.Config.Statuses(maxCharacters = 500))
         val instance = Instance("example.org", config = config)
         val settings = testSettings(instance, own)
@@ -501,6 +604,7 @@ abstract class NavigationTestSession {
             "getPreferences" to UserPreferences(expandSpoilers = true, expandMedia = "show_all"),
             "lookupAccount" to other,
             "getAccount" to other,
+            "accountStatuses" to StatusPage(emptyList(), null),
             "getStatus" to post,
             "getStatusContext" to StatusContext(emptyList(), emptyList()),
             "getRelationships" to listOf(Relationship(other.id, following = true)),
@@ -519,6 +623,7 @@ abstract class NavigationTestSession {
             "bookmarks" to StatusPage(listOf(post), null),
             "unfavouriteStatus" to post.copy(favourited = false),
             "unbookmarkStatus" to post.copy(bookmarked = false),
+            "getScheduledStatuses" to ScheduledStatusPage(emptyList(), null),
             "getHomeTimeline" to StatusPage(rows, null),
             "getProfileLocked" to false,
             "getFilters" to emptyList<Any>(),
@@ -527,7 +632,7 @@ abstract class NavigationTestSession {
             writes = writes,
             search = search,
         )
-        val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance, "getServerEmojis" to emptyList<Any>())
+        val publicApi = fake<UnauthorizedApi>("getServerInfo" to instance, "getServerEmojis" to editorEmojis)
         val dispatchers = object : TackleDispatchers {
             override val main = mainDispatcher
             override val io = Dispatchers.Unconfined
@@ -550,9 +655,11 @@ abstract class NavigationTestSession {
             "getCollections" to CollectionsPage(listOf(mine), null),
             "createCollection" to AccountCollection("9", own.id, "Friends"),
         )
+        systemBack = BackDispatcher()
         return RootComponentDefault(
-            DefaultComponentContext(lifecycle), DefaultStoreFactory(), publicApi, authorizedApi(api),
-            discovery, collections, fake(), testDatabase(instance), settings, testTools(), dispatchers,
+            rootContext(lifecycle, keeper),
+            DefaultStoreFactory(), unauthorizedApi(publicApi), authorizedApi(api),
+            discoveryApi(discovery), collectionsApi(collections), oauth(fake()), testDatabase(instance), settings, testTools(), dispatchers,
         )
     }
 
@@ -574,3 +681,5 @@ abstract class NavigationTestSession {
         } as T
     }
 }
+
+private const val HOME_API_VERSION = 5

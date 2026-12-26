@@ -6,7 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.theme.LocalMulberryScheme
+import com.sedsoftware.tackle.compose.designsystem.theme.mulberryColorScheme
 
 @Composable
 fun TackleTheme(
@@ -14,7 +17,7 @@ fun TackleTheme(
     content: @Composable() () -> Unit,
 ) {
 
-    SystemAppearance(!systemIsDark)
+    SystemAppearance(darkIcons = !systemIsDark)
     MaterialTheme(
         colorScheme = if (systemIsDark) DarkColorScheme else LightColorScheme,
         typography = TackleFonts.Typography(),
@@ -25,7 +28,9 @@ fun TackleTheme(
             large = RoundedCornerShape(size = 26.dp),
             extraLarge = RoundedCornerShape(size = 32.dp)
         ),
-        content = content,
+        content = {
+            CompositionLocalProvider(LocalMulberryScheme provides mulberryColorScheme(systemIsDark), content = content)
+        },
     )
 }
 

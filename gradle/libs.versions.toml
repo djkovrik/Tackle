@@ -6,7 +6,7 @@ android-compileSdk = "35"
 android-targetSdk = "35"
 
 # Core
-kotlin = "2.1.0"
+kotlin = "2.2.21"
 compose = "1.8.2"
 compose-plugin = "1.8.2"
 agp = "8.9.2"
@@ -14,6 +14,7 @@ agp = "8.9.2"
 # AndroidX
 androidx-activityCompose = "1.10.1"
 androidx-appcompat = "1.7.0"
+androidx-lifecycle = "2.8.4"
 androidx-core-ktx = "1.16.0"
 androidx-material = "1.12.0"
 androidx-preferences = "1.2.1"
@@ -37,7 +38,7 @@ oidc = "0.12.1"
 sketch = "4.3.1"
 zoomImage = "1.4.0-beta04"
 fileKit = "0.10.0"
-mediaPlayerKMP = "2.0.9"
+javafx = "21.0.13"
 okio = "3.10.2"
 blurhash = "0.0-4-ALPHA"
 ksoup = "0.5.0"
@@ -47,7 +48,7 @@ paparazzi = "2.0.0-alpha02"
 previewScanner = "0.9.1"
 assertk = "0.28.1"
 kover = "0.8.1"
-mokkery = "2.6.1"
+mokkery = "2.10.2"
 
 [libraries]
 test-preview-scanner = { module = "io.github.sergio-sastre.ComposablePreviewScanner:common", version.ref = "previewScanner" }
@@ -61,6 +62,7 @@ androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = 
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "androidx-appcompat" }
 androidx-material = { group = "com.google.android.material", name = "material", version.ref = "androidx-material" }
 androidx-preferences = { module = "androidx.preference:preference-ktx", version.ref = "androidx-preferences" }
+androidx-lifecycle-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
 
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version.ref = "compose" }
@@ -94,7 +96,6 @@ lib-sketch-ktor3= { module = "io.github.panpf.sketch4:sketch-http-ktor3", versio
 lib-sketch-gif = { module = "io.github.panpf.sketch4:sketch-animated-gif", version.ref = "sketch" }
 lib-fileKit-core = { module = "io.github.vinceglb:filekit-core", version.ref = "fileKit" }
 lib-fileKit-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "fileKit" }
-lib-mediaPlayer = { module = "io.github.khubaibkhan4:mediaplayer-kmp", version.ref = "mediaPlayerKMP" }
 lib-settings-core = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatformSettings" }
 lib-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatformSettings" }
 lib-okio = { module = "com.squareup.okio:okio", version.ref = "okio" }

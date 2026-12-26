@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новое личное сообщение · D08.64 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+body > nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+body > nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+body > nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px; max-width: 100% }
+select {
+  max-width: 100%; display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+article > p { min-height: 3em }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+:root { --on-accent: white; --tint: #FBE5F1 }
+:root:has(#theme [value=dark]:checked) { --on-accent: #40142E; --tint: #4D243E }
+button {
+  display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px;
+  background: transparent; color: inherit; border: none; border-radius: 12px; cursor: pointer; font: inherit;
+}
+button:hover { background: var(--neutral) }
+.scene :focus-visible { outline-offset: -2px }
+button svg { width: 24px; height: 24px; flex: none }
+[hidden] { display: none !important }
+.scene { display: flex; flex-direction: column; height: 720px }
+.scene > * { flex: none }
+footer { margin-top: 12px }
+
+header, .settings, .author, .toolbar { display: flex; align-items: center; gap: 8px }
+header { padding: 4px 12px 4px 4px; min-height: 64px; flex-wrap: wrap }
+.identity { min-width: 0; font-size: .9375em; font-weight: 600 }
+.identity span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.domain { font-size: .8667em; font-weight: 400; color: var(--muted) }
+.send { margin-left: auto; font-size: .875em; font-weight: 600; padding: 0 14px; color: var(--on-accent); background: var(--accent) }
+.send:hover:enabled { background: color-mix(in srgb, var(--accent) 90%, var(--ink)) }
+.send:disabled { background: var(--neutral); color: var(--muted) }
+:disabled { cursor: default }
+.settings { margin: 0 16px; flex-wrap: wrap }
+.picker { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 0 10px; position: relative;
+  color: var(--on-neutral); font-size: .875em; font-weight: 500; cursor: pointer }
+.picker::before { content: ''; position: absolute; inset: 5px 0; border-radius: 12px; background: var(--neutral) }
+.picker > * { position: relative }
+.picker svg { flex: none }
+.scene textarea { flex: 1; min-height: calc(1.375em + 28px); padding: 14px 16px; resize: none; font: inherit; color: var(--ink);
+  caret-color: var(--accent); background: transparent; border: 0; outline: none; scrollbar-width: thin }
+textarea::placeholder { color: var(--muted) }
+textarea:focus-visible { box-shadow: inset 2px 0 var(--accent) }
+.toolbar { gap: 0; border-top: 1px solid var(--line); padding: 3px 8px; color: var(--on-neutral); flex-wrap: wrap }
+.counter { font-weight: 500; font-size: .875em; margin: 0 8px 0 auto; color: var(--muted); font-variant-numeric: tabular-nums }
+article { container-type: inline-size }
+@container (width < 350px) {
+  header { gap: 4px; padding-right: 8px }
+  .send { padding-inline: 10px }
+  .avatar { width: 32px; height: 32px }
+  .toolbar { padding-inline: 4px }
+}
+.large header .author { flex-basis: calc(100% - 64px) }
+.large header .send { margin-block: 2px }
+:root { --warn: #8A5100 }
+:root:has(#theme [value=dark]:checked) { --warn: #FFC36C }
+.scene { position: relative; --meter: var(--accent) }
+.scene.near { --meter: var(--warn) }
+.scene.over { --meter: var(--error) }
+header { position: relative }
+.author { flex: 1; min-width: 0; padding: 0; text-align: left; justify-content: start }
+.picker { cursor: default }
+.static { display: grid; place-items: center; width: 48px; height: 48px }
+.static svg { width: 24px; height: 24px }
+.detail { background: var(--surface) }
+.scene { overflow: auto }
+.back { display: grid; place-items: center; width: 48px; height: 48px; color: inherit }
+.back svg { width: 24px; height: 24px }
+.detail { position: absolute; z-index: 1; top: 100%; left: 12px; right: 12px; padding: 14px; font-size: .875em;
+  box-shadow: 0 4px 18px #17091e30; border-radius: 12px; border: 1px solid var(--line) }
+.notice, .guide, .error, .summary, .people, .status { font-size: .875em; margin: 0 16px }
+.notice { margin-block: 10px; background: var(--neutral); color: var(--on-neutral); border-radius: 12px; padding: 12px }
+.guide, .summary { color: var(--accent); font-weight: 550 }
+.summary { gap: 4px; padding: 0; align-self: start }
+.summary[aria-expanded=true] svg { transform: rotate(180deg) }
+.people, .hints { max-height: 170px; overflow: auto; scrollbar-width: thin }
+.people { padding-bottom: 8px }
+.address { padding-block: 8px; border-top: 1px solid var(--line); user-select: all }
+.scene textarea { min-height: 5em }
+.hints { border-top: 1px solid var(--line) }
+.hints button { width: 100%; justify-content: start; text-align: left; gap: 10px; padding: 6px 12px; font-size: .875em }
+.hints small { display: block; font-size: .94em; color: var(--muted) }
+.error { color: var(--error) }
+.near .counter, .over .counter { color: var(--meter); font-weight: 650 }
+.status { color: var(--accent); padding-block: 6px }
+.status:empty { display: none }
+.overlay { position: absolute; inset: 0; background: #140a1c66; display: grid; place-items: center; padding: 12px; z-index: 2 }
+.dialog { background: var(--surface); padding: 20px; max-height: 100%; overflow: auto; width: 100%; min-width: 0; border-radius: 20px }
+.dialog h3 { margin: 0 0 12px; font-weight: 600 }
+.dialog p, .dialog .address { font-size: .875em; margin-bottom: 12px }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: end }
+.cancel { color: var(--accent); font-size: .875em }
+footer { overflow-wrap: anywhere }
+</style></head><body>
+<nav><a href="README.md">Tackle · Спецификация</a><a href="inbox.html#B">D08.63 · Входящие</a></nav>
+<h1>Новое личное сообщение</h1>
+<p>D08.64 · <strong>Утверждён вариант B со всеми рекомендациями.</strong> Впишите @an в текст и выберите адрес из подсказок. Правки видны во всех трёх вариантах. Удалите все упоминания, чтобы проверить блокировку отправки.</p>
+<form>
+  <label>Сценарий<select id="scenario">
+    <option value="empty">Без текста</option><option value="one">Один адресат</option>
+    <option value="many" selected>Несколько адресатов</option><option value="long">Длинный адрес</option>
+    <option value="invalid">Почта и ссылка</option><option disabled value="custom">Свой текст</option>
+  </select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+
+<symbol id="icon-editor_attachment" viewBox="0 0 24 24"><path d="M19 12L11.5 19.5A5 5 0 0 1 4.5 12.5L13.5 3.5A4 4 0 0 1 19.2 9.2L10 18.4A2.1 2.1 0 0 1 7 15.4L15 7.4"/></symbol>
+<symbol id="icon-editor_alert" viewBox="0 0 24 24"><path d="M9.5 5Q12 .5 14.5 5L21 16.5Q23 20.5 18.5 20.5H5.5Q1 20.5 3 16.5ZM12 9V13M12 16.5V16.8"/></symbol>
+<symbol id="icon-editor_chart" viewBox="0 0 24 24"><path d="M5 3.5H14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 10H19a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4ZM5 16.5H9a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4Z"/></symbol>
+<symbol id="icon-editor_emoji" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M8.5 9V10M15.5 9V10M8 14Q12 19 16 14"/></symbol>
+<symbol id="icon-editor_back" viewBox="0 0 24 24"><path d="M21 12H3.5M10.5 4.5L4 11Q3 12 4 13L10.5 19.5"/></symbol>
+<symbol id="icon-editor_scheduled" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 0-19 0a9.5 9.5 0 1 0 19 0M12 6L12 10.26Q12 12 13.16 12.87L16 15"/></symbol>
+<symbol id="icon-visibility_direct" viewBox="0 0 24 24"><path d="M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0ZM15.5 8.5V13C15.5 17.2 21 16.4 21 12a9 9 0 1 0-4.5 7.79"/></symbol>
+<symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<main></main>
+<footer>В <a href="editor-shell.html#B">редакторе B</a> аудитория «Личный» закреплена. Язык и инструменты показаны для контекста. Счётчик использует длину текста в UTF-16 и условный лимит 500. Макет работает локально, без проверки аккаунтов и отправки сообщений.
+<p>Примеры из <a href="https://www.lazyweb.com/">Lazyweb</a> — адрес получателя в Retro (2025_04_26_17-13-01_51C44695.png) и число участников в Valid (Station.Six7-20260902T214305Z-cap-setup-2-1788385559.png).</p></footer>
+<script>
+const get = id => document.getElementById(id)
+const icon = name => `<svg aria-hidden="true"><use href="#icon-${name}"/></svg>`
+const variants = [
+  ['A','Упоминания в тексте','Адреса видны только в сообщении. Над полем остаётся подсказка для ввода.'],
+  ['B','Сводка адресатов','Нажмите «Кому», чтобы проверить все упоминания. Список меняется вместе с текстом.'],
+  ['C','Проверка перед отправкой','Нажмите «Отправить». В диалоге можно проверить адреса и вернуться к правке.']
+]
+const examples = {
+  empty: '',
+  one: '@anya@sea.example Выходим к маяку в десять?',
+  many: '@anya@sea.example @misha@city.example\n\nВ субботу в десять у маяка? Я возьму термос. Кто захватит плед?',
+  long: '@alexandra_photography@community.northern-coast.example Пришлёшь снимки с прогулки?',
+  invalid: 'Моя почта anya@sea.example и профиль https://city.example/@anya'
+}
+const accounts = [['Аня Лесная','@anya@sea.example'],['Аня','@anya@city.example'],['Андрей','@andrey@city.example'],['Миша','@misha@city.example']]
+const tools = [['attachment','Вложения'],['emoji','Эмодзи'],['chart','Опрос'],['alert','Предупреждение'],['scheduled','Запланировать']]
+const warning = 'Сообщение увидят все упомянутые в тексте. Сквозного шифрования нет.'
+const editors = []
+let recipients = []
+
+// StringExt.hasRecipient проверяет наличие адресата. Здесь дополнительно собираем уникальные адреса для просмотра.
+function mentions(text) {
+  const plain = text.replace(/(?:https?:\/\/|www\.)\S+/gi,' ')
+  const pattern = /(?:^|[^=/@\p{L}\p{N}_])(@[a-zA-Z0-9_]+(?:[.-]+[a-zA-Z0-9_]+)*(?:@[\p{L}\d_]+(?:[.-]+[\p{L}\d_]+)*)?)(?![@\p{L}\p{N}_]|[.-]+[@\p{L}\p{N}_])/gu
+  const unique = new Map()
+  for (const [,address] of plain.matchAll(pattern)) {
+    const full = address.includes('@',1) ? address : address + '@city.example'
+    if (!unique.has(full.toLowerCase())) unique.set(full.toLowerCase(), full)
+  }
+  return [...unique.values()]
+}
+
+function showList(container) {
+  container.replaceChildren()
+  for (const address of recipients) {
+    const row = document.createElement('div')
+    row.className = 'address'
+    row.textContent = address
+    container.append(row)
+  }
+}
+
+function update(text, source) {
+  if (source) get('scenario').value = 'custom'
+  recipients = mentions(text)
+  const left = 500 - text.length
+  for (const find of editors) {
+    if (find('textarea') !== source) find('textarea').value = text
+    find('.hints').hidden = true
+    find('.status').textContent = ''
+    find('.scene').classList.toggle('over', left < 0)
+    find('.scene').classList.toggle('near', left >= 0 && left <= 50)
+    find('.counter').textContent = left
+    find('.error').textContent = left < 0 ? 'Уберите символов — ' + (-left) : ''
+    find('.send').disabled = left < 0 || !recipients.length
+    find('.guide').hidden = recipients.length > 0 && !find('#always')
+    const summary = find('.summary')
+    if (summary) {
+      summary.hidden = !recipients.length
+      summary.querySelector('span').textContent = 'Кому · ' + recipients.length
+      if (!recipients.length) {
+        summary.setAttribute('aria-expanded','false')
+        find('.people').hidden = true
+      }
+      showList(find('.addresses'))
+    }
+  }
+}
+
+function suggest(find) {
+  const field = find('textarea')
+  const hints = find('.hints')
+  hints.replaceChildren()
+  hints.hidden = true
+  const cursor = field.selectionEnd
+  const query = field.value.slice(0,cursor).match(/(?:^|\s|\()(@[\w.-]+(?:@[\p{L}\d_.-]*)?)$/u)?.[1]
+  if (!query || query.length < 3) return
+  const start = cursor - query.length
+  const end = cursor + field.value.slice(cursor).match(/^[\p{L}\d_@.-]*/u)[0].length
+  for (const [name,address] of accounts) {
+    if (!address.startsWith(query.toLowerCase()) || address === query) continue
+    const button = document.createElement('button')
+    button.innerHTML = `<span class="avatar" aria-hidden="true">${name[0]}</span><span>${name}<small>${address}</small></span>`
+    button.onclick = () => {
+      field.focus()
+      if (field.value.length - (end-start) + address.length > 500) {
+        find('.status').textContent = 'Адрес не помещается. Сократите текст.'
+        return
+      }
+      field.setRangeText(address,start,end,'end')
+      update(field.value,field)
+    }
+    hints.append(button)
+    hints.hidden = false
+  }
+}
+
+for (const [id,title,caption] of variants) {
+  const article = document.createElement('article')
+  article.id = id
+  article.innerHTML = `<h2><span>${id}</span>${title}</h2><p>${caption}</p>
+    <section class="viewport scene" aria-label="Новое личное сообщение · ${title}">
+      <header>
+        <a class="back" href="inbox.html#B" aria-label="Во входящие">${icon('editor_back')}</a>
+        <button class="author" aria-expanded="false" aria-label="Мария, показать адрес"><span class="avatar">МС</span>
+          <span class="identity"><span>Мария</span><span class="domain">city.example</span></span>
+        </button>
+        <button class="send">Отправить</button>
+        <div class="detail" hidden>@maria@city.example</div>
+      </header>
+      <div class="settings">
+        <span class="picker">${icon('visibility_direct')}<span>Личный</span></span>
+        <span class="picker"><span>RU</span>${icon('down')}</span>
+      </div>
+      <div id="notice-${id}" class="notice">${warning}</div>
+      <div class="guide" ${id==='A'?'id="always"':''}>Укажите адресата в тексте через @</div>
+      ${id==='B'?`<button class="summary" aria-expanded="false" aria-controls="people"><span></span>${icon('down')}</button>
+        <div class="people" id="people" hidden><p>Упоминания в тексте</p><div class="addresses"></div></div>`:''}
+      <textarea aria-label="Текст сообщения" aria-describedby="notice-${id} error-${id} left-${id}" placeholder="@имя@сервер" spellcheck="false"></textarea>
+      <div class="hints" hidden></div>
+      <div class="error" id="error-${id}" role="alert"></div>
+      <div class="status" role="status"></div>
+      <div class="toolbar">
+        ${tools.map(([name,label])=>`<span class="static" title="${label}">${icon('editor_'+name)}</span>`).join('')}
+        <output id="left-${id}" class="counter" aria-label="Осталось символов"></output>
+      </div>
+    </section>`
+  document.querySelector('main').append(article)
+  const find = selector => article.querySelector(selector)
+  editors.push(find)
+  function toggle(button, panel) {
+    panel.hidden = !panel.hidden
+    button.setAttribute('aria-expanded', String(!panel.hidden))
+  }
+  find('.author').onclick = () => toggle(find('.author'),find('.detail'))
+  if (id==='B') find('.summary').onclick = () => toggle(find('.summary'),find('.people'))
+  const field = find('textarea')
+  field.oninput = () => { update(field.value,field); suggest(find) }
+  field.onclick = () => suggest(find)
+  article.onkeydown = event => {
+    if (event.key !== 'Escape') return
+    if (!find('.detail').hidden) find('.author').click()
+    find('.hints').hidden = true
+  }
+  function simulate() {
+    find('.status').textContent = 'Пробная отправка завершена. Сообщение осталось в макете.'
+  }
+  find('.send').onclick = () => {
+    if (id !== 'C') return simulate()
+    const scene = find('.scene')
+    const overlay = document.createElement('div')
+    overlay.className = 'overlay'
+    overlay.innerHTML = `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">Отправить сообщение?</h3><p>Упоминания в тексте</p>
+      <div class="addresses"></div><p>${warning}</p>
+      <div class="actions"><button class="cancel">Вернуться</button><button class="send confirm">Отправить</button></div>
+    </div>`
+    for (const child of scene.children) child.inert = true
+    for (const child of document.body.children) if (child !== article.parentNode) child.inert = true
+    for (const sibling of article.parentNode.children) if (sibling !== article) sibling.inert = true
+    scene.scrollTop = 0
+    scene.style.overflow = 'hidden'
+    scene.append(overlay)
+    showList(find('.addresses'))
+    function dismiss() {
+      overlay.remove()
+      scene.style.overflow = ''
+      for (const child of document.querySelectorAll('[inert]')) child.inert = false
+      find('.send').focus()
+    }
+    find('.cancel').onclick = dismiss
+    find('.confirm').onclick = () => { dismiss(); simulate() }
+    overlay.onkeydown = event => { if (event.key==='Escape') dismiss() }
+    find('.cancel').focus()
+  }
+}
+
+get('width').onchange = () => document.documentElement.style.setProperty('--width',get('width').value+'px')
+get('scale').onchange = () => {
+  document.documentElement.style.setProperty('--scale',get('scale').value)
+  document.body.classList.toggle('large',Number(get('scale').value)>1)
+}
+get('scenario').onchange = () => update(examples[get('scenario').value])
+get('scenario').onchange()
+</script>
+</body></html>

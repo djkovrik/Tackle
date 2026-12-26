@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аудио и файлы · D06.8 · Tackle</title>
+<style>
+@font-face { font-family: Inter; src: url("fonts/Inter.ttf"); font-weight: 100 900 }
+* { box-sizing: border-box }
+:root {
+  --paper: #F4F3F5; --surface: #FCFBFC; --ink: #241D26; --muted: #68616D;
+  --accent: #943569; --neutral: #EDEBEF; --on-neutral: #49444F;
+  --line: #DEDCE1; --error: #AA251F; --width: 360px; --scale: 1;
+}
+:root:has(#theme [value=dark]:checked) {
+  color-scheme: dark;
+  --paper: #26232B; --surface: #19161D; --ink: #F4EDF4; --muted: #C3BBC7;
+  --accent: #F39BCB; --neutral: #353139; --on-neutral: #E1DDE6;
+  --line: #48424D; --error: #FFB4AA;
+}
+body {
+  margin: auto; padding: 20px 16px 32px; max-width: calc(3 * var(--width) + 72px);
+  background: var(--paper); color: var(--ink); font: 400 14px/1.5 Inter, sans-serif;
+}
+nav, form, main { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+nav { justify-content: space-between }
+a, h2 span { color: var(--accent); font-weight: 600; text-underline-offset: 3px }
+h1 { margin: 24px 0 4px; font: 600 clamp(28px, 5vw, 40px)/1.2 Inter, sans-serif; letter-spacing: -.04em }
+nav, form label, p, footer { margin: 0; color: var(--muted) }
+form { margin: 20px 0 24px; align-items: end; gap: 8px 12px }
+form label { font-size: 13px }
+select {
+  display: block; margin-top: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); padding: 0 12px; height: 48px; font: 500 14px Inter, sans-serif;
+}
+main { align-items: start; justify-content: center; gap: 20px }
+article { width: var(--width); max-width: 100%; min-width: 0 }
+h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em }
+h2 span { margin-right: 8px }
+
+.viewport { overflow: hidden; margin: 12px 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line) }
+.scene { width: 100%; background: var(--surface); font-size: calc(16px * var(--scale)); line-height: 1.375 }
+.scene { overflow-wrap: anywhere }
+.post { padding: 8px 16px }
+.post + .post { border-top: 1px solid var(--line) }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; line-height: 1.3125 }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: var(--neutral); color: var(--accent); border-radius: 50%; font-size: 16px;
+}
+small, .actions { font-size: .8125em; font-weight: 400; line-height: calc(18 / 13); color: var(--muted) }
+small { display: block }
+time { white-space: nowrap }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap }
+.viewport { container-type: inline-size }
+.action {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 48px; min-height: 48px;
+  padding: 0; border: none; background: transparent; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums;
+}
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+button { cursor: pointer; border-radius: 8px }
+button:hover { background: var(--neutral) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+output { display: block; color: var(--muted); font-variant-numeric: tabular-nums }
+footer { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px }
+button { border: 0; background: transparent; font: inherit; color: inherit; padding: 0 }
+.player, .files { margin-top: 8px }
+.player, .file { display: flex; align-items: center; gap: 8px; min-height: 48px }
+#B .player, #B .file { background: var(--neutral); border-radius: 12px }
+#B .file + .file { margin-top: 8px }
+#C .player, #C .files { border-radius: 12px; border: 1px solid var(--line) }
+#C .file + .file { border-top: 1px solid var(--line) }
+:is(#B,#C) .player { padding: 4px 12px 4px 6px }
+:is(#B,#C) .file { padding: 8px 12px }
+.file { width: 100%; text-align: start; padding: 4px 0; font-size: .9375em; line-height: 1.4 }
+.file svg { flex: none }
+.file span { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.open svg:last-child, #A .open, .play, .retry { color: var(--accent) }
+.open:hover span, .retry:hover { text-decoration: underline }
+.unavailable, .clock { color: var(--muted) }
+.play { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50% }
+.play svg { fill: currentColor; width: 24px; height: 24px }
+#B .play svg { background: var(--accent); color: var(--surface); width: 36px; height: 36px; padding: 7px; border-radius: 50% }
+.play:hover { background: color-mix(in srgb, var(--accent) 12%, transparent) }
+.clock { margin-left: auto; font-size: .8125em; font-variant-numeric: tabular-nums; white-space: nowrap }
+.track { flex: 1; position: relative; min-width: 48px; height: 48px; display: grid; align-items: center }
+.track input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; opacity: 0 }
+.track:focus-within { outline: 2px solid var(--accent); outline-offset: 2px }
+.bars { display: flex; align-items: center; justify-content: space-between; height: 4px; border-radius: 4px; background: var(--muted) }
+#C .bars { height: 32px; background: transparent; gap: 1px }
+.bars i { flex: 1; border-radius: 4px; background: var(--muted) }
+.bars, .bars i { background-image: linear-gradient(to right, var(--accent) var(--progress), transparent var(--progress)) }
+.track::before { content: ''; position: absolute; left: var(--progress); transform: translateX(-50%); width: 10px; height: 16px; background: var(--accent); border-radius: 6px }
+#C .track::before { width: 3px; height: 36px }
+.message { padding-left: 6px; font-size: .875em }
+.failure { color: var(--error); flex-wrap: wrap; gap: 0 8px }
+.retry { margin-left: auto; min-height: 48px; min-width: 48px; font-weight: 600; font-size: .875em }
+.notice { font-size: .875em; color: var(--accent) }
+@container (width < 300px) {
+  .player { flex-wrap: wrap }
+  .clock { margin-left: auto }
+}
+</style>
+</head>
+<body>
+<nav><a href="README.md">Tackle · Спецификация</a> D06.8 · Утверждён гибрид B + C</nav>
+<h1>Аудио и файлы</h1>
+<p>Для аудио выбран плеер B на нейтральной подложке с обычной полосой перемотки. В образце его высота 56 dp. Для файлов выбран список C в общей рамке с разделителями между строками.</p>
+<p>Нажмите ▶ или перемотайте запись. Во всех вариантах синхронно работает таймер без звука. Выбор файла показан локально, без открытия ссылки.</p>
+<form>
+  <label>Состояние<select id="state"><option value="ready">Готово</option><option value="loading">Загрузка аудио</option><option value="error">Ошибка аудио</option><option value="unknown">Без длительности и подписи</option><option value="long">Длинная подпись</option></select></label>
+  <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+  <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
+  <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
+</form>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="icon-reply" viewBox="0 0 24 24"><path d="M10 9Q21 9 21 19Q21 20 20 19Q16 14 10 14V16Q10 18 8.5 16.5L5.2 13.2Q0.8 11 5.2 8.8L8.5 5.5Q10 4 10 6Z"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="M3 13V11Q3 6 8 6H20.6M17.5 2.5L20 4.9Q21.2 6 20 7.1L17.5 9.5M21 11V13Q21 18 16 18H3.4M6.5 21.5L4 19.1Q2.8 18 4 16.9L6.5 14.5"/></symbol>
+  <symbol id="icon-star" viewBox="0 0 24 24"><path d="M11.07,3.54Q12,1.6 12.93,3.54L14.27,6.36Q15.2,8.3 17.32,8.59L20.38,9.01Q22.5,9.3 20.93,10.84L18.67,13.06Q17.1,14.6 17.51,16.75L18.09,19.85Q18.5,22 16.62,20.93L13.88,19.37Q12,18.3 10.12,19.37L7.38,20.93Q5.5,22 5.91,19.85L6.49,16.75Q6.9,14.6 5.33,13.06L3.07,10.84Q1.5,9.3 3.62,9.01L6.68,8.59Q8.8,8.3 9.73,6.36Z"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><path d="M4,12L4.00,17.85Q4,21 9.60,21.00L14.40,21.00Q20,21 20.00,17.85L20,12M7,8L10.55,4.17Q12,2.6 13.45,4.17L17,8M12 15V3.383"/></symbol>
+  <symbol id="icon-actions" viewBox="0 0 24 24"><path d="M3.5 8.4v.2M3.5 15.4v.2M8 8.5H21M8 15.5H21"/></symbol>
+  <symbol id="icon-play" viewBox="0 0 24 24"><path d="M7 5Q7 3 9 4L20 11Q21.5 12 20 13L9 20Q7 21 7 19Z"/></symbol>
+  <symbol id="icon-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="icon-document" viewBox="0 0 24 24"><path d="M5 5Q5 2 8 2H14L19 7V19Q19 22 16 22H8Q5 22 5 19ZM14 2V6Q14 7 15 7H19M9 12H15M9 16H13"/></symbol>
+  <symbol id="icon-open" viewBox="0 0 24 24"><path d="M14 4H20V10M20 4L10 14M10 5H7Q4 5 4 8V17Q4 20 7 20H16Q19 20 19 17V14"/></symbol>
+</svg>
+<main></main>
+<footer>Подпись берём из description вложения. Если её нет, показываем номер файла. Без длительности скрываем перемотку. Волна условная. Высота плеера измеряется без внешних отступов, 1 dp равен 1 CSS px.</footer>
+<script>
+const layouts = [
+  ['A', 'Строки', 'Ползунок и список без подложки'],
+  ['B', 'Подложки', 'Утверждён плеер в первом посте'],
+  ['C', 'Контур', 'Утверждён список файлов во втором посте']
+]
+const posts = [
+  { name: 'Мира Левина', handle: '@mira@social.example', ago: '5 мин',
+    text: 'Послушайте, как звучит озеро на рассвете.', reply: 3, boost: 7, star: 24 },
+  { name: 'Илья Ким', handle: '@ilya@town.example', ago: '12 мин',
+    text: 'Прикладываю материалы к поездке.', reply: 6, boost: 2, star: 15 }
+]
+const state = document.querySelector('#state')
+const main = document.querySelector('main')
+const wave = [15,30,50,35,20,66,80,40,68,90,55,28,47,36,12,26,54,86,100,50,72,53,22,10,40,58,46,24,63,45,20,14]
+let seconds = 18
+let timer = null
+
+function audio(layout) {
+  if (state.value === 'loading') return '<div class="player"><span class="message">Загрузка аудио…</span></div>'
+  if (state.value === 'error') return `<div class="player failure"><span class="message">Не удалось загрузить аудио</span>
+    <button class="retry">Повторить</button></div>`
+  const seek = state.value === 'unknown' ? '' : `
+    <div class="track">
+      <div class="bars" aria-hidden="true">${layout === 'C' ? wave.map(height => `<i style="height:${height}%"></i>`).join('') : ''}</div>
+      <input type="range" min="0" max="84" aria-label="Позиция в записи">
+    </div>`
+  return `<div class="player"><button class="play"></button>${seek}<span class="clock"></span></div>`
+}
+
+function files() {
+  const title = state.value === 'unknown' ? 'Файл 1' : state.value === 'long'
+    ? 'Маршрут вдоль озера с остановками у старой пристани, смотровой площадки и домика лесника'
+    : 'Маршрут вдоль озера'
+  return `<div class="files">
+    <button class="file open" aria-label="Открыть · ${title}">${icon('document')}<span>${title}</span>${icon('open')}</button>
+    <div class="file unavailable">${icon('document')}<span>Файл 2 недоступен</span></div>
+  </div><div class="notice" role="status"></div>`
+}
+
+function update() {
+  const known = state.value !== 'unknown'
+  const elapsed = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+  main.querySelectorAll('.play').forEach(button => {
+    const label = timer ? 'Пауза' : 'Воспроизвести'
+    if (button.getAttribute('aria-label') !== label) {
+      button.setAttribute('aria-label', label)
+      button.innerHTML = icon(timer ? 'pause' : 'play')
+    }
+    const player = button.closest('.player')
+    player.querySelector('.clock').textContent = elapsed + (known ? ' / 1:24' : ' / —:—')
+    if (!known) return
+    const input = player.querySelector('input')
+    input.value = seconds
+    input.setAttribute('aria-valuetext', elapsed + ' из 1:24')
+    player.style.setProperty('--progress', seconds / 84 * 100 + '%')
+    player.querySelectorAll('.bars i').forEach((bar, i) => {
+      bar.style.setProperty('--progress', i < seconds / 84 * wave.length ? '100%' : '0%')
+    })
+  })
+}
+
+function pause() {
+  clearInterval(timer)
+  timer = null
+}
+
+function play() {
+  if (seconds === 84 && state.value !== 'unknown') seconds = 0
+  timer = setInterval(() => {
+    seconds++
+    if (seconds === 84 && state.value !== 'unknown') pause()
+    update()
+  }, 1000)
+}
+
+main.addEventListener('input', event => {
+  seconds = event.target.valueAsNumber
+  if (seconds === 84) pause()
+  update()
+})
+main.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  if (button.matches('.play')) {
+    if (timer) pause()
+    else play()
+    update()
+  } else if (button.matches('.open')) {
+    button.closest('.post').querySelector('.notice').textContent = 'Демонстрация · выбран файл «' + button.textContent.trim() + '»'
+  } else if (button.matches('.retry')) {
+    const article = button.closest('article')
+    state.value = 'ready'
+    render()
+    article.querySelector('.play').focus()
+  }
+})
+
+
+function icon(kind) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-${kind}"/></svg>`
+}
+function reaction(kind, count, label) {
+  return `<span class="action" role="img" aria-label="${label} · ${count}">${icon(kind)}${count}</span>`
+}
+
+function postRow(post, index, layout) {
+  const menu = `<span class="action menu" role="img" aria-label="Меню поста">${icon('actions')}</span>`
+  return `<section class="post" data-index="${index}">
+    <header>
+      <span class="avatar" aria-hidden="true">${post.name[0]}</span>
+      <div>${post.name}<small>${post.handle} <time>· ${post.ago}</time></small></div>
+    </header>
+    <div class="text">${post.text}</div>
+    ${index === 0 ? audio(layout) : files()}
+    <div class="actions">
+      <span class="action" role="img" aria-label="Ответы · ${post.reply}">${icon('reply')}${post.reply}</span>
+      ${reaction('boost', post.boost, 'Продвижение')}
+      ${reaction('star', post.star, 'Избранное')}
+      <span class="action" role="img" aria-label="Поделиться">${icon('share')}</span>
+      ${menu}
+    </div>
+  </section>`
+}
+
+function resize() {
+  const style = document.documentElement.style
+  style.setProperty('--width', document.querySelector('#width').value + 'px')
+  style.setProperty('--scale', document.querySelector('#scale').value)
+}
+document.querySelector('form').addEventListener('change', resize)
+resize()
+
+const observer = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    target.closest('article').querySelector('output').textContent = 'Высота плеера · ' + Math.round(target.getBoundingClientRect().height) + ' dp'
+  }
+})
+function render() {
+  pause()
+  seconds = 18
+  observer.disconnect()
+  main.innerHTML = layouts.map(([id, title, hint]) => `
+    <article id="${id}">
+      <h2><span>${id}</span>${title}</h2>
+      <p>${hint}</p>
+      <output></output>
+      <div class="viewport scene">${posts.map((post, i) => postRow(post, i, id)).join('')}</div>
+    </article>`).join('')
+
+  main.querySelectorAll('.player').forEach(player => observer.observe(player))
+  update()
+}
+state.addEventListener('change', render)
+render()
+</script>
+</body>
+</html>

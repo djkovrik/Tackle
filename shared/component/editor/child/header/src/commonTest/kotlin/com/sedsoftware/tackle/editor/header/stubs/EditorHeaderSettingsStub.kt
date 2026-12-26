@@ -4,6 +4,8 @@ import com.sedsoftware.tackle.editor.header.EditorHeaderComponentGateways
 
 class EditorHeaderSettingsStub : EditorHeaderComponentGateways.Settings {
 
+    var current = true
+    override fun isCurrentSession(): Boolean = current
     var writeFailure: Throwable? = null
     var avatar: String = ""
     var nickname: String = ""
@@ -30,6 +32,7 @@ class EditorHeaderSettingsStub : EditorHeaderComponentGateways.Settings {
     override var lastSelectedLanguageCode: String
         get() = lastSelectedCode
         set(value) {
+            writeFailure?.let { throw it }
             lastSelectedCode = value
         }
 }

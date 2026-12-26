@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.arkivanov.decompose.router.items.setActiveItems
+import com.arkivanov.decompose.router.items.Items
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import com.arkivanov.decompose.DefaultComponentContext
@@ -115,16 +117,40 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
         origin.onBookmarksClick()
         val list = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
         assertThat(list.model.value.timeline).isEqualTo(Timeline.Bookmarks)
+        list.items.setActiveItems { mapOf(post to Items.ActiveLifecycleState.RESUMED) }
         list.items[post].onMenuActionClick(StatusContextAction.UNBOOKMARK)
         assertThat(list.items.value.items.single()).isEqualTo(post)
         assertThat(origin.homeTimeline.items.value.items.single()).isEqualTo(post)
         everySuspend { api.unbookmarkStatus(post.id) } returns removed
+        list.items.setActiveItems { mapOf(post to Items.ActiveLifecycleState.RESUMED) }
         list.items[post].onMenuActionClick(StatusContextAction.UNBOOKMARK)
         assertThat(list.items.value.items.isEmpty()).isEqualTo(true)
         assertThat(list.model.value.emptyPlaceholderVisible).isEqualTo(true)
         component.onBack()
         assertThat(home.homeTimeline.items.value.items.single()).isEqualTo(removed)
         verifySuspend(exactly(2)) { api.unbookmarkStatus(post.id) }
+    }
+
+    @Test
+    fun staleBookmarkRemovalDoesNotReopenARevokedQuoteInRetainedHome() {
+        val timeline = home.homeTimeline
+        val original = post.copy(id = "43")
+        val accepted = post.copy(quote = StatusQuote(QuoteState.ACCEPTED, original))
+        val restricted = post.copy(quote = StatusQuote(QuoteState.REVOKED))
+        timeline.updateStatus(restricted)
+        everySuspend { api.bookmarks(first) } returns StatusPage(listOf(accepted), null)
+        everySuspend { api.unbookmarkStatus(post.id) } returns accepted.copy(bookmarked = false)
+        home.onBookmarksClick()
+        val saved = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
+        saved.items.setActiveItems { mapOf(accepted to Items.ActiveLifecycleState.RESUMED) }
+        saved.items[accepted].onMenuActionClick(StatusContextAction.UNBOOKMARK)
+        saved.onBack()
+        val remaining = timeline.items.value.items.single()
+        assertThat(remaining.bookmarked).isEqualTo(false)
+        assertThat(remaining.quote).isEqualTo(restricted.quote)
+        timeline.items[remaining].onStatusClick(quoted = true)
+        assertThat(home.homeTimeline).isEqualTo(timeline)
+        verifySuspend(exactly(0)) { api.getStatus(original.id) }
     }
 
     @Test
@@ -139,7 +165,11 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
 
         timeline.items[quoting].onStatusClick(quoted = true)
         val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
-        thread.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        thread.items.setActiveItems { mapOf(own to Items.ActiveLifecycleState.RESUMED) }
+        thread.items[own].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
         thread.onBack()
         val remaining = timeline.items.value.items.single()
         assertThat(remaining.quote).isEqualTo(StatusQuote(QuoteState.DELETED))
@@ -161,7 +191,11 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
 
         timeline.items[own].onHashTagClick("music")
         val tag = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
-        tag.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        tag.items.setActiveItems { mapOf(own to Items.ActiveLifecycleState.RESUMED) }
+        tag.items[own].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
         assertThat(tag.items.value.items.isEmpty()).isEqualTo(true)
         tag.onBack()
         assertThat(home.homeTimeline.items.value.items.isEmpty()).isEqualTo(true)
@@ -179,7 +213,11 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
         val delayed = CompletableDeferred<StatusPage>()
         everySuspend { api.bookmarks(first) } calls { delayed.await() }
         saved.onPullToRefresh()
-        saved.items[own].onMenuActionClick(StatusContextAction.DELETE)
+        saved.items.setActiveItems { mapOf(own to Items.ActiveLifecycleState.RESUMED) }
+        saved.items[own].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
         delayed.complete(StatusPage(listOf(own), "older"))
         assertThat(saved.items.value.items.isEmpty()).isEqualTo(true)
         assertThat(saved.model.value.loadMoreKey != null).isEqualTo(true)
@@ -196,7 +234,11 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
         everySuspend { api.deleteStatus(ownPost.id, true) } returns Unit
         origin.onBookmarksClick()
         val saved = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
-        saved.items[ownPost].onMenuActionClick(StatusContextAction.DELETE)
+        saved.items.setActiveItems { mapOf(ownPost to Items.ActiveLifecycleState.RESUMED) }
+        saved.items[ownPost].let { row ->
+            row.onMenuActionClick(StatusContextAction.DELETE)
+            row.onDeleteDecision(requireNotNull(row.model.value.deleteConfirmation), confirmed = true)
+        }
         verifySuspend(exactly(1)) { api.deleteStatus(ownPost.id, true) }
         assertThat(saved.model.value.emptyPlaceholderVisible).isEqualTo(true)
         saved.onBack()
@@ -236,9 +278,11 @@ class LibraryNavigationTest : ComponentTest<RootComponent>() {
         val saved = (component.childStack.active.instance as RootComponent.Child.ViewTimeline).component
         saved.items[post].onStatusClick()
         val thread = (component.childStack.active.instance as RootComponent.Child.Thread).component
+        thread.items.setActiveItems { mapOf(post to Items.ActiveLifecycleState.RESUMED) }
         thread.items[post].onMenuActionClick(StatusContextAction.UNBOOKMARK)
         assertThat(saved.items.value.items.isEmpty()).isEqualTo(true)
         assertThat(origin.homeTimeline.items.value.items.single()).isEqualTo(removed)
+        thread.items.setActiveItems { mapOf(removed to Items.ActiveLifecycleState.RESUMED) }
         thread.items[removed].onMenuActionClick(StatusContextAction.BOOKMARK)
         thread.onBack()
         assertThat(saved.items.value.items).isEqualTo(listOf(post))

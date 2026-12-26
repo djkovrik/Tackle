@@ -1,11 +1,19 @@
 package com.sedsoftware.tackle.domain
 
+import kotlinx.coroutines.flow.StateFlow
+import com.sedsoftware.tackle.domain.model.AlternateText
+import com.sedsoftware.tackle.domain.model.type.MediaAttachmentType
 import com.sedsoftware.tackle.domain.model.QuoteTarget
 import com.sedsoftware.tackle.domain.model.CustomEmoji
 import com.sedsoftware.tackle.domain.model.MediaAttachment
 import com.sedsoftware.tackle.domain.model.ReplyTarget
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.Status
+
+// The owner of the rows outlives the lazy UI. Observe the exact revision until viewer disposal.
+fun interface MediaSource {
+    fun observeRemoval(removed: () -> Unit): () -> Unit
+}
 
 sealed class ComponentOutput {
 
@@ -27,6 +35,7 @@ sealed class ComponentOutput {
     }
 
     sealed class HomeTab : ComponentOutput() {
+        data object FindPeopleRequested : HomeTab()
         data object EditorRequested : HomeTab()
         data object FavouritesRequested : HomeTab()
         data object InboxRequested : HomeTab()
@@ -63,9 +72,21 @@ sealed class ComponentOutput {
         data class ReplyCalled(val target: ReplyTarget) : SingleStatus()
         data class HashTagClicked(val hashTag: String) : SingleStatus()
         data class MentionClicked(val mention: String) : SingleStatus()
-        data class AlternateTextClicked(val text: String) : SingleStatus()
-        data class ViewImage(val attachments: List<MediaAttachment>, val selectedIndex: Int) : SingleStatus()
-        data class ViewVideo(val attachment: MediaAttachment) : SingleStatus()
+        data class AlternateTextClicked(
+            val alternateText: AlternateText,
+            val statusId: String? = null,
+            val active: StateFlow<Boolean>? = null,
+            val mediaType: MediaAttachmentType? = null,
+        ) : SingleStatus() {
+            constructor(text: String) : this(AlternateText(text))
+        }
+        data class ViewImage(
+            val attachments: List<MediaAttachment>,
+            val selectedIndex: Int,
+            val statusId: String,
+            val source: MediaSource? = null,
+        ) : SingleStatus()
+        data class ViewVideo(val attachment: MediaAttachment, val statusId: String, val source: MediaSource? = null) : SingleStatus()
     }
 
     sealed class Common : ComponentOutput() {

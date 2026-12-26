@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.profile.safety.domain
 
+import com.sedsoftware.tackle.domain.api.PostRequest
 import com.sedsoftware.tackle.domain.api.SafetyModerationApi
 import com.sedsoftware.tackle.domain.model.AccountPage
 import com.sedsoftware.tackle.domain.model.AccountReport
@@ -10,6 +11,8 @@ import com.sedsoftware.tackle.profile.safety.ModerationComponent.Action
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Entry
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Report
 import com.sedsoftware.tackle.profile.safety.ModerationComponent.Section
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal class ModerationManager(private val api: SafetyModerationApi) {
     data class Page<T>(val result: T, val next: String?)
@@ -22,7 +25,7 @@ internal class ModerationManager(private val api: SafetyModerationApi) {
         }
     }
 
-    private fun AccountPage.entries() = Page(items.map { Entry(it.id, "@${it.acct}") }, nextMaxId)
+    private fun AccountPage.entries() = Page(items.map { Entry(it.id, "@${it.acct.removePrefix("@")}") }, nextMaxId)
 
     suspend fun undo(section: Section, id: String) {
         when (section) {
@@ -52,26 +55,48 @@ internal class ModerationManager(private val api: SafetyModerationApi) {
 
     private fun SafetyRelationship.verify(expectedId: String, action: Action) {
         check(id == expectedId)
+        check(matches(this, action))
+    }
+
+    fun matches(flags: SafetyRelationship, action: Action): Boolean = with(flags) {
         when (action) {
-            Action.MUTE -> check(muting && !mutingNotifications)
-            Action.MUTE_WITH_NOTIFICATIONS -> check(muting && mutingNotifications)
-            Action.UNMUTE -> check(!muting && !mutingNotifications)
-            Action.BLOCK, Action.UNBLOCK -> check(blocking == (action == Action.BLOCK))
-            // The domain endpoint returns no relationship, only HTTP success.
-            Action.BLOCK_DOMAIN, Action.UNBLOCK_DOMAIN -> Unit
+            Action.MUTE -> muting && !mutingNotifications
+            Action.MUTE_WITH_NOTIFICATIONS -> muting && mutingNotifications
+            Action.UNMUTE -> !muting && !mutingNotifications
+            Action.BLOCK, Action.UNBLOCK -> blocking == (action == Action.BLOCK)
+            Action.BLOCK_DOMAIN, Action.UNBLOCK_DOMAIN -> domainBlocking == (action == Action.BLOCK_DOMAIN)
+        }
+    }
+
+    // Absence on the first page is not proof of removal. A looping cursor is inconclusive.
+    suspend fun removed(section: Section, id: String): Boolean {
+        val cursors = mutableSetOf<String>()
+        val entriesSeen = mutableSetOf<String>()
+        var cursor: String? = null
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val page = entries(section, cursor)
+            check(page.result.all { it.id.isNotBlank() && entriesSeen.add(it.id) })
+            if (page.result.any { it.id == id }) return false
+            cursor = page.next ?: return true
+            check(cursor.isNotBlank() && cursor.none(Char::isWhitespace) && cursors.add(cursor))
         }
     }
 
     suspend fun evidence(id: String, draft: Report, cursor: String?): Page<Report> {
         val rules = if (cursor == null) api.getRules() else draft.rules
+        currentCoroutineContext().ensureActive()
+        check(currentCoroutineContext()[PostRequest]?.current?.invoke() != false)
         val page = api.reportStatuses(id, cursor)
         val posts = page.items.filter {
-            it.account.id == id && it.reblog == null && it.activeFilters(FilterContext.ACCOUNT).isEmpty()
+            it.id.isNotBlank() && it.account.id == id && it.reblog == null && it.activeFilters(FilterContext.ACCOUNT).isEmpty()
         }.map {
             val summary = it.spoilerText.ifBlank { it.contentAsPlainText }.ifBlank { "#${it.id}" }
             Entry(it.id, "${it.createdAtPretty}\n$summary")
         }
-        return Page(draft.copy(rules = rules, posts = (draft.posts + posts).distinctBy { it.id }), page.nextMaxId)
+        // Keep the first position but replace stale descriptions, including newly added warnings.
+        val latest = (draft.posts + posts).associateBy { it.id }.values.toList()
+        return Page(draft.copy(rules = rules, posts = latest), page.nextMaxId)
     }
 
     suspend fun send(id: String, draft: Report) = api.reportAccount(

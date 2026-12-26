@@ -1,0 +1,14 @@
+<resources>
+    <string name="window_close_title">Закрыть Tackle?</string>
+    <string name="window_close_profile">Изменения профиля не сохранятся.</string>
+    <string name="window_close_stay">Остаться</string>
+    <string name="window_close_discard">Закрыть без сохранения</string>
+    <string name="window_close_saving">Дождитесь окончания сохранения и закройте окно ещё раз.</string>
+    <string name="window_close_follow">Изменения настроек подписки будут потеряны.</string>
+    <string name="window_close_scheduled">Изменения времени публикации будут потеряны.</string>
+    <string name="window_close_directory">Изменения фильтров каталога будут потеряны.</string>
+    <string name="window_close_direct">Неотправленное личное сообщение будет потеряно.</string>
+    <string name="window_close_direct_media">Неотправленное личное сообщение и его вложения будут потеряны.</string>
+    <string name="window_close_endorsement">Адрес аккаунта для рекомендации будет потерян.</string>
+    <string name="window_close_tag">Введённый тег для профиля будет потерян.</string>
+</resources>

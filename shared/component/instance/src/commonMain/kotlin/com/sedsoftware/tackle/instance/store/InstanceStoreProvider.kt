@@ -47,7 +47,10 @@ internal class InstanceStoreProvider(
                     }
                 }
                 onIntent<Intent.Refresh> {
-                    Section.entries.forEach { forward(Action.Load(it)) }
+                    val model = state().model
+                    if (model.loading.isEmpty() && model.busyId == null) {
+                        Section.entries.forEach { forward(Action.Load(it)) }
+                    }
                 }
                 onIntent<Intent.Retry> {
                     if (it.section in state().model.errors) forward(Action.Load(it.section))
@@ -58,8 +61,9 @@ internal class InstanceStoreProvider(
                         return@onAction
                     }
                     val section = action.section
-                    if (!state().idle(section)) return@onAction
-                    dispatch(Msg.Loading(section))
+                    if (action.afterWrite == null && !state().idle(section)) return@onAction
+                    if (action.afterWrite != null && state().model.busyId != action.afterWrite) return@onAction
+                    if (action.afterWrite == null) dispatch(Msg.Loading(section))
                     launch {
                         val result = withContext(dispatchers.io) { load(section) }
                         ensureActive()
@@ -82,7 +86,8 @@ internal class InstanceStoreProvider(
                     manager.reaction(row, intent.name)?.let { forward(Action.Write(it)) }
                 }
                 onIntent<Intent.RetryWrite> {
-                    state().failedWrite?.let { forward(Action.Write(it, retry = true)) }
+                    // Never replay an ambiguous request. A fresh row permits a new explicit action.
+                    if (state().model.failedId != null) forward(Action.Load(ANNOUNCEMENTS))
                 }
                 onAction<Action.Write> { action ->
                     if (!manager.isCurrent()) {
@@ -90,9 +95,9 @@ internal class InstanceStoreProvider(
                         return@onAction
                     }
                     val change = action.change
-                    dispatch(Msg.Writing(change.id))
+                    dispatch(Msg.Writing(change))
                     launch {
-                        val result = withContext(dispatchers.io) { manager.write(change, action.retry) }
+                        val result = withContext(dispatchers.io) { manager.write(change) }
                         ensureActive()
                         if (!manager.isCurrent()) {
                             dispatch(Msg.Expired)
@@ -102,10 +107,10 @@ internal class InstanceStoreProvider(
                             result = result,
                             onSuccess = {
                                 // An acknowledged write is complete. Retrying a failed reload must only issue GET.
-                                dispatch(Msg.Saved)
-                                forward(Action.Load(ANNOUNCEMENTS))
+                                dispatch(Msg.Acknowledged(change))
+                                forward(Action.Load(ANNOUNCEMENTS, change.id))
                             },
-                            onError = { dispatch(Msg.Failed(ANNOUNCEMENTS, it.failure(), change)) },
+                            onError = { dispatch(Msg.Failed(ANNOUNCEMENTS, it.failure(), change.id)) },
                         )
                     }
                 }
@@ -120,29 +125,30 @@ internal class InstanceStoreProvider(
                         val documents = if (msg.content == null) model.documents - key else model.documents + (key to msg.content)
                         copy(model = model.finished(msg.section).copy(documents = documents))
                     }
-                    is Msg.Rows -> copy(model = model.finished(ANNOUNCEMENTS).copy(announcements = msg.items))
-                    is Msg.Writing -> start(ANNOUNCEMENTS, msg.id)
-                    Msg.Saved -> copy(model = model.finished(ANNOUNCEMENTS))
+                    is Msg.Rows -> copy(model = model.finished(ANNOUNCEMENTS)).reconcile(msg.items)
+                    is Msg.Writing -> writing(msg.change).start(ANNOUNCEMENTS, msg.change.id)
+                    is Msg.Acknowledged -> acknowledged(msg.change)
                     is Msg.Failed -> copy(
                         model = model.finished(msg.section).copy(
                             errors = model.errors + (msg.section to msg.failure),
-                            failedId = if (msg.section == ANNOUNCEMENTS) msg.write?.id else model.failedId,
+                            failedId = if (msg.section == ANNOUNCEMENTS) msg.failedId else model.failedId,
                         ),
-                        failedWrite = if (msg.section == ANNOUNCEMENTS) msg.write else failedWrite,
                     )
                     Msg.Expired -> State()
                 }
             },
-        ) {}
+        ) {
+            override fun isCurrent(): Boolean = manager.isCurrent()
+        }
 
     private fun State.start(section: Section, id: String? = null): State = copy(
         model = model.copy(
+            revision = model.revision + 1,
             loading = if (id == null) model.loading + section else model.loading,
             errors = model.errors - section,
             busyId = if (section == ANNOUNCEMENTS) id else model.busyId,
             failedId = if (section == ANNOUNCEMENTS) null else model.failedId,
         ),
-        failedWrite = if (section == ANNOUNCEMENTS) null else failedWrite,
     )
 
     private fun Model.finished(section: Section): Model =
@@ -162,8 +168,8 @@ internal class InstanceStoreProvider(
 
     private sealed interface Action {
         data object Cache : Action
-        data class Load(val section: Section) : Action
-        data class Write(val change: Change, val retry: Boolean = false) : Action
+        data class Load(val section: Section, val afterWrite: String? = null) : Action
+        data class Write(val change: Change) : Action
     }
 
     private sealed interface Msg {
@@ -172,9 +178,9 @@ internal class InstanceStoreProvider(
         data class Info(val info: Instance) : Msg
         data class Document(val section: Section, val content: String?) : Msg
         data class Rows(val items: List<Announcement>) : Msg
-        data class Writing(val id: String) : Msg
-        data object Saved : Msg
-        data class Failed(val section: Section, val failure: Failure, val write: Change? = null) : Msg
+        data class Writing(val change: Change) : Msg
+        data class Acknowledged(val change: Change) : Msg
+        data class Failed(val section: Section, val failure: Failure, val failedId: String? = null) : Msg
         data object Expired : Msg
     }
 

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tackle · Компоненты интерфейса</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; max-width: 1320px; padding: 32px 4% 64px; color: #292127; font: 16px/1.5 "Segoe UI", system-ui, sans-serif }
+  a { color: #824775; text-underline-offset: 3px }
+  h1 { margin: 24px 0 8px; font-size: clamp(28px, 5vw, 36px); line-height: 1.2 }
+  h2 { margin: 36px 0 16px; font-size: 24px }
+  p { margin: 8px 0; max-width: 78ch }
+  nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 24px 0 12px }
+  aside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; background: white; border-bottom: 1px solid #eee5eb }
+  input, select { padding: 10px; border: 1px solid #ad99a9; border-radius: 10px; font: inherit; background: white; color: inherit }
+  input { min-width: 0; flex: 1 1 240px }
+  output { padding: 0 8px }
+  section { scroll-margin-top: 86px }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 234px), 1fr)); gap: 20px }
+  article { border: 1px solid #eee5eb; border-radius: 16px; padding: 14px; overflow-wrap: anywhere }
+  article a { display: block; font-weight: 600 }
+  img { display: block; width: 100%; height: auto; max-width: 270px; margin: 0 auto 12px; border-radius: 6px; cursor: zoom-in }
+  code { display: block; margin-top: 6px; font-size: 13px; color: #645260 }
+  footer { margin-top: 40px; border-top: 1px solid #eee5eb; padding-top: 16px }
+  @media (min-width: 640px) { aside { position: sticky; top: 0 } }
+</style>
+<header>
+  <a href="foundations.html">Tackle · Основы дизайна</a>
+  <h1>Компоненты интерфейса до DESIGN.3</h1>
+  <p><a href="review.html">Сравнить с кандидатами</a> · <a href="review-matrix.md">82 задачи и сценарии</a> · <a href="mulberry-catalog.md">Общие компоненты</a></p>
+  <p>Выберите снимок, чтобы открыть исходный PNG. Под каждым примером указаны имена функций Compose. Для поиска подойдут и названия сцен Paparazzi.</p>
+</header>
+<noscript>Для просмотра каталога включите JavaScript.</noscript>
+<nav aria-label="Разделы"></nav>
+<aside>
+  <input type="search" aria-label="Поиск по каталогу" placeholder="Поиск по названию, функции или сцене">
+  <select aria-label="Тема снимков">
+    <option value="light">Светлая тема</option>
+    <option value="dark">Тёмная тема</option>
+  </select>
+  <output aria-live="polite"></output>
+</aside>
+<main></main>
+<footer>
+  <p>Снимки хранятся в <a href="../../shared/compose/src/test/snapshots/images/">репозитории через Git LFS</a>. Для просмотра без сети нужны локальные PNG. В режиме предпросмотра TackleImage подставляет тестовую фотографию.</p>
+  <p>Меню и элементы выбора даты и времени показаны отдельно. Снимки фиксируют один кадр анимации. Нативный аудиоплеер StatusAttachmentAudio, миниатюры локальных файлов и системные окна выбора файлов проверяют на устройстве.</p>
+  <a href="#">К началу каталога</a>
+</footer>
+<script>
+// Each row pairs the Paparazzi scene with its caption and visible Compose functions.
+const groups = [
+  ["controls", "Кнопки, поля и индикаторы", [
+    ["CatalogButtons", "Кнопки и действия на панелях", "TackleButton TackleIconButton TackleAppBarButton TackleToolbarButton TackleStatusButton"],
+    ["CatalogFields", "Ввод, флажки и предупреждения", "TackleTextField TackleCheckbox TackleWarningContainer TackleStatusRichText CustomClickableText"],
+    ["CatalogProgress", "Загрузка и ожидание", "TackleFileProgress TackleImageProgress RotatingProgress LoadingDotsText shimmerEffectBrush StatusLoadMoreIndicator"],
+    ["AuthRegistrationApproval", "Адрес и карточка сервера", "ScreenAuthorize TackleTextField ServerInfo RegistrationNotice TackleButton"],
+    ["ProfileEditor", "Фото, переключатель и парные поля", "ProfileEditorContent ProfileImages ProfilePicture ProfileFields TackleTextField"],
+    ["FilterEditor", "Выбор контекста и срока фильтра", "FilterForm GroupForm FilterField"],
+    ["ListsEditor", "Нижняя панель с радиокнопками", "ListEditorSheet ListEditor PolicyChoice"],
+    ["PushActive", "Диалог с выбором уведомлений", "PushSettings DisablePush PushForm PushChoices"],
+  ]],
+  ["navigation", "Навигация и списки", [
+    ["HomeTimeline", "Верхняя панель, вкладки и кнопка создания", "TackleScreenTemplate TackleAppBarButton HomeTabContent StatusListContent BottomNavigationBar BottomNavigationBarItem BottomNavigationBarIndicator"],
+    ["PublicationsLocal", "Переключатель лент", "PublicationsTabContent TopNavigationBar TopNavigationBarIndicator"],
+    ["ExploreResults", "Поиск, фильтры и группы результатов", "SearchInput SearchFilters SearchResults SectionTitle SearchPost"],
+    ["AccountProfile", "Профиль и строки со счётчиками", "AccountProfileContent Identity ProfileSections"],
+    ["AlertsRequests", "Запросы и действия с карточкой", "AlertRequestsContent RequestsHeading RequestCard Decisions"],
+    ["InstanceAnnouncements", "Объявления и реакции", "Announcements AnnouncementList Reactions"],
+    ["ThreadPosts", "Выделенная запись в ветке", "ThreadContent ThreadPosts StatusContent"],
+    ["HistoryVersions", "История правок в нижней панели", "HistoryContent Revision"],
+  ]],
+  ["post", "Публикации", [
+    ["StatusBoostedAuthor", "Репост и строка действий", "StatusContentWrapper TackleImage StatusText TackleStatusRichText TackleStatusButton"],
+    ["ReadingCollapsed", "Спойлер и скрытое вложение", "StatusContentWrapper TackleWarningContainer StatusMedia StatusQuoteCard"],
+    ["ReadingExpanded", "Раскрытый спойлер и файл", "StatusBody StatusAttachmentUnknownFiles StatusQuoteCard"],
+    ["FilteredStatuses", "Запись и вложения под фильтром", "FilterWarning TackleWarningContainer"],
+    ["StatusQuoteAccepted", "Вложенная цитата", "StatusQuoteCard"],
+    ["QuotesConfirmRevoke", "Подтверждение отзыва цитаты", "QuotesContent QuotingPost RevokeConfirmation"],
+    ["StatusPoll", "Выбор ответа и голосование", "StatusPoll StatusPollOption TackleCheckbox TackleStatusRichText"],
+    ["StatusPollResults", "Результаты опроса", "StatusPoll StatusPollOption"],
+    ["CatalogCards", "Карточки внешних ссылок", "StatusPreviewCard"],
+  ]],
+  ["menus", "Контекстные меню", [
+    ["AuthorMenu", "Действия автора", "StatusMenuItem"],
+    ["ReaderMenu", "Действия читателя", "StatusMenuItem"],
+    ["TranslationMenu", "Меню с переводом", "StatusMenuItem"],
+    ["ReportPostMenu", "Меню с жалобой", "StatusMenuItem"],
+  ]],
+  ["editor", "Редактор", [
+    ["PostEditorUnfinishedPoll", "Предупреждение, опрос и панель инструментов", "EditorContent EditorHeaderContent TackleIconButton EditorWarningContent EditorPollContent CustomPollChoice EditorToolbar TackleToolbarButton"],
+    ["PostEditorScheduled", "Время публикации и подсказки", "ScheduledPostDate InputHintContainer InputHintHashTag"],
+    ["PostEditorQuote", "Цитирование и выбор аудитории", "EditorContent QuotePolicyPicker"],
+    ["CatalogSuggestions", "Подсказки и параметры публикации", "InputHintAccount InputHintEmoji InputHintHashTag LanguageSelectorItem VisibilitySelectorItem CustomPollDurationItem"],
+    ["CatalogPickers", "Выбор даты и времени", "DatePicker TimeInput"],
+    ["CatalogAttachments", "Фото, аудио и документ", "EditorAttachmentsContent AttachedFileContent AttachmentPreviewImageStub AttachedFileContentGeneric AttachedFilePlaceholder"],
+    ["EmojiPickerSheet", "Категории эмодзи", "EditorEmojisContent EditorEmoji"],
+    ["PostEditorProcessingVideo", "Обработка видео", "EditorAttachmentsContent AttachedFileContent AttachedFileProcessing AttachmentActions"],
+    ["AttachmentDetails", "Описание и точка фокуса", "EditorAttachmentDetailsContent AttachedImageFocusSelector FocusPointerIndicator"],
+  ]],
+  ["media", "Медиа и файлы", [
+    ["StatusImageGallery", "Галерея и миниатюры", "StatusAttachmentImageGallery StatusAttachmentImageGalleryItem StatusAttachmentSingleImage TackleImage StatusContentLabel"],
+    ["StatusVideoWithoutPreview", "Видео без обложки", "StatusAttachmentVideo StatusContentLabel"],
+    ["StatusUnknownFiles", "Файлы неизвестного типа", "StatusAttachmentUnknownFiles"],
+    ["ImageDownloading", "Просмотр и ход скачивания", "ImageViewerContent MediaDownloadProgress"],
+    ["AlternateTextSheet", "Альтернативный текст", "AlternateTextContent"],
+  ]],
+  ["feedback", "Ошибки и пустые состояния", [
+    ["SnackbarOffline", "Сообщение об отсутствии сети", "TackleSnackbar"],
+    ["AuthConnectionFailed", "Ошибка подключения и повтор", "ScreenFailedToConnect TackleButton"],
+    ["ExploreRetry", "Ошибка поиска в списке", "SearchError"],
+    ["EditSaveError", "Ошибка сохранения в форме", "EditContent EditForm"],
+    ["PostEditorUploadFailed", "Повтор загрузки вложения", "AttachedFileContent AttachedFileUploadFailed AttachmentActions"],
+    ["AlertsEmpty", "Нет уведомлений", "AlertsContent AlertsToolbar TypeSelector"],
+  ]],
+]
+
+const nav = document.querySelector("nav")
+const main = document.querySelector("main")
+const search = document.querySelector("input")
+const theme = document.querySelector("select")
+const count = document.querySelector("output")
+
+function render() {
+  nav.replaceChildren()
+  main.replaceChildren()
+  const terms = search.value.trim().toLowerCase().split(/\s+/)
+  let total = 0
+  for (const [id, title, rows] of groups) {
+    const matches = rows.filter(row => {
+      const text = [title, ...row].join(" ").toLowerCase()
+      return terms.every(term => text.includes(term))
+    })
+    if (!matches.length) continue
+    total += matches.length
+    const jump = document.createElement("a")
+    jump.href = "#" + id
+    jump.textContent = title
+    nav.append(jump)
+    const section = document.createElement("section")
+    section.id = id
+    const heading = document.createElement("h2")
+    heading.textContent = title
+    const grid = document.createElement("div")
+    grid.className = "grid"
+    section.append(heading, grid)
+    main.append(section)
+    for (const [scene, label, names] of matches) {
+      const article = document.createElement("article")
+      const link = document.createElement("a")
+      link.href = "../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render[" + scene + "-" + theme.value + "].png"
+      link.target = "_blank"
+      link.rel = "noopener"
+      link.title = scene + " · Открыть PNG в новой вкладке"
+      const image = new Image(461, 1000)
+      image.loading = "lazy"
+      image.alt = ""
+      image.onerror = () => { image.alt = "Не удалось загрузить " + scene + ". Проверьте Git LFS." }
+      image.src = link.href
+      link.append(image, label)
+      const code = document.createElement("code")
+      code.textContent = names.split(" ").join(" · ")
+      article.append(link, code)
+      grid.append(article)
+    }
+  }
+  count.textContent = total ? "Снимков " + total : "Совпадений нет"
+}
+search.addEventListener("input", render)
+theme.addEventListener("change", render)
+render()
+</script>
+</html>
