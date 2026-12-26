@@ -1,5 +1,6 @@
 """Read-only regression checks for the approved DESIGN.3 snapshot and its pre-promotion sources."""
 import argparse
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -35,7 +36,18 @@ def manifest(paths, expected, *, historical=False):
     print(len(lines), actual)
 
 
-def check_approved(scenes):
+def load_updates():
+    path = DOC / "golden-updates.tsv"
+    require(hashlib.sha256(path.read_bytes()).hexdigest() == "19d013de8a19a097eb6ddd169b207fcf576ac964ab5908811b1c3e19ef03ea73",
+            "Post-approval manifest changed")
+    with path.open(encoding="utf-8") as stream:
+        rows = csv.DictReader(stream, delimiter="\t")
+        updates = {(r["scene"], r["theme"]): (r["preview"], r["sha256"]) for r in rows}
+    require(len(updates) == 44 and all(t in THEMES for _, t in updates), "Invalid delta")
+    return updates
+
+
+def check_approved(scenes, updates):
     rows = ["scene\ttheme\tsource\tsha256\ttarget\n"]
     targets = set()
     for name, _, _, versions in sorted(scenes):
@@ -45,23 +57,31 @@ def check_approved(scenes):
             source = (DOC / "candidates" / versions[-1] / f"{suffix}.png" if versions
                       else DOC / "originals" / target.name)
             oid = digest(source)
-            require(digest(target) == oid, f"Golden differs from {source}: {target}")
+            if (name, theme) not in updates:
+                require(digest(target) == oid, f"Golden differs from {source}: {target}")
             targets.add(target)
             rows.append(f"{name}\t{theme}\t{source.relative_to(ROOT).as_posix()}\t{oid}\t"
                         f"{target.relative_to(ROOT).as_posix()}\n")
+    for (name, theme), (_, expected) in updates.items():
+        target = IMAGES / f"{PREFIX}[{name}-{theme}].png"
+        require(digest(target) == expected, f"Follow-up golden changed: {target}")
+        targets.add(target)
     require(set(IMAGES.rglob("*.png")) == targets, "Canonical PNG inventory mismatch")
     data = "".join(rows).encode()
     require(data == (DOC / "approved-goldens.tsv").read_bytes(), "Approval manifest mismatch")
     require(hashlib.sha256(data).hexdigest() == "ecb833609be5ae1c3b06a70abec1fd6d6099b88664b8af78d33fca874e9ff667",
             "Approved mapping changed")
-    print(f"{len(targets)} canonical goldens match the approved manifest")
+    print(f"{len(targets)} canonical goldens match the approved manifest + {len(updates)} follow-up PNGs")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pre-promotion", action="store_true", help="run in a ce719f4f tree with its old registry")
     parser.add_argument("--renders", action="store_true", help="also compare candidate record output")
+    parser.add_argument("--promoted", action="store_true", help="audit the b3830c41 tree before follow-ups")
     args = parser.parse_args()
+    require(not (args.promoted and args.pre_promotion), "Choose one historical snapshot")
+    updates = {} if args.promoted or args.pre_promotion else load_updates()
     require(not args.renders or args.pre_promotion, "--renders requires --pre-promotion")
     data = (DOC / "review-data.js").read_text(encoding="utf-8").splitlines()
     ids = re.findall(r'^\| \[(M[\w.]+)\]', (DOC / "implementation-progress.md").read_text(encoding="utf-8"), re.M)
@@ -82,7 +102,10 @@ def main():
     preview = SRC / "commonMain" / PACKAGE / "preview"
     sources = [(name, p.name) for p in preview.glob("*.kt")
                for name in re.findall(r'fun Preview(\w+)\(\)', p.read_text(encoding="utf-8"))]
-    require(sorted(sources) == sorted((n, f) for n, f, _, _ in scenes), "Preview index changed")
+    expected = {(n, f) for n, f, _, _ in scenes}
+    expected.update((n, f) for (n, _), (f, _) in updates.items())
+    require(sorted(sources) == sorted(expected), "Preview index changed")
+    require(len({n.casefold() for n, _ in sources}) == (886 if updates else 883), "Scene collision")
     require(len({row[0].casefold() for row in scenes}) == len(scenes) == 883, "Unexpected scene count")
     original_dir = IMAGES if args.pre_promotion else DOC / "originals"
     originals, archive, output = set(), set(), {}
@@ -110,7 +133,7 @@ def main():
     manifest(second, "a48e62d79e55eca983f1acfd0ca282cbb62f3c2cb032356d9730f4a7badb2297")
     manifest(archive - revisions - second, "bded2c48af33e90f1f3696199daf3f8b9c6ade16074bd1a72ea2c2797b51103d")
     if not args.pre_promotion:
-        check_approved(scenes)
+        check_approved(scenes, updates)
         return
     expected = originals.union(output) if args.renders else originals
     found = set(IMAGES.glob("*.png"))
