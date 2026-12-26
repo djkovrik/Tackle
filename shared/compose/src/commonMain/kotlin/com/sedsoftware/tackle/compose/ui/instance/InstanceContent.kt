@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.compose.ui.instance
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +57,8 @@ import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.readyFade
+import com.sedsoftware.tackle.compose.designsystem.inlineReveal
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tabIndicator
@@ -178,7 +182,10 @@ private fun Overview(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item("info") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.sectionFade(model, Section.INFO, info.domain.isNotBlank() || info.title.isNotBlank()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 if (info.title.isNotBlank()) {
                     Text(info.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 }
@@ -282,7 +289,7 @@ private fun Document(
     val toggle = if (content.isBlank()) Modifier else Modifier.expansion(expanded).clickable(role = Role.Button, onClickLabel = action) {
         onExpansionChange(!expanded)
     }
-    Column(Modifier.focusRequester(focus)) {
+    Column(Modifier.focusRequester(focus).sectionFade(model, section, content.isNotBlank())) {
         HorizontalDivider()
         Row(
             visit.control.testTag("instance-document-${document.name}").fillMaxWidth().heightIn(min = 48.dp).then(toggle),
@@ -295,11 +302,14 @@ private fun Document(
         }
         SectionStatus(component, model, section, visit)
         val host = documentHost(url)
-        if (content.isNotBlank() && expanded) Text(content, Modifier.padding(bottom = 8.dp))
-        if (host != null && (content.isBlank() || expanded)) {
-            BrowserLink(host, failedUrl == url, document, visit) { open ->
-                component.ifCurrent(model) {
-                    failedUrl = if (runCatching { open(url) }.isFailure) url else null
+        // The link is interactive. Unmount it immediately when the document is closed.
+        AnimatedVisibility(visible = content.isBlank() || expanded, enter = inlineReveal(), exit = ExitTransition.None) {
+            Column {
+                if (content.isNotBlank()) Text(content, Modifier.padding(bottom = 8.dp))
+                if (host != null) BrowserLink(host, failedUrl == url, document, visit) { open ->
+                    component.ifCurrent(model) {
+                        failedUrl = if (runCatching { open(url) }.isFailure) url else null
+                    }
                 }
             }
         }
@@ -312,6 +322,14 @@ private fun Document(
             )
         }
     }
+}
+
+@Composable
+internal fun Modifier.sectionFade(model: Model, section: Section, hasContent: Boolean): Modifier = key(section) {
+    readyFade(
+        waiting = section in model.loading && !hasContent,
+        ready = hasContent && section !in model.errors,
+    )
 }
 
 @Composable

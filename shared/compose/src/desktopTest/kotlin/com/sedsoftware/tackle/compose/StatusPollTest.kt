@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -41,7 +43,9 @@ import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.arkivanov.decompose.Cancellation
 import com.arkivanov.decompose.value.MutableValue
+import com.sedsoftware.tackle.compose.designsystem.LocalReduceMotion
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.status.StatusContent
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
@@ -68,6 +72,8 @@ class StatusPollTest {
     private val loading = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
     private val own = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Your choice")
     private val submissions = mutableListOf<List<Int>>()
+    private var immediateResult: Poll? = null
+    private var confirmation: ((Poll) -> Unit)? = null
     private var refreshes = 0
     private val preview = StatusComponentPreview(
         source.copy(poll = poll, content = "", contentAsPlainText = "", account = source.account.copy(avatar = "")),
@@ -91,6 +97,15 @@ class StatusPollTest {
         override fun onVoteClick() {
             submissions += checkNotNull(model.value.status.poll).ownVotes
             model.value = model.value.copy(pollInProgress = true, pollSubmitting = true, pollFailed = false)
+            immediateResult?.let {
+                update(it)
+                confirmation?.invoke(it)
+            }
+        }
+
+        override fun observeVote(observer: (Poll) -> Unit): Cancellation {
+            confirmation = observer
+            return Cancellation { confirmation = null }
         }
 
         override fun onRefreshPollClick() {
@@ -103,6 +118,93 @@ class StatusPollTest {
                 status = model.value.status.copy(poll = value),
                 pollInProgress = false, pollSubmitting = false, pollFailed = failed,
             )
+        }
+    }
+
+    @Test
+    fun immediateVoteShowsNumbersBeforeBothFillsFinish() = render(reduced = false) {
+        immediateResult = results
+        onNodeWithText("North").performClick()
+        mainClock.autoAdvance = false
+        onNodeWithText("Vote").performClick()
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("North").assert(own and hasText("25%"))
+        onNodeWithText("South").assert(hasText("75%"))
+        val start = filledWidths()
+        mainClock.advanceTimeBy(64)
+        val middle = filledWidths()
+        mainClock.advanceTimeBy(240)
+        val end = filledWidths()
+        for (i in end.indices) {
+            assertTrue(start[i] < middle[i] && middle[i] < end[i], "Fill changed from $start through $middle to $end")
+        }
+        runOnIdle { component.update(results.copy(ownVotes = listOf(1))) }
+        mainClock.advanceTimeByFrame()
+        assertEquals(end, filledWidths())
+    }
+
+    @Test
+    fun retryAfterMountingDuringSubmissionGetsItsOwnConfirmation() {
+        component.model.value = component.model.value.copy(pollSubmitting = true, pollInProgress = true)
+        render(reduced = false) {
+            waitForIdle()
+            runOnIdle { component.update(poll, failed = true) }
+            onNodeWithText("North").performClick()
+            immediateResult = results
+            mainClock.autoAdvance = false
+            onNodeWithText("Vote").performClick()
+            mainClock.advanceTimeByFrame()
+            val first = filledWidths()
+            mainClock.advanceTimeBy(320)
+            assertTrue(filledWidths().first() > first.first())
+        }
+    }
+
+    @Test
+    fun reducedMotionAndSynchronizedUpdatesHaveFinalFillsImmediately() {
+        for (reduced in listOf(true, false)) {
+            component.update(poll)
+            render(reduced = reduced) {
+                onNodeWithText("North").performClick()
+                mainClock.autoAdvance = false
+                if (reduced) {
+                    immediateResult = results
+                    onNodeWithText("Vote").performClick()
+                } else {
+                    runOnIdle { component.update(results) }
+                }
+                mainClock.advanceTimeByFrame()
+                val first = filledWidths()
+                assertTrue(first.first() > 0 && first.last() > first.first())
+                mainClock.advanceTimeBy(320)
+                assertEquals(first, filledWidths())
+            }
+        }
+    }
+
+    private fun ComposeUiTest.filledWidths(): List<Int> = listOf("North", "South").map { title ->
+        val pixels = onNodeWithText(title).captureToImage().toPixelMap()
+        // Sample above the labels, clear of the rounded corners and the outline.
+        (16 until pixels.width - 16).count { pixels[it, 4] != pixels[pixels.width - 16, 4] }
+    }
+
+    @Test
+    fun bothPollChoiceKindsKeepRippleInsideTheBorderedRow() = render {
+        for (multiple in listOf(false, true)) {
+            runOnIdle { component.update(poll.copy(multiple = multiple)) }
+            val option = onNodeWithText(if (multiple) "South" else "North")
+            val idle = option.captureToImage().toPixelMap()
+            mainClock.autoAdvance = false
+            option.performTouchInput { down(center) }
+            mainClock.advanceTimeBy(500)
+            val held = option.captureToImage().toPixelMap()
+            option.performTouchInput { up() }
+            mainClock.autoAdvance = true
+            val x = idle.width / 2
+            assertTrue(idle[x, idle.height / 2] != held[x, idle.height / 2])
+            assertEquals(idle[x, 0], held[x, 0])
+            assertEquals(idle[x, idle.height - 1], held[x, idle.height - 1])
+            mainClock.advanceTimeBy(500)
         }
     }
 
@@ -298,13 +400,17 @@ class StatusPollTest {
         }
     }
 
-    private fun render(locale: Locale = Locale.ENGLISH, scale: Float = 1f, block: ComposeUiTest.() -> Unit) {
+    private fun render(locale: Locale = Locale.ENGLISH, scale: Float = 1f, reduced: Boolean = true, block: ComposeUiTest.() -> Unit) {
         val previous = Locale.getDefault()
         try {
             Locale.setDefault(locale)
             runSkikoComposeUiTest(size = Size(320f, 1600f), density = Density(1f)) {
                 setContent {
-                    CompositionLocalProvider(LocalInspectionMode provides true, LocalDensity provides Density(1f, scale)) {
+                    CompositionLocalProvider(
+                        LocalInspectionMode provides true,
+                        LocalDensity provides Density(1f, scale),
+                        LocalReduceMotion provides reduced,
+                    ) {
                         TackleTheme { StatusContent(component, Modifier.width(320.dp)) }
                     }
                 }

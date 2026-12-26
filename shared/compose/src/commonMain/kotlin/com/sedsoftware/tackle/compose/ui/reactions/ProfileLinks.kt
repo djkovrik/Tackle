@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.compose.ui.reactions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.domain.model.Account
@@ -57,11 +59,20 @@ private const val AVATAR_LIMIT = 3
 private val avatarOverlap = 9.dp
 
 @Composable
-internal fun Modifier.profileLink(action: String? = null, open: () -> Unit): Modifier {
+internal fun Modifier.profileLink(
+    action: String? = null,
+    source: MutableInteractionSource? = null,
+    open: () -> Unit,
+): Modifier {
     var focused by remember { mutableStateOf(false) }
     val ring = if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium) else Modifier
-    return focusProperties { canFocus = true }.onFocusChanged { focused = it.isFocused }
-        .clickable(role = Role.Button, onClickLabel = action, onClick = open).then(ring)
+    val target = focusProperties { canFocus = true }.onFocusChanged { focused = it.isFocused }
+    val link = if (source == null) {
+        target.clickable(role = Role.Button, onClickLabel = action, onClick = open)
+    } else {
+        target.clickable(interactionSource = source, indication = null, role = Role.Button, onClickLabel = action, onClick = open)
+    }
+    return link.then(ring)
 }
 
 private fun Account.linkName() = displayName.ifBlank { username }.ifBlank { handle() }
@@ -189,14 +200,15 @@ internal fun ProfileFeaturedTags(
 
 @Composable
 private fun TagButton(label: String, description: String, modifier: Modifier = Modifier, open: () -> Unit) {
+    val ripple = rememberActionRipple()
     Box(
         modifier.sizeIn(minWidth = targetSize, minHeight = targetSize).semantics { contentDescription = description }
-            .profileLink(open = open),
+            .profileLink(source = ripple.source, open = open),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier.widthIn(min = targetSize).background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
-                .padding(horizontal = tagInset, vertical = 6.dp),
+                .then(ripple.indication(MaterialTheme.shapes.medium)).padding(horizontal = tagInset, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(label, style = tagStyle(), color = MaterialTheme.colorScheme.primary, softWrap = false)

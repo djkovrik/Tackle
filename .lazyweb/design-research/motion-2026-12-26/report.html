@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tackle · Движение в интерфейсе</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 18px 80px;max-width:936px;background:#fcfbfc;color:#30242d;font:16px/1.55 system-ui}h1,h2{line-height:1.15;letter-spacing:-.035em}h1{font-size:clamp(34px,6vw,56px);margin:12px 0}h2{margin-top:44px}a,small,strong{color:#953560}small{font-weight:650}aside{background:#e8f2fb;border-radius:16px;padding:16px;margin:20px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:14px}article{border:1px solid #e4dce1;border-radius:18px;background:white;padding:18px}h3{margin:0}p{margin:10px 0}button{min-height:48px;border:0;border-radius:12px;background:#96365f;color:white;cursor:pointer;padding:0 16px;font:inherit;font-weight:600}button:disabled{cursor:wait}label{display:inline-block;margin:8px 20px 8px 0}.stage{min-height:115px;display:grid;align-content:center;gap:6px}.line{padding:7px 10px;background:#f7f2f5;border-radius:9px;position:relative;isolation:isolate;overflow:hidden}.line b{float:right}.bar{position:absolute;inset:0;background:#efccdd;transform-origin:left;z-index:-1}.star{font-size:26px;color:#953560;background:#fff}.star span{display:inline-block;width:36px}.star b{display:inline-block;font:16px system-ui;width:40px}.busy{position:relative}.busy i{position:absolute;inset:0;margin:auto;width:21px;height:21px;border:2px solid;border-right-color:transparent;border-radius:100%;opacity:0}.busy[disabled] i{opacity:1}.busy[disabled] span{opacity:0}figure{margin:0}img{width:100%;display:block;border-radius:8px;box-shadow:0 2px 10px #30242d15}figcaption{font-size:12px;overflow-wrap:anywhere;margin:6px 0 12px}#shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}select{padding:10px;font:inherit;border-radius:10px}li{margin:9px 0}
+.wide{grid-column:1/-1}.samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}.phone{border:1px solid #ddd1d8;padding:16px;border-radius:16px;overflow:auto;overflow-anchor:none}.phone.compact{max-height:265px}.phone button{width:100%}.phone .detail{background:none;color:#953560;text-align:left;padding:0}.phone .line{border:1px solid #94848e}.fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--height,190ms) cubic-bezier(.2,0,.1,1),opacity var(--fade,150ms) linear}.fold>div{min-height:0;overflow:hidden}.fold.open{grid-template-rows:1fr;opacity:1}.phone.static .fold{transition:none}.phone strong{display:block;padding-top:12px}.phone .login{margin-top:24px;pointer-events:none}.login.dim{background:#c68daa}.newrow{padding:12px 4px;border-bottom:1px solid #e4dce1}.newrow small{display:block}.demo-feed{min-height:224px}.demo-feed .mine{background:#fff}.samples select{max-width:100%;font-size:15px}.samples label{margin:6px 8px 6px 0}
+.grid{align-items:start}article{min-width:0}article[id],h2[id]{scroll-margin-top:80px}.tools,nav{display:flex;gap:8px;flex-wrap:wrap}nav a,.plain,.tools button{background:#f7edf2;border-radius:10px;padding:10px;color:#873059;text-decoration:none;font-weight:600;font-size:14px}button:disabled:not(.busy){opacity:.55}select{max-width:100%}#settings{position:sticky;top:0;z-index:3;background:#fcfbfcf5;border-bottom:1px solid #ecdee6;margin-bottom:14px}#settings label{font-size:14px;margin:10px 6px 10px 0}.busy[disabled] span,.busy span{display:inline-block;opacity:1}.busy[disabled] i{opacity:0}.busy i{border:none}.busy i em{display:block;height:100%;border:2px solid;border-right-color:transparent;border-radius:50%}.demo-feed{overflow:hidden;min-height:244px}.newrow{background:white}.tools{margin:10px 0}#requests label{display:block;border-bottom:1px solid #ecdee6;padding:10px}#requests input{accent-color:#96365f;width:18px;height:18px;vertical-align:middle}.tray{min-height:78px}#selection:not([hidden]){display:flex;align-items:center;justify-content:space-between;background:#f7edf2;padding:6px;border-radius:12px}.routeBox{display:grid;max-width:218px;margin:auto;overflow:hidden;border-radius:10px;border:1px solid #eadbe3}.routeBox img{grid-area:1/1;box-shadow:none}.routeBox img[hidden]{display:none}#about{min-height:54px}#signal{margin:12px 0}#translated{min-height:52px}#asset{padding:15px}.line.skeleton{height:12px;margin:17px 0;width:85%}.line.skeleton:nth-child(even){width:56%}.demo-feed .mine{overflow:hidden}.busy i{box-sizing:border-box}#rows{min-height:250px}
+</style>
+<header><small>TACKLE　 /　 ИССЛЕДОВАНИЕ UI　 /　 26.12.2026</small>
+<h1>Что изменилось после нажатия?</h1>
+<p>Android · iOS · Desktop　 /　 2bde04d6　 /　 <a href="../../../docs/design/motion-plan.md">План реализации</a></p></header>
+<aside>В примере <a href="#warning">08</a> исходный текст и перевод теперь плавно сворачиваются вместе. В <a href="#navigation">11</a> выбран переход со сдвигом. Масштаб оставлен для сравнения. Остальные примеры сохранены.</aside>
+<nav><a href="#first">01–04 · Основные</a><a href="#middle">05–10 · Средняя очередь</a><a href="#experiments">11–12 · Эксперименты</a></nav>
+<h2 id="first">Основные сценарии</h2>
+<p>Схематичные HTML-пробы. Время ожидания сети условное. В приложении эти изменения ещё не реализованы. Сравните обычный темп с мгновенной сменой состояния.</p>
+<div id="settings"><label><input type="checkbox" id="off"> Без движения</label><label><input type="checkbox" id="slow"> Замедлить в 4 раза</label></div>
+<div class="grid">
+<article class="wide"><h3>01　Сведения о сервере и высота формы</h3>
+<div class="samples"><div><p>Нажмите «Получить сведения», затем «Описание сервера» в форме. Сравните движение кнопки «Войти» с вариантом, где меняется только прозрачность.</p>
+<label>Описание <select id="length"><option value="long">Длинное</option><option value="short">Короткое</option><option value="empty">Без текста</option></select></label><br>
+<label><input id="resize" type="checkbox" checked> Плавная высота</label><br><label><input id="compact" type="checkbox"> Мало места по высоте</label>
+<p><button id="show">Получить сведения</button></p><small>Высота 190 мс · проявление 150 мс</small><p>«Войти» показана для ориентира. В компактном режиме форму можно прокручивать.</p></div>
+<div class="phone" id="form"><div class="line">social.example</div><small>Что такое сервер?</small>
+<div id="info" class="fold" inert><div><strong>social.example</strong>Книжный клуб
+<button class="detail" id="details" aria-expanded="false" aria-controls="description">Описание сервера ⌄</button>
+<div class="fold" id="description"><div id="copy"></div></div></div></div>
+<button class="login dim" id="login" disabled>Войти</button></div></div></article>
+<article><h3>02　Избранное</h3><p>Уменьшается только значок. Счётчик и область нажатия остаются на месте.</p>
+<div class="stage"><div>↩　 6　　　 ⇄　 3　　 <button class="star" aria-label="Избранное" aria-pressed="false" id="fav"><span>☆</span><b>18</b></button></div></div><small>Нажмите звезду · 70 + 120 мс</small></article>
+<article><h3>03　Занятая кнопка</h3><p>Короткий ответ проходит без вспышки. Долгий запрос сохраняет ширину кнопки.</p>
+<div class="stage"><button class="busy" id="save"><span>Сохранить</span><i aria-hidden="true"><em></em></i></button><label><input type="checkbox" id="fast"> Ответ за 60 мс</label></div><small>Порог 120 мс · смена за 220 мс в обе стороны</small></article>
+<article><h3>04　Результаты опроса</h3><p>Сразу видны числа и свой выбор. Две полосы начинают и заканчивают вместе.</p>
+<div class="stage" id="poll"><div class="line">◉　Лес</div><div class="line">○　Озеро</div></div><button id="vote">Голосовать</button>　<small>240 мс</small></article></div>
+<h2 id="middle">Средняя очередь</h2><div class="grid">
+<article><h3>05　Публикация и ответ</h3><p>В ленте сдвигаются оба поста. В ветке исходный пост остаётся на месте, а предыдущий ответ уходит вниз.</p>
+<label>Куда вернулись <select id="destination"><option>Начало Home</option><option>Открытая ветка</option></select></label>
+<label><input type="checkbox" id="move" checked> Сдвигать соседей</label>
+<div class="demo-feed" id="feed"></div><button id="publish">Показать возврат</button>　<small>Сдвиг 260 мс · проявление 190 мс</small>
+<p>В реальном приложении сообщение может оказаться за пределами экрана. Прокручивать к нему ленту автоматически не предлагаем.</p></article>
+<article id="listDemo"><h3>06　Список постов</h3><p>Первая загрузка, перестановка двух соседей и закрытие зазора после удаления. Верхняя строка остаётся ориентиром.</p>
+<div class="demo-feed" id="rows"></div><div class="tools"><button id="loadRows">Загрузить</button><button id="swap">Поменять местами</button><button id="drop">Удалить второй</button></div><small>Проявление 150 мс · смещение 190 мс</small></article>
+<article><h3>07　Редактор</h3><p>Добавьте вложение или третий вариант опроса. Сравните, что происходит с полем ввода и кнопкой отправки.</p>
+<label>Режим <select id="composeMode"><option>Медиа</option><option>Опрос</option></select></label>
+<div class="phone"><strong>Новая публикация</strong><div class="newrow" contenteditable="true" role="textbox" aria-label="Текст поста">Где встретимся в субботу?</div>
+<div id="options" hidden><p class="line">В парке</p><p class="line">В кофейне</p></div>
+<div class="fold" id="attachment"><div><p class="line" id="asset"></p></div></div>
+<button class="detail" id="attach">＋ Прикрепить фото</button></div><small>Раскрытие 170 мс · текст можно менять</small></article>
+<article id="warning"><h3>08　Предупреждение и перевод</h3><p>Откройте текст, запросите перевод и нажмите «Скрыть». Оба текста свернутся вместе под предупреждением.</p>
+<div class="newrow"><small>Лена · 3 мин</small><p class="line">Обсуждение финала книги</p>
+<button id="reveal" aria-controls="spoiler" aria-expanded="false">Показать</button>
+<div id="spoiler" hidden inert style="overflow:hidden"><p>The last letter was written by her sister.</p><button class="plain" id="translate">Перевести</button><div id="translated" role="status"></div></div></div>
+<small>Раскрытие и сворачивание 170 мс · перевод 150 мс</small></article>
+<article><h3>09　Заявки на подписку</h3><p>Отметьте одну или несколько заявок. Панель появляется при первом выборе. Дальше обновляется только число.</p>
+<div id="requests"><label><input type="checkbox"> Анна　<small>@anna</small></label><label><input type="checkbox"> Саша　<small>@sasha</small></label><label><input type="checkbox"> Лена　<small>@lena</small></label></div>
+<div class="tray"><div id="selection" hidden><strong id="count"></strong><button class="plain" id="clear">Отменить</button></div></div>
+<small>Подъём на 8 px · 170 мс</small></article>
+<article><h3>10　Сведения об инстансе</h3><p>Загрузите два независимых раздела. Затем откройте документ. Заголовок останется на месте.</p>
+<button id="sections">Загрузить разделы</button><div class="newrow"><strong>О сервере</strong><div id="about">—</div></div>
+<div class="newrow"><strong>Документы</strong><div id="documents"><button id="rules" class="plain" disabled aria-expanded="false">Правила сервера ⌄</button>
+<div class="fold" id="policy"><div>Уважайте собеседников. Помечайте спойлеры и добавляйте описания к фотографиям.</div></div></div></div>
+<small>Раздел 150 мс · документ 170 мс</small></article>
+</div>
+<h2 id="experiments">Эксперименты</h2>
+<div class="grid">
+<article id="navigation" class="wide"><h3>11　Переход в ветку</h3><div class="samples"><div>
+<p>Сравните два варианта на одних и тех же экранах. Перейдите из ленты в обсуждение и вернитесь назад.</p>
+<label>Переход <select id="variant"><option>Проявление и масштаб</option><option selected>Проявление и сдвиг</option></select></label>
+<p><button id="route">Открыть ветку →</button></p>
+<small>Выбран сдвиг на 8 px с проявлением за 190 мс</small>
+<p>Условная модель перехода на статичных экранах Tackle. Первый вариант иллюстрирует принцип текущего перехода. Жест возврата, реальный темп Decompose и плавность на устройстве нужно проверить в приложении.</p></div>
+<div class="routeBox" id="routes"><img alt="Главная" id="homeShot"><img alt="Ветка" id="threadShot" hidden></div></div></article>
+<article class="wide"><h3>12　Отклик после публикации</h3><p>Проверьте, в какой момент телефон должен дать один короткий тактильный сигнал. Сравните успешную отправку с ошибкой и планированием.</p>
+<label>Результат <select id="outcome"><option>Пост опубликован</option><option>Ошибка отправки</option><option>Пост запланирован</option></select></label>
+<button id="send">Отправить</button><div class="line" id="signal" role="status">Редактор открыт · сигналов 0</div>
+<small>Счётчик имитирует вызов адаптера. Браузер не включает вибрацию. Силу и длительность проверяем на физических Android и iPhone.</small></article>
+</div>
+<h2>Где движение помогает</h2>
+<ol><li><strong>Вход и чтение.</strong> Между полем и входом появляется блок переменной высоты. Одна прозрачность оставляет скачок кнопки. При ответе сервера плавно раскрываем блок от верхней границы. Если описание длиннее 135 символов или содержит больше двух переводов строки, сначала видна кнопка раскрытия. При её нажатии меняется только высота текста под ней. На экране Instance разделы загружаются независимо.</li>
+<li><strong>Лента и ветка.</strong> После подтверждения сервером Home добавляет пост в начало. Открытая подходящая ветка вставляет ответ сразу после родителя, ещё до возврата из редактора. При возврате может уже не быть видимой перестановки. Для короткого сообщения предлагаем плавно освободить место и проявить свою строку. Для высокого поста ограничить перемещение соседей, чтобы не потерять позицию чтения. Если открылась новая ветка с ответом в центре обсуждения, достаточно навигации. Остальные строки при чтении неподвижны.</li>
+<li><strong>Карточка.</strong> В PostCounts место делят число и значок. В StatusPollSubmission меняется кнопка, в StatusPollResults меняется вся структура. Разделить обратную связь на касание, ожидание и результат. В StatusPollHidden нет основания рисовать даже пустую шкалу.</li>
+<li><strong>Создание.</strong> В PostEditorPoll и PostEditorUploadingVideo изменения занимают локальный участок формы. Показать место добавленного элемента и сохранить каретку. Для отправки проверить один тактильный сигнал на телефоне после успешной публикации.</li>
+<li><strong>Навигация.</strong> Для перехода в ветку выбран сдвиг с проявлением. У вкладок уже движется подложка, у медиа есть связанный переход. Проверять вместе с возвратом, отменой жеста и восстановлением фокуса. Второй слой движения здесь мало что объяснит.</li></ol>
+<h2>Экраны Tackle</h2>
+<p>40 выбранных сцен из 886 пар. Откройте снимок в полном размере. При аудите просмотрены миниатюры в смешанной подборке тем. Переключатель даёт доступ к обеим версиям из репозитория.</p>
+<label>Тема <select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+<div id="shots"></div>
+<h2>На чём основаны рекомендации</h2>
+<p><a href="https://www.lazyweb.com/agentic-search/406a392a-9b05-42cf-adf8-e81a025cec17">Выборка Lazyweb</a> · По описаниям экранов Bluesky Discover и Twitter Home изучена плотность ленты и расположение повторяющихся действий. Threads показывает ввод вариантов внутри редактора, Partiful — проценты рядом с результатом. Последний пример из другой категории пригоден только для сравнения читаемости. В Bluesky Sign-in ориентиром служит выбор провайдера. Изменение высоты проверяем по собственной форме Tackle. Заявки LinkedIn My Network дают пример плотного списка, где важно не сдвигать другие строки при выборе.</p>
+<p>Статичные примеры позволяют судить о компоновке. Тайминги — гипотезы на основе <a href="../../../docs/design/README.md">D05–D07 Tackle</a>. Замеров на устройствах, пользовательских тестов и наблюдений за анимацией конкурентов в этом исследовании нет.</p>
+<script>
+const el=id=>document.getElementById(id), reduced=matchMedia('(prefers-reduced-motion: reduce)')
+el('off').checked=reduced.matches
+const speed=()=>el('off').checked?0:el('slow').checked?4:1
+function run(x,frames,ms){x.getAnimations().forEach(a=>a.cancel());if(speed())x.animate(frames,{duration:ms*speed(),easing:'cubic-bezier(.2,0,.1,1)'})}
+const form=el('form'),info=el('info'),desc=el('description'),details=el('details')
+function timing(){
+ form.style.setProperty('--height',(el('resize').checked?190*speed():0)+'ms')
+ form.style.setProperty('--fade',150*speed()+'ms')
+}
+function expand(open){
+ desc.classList.toggle('open',open);desc.inert=!open
+ details.setAttribute('aria-expanded',String(open))
+ details.textContent=open?'Скрыть описание ⌃':'Описание сервера ⌄'
+}
+function resetForm(){
+ form.classList.add('static');form.scrollTop=0
+ info.classList.remove('open');info.inert=true;el('login').classList.add('dim')
+ const mode=el('length').value
+ details.hidden=mode!=='long'
+ el('copy').textContent=mode==='empty'?'':mode==='short'?'Обсуждаем книги и делимся находками.':'Мы читаем художественную литературу и нон-фикшн, обсуждаем переводы и делимся рецензиями. Каждую пятницу выбираем следующую книгу. Новым участникам предлагаем представиться и рассказать о любимом авторе. Пожалуйста, скрывайте спойлеры под предупреждением.'
+ expand(mode==='short');void form.offsetHeight;form.classList.remove('static')
+ el('show').textContent='Получить сведения'
+}
+el('show').onclick=()=>{
+ if(!info.inert){resetForm();return}
+ timing();info.inert=false;info.classList.add('open');el('login').classList.remove('dim');el('show').textContent='Сбросить пример'
+}
+details.onclick=()=>{timing();expand(!desc.classList.contains('open'))}
+el('length').onchange=resetForm
+el('compact').onchange=()=>form.classList.toggle('compact',el('compact').checked)
+for(const id of ['off','slow','resize'])el(id).addEventListener('change',timing)
+timing();resetForm()
+const feed=el('feed')
+function posts(published){
+ const reply=el('destination').selectedIndex===1
+ const parent='<div class="newrow"><small>Анна</small>Что читаете в выходные?</div>'
+ const mine=published?'<div class="newrow mine"><small>Вы · сейчас</small>'+(reply?'Начинаю «Белые ночи».':'Выбрал книгу на выходные!')+'</div>':''
+ feed.innerHTML=(reply?parent+mine:mine+parent)+'<div class="newrow"><small>Игорь</small>У меня в планах сборник рассказов.</div>'
+ if(published){
+  const mineRow=feed.querySelector('.mine')
+  if(!el('move').checked)run(mineRow,{opacity:[0,1]},150)
+  else if(speed()){
+   const h=mineRow.getBoundingClientRect().height
+   mineRow.animate([{height:'0px',paddingBlock:'0px'},{height:h+'px',paddingBlock:'12px'}],{duration:260*speed(),easing:'cubic-bezier(.32,0,.18,1)'})
+   mineRow.animate({opacity:[0,1]},{duration:190*speed(),delay:45*speed(),fill:'backwards',easing:'ease-in-out'})
+  }
+ }
+ el('publish').textContent=published?'Сбросить пример':'Показать возврат'
+}
+el('destination').onchange=()=>posts(false)
+el('move').onchange=()=>posts(false)
+el('publish').onclick=()=>posts(!feed.querySelector('.mine'))
+posts(false)
+const fav=el('fav'),icon=fav.firstElementChild
+fav.onpointerdown=()=>{icon.style.transform='scale(.90)';run(icon,{transform:['scale(1)','scale(.90)']},70)}
+function release(){if(icon.style.transform){icon.style.transform='';run(icon,{transform:['scale(.90)','scale(1)']},120)}}
+window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release)
+fav.onclick=()=>{const v=fav.getAttribute('aria-pressed')==='false';fav.setAttribute('aria-pressed',v);icon.textContent=v?'★':'☆';fav.lastElementChild.textContent=v?'19':'18'}
+const save=el('save'),ring=save.lastElementChild,label=save.firstElementChild
+const wheel=ring.firstElementChild
+function busy(on){
+ for(const [part,show] of [[label,!on],[ring,on]]){
+  const alpha=Number(getComputedStyle(part).opacity)
+  part.getAnimations().forEach(a=>a.cancel())
+  part.style.opacity=show?'1':'0'
+  if(speed()&&alpha!==Number(show))part.animate({opacity:[alpha,Number(show)]},{duration:(show?160:140)*speed(),delay:show?60*speed():0,easing:'ease-in-out',fill:'backwards'})
+ }
+ wheel.getAnimations().forEach(a=>a.cancel())
+ if(on&&speed())wheel.animate({transform:['rotate(0)','rotate(360deg)']},{duration:850*speed(),iterations:Infinity})
+}
+save.onclick=()=>{
+ save.disabled=true;save.setAttribute('aria-busy','true')
+ let visible=false
+ const timer=setTimeout(()=>{visible=true;busy(true)},120)
+ setTimeout(()=>{clearTimeout(timer);if(visible)busy(false);save.disabled=false;save.setAttribute('aria-busy','false')},el('fast').checked?60:1500)
+}
+const poll=el('poll'),choices=poll.innerHTML
+el('vote').onclick=()=>{if(poll.querySelector('i')){poll.innerHTML=choices;el('vote').textContent='Голосовать';return}
+poll.innerHTML='<div class="line"><i class="bar" style="width:73%"></i>✓　Лес <b>73%</b></div><div class="line"><i class="bar" style="width:27%"></i>Озеро <b>27%</b></div>'
+poll.querySelectorAll('i').forEach(i=>run(i,{transform:['scaleX(0)','scaleX(1)']},240));el('vote').textContent='Сбросить пример'}
+const ease='cubic-bezier(.2,0,.1,1)'
+function toggleWarning(){
+ const x=el('spoiler'),button=el('reveal'),open=button.getAttribute('aria-expanded')!=='true'
+ const from=x.getBoundingClientRect().height,alpha=x.hidden?0:Number(getComputedStyle(x).opacity)
+ x.getAnimations().forEach(a=>{a.onfinish=a.oncancel=null;a.cancel()})
+ clearTimeout(translation)
+ if(!open&&x.contains(document.activeElement))button.focus({preventScroll:true})
+ button.textContent=open?'Скрыть':'Показать'
+ button.setAttribute('aria-expanded',open)
+ x.inert=!open
+ x.hidden=false
+ if(open&&el('translated').textContent==='Переводим…'){
+  el('translated').textContent='';el('translate').disabled=false
+ }
+ const finish=()=>{
+  if(open)return
+  x.hidden=true
+  el('translated').textContent=''
+  el('translate').disabled=false
+ }
+ if(!speed()){finish();return}
+ const to=open?x.scrollHeight:0
+ const animation=x.animate([{height:from+'px',opacity:alpha},{height:to+'px',opacity:open?1:0}],
+  {duration:170*speed(),easing:ease,fill:'forwards'})
+ animation.oncancel=finish
+ animation.onfinish=()=>{finish();animation.oncancel=null;animation.cancel()}
+}
+const rows=el('rows'),sample=['Анна|Что читаете в выходные?','Игорь|Начал новый сборник рассказов.','Лена|Посоветуйте хорошую повесть.']
+function fillRows(){
+ rows.innerHTML=sample.map(x=>'<div class="newrow"><small>'+x.split('|')[0]+'</small>'+x.split('|')[1]+'</div>').join('')
+ el('drop').disabled=el('swap').disabled=false
+}
+fillRows()
+el('loadRows').onclick=()=>{
+ el('swap').disabled=el('drop').disabled=el('loadRows').disabled=true
+ rows.innerHTML='<div class="line skeleton"></div>'.repeat(6)
+ setTimeout(()=>{fillRows();run(rows,{opacity:[0,1]},150);el('loadRows').disabled=false},520)
+}
+function shiftRows(drop){
+ const [,b,c]=rows.children
+ const start=[b,c].map(x=>x.getBoundingClientRect().top)
+ if(drop){b.remove();el('swap').disabled=el('drop').disabled=true}else rows.insertBefore(c,b)
+ ;[b,c].forEach((x,i)=>{if(x.isConnected)run(x,{transform:['translateY('+(start[i]-x.getBoundingClientRect().top)+'px)','none']},190)})
+}
+el('drop').onclick=()=>shiftRows(true)
+el('swap').onclick=()=>shiftRows(false)
+function foldDemo(id,on){
+ const x=el(id)
+ x.style.setProperty('--height',170*speed()+'ms');x.style.setProperty('--fade',150*speed()+'ms')
+ x.classList.toggle('open',on);x.inert=!on
+}
+function editor(open){
+ const isPoll=el('composeMode').selectedIndex===1
+ el('options').hidden=!isPoll
+ el('asset').textContent=isPoll?'На набережной':'▧　park.jpg　·　1,2 МБ'
+ el('attach').textContent=open?'Убрать':isPoll?'＋ Добавить вариант':'＋ Прикрепить фото'
+ foldDemo('attachment',open)
+}
+el('composeMode').onchange=()=>editor(false)
+el('attach').onclick=()=>editor(!el('attachment').classList.contains('open'))
+editor(false)
+let translation
+el('reveal').onclick=toggleWarning
+el('translate').onclick=()=>{
+ const x=el('translated');x.textContent='Переводим…';el('translate').disabled=true
+ translation=setTimeout(()=>{x.textContent='Последнее письмо написала её сестра.';run(x,{opacity:[0,1]},150)},500)
+}
+const boxes=[...el('requests').querySelectorAll('input')]
+function requests(){
+ const n=boxes.filter(x=>x.checked).length,x=el('selection'),first=x.hidden&&n>0
+ x.hidden=!n;el('count').textContent='Выбрано · '+n
+ if(first)run(x,{transform:['translateY(8px)','none'],opacity:[0,1]},170)
+}
+el('requests').onchange=requests
+el('clear').onclick=()=>{boxes.forEach(x=>x.checked=false);requests();boxes[0].focus()}
+function rules(on){
+ foldDemo('policy',on);el('rules').setAttribute('aria-expanded',on)
+ el('rules').textContent='Правила сервера '+(on?'⌃':'⌄')
+}
+el('rules').onclick=()=>rules(!el('policy').classList.contains('open'))
+el('sections').onclick=()=>{
+ el('sections').disabled=el('rules').disabled=true;rules(false)
+ el('about').textContent='Загрузка…';el('documents').style.visibility='hidden'
+ setTimeout(()=>{el('about').textContent='Книжный клуб · 245 участников';run(el('about'),{opacity:[0,1]},150)},360)
+ setTimeout(()=>{el('documents').style.visibility='visible';el('sections').disabled=el('rules').disabled=false;run(el('documents'),{opacity:[0,1]},150)},780)
+}
+function screens(){
+ for(const [id,name] of [['homeShot','HomeTimeline'],['threadShot','ThreadPosts']])el(id).src='../../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render['+name+'-'+el('theme').value+'].png'
+}
+screens();el('theme').addEventListener('change',screens)
+el('route').onclick=()=>{
+ const a=el('homeShot'),b=el('threadShot'),forward=b.hidden,into=forward?b:a,out=forward?a:b
+ into.hidden=false;out.hidden=false;into.style.zIndex=1;out.style.zIndex=0
+ el('route').textContent=forward?'← Вернуться в ленту':'Открыть ветку →'
+ el('route').disabled=true
+ const finish=()=>{out.hidden=true;el('route').disabled=false}
+ if(!speed()){finish();return}
+ const start=el('variant').selectedIndex?'translateX('+(forward?8:-8)+'px)':'scale(.96)'
+ const anim=into.animate({opacity:[0,1],transform:[start,'none']},{duration:190*speed(),easing:ease})
+ anim.onfinish=anim.oncancel=finish
+}
+el('send').onclick=()=>{
+ const mode=el('outcome'),ok=!mode.selectedIndex
+ mode.disabled=el('send').disabled=true;el('signal').textContent='Отправка… · сигналов 0'
+ setTimeout(()=>{el('signal').textContent=mode.selectedOptions[0].textContent+(ok?' · 1 сигнал при подтверждении':' · сигналов 0');mode.disabled=el('send').disabled=false},800)
+}
+el('off').onchange=()=>document.getAnimations().forEach(a=>a.cancel())
+function gallery(){el('shots').innerHTML='AuthSignIn AuthServerDetails Instance InstanceAnnouncements HomeFirstLoad HomeTimeline PostCounts StatusWarnings StatusPollChoices StatusPollSubmission StatusPollResults StatusPollHidden ThreadPosts QuotesOwner ReactionsBoosts HistoryVersions PostEditor PostEditorPoll PostEditorUploadingVideo ScheduledPosts AccountProfile ProfilePosts ProfileEditor ProfileFollowSettings ExploreResults DiscoveryTags PublicationsLocal ListsMembers Alerts AlertsRequests Inbox Collections Preferences Filters SafetyReport PushActive ImageViewer VideoViewer AlternateTextSheet HomeLabelledRail'.split(' ').map(n=>{
+const src='../../../shared/compose/src/test/snapshots/images/com.sedsoftware.tackle.compose_ScreenTest_render['+n+'-'+el('theme').value+'].png'
+return '<figure><a href="'+src+'"><img loading="lazy" alt="'+n+'" src="'+src+'"></a><figcaption>'+n+'</figcaption></figure>'}).join('')}
+el('theme').onchange=gallery;gallery()
+</script></html>

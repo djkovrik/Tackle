@@ -49,7 +49,9 @@ internal fun TackleStatusButton(
     enabled: Boolean = true,
 ) {
     val color = if (checked == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    val action = if (enabled) Modifier.clickableOnce(onClick) else Modifier.clickable(enabled = false) {}
+    val interactions = rememberPostPress(enabled)
+    val action = if (enabled) Modifier.clickableOnce(interactions, onClick) else Modifier.clickable(enabled = false) {}
+    val glyph = Modifier.size(20.dp).postPress(interactions)
     val target = modifier.semantics {
         role = if (checked == null) Role.Button else Role.Checkbox
         contentDescription = label
@@ -71,7 +73,7 @@ internal fun TackleStatusButton(
     Box(target, contentAlignment = if (stacked) Alignment.TopCenter else Alignment.Center) {
         if (stacked) {
             Column(Modifier.padding(top = 14.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                AtlasGlyph(icon, Modifier.size(20.dp), color)
+                AtlasGlyph(icon, glyph, color)
                 counter()
             }
         } else {
@@ -80,7 +82,7 @@ internal fun TackleStatusButton(
                 horizontalArrangement = Arrangement.spacedBy(TackleSpacing.step),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AtlasGlyph(icon, Modifier.size(20.dp), color)
+                AtlasGlyph(icon, glyph, color)
                 counter()
             }
         }

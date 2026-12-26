@@ -83,9 +83,7 @@ internal fun HomeTabContent(
     val topLabel = stringResource(Res.string.home_to_top)
     val initialRequest = remember(component) { reselections }
     val posts by component.homeTimeline.items.subscribeAsState()
-    LaunchedEffect(reading, posts.items, density) {
-        reading.observeViewport { posts.items.getOrNull(it)?.id }
-    }
+    HomeViewportEffect(reading, posts.items)
     LaunchedEffect(reselections) {
         if (reselections != initialRequest) toTop()
     }

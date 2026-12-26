@@ -53,6 +53,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryChoice
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryTextField
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
@@ -193,6 +194,7 @@ private fun GroupContexts(draft: Draft.Group, enabled: Boolean, edit: (Draft.Gro
                 val checked = context in draft.contexts
                 var focused by remember { mutableStateOf(false) }
                 val shape = TackleShapes.control
+                val ripple = rememberActionRipple()
                 val tint = if (checked) colors.primary else colors.onSurfaceVariant
                 val frame = when {
                     focused -> Modifier.border(2.dp, colors.primary, shape)
@@ -201,11 +203,13 @@ private fun GroupContexts(draft: Draft.Group, enabled: Boolean, edit: (Draft.Gro
                 }
                 Row(
                     Modifier.testTag("filter-context-${context.name}").onFocusChanged { focused = it.isFocused }
-                        .toggleable(checked, enabled, Role.Checkbox) {
+                        .toggleable(
+                            checked, interactionSource = ripple.source, indication = null, enabled = enabled, role = Role.Checkbox,
+                        ) {
                             edit(draft.copy(contexts = if (it) draft.contexts + context else draft.contexts - context))
                         }.tackleActionSize().padding(vertical = 4.dp).then(frame)
                         .background(if (checked) colors.primary.copy(alpha = 0.12f) else colors.surface, shape)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .then(ripple.indication(shape)).padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

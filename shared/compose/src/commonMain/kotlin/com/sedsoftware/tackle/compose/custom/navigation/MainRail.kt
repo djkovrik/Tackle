@@ -1,7 +1,6 @@
 package com.sedsoftware.tackle.compose.custom.navigation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +19,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -42,6 +39,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasTabFocus
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -114,13 +112,14 @@ private fun RailItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interactions = remember { MutableInteractionSource() }
+    val ripple = rememberActionRipple()
     val colors = MaterialTheme.colorScheme
     val tint = if (selected) colors.primary else colors.onSurfaceVariant
-    val indicator = if (selected) Modifier.background(colors.tabIndicator, TackleShapes.quote) else Modifier
+    val fill = if (selected) Modifier.background(colors.tabIndicator, TackleShapes.quote) else Modifier
+    val indicator = fill.then(ripple.indication(TackleShapes.quote))
     Box(
         modifier.fillMaxWidth().semantics { contentDescription = label }
-            .selectable(selected, interactionSource = interactions, indication = ripple(), role = Role.Tab, onClick = onClick)
+            .selectable(selected, interactionSource = ripple.source, indication = null, role = Role.Tab, onClick = onClick)
             .tackleActionSize(),
         contentAlignment = Alignment.Center,
     ) {
@@ -137,8 +136,8 @@ private fun RailItem(
             Box(indicator.size(44.dp, 36.dp), contentAlignment = Alignment.Center) {
                 AtlasGlyph(tab.atlas.icon, tint = tint)
             }
-            val focused by interactions.collectIsFocusedAsState()
-            val hovered by interactions.collectIsHoveredAsState()
+            val focused by ripple.source.collectIsFocusedAsState()
+            val hovered by ripple.source.collectIsHoveredAsState()
             if (focused || hovered) {
                 val offset = with(LocalDensity.current) { iconRailWidth.roundToPx() }
                 Popup(alignment = Alignment.CenterStart, offset = IntOffset(offset, 0)) {

@@ -146,6 +146,7 @@ fun RootComponentDefault(
     dispatchers: TackleDispatchers,
     onSessionReady: (TackleSettings) -> Unit = {},
     onSessionEnded: (TackleSettings) -> Unit = {},
+    onPostConfirmed: () -> Unit = {},
 ): RootComponentDefault {
     val posts = AccountPosts(settings)
     componentContext.lifecycle.doOnDestroy { posts.invalidate() }
@@ -154,6 +155,7 @@ fun RootComponentDefault(
         dispatchers = dispatchers,
         session = SessionManager(settings, oauthApi, onSessionReady, posts.onLogout(onSessionEnded)),
         locales = platformTools::getAvailableLocales,
+        onPostConfirmed = onPostConfirmed,
         pendingDeletes = { posts().pendingDeletes },
         actions = statusDependencies(storeFactory, authorizedApi, settings, discoveryApi, collectionsApi, database, dispatchers),
         authComponent = { childContext, output ->
@@ -169,20 +171,9 @@ fun RootComponentDefault(
             )
         },
         mainComponent = mainFactory(storeFactory, authorizedApi, discoveryApi, database, settings, platformTools, dispatchers, posts),
-        editorComponent = { childContext, reply, quote, direct, componentOutput ->
-            val session = EditorTabComponentSettings(settings, posts()::isCurrent)
-            EditorComponentDefault(
-                componentContext = childContext,
-                storeFactory = storeFactory,
-                api = EditorTabComponentApi(unauthorizedApi, authorizedApi, session),
-                database = EditorTabComponentDatabase(database, session::isCurrentSession),
-                settings = session,
-                tools = EditorTabComponentTools(platformTools),
-                dispatchers = dispatchers,
-                editorOutput = componentOutput,
-                reply = reply, quoteTarget = quote, direct = direct,
-            )
-        },
+        editorComponent = editorFactory(
+            storeFactory, unauthorizedApi, authorizedApi, database, settings, platformTools, dispatchers, posts,
+        ),
         mediaComponent = { childContext, attachments, index, onBackClicked, componentOutput ->
             ViewMediaComponentDefault(
                 componentContext = childContext,
@@ -234,6 +225,32 @@ fun RootComponentDefault(
             )
         }
     ).also { posts.removed = it::onDeleted }
+}
+
+private typealias EditorFactory = (ComponentContext, ReplyTarget?, QuoteTarget?, Boolean, (ComponentOutput) -> Unit) -> EditorComponent
+
+private fun editorFactory(
+    storeFactory: StoreFactory,
+    unauthorizedApi: UnauthorizedApi,
+    authorizedApi: AuthorizedApi,
+    database: TackleDatabase,
+    settings: TackleSettings,
+    platformTools: TacklePlatformTools,
+    dispatchers: TackleDispatchers,
+    posts: AccountPosts,
+): EditorFactory = { childContext, reply, quote, direct, output ->
+    val session = EditorTabComponentSettings(settings, posts()::isCurrent)
+    EditorComponentDefault(
+        componentContext = childContext,
+        storeFactory = storeFactory,
+        api = EditorTabComponentApi(unauthorizedApi, authorizedApi, session),
+        database = EditorTabComponentDatabase(database, session::isCurrentSession),
+        settings = session,
+        tools = EditorTabComponentTools(platformTools),
+        dispatchers = dispatchers,
+        editorOutput = output,
+        reply = reply, quoteTarget = quote, direct = direct,
+    )
 }
 
 private fun statusDependencies(
@@ -321,7 +338,7 @@ class RootComponentDefault internal constructor(
     private val session: SessionManager,
     private val authComponent: (ComponentContext, (ComponentOutput) -> Unit) -> AuthComponent,
     private val mainComponent: (ComponentContext, (ComponentOutput) -> Unit) -> Child.Main,
-    private val editorComponent: (ComponentContext, ReplyTarget?, QuoteTarget?, Boolean, (ComponentOutput) -> Unit) -> EditorComponent,
+    editorComponent: EditorFactory,
     private val mediaComponent: (ComponentContext, List<MediaAttachment>, Int, () -> Unit, (ComponentOutput) -> Unit) -> ViewMediaComponent,
     private val scheduledComponent: (ComponentContext, ScheduledStatus?, () -> Unit, (ComponentOutput) -> Unit) -> ScheduledComponent,
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
@@ -329,6 +346,7 @@ class RootComponentDefault internal constructor(
     private val actions: StatusDependencies,
     pendingDeletes: () -> Value<Int>? = { null },
     private val locales: () -> List<AppLocale> = { emptyList() },
+    onPostConfirmed: () -> Unit = {},
 ) : RootComponent, ComponentContext by componentContext {
 
     private val scope: CoroutineScope = CoroutineScope(dispatchers.main)
@@ -372,6 +390,7 @@ class RootComponentDefault internal constructor(
         }
 
     private val routes = SessionRoutes(session)
+    private val editorChildren = EditorChildren(editorComponent, session, actions.ownId, onPostConfirmed)
 
     private val stack: Value<ChildStack<Config, Child>> =
         childStack(
@@ -531,8 +550,7 @@ class RootComponentDefault internal constructor(
 
             is Config.AccountProfile -> accountProfile(config, componentContext, output)
 
-            is Config.Editor ->
-                Child.Editor(editorComponent(componentContext, config.reply, config.quote, config.direct, output), config.direct)
+            is Config.Editor -> editorChildren.create(componentContext, config, output) { stack.active.configuration }
 
             is Config.ViewImage ->
                 Child.ViewImage(mediaComponent(componentContext, config.attachments, config.index, childNavigation::pop, output))
@@ -1373,6 +1391,42 @@ private class Revocation(dispatchers: TackleDispatchers) : InstanceKeeper.Instan
 
     override fun onDestroy() = scope.cancel()
 }
+
+private class EditorChildren(
+    private val factory: EditorFactory,
+    private val session: SessionManager,
+    private val ownId: () -> String,
+    private val onPostConfirmed: () -> Unit,
+) {
+    fun create(
+        context: ComponentContext,
+        config: Config.Editor,
+        output: (ComponentOutput) -> Unit,
+        active: () -> Config,
+    ): Child.Editor {
+        val send = if (config.direct || config.reply != null || config.quote != null) output else {
+            publicationOutput(output) { context.lifecycle.state == Lifecycle.State.RESUMED && active() == config }
+        }
+        return Child.Editor(factory(context, config.reply, config.quote, config.direct, send), config.direct)
+    }
+
+    private fun publicationOutput(output: (ComponentOutput) -> Unit, visible: () -> Boolean): (ComponentOutput) -> Unit {
+        val current = session.currentSessionCheck()
+        var completed = false
+        return { event ->
+            if (!completed && event is ComponentOutput.StatusEditor.StatusPublished) {
+                // Consume even in the background. A resumed or replacement editor must never replay feedback.
+                completed = true
+                if (visible() && current() && event.status.isOrdinaryPost(ownId())) onPostConfirmed()
+            }
+            output(event)
+        }
+    }
+}
+
+private fun Status.isOrdinaryPost(owner: String): Boolean =
+    owner.isNotBlank() && account.id == owner && id.isNotBlank() && visibility < StatusVisibility.DIRECT &&
+        inReplyToId.isBlank() && inReplyToAccountId.isBlank() && reblog == null && quote == null && editedAt == null
 
 private class EditorNavigation(
     private val stack: Value<ChildStack<Config, Child>>,

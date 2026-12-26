@@ -119,7 +119,12 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            val enabled = providers.gradleProperty("tackle.publishHaptics").orNull == "true"
+            buildConfigField("boolean", "PUBLISH_HAPTICS", enabled.toString())
+        }
         getByName("release") {
+            buildConfigField("boolean", "PUBLISH_HAPTICS", "false")
             isMinifyEnabled = false
         }
     }

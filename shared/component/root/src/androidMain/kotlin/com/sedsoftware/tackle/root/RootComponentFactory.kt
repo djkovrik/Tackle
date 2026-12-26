@@ -30,6 +30,7 @@ fun RootComponentFactory(
     dispatchers: TackleDispatchers,
     onSessionReady: (TackleSettings) -> Unit = {},
     onSessionEnded: (TackleSettings) -> Unit = {},
+    onPostConfirmed: () -> Unit = {},
 ): RootComponent {
     // Retained stores and the replacement Root must observe the same session generation.
     val settingsModule = componentContext.instanceKeeper.getOrCreateSimple {
@@ -80,5 +81,6 @@ fun RootComponentFactory(
         dispatchers = dispatchers,
         onSessionReady = onSessionReady,
         onSessionEnded = onSessionEnded,
+        onPostConfirmed = onPostConfirmed,
     )
 }

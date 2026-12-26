@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.main.store
 
 import com.arkivanov.mvikotlin.core.store.Store
+import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.Translation
 import com.sedsoftware.tackle.domain.model.type.FilterAction
@@ -55,6 +56,7 @@ internal interface StatusStore : Store<Intent, State, Label> {
     )
 
     sealed class Label {
+        data class VoteConfirmed(val poll: Poll) : Label()
         data class StatusDeleted(val statusId: String) : Label()
         data class SavedStatusChanged(val status: Status) : Label()
         data class ErrorCaught(val exception: Throwable) : Label()

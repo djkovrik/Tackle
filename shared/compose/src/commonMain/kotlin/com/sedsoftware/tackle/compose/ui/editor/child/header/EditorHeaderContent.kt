@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -348,15 +349,19 @@ private fun Picker(
     modifier: Modifier = Modifier,
     icon: AtlasIcon? = null,
 ) {
+    val ripple = rememberActionRipple()
+    val action = if (onClick == null) Modifier else Modifier.clickable(
+        interactionSource = ripple.source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick,
+    )
     Box(
         modifier.clip(TackleShapes.media)
-            .then(if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick))
+            .then(action)
             .tackleActionSize(),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier.heightIn(min = 38.dp).alpha(if (enabled) 1f else DISABLED_OPACITY)
-                .background(background, TackleShapes.media)
+                .background(background, TackleShapes.media).then(ripple.indication(TackleShapes.media))
                 .padding(horizontal = TackleSpacing.postBlock, vertical = TackleSpacing.step),
             horizontalArrangement = Arrangement.spacedBy(TackleSpacing.step),
             verticalAlignment = Alignment.CenterVertically,

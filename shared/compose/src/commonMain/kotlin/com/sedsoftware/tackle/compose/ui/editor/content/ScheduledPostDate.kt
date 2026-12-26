@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -44,7 +45,7 @@ internal fun ScheduledPostDate(
     val label = stringResource(Res.string.schedule_edit)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = TackleSpacing.quoteInset, vertical = TackleSpacing.step)
-            .background(MaterialTheme.colorScheme.secondaryContainer, TackleShapes.media),
+            .background(MaterialTheme.colorScheme.secondaryContainer, TackleShapes.media).clip(TackleShapes.media),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(

@@ -147,6 +147,7 @@ private fun StatusBody(
     modifier: Modifier = Modifier,
     inlinedContent: @Composable (String) -> Unit,
 ) {
+    val hasText = model.status.content.isNotEmpty() || !model.translation?.content.isNullOrEmpty()
     StatusContentWrapper(
         model = model,
         modifier = if (model.extendedInfo) modifier else modifier.then(links.body).clickable(
@@ -164,23 +165,23 @@ private fun StatusBody(
         onMenuActionClick = { component.onMenuActionClick(it) },
         onReplyClick = { component.onStatusAction(StatusAction.REPLY) },
         onShareClick = { component.onStatusAction(StatusAction.SHARE) },
+        text = {
+            if (hasText) {
+                StatusText(
+                    links = links,
+                    model = model,
+                    onPlainTextClick = if (model.extendedInfo) null else ({ component.onStatusClick() }),
+                    onHashTagClick = { component.onHashTagClick(it.removePrefix("#")) },
+                    onMentionClick = component::onMentionClick,
+                    onUrlClick = component::onUrlClick,
+                    inlinedContent = inlinedContent,
+                )
+            }
+        },
     ) {
-
-        val hasText = model.status.content.isNotEmpty() || !model.translation?.content.isNullOrEmpty()
-        if (hasText) {
-            StatusText(
-                links = links,
-                model = model,
-                onPlainTextClick = if (model.extendedInfo) null else ({ component.onStatusClick() }),
-                onHashTagClick = { component.onHashTagClick(it.removePrefix("#")) },
-                onMentionClick = component::onMentionClick,
-                onUrlClick = component::onUrlClick,
-                inlinedContent = inlinedContent,
-            )
-        }
-
         model.status.poll?.let { statusPoll: Poll ->
             StatusPoll(
+                component = component,
                 poll = statusPoll,
                 translation = model.translation.takeIf { model.translationDisplayed },
                 onSelect = component::onPollSelect,

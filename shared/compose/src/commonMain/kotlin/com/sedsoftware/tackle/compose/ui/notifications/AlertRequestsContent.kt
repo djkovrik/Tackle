@@ -1,5 +1,12 @@
 package com.sedsoftware.tackle.compose.ui.notifications
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import com.sedsoftware.tackle.compose.designsystem.MotionEasing
+import com.sedsoftware.tackle.compose.designsystem.reduceMotion
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -83,6 +90,20 @@ private class QueueFocus {
 }
 
 private const val MAX_PANEL_FRACTION = 0.42f
+private const val PANEL_MS = 170
+
+@Composable
+private fun Modifier.selectionEntry(selecting: Boolean): Modifier {
+    if (reduceMotion()) return this
+    val progress = animateFloatAsState(
+        targetValue = if (selecting) 1f else 0f,
+        animationSpec = if (selecting) tween(PANEL_MS, easing = MotionEasing) else snap(),
+    )
+    return graphicsLayer {
+        alpha = progress.value
+        translationY = 8.dp.toPx() * (1f - progress.value)
+    }
+}
 
 @Composable
 internal fun AlertRequestsContent(component: AlertRequestsComponent, back: () -> Unit) = key(component) {
@@ -131,7 +152,8 @@ internal fun AlertRequestsContent(component: AlertRequestsComponent, back: () ->
                         }
                         item { RequestFooter(model, component, focus) }
                     }
-                    if (model.selecting) SelectionPanel(model, component, focus, panel)
+                    val selection = panel.selectionEntry(model.selecting)
+                    if (model.selecting) SelectionPanel(model, component, focus, selection)
                 }
             }
         }

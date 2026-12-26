@@ -1,6 +1,7 @@
 package com.sedsoftware.tackle.compose.designsystem.control
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -183,17 +185,19 @@ internal fun MenuTrigger(
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
     toolbar: Boolean = false,
+    postAction: Boolean = false,
     badge: @Composable BoxScope.() -> Unit = {},
 ) {
+    val interactions = rememberPostPress(postAction)
     val state = stringResource(if (expanded) Res.string.menu_expanded else Res.string.menu_collapsed)
     Box(
         modifier.semantics {
             contentDescription = label
             stateDescription = state
-        }.clickable(role = Role.Button, onClick = onClick).tackleActionSize(),
+        }.clickable(interactions, LocalIndication.current, role = Role.Button, onClick = onClick).tackleActionSize(),
         contentAlignment = Alignment.Center,
     ) {
-        val icon = Modifier.size(if (toolbar) 24.dp else 20.dp)
+        val icon = Modifier.size(if (toolbar) 24.dp else 20.dp).postPress(interactions)
         if (presentation == MenuPresentation.Dropdown) {
             AtlasGlyph(AtlasIcon.STATUS_MORE, if (toolbar) icon.rotate(degrees = 90f) else icon)
         } else {
@@ -237,7 +241,7 @@ internal fun MenuRows(
                 val colors = MaterialTheme.colorScheme
                 val color = if (command.destructive) colors.error else colors.onSurface
                 Row(
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus[index])
+                    modifier = Modifier.fillMaxWidth().clip(TackleShapes.control).focusRequester(focus[index])
                         .onFocusChanged { focused = it.isFocused }
                         .then(if (command.checked == null) Modifier else Modifier.semantics { selected = command.checked })
                         .onPreviewKeyEvent { event -> handleMenuKey(event, focus, index, dismiss) }

@@ -8,6 +8,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import com.sedsoftware.tackle.compose.designsystem.LocalReduceMotion
+import kotlin.test.assertContentEquals
+import kotlin.test.assertFalse
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertCountEquals
@@ -193,6 +199,41 @@ class FeedStateTest {
         anchor.assertDoesNotExist()
         runOnIdle { active.value = true }
         assertEquals(top, anchor.assertIsDisplayed().getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun onlyFreshFirstPageFadesAndRestoredMarkerDoesNotAdvance() {
+        for (restoring in listOf(false, true)) feedTest {
+            val current = mutableStateOf<StatusListComponent>(StatusListComponentPreview(initialProgressVisible = true))
+            val post = StatusPreviewStubs.status
+            val preview = StatusListComponentPreview(listOf(post))
+            val writes = mutableListOf<String>()
+            val loaded = object : StatusListComponent by preview {
+                override val model = MutableValue(preview.model.value.copy(hasMarker = restoring))
+                override fun onPositionChanged(statusId: String) { writes.add(statusId) }
+            }
+            setContent {
+                TackleScreenPreview {
+                    CompositionLocalProvider(LocalReduceMotion provides false, LocalInspectionMode provides true) {
+                        StatusListContent(current.value)
+                    }
+                }
+            }
+            fun pixels() = onRoot().captureToImage().toPixelMap().buffer
+            waitForIdle()
+            mainClock.autoAdvance = false
+            current.value = loaded
+            mainClock.advanceTimeBy(48)
+            val first = pixels()
+            mainClock.advanceTimeBy(1200)
+            val settled = pixels()
+            if (restoring) {
+                assertContentEquals(first, settled)
+                assertEquals(emptyList(), writes)
+            } else {
+                assertFalse(first.contentEquals(settled))
+            }
+        }
     }
 
     private class Feed(preview: StatusListComponentPreview) : StatusListComponent by preview {

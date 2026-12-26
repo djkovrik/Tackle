@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -91,23 +92,30 @@ internal class HomeReturn(val list: LazyListState, initiallyPastScreen: Boolean 
         }
     }
 
-    suspend fun observeViewport(idAt: (Int) -> String?) {
+    suspend fun observeViewport(
+        minimumHeightAt: (Int) -> Int = { 0 },
+        idAt: (Int) -> String?,
+    ) {
         var previous: Boundary? = null
         var threshold = 0
-        snapshotFlow {
-            val layout = list.layoutInfo
-            val first = layout.visibleItemsInfo.firstOrNull()
-            if (upward && first != null) Boundary(first.key, first.index, layout.viewportSize) to -first.offset else null
-        }.collect { position ->
-            if (position != null && position.first != previous) {
-                // A resize can deliver layoutInfo during measure. BeyondBoundsLayout must
-                // not force a second synchronous measurement inside the first one.
+        snapshotFlow { position(list.layoutInfo) }.collect { observed ->
+            var current = observed
+            if (observed != null && observed.first != previous) {
+                // Waiting avoids reentrant measurement during resize. Scrolling can
+                // change the anchor in the meantime, so refresh the offset too.
                 withFrameNanos { }
-                threshold = viewport.threshold(list.layoutInfo, idAt)
+                val layout = list.layoutInfo
+                current = position(layout)
+                if (current != null) threshold = viewport.threshold(layout, minimumHeightAt, idAt)
             }
-            previous = position?.first
-            pastScreen = position != null && position.second >= threshold
+            previous = current?.first
+            pastScreen = current != null && current.second >= threshold
         }
+    }
+
+    private fun position(layout: LazyListLayoutInfo): Pair<Boundary, Int>? {
+        val first = layout.visibleItemsInfo.firstOrNull() ?: return null
+        return if (upward) Boundary(first.key, first.index, layout.viewportSize) to -first.offset else null
     }
 
     // UserInput wheel animations outrank a Default scroll. Stop the old mutation before

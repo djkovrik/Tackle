@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tabIndicator
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
@@ -87,7 +88,8 @@ internal fun Announcements(component: InstanceComponent, model: Model, visit: In
         }
         LazyColumn(
             state = state,
-            modifier = Modifier.fillMaxSize().focusRequester(list).testTag("instance-announcements-list"),
+            modifier = Modifier.fillMaxSize().focusRequester(list).testTag("instance-announcements-list")
+                .sectionFade(model, ANNOUNCEMENTS, model.announcements.isNotEmpty()),
             contentPadding = PaddingValues(start = TackleSpacing.screenEdge, end = TackleSpacing.screenEdge, bottom = 20.dp),
         ) {
             if (idle && model.announcements.isEmpty()) {
@@ -205,6 +207,7 @@ private fun ReactionGroup(
                     var focused by remember { mutableStateOf(false) }
                     val colors = MaterialTheme.colorScheme
                     val ring = if (focused) Modifier.border(2.dp, colors.primary, CircleShape) else Modifier
+                    val ripple = rememberActionRipple()
                     val request = if (name == target) Modifier.focusRequester(focus) else Modifier
                     Box(
                         visit.control.then(request).onFocusChanged { focused = it.isFocused }
@@ -213,14 +216,17 @@ private fun ReactionGroup(
                                 contentDescription = description
                                 liveRegion = LiveRegionMode.Polite
                             }
-                            .selectable(mine, enabled = idle && row.reactionsAllowed, role = Role.Button) {
+                            .selectable(
+                                selected = mine, interactionSource = ripple.source, indication = null,
+                                enabled = idle && row.reactionsAllowed, role = Role.Button,
+                            ) {
                                 if (row.reactionsAllowed && idle) submit(name)
                             }.tackleActionSize().then(ring),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(
                             Modifier.background(if (mine) colors.tabIndicator else colors.surfaceVariant, CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .then(ripple.indication(CircleShape)).padding(horizontal = 10.dp, vertical = 5.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (mine) Text("✓", color = colors.primary, style = MaterialTheme.typography.labelLarge)

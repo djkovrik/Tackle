@@ -183,6 +183,30 @@ class StatusPollComponentTest : ComponentTest<StatusComponent>() {
     }
 
     @Test
+    fun onlySubmittingCopyReceivesConfirmationEvenWhenResponseIsImmediate() = runTest {
+        val initial = requireNotNull(testStatus.poll)
+        val confirmed = initial.copy(voted = true, ownVotes = listOf(0))
+        everySuspend { api.vote(initial.id, listOf(0)) } returns confirmed
+        everySuspend { api.getPoll(initial.id) } returns confirmed
+        val gateway = object : StatusComponentGateways.Api by api, PollSessionOwner {
+            override val pollSession = PollSession()
+        }
+        val first = createRow(testStatus, gateway)
+        val other = createRow(testStatus, gateway)
+        val events = mutableListOf<Poll>()
+        val subscription = first.observeVote { events.add(it) }
+        other.observeVote { error("Synchronized copy received a local event") }
+        first.onPollSelect(0, true)
+        first.onVoteClick()
+        assertThat(other.model.value.status.poll).isEqualTo(confirmed)
+        first.onVoteClick()
+        first.onRefreshPollClick()
+        subscription.cancel()
+        first.observeVote { error("Replayed confirmation") }
+        assertThat(events).isEqualTo(listOf(confirmed))
+    }
+
+    @Test
     fun twoCopiesShareOneSubmissionAndReconcileAnUnknownOutcomeBeforeRetry() = runTest {
         val initial = requireNotNull(testStatus.poll)
         val confirmed = initial.copy(voted = true, ownVotes = listOf(0))
@@ -199,6 +223,8 @@ class StatusPollComponentTest : ComponentTest<StatusComponent>() {
         }
         val first = createRow(testStatus, gateway)
         val second = createRow(testStatus, gateway)
+        first.observeVote { error("Ambiguous response confirmed a vote") }
+        second.observeVote { error("Refreshing a poll confirmed a vote") }
         first.onPollSelect(0, true)
         second.onPollSelect(1, true)
         first.onVoteClick()

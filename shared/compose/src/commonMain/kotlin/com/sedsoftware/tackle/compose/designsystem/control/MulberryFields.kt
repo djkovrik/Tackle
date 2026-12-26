@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -127,7 +128,7 @@ internal fun MulberrySearchField(
                 val clearInteractions = remember { MutableInteractionSource() }
                 val clearFocused by clearInteractions.collectIsFocusedAsState()
                 Box(
-                    modifier = Modifier.semantics { contentDescription = clear }
+                    modifier = Modifier.clip(TackleShapes.control).semantics { contentDescription = clear }
                         .clickable(
                             enabled = enabled, role = Role.Button,
                             interactionSource = clearInteractions, indication = LocalIndication.current,

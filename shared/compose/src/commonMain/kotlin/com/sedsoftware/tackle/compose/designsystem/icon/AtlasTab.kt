@@ -15,8 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
+import com.sedsoftware.tackle.compose.designsystem.reduceMotion as systemReduceMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tabIndicator
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
@@ -59,6 +61,7 @@ internal enum class AtlasTab(val icon: AtlasIcon, val label: StringResource) {
 }
 
 private val indicatorWidth = 44.dp
+private val indicatorHeight = 36.dp
 private val indicatorEasing = CubicBezierEasing(0.2f, 0f, 0.1f, 1f)
 
 internal class AtlasTabFocus {
@@ -80,7 +83,7 @@ internal fun AtlasTabs(
     selected: AtlasTab,
     onSelect: (AtlasTab) -> Unit,
     modifier: Modifier = Modifier,
-    reduceMotion: Boolean = false,
+    reduceMotion: Boolean = systemReduceMotion(),
     focus: AtlasTabFocus = remember { AtlasTabFocus() },
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -91,6 +94,7 @@ internal fun AtlasTabs(
             Row(Modifier.fillMaxWidth()) {
                 AtlasTab.entries.forEach { tab ->
                     val label = stringResource(tab.label)
+                    val ripple = rememberActionRipple()
                     Box(
                         modifier = Modifier.weight(1f).semantics { contentDescription = label }
                             .then(focus.target(tab))
@@ -100,12 +104,16 @@ internal fun AtlasTabs(
                                 onSelect(next)
                                 true
                             }
-                            .selectable(selected = selected == tab, role = Role.Tab, onClick = { onSelect(tab) })
+                            .selectable(
+                                selected = selected == tab, interactionSource = ripple.source, indication = null,
+                                role = Role.Tab, onClick = { onSelect(tab) },
+                            )
                             .tackleActionSize(),
                         contentAlignment = Alignment.Center,
                     ) {
                         val colors = MaterialTheme.colorScheme
                         AtlasGlyph(tab.icon, tint = if (selected == tab) colors.primary else colors.onSurface)
+                        Box(Modifier.size(indicatorWidth, indicatorHeight).then(ripple.indication(TackleShapes.quote)))
                     }
                 }
             }
@@ -134,7 +142,7 @@ private fun TabIndicator(selected: AtlasTab, cell: Dp, reduceMotion: Boolean) {
         animationSpec = tween(durationMillis = 190, easing = indicatorEasing),
     ).value
     Box(
-        Modifier.offset(x = left).size(indicatorWidth, 36.dp).testTag("AtlasTabIndicator")
-            .background(MaterialTheme.colorScheme.tabIndicator, RoundedCornerShape(12.dp)),
+        Modifier.offset(x = left).size(indicatorWidth, indicatorHeight).testTag("AtlasTabIndicator")
+            .background(MaterialTheme.colorScheme.tabIndicator, TackleShapes.quote),
     )
 }

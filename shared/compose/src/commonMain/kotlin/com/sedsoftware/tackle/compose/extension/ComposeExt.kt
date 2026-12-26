@@ -1,6 +1,8 @@
 package com.sedsoftware.tackle.compose.extension
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,7 +14,10 @@ import kotlinx.coroutines.delay
 
 internal fun Modifier.alsoIf(condition: Boolean, other: Modifier) = if (condition) this.then(other) else this
 
+internal fun Modifier.clickableOnce(onClick: () -> Unit): Modifier = clickableOnce(null, onClick)
+
 internal fun Modifier.clickableOnce(
+    interactions: MutableInteractionSource?,
     onClick: () -> Unit,
 ): Modifier = this.then(
     composed(
@@ -30,7 +35,7 @@ internal fun Modifier.clickableOnce(
                 enableAgain = true
             },
         )
-        Modifier.clickable {
+        Modifier.clickable(interactionSource = interactions, indication = LocalIndication.current) {
             if (enableAgain) {
                 enableAgain = false
                 onClick()

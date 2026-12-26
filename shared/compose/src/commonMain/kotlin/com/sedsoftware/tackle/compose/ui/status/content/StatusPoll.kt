@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.compose.ui.status.content
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +25,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -47,14 +52,18 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.sedsoftware.tackle.compose.designsystem.MotionEasing
+import com.sedsoftware.tackle.compose.designsystem.reduceMotion
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
 import com.sedsoftware.tackle.compose.designsystem.control.ChoiceMark
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -62,6 +71,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Translation
+import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.utils.TackleRegex
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
@@ -90,6 +100,7 @@ internal fun StatusPoll(
     modifier: Modifier = Modifier,
     submitting: Boolean = false,
     failed: Boolean = false,
+    component: StatusComponent? = null,
     inlinedContent: @Composable (String) -> Unit = {},
 ) {
     val translated = translation?.poll?.takeIf { it.id == poll.id && it.options.size == poll.options.size }
@@ -103,6 +114,7 @@ internal fun StatusPoll(
     val displayed = rememberDeadline(poll)
     val voting = !displayed.voted && !displayed.isClosed
     val busy = inProgress || submitting
+    val fill = rememberVoteFill(component, displayed, submitting, busy || failed)
     Column(modifier.fillMaxWidth().padding(top = TackleSpacing.postBlock)) {
         Column(
             modifier = if (voting && !poll.multiple) Modifier.selectableGroup() else Modifier,
@@ -122,12 +134,45 @@ internal fun StatusPoll(
                         own = chosen && poll.voted,
                         count = option.votesCount?.takeUnless { poll.resultsHidden },
                         share = displayed.share(option),
+                        modifier = fill,
                     )
                 }
             }
         }
         PollDetails(displayed, failed)
         PollActions(poll, voting, busy, submitting, onVote, onRefresh)
+    }
+}
+
+@Composable
+private fun rememberVoteFill(component: StatusComponent?, poll: Poll, submitting: Boolean, blocked: Boolean): Modifier {
+    if (component == null || reduceMotion() || poll.isClosed) return Modifier
+
+    // Keep the signal across the parent replacing its child with the confirmed snapshot.
+    // A visitor arriving during an existing request must not inherit the original tap.
+    var confirmed by remember(component.sourceRowId, poll.id) { mutableStateOf<Poll?>(null) }
+    var eligible by remember(component, poll.id) { mutableStateOf(!submitting && !poll.voted) }
+    if (!eligible && !submitting && !poll.voted) {
+        androidx.compose.runtime.SideEffect { eligible = true }
+    }
+    if (eligible && !poll.voted) {
+        DisposableEffect(component, poll.id) {
+            val subscription = component.observeVote { confirmed = it }
+            onDispose { subscription.cancel() }
+        }
+    }
+    if (confirmed == null) return Modifier
+    val animate = !blocked && confirmed == poll && poll.voted && !poll.resultsHidden
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(animate) {
+        if (animate) progress.animateTo(1f, tween(RESULT_MILLIS, easing = MotionEasing))
+        confirmed = null
+    }
+
+    return if (!animate) Modifier else Modifier.drawWithContent {
+        val width = size.width * progress.value
+        val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+        clipRect(left = left, right = left + width) { this@drawWithContent.drawContent() }
     }
 }
 
@@ -180,10 +225,11 @@ private fun PollChoice(
 ) {
     var focused by remember { mutableStateOf(false) }
     val activate: () -> Unit = { if (enabled && (multiple || !chosen)) onSelect() }
+    val ripple = rememberActionRipple()
     val action = if (multiple) {
-        Modifier.toggleable(chosen, enabled, Role.Checkbox) { activate() }
+        Modifier.toggleable(chosen, ripple.source, null, enabled, Role.Checkbox) { activate() }
     } else {
-        Modifier.selectable(chosen, enabled, Role.RadioButton, activate)
+        Modifier.selectable(chosen, ripple.source, null, enabled, Role.RadioButton, activate)
     }
     val colors = MaterialTheme.colorScheme
     Box(
@@ -196,7 +242,7 @@ private fun PollChoice(
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
                 .border(if (focused) 2.dp else 1.dp, if (focused || chosen) colors.primary else colors.outlineVariant, TackleShapes.control)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .then(ripple.indication(TackleShapes.control)).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -208,7 +254,14 @@ private fun PollChoice(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PollResult(title: String, inline: Map<String, InlineTextContent>, own: Boolean, count: Long?, share: Float?) {
+private fun PollResult(
+    title: String,
+    inline: Map<String, InlineTextContent>,
+    own: Boolean,
+    count: Long?,
+    share: Float?,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     val description = stringResource(Res.string.status_poll_own)
     BoxWithConstraints(
@@ -219,7 +272,10 @@ private fun PollResult(title: String, inline: Map<String, InlineTextContent>, ow
     ) {
         if (share != null && share > 0f) {
             Box(Modifier.matchParentSize()) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(share).background(colors.primary.copy(alpha = FILL_ALPHA), TackleShapes.control))
+                Box(
+                    Modifier.fillMaxHeight().fillMaxWidth(share).then(modifier)
+                        .background(colors.primary.copy(alpha = FILL_ALPHA), TackleShapes.control),
+                )
             }
         }
         val numbersWidth = maxWidth / 2
@@ -331,5 +387,6 @@ private fun Modifier.pollSpace(enabled: Boolean, activate: () -> Unit): Modifier
 }
 
 private const val PERCENT = 100
+private const val RESULT_MILLIS = 240
 private const val FILL_ALPHA = 0.17f
 private const val DISABLED_OPACITY = 0.5f

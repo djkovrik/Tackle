@@ -3,6 +3,7 @@ package com.sedsoftware.tackle.main.integration
 import com.sedsoftware.tackle.main.domain.replyTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.sedsoftware.tackle.domain.model.UserPreferences
+import com.arkivanov.decompose.Cancellation
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.operator.map
@@ -16,6 +17,7 @@ import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.domain.MediaSource
 import com.sedsoftware.tackle.domain.api.TackleDispatchers
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.activeFilters
 import com.sedsoftware.tackle.domain.model.type.FilterAction
@@ -80,6 +82,7 @@ class StatusComponentDefault(
         scope.launch {
             store.labels.collect { label ->
                 when (label) {
+                    is Label.VoteConfirmed -> Unit // Consumed synchronously by the submitting row.
                     is Label.SavedStatusChanged -> output(ComponentOutput.SingleStatus.Updated(label.status))
                     is Label.StatusDeleted -> output(ComponentOutput.SingleStatus.Deleted(label.statusId))
                     is Label.ErrorCaught -> output(ComponentOutput.Common.ErrorCaught(label.exception))
@@ -218,6 +221,14 @@ class StatusComponentDefault(
     override fun onVoteClick() {
         if (!manager.session.isCurrent()) return
         store.accept(StatusStore.Intent.OnVoteClicked)
+    }
+
+    override fun observeVote(observer: (Poll) -> Unit): Cancellation {
+        // Forward before SavedStatusChanged can replace this child in the parent list.
+        val subscription = store.labels(com.arkivanov.mvikotlin.core.rx.observer { label ->
+            if (label is Label.VoteConfirmed && !inactive && currentSource) observer(label.poll)
+        })
+        return Cancellation { subscription.dispose() }
     }
 
     override fun onUrlClick(url: String) {

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import com.sedsoftware.tackle.compose.designsystem.reduceMotion as systemReduceMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +42,7 @@ internal fun MulberryLoading(
     label: String,
     placement: StatePlacement,
     modifier: Modifier = Modifier,
-    reduceMotion: Boolean = false,
+    reduceMotion: Boolean = systemReduceMotion(),
 ) {
     require(label.isNotBlank()) { "Loading requires a non-blank accessible label" }
     val progress = modifier.semantics {

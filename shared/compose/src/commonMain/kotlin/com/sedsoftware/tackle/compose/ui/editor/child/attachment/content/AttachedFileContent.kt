@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -76,15 +77,19 @@ internal fun AttachedFileContent(
     val colors = MaterialTheme.colorScheme
     val removeLabel = stringResource(Res.string.editor_file_remove, number, attachment.file.name)
     val remove: @Composable () -> Unit = {
+        val ripple = rememberActionRipple()
         Box(
             Modifier.focusRequester(removeFocus).testTag("attachment:remove:${attachment.id}")
                 .semantics { contentDescription = removeLabel }
-                .clickable(enabled = enabled, role = Role.Button, onClick = onDelete).size(48.dp),
+                .clickable(
+                    interactionSource = ripple.source, indication = null, enabled = enabled, role = Role.Button, onClick = onDelete,
+                ).size(48.dp),
             contentAlignment = Alignment.Center,
         ) {
             AtlasGlyph(
                 AtlasIcon.ATTACHMENT_CANCEL,
-                Modifier.background(if (photo) overlay else Color.Transparent, CircleShape).padding(6.dp).size(20.dp),
+                Modifier.background(if (photo) overlay else Color.Transparent, CircleShape)
+                    .then(ripple.indication(CircleShape)).padding(6.dp).size(20.dp),
                 tint = if (photo) Color.White else colors.onSurfaceVariant,
             )
         }
@@ -168,13 +173,17 @@ private fun AttachmentAction(
         else -> overlay
     }
     val action = if (retry) "retry" else "alt"
+    val ripple = rememberActionRipple()
     Box(
         modifier.testTag("attachment:$action:${attachment.id}").semantics { contentDescription = label }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).tackleActionSize().padding(4.dp),
+            .clickable(
+                interactionSource = ripple.source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick,
+            ).tackleActionSize().padding(4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.background(background, TackleShapes.media).padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier.background(background, TackleShapes.media).then(ripple.indication(TackleShapes.media))
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {

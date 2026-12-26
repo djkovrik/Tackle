@@ -16,11 +16,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.ui.alternatetext.alternateTextAction
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
@@ -46,12 +48,12 @@ import tackle.shared.compose.generated.resources.status_sensitive_show
 import tackle.shared.compose.generated.resources.status_show_text
 
 @Composable
-internal fun SpoilerWarning(label: String, expanded: Boolean, onToggle: () -> Unit) {
+internal fun SpoilerWarning(label: String, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val action = stringResource(if (expanded) Res.string.status_hide_text else Res.string.status_show_text)
     Row(
-        Modifier.fillMaxWidth().padding(bottom = TackleSpacing.postBlock)
-            .background(colors.warningContainer, TackleShapes.media)
+        modifier.fillMaxWidth().padding(bottom = TackleSpacing.postBlock)
+            .clip(TackleShapes.media).background(colors.warningContainer)
             .clickable(role = Role.Button, onClickLabel = action, onClick = onToggle)
             .padding(horizontal = 12.dp, vertical = TackleSpacing.step).tackleActionSize(),
         verticalAlignment = Alignment.CenterVertically,
@@ -98,14 +100,16 @@ internal fun MediaWarning(sensitive: Boolean, photoCount: Int, onShow: () -> Uni
         Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(TackleSpacing.step)) {
             if (onRead != null) {
                 val read = stringResource(Res.string.status_read_alt)
+                val ripple = rememberActionRipple()
                 Box(
-                    Modifier.alternateTextAction(onRead)
+                    Modifier.alternateTextAction(ripple.source, onRead)
                         .semantics { contentDescription = read }.tackleActionSize(),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         stringResource(Res.string.status_image_alt),
-                        Modifier.border(1.dp, colors.onWarningContainer, TackleShapes.control).padding(5.dp, 3.dp),
+                        Modifier.border(1.dp, colors.onWarningContainer, TackleShapes.control)
+                            .then(ripple.indication(TackleShapes.control)).padding(5.dp, 3.dp),
                         color = colors.onWarningContainer,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,

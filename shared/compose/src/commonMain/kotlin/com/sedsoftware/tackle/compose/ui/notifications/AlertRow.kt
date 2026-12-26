@@ -33,7 +33,9 @@ import androidx.compose.ui.window.Dialog
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.sedsoftware.tackle.compose.designsystem.control.MenuCommand
 import com.sedsoftware.tackle.compose.designsystem.control.MenuTrigger
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
+import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPostMenuPresentation
 import com.sedsoftware.tackle.compose.ui.reactions.Identity
@@ -160,13 +162,20 @@ private fun Alert.utc() = createdAt?.let { runCatching { Instant.parse(it).toLoc
 
 @Composable
 private fun Actor(source: AlertSource, actor: Account) {
+    val ripple = rememberActionRipple()
     val tag = "alerts-actor-${actor.id}"
     val label = stringResource(Res.string.status_open_profile) + " · @" + actor.acct
     Box(
         source.navigation.control(source.alert.key, tag).semantics { contentDescription = label }
-            .clickable(role = Role.Button) { source.open(tag) { source.component.onAccountClick(actor.id) } }.size(48.dp),
+            .clickable(interactionSource = ripple.source, indication = null, role = Role.Button) {
+                source.open(tag) { source.component.onAccountClick(actor.id) }
+            }.size(48.dp),
         contentAlignment = Alignment.Center,
-    ) { ProfileAvatar(actor, Modifier.size(40.dp)) }
+    ) {
+        val avatar = Modifier.size(40.dp)
+        ProfileAvatar(actor, avatar)
+        Box(avatar.then(ripple.indication(TackleShapes.avatar)))
+    }
 }
 
 @Composable

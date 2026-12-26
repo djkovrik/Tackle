@@ -68,7 +68,7 @@ internal fun PostMenu(
     Box {
         MenuTrigger(
             label, presentation, { request(true) },
-            Modifier.focusRequester(trigger), expanded = model.menuVisible,
+            Modifier.focusRequester(trigger), expanded = model.menuVisible, postAction = true,
         )
         when {
             confirmation != null -> {

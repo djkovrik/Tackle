@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,7 @@ internal fun StatusContentWrapper(
     onShareClick: () -> Unit = {},
     onMenuRequest: (Boolean) -> Unit = {},
     onMenuActionClick: (StatusContextAction) -> Unit = {},
+    text: @Composable () -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
     val expanded = model.expandPost(LocalReadingPreferences.current)
@@ -77,8 +79,12 @@ internal fun StatusContentWrapper(
         AuthorHeader(model.status, onAuthorClick, onHistoryClick, authorModifier)
         StatusReplyLabel(model.status, expanded)
 
-        if (model.status.spoilerText.isNotEmpty()) {
-            SpoilerWarning(model.status.spoilerText, expanded) { onSpoilerExpandedChange(!expanded) }
+        if (model.status.spoilerText.isEmpty()) {
+            text()
+        } else {
+            key(model.status.id, model.status.spoilerText, model.status.content, model.filters) {
+                SpoilerText(model.status.spoilerText, expanded, onSpoilerExpandedChange, text)
+            }
         }
 
         if (expanded) content()
