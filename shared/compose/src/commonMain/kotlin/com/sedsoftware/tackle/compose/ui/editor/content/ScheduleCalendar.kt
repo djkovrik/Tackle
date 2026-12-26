@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -100,7 +101,7 @@ private fun CalendarDay(date: LocalDate, chosen: Boolean, enabled: Boolean, choo
     val colors = MaterialTheme.colorScheme
     val background = if (chosen) Modifier.background(colors.primary, TackleShapes.control) else Modifier
     Box(
-        Modifier.width(TackleSpacing.minimumTarget).then(background).testTag("schedule:$date")
+        Modifier.width(TackleSpacing.minimumTarget).then(background).clip(TackleShapes.control).testTag("schedule:$date")
             .semantics {
                 selected = chosen
                 contentDescription = date.toString()

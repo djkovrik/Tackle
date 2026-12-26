@@ -189,6 +189,26 @@ class StatusPollTest {
     }
 
     @Test
+    fun bothPollChoiceKindsKeepRippleInsideTheBorderedRow() = render {
+        for (multiple in listOf(false, true)) {
+            runOnIdle { component.update(poll.copy(multiple = multiple)) }
+            val option = onNodeWithText(if (multiple) "South" else "North")
+            val idle = option.captureToImage().toPixelMap()
+            mainClock.autoAdvance = false
+            option.performTouchInput { down(center) }
+            mainClock.advanceTimeBy(500)
+            val held = option.captureToImage().toPixelMap()
+            option.performTouchInput { up() }
+            mainClock.autoAdvance = true
+            val x = idle.width / 2
+            assertTrue(idle[x, idle.height / 2] != held[x, idle.height / 2])
+            assertEquals(idle[x, 0], held[x, 0])
+            assertEquals(idle[x, idle.height - 1], held[x, idle.height - 1])
+            mainClock.advanceTimeBy(500)
+        }
+    }
+
+    @Test
     fun radioRowsOwnTheirEntireHitAreaAndOnlyVoteSubmits() = render {
         val first = onNodeWithText("North")
         val second = onNodeWithText("South")

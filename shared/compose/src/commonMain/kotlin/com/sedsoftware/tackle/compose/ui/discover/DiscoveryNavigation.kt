@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -70,7 +71,9 @@ internal fun DiscoveryNavigation(component: DiscoveryComponent, model: Model) {
                         val selected = section == model.section
                         val tint = if (selected) Modifier.background(colors.secondaryContainer, TackleShapes.control) else Modifier
                         Box(
-                            Modifier.weight(1f).then(tint).tab(i, focus, selected) { component.onSection(choices[it]) },
+                            Modifier.weight(1f).then(tint).clip(TackleShapes.control).tab(i, focus, selected) {
+                                component.onSection(choices[it])
+                            },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(

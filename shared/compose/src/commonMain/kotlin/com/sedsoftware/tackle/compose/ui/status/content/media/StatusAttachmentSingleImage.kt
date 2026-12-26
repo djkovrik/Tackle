@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.ui.alternatetext.alternateTextAction
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
@@ -77,7 +79,12 @@ internal fun StatusPhotos(
 
 @Composable
 internal fun BoxScope.MediaAction(text: String, label: String, alignment: Alignment, onClick: () -> Unit, description: Boolean = false) {
-    val action = if (description) Modifier.alternateTextAction(onClick) else Modifier.clickable(role = Role.Button, onClick = onClick)
+    val ripple = rememberActionRipple()
+    val action = if (description) {
+        Modifier.alternateTextAction(ripple.source, onClick)
+    } else {
+        Modifier.clickable(ripple.source, null, role = Role.Button, onClick = onClick)
+    }
     Box(
         modifier = Modifier.align(alignment)
             .then(action)
@@ -85,7 +92,10 @@ internal fun BoxScope.MediaAction(text: String, label: String, alignment: Alignm
             .tackleActionSize().padding(horizontal = TackleSpacing.step),
         contentAlignment = Alignment.Center,
     ) {
-        StatusContentLabel(text = text)
+        Box {
+            StatusContentLabel(text = text)
+            Box(Modifier.matchParentSize().then(ripple.indication(MaterialTheme.shapes.extraSmall)))
+        }
     }
 }
 

@@ -58,6 +58,7 @@ import com.sedsoftware.tackle.compose.widget.MediaPlaceholder
 import com.github.panpf.sketch.rememberAsyncImageState
 import com.github.panpf.sketch.request.LoadState
 import com.github.panpf.zoomimage.SketchZoomAsyncImage
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
@@ -335,16 +336,18 @@ internal fun ViewerButton(
 
 @Composable
 internal fun ViewerAlt(label: String, alt: FocusRequester, ready: Boolean, click: () -> Unit) {
+    val ripple = rememberActionRipple()
     Box(
         Modifier.padding(start = 8.dp, bottom = 8.dp).focusRequester(alt).focusProperties { canFocus = true }
             .clip(TackleShapes.media).semantics { contentDescription = label }
-            .clickable(enabled = ready, role = Role.Button, onClick = click)
+            .clickable(interactionSource = ripple.source, indication = null, enabled = ready, role = Role.Button, onClick = click)
             .tackleActionSize(),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             stringResource(Res.string.status_image_alt),
             Modifier.background(mulberryColorScheme(true).secondaryContainer, TackleShapes.control)
+                .then(ripple.indication(TackleShapes.control))
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             style = MaterialTheme.typography.titleMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
         )

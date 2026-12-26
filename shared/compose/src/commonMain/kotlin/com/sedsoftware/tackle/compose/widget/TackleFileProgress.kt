@@ -41,7 +41,7 @@ internal fun TackleFileProgress(
 ) {
     val progressVisible: Boolean = progress > 0f && progress < 1f
     val downloadVisible: Boolean = progress == 0f
-    val cancelVisible: Boolean = progress > 0f && progress < 1f
+    val cancelVisible = progressVisible
     val doneVisible: Boolean = progress >= 1f
     val progressValue: Float = progress.roundToDecimals(2)
 
@@ -71,6 +71,11 @@ internal fun TackleFileProgress(
             .size(size = progressSize)
             .clip(shape = CircleShape)
             .background(color = containerColor)
+            .clickable(onClick = when {
+                downloadVisible -> onDownloadClick
+                cancelVisible -> onCancelClick
+                else -> onDoneClick
+            })
             .alpha(alpha = progressAlpha),
     ) {
         RotatingProgress(
@@ -87,8 +92,7 @@ internal fun TackleFileProgress(
             tint = indicatorColor,
             modifier = Modifier
                 .size(size = progressSize * 0.5f)
-                .scale(scale = downloadScale)
-                .clickable(onClick = onDownloadClick),
+                .scale(scale = downloadScale),
         )
 
         Icon(
@@ -97,8 +101,7 @@ internal fun TackleFileProgress(
             tint = indicatorColor,
             modifier = Modifier
                 .size(size = progressSize * 0.5f)
-                .scale(scale = cancelScale)
-                .clickable(onClick = onCancelClick),
+                .scale(scale = cancelScale),
         )
 
         Icon(
@@ -107,8 +110,7 @@ internal fun TackleFileProgress(
             tint = indicatorColor,
             modifier = Modifier
                 .size(size = progressSize * 0.5f)
-                .scale(scale = doneScale)
-                .clickable(onClick = onDoneClick),
+                .scale(scale = doneScale),
         )
     }
 }

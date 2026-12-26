@@ -63,6 +63,7 @@ import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
 import com.sedsoftware.tackle.compose.designsystem.control.ChoiceMark
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
+import com.sedsoftware.tackle.compose.designsystem.control.rememberActionRipple
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
@@ -224,10 +225,11 @@ private fun PollChoice(
 ) {
     var focused by remember { mutableStateOf(false) }
     val activate: () -> Unit = { if (enabled && (multiple || !chosen)) onSelect() }
+    val ripple = rememberActionRipple()
     val action = if (multiple) {
-        Modifier.toggleable(chosen, enabled, Role.Checkbox) { activate() }
+        Modifier.toggleable(chosen, ripple.source, null, enabled, Role.Checkbox) { activate() }
     } else {
-        Modifier.selectable(chosen, enabled, Role.RadioButton, activate)
+        Modifier.selectable(chosen, ripple.source, null, enabled, Role.RadioButton, activate)
     }
     val colors = MaterialTheme.colorScheme
     Box(
@@ -240,7 +242,7 @@ private fun PollChoice(
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
                 .border(if (focused) 2.dp else 1.dp, if (focused || chosen) colors.primary else colors.outlineVariant, TackleShapes.control)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .then(ripple.indication(TackleShapes.control)).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

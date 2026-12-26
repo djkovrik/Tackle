@@ -3,11 +3,9 @@ package com.sedsoftware.tackle.compose.designsystem.control
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -78,8 +76,8 @@ internal fun MulberryButton(
     }
     val compact = size == ButtonSize.Compact
     val style = if (compact) compactButtonStyle() else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-    val interactions = remember { MutableInteractionSource() }
-    val focused = interactions.collectIsFocusedAsState().value
+    val ripple = rememberActionRipple()
+    val focused = ripple.source.collectIsFocusedAsState().value
     val available = enabled && !loading
     // Draw both strokes inside the hit target without changing the measured label or bounds.
     val focusRing = if (focused) {
@@ -91,13 +89,14 @@ internal fun MulberryButton(
         .heightIn(min = if (compact) 36.dp else 40.dp)
         .alpha(if (enabled || loading) 1f else DISABLED_OPACITY)
         .background(background, TackleShapes.control)
+        .then(ripple.indication(TackleShapes.control))
     Box(
         modifier = modifier.clip(TackleShapes.control)
             .clickable(
                 enabled = available,
                 role = Role.Button,
-                interactionSource = interactions,
-                indication = LocalIndication.current,
+                interactionSource = ripple.source,
+                indication = null,
             ) { if (available) onClick() }
             .semantics { if (loading) progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }
             .tackleActionSize()

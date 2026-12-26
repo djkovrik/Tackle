@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.alternatetext
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -91,12 +92,12 @@ internal class AlternateTextFocus(
 }
 
 @Composable
-internal fun Modifier.alternateTextAction(onClick: () -> Unit): Modifier {
+internal fun Modifier.alternateTextAction(source: MutableInteractionSource, onClick: () -> Unit): Modifier {
     val focus = LocalAlternateTextFocus.current
     val state = LocalMediaList.current
     val button = remember { FocusRequester() }
     DisposableEffect(focus, button) { onDispose { focus?.forget(button) } }
-    return focusRequester(button).focusProperties { canFocus = true }.clickable(role = Role.Button) {
+    return focusRequester(button).focusProperties { canFocus = true }.clickable(source, null, role = Role.Button) {
         if (focus == null) onClick() else focus.invoke(button, state, onClick)
     }
 }

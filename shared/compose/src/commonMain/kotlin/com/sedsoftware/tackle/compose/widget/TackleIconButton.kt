@@ -140,7 +140,7 @@ private fun IconButtonWithText(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .height(height = BUTTON_SIZE.dp)
-            .clip(shape = MaterialTheme.shapes.extraLarge)
+            .clip(shape = CircleShape)
             .alsoIf(
                 enabled,
                 Modifier.clickableOnce(onClick = onClick)
