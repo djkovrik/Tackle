@@ -243,10 +243,10 @@ AudioPlayback хранит единственную активную попыт�
 
 | Состояние | До | После |
 |---|---|---|
-| До запуска | [M01a.1](probes/M01a.1/linux/audio0wait.png) | [Карточка](probes/M01a.2/linux/tone.png) |
-| Воспроизведение | [M01a.1](probes/M01a.1/linux/audio03.png) | [Пауза и остановка](probes/M01a.2/linux/play0.png) |
-| Пауза | [M01a.1](probes/M01a.1/linux/audio0P2.png) | [До перемотки](probes/M01a.2/linux/pause0.png) · [После](probes/M01a.2/linux/seek0.png) · [Stop](probes/M01a.2/linux/stop0.png) |
-| Лента | [M01a.1](probes/M01a.1/linux/feedstart.png) | [До запуска](probes/M01a.2/linux/feed.png) · [Первая запись](probes/M01a.2/linux/A.png) · [Вторая](probes/M01a.2/linux/B.png) |
+| До запуска | [M01a.1](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.1/linux/audio0wait.png) | [Карточка](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.2/linux/tone.png) |
+| Воспроизведение | [M01a.1](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.1/linux/audio03.png) | [Пауза и остановка](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.2/linux/play0.png) |
+| Пауза | [M01a.1](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.1/linux/audio0P2.png) | [До перемотки](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.2/linux/pause0.png) · [После](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.2/linux/seek0.png) · [Stop](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.2/linux/stop0.png) |
+| Лента | [M01a.1](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.1/linux/feedstart.png) | [До запуска](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.2/linux/feed.png) · [Первая запись](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.2/linux/A.png) · [Вторая](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01a.2/linux/B.png) |
 
 **Исключение D09.** По согласованию с Сергеем остаточные риски JavaFX при
 медленной передаче и неизвестной длительности проверяются [отдельно в RELEASE.2](testing-handoff.md#desktop-audio-release).
@@ -260,10 +260,10 @@ AudioPlayback хранит единственную активную попыт�
 
 | Хост | Текущий Viewer | Отдельная поверхность |
 |---|---|---|
-| Android | [Штатная панель](probes/M01b.1/android-control/stock.png) | [Compose поверх TextureView](probes/M01b.1/android/held.png) |
-| iOS | [Повтор MP4](probes/M01b.1/ios-control/originalAgain.png) | [Пауза после обновления](probes/M01b.1/ios-control/restored.png) |
-| Linux | [Старый кадр](probes/M01b.1/linux/mismatch.png) | [Сцена JavaFX](probes/M01b.1/linux/square.png) |
-| Windows Server | [Исходная проверка](m01a1-results.md) | [Пауза](probes/M01b.1/windows/held.png) · [Сбой возобновления](probes/M01b.1/windows/resume.png) |
+| Android | [Штатная панель](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01b.1/android-control/stock.png) | [Compose поверх TextureView](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01b.1/android/held.png) |
+| iOS | [Повтор MP4](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01b.1/ios-control/originalAgain.png) | [Пауза после обновления](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01b.1/ios-control/restored.png) |
+| Linux | [Старый кадр](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01b.1/linux/mismatch.png) | [Сцена JavaFX](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01b.1/linux/square.png) |
+| Windows Server | [Исходная проверка](m01a1-results.md) | [Пауза](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01b.1/windows/held.png) · [Сбой возобновления](https://github.com/djkovrik/Tackle/blob/09c74028bfb749a8c4f5bbcc86a047f6a60eb20d/docs/design/probes/M01b.1/windows/resume.png) |
 
 Новых эталонов нет. Техническая проверка ввода позволяет перейти к M01b.2. Отдельно проверить двойное касание и системный значок анализа кадров на iOS, воспроизведение AAC, кадр после перемотки и продолжение на Windows. Рабочие экраны и настройки хостов не менялись.
 
