@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.ui.preferences.CachePrompt
+import com.sedsoftware.tackle.compose.ui.preferences.CrashReportPrompt
 import com.sedsoftware.tackle.compose.ui.preferences.ImageCache
 import com.sedsoftware.tackle.compose.ui.preferences.PreferencesContent
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent.Model
@@ -131,3 +132,20 @@ private fun PreviewCandidatePreferencesConfirmEn160() = PreferencesNarrow {
     DevicePreview(cacheFailure)
     ClearPromptPreview()
 }
+
+@Composable
+private fun CrashReportPreview() = MulberryTheme {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
+        contentAlignment = Alignment.Center,
+    ) { CrashReportPrompt({}, {}) }
+}
+
+@Preview
+@Composable
+private fun PreviewCrashReportConsent() = ScreenPreview { CrashReportPreview() }
+
+@Preview
+@Composable
+private fun PreviewCrashReportConsentRu160() = PreferencesNarrow { CrashReportPreview() }

@@ -14,12 +14,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import com.arkivanov.decompose.defaultComponentContext
 import com.arkivanov.essenty.instancekeeper.getOrCreateSimple
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.RootContent
 import com.sedsoftware.tackle.compose.ui.notifications.LocalPushController
+import com.sedsoftware.tackle.compose.ui.preferences.CrashReportDialog
 import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.push.AndroidPushController
 import com.sedsoftware.tackle.push.CHANNEL
@@ -135,6 +137,7 @@ class MainActivity : ComponentActivity() {
         authFlowFactory.registerActivity(this)
         handleTap(intent)
 
+        val consent = (application as TackleApp).crashConsent
         setContent {
             TackleTheme {
                 CompositionLocalProvider(
@@ -142,6 +145,9 @@ class MainActivity : ComponentActivity() {
                     LocalPushController provides controller,
                 ) {
                     RootContent(component = root)
+                    if (consent.pending.collectAsState().value) {
+                        CrashReportDialog(onDelete = consent::delete, onSend = consent::send)
+                    }
                 }
             }
         }

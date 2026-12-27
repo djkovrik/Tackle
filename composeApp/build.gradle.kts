@@ -2,6 +2,7 @@ import org.gradle.kotlin.dsl.implementation
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
+    id("com.google.firebase.crashlytics") version "3.0.8" apply false
     id("com.google.gms.google-services") version "4.4.2" apply false
     alias(libs.plugins.multiplatform)
     alias(libs.plugins.kotlinx.serialization)
@@ -10,8 +11,10 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-if (file("google-services.json").isFile) {
+val hasFirebase = file("google-services.json").isFile
+if (hasFirebase) {
     apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 val relayOrigin = providers.gradleProperty("tackle.pushRelay").getOrElse("https://2.27.127.117:19443").trimEnd('/')
@@ -39,6 +42,16 @@ kotlin {
 
     sourceSets {
         val desktopMain by getting
+
+        // Keep the SDK (and its startup registrar) out of Debug and unconfigured APKs.
+        matching { it.name == "androidDebug" || it.name == "androidRelease" }.configureEach {
+            if (hasFirebase && name == "androidRelease") {
+                kotlin.srcDir("src/crashlytics/kotlin")
+                dependencies { implementation("com.google.firebase:firebase-crashlytics:19.4.4") }
+            } else {
+                kotlin.srcDir("src/noCrashlytics/kotlin")
+            }
+        }
 
         commonMain.dependencies {
             implementation(project(":shared:component:root"))
@@ -93,6 +106,14 @@ kotlin {
 }
 
 android {
+    if (hasFirebase) {
+        buildTypes.configureEach {
+            extensions.configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
+                nativeSymbolUploadEnabled = false
+            }
+        }
+    }
     buildFeatures { buildConfig = true }
     namespace = "com.sedsoftware.tackle"
     compileSdk = libs.versions.android.compileSdk.get().toInt()

@@ -38,12 +38,12 @@ def manifest(paths, expected, *, historical=False):
 
 def load_updates():
     path = DOC / "golden-updates.tsv"
-    require(hashlib.sha256(path.read_bytes()).hexdigest() == "19d013de8a19a097eb6ddd169b207fcf576ac964ab5908811b1c3e19ef03ea73",
+    require(hashlib.sha256(path.read_bytes()).hexdigest() == "ae9301ad1f6c0148442421a04a3da95a68e0284ce4b7b0f92390c37f1c6a6c0c",
             "Post-approval manifest changed")
     with path.open(encoding="utf-8") as stream:
         rows = csv.DictReader(stream, delimiter="\t")
         updates = {(r["scene"], r["theme"]): (r["preview"], r["sha256"]) for r in rows}
-    require(len(updates) == 44 and all(t in THEMES for _, t in updates), "Invalid delta")
+    require(len(updates) == 58 and all(t in THEMES for _, t in updates), "Invalid delta")
     return updates
 
 
@@ -105,7 +105,7 @@ def main():
     expected = {(n, f) for n, f, _, _ in scenes}
     expected.update((n, f) for (n, _), (f, _) in updates.items())
     require(sorted(sources) == sorted(expected), "Preview index changed")
-    require(len({n.casefold() for n, _ in sources}) == (886 if updates else 883), "Scene collision")
+    require(len({n.casefold() for n, _ in sources}) == (888 if updates else 883), "Scene collision")
     require(len({row[0].casefold() for row in scenes}) == len(scenes) == 883, "Unexpected scene count")
     original_dir = IMAGES if args.pre_promotion else DOC / "originals"
     originals, archive, output = set(), set(), {}
