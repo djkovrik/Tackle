@@ -18,4 +18,10 @@
     <string name="preferences_confirm">Очистить</string>
     <string name="preferences_cache_summary">Временные копии изображений всех аккаунтов на этом устройстве.</string>
     <string name="preferences_session">Сеанс изменился. Настройки прежнего сеанса больше недоступны.</string>
+    <string name="crash_report_title">Отправить отчёты о сбоях?</string>
+    <string name="crash_report_purpose">Для диагностики Tackle отправит в Google Firebase Crashlytics все накопленные отчёты. В них могут быть личные данные.</string>
+    <string name="crash_report_data">Отчёты включают сообщения об ошибках, стек вызовов, ID установки, сведения о приложении и устройстве.</string>
+    <string name="crash_report_choice">Закрытие окна удалит отчёты без отправки. После нового сбоя Tackle спросит снова.</string>
+    <string name="crash_report_delete">Удалить отчёты</string>
+    <string name="crash_report_send">Отправить один раз</string>
 </resources>

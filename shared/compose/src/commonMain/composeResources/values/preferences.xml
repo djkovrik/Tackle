@@ -18,4 +18,10 @@
     <string name="preferences_confirm">Clear</string>
     <string name="preferences_cache_summary">Temporary copies of images for all accounts on this device.</string>
     <string name="preferences_session">Session changed. Settings for this session are no longer available.</string>
+    <string name="crash_report_title">Send crash reports?</string>
+    <string name="crash_report_purpose">To diagnose crashes, Tackle will send all pending reports from this installation to Google Firebase Crashlytics. They may contain personal data.</string>
+    <string name="crash_report_data">Reports include error messages, stack traces, an installation ID, and app and device details.</string>
+    <string name="crash_report_choice">Closing this dialog deletes the reports without sending them. Tackle will ask again after another crash.</string>
+    <string name="crash_report_delete">Delete reports</string>
+    <string name="crash_report_send">Send once</string>
 </resources>

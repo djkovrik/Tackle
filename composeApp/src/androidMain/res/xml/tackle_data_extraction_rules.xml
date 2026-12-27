@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the OIDC library's token exclusion alongside the local Crashlytics queue. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="org.publicvalue.multiplatform.oidc.tokenstore.xml" />
+        <exclude domain="sharedpref" path="com.google.firebase.crashlytics.xml" />
+        <exclude domain="file" path=".crashlytics.v3" />
+        <exclude domain="file" path=".com.google.firebase.crashlytics.files.v1" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="org.publicvalue.multiplatform.oidc.tokenstore.xml" />
+        <exclude domain="sharedpref" path="com.google.firebase.crashlytics.xml" />
+        <exclude domain="file" path=".crashlytics.v3" />
+        <exclude domain="file" path=".com.google.firebase.crashlytics.files.v1" />
+    </device-transfer>
+</data-extraction-rules>
