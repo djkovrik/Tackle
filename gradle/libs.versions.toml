@@ -2,8 +2,8 @@
 
 # Android constants
 android-minSdk = "24"
-android-compileSdk = "35"
-android-targetSdk = "35"
+android-compileSdk = "36"
+android-targetSdk = "36"
 
 # Core
 kotlin = "2.2.21"
