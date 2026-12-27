@@ -50,9 +50,9 @@ For competitive research or best practices use `lazyweb-design-research`. Use `l
 
 ## Android push builds
 
-The repository tracks the reviewed Firebase Android client file `composeApp/google-services.json` for `com.sedsoftware.tackle`. Keep it in place. Never commit server Application Default Credentials (ADC), service account JSON, enrollment codes or other secrets.
+The repository tracks the reviewed Firebase Android client file `composeApp/google-services.json` for `com.sedsoftware.tackle`. Keep it in place. Never commit server Application Default Credentials (ADC), service account JSON or other secrets.
 
-For a local [Android push smoke test](docs/android-push.md), replace `<relay-host>` with the approved test host and run `./gradlew "-Ptackle.pushRelay=https://<relay-host>" :composeApp:assembleDebug`. Use only an HTTPS origin without a path, query or fragment. No production origin has been selected. Omit the property for ordinary builds. They build successfully with push delivery disabled.
+To override the default relay for a local [Android push smoke test](docs/android-push.md), replace `<relay-host>` with the approved test host and run `./gradlew "-Ptackle.pushRelay=https://<relay-host>" :composeApp:assembleDebug`. Use only an HTTPS origin without a path, query or fragment. Ordinary builds use `https://2.27.127.117:19443`. Set `-Ptackle.pushRelay=` to test a build without a relay.
 
 ## Verification
 

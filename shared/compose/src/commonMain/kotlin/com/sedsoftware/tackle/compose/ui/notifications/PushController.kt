@@ -16,7 +16,7 @@ interface PushController {
     fun refresh()
     fun permission()
     fun openSettings()
-    fun enable(code: String, alerts: Set<String>, policy: String)
+    fun enable(alerts: Set<String>, policy: String)
     fun update(alerts: Set<String>, policy: String)
     fun disable()
 }

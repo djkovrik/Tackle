@@ -12,12 +12,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +36,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
@@ -58,7 +54,6 @@ import tackle.shared.compose.generated.resources.push_app_settings
 import tackle.shared.compose.generated.resources.push_ask
 import tackle.shared.compose.generated.resources.push_channel_settings
 import tackle.shared.compose.generated.resources.push_check
-import tackle.shared.compose.generated.resources.push_code
 import tackle.shared.compose.generated.resources.push_count
 import tackle.shared.compose.generated.resources.push_disable
 import tackle.shared.compose.generated.resources.push_disabled
@@ -106,7 +101,6 @@ internal fun PushPanel(
     state: PushState,
     draft: PushDraft,
     modifier: Modifier = Modifier,
-    code: String = "",
     saved: Boolean = false,
     action: (PushAction) -> Unit = {},
 ) {
@@ -115,7 +109,6 @@ internal fun PushPanel(
     val types = remember { FocusRequester() }
     val disable = remember { FocusRequester() }
     val retry = remember { FocusRequester() }
-    val input = remember { FocusRequester() }
     var restore by remember(state.sessionEpoch, state.status) { mutableStateOf(back) }
     val form = state.status in setOf(PushStatus.ON, PushStatus.OFF)
     val editable = !state.busy && !state.reconcile
@@ -126,11 +119,10 @@ internal fun PushPanel(
             draft.prompt == PushConfirmation.DISABLE -> restore = disable
             draft.prompt == PushConfirmation.LEAVE -> restore = back
             !state.busy -> {
-                val rejected = state.failed && draft.dirty(state) && state.status == PushStatus.ON
+                val rejected = state.failed && (state.status == PushStatus.OFF || state.status == PushStatus.ON && draft.dirty(state))
                 when {
                     restore !== back -> restore.requestFocus()
                     state.reconcile || rejected -> retry.requestFocus()
-                    state.failed && state.status == PushStatus.OFF -> input.requestFocus()
                     else -> back.requestFocus()
                 }
                 restore = back
@@ -160,15 +152,6 @@ internal fun PushPanel(
                 DeliveryStatus(state)
                 if (form) {
                     PushCategories(draft, editable, source, types, action)
-                    if (state.status == PushStatus.OFF) {
-                        OutlinedTextField(
-                            code, { action(PushAction.Code(it)) }, Modifier.fillMaxWidth().focusRequester(input).testTag("push-code"),
-                            enabled = editable, singleLine = true, shape = TackleShapes.control,
-                            label = { Text(stringResource(Res.string.push_code)) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        )
-                    }
                 }
                 if (state.status in setOf(PushStatus.PERMISSION, PushStatus.BLOCKED)) {
                     key(state.sessionEpoch, state.permission, state.status) { PermissionButtons(state, action) }
@@ -187,7 +170,7 @@ internal fun PushPanel(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            key(action) { PushFooter(state, draft, code.isNotBlank(), retry, action) }
+            key(action) { PushFooter(state, draft, retry, action) }
         }
     }
 }
@@ -300,7 +283,7 @@ private fun ColumnScope.CategoryRow(
 }
 
 @Composable
-private fun PushFooter(state: PushState, draft: PushDraft, hasCode: Boolean, retry: FocusRequester, action: (PushAction) -> Unit) {
+private fun PushFooter(state: PushState, draft: PushDraft, retry: FocusRequester, action: (PushAction) -> Unit) {
     val enroll = state.status == PushStatus.OFF
     val submit = enroll || state.status == PushStatus.ON && draft.dirty(state)
     val hasFeedback = state.busy || state.reconcile || state.failed
@@ -334,7 +317,7 @@ private fun PushFooter(state: PushState, draft: PushDraft, hasCode: Boolean, ret
             }
             MulberryButton(
                 stringResource(label), { action(PushAction.Submit) }, button.testTag(if (submit) "push-submit" else "push-progress"),
-                enabled = submit && draft.alerts.isNotEmpty() && (!enroll || hasCode), loading = state.busy,
+                enabled = submit && draft.alerts.isNotEmpty(), loading = state.busy,
             )
         }
     }

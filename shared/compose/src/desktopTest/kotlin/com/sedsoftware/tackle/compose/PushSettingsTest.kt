@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.notifications.LocalPushController
@@ -60,7 +59,7 @@ class PushSettingsTest {
     }
 
     @Test
-    fun optInRequiresPermissionAndCodeThenOnlyChangesPushChoices() = runComposeUiTest {
+    fun optInRequiresPermissionAndExplicitSubmitWithoutAccessCode() = runComposeUiTest {
         val controller = FakePushController()
         setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
@@ -72,13 +71,13 @@ class PushSettingsTest {
         runOnIdle { controller.state.value = PushState(PushStatus.PERMISSION) }
         onNodeWithTag("push-code").assertDoesNotExist()
         onNodeWithTag("push-permission").performClick()
-        onNodeWithTag("push-submit").assertIsNotEnabled()
+        onNodeWithTag("push-submit").assertIsEnabled()
         onNodeWithTag("push-types").performScrollTo().performClick()
         onNodeWithTag("push-poll").performScrollTo().performClick()
         onNodeWithTag("push-done").performClick()
         onNodeWithTag("push-source").performScrollTo().performClick()
         onNodeWithTag("push-followed").performScrollTo().performClick()
-        onNodeWithTag("push-code").performScrollTo().performTextInput("fixture")
+        onNodeWithTag("push-code").assertDoesNotExist()
         onNodeWithTag("push-submit").assertIsEnabled().performClick()
         onNodeWithTag("push-code").assertDoesNotExist()
         onNodeWithTag("push-submit").assertDoesNotExist()
@@ -129,7 +128,7 @@ class PushSettingsTest {
                 if (status == PushStatus.BLOCKED) {
                     onNodeWithTag("push-submit").assertDoesNotExist()
                 } else {
-                    onNodeWithTag("push-submit").assertIsNotEnabled()
+                    onNodeWithTag("push-submit").assertIsEnabled()
                 }
                 runOnIdle { assertEquals(listOf("settings", "permission"), controller.calls) }
             }
@@ -184,8 +183,7 @@ class PushSettingsTest {
             calls += "settings"
         }
 
-        override fun enable(code: String, alerts: Set<String>, policy: String) {
-            check(code == "fixture")
+        override fun enable(alerts: Set<String>, policy: String) {
             calls += "enable"
             state.value = PushState(PushStatus.ON, alerts, policy, permission = PushPermissionAction.GRANTED)
         }

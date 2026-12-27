@@ -34,7 +34,7 @@ internal class AndroidPushController(
         push.refresh()
     }
 
-    override fun enable(code: String, alerts: Set<String>, policy: String) = push.enable(code, alerts, policy)
+    override fun enable(alerts: Set<String>, policy: String) = push.enable(alerts, policy)
 
     override fun update(alerts: Set<String>, policy: String) = push.update(alerts, policy)
 

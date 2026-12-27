@@ -7,28 +7,28 @@ import kotlin.test.assertTrue
 
 class MessagingAutoInitTest {
     @Test
-    fun ordinaryBuildClearsPersistedOptInBeforeSessionRestore() {
+    fun unconfiguredBuildClearsPersistedOptInBeforeSessionRestore() {
         var enabled = true
-        val ordinary = MessagingAutoInit(true, "") { enabled = it }
-        ordinary.onStartup()
+        val unconfigured = MessagingAutoInit(true, "") { enabled = it }
+        unconfigured.onStartup()
         assertFalse(enabled)
-        ordinary.onEnrollmentChanged(true)
+        unconfigured.onEnrollmentChanged(true)
         assertFalse(enabled)
         enabled = true
-        ordinary.onEnrollmentChanged(false)
+        unconfigured.onEnrollmentChanged(false)
         assertFalse(enabled)
     }
 
     @Test
     fun configuredBuildPreservesOptInAndFollowsEnrollmentChanges() {
         val writes = mutableListOf<Boolean>()
-        val beta = MessagingAutoInit(true, "https://relay.invalid") { writes.add(it) }
-        assertTrue(beta.configured)
-        beta.onStartup()
+        val messaging = MessagingAutoInit(true, "https://relay.invalid") { writes.add(it) }
+        assertTrue(messaging.configured)
+        messaging.onStartup()
         assertTrue(writes.isEmpty())
-        beta.onEnrollmentChanged(true)
-        beta.onStartup()
-        beta.onEnrollmentChanged(false)
+        messaging.onEnrollmentChanged(true)
+        messaging.onStartup()
+        messaging.onEnrollmentChanged(false)
         assertEquals(listOf(true, false), writes)
     }
 
