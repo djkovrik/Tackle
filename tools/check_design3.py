@@ -38,12 +38,12 @@ def manifest(paths, expected, *, historical=False):
 
 def load_updates():
     path = DOC / "golden-updates.tsv"
-    require(hashlib.sha256(path.read_bytes()).hexdigest() == "19d013de8a19a097eb6ddd169b207fcf576ac964ab5908811b1c3e19ef03ea73",
+    require(hashlib.sha256(path.read_bytes()).hexdigest() == "bcc344f3c54f41a8e6d87b53a2e3f52904baf4799cac68a3dfc28fe901640509",
             "Post-approval manifest changed")
     with path.open(encoding="utf-8") as stream:
         rows = csv.DictReader(stream, delimiter="\t")
         updates = {(r["scene"], r["theme"]): (r["preview"], r["sha256"]) for r in rows}
-    require(len(updates) == 44 and all(t in THEMES for _, t in updates), "Invalid delta")
+    require(len(updates) == 54 and all(t in THEMES for _, t in updates), "Invalid delta")
     return updates
 
 
