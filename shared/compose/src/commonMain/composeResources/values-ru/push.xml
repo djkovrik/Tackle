@@ -10,12 +10,11 @@
     <string name="push_channel_settings">Канал push-уведомлений отключён. Включите его в настройках Android.</string>
     <string name="push_allow">Разрешить уведомления</string>
     <string name="push_settings">Открыть настройки</string>
-    <string name="push_info">В бета-версии уведомления без превью приходят через сервер пересылки и Google Firebase. Эти настройки действуют только для push на этом устройстве.</string>
+    <string name="push_info">Уведомления без превью приходят через сервер пересылки и Google Firebase. Эти настройки действуют только для push на этом устройстве.</string>
     <string name="push_on">Push включён для этого аккаунта на этом устройстве.</string>
-    <string name="push_code">Код бета-теста</string>
     <string name="push_enable">Включить push</string>
     <string name="push_disable">Отключить push</string>
-    <string name="push_enroll_error">Не удалось включить push. Проверьте код бета-теста и подключение, затем повторите попытку.</string>
+    <string name="push_enroll_error">Не удалось включить push. Проверьте подключение и повторите попытку.</string>
     <string name="push_error">Не удалось синхронизировать настройки push. Проверьте подключение и повторите попытку.</string>
     <string name="push_types">Типы уведомлений</string>
     <string name="push_source">От кого</string>

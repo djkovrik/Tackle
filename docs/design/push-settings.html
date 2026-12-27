@@ -83,8 +83,6 @@ input {accent-color:var(--accent)}
 [role=switch]::after {content:"";display:block;width:16px;height:16px;border-radius:50%;background:var(--muted);margin:3px}
 [role=switch]:checked {background:var(--accent);border-color:var(--accent)}
 [role=switch]:checked::after {margin-left:20px;background:var(--on-accent)}
-input[type=password] {display:block;width:100%;margin:6px 0;padding:12px;font:inherit;border:1px solid var(--muted);border-radius:10px;background:transparent;color:inherit}
-.code {display:block;margin-top:18px}
 .actions {padding:10px 16px;border-top:1px solid var(--line)}
 .primary,.secondary,.danger {width:100%;font-size:.9em;font-weight:600;margin:4px 0;padding:10px}
 .primary {background:var(--accent);color:var(--on-accent);border-radius:32px}
@@ -105,14 +103,14 @@ dialog .scroll {flex:auto}
 <body>
 <nav><a href="README.md">Tackle · Спецификация</a> D08.62 · Android</nav>
 <h1>Push-уведомления</h1>
-<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Измените источник и типы уведомлений, затем сохраните выбор. В сценарии подключения используйте только выдуманный код.</p><form>
+<p><strong>Утверждён вариант B со всеми рекомендациями.</strong> Измените источник и типы уведомлений, затем сохраните выбор.</p><form>
   <label>Тема<select id="theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
   <label>Ширина<select id="width"><option value="320">320 dp</option><option value="360" selected>360 dp</option><option value="412">412 dp</option></select></label>
   <label>Текст<select id="scale"><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option></select></label>
   <label>Сценарий<select id="scenario">
 
     <option value="on">Включены</option>
-    <option value="off">Выключены · бета</option>
+    <option value="off">Выключены</option>
     <option value="permission">Запрос разрешения</option>
     <option value="rationale">Объяснение после отказа</option>
     <option value="retry">Повторный запрос</option>
@@ -168,7 +166,6 @@ function setup([id,title,description]) {
     return names.slice(0,4).join(', ')+(names.length>4?' и ещё '+(names.length-4):'')
   }
   const dirty = () => source!==savedSource || selected.some((v,i)=>v!==saved[i])
-  const code = () => find('input[type=password]')
   const rows = (list,asSwitch=false) => types.map((name,i)=>`<label class="choice">
     <input type="checkbox" ${asSwitch?'role="switch"':''} data-type="${i}" ${list[i]?'checked':''}>${name}</label>`).join('')
   const radios = () => sources.map((name,i)=>`<label class="choice"><input type="radio" name="source${id}" data-source="${i}" ${i===source?'checked':''}>${name}</label>`).join('')
@@ -179,19 +176,17 @@ function setup([id,title,description]) {
     const events = id==='B' ? category('types','Типы уведомлений',count(selected)+' из 10',summary()) :
       '<h4>Типы уведомлений</h4>'+rows(selected,id==='C')
     const note='<p class="none" hidden>Уведомления приходить не будут. Подписка останется активной после сохранения.</p>'
-    return (id==='A'?events+from+note:from+note+events) + (mode==='off'?`
-      <label class="code">Код бета-теста<input type="password" autocomplete="off" aria-describedby="hint${id}"></label>
-      <small id="hint${id}">Введите выдуманный код для макета.</small>`:'')
+    return (id==='A'?events+from+note:from+note+events)
   }
   function update() {
     const submit=find('[data-do=submit]')
     if (!submit) return
     find('.none').hidden=source!==3
     submit.hidden=mode==='on'&&!dirty()&&!busy
-    submit.disabled=busy || !count(selected) || (mode==='on'?!dirty():!code().value.trim())
+    submit.disabled=busy || !count(selected) || (mode==='on' && !dirty())
     submit.textContent=busy?'Синхронизация…':error?'Повторить':mode==='on'?'Сохранить':'Включить push'
     find('.notice').textContent=!count(selected)?'Выберите хотя бы один тип уведомлений.':error?
-      (mode==='on'?'Не удалось сохранить настройки. Проверьте подключение.':'Не удалось включить push. Проверьте подключение и введите код ещё раз.'):''
+      (mode==='on'?'Не удалось сохранить настройки. Проверьте подключение.':'Не удалось включить push. Проверьте подключение и повторите попытку.'):''
     find('.notice').classList.toggle('error',error)
   }
   function render(result='') {
@@ -200,7 +195,7 @@ function setup([id,title,description]) {
     const request=['permission','rationale','retry'].includes(mode)
     const heading='<h3>Push-уведомления</h3>'
     const status=active?'Включены':mode==='off'?'Выключены':blocked?(disconnected?'Выключены':'Доставка приостановлена'):request?'Нужно разрешение':'Недоступны'
-    const text=(blocked && disconnected ? messages[mode].replace('Подписка на push активна.','Для подключения разрешите доставку в Android.') : messages[mode]) || (active?'Для этого аккаунта на этом устройстве.':'В бета-версии уведомления без превью приходят через сервер пересылки и Google Firebase. Настройки действуют только на этом устройстве.')
+    const text=(blocked && disconnected ? messages[mode].replace('Подписка на push активна.','Для подключения разрешите доставку в Android.') : messages[mode]) || (active?'Для этого аккаунта на этом устройстве.':'Уведомления без превью приходят через сервер пересылки и Google Firebase. Настройки действуют только на этом устройстве.')
     screen.innerHTML=`<header>${id==='A'?heading+closeButton('back'):closeButton('back',true)+heading}</header>
       <div class="scroll"><div class="status"><strong>${icon('M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3ZM10 20q2 3 4 0'+(active?'':'M3 3l18 18'))}${status}</strong><p>${text}</p></div>
       ${form?choices():''}
@@ -279,7 +274,7 @@ function setup([id,title,description]) {
         update()
         break
       case 'back':
-        if(dirty()||code()?.value) open('Выйти без сохранения?','Правки будут потеряны.',button('leave','Выйти','danger')+button('cancel','Отмена'))
+        if(dirty()) open('Выйти без сохранения?','Правки будут потеряны.',button('leave','Выйти','danger')+button('cancel','Отмена'))
         else leave()
         break
       case 'leave': close(); leave(); break
@@ -313,7 +308,6 @@ function setup([id,title,description]) {
         render()
         break
       case 'submit':
-        if(code()) code().value=''
         busy=true
         error=false
         update()
@@ -325,7 +319,7 @@ function setup([id,title,description]) {
           fail=false
           if(error) {
             update()
-            ;(code()||find('[data-do=submit]')).focus({preventScroll:true})
+            find('[data-do=submit]').focus({preventScroll:true})
           } else {
             saved=selected.slice()
             savedSource=source

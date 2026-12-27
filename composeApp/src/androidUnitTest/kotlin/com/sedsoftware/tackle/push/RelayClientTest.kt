@@ -29,7 +29,7 @@ class RelayClientTest {
             assertEquals("$origin/v1/installations/test_id-1", request.url.toString())
             assertEquals("Bearer management", request.headers[HttpHeaders.Authorization])
             val index = calls++
-            assertEquals(if (index == 0) "beta" else null, request.headers["X-Enroll-Code"])
+            assertNull(request.headers["X-Enroll-Code"])
             if (index < 2) {
                 assertEquals(HttpMethod.Put, request.method)
                 val body = request.body as TextContent
@@ -48,7 +48,7 @@ class RelayClientTest {
         }
         HttpClient(engine).use { client ->
             val relay = RelayClient("$origin/", client)
-            assertEquals(endpoint, relay.put("test_id-1", "management", "first", "vapid", "beta"))
+            assertEquals(endpoint, relay.put("test_id-1", "management", "first", "vapid"))
             assertEquals(endpoint, relay.put("test_id-1", "management", "rotated", "vapid"))
             repeat(2) { relay.delete("test_id-1", "management") }
             assertEquals(4, calls)

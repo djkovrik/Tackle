@@ -14,7 +14,7 @@ if (file("google-services.json").isFile) {
     apply(plugin = "com.google.gms.google-services")
 }
 
-val relayOrigin = providers.gradleProperty("tackle.pushRelay").orNull.orEmpty().trimEnd('/')
+val relayOrigin = providers.gradleProperty("tackle.pushRelay").getOrElse("https://2.27.127.117:19443").trimEnd('/')
     .takeIf { it.matches(Regex("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?")) }.orEmpty()
 
 kotlin {

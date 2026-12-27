@@ -4,7 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
-import io.ktor.client.request.header
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -23,14 +22,13 @@ import java.net.URI
 internal class RelayClient(val origin: String, private val client: HttpClient = transport) {
     private val base = origin.removeSuffix("/")
 
-    suspend fun put(id: String, secret: String, token: String, vapid: String, code: String? = null): String = sanitized {
+    suspend fun put(id: String, secret: String, token: String, vapid: String): String = sanitized {
         val payload = buildJsonObject {
             put("fcmToken", token)
             put("vapidPublicKey", vapid)
         }
         val response = client.put(installationUrl(id)) {
             bearerAuth(secret)
-            if (code != null) header("X-Enroll-Code", code)
             setBody(TextContent(payload.toString(), ContentType.Application.Json))
         }
         check(response.status == HttpStatusCode.Created || response.status == HttpStatusCode.OK)

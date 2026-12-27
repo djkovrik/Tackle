@@ -6,8 +6,6 @@ package com.sedsoftware.tackle.compose
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -22,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import com.sedsoftware.tackle.compose.ui.notifications.LocalPushController
@@ -48,7 +45,6 @@ import kotlin.test.assertTrue
 class PushNavigationTest : QueueNavigationFixture() {
     private val initial = PushState(PushStatus.ON, setOf("mention"), permission = PushPermissionAction.GRANTED)
     private val state = MutableStateFlow(initial)
-    private var expectedCode = "fixture"
     private val writes = mutableListOf<Write>()
     private data class Write(val epoch: Long, val alerts: Set<String>, val policy: String)
 
@@ -69,8 +65,7 @@ class PushNavigationTest : QueueNavigationFixture() {
             trace += "settings"
         }
 
-        override fun enable(code: String, alerts: Set<String>, policy: String) {
-            check(code == expectedCode)
+        override fun enable(alerts: Set<String>, policy: String) {
             trace += "enable"
             record(alerts, policy)
         }
@@ -147,9 +142,9 @@ class PushNavigationTest : QueueNavigationFixture() {
         request.performClick()
         runOnIdle { state.value = initial.copy(status = PushStatus.OFF) }
         request.assertDoesNotExist()
-        onNodeWithTag("push-submit").assertIsNotEnabled()
+        onNodeWithTag("push-submit").assertIsEnabled()
         assertEquals(listOf("read", "request", "request", "request"), trace)
-        onNodeWithTag("push-code").performTextInput(" fixture ")
+        onNodeWithTag("push-code").assertDoesNotExist()
         val enroll = onNodeWithTag("push-submit").action()
         runOnIdle {
             enroll()
@@ -157,9 +152,12 @@ class PushNavigationTest : QueueNavigationFixture() {
         }
         onNodeWithTag("push-close").assertIsNotEnabled()
         runOnIdle { state.value = state.value.copy(busy = false, failed = true) }
-        onNodeWithTag("push-submit").assertIsNotEnabled()
+        onNodeWithTag("push-submit").assertIsEnabled()
         runOnIdle { enroll() }
-        assertEquals(listOf(Write(0, setOf("mention"), "all")), writes)
+        val expected = Write(0, setOf("mention"), "all")
+        assertEquals(listOf(expected), writes)
+        enter("push-submit")
+        assertEquals(listOf(expected, expected), writes)
     }
 
     @Test
@@ -226,20 +224,12 @@ class PushNavigationTest : QueueNavigationFixture() {
     }
 
     @Test
-    fun sameFrameTextAndStaleVisitAreIndependent() = push(initial.copy(status = PushStatus.OFF)) {
-        fun edit() = checkNotNull(onNodeWithTag("push-code").fetchSemanticsNode().config[SemanticsActions.SetText].action)
-        val stale = edit()
-        runOnIdle { stale(AnnotatedString("old")) }
+    fun reopeningUntouchedSettingsRequiresFreshConsent() = push(initial.copy(status = PushStatus.OFF)) {
+        val stale = onNodeWithTag("push-submit").action()
         enter("push-close")
-        enter("push-leave")
         choosePush()
-        val current = edit()
-        expectedCode = "ab"
-        runOnIdle {
-            current(AnnotatedString("a"))
-            current(AnnotatedString("ab"))
-            stale(AnnotatedString("stale"))
-        }
+        runOnIdle { stale() }
+        assertTrue(writes.isEmpty())
         enter("push-submit")
         assertEquals(listOf("read", "read", "enable"), trace)
     }

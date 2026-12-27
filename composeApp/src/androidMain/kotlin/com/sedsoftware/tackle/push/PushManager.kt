@@ -198,8 +198,8 @@ internal class PushManager(
     }
 
     @Synchronized
-    fun enable(code: String, alerts: Set<String>, policy: String) {
-        if (active != null || !device.permitted() || code.isBlank() || !validChoices(alerts, policy)) return
+    fun enable(alerts: Set<String>, policy: String) {
+        if (active != null || !device.permitted() || !validChoices(alerts, policy)) return
         val selected = alerts.toSet()
         request { login, client, valid ->
             val previous = login.api.get()
@@ -215,7 +215,7 @@ internal class PushManager(
             check(valid() && device.permitted())
             var endpoint: String? = null
             try {
-                endpoint = client.put(id, secret, token, vapid, code)
+                endpoint = client.put(id, secret, token, vapid)
                 check(valid() && device.permitted())
                 val response = login.api.create(endpoint, keys.p256dh, keys.auth, login.standard, flags(selected), policy)
                 check(response.serverKey.trimEnd('=') == vapid && device.permitted())

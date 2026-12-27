@@ -39,23 +39,20 @@ internal sealed interface PushAction {
     data class Open(val category: PushCategory) : PushAction
     data class Choose(val value: String) : PushAction
     data object Done : PushAction
-    class Code(val value: String) : PushAction
 }
 
-// A callback belongs to one revision of one visit. Never retain the enrollment code in saved state.
+// A callback belongs to one revision of one visit.
 private class PushEditor(state: PushState) {
     var draft by mutableStateOf(PushDraft(state.alerts, state.policy))
-    var code by mutableStateOf("")
     var ticket by mutableStateOf(Any())
     var disposed = false
 
     fun dispose() {
         disposed = true
-        code = ""
     }
 
     fun accept(action: PushAction, state: PushState, controller: PushController, close: () -> Unit) {
-        if (action !is PushAction.Code) ticket = Any()
+        ticket = Any()
         val current = draft
         fun dismiss() {
             draft = current.copy(picker = null, prompt = null, selection = current.alerts)
@@ -68,7 +65,7 @@ private class PushEditor(state: PushState) {
             }
             current.picker != null -> pick(action, current)
             action == PushAction.Back -> {
-                if (current.dirty(state) || code.isNotEmpty()) {
+                if (current.dirty(state)) {
                     draft = current.copy(prompt = PushConfirmation.LEAVE)
                 } else close()
             }
@@ -97,14 +94,11 @@ private class PushEditor(state: PushState) {
         val current = draft
         when (action) {
             is PushAction.Open -> draft = current.copy(picker = action.category, selection = current.alerts)
-            is PushAction.Code -> code = action.value
             PushAction.Submit -> if (current.alerts.isNotEmpty()) {
                 if (state.status == PushStatus.ON && current.dirty(state)) {
                     controller.update(current.alerts, current.policy)
-                } else if (state.status == PushStatus.OFF && code.isNotBlank()) {
-                    val input = code.trim()
-                    code = ""
-                    controller.enable(input, current.alerts, current.policy)
+                } else if (state.status == PushStatus.OFF) {
+                    controller.enable(current.alerts, current.policy)
                 }
             }
             else -> Unit
@@ -148,7 +142,7 @@ internal fun PushSettings(
         MulberryTheme {
             val saved = snapshot.status == PushStatus.ON && !snapshot.conflict && submitted?.dirty(snapshot) == false
             key(snapshot.sessionEpoch) {
-                PushPanel(snapshot, draft, modifier, editor.code, saved, act)
+                PushPanel(snapshot, draft, modifier, saved, act)
             }
             if (draft.picker != null) {
                 ProfileFormWindow(cancel) { PushPicker(draft, act) }

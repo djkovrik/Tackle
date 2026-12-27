@@ -48,7 +48,7 @@ private fun previewController(initial: PushState) = object : PushController {
     override fun refresh() = Unit
     override fun permission() = Unit
     override fun openSettings() = Unit
-    override fun enable(code: String, alerts: Set<String>, policy: String) = Unit
+    override fun enable(alerts: Set<String>, policy: String) = Unit
     override fun update(alerts: Set<String>, policy: String) = Unit
     override fun disable() = Unit
 }

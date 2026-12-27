@@ -33,16 +33,15 @@ class PushManagerTest {
     @Test
     fun permissionAndConfigurationGateRegistration() = scenario {
         val missing = PushManager(device, null, scope)
-        missing.enable("beta", setOf("mention"), "all")
+        missing.enable(setOf("mention"), "all")
         assertEquals(PushStatus.UNAVAILABLE, missing.state.value.status)
         device.allowed = false
         manager.permissionChanged(showRationale = false, requestFinished = true)
-        manager.enable("beta", setOf("mention"), "all")
+        manager.enable(setOf("mention"), "all")
         assertEquals(PushStatus.PERMISSION, manager.state.value.status)
         assertEquals(PushPermissionAction.RETRY, manager.state.value.permission)
         device.allowed = true
         manager.permissionChanged(showRationale = false, requestFinished = true)
-        manager.enable("", setOf("mention"), "all")
         drain()
         assertTrue(engine.requestHistory.isEmpty())
         assertEquals(0, device.tokenReads)
@@ -91,15 +90,15 @@ class PushManagerTest {
     }
 
     @Test
-    fun updatingEnrolledBetaToOrdinaryBuildKeepsLoginAndDropsOldDelivery() = scenario {
+    fun switchingToUnconfiguredBuildKeepsLoginAndDropsOldDelivery() = scenario {
         val item = enroll()
         val login = device.account
-        val ordinary = PushManager(device, null, scope)
-        ordinary.receive(refresh(item))
-        ordinary.rotate()
-        ordinary.refresh()
+        val unconfigured = PushManager(device, null, scope)
+        unconfigured.receive(refresh(item))
+        unconfigured.rotate()
+        unconfigured.refresh()
         drain()
-        assertEquals(PushStatus.UNAVAILABLE, ordinary.state.value.status)
+        assertEquals(PushStatus.UNAVAILABLE, unconfigured.state.value.status)
         assertEquals(login, device.account)
         assertNull(device.saved)
         assertTrue(device.shown.isEmpty())
@@ -112,11 +111,11 @@ class PushManagerTest {
         val login = PushLogin("session-old", first, "", false)
         device.account = login
         manager.sessionReady(null)
-        manager.enable("beta", setOf("mention"), "all")
+        manager.enable(setOf("mention"), "all")
         drain()
         assertEquals(PushStatus.UNSUPPORTED, manager.state.value.status)
         first.failure = TackleException.RemoteServerException(null, 403, null)
-        manager.enable("beta", setOf("mention"), "all")
+        manager.enable(setOf("mention"), "all")
         drain()
         assertEquals(PushStatus.UNSUPPORTED, manager.state.value.status)
         assertEquals(login, device.account)
@@ -142,6 +141,8 @@ class PushManagerTest {
         drain()
         val (create, rotate) = engine.requestHistory
         assertEquals(create.url, rotate.url)
+        assertNull(create.headers["X-Enroll-Code"])
+        assertEquals("Bearer ${item.secret}", create.headers[HttpHeaders.Authorization])
         assertEquals("Bearer ${item.secret}", rotate.headers[HttpHeaders.Authorization])
         assertNull(rotate.headers["X-Enroll-Code"])
         assertTrue((rotate.body as TextContent).text.contains("\"fcmToken\":\"rotated\""))
@@ -259,9 +260,9 @@ class PushManagerTest {
             manager.disable()
             device.account = PushLogin("session-B", second, "vapid", true)
             manager.sessionReady(null)
-            manager.enable("beta", setOf("mention"), "all")
+            manager.enable(setOf("mention"), "all")
         }
-        manager.enable("beta", setOf("mention"), "all")
+        manager.enable(setOf("mention"), "all")
         drain()
         val (put, delete, replace) = engine.requestHistory
         assertEquals(HttpMethod.Delete, delete.method)
@@ -356,7 +357,7 @@ class PushManagerTest {
 
     @Test
     fun oneSnapshotWritesEveryFlagAndSourceOnceDespiteBusyDuplicates() = scenario {
-        controller.enable("fixture", emptySet(), "all")
+        controller.enable(emptySet(), "all")
         assertFalse(manager.state.value.busy)
         val item = enroll()
         controller.update(emptySet(), "none")
@@ -523,7 +524,7 @@ class PushManagerTest {
         controller.dispatch(ask) { openSettings() }
         device.allowed = true
         controller.updatePermission()
-        controller.dispatch(before) { enable("fixture", setOf("mention"), "all") }
+        controller.dispatch(before) { enable(setOf("mention"), "all") }
         drain()
         assertEquals(0, prompts)
         assertTrue(settings.isEmpty())
@@ -595,7 +596,7 @@ class PushManagerTest {
         }
 
         suspend fun enroll(): Installation {
-            manager.enable("beta", setOf("mention"), "all")
+            manager.enable(setOf("mention"), "all")
             drain()
             assertEquals(PushStatus.ON, manager.state.value.status)
             return assertNotNull(device.saved)
