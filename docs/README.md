@@ -2,7 +2,7 @@
 
 - [Дорожная карта и журнал](mvp-roadmap.md) · [Исходное состояние](mvp-baseline.md) · [API](mvp-api.md) · [GitHub](mvp-github.md) · [Порядок работы](../AGENTS.md)
 - [Спецификация дизайна](design/README.md) · [Миграция](design/migration.md) · [Матрица](design/review-matrix.md) · [Сравнение](design/review.html) · [Эталоны](design/promotion.md)
-- [Приёмка Android и федерации](design/acceptance-2026-12-25.md) · [Локальный стенд](local-mastodon-tailscale.md) · [Push](android-push.md) · [Передача M09.3](design/m09-3.md)
+- [Приёмка Android и федерации](design/acceptance-2026-12-25.md) · [Локальный стенд](local-mastodon-tailscale.md) · [Push](android-push.md) · [Отчёты о сбоях Android](android-crashlytics.md) · [Передача M09.3](design/m09-3.md)
 
 ## Архив первичных материалов
 
