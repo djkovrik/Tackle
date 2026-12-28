@@ -11,6 +11,7 @@ import com.arkivanov.essenty.backhandler.BackDispatcher
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
+import com.sedsoftware.tackle.discover.discovery.domain.DiscoveryPrivacy
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Feedback
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
@@ -55,10 +56,12 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
     private val changed = mutableListOf<HashTag>()
     private var version: Int? = 1
     private var versionError: Throwable? = null
+    private val privacy = DiscoveryPrivacy()
     private val state get() = component.model.value
 
     override fun createComponent(): DiscoveryComponent = DiscoveryComponentDefault(
         componentContext = DefaultComponentContext(lifecycle, backHandler = back),
+        privacy = privacy,
         api = api,
         mastodonApiVersion = { versionError?.let { throw it } ?: version },
         dispatcher = testDispatchers.main,
@@ -253,6 +256,27 @@ class DiscoveryComponentTest : ComponentTest<DiscoveryComponent>() {
         component.onStatusClick(hidden.id)
         component.onStatusClick(post.id)
         assertThat(componentOutput.single()).isEqualTo(SingleStatus.ThreadRequested(post.id))
+    }
+
+    @Test
+    fun lateProtectionUpdatesAlreadyVisibleSiblingAndSurvivesItsDisposal() = runTest {
+        val pending = CompletableDeferred<List<com.sedsoftware.tackle.domain.model.Status>>()
+        everySuspend { api.getTrendingStatuses(0, 20) } calls { pending.await() }
+        component.onSection(Section.Posts)
+        val other = LifecycleRegistry().also { it.resume() }
+        everySuspend { api.getTrendingStatuses(0, 20) } returns listOf(post)
+        val shortcut = DiscoveryComponentDefault(
+            DefaultComponentContext(other), api, { 1 }, Section.Posts, testDispatchers.main, privacy = privacy,
+        ) {}
+        assertThat(shortcut.model.value.statuses).isEqualTo(listOf(post))
+        val hide = Filter("f", "blocked", listOf(FilterContext.PUBLIC), null, FilterAction.HIDE, emptyList(), emptyList())
+        pending.complete(listOf(post.copy(id = "boost", reblog = post, filtered = listOf(FilterResult(hide, emptyList(), emptyList())))))
+        assertThat(shortcut.model.value.statuses).isEmpty()
+        other.destroy()
+        component.onRefresh()
+        assertThat(state.statuses).isEmpty()
+        shortcut.onStatusClick(post.id)
+        assertThat(componentOutput).isEmpty()
     }
 
     @Test

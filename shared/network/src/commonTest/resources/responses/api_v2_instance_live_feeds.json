@@ -1,0 +1,9 @@
+{
+  "version": "5.0.4",
+  "configuration": {
+    "timelines_access": {
+      "live_feeds": { "local": "disabled", "remote": "disabled" },
+      "hashtag_feeds": { "local": "public", "remote": "public" }
+    }
+  }
+}

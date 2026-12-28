@@ -64,6 +64,7 @@ import com.sedsoftware.tackle.compose.ui.statuslist.content.StatusLoadMoreIndica
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
+import com.sedsoftware.tackle.statuslist.PublicFeedRestriction
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 import kotlinx.coroutines.delay
@@ -125,6 +126,7 @@ internal fun StatusListContent(
     localPosition: State<Boolean>? = null,
     homeViewport: HomeViewport? = null,
     header: FeedHeader? = null,
+    onPublicFeedAction: ((PublicFeedRestriction.Scope) -> Unit)? = null,
 ) {
     val model: StatusListComponent.Model by component.model.subscribeAsState()
     val childItems: ChildItems<Status, StatusComponent> by component.items.subscribeAsState()
@@ -210,7 +212,7 @@ internal fun StatusListContent(
         }
 
         if (header == null && childItems.items.isEmpty()) {
-            FeedPlaceholder(model, component, onFindPeople, focus, Modifier.padding(contentPadding))
+            FeedPlaceholder(model, component, onFindPeople, onPublicFeedAction, focus, Modifier.padding(contentPadding))
         } else if (showRefreshMessage) {
             MulberryTheme {
                 MulberryMessage(
@@ -303,10 +305,12 @@ private fun FeedPlaceholder(
     model: StatusListComponent.Model,
     component: StatusListComponent,
     onFindPeople: (() -> Unit)?,
+    onPublicFeedAction: ((PublicFeedRestriction.Scope) -> Unit)?,
     focus: PostDeletionFocus,
     modifier: Modifier = Modifier,
 ) = MulberryTheme {
     val failureId = model.readFailureId
+    val restriction = model.publicFeedRestriction
     when {
         failureId != null -> MulberryFailure(
             stringResource(Res.string.feed_failure_title),
@@ -317,6 +321,17 @@ private fun FeedPlaceholder(
         )
         model.initialProgressVisible || model.loadMoreKey != null ->
             MulberryLoading(stringResource(Res.string.feed_loading), StatePlacement.Screen, modifier)
+        model.emptyPlaceholderVisible && !model.failed && restriction != null && onPublicFeedAction != null ->
+            RestrictedFeed(
+                restriction = restriction,
+                modifier = modifier,
+                headingModifier = focus.modifier(focusable = true),
+                onAction = {
+                    if (component.model.value == model && component.items.value.items.isEmpty()) {
+                        onPublicFeedAction(restriction.scope)
+                    }
+                },
+            )
         model.emptyPlaceholderVisible -> MulberryEmpty(
             title = stringResource(if (model.timeline is Timeline.List) model.timeline.emptyMessage() else Res.string.feed_empty_title),
             description = if (model.timeline is Timeline.List) null else stringResource(model.timeline.emptyMessage()),

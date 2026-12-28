@@ -2,6 +2,7 @@ package com.sedsoftware.tackle.main.gateway
 
 import com.sedsoftware.tackle.main.domain.StatusSessionOwner
 import com.sedsoftware.tackle.main.domain.StatusSession
+import com.sedsoftware.tackle.domain.TackleException
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
 import com.sedsoftware.tackle.domain.api.TackleDatabase
 import com.sedsoftware.tackle.domain.model.Marker
@@ -98,8 +99,8 @@ class StatusComponentApi(
             limit = pagination.limit,
         )
 
-    override suspend fun publicTimeline(pagination: ParamsPagination, content: ParamsContent?): StatusPage =
-        authorizedApi.getPublicTimeline(
+    override suspend fun publicTimeline(pagination: ParamsPagination, content: ParamsContent?): StatusPage {
+        val page = authorizedApi.getPublicTimeline(
             local = content?.local,
             remote = content?.remote,
             onlyMedia = content?.onlyMedia,
@@ -108,6 +109,20 @@ class StatusComponentApi(
             minId = pagination.minId,
             limit = pagination.limit,
         )
+
+        // Never replace posts, filtered rows or a pagination gap with a capability hint.
+        val firstPage = pagination.maxId == null && pagination.minId == null && pagination.sinceId == null
+        if (!firstPage || page.items.isNotEmpty() || page.nextMaxId != null) return page
+        if (!statusSession.isCurrent()) return page
+
+        val access = try {
+            authorizedApi.publicFeedAccess()
+        } catch (failure: TackleException) {
+            if (failure.action == TackleException.Action.LOGOUT) throw failure
+            null
+        }
+        return page.copy(publicFeedAccess = access)
+    }
 
     override suspend fun hashTagTimeline(hashTag: String, pagination: ParamsPagination, content: ParamsContent?): StatusPage =
         authorizedApi.getHashTagTimeline(

@@ -15,6 +15,7 @@ import com.sedsoftware.tackle.domain.model.Poll
 import com.sedsoftware.tackle.domain.model.ProfileImage
 import com.sedsoftware.tackle.domain.model.ProfileUpdate
 import com.sedsoftware.tackle.domain.model.Relationship
+import com.sedsoftware.tackle.domain.model.PublicFeedAccess
 import com.sedsoftware.tackle.domain.model.ScheduledStatus
 import com.sedsoftware.tackle.domain.model.ScheduledStatusPage
 import com.sedsoftware.tackle.domain.model.Search
@@ -509,6 +510,14 @@ interface AuthorizedApi : SafetyApi, ListsApi, ConversationsApi, AlertsApi, Inst
         minId: String?,
         limit: Int?
     ): StatusPage
+
+    /**
+     * Resolves [live feed access](https://docs.joinmastodon.org/entities/Instance/#timelines_access-live_feeds)
+     * from the public [instance](https://docs.joinmastodon.org/methods/instance/#v2) and, only for disabled
+     * feeds, [the signed-in role](https://docs.joinmastodon.org/methods/accounts/#verify_credentials)
+     * (profile or read:accounts). Missing access metadata is inconclusive.
+     */
+    suspend fun publicFeedAccess(): PublicFeedAccess? = null
 
     /**
      * View public statuses

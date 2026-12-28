@@ -6,23 +6,37 @@ import com.sedsoftware.tackle.domain.model.isHiddenIn
 import com.sedsoftware.tackle.domain.model.type.FilterContext
 
 // A later page or an action response can omit a warning received on another surface.
-// Keep only the restrictions until the discovery results are invalidated.
-internal class DiscoveryPrivacy {
+// The Main session owns these restrictions across ordinary Explore and the Posts shortcut.
+class DiscoveryPrivacy {
     private data class Restrictions(val filters: List<FilterResult>, val warning: String, val sensitive: Boolean)
 
     private val restrictions = mutableMapOf<String, Restrictions>()
     private val removed = mutableSetOf<String>()
 
-    fun clear() {
-        restrictions.clear()
-        removed.clear()
+    private val listeners = mutableSetOf<() -> Unit>()
+
+    // Reset once before reloading both visits. A safety change cannot undo a deletion.
+    fun resetRestrictions() = restrictions.clear()
+
+    internal fun subscribe(listener: () -> Unit): () -> Unit {
+        listeners += listener
+        return { listeners.remove(listener) }
     }
 
     fun remove(id: String) {
-        removed += id
+        if (removed.add(id)) notifyChanges()
     }
 
-    fun observe(status: Status) {
+    internal fun observe(items: List<Status>) {
+        items.forEach(::observe)
+        notifyChanges()
+    }
+
+    private fun notifyChanges() {
+        listeners.toList().forEach { it() }
+    }
+
+    private fun observe(status: Status) {
         remember(status.id, status)
         status.reblog?.let { original ->
             // A boost can be the only copy carrying a public filter, warning or sensitive flag.
@@ -41,7 +55,7 @@ internal class DiscoveryPrivacy {
         )
     }
 
-    fun visible(rows: List<Status>): List<Status> = rows.mapNotNull { row ->
+    internal fun visible(rows: List<Status>): List<Status> = rows.mapNotNull { row ->
         val post = row.reblog ?: row
         if (row.id in removed || post.id in removed) return@mapNotNull null
         val guarded = protect(row)

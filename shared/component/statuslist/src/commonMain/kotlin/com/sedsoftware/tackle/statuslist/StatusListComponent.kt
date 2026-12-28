@@ -44,6 +44,7 @@ interface StatusListComponent {
         val hasMarker: Boolean = false,
         val positionFailed: Boolean = false,
         val lastDeletedId: String? = null,
+        val publicFeedRestriction: PublicFeedRestriction? = null,
         val readError: TackleException.RemoteServerException? = null,
     )
 }

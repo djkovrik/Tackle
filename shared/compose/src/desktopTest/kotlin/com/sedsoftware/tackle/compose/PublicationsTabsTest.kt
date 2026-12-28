@@ -114,6 +114,7 @@ class PublicationsTabsTest {
         override val childStack = MutableValue<ChildStack<*, PublicationsTabComponent.Child>>(all)
         override fun onAllTabClick() { childStack.value = all }
         override fun onLocalTabClick() { childStack.value = local }
+        override fun onTrendingPostsClick() = Unit
         override fun onRemoteTabClick() { childStack.value = remote }
     }
 }

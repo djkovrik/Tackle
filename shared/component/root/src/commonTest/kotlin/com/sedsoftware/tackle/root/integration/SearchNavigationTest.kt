@@ -1,5 +1,8 @@
 package com.sedsoftware.tackle.root.integration
 
+import com.arkivanov.essenty.backhandler.BackDispatcher
+import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
+import com.sedsoftware.tackle.domain.model.PublicFeedAccess
 import com.sedsoftware.tackle.domain.model.CollectionDraft
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.api.CollectionsApi
@@ -32,6 +35,7 @@ import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.MainComponent
 import com.sedsoftware.tackle.main.model.MainScreenTab
+import com.sedsoftware.tackle.publications.PublicationsTabComponent
 import com.sedsoftware.tackle.root.RootComponent
 import com.sedsoftware.tackle.search.SearchType
 import com.sedsoftware.tackle.utils.test.ComponentTest
@@ -52,6 +56,7 @@ import kotlin.test.Test
 
 @OptIn(ExperimentalDecomposeApi::class)
 class SearchNavigationTest : ComponentTest<RootComponent>() {
+    private val systemBack = BackDispatcher()
     private val api = mock<AuthorizedApi>()
     private val discovery = mock<DiscoveryApi>()
     private val collections = mock<CollectionsApi>()
@@ -84,6 +89,82 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
     fun close() {
         lifecycle.destroy()
         tearDown()
+    }
+
+    private fun publications(access: PublicFeedAccess): PublicationsTabComponent {
+        everySuspend { api.getPublicTimeline(any(), any(), null, null, null, null, any()) } returns StatusPage(emptyList(), null)
+        everySuspend { api.publicFeedAccess() } returns access
+        everySuspend { discovery.getTrendingStatuses(0, any()) } returns listOf(post)
+        main.onTabClick(MainScreenTab.PUBLICATIONS)
+        return (main.childStack.active.instance as MainComponent.Child.PublicationsTab).component
+    }
+
+    @Test
+    fun trendingOpensPostsWithAnIndependentSearchAndBackReturnsToTheSelectedFeed() {
+        everySuspend { api.search(any()) } returns Search(emptyList(), listOf(post), emptyList())
+        search.onTypeSelected(SearchType.STATUSES)
+        search.onQueryChanged("saved query")
+        search.onSubmit()
+        val original = search
+        val retained = original.model.value
+        assertThat(retained.results.statuses).isEqualTo(listOf(post))
+
+        val tab = publications(PublicFeedAccess(local = false, remote = false))
+        tab.onRemoteTabClick()
+        val remote = tab.childStack.active.instance
+        tab.onTrendingPostsClick()
+        val trends = main.childStack.active.instance as MainComponent.Child.ExploreTab
+        original.onStatusClicked(post.id)
+        verifySuspend(exactly(0)) { api.getStatus(any()) }
+        assertThat(trends.component.discovery.model.value.section).isEqualTo(Section.Posts)
+        assertThat(trends.component.discovery.model.value.statuses).isEqualTo(listOf(post))
+        assertThat(search.model.value.query).isEqualTo("")
+        tab.onTrendingPostsClick()
+        tab.onLocalTabClick()
+        main.onTabClick(MainScreenTab.EXPLORE)
+        assertThat(main.childStack.active.instance).isEqualTo(trends)
+        assertThat(systemBack.back()).isEqualTo(true)
+        assertThat((main.childStack.active.instance as MainComponent.Child.PublicationsTab).component).isEqualTo(tab)
+        assertThat(tab.childStack.active.instance).isEqualTo(remote)
+        main.onTabClick(MainScreenTab.EXPLORE)
+        assertThat(search.model.value).isEqualTo(retained)
+        verifySuspend(exactly(1)) { discovery.getTrendingStatuses(0, any()) }
+        verifySuspend(exactly(1)) { discovery.getTrendingTags(0, any()) }
+        verifySuspend(exactly(1)) { api.search(any()) }
+    }
+
+    @Test
+    fun leavingTrendingByTabDisposesTheShortcutAndRejectsHiddenAndReplacedSessionActions() {
+        val tab = publications(PublicFeedAccess(local = false, remote = false))
+        val stackSize = main.childStack.value.items.size
+        tab.onTrendingPostsClick()
+        val trends = (main.childStack.active.instance as MainComponent.Child.ExploreTab).component.discovery
+        main.onTabClick(MainScreenTab.HOME)
+        trends.onStatusClick(post.id)
+        tab.onTrendingPostsClick()
+        assertThat(main.childStack.active.instance).hasClass(MainComponent.Child.HomeTab::class)
+        main.onTabClick(MainScreenTab.EXPLORE)
+        assertThat(main.childStack.value.items.size).isEqualTo(stackSize)
+        assertThat((main.childStack.active.instance as MainComponent.Child.ExploreTab).component.discovery.model.value.section)
+            .isEqualTo(Section.Tags)
+        main.onTabClick(MainScreenTab.PUBLICATIONS)
+        settings.token = "replacement"
+        tab.onTrendingPostsClick()
+        assertThat(main.childStack.active.instance).hasClass(MainComponent.Child.PublicationsTab::class)
+        verifySuspend(exactly(1)) { discovery.getTrendingStatuses(0, any()) }
+        verifySuspend(exactly(0)) { api.getStatus(any()) }
+    }
+
+    @Test
+    fun partialRestrictionCannotOpenTrendingAndSwitchingToTheAvailableFeedDoesNotLeavePublications() {
+        val tab = publications(PublicFeedAccess(local = false, remote = true))
+        tab.onLocalTabClick()
+        tab.onTrendingPostsClick()
+        tab.onRemoteTabClick()
+        assertThat(tab.childStack.active.instance.component.model.value.timeline).isEqualTo(Timeline.Public(local = false, remote = true))
+        tab.onTrendingPostsClick()
+        assertThat(main.childStack.active.instance).hasClass(MainComponent.Child.PublicationsTab::class)
+        verifySuspend(exactly(0)) { discovery.getTrendingStatuses(any(), any()) }
     }
 
     @Test
@@ -265,7 +346,7 @@ class SearchNavigationTest : ComponentTest<RootComponent>() {
     }
 
     override fun createComponent(): RootComponent = RootComponentDefault(
-        componentContext = DefaultComponentContext(lifecycle),
+        componentContext = DefaultComponentContext(lifecycle, backHandler = systemBack),
         storeFactory = DefaultStoreFactory(),
         unauthorizedApi = server,
         authorizedApi = api,

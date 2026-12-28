@@ -4,8 +4,10 @@ import com.sedsoftware.tackle.domain.TackleException.RemoteServerException
 import com.sedsoftware.tackle.domain.model.Announcement
 import com.sedsoftware.tackle.domain.model.Instance
 import com.sedsoftware.tackle.domain.model.InstanceDocument
+import com.sedsoftware.tackle.domain.model.PublicFeedAccess
 import com.sedsoftware.tackle.network.mapper.AnnouncementMapper
 import com.sedsoftware.tackle.network.mapper.InstanceMapper
+import com.sedsoftware.tackle.network.mapper.PublicFeedAccessMapper
 import com.sedsoftware.tackle.network.response.AnnouncementResponse
 import com.sedsoftware.tackle.network.response.InstanceDocumentResponse
 import com.sedsoftware.tackle.network.response.InstanceResponse
@@ -13,6 +15,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
+import kotlinx.serialization.json.JsonElement
 
 internal abstract class TackleInstanceApi(
     domainProvider: () -> String,
@@ -26,6 +29,28 @@ internal abstract class TackleInstanceApi(
             authenticated = true,
             responseMapper = InstanceMapper::map,
         )
+
+    override suspend fun publicFeedAccess(): PublicFeedAccess? {
+        val instance = try {
+            doRequest<JsonElement, JsonElement>(
+                requestUrl = "${requestHost()}/api/v2/instance",
+                requestMethod = HttpMethod.Get,
+                authenticated = false,
+                responseMapper = { it },
+            )
+        } catch (_: RemoteServerException) {
+            // This optional, unauthenticated endpoint cannot invalidate the signed-in session.
+            return null
+        }
+        return PublicFeedAccessMapper.map(instance) {
+            doRequest<JsonElement, JsonElement>(
+                requestUrl = "${requestHost()}/api/v1/accounts/verify_credentials",
+                requestMethod = HttpMethod.Get,
+                authenticated = true,
+                responseMapper = { it },
+            )
+        }
+    }
 
     override suspend fun getInstanceDocument(document: InstanceDocument): String? {
         val path = when (document) {

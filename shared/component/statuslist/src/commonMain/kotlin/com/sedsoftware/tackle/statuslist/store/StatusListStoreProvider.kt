@@ -293,6 +293,7 @@ internal class StatusListStoreProvider(
             initialProgressVisible = false,
             loadMoreProgressVisible = false,
             emptyPlaceholderVisible = updated.isEmpty(),
+            publicFeedAccess = msg.page.publicFeedAccess.takeIf { msg.forcedRefresh && updated.isEmpty() },
             items = updated,
             nextMaxId = msg.page.nextMaxId?.takeUnless { !msg.forcedRefresh && it == nextMaxId },
             newestId = if (msg.forcedRefresh) incoming.firstOrNull()?.id else newestId,

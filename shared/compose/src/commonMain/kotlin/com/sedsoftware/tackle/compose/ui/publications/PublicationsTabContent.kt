@@ -19,6 +19,7 @@ import com.sedsoftware.tackle.compose.ui.statuslist.StatusListContent
 import com.sedsoftware.tackle.publications.PublicationsTabComponent
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentPreview
 import com.sedsoftware.tackle.publications.model.PublicationsScreenTab
+import com.sedsoftware.tackle.statuslist.PublicFeedRestriction.Scope
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -55,7 +56,19 @@ private fun ChildrenContent(
         animation = stackAnimation(animator = fade()),
         modifier = modifier,
     ) {
-        StatusListContent(component = it.instance.component)
+        val child = it.instance
+        StatusListContent(
+            component = child.component,
+            onPublicFeedAction = { scope ->
+                if (component.childStack.value.active.instance === child) {
+                    when (scope) {
+                        Scope.ALL -> component.onTrendingPostsClick()
+                        Scope.LOCAL -> component.onRemoteTabClick()
+                        Scope.REMOTE -> component.onLocalTabClick()
+                    }
+                }
+            },
+        )
     }
 }
 
