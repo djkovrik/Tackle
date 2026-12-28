@@ -25,6 +25,7 @@ internal class TackleSharedDatabase(
     private val currentDomainProvider: () -> String,
     private val coroutineContext: CoroutineContext,
     private val driver: SqlDriver,
+    private val canWrite: () -> Boolean = { true },
 ) : TackleDatabase, InstanceObservation, SessionEmojiCache {
 
     private val currentDomain: String
@@ -36,12 +37,19 @@ internal class TackleSharedDatabase(
     private val queries: TackleAppDatabaseQueries
         get() = database.tackleAppDatabaseQueries
 
+    override suspend fun eraseDatabase() {
+        queries.transaction {
+            queries.deleteAllEmojis()
+            queries.deleteAllInstances()
+        }
+    }
+
     override suspend fun insertEmojis(list: List<CustomEmoji>) = replaceEmojis(list) { true }
 
     override suspend fun replaceEmojis(list: List<CustomEmoji>, active: () -> Boolean) {
         val domain = currentDomain
         queries.transaction {
-            if (!active()) return@transaction
+            if (!canWrite() || !active()) return@transaction
             // Replace the complete snapshot, including legacy rows keyed by shortcode + domain.
             queries.deleteEmojisForDomain(domain)
             list.forEach { emojiItem ->
@@ -72,6 +80,12 @@ internal class TackleSharedDatabase(
             .map { list -> list.filter { it.shortcode.startsWith(query, ignoreCase = true) } }
 
     override suspend fun cacheInstanceInfo(info: Instance) {
+        queries.transaction {
+            if (canWrite()) insertInstance(info)
+        }
+    }
+
+    private fun insertInstance(info: Instance) {
         val entity: InstanceInfoEntity = InstanceInfoEntityMapper.toEntity(info)
         queries.insertInstanceInfo(
             domain = entity.domain,

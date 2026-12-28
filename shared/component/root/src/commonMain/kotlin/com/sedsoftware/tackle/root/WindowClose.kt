@@ -139,6 +139,9 @@ class WindowClose internal constructor(
             for (entry in entries) {
                 when (val route = entry.instance) {
                     is RootComponent.Child.Main -> collectTabs(route)
+                    is RootComponent.Child.Privacy -> if (watch(route.component.model).stage == PrivacyComponent.Stage.DELETING) {
+                        saving = true
+                    }
                     is RootComponent.Child.Moderation -> collectReport(route)
                     is RootComponent.Child.Filters -> collectFilter(route)
                     is RootComponent.Child.AccountProfile -> collectDetail(route.component)

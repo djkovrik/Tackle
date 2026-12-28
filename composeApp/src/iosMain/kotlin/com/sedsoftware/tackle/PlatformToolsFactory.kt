@@ -6,14 +6,22 @@ import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.AppLocale
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectGetMidX
 import platform.CoreGraphics.CGRectGetMidY
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.ISOLanguageCodes
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSHTTPCookie
+import platform.Foundation.NSHTTPCookieStorage
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleLanguageCode
+import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLCache
 import platform.Foundation.currentLocale
 import platform.Foundation.languageCode
 import platform.UIKit.UIApplication
@@ -25,6 +33,25 @@ import kotlin.coroutines.resume
 fun PlatformToolsFactory(): TacklePlatformTools =
     object : TacklePlatformTools {
         private val languageCodeLength = 2
+
+        override suspend fun imageCacheBytes(): Long =
+            SingletonSketch.get(PlatformContext.INSTANCE).imageCacheBytes()
+
+        @OptIn(ExperimentalForeignApi::class)
+        override suspend fun erasePrivateFiles() = withContext(Dispatchers.IO) {
+            NSURLCache.sharedURLCache.removeAllCachedResponses()
+            val storage = NSHTTPCookieStorage.sharedHTTPCookieStorage
+            storage.cookies.orEmpty().filterIsInstance<NSHTTPCookie>().forEach { storage.deleteCookie(it) }
+
+            // iOS confines this directory to the app container. Leave exported documents alone.
+            val files = NSFileManager.defaultManager
+            val temporary = NSTemporaryDirectory()
+            val names = checkNotNull(files.contentsOfDirectoryAtPath(temporary, error = null))
+            for (name in names.filterIsInstance<String>()) {
+                val file = "$temporary/$name"
+                check(files.removeItemAtPath(file, error = null) || !files.fileExistsAtPath(file))
+            }
+        }
 
         override suspend fun clearImageCaches() {
             SingletonSketch.get(PlatformContext.INSTANCE).clearImageCaches()

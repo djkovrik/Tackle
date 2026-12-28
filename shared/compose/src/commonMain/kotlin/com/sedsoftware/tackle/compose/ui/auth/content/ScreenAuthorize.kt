@@ -64,6 +64,7 @@ import com.sedsoftware.tackle.auth.AuthComponent
 import com.sedsoftware.tackle.auth.AuthComponent.BrowserNotice
 import com.sedsoftware.tackle.auth.domain.serverDisplayDomain
 import com.sedsoftware.tackle.compose.core.BackHandler
+import com.sedsoftware.tackle.compose.ui.preferences.PublicDocuments
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonSize
 import com.sedsoftware.tackle.compose.designsystem.control.MulberryButton
@@ -135,6 +136,7 @@ internal fun ScreenAuthorize(
                     } else {
                         SignInTitle(heading)
                         ServerForm(component, model, help)
+                        PublicDocuments()
                     }
                 }
             }

@@ -17,7 +17,37 @@ internal class TackleSettingsInternal(
     private val revision = MutableStateFlow(settings.getLong(PREF_KEY_REVISION, 0L))
     override val sessionRevision = revision.asStateFlow()
 
-    private fun setIdentity(key: String, value: String) = withIdentityLock {
+    override var deletionStep: Int
+        get() = settings.getInt(PREF_KEY_DELETION, 0)
+        set(value) = withIdentityLock {
+            when {
+                settings is DeletionSettings -> settings.checkpoint(PREF_KEY_DELETION, value)
+                value == 0 -> settings.remove(PREF_KEY_DELETION)
+                else -> settings.putInt(PREF_KEY_DELETION, value)
+            }
+        }
+
+    override fun eraseSettings() = withIdentityLock {
+        // Desktop uses Preferences.userRoot(). Never clear unrelated applications' settings.
+        val keys = settings.keys.filterTo(mutableSetOf()) { key ->
+            key in GLOBAL_KEYS || key in SCOPED_KEYS ||
+                (key.substringBefore('.') in SCOPED_KEYS && HASH.matches(key.substringAfter('.', "")))
+        }
+        val next = settings.getLong(PREF_KEY_REVISION, 0L) + 1
+        if (settings is DeletionSettings) {
+            settings.erase(keys, PREF_KEY_REVISION, next)
+        } else {
+            settings.putLong(PREF_KEY_REVISION, next)
+            keys.forEach(settings::remove)
+        }
+        revision.value = next
+    }
+
+    private fun writeIfActive(action: () -> Unit) = withIdentityLock {
+        if (deletionStep == 0) action()
+    }
+
+    private fun setIdentity(key: String, value: String) = writeIfActive {
         val previous = settings.getValue(key, "")
         if (previous != value) {
             // Invalidate saved private routes before replacing any identity field.
@@ -29,7 +59,7 @@ internal class TackleSettingsInternal(
     }
 
     init {
-        restoreAccountPreferences()
+        writeIfActive { restoreAccountPreferences() }
     }
 
     override var domainNormalized: String
@@ -40,31 +70,31 @@ internal class TackleSettingsInternal(
 
     override var domainShort: String
         get() = settings.getValue(PREF_KEY_DOMAIN_SHORT, "")
-        set(value) {
+        set(value) = writeIfActive {
             settings.setValue(PREF_KEY_DOMAIN_SHORT, value)
         }
 
     override var clientId: String
         get() = settings.getValue(PREF_KEY_CLIENT_ID, "")
-        set(value) {
+        set(value) = writeIfActive {
             settings.setValue(PREF_KEY_CLIENT_ID, value)
         }
 
     override var clientSecret: String
         get() = settings.getValue(PREF_KEY_CLIENT_SECRET, "")
-        set(value) {
+        set(value) = writeIfActive {
             settings.setValue(PREF_KEY_CLIENT_SECRET, value)
         }
 
     override var vapidPublicKey: String
         get() = serverKey(PREF_KEY_VAPID)?.let { settings.getString(it, "") }.orEmpty()
-        set(value) {
+        set(value) = writeIfActive {
             serverKey(PREF_KEY_VAPID)?.let { settings.putString(it, value) }
         }
 
     override var standardPush: Boolean
         get() = serverKey(PREF_KEY_STANDARD_PUSH)?.let { settings.getBoolean(it, false) } ?: false
-        set(value) {
+        set(value) = writeIfActive {
             serverKey(PREF_KEY_STANDARD_PUSH)?.let { settings.putBoolean(it, value) }
         }
 
@@ -77,19 +107,19 @@ internal class TackleSettingsInternal(
             setIdentity(PREF_KEY_TOKEN, value)
         }
 
-    override fun cacheAvatar(revision: Long, url: String) = withIdentityLock {
-        if (sessionRevision.value == revision) settings.setValue(PREF_KEY_AVATAR, url)
+    override fun cacheAvatar(revision: Long, url: String) = writeIfActive {
+        if (settings.getLong(PREF_KEY_REVISION, 0L) == revision) settings.setValue(PREF_KEY_AVATAR, url)
     }
 
     override var ownAvatar: String
         get() = settings.getValue(PREF_KEY_AVATAR, "")
         set(value) {
-            withIdentityLock { settings.setValue(PREF_KEY_AVATAR, value) }
+            writeIfActive { settings.setValue(PREF_KEY_AVATAR, value) }
         }
 
     override var ownUsername: String
         get() = settings.getValue(PREF_KEY_USERNAME, "")
-        set(value) {
+        set(value) = writeIfActive {
             settings.setValue(PREF_KEY_USERNAME, value)
         }
 
@@ -97,27 +127,27 @@ internal class TackleSettingsInternal(
         get() = settings.getValue(PREF_KEY_OWN_ID, "")
         set(value) {
             setIdentity(PREF_KEY_OWN_ID, value)
-            restoreAccountPreferences()
+            writeIfActive { restoreAccountPreferences() }
         }
 
     // An unscoped legacy date cannot establish freshness for this account and instance.
     override var emojiLastCachedTimestamp: String
         get() = accountKey(PREF_KEY_EMOJI_TIMESTAMP)?.let { settings.getString(it, "") }.orEmpty()
-        set(value) {
+        set(value) = writeIfActive {
             accountKey(PREF_KEY_EMOJI_TIMESTAMP)?.let { settings.putString(it, value) }
         }
 
     // Legacy unscoped language keys have no verifiable owner.
     override var lastSelectedLanguageName: String
         get() = accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_NAME)?.let { settings.getString(it, "") }.orEmpty()
-        set(value) {
+        set(value) = writeIfActive {
             accountKey(PREF_KEY_LAST_SELECTED_LANGUAGE_NAME)?.let { settings.putString(it, value) }
         }
 
     override var lastSelectedLanguageCode: String
         get() = recentLanguageCodes.firstOrNull().orEmpty()
-        set(value) {
-            val key = accountKey(PREF_KEY_LANGUAGES) ?: return
+        set(value) = writeIfActive {
+            val key = accountKey(PREF_KEY_LANGUAGES) ?: return@writeIfActive
             val codes = if (value.isBlank()) emptyList() else distinctLanguages(listOf(value) + recentLanguageCodes)
             settings.putString(key, json.encodeToString(codes))
         }
@@ -144,7 +174,7 @@ internal class TackleSettingsInternal(
 
     override var useServerPreferences: Boolean
         get() = accountKey(PREF_KEY_USE_SERVER)?.let { settings.getBoolean(it, true) } ?: true
-        set(value) {
+        set(value) = writeIfActive {
             accountKey(PREF_KEY_USE_SERVER)?.let { settings.putBoolean(it, value) }
         }
 
@@ -157,7 +187,7 @@ internal class TackleSettingsInternal(
                 UserPreferences()
             }
         }
-        set(value) {
+        set(value) = writeIfActive {
             accountKey(PREF_KEY_PREFERENCES)?.let { settings.putString(it, json.encodeToString(value)) }
         }
 
@@ -227,6 +257,7 @@ internal class TackleSettingsInternal(
         const val PREF_KEY_VAPID = "vapid"
         const val PREF_KEY_STANDARD_PUSH = "stdPush"
         const val PREF_KEY_REVISION = "sessionRevision"
+        const val PREF_KEY_DELETION = "tackle.deletionStep"
         const val PREF_KEY_TOKEN = "tn"
         const val PREF_KEY_AVATAR = "av"
         const val PREF_KEY_USERNAME = "un"
@@ -239,5 +270,11 @@ internal class TackleSettingsInternal(
         val ACCOUNT_KEYS = listOf(
             PREF_KEY_PREFERENCES, PREF_KEY_USE_SERVER, PREF_KEY_LAST_SELECTED_LANGUAGE_NAME, PREF_KEY_LAST_SELECTED_LANGUAGE_CODE,
         )
+        val GLOBAL_KEYS = setOf(
+            PREF_KEY_DOMAIN, PREF_KEY_DOMAIN_SHORT, PREF_KEY_CLIENT_ID, PREF_KEY_CLIENT_SECRET,
+            PREF_KEY_TOKEN, PREF_KEY_AVATAR, PREF_KEY_USERNAME, PREF_KEY_OWN_ID,
+        )
+        val SCOPED_KEYS = ACCOUNT_KEYS + listOf(PREF_KEY_LANGUAGES, PREF_KEY_EMOJI_TIMESTAMP, PREF_KEY_VAPID, PREF_KEY_STANDARD_PUSH)
+        val HASH = Regex("[0-9a-f]{64}")
     }
 }

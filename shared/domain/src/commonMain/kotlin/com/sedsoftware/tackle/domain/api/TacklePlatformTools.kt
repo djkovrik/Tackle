@@ -3,7 +3,22 @@ package com.sedsoftware.tackle.domain.api
 import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.AppLocale
 
-interface TacklePlatformTools {
+interface InstallationCleanup {
+    suspend fun erasePrivateFiles() = Unit
+
+    val supportsFirebaseDeletion: Boolean get() = false
+    suspend fun stopPushForDeletion() = Unit
+    suspend fun deleteWebPush() = Unit
+    suspend fun deleteRelay() = Unit
+    suspend fun deleteMessagingToken() = Unit
+    suspend fun deleteInstallation() = Unit
+    suspend fun discardReports() = Unit
+
+
+}
+
+interface TacklePlatformTools : InstallationCleanup {
+    suspend fun imageCacheBytes(): Long? = null
 
     /** Evict downloaded, decoded and in-memory images from the active Sketch instance. */
     suspend fun clearImageCaches()

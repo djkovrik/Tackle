@@ -1,0 +1,32 @@
+<resources>
+    <string name="privacy_title">Privacy &amp; Data</string>
+    <string name="privacy_device">Delete data from this device</string>
+    <string name="privacy_device_detail">Sign out and erase local data. Your Mastodon account stays on the server.</string>
+    <string name="privacy_device_confirm">Delete device data?</string>
+    <string name="privacy_device_body">Tackle will sign you out, request revocation of server access and erase credentials, local records, settings, cache and temporary files.\n\nYour Mastodon account, posts, follows and conversations will stay on the server. Files you saved outside Tackle will stay on this device.</string>
+    <string name="privacy_android">Tackle will request removal of push registrations, the Firebase installation ID and unsent crash reports. Firebase may create a new ID. Reports already sent cannot be recalled.</string>
+    <string name="privacy_delete">Delete device data</string>
+    <string name="privacy_server">Mastodon account</string>
+    <string name="privacy_account">Delete Mastodon account</string>
+    <string name="privacy_account_body">Your server %1$s manages your account. Only the server can delete it. Deletion affects all clients and may be irreversible. Tackle cannot delete your account.\n\nIf the deletion page is unavailable, open Account settings on the server and find Delete account, or contact its administrator.</string>
+    <string name="privacy_settings">Account settings</string>
+    <string name="privacy_open">Open deletion page</string>
+    <string name="privacy_docs">Documents</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="privacy_deletion">Account and Data Deletion</string>
+    <string name="privacy_standards">Child Safety Standards</string>
+    <string name="privacy_support">Contact Developer</string>
+    <string name="privacy_report">Report a Child Safety Concern</string>
+    <string name="privacy_report_hint">Email goes directly to the Tackle developer. In-app moderation reports go to your Mastodon server. Never send abusive images, passwords, tokens or other sensitive information.</string>
+    <string name="privacy_failed">Could not open the link. Try a browser or contact info@sedsoftware.com.</string>
+    <string name="privacy_mail">Could not open an email app. Write to info@sedsoftware.com. For child safety concerns use the subject “Tackle child safety concern”.</string>
+    <string name="privacy_progress">Deleting device data…</string>
+    <string name="privacy_partial">Some requests are unconfirmed</string>
+    <string name="privacy_partial_body">Some data may remain with external services. Retry when online or finish clearing this device. Once local keys are removed, Tackle cannot retry those requests.</string>
+    <string name="privacy_local">Finish local cleanup</string>
+    <string name="privacy_local_failed">Could not erase all local data. Retry to finish clearing this device.</string>
+    <string name="privacy_size">Disk cache · %1$s MB</string>
+    <string name="privacy_close">Close</string>
+    <string name="privacy_partial_reports">Unsent crash reports may still be on this device. Tackle cannot recall reports already sent.</string>
+    <string name="privacy_decimal">.</string>
+</resources>

@@ -75,9 +75,31 @@ class PreferencesNavigationTest : PostCommandsFixture() {
         control("loading").assertExists()
     }
 
+    private fun ComposeUiTest.privacy() {
+        control("privacy").performScrollTo().performClick()
+    }
+
     private fun ComposeUiTest.prompt() {
+        privacy()
         control("clear").performScrollTo().performClick()
         control("confirm").assertIsDisplayed()
+    }
+
+    @Test
+    fun deviceAndAccountPromptsAreDistinctAndDismissible() = mounted { root ->
+        open()
+        control("clear").assertDoesNotExist()
+        privacy()
+        onNodeWithTag("privacy.device").performScrollTo().performClick()
+        onNodeWithTag("privacy.settings").assertDoesNotExist()
+        onNodeWithTag("privacy.cancel").performClick()
+        onNodeWithTag("privacy.account").performScrollTo().performClick()
+        onNodeWithTag("privacy.settings").assertExists()
+        onNodeWithTag("privacy.cancel").performClick()
+        onNodeWithTag("privacy.confirm").assertDoesNotExist()
+        assertIs<Child.Privacy>(root.childStack.value.active.instance)
+        assertEquals(credentials.token, account.token)
+        assertTrue(clears.isEmpty())
     }
 
     @Test
@@ -87,6 +109,8 @@ class PreferencesNavigationTest : PostCommandsFixture() {
         control("confirm").performClick()
         runOnIdle {
             assertTrue(systemBack.back())
+            assertIs<Child.Preferences>(root.childStack.value.active.instance)
+            root.onBack()
             assertIs<Child.Main>(root.childStack.value.active.instance)
             root.assertSavingTwice()
             clears.single().completeExceptionally(IllegalStateException("partial"))
@@ -113,7 +137,7 @@ class PreferencesNavigationTest : PostCommandsFixture() {
             assertEquals(1, clears.size)
         }
         control("clearing").assertIsNotEnabled()
-        control("loading").assertExists()
+        assertTrue(reads.single().isActive)
         runOnIdle { clears.single().completeExceptionally(IllegalStateException("partial eviction")) }
         control("failed").assertExists()
         control("clear").assertIsFocused().performClick()
@@ -137,15 +161,16 @@ class PreferencesNavigationTest : PostCommandsFixture() {
         }
         control("cleared").assertExists()
         control("clear").assertIsFocused()
-        control("loading").assertExists()
+        assertTrue(reads.single().isActive)
         runOnIdle {
             assertEquals(savedPreferences, account.preferences)
             assertEquals(credentials.token, account.token)
             assertEquals(credentials.id, account.ownId)
             reads.single().complete(remote)
         }
-        control("ready").assertExists()
         control("cleared").assertExists()
+        control("back").performClick()
+        control("ready").assertExists()
         assertEquals(remote, account.preferences)
         assertEquals(2, clears.size)
     }
@@ -158,8 +183,9 @@ class PreferencesNavigationTest : PostCommandsFixture() {
         prompt()
         control("confirm").performClick()
         runOnIdle { reads.single().completeExceptionally(IllegalStateException("offline")) }
-        control("error").assertExists()
         control("clearing").assertIsNotEnabled()
+        control("back").performClick()
+        control("error").assertExists()
         val retry = control("loadRetry").performScrollTo().action()
         runOnIdle {
             retry()
@@ -172,9 +198,11 @@ class PreferencesNavigationTest : PostCommandsFixture() {
         control("error").assertDoesNotExist()
         runOnIdle { reads.last().complete(remote) }
         control("ready").assertExists()
+        privacy()
         control("clearing").assertIsNotEnabled()
         runOnIdle { clears.single().completeExceptionally(IllegalStateException("incomplete")) }
         control("failed").assertExists()
+        control("back").performClick()
         control("ready").assertExists()
         control("toggle").assertIsOff()
         assertEquals(remote, account.preferences)
@@ -194,6 +222,7 @@ class PreferencesNavigationTest : PostCommandsFixture() {
         control("confirm").performClick()
         runOnIdle { clears.single().completeExceptionally(TackleException.RemoteServerException(null, 401, null)) }
         control("failed").assertExists()
+        control("back").performClick()
         control("ready").assertExists()
         assertIs<Child.Preferences>(root.childStack.value.active.instance)
         assertEquals(credentials.token, account.token)
@@ -207,13 +236,16 @@ class PreferencesNavigationTest : PostCommandsFixture() {
         for (success in listOf(false, true)) {
             prompt()
             control("confirm").performClick()
+            control("back").performClick()
             control("toggle").requestFocus().assertIsFocused()
             runOnIdle {
                 if (success) clears.last().complete(Unit)
                 else clears.last().completeExceptionally(IllegalStateException("partial"))
             }
-            control(if (success) "cleared" else "failed").assertExists()
             control("toggle").assertIsFocused()
+            privacy()
+            control(if (success) "cleared" else "failed").assertExists()
+            control("back").performClick()
         }
     }
 
@@ -221,8 +253,9 @@ class PreferencesNavigationTest : PostCommandsFixture() {
     fun discardedVisitCannotChangeTheRetainedAccountOrOpenASecondPrompt() = mounted { root ->
         open()
         val toggle = control("toggle").action()
+        privacy()
         val clear = control("clear").action()
-        prompt()
+        control("clear").performScrollTo().performClick()
         val confirm = control("confirm").action()
         fun stale() {
             toggle()
@@ -232,6 +265,7 @@ class PreferencesNavigationTest : PostCommandsFixture() {
             assertTrue(clears.isEmpty())
         }
         runOnIdle {
+            root.onBack()
             root.onBack()
             root.onBack()
             stale()
@@ -259,8 +293,10 @@ class PreferencesNavigationTest : PostCommandsFixture() {
             toggle()
             reads.single().complete(remote)
         }
-        control("expired").assertExists()
-        control("back").performClick()
+        repeat(2) {
+            control("expired").assertExists()
+            control("back").performClick()
+        }
         // The old Profile tab itself expires, so even a retained Settings action cannot reopen it.
         onNodeWithTag("profile.settings").assertDoesNotExist()
         runOnIdle {
@@ -306,6 +342,7 @@ class PreferencesNavigationTest : PostCommandsFixture() {
             ) { root ->
                 open(ru)
                 for (id in listOf("toggle", "clear")) {
+                    if (id == "clear") privacy()
                     val node = control(id).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
                     val bounds = node.getUnclippedBoundsInRoot()
                     assertTrue(bounds.left >= 0.dp && bounds.right <= 320.dp)
@@ -321,6 +358,8 @@ class PreferencesNavigationTest : PostCommandsFixture() {
                 control("clear").assertIsFocused()
                 assertTrue(clears.isEmpty())
                 runOnIdle {
+                    assertIs<Child.Privacy>(root.childStack.value.active.instance)
+                    root.onBack()
                     assertIs<Child.Preferences>(root.childStack.value.active.instance)
                     root.onBack()
                 }

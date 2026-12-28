@@ -1,0 +1,32 @@
+<resources>
+    <string name="privacy_title">Конфиденциальность и данные</string>
+    <string name="privacy_device">Удалить данные с устройства</string>
+    <string name="privacy_device_detail">Выйти из Tackle и стереть локальные данные. Аккаунт Mastodon останется на сервере.</string>
+    <string name="privacy_device_confirm">Удалить данные с устройства?</string>
+    <string name="privacy_device_body">Tackle завершит сеанс, запросит отзыв доступа к серверу и удалит ключи входа, локальные записи, настройки, кеш и временные файлы.\n\nАккаунт Mastodon, публикации, подписки и переписка останутся на сервере. Файлы, сохранённые за пределами Tackle, останутся на устройстве.</string>
+    <string name="privacy_android">Tackle запросит удаление push-регистраций, идентификатора установки Firebase и неотправленных отчётов о сбоях. Firebase может создать новый идентификатор. Отправленные отчёты отозвать нельзя.</string>
+    <string name="privacy_delete">Удалить с устройства</string>
+    <string name="privacy_server">Аккаунт Mastodon</string>
+    <string name="privacy_account">Удалить аккаунт Mastodon</string>
+    <string name="privacy_account_body">Аккаунтом управляет сервер %1$s. Удаление затронет все клиенты и может быть необратимым. Tackle не может удалить ваш аккаунт.\n\nЕсли страница недоступна, откройте настройки аккаунта на сервере и найдите пункт «Удалить аккаунт» или обратитесь к администратору.</string>
+    <string name="privacy_settings">Настройки аккаунта</string>
+    <string name="privacy_open">Открыть страницу удаления</string>
+    <string name="privacy_docs">Документы</string>
+    <string name="privacy_policy">Политика конфиденциальности</string>
+    <string name="privacy_deletion">Удаление аккаунта и данных</string>
+    <string name="privacy_standards">Стандарты безопасности детей</string>
+    <string name="privacy_support">Связаться с разработчиком</string>
+    <string name="privacy_report">Сообщить о проблеме с безопасностью детей</string>
+    <string name="privacy_report_hint">Письмо получит разработчик Tackle. Жалобы на посты и профили получают модераторы сервера Mastodon. Не отправляйте материалы насилия, пароли, токены или другие конфиденциальные сведения.</string>
+    <string name="privacy_failed">Не удалось открыть ссылку. Попробуйте другой браузер или напишите на info@sedsoftware.com.</string>
+    <string name="privacy_mail">Не удалось открыть почту. Напишите на info@sedsoftware.com. Для обращений о безопасности детей укажите тему «Tackle child safety concern».</string>
+    <string name="privacy_progress">Удаляем данные с устройства…</string>
+    <string name="privacy_partial">Часть запросов не подтверждена</string>
+    <string name="privacy_partial_body">У внешних сервисов могут остаться данные. Повторите попытку при подключении к сети или завершите очистку устройства. После удаления ключей Tackle не сможет повторить эти запросы.</string>
+    <string name="privacy_local">Завершить локальную очистку</string>
+    <string name="privacy_local_failed">Не удалось удалить все локальные данные. Повторите попытку, чтобы завершить очистку устройства.</string>
+    <string name="privacy_size">На диске · %1$s МБ</string>
+    <string name="privacy_close">Закрыть</string>
+    <string name="privacy_partial_reports">На устройстве могут остаться неотправленные отчёты о сбоях. Отправленные отчёты отозвать нельзя.</string>
+    <string name="privacy_decimal">,</string>
+</resources>

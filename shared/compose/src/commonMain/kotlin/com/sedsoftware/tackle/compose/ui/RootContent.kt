@@ -4,6 +4,7 @@ import com.sedsoftware.tackle.compose.ui.discover.CollectionsContent
 import com.sedsoftware.tackle.compose.ui.discover.FollowedTagsContent
 import com.sedsoftware.tackle.compose.ui.lists.ListsContent
 import com.sedsoftware.tackle.compose.ui.preferences.PreferencesContent
+import com.sedsoftware.tackle.compose.ui.preferences.PrivacyContent
 import com.sedsoftware.tackle.domain.model.UserPreferences
 import com.sedsoftware.tackle.compose.ui.quotes.QuotesContent
 import androidx.compose.animation.core.tween
@@ -109,13 +110,14 @@ fun RootContent(
 ) {
     val stack = component.childStack.subscribeAsState().value
     val active = stack.active.instance
+    val closingSession = active is Child.Auth || (active is Child.Privacy && active.component.preferences == null)
     val reduced = reduceMotion()
     val viewer = active is Child.ViewImage || active is Child.ViewVideo
     SystemAppearance(darkIcons = !viewer && LocalMulberryScheme.current == mulberryColorScheme(false))
     val preferences = stack.items.firstNotNullOfOrNull { (it.instance as? Child.Main)?.preferences }
     val defaults = preferences?.model?.subscribeAsState()?.value
     val reading = defaults?.takeIf { it.useServerPreferences }?.preferences ?: UserPreferences()
-    val snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState: SnackbarHostState = remember(closingSession) { SnackbarHostState() }
     val alternateTextDialog: ChildSlot<*, AlternateTextComponent> by component.alternateTextDialog.subscribeAsState()
     val standard = LocalBringIntoViewSpec.current
     val viewport = remember(standard) { MediaViewport(standard) }
@@ -128,7 +130,7 @@ fun RootContent(
     Scaffold(modifier = modifier) { paddingValues: PaddingValues ->
 
         val environment = rememberResourceEnvironment()
-        LaunchedEffect(component, environment) {
+        LaunchedEffect(component, environment, snackbarHostState) {
             component.errorMessages.collect { exception ->
                 environment.exceptionToString(exception).takeIf { it.isNotEmpty() }?.let { message ->
                     snackbarHostState.showSnackbar(message)
@@ -172,7 +174,7 @@ fun RootContent(
                     ) {
                         CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                             // An outgoing child can remain composed through the exit animation.
-                            val privateExit = active is Child.Auth && it.instance !== active
+                            val privateExit = closingSession && it.instance !== active
                             if (!privateExit && (it.instance !is Child.ViewVideo || it.instance === active)) {
                                 if (active is Child.Lists && it.instance === active) {
                                     val profile = stack.backStack.lastOrNull()?.instance as? Child.AccountProfile
@@ -180,8 +182,10 @@ fun RootContent(
                                         Box(Modifier.clearAndSetSemantics { }) { AccountProfileContent(profile.component) }
                                     }
                                 }
-                                RootChild(it.instance, preferences, component::onBack, alternateTextDialog.child != null) {
-                                    active == Child.Preferences && component.childStack.value === stack
+                                RootChild(
+                                    it.instance, preferences, component::onBack, component::onPrivacy, alternateTextDialog.child != null,
+                                ) {
+                                    it.instance === active && component.childStack.value === stack
                                 }
                             }
                         }
@@ -213,8 +217,9 @@ private fun RootChild(
     child: Child,
     preferences: PreferencesComponent?,
     onBack: () -> Unit,
+    onPrivacy: () -> Unit,
     descriptionOpen: Boolean,
-    currentPreferences: () -> Boolean,
+    isCurrent: () -> Boolean,
 ) {
     when (child) {
         is Child.Auth -> AuthContent(child.component)
@@ -222,7 +227,8 @@ private fun RootChild(
         is Child.Edit -> EditContent(child.component)
         is Child.Quotes -> QuotesContent(child.component)
         is Child.Reactions -> ReactionsContent(child.component)
-        Child.Preferences -> preferences?.let { PreferencesContent(it, currentPreferences, onBack) }
+        Child.Preferences -> preferences?.let { PreferencesContent(it, isCurrent, onPrivacy, onBack) }
+        is Child.Privacy -> PrivacyContent(child.component, isCurrent, onBack)
         is Child.Filters -> FiltersContent(child.component, onBack)
         is Child.Moderation -> ModerationContent(child.component, onBack)
         is Child.FeaturedTags -> FeaturedTagsContent(child.component)

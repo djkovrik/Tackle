@@ -12,6 +12,7 @@ import com.sedsoftware.tackle.quotes.integration.QuotesComponentDefault
 import com.sedsoftware.tackle.root.gateway.QuotesApi
 import com.arkivanov.decompose.Cancellation
 import com.arkivanov.essenty.backhandler.BackCallback
+import com.sedsoftware.tackle.root.PrivacyComponent
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
 import com.arkivanov.decompose.ComponentContext
 import com.sedsoftware.tackle.main.MainComponent
@@ -154,6 +155,8 @@ fun RootComponentDefault(
         componentContext = componentContext,
         dispatchers = dispatchers,
         session = SessionManager(settings, oauthApi, onSessionReady, posts.onLogout(onSessionEnded)),
+        privacy = PrivacyManager(settings, oauthApi, database, platformTools),
+        stopPosts = posts::invalidate,
         locales = platformTools::getAvailableLocales,
         onPostConfirmed = onPostConfirmed,
         pendingDeletes = { posts().pendingDeletes },
@@ -276,6 +279,7 @@ internal class AccountPosts(private val settings: TackleSettings) : () -> Status
 
     fun invalidate() {
         session.close()
+        session = StatusSession()
         matches = { false }
     }
 
@@ -344,6 +348,8 @@ class RootComponentDefault internal constructor(
     private val threadComponent: (ComponentContext, String, () -> Unit, (ComponentOutput) -> Unit) -> ThreadComponent,
     private val timelineComponent: (ComponentContext, Timeline, () -> Unit, (ComponentOutput) -> Unit) -> StatusListComponent,
     private val actions: StatusDependencies,
+    private val privacy: PrivacyManager? = null,
+    private val stopPosts: () -> Unit = {},
     pendingDeletes: () -> Value<Int>? = { null },
     private val locales: () -> List<AppLocale> = { emptyList() },
     onPostConfirmed: () -> Unit = {},
@@ -353,11 +359,12 @@ class RootComponentDefault internal constructor(
 
     init {
         lifecycle.doOnDestroy {
-            session.closeQuotes()
+            session.clearMemory()
             scope.cancel()
         }
     }
 
+    private var accountPreferences: PreferencesComponent? = null
     private val childNavigation: StackNavigation<Config> = StackNavigation()
 
     private val revocation = instanceKeeper.getOrCreate { Revocation(dispatchers) }
@@ -366,7 +373,7 @@ class RootComponentDefault internal constructor(
     private fun handleError(error: Throwable) {
         val current = session.currentSessionCheck()
         exceptionHandler.consume(error, scope) {
-            if (current()) signOut(revoke = false)
+            if (current() && privacy?.pending != true) signOut(revoke = false)
         }
     }
 
@@ -396,9 +403,9 @@ class RootComponentDefault internal constructor(
         childStack(
             source = childNavigation,
             key = "SessionRoutes",
-            initialStack = { listOf<Config>(Config.Auth) },
+            initialStack = { listOf<Config>(if (privacy?.pending == true) Config.Privacy(erasing = true) else Config.Auth) },
             saveStack = { routes.save(it, editors::forSave) },
-            restoreStack = routes::restore,
+            restoreStack = { if (privacy?.pending == true) listOf(Config.Privacy(erasing = true)) else routes.restore(it) },
             handleBackButton = true,
             childFactory = ::createChild,
         )
@@ -419,7 +426,7 @@ class RootComponentDefault internal constructor(
         observeCachePrompt(stack)
         routes.observeReplacement(scope) {
             leaveMain()
-            session.closeQuotes()
+            session.clearMemory()
             childNavigation.replaceAll(Config.Auth)
         }
         var previous = stack.active.instance
@@ -438,6 +445,7 @@ class RootComponentDefault internal constructor(
     }
 
     override fun openPushNotifications(isCurrent: () -> Boolean) {
+        if (privacy?.pending == true) return
         val sameSession = session.currentSessionCheck()
         val current = { sameSession() && isCurrent() }
         val mainChild = stack.value.items.firstNotNullOfOrNull { it.instance as? Child.Main }
@@ -457,24 +465,34 @@ class RootComponentDefault internal constructor(
         }
     }
 
+    override fun onPrivacy() {
+        if (stack.active.instance == Child.Preferences) childNavigation.pushNew(Config.Privacy())
+    }
+
+    private fun privacyChild(context: ComponentContext, erasing: Boolean): Child.Privacy {
+        val manager = checkNotNull(privacy)
+        val current = if (erasing) null else session.currentSessionCheck()
+        val component = PrivacyComponentDefault(
+            context, PrivacyStoreProvider(actions.storeFactory, manager, dispatchers, erasing), dispatchers,
+            preferences = if (erasing) null else checkNotNull(accountPreferences),
+            current = { current == null || (current() && stack.active.configuration == Config.Privacy()) },
+            begin = {
+                leaveMain()
+                session.clearMemory()
+                stopPosts()
+                // The erasing route retries a failed journal write before making any requests.
+                runCatching { manager.start() }
+                childNavigation.replaceAll(Config.Privacy(erasing = true))
+            },
+            finished = { childNavigation.replaceAll(Config.Auth) },
+        )
+        return Child.Privacy(component)
+    }
+
     override fun onBack() {
         if (alternateTextDialog.value.child != null) return descriptions.dismiss()
         if (historyDialog.value.child != null) return historyNavigation.dismiss()
-        when (val child = stack.active.instance) {
-            Child.Preferences -> if (stack.value.preferences()?.cancelPrompt() != true) childNavigation.pop()
-            is Child.Scheduled -> if (child.component.details.value.child != null) child.component.onBack() else childNavigation.pop()
-            is Child.Quotes -> child.component.onBack()
-            is Child.Edit -> child.component.onBack()
-            is Child.Editor -> child.component.onBackButtonClick()
-            is Child.AccountProfile -> child.component.onBack()
-            is Child.FeaturedTags -> child.component.onBack()
-            is Child.Reactions -> child.component.onBack()
-            is Child.Lists -> child.component.onBack()
-            is Child.Collections -> child.component.onClose()
-            is Child.Filters -> if (child.component.model.value.atRoot) childNavigation.pop() else child.component.onBack()
-            is Child.Moderation -> child.back { childNavigation.pop() }
-            else -> childNavigation.pop()
-        }
+        stack.value.handleBack { childNavigation.pop() }
     }
 
     private fun createChild(config: Config, componentContext: ComponentContext): Child {
@@ -488,10 +506,11 @@ class RootComponentDefault internal constructor(
                 revocation.signedIn()
                 routes.enter()
                 session.ready()
-                mainComponent(componentContext, output)
+                mainComponent(componentContext, output).also { accountPreferences = it.preferences }
             }
 
             Config.Preferences -> Child.Preferences
+            is Config.Privacy -> privacyChild(componentContext, config.erasing)
 
             is Config.Scheduled ->
                 Child.Scheduled(scheduledComponent(componentContext, config.initialStatus, ::onBack, output))
@@ -516,36 +535,9 @@ class RootComponentDefault internal constructor(
 
             is Config.Reactions -> Child.Reactions(reactions(config, componentContext, output))
 
-            Config.Filters -> Child.Filters(
-                FiltersComponentDefault(
-                    componentContext, actions.api, { actions.instance()?.config?.mastodonApiVersion }, dispatchers.main,
-                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
-                    session = session.profileRequest(session.currentSessionCheck()),
-                    revisions = session.sessionRevision,
-                    onChanged = ::refreshAfterSafetyChange,
-                )
-            )
-
-            is Config.Moderation -> Child.Moderation(
-                ModerationComponentDefault(
-                    componentContext, actions.api, config.accountId, config.handle, dispatchers.main,
-                    onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
-                    initialPostId = config.postId,
-                    pendingModeration = session.pendingModeration(),
-                    session = session.profileRequest(session.currentSessionCheck()),
-                    revisions = session.sessionRevision,
-                    onAccountBlocked = ::onAccountBlocked,
-                    onAccountUnblocked = session::onAccountUnblocked,
-                    onChanged = ::refreshAfterSafetyChange,
-                )
-            )
-
-            Config.FeaturedTags -> Child.FeaturedTags(
-                FeaturedTagsComponentDefault(
-                    componentContext, dispatchers, actions.api, { childNavigation.pop() }, session.management(),
-                ) {
-                    output(ComponentOutput.Common.ErrorCaught(it))
-                }
+            is Config.Safety -> actions.safetyChild(
+                config, componentContext, output, session, dispatchers, ::refreshAfterSafetyChange,
+                ::onAccountBlocked, { childNavigation.pop() },
             )
 
             is Config.AccountProfile -> accountProfile(config, componentContext, output)
@@ -810,6 +802,7 @@ class RootComponentDefault internal constructor(
     }
 
     private fun leaveMain() {
+        accountPreferences = null
         routes.leave()
         push.clear()
         editors.cancel()
@@ -893,6 +886,7 @@ class RootComponentDefault internal constructor(
     }
 
     private fun onChildOutput(output: ComponentOutput) {
+        if (privacy?.pending == true) return
         when (output) {
             is ComponentOutput.Auth.AuthFlowCompleted -> {
                 childNavigation.replaceAll(Config.Main)
@@ -1028,17 +1022,23 @@ class RootComponentDefault internal constructor(
         data object Preferences : Config
 
         @Serializable
-        data object Filters : Config
+        data class Privacy(val erasing: Boolean = false) : Config
+
+        @Serializable
+        sealed interface Safety : Config
+
+        @Serializable
+        data object Filters : Safety
 
         @Serializable
         data class Moderation(
             val accountId: String? = null,
             val handle: String? = null,
             val postId: String? = null,
-        ) : Config
+        ) : Safety
 
         @Serializable
-        data object FeaturedTags : Config
+        data object FeaturedTags : Safety
 
         @Serializable
         sealed interface Discovery : Config
@@ -1130,13 +1130,19 @@ private fun PreferencesComponent.cancelPrompt(): Boolean {
 
 // Preferences lives with Main, but consent belongs only to this visit.
 private fun ComponentContext.observeCachePrompt(stack: Value<ChildStack<Config, Child>>) {
+    var previous: Child? = null
     var preferences: PreferencesComponent? = null
     val back = BackCallback(isEnabled = false) { preferences?.cancelPrompt() }
     backHandler.register(back)
     var observing: Cancellation? = null
     val subscription = stack.subscribe { state ->
-        val next = if (state.active.instance == Child.Preferences) state.preferences() else null
-        if (preferences !== next) {
+        val next = when (val active = state.active.instance) {
+            is Child.Privacy -> active.component.preferences
+            Child.Preferences -> state.preferences()
+            else -> null
+        }
+        if (previous !== state.active.instance) {
+            previous = state.active.instance
             observing?.cancel()
             back.isEnabled = false
             preferences?.cancelPrompt()
@@ -1520,7 +1526,7 @@ private fun Child.Moderation.back(pop: () -> Unit) {
 }
 
 private fun Child.deferPush(): Boolean = when (this) {
-    is Child.Auth, is Child.Editor, is Child.Edit -> true
+    is Child.Privacy, is Child.Auth, is Child.Editor, is Child.Edit -> true
     is Child.AccountProfile -> component.model.value.let { it.dirtyNote || (it.detail != null && it.relationshipBusy) }
     is Child.FeaturedTags -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
     is Child.Reactions -> component.model.value.let { it.busy || it.draft.isNotEmpty() || it.removalId != null || it.changeFailed }
@@ -1570,3 +1576,71 @@ private suspend fun AuthorizedApi.reactionPage(config: Config.Reactions, cursor:
             else getFavouritedBy(config.id, cursor)
         else -> error("Expected an account list")
     }
+
+private fun StatusDependencies.safetyChild(
+    config: Config.Safety,
+    componentContext: ComponentContext,
+    output: (ComponentOutput) -> Unit,
+    session: SessionManager,
+    dispatchers: TackleDispatchers,
+    refresh: () -> Unit,
+    blocked: (String) -> Unit,
+    back: () -> Unit,
+): Child = when (config) {
+    Config.Filters -> Child.Filters(
+        FiltersComponentDefault(
+            componentContext, api, { instance()?.config?.mastodonApiVersion }, dispatchers.main,
+            onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+            session = session.profileRequest(session.currentSessionCheck()),
+            revisions = session.sessionRevision,
+            onChanged = refresh,
+        )
+    )
+
+    is Config.Moderation -> Child.Moderation(
+        ModerationComponentDefault(
+            componentContext, api, config.accountId, config.handle, dispatchers.main,
+            onError = { output(ComponentOutput.Common.ErrorCaught(it)) },
+            initialPostId = config.postId,
+            pendingModeration = session.pendingModeration(),
+            session = session.profileRequest(session.currentSessionCheck()),
+            revisions = session.sessionRevision,
+            onAccountBlocked = blocked,
+            onAccountUnblocked = session::onAccountUnblocked,
+            onChanged = refresh,
+        )
+    )
+
+    Config.FeaturedTags -> Child.FeaturedTags(
+        FeaturedTagsComponentDefault(
+            componentContext, dispatchers, api, back, session.management(),
+        ) {
+            output(ComponentOutput.Common.ErrorCaught(it))
+        }
+    )
+}
+
+private fun ChildStack<Config, Child>.handleBack(pop: () -> Unit) {
+    when (val child = active.instance) {
+        is Child.Privacy -> if (child.component.preferences?.cancelPrompt() == false) {
+            if (child.component.model.value.stage == PrivacyComponent.Stage.IDLE) {
+                pop()
+            } else {
+                child.component.onAction(PrivacyComponent.Action.CANCEL)
+            }
+        }
+        Child.Preferences -> if (preferences()?.cancelPrompt() != true) pop()
+        is Child.Scheduled -> if (child.component.details.value.child != null) child.component.onBack() else pop()
+        is Child.Quotes -> child.component.onBack()
+        is Child.Edit -> child.component.onBack()
+        is Child.Editor -> child.component.onBackButtonClick()
+        is Child.AccountProfile -> child.component.onBack()
+        is Child.FeaturedTags -> child.component.onBack()
+        is Child.Reactions -> child.component.onBack()
+        is Child.Lists -> child.component.onBack()
+        is Child.Collections -> child.component.onClose()
+        is Child.Filters -> if (child.component.model.value.atRoot) pop() else child.component.onBack()
+        is Child.Moderation -> child.back(pop)
+        else -> pop()
+    }
+}

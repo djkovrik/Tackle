@@ -35,15 +35,15 @@ private fun PreviewPreferences() = PreferencesPreview(preferences)
 
 @Preview
 @Composable
-private fun PreviewPreferencesBusy() = PreferencesPreview(preferences.copy(loading = true, clearing = true))
+private fun PreviewPreferencesBusy() = PreferencesPreview(preferences.copy(loading = true))
 
 @Preview
 @Composable
-private fun PreviewPreferencesErrors() = PreferencesPreview(preferences.copy(loadFailed = true, clearFailed = true))
+private fun PreviewPreferencesErrors() = PreferencesPreview(preferences.copy(loadFailed = true))
 
 @Preview
 @Composable
-private fun PreviewPreferencesCleared() = PreferencesPreview(preferences.copy(useServerPreferences = false, cleared = true))
+private fun PreviewPreferencesCleared() = ScreenPreview { PrivacyScene(account = preferences.copy(cleared = true)) }
 
 private val longAddress = preferences.copy(
     accountLabel = "@alexandra_photography@community.social.photographers.example.org",
@@ -52,7 +52,7 @@ private val longAddress = preferences.copy(
 private val cacheFailure = preferences.copy(loading = true, clearFailed = true)
 
 @Composable
-private fun PreferencesNarrow(content: @Composable () -> Unit) = ScreenPreview {
+internal fun PreferencesNarrow(content: @Composable () -> Unit) = ScreenPreview {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = Density(constraints.maxWidth.toFloat() / 320, 1.6f)
         CompositionLocalProvider(LocalDensity provides density) { content() }
@@ -78,16 +78,16 @@ private fun ClearPromptPreview() = MulberryTheme {
 
 @Preview
 @Composable
-private fun PreviewCandidatePreferencesLoadFailed() = PreferencesPreview(preferences.copy(loadFailed = true, clearing = true))
+private fun PreviewCandidatePreferencesLoadFailed() = PreferencesPreview(preferences.copy(loadFailed = true))
 
 @Preview
 @Composable
-private fun PreviewCandidatePreferencesCacheFailed() = PreferencesPreview(cacheFailure)
+private fun PreviewCandidatePreferencesCacheFailed() = ScreenPreview { PrivacyScene(account = cacheFailure) }
 
 @Preview
 @Composable
 private fun PreviewCandidatePreferencesConfirm() = ScreenPreview {
-    PreferencesContent(PreferencesComponentPreview(preferences)) {}
+    PrivacyScene()
     ClearPromptPreview()
 }
 

@@ -2,6 +2,8 @@ package com.sedsoftware.tackle.compose.ui.preferences
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -36,8 +38,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.sedsoftware.tackle.compose.designsystem.control.ButtonPriority
 import com.sedsoftware.tackle.compose.designsystem.control.ChoiceKind
@@ -72,6 +72,7 @@ import tackle.shared.compose.generated.resources.preferences_loading
 import tackle.shared.compose.generated.resources.preferences_refresh
 import tackle.shared.compose.generated.resources.preferences_storage
 import tackle.shared.compose.generated.resources.preferences_storage_details
+import tackle.shared.compose.generated.resources.privacy_title
 import tackle.shared.compose.generated.resources.preferences_title
 import tackle.shared.compose.generated.resources.preferences_use_server
 import tackle.shared.compose.generated.resources.status_content_description_back
@@ -80,60 +81,59 @@ import tackle.shared.compose.generated.resources.status_content_description_back
 internal fun PreferencesContent(
     component: PreferencesComponent,
     isCurrent: () -> Boolean = { true },
+    onPrivacy: () -> Unit = {},
     onBack: () -> Unit,
 ) = MulberryTheme {
     key(component) {
         val model by component.model.subscribeAsState()
-        val prompt = model.confirmation
-        val focus = remember { CacheFocus() }
-        val back = {
-            if (isCurrent() && prompt === component.model.value.confirmation) {
-                if (prompt == null) onBack() else component.onCancelClear(prompt)
-            }
-        }
+        val back = { if (isCurrent()) onBack() }
         TackleScreenLayout(
             modifier = Modifier.featureBack(back),
-            topBar = { PreferencesHeader(back, focus) },
+            topBar = { PreferencesHeader(stringResource(Res.string.preferences_title), back) },
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     if (model.expiredSession) {
                         Text(stringResource(Res.string.preferences_session), Modifier.padding(16.dp).testTag("preferences.expired"))
                     } else {
-                        ServerPreferences(model, component, isCurrent, focus)
+                        ServerPreferences(model, component, isCurrent)
                         HorizontalDivider()
-                        ImageCache(model, focus) { if (isCurrent()) component.onClearCache() }
+                        MulberryButton(
+                            stringResource(Res.string.privacy_title), { if (isCurrent()) onPrivacy() },
+                            Modifier.padding(16.dp).testTag("preferences.privacy"),
+                            priority = ButtonPriority.Text, trailingIcon = AtlasIcon.MATERIAL_KEYBOARD_ARROW_RIGHT,
+                        )
                     }
                 }
-            }
-        }
-        if (prompt != null) {
-            Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                CachePrompt(back) { if (isCurrent()) component.onConfirmClear(prompt) }
             }
         }
     }
 }
 
 @Composable
-private fun PreferencesHeader(back: () -> Unit, focus: CacheFocus) {
+internal fun PreferencesHeader(title: String, back: () -> Unit, focus: CacheFocus? = null) {
     val description = stringResource(Res.string.status_content_description_back)
     Column {
         Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(back, focus.other.testTag("preferences.back").semantics { contentDescription = description }) {
+            IconButton(back, (focus?.other ?: Modifier).testTag("preferences.back").semantics { contentDescription = description }) {
                 AtlasGlyph(AtlasIcon.EDITOR_BACK)
             }
-            Text(
-                stringResource(Res.string.preferences_title), Modifier.weight(1f).padding(6.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
+            BoxWithConstraints(Modifier.weight(1f).padding(6.dp)) {
+                val type = MaterialTheme.typography
+                val measurer = rememberTextMeasurer()
+                val words = title.split(' ')
+                val style = listOf(type.titleLarge, type.titleMedium).firstOrNull { candidate ->
+                    words.all { measurer.measure(it, candidate).size.width <= constraints.maxWidth }
+                } ?: type.titleSmall
+                Text(title, Modifier.semantics { heading() }, style = style)
+            }
         }
         HorizontalDivider()
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text, Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
@@ -141,13 +141,13 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun ServerPreferences(model: Model, component: PreferencesComponent, isCurrent: () -> Boolean, focus: CacheFocus) {
+private fun ServerPreferences(model: Model, component: PreferencesComponent, isCurrent: () -> Boolean) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionTitle(stringResource(Res.string.preferences_account))
         Text(model.accountLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         MulberryChoice(
             stringResource(Res.string.preferences_use_server), ChoiceKind.Switch, model.useServerPreferences,
-            { if (isCurrent()) component.onUseServerPreferencesChange(it) }, focus.other.testTag("preferences.toggle"),
+            { if (isCurrent()) component.onUseServerPreferencesChange(it) }, Modifier.testTag("preferences.toggle"),
             supportingText = stringResource(Res.string.preferences_details),
         )
         if (model.loadFailed) StatusMessage(stringResource(Res.string.preferences_load_failed), "preferences.error", true)
@@ -163,7 +163,7 @@ private fun ServerPreferences(model: Model, component: PreferencesComponent, isC
         }
         MulberryButton(
             stringResource(label), { if (isCurrent()) component.onRefresh() },
-            focus.other.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
             priority = ButtonPriority.Text, enabled = !model.loading,
         )
     }
@@ -175,11 +175,16 @@ internal class CacheFocus {
 }
 
 @Composable
-internal fun ImageCache(model: Model, focus: CacheFocus = remember { CacheFocus() }, onClearCache: () -> Unit) {
+internal fun ImageCache(
+    model: Model,
+    focus: CacheFocus = remember { CacheFocus() },
+    size: String? = null,
+    onClearCache: () -> Unit,
+) {
     val origin = remember { FocusRequester() }
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionTitle(stringResource(Res.string.preferences_device))
-        Text(stringResource(Res.string.preferences_storage), style = MaterialTheme.typography.titleMedium)
+        Text(size ?: stringResource(Res.string.preferences_storage), style = MaterialTheme.typography.titleMedium)
         Text(
             stringResource(Res.string.preferences_cache_summary),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -15,6 +15,8 @@ interface DatabaseModuleDependencies {
     val driver: SqlDriver
     val coroutineContext: CoroutineContext
     val domainProvider: () -> String
+    val canWrite: () -> Boolean
+        get() = { true }
 }
 
 fun DatabaseModule(dependencies: DatabaseModuleDependencies): DatabaseModule {
@@ -24,6 +26,7 @@ fun DatabaseModule(dependencies: DatabaseModuleDependencies): DatabaseModule {
                 currentDomainProvider = dependencies.domainProvider,
                 coroutineContext = dependencies.coroutineContext,
                 driver = dependencies.driver,
+                canWrite = dependencies.canWrite,
             )
         }
         override val databaseMock: TackleDatabase by lazy {

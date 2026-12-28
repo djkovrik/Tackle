@@ -15,6 +15,8 @@ interface SessionEmojiCache {
 }
 
 interface TackleDatabase {
+    suspend fun eraseDatabase(): Unit = error("Database reset unavailable")
+
 
     /**
      * Cache instance emojis to local database

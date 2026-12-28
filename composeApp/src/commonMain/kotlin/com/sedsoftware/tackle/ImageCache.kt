@@ -5,6 +5,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
+internal suspend fun Sketch.imageCacheBytes(): Long = withContext(Dispatchers.IO) {
+    downloadCache.size + resultCache.size
+}
+
 internal suspend fun Sketch.clearImageCaches() {
     withContext(Dispatchers.IO) {
         downloadCache.clear()

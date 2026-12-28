@@ -7,6 +7,21 @@ import kotlin.test.assertTrue
 
 class CrashConsentTest {
     @Test
+    fun deviceDeletionConsumesPendingOrLateConsentWithoutSending() {
+        for (alreadyChecked in listOf(false, true)) {
+            val reports = FakeReports()
+            val consent = CrashConsent(reports)
+            if (alreadyChecked) reports.result(true)
+            consent.suppressForDeletion()
+            reports.result(true)
+            consent.send()
+            consent.discardForDeletion()
+            assertFalse(consent.pending.value)
+            assertEquals(listOf("check", "delete"), reports.calls)
+        }
+    }
+
+    @Test
     fun unavailableReportsNeverOfferConsent() {
         val consent = CrashConsent(null)
         consent.send()
