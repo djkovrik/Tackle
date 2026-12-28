@@ -17,13 +17,17 @@ fun PlatformToolsFactory(): TacklePlatformTools =
     object : TacklePlatformTools {
         private val languageCodeLength = 2
 
+        override suspend fun imageCacheBytes(): Long =
+            SingletonSketch.get(PlatformContext.INSTANCE).imageCacheBytes()
+
         override suspend fun clearImageCaches() {
             SingletonSketch.get(PlatformContext.INSTANCE).clearImageCaches()
         }
 
         override fun openUrl(url: String?) {
             val uri = url?.let { URI.create(it) } ?: return
-            Desktop.getDesktop().browse(uri)
+            val desktop = Desktop.getDesktop()
+            launchUri(uri, desktop::mail, desktop::browse)
         }
 
         override fun getClientData(): AppClientData {
@@ -64,3 +68,7 @@ fun PlatformToolsFactory(): TacklePlatformTools =
         private fun String.capitalizeDisplayName(locale: Locale): String =
             this.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     }
+
+internal fun launchUri(uri: URI, mail: (URI) -> Unit, browse: (URI) -> Unit) {
+    if (uri.scheme.equals("mailto", ignoreCase = true)) mail(uri) else browse(uri)
+}

@@ -48,3 +48,9 @@ selectInstanceInfo:
 SELECT *
 FROM InstanceInfoEntity
 WHERE domain = :domain;
+
+deleteAllEmojis:
+DELETE FROM ServerEmojiEntity;
+
+deleteAllInstances:
+DELETE FROM InstanceInfoEntity;

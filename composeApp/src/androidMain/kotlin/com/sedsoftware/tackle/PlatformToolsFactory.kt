@@ -9,11 +9,47 @@ import com.sedsoftware.tackle.domain.model.AppClientData
 import com.sedsoftware.tackle.domain.model.AppLocale
 import java.util.Locale
 import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Suppress("FunctionName")
 fun PlatformToolsFactory(context: Context): TacklePlatformTools =
     object : TacklePlatformTools {
         private val languageCodeLength = 2
+        private val app get() = context.applicationContext as TackleApp
+
+        override val supportsFirebaseDeletion get() = app.firebaseDeletion.configured
+
+        override suspend fun imageCacheBytes(): Long = SingletonSketch.get(context).imageCacheBytes()
+
+        override suspend fun stopPushForDeletion() {
+            app.crashConsent.suppressForDeletion()
+            app.push.stopForDeletion()
+        }
+
+        override suspend fun deleteWebPush() = app.push.deleteWebPush()
+
+        override suspend fun deleteRelay() = app.push.deleteRelay()
+
+        override suspend fun deleteMessagingToken() = app.firebaseDeletion.deleteMessagingToken()
+
+        override suspend fun deleteInstallation() = app.firebaseDeletion.deleteInstallation()
+
+        override suspend fun discardReports() = app.crashConsent.discardForDeletion()
+
+        override suspend fun erasePrivateFiles() = withContext(Dispatchers.IO) {
+            app.push.eraseInstallation()
+            val resolver = app.contentResolver
+            resolver.persistedUriPermissions.forEach {
+                val read = if (it.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0
+                val write = if (it.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0
+                resolver.releasePersistableUriPermission(it.uri, read or write)
+            }
+            val sketch = SingletonSketch.get(app)
+            val managed = setOf(sketch.downloadCache.directory.toFile(), sketch.resultCache.directory.toFile())
+            eraseTemporaryFiles(app.cacheDir, managed)
+            app.externalCacheDirs.filterNotNull().forEach { eraseTemporaryFiles(it, managed) }
+        }
 
         override suspend fun clearImageCaches() {
             SingletonSketch.get(context).clearImageCaches()
@@ -22,7 +58,7 @@ fun PlatformToolsFactory(context: Context): TacklePlatformTools =
         override fun openUrl(url: String?) {
             val uri = url?.toUri() ?: return
             val intent = Intent().apply {
-                action = Intent.ACTION_VIEW
+                action = if (uri.scheme == "mailto") Intent.ACTION_SENDTO else Intent.ACTION_VIEW
                 data = uri
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

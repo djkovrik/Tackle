@@ -6,11 +6,43 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import com.sedsoftware.tackle.database.internal.TackleSharedDatabase
 import com.sedsoftware.tackle.domain.model.CustomEmoji
+import com.sedsoftware.tackle.domain.model.Instance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
 class EmojiCacheTest {
+    @Test
+    fun eraseRemovesEveryServerAndGuardsBothCachesUntilNewLogin() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            TackleAppDatabase.Schema.create(driver)
+            val domains = listOf("first.example", "second.example")
+            var domain = domains.first()
+            var deleting = false
+            val database = TackleSharedDatabase({ domain }, coroutineContext, driver) { !deleting }
+            for (host in domains) {
+                domain = host
+                database.cacheInstanceInfo(Instance(domain = host))
+                database.insertEmojis(listOf(emoji("cat", host)))
+            }
+            deleting = true
+            repeat(2) { database.eraseDatabase() }
+            database.cacheInstanceInfo(Instance(domain = domain))
+            database.insertEmojis(listOf(emoji("late", domain)))
+            val queries = TackleAppDatabase(driver).tackleAppDatabaseQueries
+            for (host in domains) {
+                assertThat(queries.selectInstanceInfo(host).executeAsList()).isEmpty()
+                assertThat(queries.selectEmojis(host).executeAsList()).isEmpty()
+            }
+            deleting = false
+            database.insertEmojis(listOf(emoji("new", domain)))
+            assertThat(database.findEmoji("new").first()).isEqualTo(listOf(emoji("new", domain)))
+        } finally {
+            driver.close()
+        }
+    }
+
     @Test
     fun refreshReplacesLegacyRowsOnlyForTheActiveServer() = runTest {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)

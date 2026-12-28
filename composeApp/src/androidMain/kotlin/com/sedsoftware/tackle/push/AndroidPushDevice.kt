@@ -60,17 +60,19 @@ internal class MessagingAutoInit(
     }
 }
 
-internal fun createPushManager(app: Context, autoInit: MessagingAutoInit): PushManager {
+internal fun createPushManager(app: Context, autoInit: MessagingAutoInit, firebaseDeletionRunning: () -> Boolean): PushManager {
     return PushManager(
         AndroidPushDevice(app, autoInit),
         if (autoInit.configured) RelayClient(autoInit.relayOrigin) else null,
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        firebaseDeletionRunning,
     )
 }
 
 private class AndroidPushDevice(private val app: Context, private val autoInit: MessagingAutoInit) : PushDevice {
     private val notifications = app.getSystemService(NotificationManager::class.java)
     private val file = AtomicFile(File(app.noBackupFilesDir, "webpush.json"))
+    private val pending = AtomicFile(File(app.noBackupFilesDir, "webpush-enrolling.json"))
     private val settings = SettingsModule(object : SettingsModuleDependencies {
         override val settings: Settings = SharedSettingsFactory(app)
     }).settings
@@ -84,14 +86,36 @@ private class AndroidPushDevice(private val app: Context, private val autoInit: 
         return PushLogin(session, pushApi(domain, token), settings.vapidPublicKey, settings.standardPush)
     }
 
+    override val deletionPending get() = settings.deletionStep > 0
+
+    override fun stopDelivery() {
+        autoInit.onEnrollmentChanged(false)
+        notifications.cancel(NOTIFICATION)
+    }
+
     override fun load(): Installation? = runCatching {
         Json.decodeFromString<Installation>(file.readFully().decodeToString())
     }.getOrNull()
 
+    override fun staged(): Revocation? {
+        // A missing record is normal. An unreadable record means remote deletion is unconfirmed.
+        if (file.baseFile.exists()) return checkNotNull(load()).revocation()
+        if (!pending.baseFile.exists()) return null
+        return Json.decodeFromString<Revocation>(pending.readFully().decodeToString())
+    }
+
+    override fun stage(value: Revocation?) = persist(pending, value)
+
     override fun save(value: Installation?) {
+        persist(file, value)
+        if (value == null) notifications.cancel(NOTIFICATION)
+        autoInit.onEnrollmentChanged(value != null && !deletionPending)
+    }
+
+    private inline fun <reified T : Any> persist(file: AtomicFile, value: T?) {
         if (value == null) {
             file.delete()
-            notifications.cancel(NOTIFICATION)
+            check(!file.baseFile.exists())
         } else {
             val stream = file.startWrite()
             try {
@@ -102,7 +126,6 @@ private class AndroidPushDevice(private val app: Context, private val autoInit: 
                 throw error
             }
         }
-        autoInit.onEnrollmentChanged(value != null)
     }
 
     override fun permission(): PushPermissionAction = notificationAccess(

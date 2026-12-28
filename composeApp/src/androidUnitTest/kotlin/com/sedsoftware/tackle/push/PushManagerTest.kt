@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.push
 
+import com.google.android.gms.tasks.TaskCompletionSource
+import com.sedsoftware.tackle.DeletionTask
 import com.sedsoftware.tackle.compose.ui.notifications.PushPermissionAction
 import com.sedsoftware.tackle.compose.ui.notifications.PushStatus
 import com.sedsoftware.tackle.compose.ui.notifications.PushState
@@ -15,6 +17,9 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
@@ -24,12 +29,164 @@ import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PushManagerTest {
+    @Test
+    fun lostEnrollmentResponseAndFailedDeleteSurviveRestartAndBlockOverwritingTheOnlySecret() = scenario {
+        losePutResponse = true
+        manager.enable(setOf("mention"), "all")
+        drain()
+        val pending = assertNotNull(device.staged())
+        assertEquals("", pending.endpoint)
+        assertNull(device.saved)
+        val restored = PushManager(device, RelayClient(origin, client), scope)
+        restored.enable(setOf("follow"), "all")
+        drain()
+        assertEquals(pending, device.staged())
+        assertEquals(1, device.tokenReads)
+        restored.stopForDeletion()
+        assertFailsWith<IOException> { restored.deleteRelay() }
+        offline = false
+        restored.deleteRelay()
+        val last = engine.requestHistory.last()
+        assertEquals(HttpMethod.Delete, last.method)
+        assertEquals("$origin/v1/installations/${pending.id}", last.url.toString())
+        assertEquals("Bearer ${pending.secret}", last.headers[HttpHeaders.Authorization])
+        restored.eraseInstallation()
+        assertNull(device.staged())
+    }
+
+    @Test
+    fun disablingJustBeforeDeletionRetainsOnlyRevocationDataUntilConfirmed() = scenario {
+        val item = enroll()
+        offline = true
+        manager.disable()
+        assertNull(device.saved)
+        assertEquals(item.id, device.staged()?.id)
+        drain()
+        val restored = PushManager(device, RelayClient(origin, client), scope)
+        assertFalse(restored.current(item.id))
+        restored.stopForDeletion()
+        assertFailsWith<IOException> { restored.deleteRelay() }
+        assertEquals(item.secret, device.staged()?.secret)
+        offline = false
+        restored.deleteRelay()
+        restored.eraseInstallation()
+        assertNull(device.staged())
+    }
+
+    @Test
+    fun newLoginCannotEnrollUntilTimedOutFirebaseDeletionSettles() = scenario {
+        val source = TaskCompletionSource<Void>()
+        val deletion = DeletionTask { source.task }
+        val guarded = PushManager(device, RelayClient(origin, client), scope) { deletion.running }
+        guarded.stopForDeletion()
+        val waiting = scope.launch(start = CoroutineStart.UNDISPATCHED) { deletion.await() }
+        waiting.cancelAndJoin()
+        guarded.eraseInstallation()
+        device.account = PushLogin("session-B", FakeApi(), "vapid", true)
+        guarded.sessionReady(null)
+        guarded.enable(setOf("mention"), "all")
+        drain()
+        assertEquals(0, device.tokenReads)
+        assertTrue(guarded.state.value.failed)
+        assertTrue(engine.requestHistory.isEmpty())
+        source.setResult(null)
+        guarded.enable(setOf("mention"), "all")
+        drain()
+        assertEquals(1, device.tokenReads)
+        assertEquals("session-B", device.saved?.session)
+    }
+
+    @Test
+    fun deletionRetainsKeysUntilRetryAndBlocksBackgroundWorkEvenAfterRestart() = scenario {
+        val item = enroll()
+        device.deletionPending = true
+        manager.stopForDeletion()
+        manager.sessionEnded()
+        assertEquals(item, device.saved)
+        manager.deleteWebPush()
+        assertNull(first.subscription)
+        offline = true
+        assertFailsWith<IOException> { manager.deleteRelay() }
+        val restored = PushManager(device, RelayClient(origin, client), scope)
+        restored.sessionReady(null)
+        restored.refresh()
+        restored.receive(refresh(item))
+        assertNull(restored.rotate())
+        restored.enable(setOf("follow"), "all")
+        drain()
+        assertEquals(1, device.tokenReads)
+        assertTrue(device.shown.isEmpty())
+        assertEquals(item, device.saved)
+        assertEquals(2, engine.requestHistory.size)
+        offline = false
+        restored.stopForDeletion()
+        restored.deleteWebPush()
+        restored.deleteRelay()
+        assertEquals(1, first.deletes)
+        val (put, failed, retried) = engine.requestHistory
+        assertEquals(put.url, retried.url)
+        assertEquals(failed.headers[HttpHeaders.Authorization], retried.headers[HttpHeaders.Authorization])
+        restored.eraseInstallation()
+        device.deletionPending = false
+        restored.sessionReady(null)
+        assertNull(restored.rotate())
+        assertNull(device.saved)
+        assertNull(device.staged())
+        assertFalse(restored.current(item.id))
+        assertEquals(PushStatus.OFF, restored.state.value.status)
+    }
+
+    @Test
+    fun deletionDuringEnrollmentKeepsPendingRouteForRevocation() = scenario {
+        first.beforeReply = { device.deletionPending = true }
+        manager.enable(setOf("mention"), "all")
+        drain()
+        assertNull(device.saved)
+        assertNotNull(device.staged())
+        manager.stopForDeletion()
+        manager.deleteWebPush()
+        manager.deleteRelay()
+        manager.eraseInstallation()
+        assertNull(first.subscription)
+        assertNull(device.staged())
+        val (put, delete) = engine.requestHistory
+        assertEquals(put.url, delete.url)
+    }
+
+    @Test
+    fun deletionNeverReadsANewTokenWhenNeverEnrolled() = scenario {
+        manager.stopForDeletion()
+        manager.deleteWebPush()
+        manager.deleteRelay()
+        manager.eraseInstallation()
+        assertEquals(0, first.reads)
+        assertEquals(0, device.tokenReads)
+        assertTrue(engine.requestHistory.isEmpty())
+    }
+
+    @Test
+    fun deletionPropagatesUnauthorizedAndDoesNotTouchForeignSubscriptions() = scenario {
+        val item = enroll()
+        manager.stopForDeletion()
+        first.failure = TackleException.RemoteServerException(null, 401, null)
+        assertFailsWith<TackleException.RemoteServerException> { manager.deleteWebPush() }
+        assertEquals(item, device.saved)
+        first.failure = null
+        first.subscription = first.subscription!!.copy(endpoint = "https://other.example/route")
+        manager.deleteWebPush()
+        manager.deleteRelay()
+        assertEquals(0, first.deletes)
+        manager.eraseInstallation()
+        assertNull(device.saved)
+    }
+
     @Test
     fun permissionAndConfigurationGateRegistration() = scenario {
         val missing = PushManager(device, null, scope)
@@ -332,11 +489,13 @@ class PushManagerTest {
 
     @Test
     fun failedRefreshStillAllowsLocalDisableWhenOnOrBlocked() = scenario {
-        for (blocked in listOf(null, PushPermissionAction.CHANNEL_SETTINGS)) {
+        for ((attempt, blocked) in listOf(null, PushPermissionAction.CHANNEL_SETTINGS).withIndex()) {
             device.blocked = null
             first.failure = null
             controller.updatePermission()
             val installation = enroll()
+            // The second opt-in first retries the previous failed unsubscribe with the same login.
+            assertEquals(attempt, first.deletes)
             device.blocked = blocked
             first.failure = IOException()
             controller.refresh()
@@ -351,7 +510,8 @@ class PushManagerTest {
             drain()
             assertEquals(before + 1, engine.requestHistory.size)
             assertEquals(HttpMethod.Delete, engine.requestHistory.last().method)
-            assertEquals(0, first.deletes)
+            assertEquals(attempt, first.deletes)
+            assertEquals(installation.id, device.staged()?.id)
         }
     }
 
@@ -572,11 +732,16 @@ class PushManagerTest {
         val first = FakeApi()
         val device = FakeDevice(PushLogin("session-A", first, "vapid", true))
         var offline = false
+        var losePutResponse = false
         val origin = "https://relay.example"
         val engine = MockEngine { request ->
             val id = request.url.toString().substringAfterLast('/')
             when {
                 offline -> respond("", HttpStatusCode.ServiceUnavailable)
+                losePutResponse && request.method == HttpMethod.Put -> {
+                    offline = true
+                    throw IOException()
+                }
                 request.method == HttpMethod.Delete -> respond("", HttpStatusCode.NoContent)
                 else -> respond("""{"endpoint":"$origin/v1/webpush/route_$id"}""")
             }
@@ -607,6 +772,10 @@ class PushManagerTest {
     }
 
     private class FakeDevice(var account: PushLogin?) : PushDevice {
+        override var deletionPending = false
+        private var pending: Revocation? = null
+        override fun stage(value: Revocation?) { pending = value }
+        override fun staged() = pending
         var blocked: PushPermissionAction? = null
         var allowed = true
         var fcm = "initial"

@@ -24,7 +24,9 @@ The app sends a bearer-authenticated PUT to `/v1/installations/{id}` with `fcmTo
 
 FCM must send data-only messages. Tackle gates on `installation_id` and verifies `kind=webpush` with `encoding`, unpadded base64url `ciphertext` and legacy `encryption` and `crypto_key` headers as applicable. It also accepts a two-field `kind=refresh` for oversized messages. Both show only a generic reminder. Opening it rechecks the login and uses the existing Notifications screen and its filters. Push settings are independent of feed filters and request policy.
 
-Disabling or ending a session immediately drops local keys and dismisses the reminder. Remote cleanup is best effort with the old credentials. Offline cleanup or OAuth revocation can leave an unreachable subscription on the server. A subsequent opt-in creates new keys and a new route. An older login without a recoverable public key can still use the feed and may need to sign in again for push.
+Disabling or ending a session drops active Web Push keys and dismisses the reminder. Remote cleanup is best effort. Until cleanup succeeds, the private revocation journal can retain the session digest, endpoint, relay origin, random installation ID and relay secret. It contains no OAuth token, FCM token or receiver private key. A subsequent opt-in retries the outstanding revocation before replacing the registration. Offline cleanup or OAuth revocation can leave an unreachable subscription on the server.
+
+[Delete data from this device](privacy-data.md) pauses delivery and waits for the Web Push and relay results before clearing installation credentials. It also requests FCM token and Firebase installation deletion. Explicit local erasure drops any remaining revocation journal even if the providers are offline. A pending Firebase deletion task prevents enrollment until it completes. Test ambiguous PUT responses, interrupted DELETE and repeated authenticated DELETE returning 204 on an isolated relay. Configure server-side expiry for abandoned registrations.
 
 ## Local checks
 

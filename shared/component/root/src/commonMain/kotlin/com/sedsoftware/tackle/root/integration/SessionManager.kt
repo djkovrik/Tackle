@@ -72,7 +72,7 @@ internal class SessionManager(
 
     fun quotesSession(): QuotesSession {
         quotes?.takeIf { it.current() }?.let { return it }
-        closeQuotes()
+        quotes?.close()
         val host = settings.domainNormalized
         val owner = settings.ownId
         val token = settings.token
@@ -83,11 +83,6 @@ internal class SessionManager(
 
     fun onDeleted(id: String) {
         quotes?.removed(id)
-    }
-
-    fun closeQuotes() {
-        quotes?.close()
-        quotes = null
     }
 
     fun canRestore(revision: Long?): Boolean =
@@ -117,6 +112,17 @@ internal class SessionManager(
         }
     }
 
+    fun clearMemory() {
+        quotes?.close()
+        quotes = null
+        blocksCurrent = { false }
+        readerBlocks = mutableSetOf()
+        moderationChecks = mutableMapOf()
+        checksCurrent = { false }
+        membershipChecks = mutableSetOf()
+        uncertainEndorsements = mutableSetOf()
+    }
+
     // Capture the old credentials before Auth can start a new session on another server.
     fun clear(revoke: Boolean): (suspend () -> Unit)? {
         val token = settings.token
@@ -124,13 +130,7 @@ internal class SessionManager(
         val id = settings.clientId
         val secret = settings.clientSecret
 
-        closeQuotes()
-        blocksCurrent = { false }
-        readerBlocks = mutableSetOf()
-        moderationChecks = mutableMapOf()
-        checksCurrent = { false }
-        membershipChecks = mutableSetOf()
-        uncertainEndorsements = mutableSetOf()
+        clearMemory()
         onSessionEnded(settings)
         settings.token = ""
         settings.vapidPublicKey = ""

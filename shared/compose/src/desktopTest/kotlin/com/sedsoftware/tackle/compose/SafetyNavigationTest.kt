@@ -81,10 +81,11 @@ class SafetyNavigationTest : NavigationTestSession() {
     fun preferencesSurviveClosingAndReopeningTheScreen() = withProfile {
         onNodeWithText("App settings").performScrollTo().performClick()
         onNodeWithTag("preferences.toggle").assertIsOn().performClick()
+        onNodeWithTag("preferences.privacy").performScrollTo().performClick()
         onNodeWithTag("preferences.clear").performScrollTo().performClick()
         onNodeWithTag("preferences.confirm").performClick()
         onNodeWithTag("preferences.cleared").performScrollTo().assertIsDisplayed()
-        onNodeWithTag("preferences.back").performClick()
+        repeat(2) { onNodeWithTag("preferences.back").performClick() }
         onNodeWithText("App settings").performScrollTo().performClick()
         onNodeWithTag("preferences.toggle").assertIsOff()
     }
@@ -520,6 +521,7 @@ abstract class NavigationTestSession {
     }
 
     protected open fun testSettings(instance: Instance, own: Account): TackleSettings = fake<TackleSettings>(
+            "getDeletionStep" to 0,
             "getDomainNormalized" to "https://example.org", "getDomainShort" to instance.domain,
             "getToken" to credentials.token, "getOwnUsername" to own.acct, "getOwnId" to own.id, "getOwnAvatar" to "",
             "getUseServerPreferences" to true, "getPreferences" to savedPreferences,
@@ -543,6 +545,7 @@ abstract class NavigationTestSession {
     protected open val editorLocales = listOf(AppLocale("English", "en"))
 
     protected open fun testTools(): TacklePlatformTools = fake(
+        "getSupportsFirebaseDeletion" to false, "imageCacheBytes" to 0L,
         "getCurrentLocale" to AppLocale("English", "en"), "clearImageCaches" to Unit,
         "getAvailableLocales" to editorLocales,
     )

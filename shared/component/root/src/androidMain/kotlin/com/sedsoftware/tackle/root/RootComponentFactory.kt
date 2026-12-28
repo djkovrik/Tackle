@@ -43,6 +43,7 @@ fun RootComponentFactory(
 
     val databaseModule = DatabaseModule(
         dependencies = object : DatabaseModuleDependencies {
+            override val canWrite: () -> Boolean = { settingsModule.settings.deletionStep == 0 }
             override val driver: SqlDriver = TackleDatabaseDriverFactory(context)
 
             override val coroutineContext: CoroutineContext = dispatchers.io

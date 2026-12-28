@@ -14,6 +14,13 @@ interface SessionAvatarCache : SessionRevisionSource {
 }
 
 interface TackleSettings {
+    /** Nonzero until installation cleanup has completed, including across process restarts. */
+    var deletionStep: Int
+        get() = 0
+        set(value) = error("Deletion journal unavailable")
+
+    fun eraseSettings(): Unit = error("Settings reset unavailable")
+
     var domainNormalized: String
     var domainShort: String
     var clientId: String

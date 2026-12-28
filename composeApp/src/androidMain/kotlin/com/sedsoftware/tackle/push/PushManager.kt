@@ -8,6 +8,7 @@ import com.sedsoftware.tackle.domain.api.PushApi
 import com.sedsoftware.tackle.domain.api.SessionRevisionSource
 import com.sedsoftware.tackle.domain.model.PushSubscription
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Job
@@ -48,7 +49,17 @@ internal class Installation(
 
 internal class PushLogin(val session: String, val api: PushApi, val vapid: String, val standard: Boolean)
 
+// Revocation needs neither receiver keys nor the user's preferences, FCM token or OAuth credentials.
+@Serializable
+internal class Revocation(val session: String, val origin: String, val id: String, val secret: String, val endpoint: String)
+
+internal fun Installation.revocation() = Revocation(session, origin, id, secret, endpoint)
+
 internal interface PushDevice {
+    val deletionPending: Boolean get() = false
+    fun stopDelivery() = Unit
+    fun stage(value: Revocation?)
+    fun staged(): Revocation?
     fun login(): PushLogin?
     fun load(): Installation?
     fun save(value: Installation?)
@@ -63,6 +74,7 @@ internal class PushManager(
     private val device: PushDevice,
     private val relay: RelayClient?,
     private val scope: CoroutineScope,
+    private val firebaseDeletionRunning: () -> Boolean = { false },
 ) {
     private val requests = Mutex()
     private var generation = 0L
@@ -71,13 +83,64 @@ internal class PushManager(
     private var boundRevision: Long? = null
     private var sessionEpoch = 0L
     private var active = device.load()
+    private var stopped = false
+    private val deleting get() = stopped || device.deletionPending
+    val deletionInProgress get() = device.deletionPending
     private var rationale = false
     private var attempted = false
     val state = MutableStateFlow(localState())
 
+    // Invalidate UI, token rotation and delivery immediately, then drain any in-flight PUT/POST.
+    suspend fun stopForDeletion() {
+        synchronized(this) {
+            stopped = true
+            generation++
+            sessionEpoch++
+            device.stopDelivery()
+            publish(localState().copy(busy = true))
+        }
+        requests.withLock { }
+    }
+
+    suspend fun deleteWebPush(): Unit = requests.withLock {
+        val item = registrationForDeletion() ?: return@withLock
+        if (item.endpoint.isEmpty()) return@withLock // No subscription POST was issued.
+        val login = checkNotNull(device.login()?.takeIf { it.session == item.session })
+        if (login.api.get()?.endpoint == item.endpoint) login.api.delete()
+    }
+
+    suspend fun deleteRelay(): Unit = requests.withLock {
+        val item = registrationForDeletion() ?: return@withLock
+        val client = checkNotNull(relay?.takeIf { it.origin == item.origin })
+        client.delete(item.id, item.secret)
+    }
+
+    @Synchronized
+    private fun registrationForDeletion(): Revocation? {
+        check(stopped)
+        return active?.revocation() ?: device.staged()
+    }
+
+    @Synchronized
+    fun eraseInstallation() {
+        generation++
+        sessionEpoch++
+        session = null
+        revisions = null
+        boundRevision = null
+        rationale = false
+        attempted = false
+        active = null
+        device.stage(null)
+        device.save(null)
+        stopped = false
+        publish(localState())
+    }
+
     // The settings instance owned by Root observes identity writes, including A → B → A.
     @Synchronized
     fun sessionReady(source: SessionRevisionSource?) {
+        if (deleting) return
         val next = device.login()?.session
         val changed = session != next || revisions?.sessionRevision?.value != boundRevision
         revisions = source
@@ -106,7 +169,7 @@ internal class PushManager(
             (active == null || active?.session == session)
 
     private fun matches(login: PushLogin?): Boolean =
-        login != null && session == login.session && revisions?.sessionRevision?.value == boundRevision
+        !deleting && login != null && session == login.session && revisions?.sessionRevision?.value == boundRevision
 
     private fun publish(next: PushState) {
         val previous = state.value
@@ -131,6 +194,7 @@ internal class PushManager(
     // Re-read Android's state even on a false callback. No token lookup or subscription work here.
     @Synchronized
     fun permissionChanged(showRationale: Boolean, requestFinished: Boolean = false) {
+        if (deleting) return
         rationale = showRationale
         attempted = attempted || requestFinished
         val previous = state.value
@@ -163,6 +227,7 @@ internal class PushManager(
 
     @Synchronized
     fun refresh() {
+        if (deleting) return
         val item = active
         if (item != null && !current(item.id)) {
             disable()
@@ -177,6 +242,7 @@ internal class PushManager(
 
     @Synchronized
     fun rotate(): Job? {
+        if (deleting) return null
         if (active == null && !state.value.busy) return null
         val epoch = generation
         return scope.launch {
@@ -202,6 +268,13 @@ internal class PushManager(
         if (active != null || !device.permitted() || !validChoices(alerts, policy)) return
         val selected = alerts.toSet()
         request { login, client, valid ->
+            // A cancelled wait cannot cancel the SDK's token/FID deletion, even after a new login.
+            check(!firebaseDeletionRunning())
+            // Never overwrite the only bearer secret after an ambiguous PUT or failed disable.
+            synchronized(this@PushManager) { device.staged() }?.let { previous ->
+                revoke(previous, login.takeIf { it.session == previous.session })
+                check(valid() && synchronized(this@PushManager) { device.staged() == null })
+            }
             val previous = login.api.get()
             check(valid() && device.permitted())
             val vapid = login.vapid.ifBlank { previous?.serverKey.orEmpty() }
@@ -214,16 +287,22 @@ internal class PushManager(
             val token = device.token()
             check(valid() && device.permitted())
             var endpoint: String? = null
+            fun pending(route: String) = Installation(login.session, client.origin, id, secret, keys, route, vapid, selected, policy)
             try {
+                synchronized(this@PushManager) {
+                    check(valid())
+                    device.stage(pending("").revocation())
+                }
                 endpoint = client.put(id, secret, token, vapid)
-                check(valid() && device.permitted())
+                synchronized(this@PushManager) {
+                    check(valid() && device.permitted())
+                    device.stage(pending(endpoint).revocation())
+                }
                 val response = login.api.create(endpoint, keys.p256dh, keys.auth, login.standard, flags(selected), policy)
                 check(response.serverKey.trimEnd('=') == vapid && device.permitted())
-                Installation(login.session, client.origin, id, secret, keys, endpoint, vapid, selected, policy)
-                    .updated(response, policy)
+                pending(endpoint).updated(response, policy)
             } catch (failure: Exception) {
-                runCatching { client.delete(id, secret) }
-                if (endpoint != null) removeSubscription(login.api, endpoint)
+                revoke(pending(endpoint.orEmpty()).revocation(), login)
                 throw failure
             }
         }
@@ -257,27 +336,41 @@ internal class PushManager(
 
     // Invalidate pending work before returning to Auth. Remote cleanup uses only captured credentials.
     @Synchronized
-    fun disable() = forget(removeRemote = true)
+    fun disable() {
+        if (!deleting) forget(removeRemote = true)
+    }
 
     private fun forget(removeRemote: Boolean) {
         generation++
         val item = active
         active = null
-        if (item != null) device.save(null)
+        if (item != null) {
+            device.stage(item.revocation())
+            device.save(null)
+        }
         publish(localState())
         if (item == null) return
         val login = if (removeRemote) device.login()?.takeIf { it.session == item.session } else null
-        scope.launch { requests.withLock { revoke(item, login) } }
+        scope.launch { requests.withLock { revoke(item.revocation(), login) } }
     }
 
-    private suspend fun revoke(item: Installation, login: PushLogin?) = coroutineScope {
+    @Synchronized
+    private fun clearStaged(id: String) {
+        if (!deleting && device.staged()?.id == id) device.stage(null)
+    }
+
+    private suspend fun revoke(item: Revocation, login: PushLogin?): Unit = coroutineScope {
         // A slow relay must not delay the last chance to use the old OAuth token.
-        if (item.origin == relay?.origin) launch { runCatching { relay.delete(item.id, item.secret) } }
-        if (login != null) removeSubscription(login.api, item.endpoint)
-    }
-
-    private suspend fun removeSubscription(api: PushApi, endpoint: String) {
-        runCatching { if (api.get()?.endpoint == endpoint) api.delete() }
+        val removed = async {
+            runCatching {
+                checkNotNull(relay?.takeIf { it.origin == item.origin }).delete(item.id, item.secret)
+            }.isSuccess
+        }
+        val unsubscribed = login == null || item.endpoint.isEmpty() || runCatching {
+            if (login.api.get()?.endpoint == item.endpoint) login.api.delete()
+            Unit
+        }.isSuccess
+        if (removed.await() && unsubscribed) clearStaged(item.id)
     }
 
     // Caller holds the local monitor. Network operations are serialized but never hold that monitor.
@@ -296,6 +389,8 @@ internal class PushManager(
                 val conflict = result.exceptionOrNull() as? BundleConflict
                 val value = conflict?.confirmed ?: result.getOrNull()
                 val cleanup = synchronized(this@PushManager) {
+                    // A concurrent device deletion owns the staged credentials until explicit local erasure.
+                    if (deleting) return@synchronized null
                     if (!valid()) return@synchronized value?.takeIf { enrolling }
                     val failure = result.exceptionOrNull()
                     val code = (failure as? TackleException.RemoteServerException)?.code
@@ -310,6 +405,7 @@ internal class PushManager(
                                 return@synchronized value.takeIf { enrolling }
                             }
                             active = value
+                            if (enrolling) device.stage(null)
                             publish(localState().copy(failed = conflict != null, conflict = conflict != null))
                         }
                         code == 401 -> {
@@ -326,7 +422,7 @@ internal class PushManager(
                     }
                     null
                 }
-                if (cleanup != null) revoke(cleanup, login)
+                if (cleanup != null) revoke(cleanup.revocation(), login)
             }
         }
     }

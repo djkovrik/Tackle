@@ -87,6 +87,7 @@ kotlin {
             implementation(libs.lib.okio)
             implementation(libs.kotlinx.serialization.json)
             implementation("com.google.firebase:firebase-messaging:24.1.2")
+            implementation("com.google.firebase:firebase-installations:18.0.0")
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.android)

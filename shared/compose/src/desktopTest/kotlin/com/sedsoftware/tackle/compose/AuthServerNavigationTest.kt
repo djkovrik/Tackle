@@ -330,6 +330,7 @@ class AuthServerNavigationTest {
         database = fake(),
         settings = fake { name, _ ->
             when (name) {
+                "getDeletionStep" -> 0
                 "getDomainNormalized", "getDomainShort", "getOwnId" -> ""
                 "getToken" -> "FakeAccessToken"
                 "getClientSecret" -> "FakeClientSecret"
@@ -338,6 +339,8 @@ class AuthServerNavigationTest {
         },
         platformTools = fake { name, url ->
             when (name) {
+                "getSupportsFirebaseDeletion" -> false
+                "imageCacheBytes" -> 0L
                 "openUrlAndAwaitResult" -> Unit.also { browser.add(url) }
                 "getAvailableLocales" -> emptyList<String>()
                 else -> unexpectedAuth(name)

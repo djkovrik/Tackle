@@ -18,6 +18,11 @@ internal class TackleTestDatabase : TackleDatabase {
 
     private val _instanceInfoCache: MutableStateFlow<Instance> = MutableStateFlow(Instance.empty())
 
+    override suspend fun eraseDatabase() {
+        _emojiCache.value = emptyList()
+        _instanceInfoCache.value = Instance.empty()
+    }
+
     override suspend fun insertEmojis(list: List<CustomEmoji>) {
         _emojiCache.value = list
     }

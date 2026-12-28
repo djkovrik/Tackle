@@ -10,6 +10,54 @@ import okio.ByteString.Companion.encodeUtf8
 import kotlin.test.Test
 
 class TackleSettingsInternalTest {
+    @Test
+    fun erasureSpansOldAccountsAndServersAndOnlyUnlocksWritesAfterCompletion() {
+        storage.putString("prefs.external", "unrelated")
+        storage.putString("lslc", "legacy")
+        for (origin in listOf(server, "https://second.example")) {
+            settings.domainNormalized = origin
+            settings.domainShort = origin.substringAfter("://")
+            settings.clientId = "client"
+            settings.clientSecret = "secret"
+            settings.token = "token"
+            settings.ownAvatar = "avatar"
+            settings.ownUsername = "username"
+            settings.ownId = "1"
+            settings.vapidPublicKey = "key"
+            settings.standardPush = true
+            settings.preferences = remote
+            settings.useServerPreferences = false
+            settings.emojiLastCachedTimestamp = "date"
+            settings.lastSelectedLanguageName = "German"
+            settings.lastSelectedLanguageCode = "de"
+        }
+        val revision = settings.sessionRevision.value
+        settings.deletionStep = 1
+        val interrupted = TackleSettingsInternal(storage)
+        assertThat(interrupted.deletionStep).isEqualTo(1)
+        settings.token = ""
+        settings.clientSecret = ""
+        assertThat(interrupted.token).isEqualTo("token")
+        assertThat(interrupted.clientSecret).isEqualTo("secret")
+        repeat(2) { interrupted.eraseSettings() }
+        settings.ownUsername = "stale"
+        settings.cacheAvatar(revision, "stale")
+        val reopened = TackleSettingsInternal(storage)
+        assertThat(reopened.deletionStep).isEqualTo(1)
+        assertThat(reopened.sessionRevision.value > revision).isTrue()
+        reopened.deletionStep = 0
+        reopened.cacheAvatar(revision, "stale")
+        settings.cacheAvatar(revision, "stale")
+        assertThat(storage.keys).isEqualTo(setOf("prefs.external", "sessionRevision"))
+        val clean = TackleSettingsInternal(storage)
+        assertThat(clean.deletionStep).isEqualTo(0)
+        assertThat(clean.token).isEqualTo("")
+        clean.domainNormalized = server
+        clean.ownId = "1"
+        assertThat(clean.preferences).isEqualTo(UserPreferences())
+        assertThat(clean.standardPush).isEqualTo(false)
+    }
+
     private val storage = MapSettings()
     private val settings = TackleSettingsInternal(storage)
     private val server = "https://${"long".repeat(12)}.social.example.org"

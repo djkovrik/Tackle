@@ -35,6 +35,7 @@ interface RootComponent : BackHandlerOwner {
 
     val errorMessages: Flow<TackleException>
 
+    fun onPrivacy() = Unit
     fun onBack()
 
     /** Recheck the installation after authentication, immediately before opening the tab. */
@@ -44,6 +45,7 @@ interface RootComponent : BackHandlerOwner {
         data class Auth(val component: AuthComponent) : Child()
         data class Main(val component: MainComponent, val preferences: PreferencesComponent) : Child()
         data object Preferences : Child()
+        data class Privacy(val component: PrivacyComponent) : Child()
         data class Scheduled(val component: ScheduledComponent) : Child()
         data class Editor(val component: EditorComponent, val direct: Boolean = false) : Child()
         data class ViewImage(val component: ViewMediaComponent) : Child()

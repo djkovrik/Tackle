@@ -70,7 +70,9 @@ class ImageCacheTest {
             editor.commit()
             assertTrue(sketch.resultCache.size > 0)
 
+            assertEquals(sketch.downloadCache.size + sketch.resultCache.size, tools.imageCacheBytes())
             repeat(2) { tools.clearImageCaches() }
+            assertEquals(0L, tools.imageCacheBytes())
             assertTrue(image.contentEquals(Files.readAllBytes(unrelated)))
             assertEquals(0L, sketch.downloadCache.size)
             assertEquals(0L, sketch.resultCache.size)

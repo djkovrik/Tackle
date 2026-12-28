@@ -15,13 +15,20 @@ import com.sedsoftware.tackle.push.messagingAutoInit
 import io.ktor.client.HttpClient
 
 class TackleApp : Application(), SingletonSketch.Factory {
+    internal val firebaseDeletion by lazy { FirebaseDeletion(this) }
     private val autoInit by lazy { messagingAutoInit(this) }
-    internal val push by lazy { createPushManager(this, autoInit) }
-    internal val crashConsent by lazy { CrashConsent(createCrashReports()) }
+    internal val push by lazy { createPushManager(this, autoInit) { firebaseDeletion.running } }
+    internal val crashConsent by lazy {
+        CrashConsent(createCrashReports()).also {
+            // A previous process may have exited while the SDK was still draining its queue.
+            if (push.deletionInProgress) runCatching { it.discardForDeletion() }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         autoInit.onStartup()
+        if (push.deletionInProgress) autoInit.onEnrollmentChanged(false)
     }
 
     override fun createSketch(context: PlatformContext): Sketch =

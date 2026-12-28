@@ -151,6 +151,8 @@ internal abstract class RootSessionFixture : ComponentTest<RootComponent>() {
     protected val authorized = mock<AuthorizedApi>()
     protected val oauth = mock<OAuthApi>()
     protected val tools = mock<TacklePlatformTools>()
+    protected val cleanupDatabase = mock<TackleDatabase>()
+    protected val rootDispatchers = testDispatchers.withPausedSessionClock()
     protected lateinit var authOutput: (ComponentOutput) -> Unit
     protected lateinit var mainOutput: (ComponentOutput) -> Unit
     protected lateinit var threadOutput: (ComponentOutput) -> Unit
@@ -173,7 +175,8 @@ internal abstract class RootSessionFixture : ComponentTest<RootComponent>() {
 
     override fun createComponent(): RootComponent = RootComponentDefault(
         componentContext = DefaultComponentContext(host, backHandler = systemBack, stateKeeper = stateKeeper),
-        dispatchers = testDispatchers.withPausedSessionClock(),
+        dispatchers = rootDispatchers,
+        privacy = PrivacyManager(identity, oauth, cleanupDatabase, tools),
         session = testSession(identity, oauth, sessions),
         onPostConfirmed = { confirmedPosts.add(component.childStack.active.instance) },
         actions = StatusDependencies(DefaultStoreFactory(), authorized, { settings.ownId }, mock(), mock()) { context, id, output ->
@@ -1278,6 +1281,15 @@ private fun RootComponent.assertSignedOut(settings: SessionSettings) {
 }
 
 internal class SessionSettings : TackleSettings {
+    override var deletionStep = 0
+    override fun eraseSettings() {
+        token = ""
+        clientId = ""
+        clientSecret = ""
+        ownId = ""
+        domainNormalized = ""
+        lastSelectedLanguageCode = ""
+    }
     override var domainNormalized = "https://example.org"
     override var domainShort = "example.org"
     override var clientId = "id"
