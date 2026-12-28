@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: google-play-internal
+  group: google-play-publishing
   cancel-in-progress: false
 
 jobs:
@@ -46,7 +46,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    environment: google-play-internal
+    environment: google-play-publishing
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4
         with:
