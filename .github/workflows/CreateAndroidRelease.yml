@@ -3,6 +3,14 @@ name: Create Android release
 on:
   workflow_dispatch:
     inputs:
+      version_bump:
+        description: Version increment (major is reserved for production)
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
       changelog_en:
         description: 'English release notes (max 500 characters, use \n for line breaks)'
         required: true
@@ -35,18 +43,27 @@ jobs:
   publish:
     name: Publish to Google Play internal testing
     needs: authorize
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     environment: google-play-internal
     steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
       - name: Prepare release notes and version
         id: prepare
         shell: python
         env:
           CHANGELOG_EN: ${{ inputs.changelog_en }}
           CHANGELOG_RU: ${{ inputs.changelog_ru }}
-          VERSION_BASE: ${{ vars.ANDROID_VERSION_CODE_BASE || '1' }}
+          VERSION_BUMP: ${{ inputs.version_bump }}
         run: |
           import os
+          import re
+          import subprocess
           from pathlib import Path
 
           directory = Path(os.environ["RUNNER_TEMP"]) / "release-notes"
@@ -57,16 +74,29 @@ jobs:
                   raise SystemExit(f"{locale} release notes must contain 1–500 characters")
               (directory / f"whatsnew-{locale}").write_text(notes, encoding="utf-8")
 
-          code = int(os.environ["VERSION_BASE"]) + int(os.environ["GITHUB_RUN_NUMBER"])
+          tags = subprocess.check_output(["git", "tag", "--list", "android/v*"], text=True)
+          versions = [
+              tuple(map(int, match.groups()))
+              for tag in tags.splitlines()
+              if (match := re.fullmatch(r"android/v(\d+)\.(\d+)\.(\d+)", tag))
+          ]
+          major, minor, patch = max(versions, default=(0, 0, 0))
+          if major != 0:
+              raise SystemExit("Internal prerelease versioning ends at 1.0.0")
+          if os.environ["VERSION_BUMP"] == "patch":
+              patch += 1
+          elif os.environ["VERSION_BUMP"] == "minor":
+              minor, patch = minor + 1, 0
+          else:
+              raise SystemExit("Select patch or minor")
+
+          # The first manual Play upload already used versionCode 1.
+          code = 1 + int(os.environ["GITHUB_RUN_NUMBER"])
           if not 1 <= code <= 2100000000:
               raise SystemExit("Invalid Android version code")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"code={code}", file=output)
-              print(f"name=1.0.{code}", file=output)
-
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4
-        with:
-          persist-credentials: false
+              print(f"name=0.{minor}.{patch}", file=output)
 
       - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
         with:
@@ -111,3 +141,11 @@ jobs:
           tracks: internal
           status: completed
           whatsNewDirectory: ${{ runner.temp }}/release-notes
+
+      - name: Tag the published Android version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.prepare.outputs.name }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/android/v$VERSION" -f sha="$GITHUB_SHA"
