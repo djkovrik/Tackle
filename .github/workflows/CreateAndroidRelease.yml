@@ -1,0 +1,113 @@
+name: Create Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      changelog_en:
+        description: 'English release notes (max 500 characters, use \n for line breaks)'
+        required: true
+        type: string
+      changelog_ru:
+        description: 'Что нового (до 500 символов, перенос строки через \n)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play-internal
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the repository owner on master
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/master || "$GITHUB_ACTOR" != "$OWNER" ]]; then
+            echo "::error::Only the repository owner can release from master."
+            exit 1
+          fi
+
+  publish:
+    name: Publish to Google Play internal testing
+    needs: authorize
+    runs-on: ubuntu-latest
+    environment: google-play-internal
+    steps:
+      - name: Prepare release notes and version
+        id: prepare
+        shell: python
+        env:
+          CHANGELOG_EN: ${{ inputs.changelog_en }}
+          CHANGELOG_RU: ${{ inputs.changelog_ru }}
+          VERSION_BASE: ${{ vars.ANDROID_VERSION_CODE_BASE || '1' }}
+        run: |
+          import os
+          from pathlib import Path
+
+          directory = Path(os.environ["RUNNER_TEMP"]) / "release-notes"
+          directory.mkdir()
+          for locale, key in [("en-US", "CHANGELOG_EN"), ("ru-RU", "CHANGELOG_RU")]:
+              notes = os.environ[key].replace("\\n", "\n").strip()
+              if not 1 <= len(notes) <= 500:
+                  raise SystemExit(f"{locale} release notes must contain 1–500 characters")
+              (directory / f"whatsnew-{locale}").write_text(notes, encoding="utf-8")
+
+          code = int(os.environ["VERSION_BASE"]) + int(os.environ["GITHUB_RUN_NUMBER"])
+          if not 1 <= code <= 2100000000:
+              raise SystemExit("Invalid Android version code")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"code={code}", file=output)
+              print(f"name=1.0.{code}", file=output)
+
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build release bundle
+        run: |
+          ./gradlew :composeApp:bundleRelease \
+            -Ptackle.versionCode=${{ steps.prepare.outputs.code }} \
+            -Ptackle.versionName=${{ steps.prepare.outputs.name }}
+
+      - name: Sign with the upload key
+        id: sign
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          bundles=(composeApp/build/outputs/bundle/release/*.aab)
+          if (( ${#bundles[@]} != 1 )); then
+            echo "Expected exactly one release bundle" >&2
+            exit 1
+          fi
+          keystore="$(mktemp)"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          jarsigner -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -keypass:env ANDROID_KEY_PASSWORD "${bundles[0]}" "$ANDROID_KEY_ALIAS"
+          echo "bundle=${bundles[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to internal testing
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.sedsoftware.tackle
+          releaseFiles: ${{ steps.sign.outputs.bundle }}
+          tracks: internal
+          status: completed
+          whatsNewDirectory: ${{ runner.temp }}/release-notes

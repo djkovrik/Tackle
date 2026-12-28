@@ -128,8 +128,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         buildConfigField("String", "PUSH_RELAY", "\"$relayOrigin\"")
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = providers.gradleProperty("tackle.versionCode").map { it.toInt() }.getOrElse(1)
+        versionName = providers.gradleProperty("tackle.versionName").getOrElse("1.0")
 
         addManifestPlaceholders(
             mapOf("oidcRedirectScheme" to "tackle")
