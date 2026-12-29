@@ -4,8 +4,11 @@
 package com.sedsoftware.tackle.compose
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
@@ -59,6 +62,7 @@ import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitD
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalSharedTransitionScope
 import com.sedsoftware.tackle.compose.ui.media.ImageViewerContent
+import com.sedsoftware.tackle.compose.ui.media.viewerCanvas
 import com.sedsoftware.tackle.main.viewmedia.integration.ViewMediaComponentPreview
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import java.util.Locale
@@ -310,6 +314,32 @@ class StatusPhotosTest {
         canvas.dispose()
         javax.imageio.ImageIO.write(bitmap, "png", path)
         return path
+    }
+
+    @Test
+    fun retainedViewerStopsDrawingPhotoAfterExit() = runSkikoComposeUiTest(size = Size(320f, 640f), density = Density(1f)) {
+        val viewer = ViewMediaComponentPreview(photos.first(), 0f)
+        val state = mutableStateOf(EnterExitState.Visible)
+        setContent {
+            // Decompose can retain the outgoing child for a frame after the shared overlay disappears.
+            val navigation = updateTransition(state.value)
+            val scope = object : AnimatedVisibilityScope {
+                override val transition = navigation
+            }
+            CompositionLocalProvider(
+                LocalNavAnimatedVisibilityScope provides scope,
+                LocalInspectionMode provides true,
+                LocalImagePainter provides { ColorPainter(Color.Magenta) },
+            ) {
+                TackleTheme {
+                    ImageViewerContent(viewer, Modifier.testTag("viewer"), initiallyVisible = false)
+                }
+            }
+        }
+        val node = onNodeWithTag("viewer")
+        assertEquals(Color.Magenta, node.captureToImage().toPixelMap()[160, 320])
+        runOnIdle { state.value = EnterExitState.PostExit }
+        assertEquals(viewerCanvas, node.captureToImage().toPixelMap()[160, 320])
     }
 
     @Test

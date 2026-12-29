@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.media
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -67,6 +69,7 @@ import com.sedsoftware.tackle.compose.designsystem.theme.mulberryColorScheme
 import com.sedsoftware.tackle.compose.designsystem.theme.tackleActionSize
 import com.sedsoftware.tackle.compose.extension.displayRatio
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalImagePainter
+import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalNavAnimatedVisibilityScope
 import com.sedsoftware.tackle.compose.ui.status.content.media.mediaTransition
 import com.sedsoftware.tackle.compose.widget.TackleImageProgress
 import com.sedsoftware.tackle.domain.model.MediaAttachment
@@ -165,10 +168,15 @@ private fun PhotoGallery(
         }
         val action = stringResource(if (visible) Res.string.photo_hide else Res.string.photo_show)
         val toggle = { visible = !visible }
+        val transition = LocalNavAnimatedVisibilityScope.current?.transition
         HorizontalPager(
             state = pager,
             key = { model.attachments[it].id },
             modifier = Modifier.weight(1f).fillMaxWidth().mediaTransition(photo.id)
+                .drawWithContent {
+                    // Predictive back can keep the pager composed after the shared overlay is gone.
+                    if (transition?.currentState != EnterExitState.PostExit) drawContent()
+                }
                 .focusRequester(focus).onPreviewKeyEvent {
                     if (it.key != Key.Enter && it.key != Key.Spacebar) return@onPreviewKeyEvent false
                     if (it.type == KeyEventType.KeyUp && !descriptionOpen) toggle()
