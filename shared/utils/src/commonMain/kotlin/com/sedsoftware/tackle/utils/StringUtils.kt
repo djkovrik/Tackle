@@ -9,28 +9,33 @@ object StringUtils {
 
     fun decodeHtml(html: String, mentions: Map<String, String> = emptyMap()): String {
         var inMention = false
-        val text = StringBuilder()
-        val handler = KsoupHtmlHandler.Builder()
-            .onText { if (!inMention) text.append(it) }
-            .onOpenTag { name, attributes, _ ->
+        val output = StringBuilder()
+        // Ksoup 0.5.0's chained Builder delegates can fail in onEnd after R8 optimization.
+        val handler = object : KsoupHtmlHandler {
+            override fun onText(text: String) {
+                if (!inMention) output.append(text)
+            }
+
+            override fun onOpenTag(name: String, attributes: Map<String, String>, isImplied: Boolean) {
                 if (name == "a" && "mention" in attributes["class"].orEmpty().split(' ')) {
                     val acct = mentions[attributes["href"]]
                     if (!acct.isNullOrBlank()) {
-                        text.append('@').append(acct)
+                        output.append('@').append(acct)
                         inMention = true
                     }
                 }
-                if (name == LINE_BREAK || name == PARAGRAPH) text.append('\n')
+                if (name == LINE_BREAK || name == PARAGRAPH) output.append('\n')
             }
-            .onCloseTag { name, _ ->
+
+            override fun onCloseTag(name: String, isImplied: Boolean) {
                 if (name == "a") inMention = false
-                if (name == PARAGRAPH) text.append('\n')
+                if (name == PARAGRAPH) output.append('\n')
             }
-            .build()
+        }
         val parser = KsoupHtmlParser(handler = handler, options = KsoupHtmlOptions())
         parser.write(html)
         parser.end()
-        return KsoupEntities.decodeHtml(text.toString().trim('\n'))
+        return KsoupEntities.decodeHtml(output.toString().trim('\n'))
     }
 
     fun extractYoutubeId(videoUrl: String): String {

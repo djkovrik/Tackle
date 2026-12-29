@@ -1,6 +1,6 @@
 # Android 16 · проверка перехода на API 36
 
-`compileSdk` и `targetSdk` равны 36, `minSdk` остаётся 24. Для [API 36](https://developer.android.com/build/releases/about-agp#api-level-support) достаточно AGP 8.9.1, в проекте остаётся 8.9.2. Установите платформу `platforms;android-36`. Расширение 36.1 не требуется.
+`compileSdk` и `targetSdk` равны 36, `minSdk` остаётся 24. Для [API 36](https://developer.android.com/build/releases/about-agp#api-level-support) достаточно AGP 8.9.1, в проекте используется [AGP 8.10.1](https://developer.android.com/build/releases/agp-8-10-0-release-notes) с [поддержкой Kotlin 2.2 в R8](https://developer.android.com/build/kotlin-support). Установите платформу `platforms;android-36`. Расширение 36.1 не требуется.
 
 ## Что проверять
 
