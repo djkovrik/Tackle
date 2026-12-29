@@ -112,8 +112,9 @@ kotlin {
 android {
     if (hasFirebase) {
         buildTypes.configureEach {
+            val isRelease = name == "release"
             extensions.configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
-                mappingFileUploadEnabled = false
+                mappingFileUploadEnabled = isRelease
                 nativeSymbolUploadEnabled = false
             }
         }
@@ -154,7 +155,9 @@ android {
             require(placement.isEmpty() || placement.matches(Regex("R-M-[0-9]+-[0-9]+")))
             buildConfigField("String", "APP_OPEN_ID", "\"$placement\"")
             buildConfigField("boolean", "PUBLISH_HAPTICS", "false")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            ndk.debugSymbolLevel = "FULL"
         }
     }
     compileOptions {

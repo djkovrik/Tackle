@@ -109,7 +109,7 @@ jobs:
             -Ptackle.versionCode=${{ steps.prepare.outputs.code }} \
             -Ptackle.versionName=${{ steps.prepare.outputs.name }}
 
-      - name: Sign with the upload key
+      - name: Check Google Play metadata and sign with the upload key
         id: sign
         shell: bash
         env:
@@ -125,6 +125,19 @@ jobs:
             echo "Expected exactly one release bundle" >&2
             exit 1
           fi
+          python3 - "${bundles[0]}" <<'PY'
+          import sys
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as bundle:
+              files = {entry.filename for entry in bundle.infolist() if entry.file_size}
+              if "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map" not in files:
+                  raise SystemExit("Release bundle is missing the R8 mapping")
+              if any(path.endswith(".so") for path in files) and not any(
+                  path.startswith("BUNDLE-METADATA/com.android.tools.build.debugsymbols/") for path in files
+              ):
+                  print("::warning::No native debug symbols in bundle. Check the NDK and whether dependencies are already stripped.")
+          PY
           keystore="$(mktemp)"
           trap 'rm -f "$keystore"' EXIT
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
