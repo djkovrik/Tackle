@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
                     LocalFileKitDialogSettings provides dialogSettings,
                     LocalPushController provides controller,
                 ) {
-                    RootContent(component = root)
+                    RootContent(component = root, shimmerEnabled = true)
                     if (consent.pending.collectAsState().value) {
                         CrashReportDialog(onDelete = consent::delete, onSend = consent::send)
                     }

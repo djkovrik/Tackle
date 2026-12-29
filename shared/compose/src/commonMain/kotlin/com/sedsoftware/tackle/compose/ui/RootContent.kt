@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.arkivanov.decompose.extensions.compose.experimental.stack.animation.stackAnimator
 import com.arkivanov.decompose.extensions.compose.stack.animation.Direction
 import com.sedsoftware.tackle.compose.designsystem.LocalReduceMotion
+import com.sedsoftware.tackle.compose.designsystem.LocalSkeletonShimmer
 import com.sedsoftware.tackle.compose.designsystem.MotionEasing
 import com.sedsoftware.tackle.compose.designsystem.reduceMotion
 import com.sedsoftware.tackle.main.MainComponent
@@ -107,6 +108,7 @@ internal fun BoxScope.rootSnackbarModifier(paddingValues: PaddingValues): Modifi
 fun RootContent(
     component: RootComponent,
     modifier: Modifier = Modifier,
+    shimmerEnabled: Boolean = false,
 ) {
     val stack = component.childStack.subscribeAsState().value
     val active = stack.active.instance
@@ -143,6 +145,7 @@ fun RootContent(
                 CompositionLocalProvider(
                     CompositionLocalProviders.LocalWindowClose provides component.windowClose,
                     LocalReduceMotion provides reduced,
+                    LocalSkeletonShimmer provides shimmerEnabled,
                     LocalSharedTransitionScope provides this,
                     LocalReadingPreferences provides reading,
                     LocalHistoryFocus provides historyFocus,

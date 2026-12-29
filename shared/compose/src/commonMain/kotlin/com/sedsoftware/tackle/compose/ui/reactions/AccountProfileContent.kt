@@ -1,7 +1,6 @@
 package com.sedsoftware.tackle.compose.ui.reactions
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +67,8 @@ import com.sedsoftware.tackle.compose.designsystem.icon.AtlasGlyph
 import com.sedsoftware.tackle.compose.designsystem.icon.AtlasIcon
 import com.sedsoftware.tackle.compose.designsystem.icon.SparkIllustration
 import com.sedsoftware.tackle.compose.designsystem.layout.TackleScreenLayout
+import com.sedsoftware.tackle.compose.designsystem.skeleton
+import com.sedsoftware.tackle.compose.designsystem.skeletonFill
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalPostMenuPresentation
@@ -353,25 +354,25 @@ internal fun SocialState(busy: Boolean, familiar: Boolean, retry: () -> Unit) {
 @Composable
 private fun ProfileSkeleton() {
     val loading = stringResource(Res.string.profile_loading)
-    val color = MaterialTheme.colorScheme.secondaryContainer
+    val fill = skeletonFill()
     val shape = MaterialTheme.shapes.medium
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).clearAndSetSemantics {
         contentDescription = loading
         progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
     }) {
-        Box(Modifier.fillMaxWidth().height(96.dp).background(MaterialTheme.colorScheme.secondaryContainer))
+        Box(Modifier.fillMaxWidth().height(96.dp).skeleton(fill))
         Column(Modifier.padding(horizontal = TackleSpacing.screenEdge), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.offset(y = (-24).dp).size(72.dp).clip(CircleShape).background(color, shape))
-                Box(Modifier.padding(top = 12.dp).width(108.dp).height(40.dp).background(color, shape))
+                Box(Modifier.offset(y = (-24).dp).size(72.dp).clip(CircleShape).skeleton(fill, shape))
+                Box(Modifier.padding(top = 12.dp).width(108.dp).height(40.dp).skeleton(fill, shape))
             }
-            Box(Modifier.width(152.dp).height(14.dp).background(color, shape))
-            Box(Modifier.width(196.dp).height(14.dp).background(color, shape))
-            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(14.dp).background(color, shape))
-            Box(Modifier.width(196.dp).height(14.dp).background(color, shape))
+            Box(Modifier.width(152.dp).height(14.dp).skeleton(fill, shape))
+            Box(Modifier.width(196.dp).height(14.dp).skeleton(fill, shape))
+            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(14.dp).skeleton(fill, shape))
+            Box(Modifier.width(196.dp).height(14.dp).skeleton(fill, shape))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 repeat(PROFILE_COUNT_SLOTS) {
-                    Box(Modifier.width(64.dp).height(36.dp).background(color, shape))
+                    Box(Modifier.width(64.dp).height(36.dp).skeleton(fill, shape))
                 }
             }
         }

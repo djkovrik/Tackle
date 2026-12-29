@@ -74,7 +74,7 @@ fun main() {
             val dialogSettings = createDialogSettings(window)
             TackleTheme {
                 CompositionLocalProvider(LocalFileKitDialogSettings provides dialogSettings) {
-                    RootContent(component = root)
+                    RootContent(component = root, shimmerEnabled = true)
                 }
             }
         }

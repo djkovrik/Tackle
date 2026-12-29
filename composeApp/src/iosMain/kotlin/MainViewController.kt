@@ -69,7 +69,7 @@ fun MainViewController(): UIViewController {
                 LocalFileKitDialogSettings provides dialogSettings,
                 LocalReduceMotion provides true.takeIf { IosMotion.reduced },
             ) {
-                RootContent(component = root)
+                RootContent(component = root, shimmerEnabled = true)
             }
         }
     }
