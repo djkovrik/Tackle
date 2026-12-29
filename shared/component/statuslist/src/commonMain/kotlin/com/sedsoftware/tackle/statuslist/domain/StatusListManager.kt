@@ -22,6 +22,7 @@ internal class StatusListManager(
 ) {
 
     private val resourceId = when (timeline) {
+        is Timeline.Public -> "public"
         is Timeline.HashTag -> timeline.hashtag
         is Timeline.List -> timeline.listId
         is Timeline.Account -> timeline.id

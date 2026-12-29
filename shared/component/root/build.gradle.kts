@@ -8,6 +8,7 @@ kotlin {
         commonTest {
             dependencies {
                 implementation(project(":shared:component:tab:home"))
+                implementation(project(":shared:component:tab:publications"))
                 implementation(project(":shared:component:search"))
             }
         }

@@ -378,6 +378,17 @@
     <string name="status_home_timeline_empty">Posts from people you follow will appear here.</string>
 
     <!-- Publications component -->
+    <string name="publications_restricted">Public feeds unavailable</string>
+    <string name="publications_restricted_local">Local feed unavailable</string>
+    <string name="publications_restricted_remote">Remote feed unavailable</string>
+    <string name="publications_permission_server">You need special permission to read these feeds on %1$s.</string>
+    <string name="publications_permission_feeds">You need special permission to read these feeds.</string>
+    <string name="publications_permission_feed">You need special permission to read this feed.</string>
+    <string name="publications_available_remote">You can still read posts from people on other servers.</string>
+    <string name="publications_available_local">You can still read posts from people on this server.</string>
+    <string name="publications_trending">Trending posts</string>
+    <string name="publications_remote_posts">Remote posts</string>
+    <string name="publications_local_posts">Local posts</string>
     <string name="publications_tab_all">All</string>
     <string name="publications_tab_local">Local</string>
     <string name="publications_tab_remote">Remote</string>

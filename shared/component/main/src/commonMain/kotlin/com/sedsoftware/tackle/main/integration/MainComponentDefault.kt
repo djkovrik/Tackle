@@ -1,5 +1,7 @@
 package com.sedsoftware.tackle.main.integration
 
+import com.sedsoftware.tackle.discover.discovery.domain.DiscoveryPrivacy
+import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
 import com.sedsoftware.tackle.domain.model.AccountCollection
 import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import kotlinx.coroutines.flow.firstOrNull
@@ -10,7 +12,9 @@ import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.active
 import com.arkivanov.decompose.router.stack.bringToFront
 import com.arkivanov.decompose.router.stack.childStack
+import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.sedsoftware.tackle.domain.ComponentOutput
 import com.sedsoftware.tackle.main.domain.StatusSession
@@ -49,8 +53,8 @@ class MainComponentDefault internal constructor(
     private val componentContext: ComponentContext,
     private val mainComponentOutput: (ComponentOutput) -> Unit,
     private val homeTabComponent: (ComponentContext, (ComponentOutput) -> Unit) -> HomeTabComponent,
-    private val exploreTabComponent: (ComponentContext, (ComponentOutput) -> Unit) -> ExploreTabComponent,
-    private val publicationsTabComponent: (ComponentContext, (ComponentOutput) -> Unit) -> PublicationsTabComponent,
+    private val exploreTabComponent: (ComponentContext, Section, DiscoveryPrivacy, (ComponentOutput) -> Unit) -> ExploreTabComponent,
+    private val publicationsTabComponent: (ComponentContext, () -> Unit, (ComponentOutput) -> Unit) -> PublicationsTabComponent,
     private val notificationsTabComponent: (ComponentContext, (ComponentOutput) -> Unit) -> NotificationsTabComponent,
     private val profileTabComponent: (ComponentContext, (ComponentOutput) -> Unit) -> ProfileTabComponent,
     private val profileRequests: ((ComponentContext) -> ProfileFollowRequestsComponent)? = null,
@@ -81,13 +85,15 @@ class MainComponentDefault internal constructor(
                 output = componentOutput,
             )
         },
-        exploreTabComponent = { childContext, componentOutput ->
+        exploreTabComponent = { childContext, section, privacy, componentOutput ->
             val server = settings.domainNormalized
             val owner = settings.ownId
             val token = settings.token
             ExploreTabComponentDefault(
+                initialSection = section,
+                privacy = privacy,
                 searchSessionActive = {
-                    server == settings.domainNormalized && owner == settings.ownId && token == settings.token
+                    statusSession.isCurrent() && server == settings.domainNormalized && owner == settings.ownId && token == settings.token
                 },
                 componentContext = childContext,
                 storeFactory = storeFactory,
@@ -95,11 +101,17 @@ class MainComponentDefault internal constructor(
                 discoveryApi = discoveryApi,
                 apiVersion = { database.getCachedInstanceInfo().firstOrNull()?.config?.mastodonApiVersion },
                 dispatchers = dispatchers,
-                output = componentOutput,
+                output = { event ->
+                    if (event !is ComponentOutput.SingleStatus || childContext.lifecycle.state == Lifecycle.State.RESUMED) {
+                        componentOutput(event)
+                    }
+                },
             )
         },
-        publicationsTabComponent = { childContext, componentOutput ->
+        publicationsTabComponent = { childContext, trending, componentOutput ->
             PublicationsTabComponentDefault(
+                sessionActive = statusSession::isCurrent,
+                openTrendingPosts = trending,
                 componentContext = childContext,
                 storeFactory = storeFactory,
                 api = StatusComponentApi(authorizedApi, database, statusSession),
@@ -153,6 +165,7 @@ class MainComponentDefault internal constructor(
         },
     )
 
+    private val discoveryPrivacy = DiscoveryPrivacy()
     private val navigation: StackNavigation<Config> = StackNavigation()
 
     private val stack: Value<ChildStack<Config, Child>> =
@@ -167,6 +180,12 @@ class MainComponentDefault internal constructor(
     override val childStack: Value<ChildStack<*, Child>> = stack
 
     override fun onTabClick(tab: MainScreenTab) {
+        // The shortcut is one Explore visit above Publications. Leaving it restores normal
+        // tab history, including any previous query, filter, results and scroll position.
+        if (stack.active.configuration == Config.TrendingPosts) {
+            if (tab == MainScreenTab.EXPLORE) return
+            navigation.pop()
+        }
         when (tab) {
             MainScreenTab.HOME -> {
                 val home = stack.active.instance as? Child.HomeTab
@@ -188,12 +207,11 @@ class MainComponentDefault internal constructor(
     }
 
     override fun onCollectionChanged(id: String, collection: AccountCollection?) {
-        explore?.search?.onCollectionChanged(id, collection)
+        exploreTabs.forEach { it.search.onCollectionChanged(id, collection) }
     }
 
     override fun onAccountBlocked(accountId: String) {
-        explore?.search?.invalidateResults()
-        explore?.discovery?.invalidateResults()
+        invalidateExplore()
         notifications?.onAccountBlocked(accountId) ?: stack.value.items.firstNotNullOfOrNull {
             (it.instance as? Child.ProfileTab)?.followRequests
         }?.onAccountBlocked(accountId)
@@ -206,8 +224,16 @@ class MainComponentDefault internal constructor(
         }
     }
 
-    private val explore: ExploreTabComponent?
-        get() = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.ExploreTab)?.component }
+    private fun invalidateExplore() {
+        discoveryPrivacy.resetRestrictions()
+        exploreTabs.forEach {
+            it.search.invalidateResults()
+            it.discovery.invalidateResults()
+        }
+    }
+
+    private val exploreTabs: List<ExploreTabComponent>
+        get() = stack.value.items.mapNotNull { (it.instance as? Child.ExploreTab)?.component }
 
     private val notifications: NotificationsTabComponent?
         get() = stack.value.items.firstNotNullOfOrNull { (it.instance as? Child.NotificationsTab)?.component }
@@ -215,22 +241,26 @@ class MainComponentDefault internal constructor(
     override fun refreshAfterSafetyChange() {
         notifications?.alerts?.refreshAfterSafetyChange()
         notifications?.alertRequests?.onDetailsDismiss()
-        explore?.search?.invalidateResults()
-        explore?.discovery?.invalidateResults()
+        invalidateExplore()
         forEachTimeline { it.refreshAfterSafetyChange() }
     }
 
     override fun removeStatus(statusId: String) {
+        discoveryPrivacy.remove(statusId)
         notifications?.alerts?.removeStatus(statusId)
-        explore?.search?.removeStatus(statusId)
-        explore?.discovery?.removeStatus(statusId)
+        exploreTabs.forEach {
+            it.search.removeStatus(statusId)
+            it.discovery.removeStatus(statusId)
+        }
         forEachTimeline { it.removeStatus(statusId) }
     }
 
     override fun updateStatus(status: Status) {
         notifications?.alerts?.updateStatus(status)
-        explore?.search?.updateStatus(status)
-        explore?.discovery?.updateStatus(status)
+        exploreTabs.forEach {
+            it.search.updateStatus(status)
+            it.discovery.updateStatus(status)
+        }
         forEachTimeline { it.updateStatus(status) }
     }
 
@@ -255,7 +285,7 @@ class MainComponentDefault internal constructor(
     private fun onHomeOutput(output: ComponentOutput) {
         if (output == ComponentOutput.HomeTab.FindPeopleRequested) {
             onTabClick(MainScreenTab.EXPLORE)
-            explore?.search?.apply {
+            (stack.active.instance as? Child.ExploreTab)?.component?.search?.apply {
                 // Selecting a new type resubmits an existing search. Start a fresh people search.
                 onQueryChanged("")
                 onTypeSelected(SearchType.ACCOUNTS)
@@ -268,8 +298,13 @@ class MainComponentDefault internal constructor(
     private fun createChild(config: Config, componentContext: ComponentContext): Child =
         when (config) {
             is Config.HomeTab -> Child.HomeTab(homeTabComponent(componentContext, ::onHomeOutput))
-            is Config.ExploreTab -> Child.ExploreTab(exploreTabComponent(componentContext, mainComponentOutput))
-            is Config.PublicationsTab -> Child.PublicationsTab(publicationsTabComponent(componentContext, mainComponentOutput))
+            Config.ExploreTab, Config.TrendingPosts -> {
+                val section = if (config == Config.TrendingPosts) Section.Posts else Section.Tags
+                Child.ExploreTab(exploreTabComponent(componentContext, section, discoveryPrivacy, mainComponentOutput))
+            }
+            Config.PublicationsTab -> Child.PublicationsTab(
+                publicationsTabComponent(componentContext, { navigation.bringToFront(Config.TrendingPosts) }, mainComponentOutput),
+            )
             is Config.NotificationsTab -> Child.NotificationsTab(notificationsTabComponent(componentContext, mainComponentOutput))
             is Config.ProfileTab -> Child.ProfileTab(
                 profileTabComponent(componentContext, mainComponentOutput), profileRequests?.invoke(componentContext),
@@ -284,6 +319,9 @@ class MainComponentDefault internal constructor(
 
         @Serializable
         data object ExploreTab : Config
+
+        @Serializable
+        data object TrendingPosts : Config
 
         @Serializable
         data object PublicationsTab : Config

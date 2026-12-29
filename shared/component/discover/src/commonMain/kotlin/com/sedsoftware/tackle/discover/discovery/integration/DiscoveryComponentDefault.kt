@@ -18,6 +18,7 @@ import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Feedback
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Model
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent.Section
+import com.sedsoftware.tackle.discover.discovery.domain.DiscoveryPrivacy
 import com.sedsoftware.tackle.discover.discovery.domain.DiscoveryManager
 import com.sedsoftware.tackle.discover.discovery.domain.DiscoveryManager.Cursor
 import com.sedsoftware.tackle.domain.ComponentOutput
@@ -46,9 +47,10 @@ class DiscoveryComponentDefault(
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val onTagChanged: (HashTag) -> Unit = {},
     private val sessionActive: () -> Boolean = { true },
+    privacy: DiscoveryPrivacy = DiscoveryPrivacy(),
     private val output: (ComponentOutput) -> Unit,
 ) : DiscoveryComponent, ComponentContext by componentContext {
-    private val manager = DiscoveryManager(api, sessionActive, mastodonApiVersion)
+    private val manager = DiscoveryManager(api, privacy, sessionActive, mastodonApiVersion)
     private val scope = CoroutineScope(dispatcher)
     private val initial = initialSection as? Section.Directory ?: Section.Directory()
     private val state = MutableValue(Model(section = initialSection, initialDirectory = initial))
@@ -75,6 +77,14 @@ class DiscoveryComponentDefault(
 
     init {
         backHandler.register(back)
+        // A delayed page in either visit can restrict a row already mounted in the other.
+        val unsubscribe = privacy.subscribe {
+            if (!destroyed && state.value.statuses.isNotEmpty()) {
+                val current = state.value
+                val visible = privacy.visible(current.statuses)
+                if (visible != current.statuses) state.value = current.copy(statuses = visible)
+            }
+        }
         lifecycle.subscribe(object : Lifecycle.Callbacks {
             override fun onResume() {
                 canUseSession()
@@ -85,7 +95,7 @@ class DiscoveryComponentDefault(
             filters.value = null
             retry = null
             pages.clear()
-            manager.privacy.clear()
+            unsubscribe()
             previousLinks = null
             pendingChanges.clear()
             backHandler.unregister(back)
@@ -148,7 +158,6 @@ class DiscoveryComponentDefault(
         if (!canUseSession()) return
         filters.value?.cancel()
         pages.clear()
-        manager.privacy.clear()
         pending?.cancel()
         saving = false
         onCloseLink()
@@ -161,7 +170,7 @@ class DiscoveryComponentDefault(
 
     override fun updateStatus(status: Status) {
         if (!canUseSession()) return
-        manager.privacy.observe(status)
+        manager.privacy.observe(listOf(status))
         changePosts { manager.privacy.visible(it.withUpdatedStatus(status)) }
     }
 
@@ -317,7 +326,6 @@ class DiscoveryComponentDefault(
         previousLinks = null
         back.isEnabled = false
         pages.clear()
-        manager.privacy.clear()
         pendingChanges.clear()
         saving = false
         state.value = if (state.value.section is Section.Link) Model(section = Section.Links) else state.value.fresh()

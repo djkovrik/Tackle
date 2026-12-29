@@ -196,8 +196,8 @@ class MainComponentTest : ComponentTest<MainComponent>() {
             componentContext = DefaultComponentContext(lifecycle),
             mainComponentOutput = componentOutput::add,
             homeTabComponent = { _, _ -> mock<HomeTabComponent>() },
-            exploreTabComponent = { _, _ -> error("Unexpected Explore") },
-            publicationsTabComponent = { _, _ -> error("Unexpected Publications") },
+            exploreTabComponent = { _, _, _, _ -> error("Unexpected Explore") },
+            publicationsTabComponent = { _, _, _ -> error("Unexpected Publications") },
             notificationsTabComponent = { _, _ -> notifications },
             profileTabComponent = { _, _ -> error("Unexpected Profile") },
         )
@@ -221,6 +221,7 @@ class MainComponentTest : ComponentTest<MainComponent>() {
 
     @Test
     fun safetyChangesReloadHomeAndAllRetainedPublicTimelinesFromProfile() {
+        everySuspend { authorizedApi.publicFeedAccess() } returns null
         everySuspend { authorizedApi.getPublicTimeline(any(), any(), null, null, null, null, any()) } returns StatusPage(emptyList(), null)
         component.onTabClick(MainScreenTab.PUBLICATIONS)
         val tab = (component.childStack.active.instance as MainComponent.Child.PublicationsTab).component

@@ -13,6 +13,7 @@ import kotlinx.coroutines.ensureActive
 
 internal class DiscoveryManager(
     private val api: DiscoveryApi,
+    val privacy: DiscoveryPrivacy,
     private val sessionActive: () -> Boolean,
     private val mastodonApiVersion: suspend () -> Int?,
 ) {
@@ -93,12 +94,10 @@ internal class DiscoveryManager(
     private fun Model.withTags(items: List<HashTag>) =
         copy(tags = (tags + items).distinctBy { it.name.lowercase() })
 
-    val privacy = DiscoveryPrivacy()
-
     private suspend fun Model.withPosts(items: List<Status>): Model {
         // A cancelled request must not change the restrictions of a newer page.
         ensureCurrent()
-        items.forEach(privacy::observe)
+        privacy.observe(items)
         return copy(statuses = privacy.visible((statuses + items).distinctBy { it.id }))
     }
 

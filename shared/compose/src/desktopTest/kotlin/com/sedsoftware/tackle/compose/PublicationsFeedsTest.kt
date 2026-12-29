@@ -21,10 +21,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
 import com.sedsoftware.tackle.compose.ui.status.StatusPreviewStubs
 import com.sedsoftware.tackle.domain.api.AuthorizedApi
+import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.model.FeaturedTag
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.params.ParamsPagination
 import com.sedsoftware.tackle.domain.model.type.ProfileSection
+import com.sedsoftware.tackle.domain.model.PublicFeedAccess
 import com.sedsoftware.tackle.domain.model.StatusPage
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
@@ -39,9 +41,25 @@ class PublicationsFeedsTest : NavigationTestSession() {
     private val reads = mutableListOf<Flags>()
     private val remotePage = CompletableDeferred<StatusPage>()
     private var remoteReturned = false
+    private var access: PublicFeedAccess? = null
+    private var accessReads = 0
+    private var trendsReads = 0
+    private var allEmpty = false
+
+    override fun discoveryApi(default: DiscoveryApi): DiscoveryApi = object : DiscoveryApi by default {
+        override suspend fun getTrendingStatuses(offset: Int, limit: Int): List<Status> {
+            trendsReads++
+            return listOf(syntheticPost("400", "Trending fixture"))
+        }
+    }
 
     // Observe the request after the real StatusListManager and gateway have mapped the timeline.
     override fun authorizedApi(default: AuthorizedApi): AuthorizedApi = object : AuthorizedApi by default {
+        override suspend fun publicFeedAccess(): PublicFeedAccess? {
+            accessReads++
+            return access
+        }
+
         override suspend fun getAccountFeaturedTags(id: String) = listOf(FeaturedTag("7", "cycling"))
 
         override suspend fun accountStatuses(
@@ -73,6 +91,7 @@ class PublicationsFeedsTest : NavigationTestSession() {
             return when {
                 remote == true -> remotePage.await().also { remoteReturned = true }
                 local == true -> page("Local", 118)
+                allEmpty -> StatusPage(emptyList(), null)
                 else -> page("All", 120)
             }
         }
@@ -92,6 +111,38 @@ class PublicationsFeedsTest : NavigationTestSession() {
         onNodeWithContentDescription("Close screen").performClick()
         onNodeWithText("#cycling").assertIsDisplayed()
         assertAnchor(anchor)
+    }
+
+    @Test
+    fun restrictedPublicationsOpenRealTrendingPostsAndReturnToTheSameTab() = withSession {
+        allEmpty = true
+        access = PublicFeedAccess(local = false, remote = false)
+        onNodeWithContentDescription("Publications").performClick()
+        onNodeWithText("You need special permission to read these feeds on example.org.").assertIsDisplayed()
+        onNodeWithText("Trending posts").performClick()
+        onNodeWithText("Posts").assertIsSelected()
+        onNodeWithText("Trending fixture", useUnmergedTree = true).assertIsDisplayed()
+        runOnIdle { systemBack.back() }
+        onNodeWithText("All").assertIsSelected()
+        onNodeWithText("Trending posts").assertIsDisplayed()
+        assertEquals(1, trendsReads)
+        assertEquals(1, accessReads)
+    }
+
+    @Test
+    fun remoteRestrictionOpensLocalAndPreservesTheUnion() = withSession {
+        access = PublicFeedAccess(local = true, remote = false)
+        val all = openAndScrollAll()
+        remotePage.complete(StatusPage(emptyList(), null))
+        select("Remote")
+        onNodeWithText("Local posts").performClick()
+        onNodeWithText("Local").assertIsSelected()
+        onNodeWithText("Local post 118", useUnmergedTree = true).assertIsDisplayed()
+        select("All")
+        assertAnchor(all)
+        assertEquals(listOf(Flags(null, null), Flags(null, true), Flags(true, null)), reads)
+        assertEquals(1, accessReads)
+        assertEquals(0, trendsReads)
     }
 
     @Test

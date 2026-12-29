@@ -156,6 +156,7 @@ class ScreenTest(
                 "CandidateEditorScheduleRu160", "CandidateEditorScheduleAppliedRu160",
                 "CandidateEditorLanguageRecentRu160", "CandidateEditorLanguageSearchRu160",
                 "CandidateEditorHintsRu160",
+                "PublicationsRestrictedRu160", "PublicationsRemoteRestrictedRu160",
                 "PublicationsRemoteEmpty160", "StatusNarrow160", "StatusCardsRu160", "StatusPollRu160", "StatusWarningsRu160",
                 "StatusMediaRu160", "PostDelete", "ThreadRu160", "QuotesRu160", "HistoryRu160",
                 "CandidateEmojiPanelRu160", "CandidateEmojiEmptyRu160",

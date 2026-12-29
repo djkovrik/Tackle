@@ -7,6 +7,7 @@ import com.arkivanov.decompose.value.Value
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.publications.PublicationsTabComponent
+import com.sedsoftware.tackle.statuslist.PublicFeedRestriction
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 
 class PublicationsTabComponentPreview(
@@ -14,12 +15,14 @@ class PublicationsTabComponentPreview(
     local: Boolean? = null,
     emptyPlaceholderVisible: Boolean = false,
     failed: Boolean = false,
+    publicFeedRestriction: PublicFeedRestriction? = null,
 ) : PublicationsTabComponent {
 
     private val list = StatusListComponentPreview(
         statuses = statuses,
         timeline = Timeline.Public(local = local == true, remote = local == false),
         emptyPlaceholderVisible = emptyPlaceholderVisible,
+        publicFeedRestriction = publicFeedRestriction,
         failed = failed,
     )
 
@@ -39,5 +42,6 @@ class PublicationsTabComponentPreview(
 
     override fun onAllTabClick() = Unit
     override fun onLocalTabClick() = Unit
+    override fun onTrendingPostsClick() = Unit
     override fun onRemoteTabClick() = Unit
 }

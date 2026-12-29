@@ -30,6 +30,7 @@ import com.sedsoftware.tackle.statuslist.domain.StatusListManager
 import com.sedsoftware.tackle.statuslist.store.StatusListStore
 import com.sedsoftware.tackle.statuslist.store.StatusListStore.Label
 import com.sedsoftware.tackle.statuslist.store.StatusListStoreProvider
+import com.sedsoftware.tackle.statuslist.restriction
 import com.sedsoftware.tackle.utils.extension.asValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -51,6 +52,11 @@ class StatusListComponentDefault(
     private val timeline: Timeline,
 ) : StatusListComponent, ComponentContext by componentContext {
 
+    private val publicServer = if (timeline is Timeline.Public) {
+        (settings as? StatusComponentGateways.InstanceSettings)?.domain.orEmpty()
+            .substringAfter("://").substringBefore('/').substringAfterLast('@')
+    } else ""
+
     private val store: StatusListStore =
         instanceKeeper.getStore {
             StatusListStoreProvider(
@@ -60,7 +66,7 @@ class StatusListComponentDefault(
                 ioContext = dispatchers.io,
                 timeline = timeline,
                 ownId = if (timeline is Timeline.Account) settings.ownUserId else null,
-            ).create(autoInit = timeline !is Timeline.Account)
+            ).create(autoInit = timeline !is Timeline.Account && timeline !is Timeline.Public)
         }
 
     private val navigation: ItemsNavigation<Status> = ItemsNavigation<Status>()
@@ -101,7 +107,7 @@ class StatusListComponentDefault(
         }
 
         // Subscribe before bootstrap so an immediate account-page 401 reaches Root too.
-        if (timeline is Timeline.Account) store.init()
+        if (timeline is Timeline.Account || timeline is Timeline.Public) store.init()
 
         lifecycle.doOnDestroy {
             scope.cancel()
@@ -172,6 +178,9 @@ class StatusListComponentDefault(
             emptyPlaceholderVisible = from.emptyPlaceholderVisible && !from.isLoading &&
                 from.failedRequest == null && !from.hasMoreItems,
             readFailureId = from.failureId.takeIf { from.failedRequest != null },
+            publicFeedRestriction = from.publicFeedAccess?.takeIf {
+                from.items.isEmpty() && !from.isLoading && from.failedRequest == null && !from.hasMoreItems
+            }?.restriction(from.timeline, publicServer),
             readError = from.readError,
             refreshFailed = from.failedRequest == StatusListStore.Request.REFRESH && from.items.isNotEmpty(),
             loadMoreKey = from.pageRevision.takeIf { from.hasMoreItems },

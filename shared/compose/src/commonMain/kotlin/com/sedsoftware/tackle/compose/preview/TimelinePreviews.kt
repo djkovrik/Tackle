@@ -35,6 +35,7 @@ import com.sedsoftware.tackle.profile.integration.ProfileTabComponentPreview
 import com.sedsoftware.tackle.publications.integration.PublicationsTabComponentPreview
 import com.sedsoftware.tackle.search.SearchComponent
 import com.sedsoftware.tackle.search.SearchType
+import com.sedsoftware.tackle.statuslist.PublicFeedRestriction
 import com.sedsoftware.tackle.statuslist.integration.StatusListComponentPreview
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -209,6 +210,33 @@ private fun PreviewPublicationsRemoteEmpty160() = NarrowPublicationsPreview(
 private fun PreviewPublicationsRemoteRetry() = MainTabPreview(
     MainComponent.Child.PublicationsTab(PublicationsTabComponentPreview(local = false, failed = true))
 )
+
+private fun restrictedPublications(remote: Boolean = false) = PublicationsTabComponentPreview(
+    local = if (remote) false else null,
+    emptyPlaceholderVisible = true,
+    publicFeedRestriction = PublicFeedRestriction(
+        server = "mastodon.social",
+        scope = if (remote) PublicFeedRestriction.Scope.REMOTE else PublicFeedRestriction.Scope.ALL,
+    ),
+)
+
+@Preview
+@Composable
+private fun PreviewPublicationsRestricted() = MainTabPreview(MainComponent.Child.PublicationsTab(restrictedPublications()))
+
+@Preview
+@Composable
+private fun PreviewPublicationsRestrictedRu160() = NarrowPublicationsPreview(restrictedPublications())
+
+@Preview
+@Composable
+private fun PreviewPublicationsRemoteRestricted() = MainTabPreview(
+    MainComponent.Child.PublicationsTab(restrictedPublications(remote = true))
+)
+
+@Preview
+@Composable
+private fun PreviewPublicationsRemoteRestrictedRu160() = NarrowPublicationsPreview(restrictedPublications(remote = true))
 
 private val searchQuery = SearchComponent.Model(query = "cycling", submitted = true)
 private val cyclingPost = "Join our Saturday cycling tour along the river.".let { text ->

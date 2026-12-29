@@ -24,6 +24,7 @@ import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.QuoteState
 import com.sedsoftware.tackle.domain.model.Status
+import com.sedsoftware.tackle.domain.model.PublicFeedAccess
 import com.sedsoftware.tackle.domain.model.StatusPage
 import com.sedsoftware.tackle.domain.model.StatusQuote
 import com.sedsoftware.tackle.domain.model.UserPreferences
@@ -36,6 +37,7 @@ import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.StatusComponentGateways
 import com.sedsoftware.tackle.main.model.StatusContextAction
+import com.sedsoftware.tackle.statuslist.PublicFeedRestriction.Scope
 import com.sedsoftware.tackle.statuslist.Responses
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 import com.sedsoftware.tackle.statuslist.store.StatusListStoreProvider
@@ -94,6 +96,49 @@ class StatusListComponentTest : ComponentTest<StatusListComponent>() {
     @AfterTest
     fun afterTest() {
         tearDown()
+    }
+
+    @Test
+    fun restrictionIsSpecificToTheSelectedSourceAndClearedByAnOrdinaryRefresh() = runTest {
+        val blocked = StatusPage(emptyList(), null, publicFeedAccess = PublicFeedAccess(false, true))
+        everySuspend { api.publicTimeline(any(), any()) } returns blocked
+        val local = createList(Timeline.Public(local = true))
+        assertThat(local.model.value.publicFeedRestriction?.scope).isEqualTo(Scope.LOCAL)
+        assertThat(local.model.value.publicFeedRestriction?.alternativeAvailable).isEqualTo(true)
+        val all = createList(Timeline.Public(local = false, remote = false))
+        assertThat(all.model.value.publicFeedRestriction).isNull()
+        assertThat(all.model.value.emptyPlaceholderVisible).isEqualTo(true)
+        everySuspend { api.publicTimeline(any(), any()) } returns blocked.copy(publicFeedAccess = PublicFeedAccess(false, null))
+        local.onPullToRefresh()
+        assertThat(local.model.value.publicFeedRestriction?.alternativeAvailable).isEqualTo(false)
+        everySuspend { api.publicTimeline(any(), any()) } returns blocked.copy(publicFeedAccess = null)
+        local.onPullToRefresh()
+        assertThat(local.model.value.publicFeedRestriction).isNull()
+        assertThat(local.model.value.emptyPlaceholderVisible).isEqualTo(true)
+    }
+
+    @Test
+    fun publicRestrictionsNeverMaskErrorsOrActualRows() = runTest {
+        val blocked = StatusPage(emptyList(), null, publicFeedAccess = PublicFeedAccess(false, false))
+        everySuspend { api.publicTimeline(any(), any()) } returns blocked
+        val feed = createList(Timeline.Public(local = false))
+        assertThat(feed.model.value.publicFeedRestriction?.scope).isEqualTo(Scope.ALL)
+        everySuspend { api.publicTimeline(any(), any()) } throws TackleException.RemoteServerException(null, 403, null)
+        feed.onPullToRefresh()
+        assertThat(feed.model.value.publicFeedRestriction).isNull()
+        assertThat(feed.model.value.readError?.code).isEqualTo(403)
+        everySuspend { api.publicTimeline(any(), any()) } returns blocked.copy(items = listOf(Responses.status))
+        feed.onRetryRead(requireNotNull(feed.model.value.readFailureId))
+        assertThat(feed.items.value.items).isEqualTo(listOf(Responses.status))
+        assertThat(feed.model.value.publicFeedRestriction).isNull()
+    }
+
+    @Test
+    fun publicFeedUnauthorizedOnBootstrapStillReachesRoot() = runTest {
+        val expired = TackleException.RemoteServerException(null, 401, "Expired")
+        everySuspend { api.publicTimeline(any(), any()) } throws expired
+        createList(Timeline.Public(local = true))
+        assertThat(componentOutput.single()).isEqualTo(ComponentOutput.Common.ErrorCaught(expired))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.sedsoftware.tackle.explore.integration
 
+import com.sedsoftware.tackle.discover.discovery.domain.DiscoveryPrivacy
 import com.sedsoftware.tackle.discover.discovery.DiscoveryComponent
 import com.sedsoftware.tackle.discover.discovery.integration.DiscoveryComponentDefault
 import com.sedsoftware.tackle.discover.collections.CollectionsComponent
@@ -23,12 +24,16 @@ class ExploreTabComponentDefault(
     apiVersion: suspend () -> Int?,
     dispatchers: TackleDispatchers,
     searchSessionActive: () -> Boolean = { true },
+    initialSection: DiscoveryComponent.Section = DiscoveryComponent.Section.Tags,
+    privacy: DiscoveryPrivacy = DiscoveryPrivacy(),
     output: (ComponentOutput) -> Unit,
 ) : ExploreTabComponent, ComponentContext by componentContext {
 
     override val discovery: DiscoveryComponent = DiscoveryComponentDefault(
         componentContext = childContext("Explore discovery"),
         api = discoveryApi,
+        privacy = privacy,
+        initialSection = initialSection,
         mastodonApiVersion = apiVersion,
         dispatcher = dispatchers.main,
         sessionActive = searchSessionActive,

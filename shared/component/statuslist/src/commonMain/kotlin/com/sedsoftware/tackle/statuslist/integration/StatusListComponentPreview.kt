@@ -9,6 +9,7 @@ import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.type.Timeline
 import com.sedsoftware.tackle.main.StatusComponent
 import com.sedsoftware.tackle.main.integration.StatusComponentPreview
+import com.sedsoftware.tackle.statuslist.PublicFeedRestriction
 import com.sedsoftware.tackle.statuslist.StatusListComponent
 
 @OptIn(ExperimentalDecomposeApi::class)
@@ -23,6 +24,7 @@ class StatusListComponentPreview(
     positionFailed: Boolean = false,
     refreshFailed: Boolean = false,
     readError: TackleException.RemoteServerException? = null,
+    publicFeedRestriction: PublicFeedRestriction? = null,
 ) : StatusListComponent {
 
     override val model: Value<StatusListComponent.Model> =
@@ -32,6 +34,7 @@ class StatusListComponentPreview(
                 initialProgressVisible = initialProgressVisible,
                 loadMoreProgressVisible = loadMoreProgressVisible,
                 emptyPlaceholderVisible = emptyPlaceholderVisible,
+                publicFeedRestriction = publicFeedRestriction,
                 failed = failed || refreshFailed,
                 readFailureId = 1L.takeIf { failed || refreshFailed },
                 refreshFailed = refreshFailed,

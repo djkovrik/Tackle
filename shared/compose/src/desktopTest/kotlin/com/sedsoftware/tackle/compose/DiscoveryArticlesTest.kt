@@ -30,6 +30,7 @@ import com.sedsoftware.tackle.domain.api.DiscoveryApi
 import com.sedsoftware.tackle.domain.model.Filter
 import com.sedsoftware.tackle.domain.model.FilterResult
 import com.sedsoftware.tackle.domain.model.MediaAttachment
+import com.sedsoftware.tackle.domain.model.PublicFeedAccess
 import com.sedsoftware.tackle.domain.model.PreviewCard
 import com.sedsoftware.tackle.domain.model.Status
 import com.sedsoftware.tackle.domain.model.StatusContext
@@ -82,6 +83,16 @@ class DiscoveryArticlesTest : PostCommandsFixture() {
 
     override fun authorizedApi(default: AuthorizedApi) = object : AuthorizedApi by super.authorizedApi(default) {
         override suspend fun getPreferences() = savedPreferences
+        override suspend fun publicFeedAccess() = PublicFeedAccess(local = false, remote = false)
+        override suspend fun getPublicTimeline(
+            local: Boolean?,
+            remote: Boolean?,
+            onlyMedia: Boolean?,
+            maxId: String?,
+            sinceId: String?,
+            minId: String?,
+            limit: Int?,
+        ) = StatusPage(emptyList(), null)
         override suspend fun getStatus(id: String): Status {
             threads += id
             return other.copy(id = id)
@@ -408,6 +419,38 @@ class DiscoveryArticlesTest : PostCommandsFixture() {
             onNodeWithTag("discovery.post.102").assertDoesNotExist()
             onNodeWithTag("discovery.post.114").assertDoesNotExist()
             noSecrets()
+        }
+    }
+
+    @Test
+    fun publicFeedShortcutKeepsBoostRestrictionsAndTombstonesAcrossVisits() {
+        val image = MediaAttachment("1", MediaAttachmentType.IMAGE, "SECRET-full", "SECRET-preview", "", "SECRET-alt", "", null)
+        val warn = other.copy(id = "101", contentAsPlainText = "SECRET-body", mediaAttachments = listOf(image))
+        val hide = warn.copy(id = "102")
+        val deleted = warn.copy(id = "103")
+        posts = listOf(
+            boost.copy(id = "111", filtered = match(FilterAction.WARN), reblog = warn),
+            boost.copy(id = "112", filtered = match(FilterAction.HIDE), reblog = hide),
+        )
+        explore { root ->
+            onNodeWithText("Posts").performClick()
+            onNodeWithTag("discovery.post.111").assertIsDisplayed()
+            noSecrets()
+            runOnIdle {
+                (root.childStack.value.active.instance as RootComponent.Child.Main).component.removeStatus(deleted.id)
+                posts = listOf(warn, hide, deleted)
+            }
+            onNodeWithContentDescription("Publications").performClick()
+            repeat(2) {
+                onNodeWithText("Trending posts").performClick()
+                onNodeWithTag("discovery.post.101").assertIsDisplayed()
+                onNodeWithTag("discovery.post.102").assertDoesNotExist()
+                onNodeWithTag("discovery.post.103").assertDoesNotExist()
+                noSecrets()
+                runOnIdle { assertTrue(systemBack.back()) }
+                onNodeWithText("Trending posts").assertIsDisplayed()
+            }
+            assertEquals(listOf(0, 0, 0), trends)
         }
     }
 

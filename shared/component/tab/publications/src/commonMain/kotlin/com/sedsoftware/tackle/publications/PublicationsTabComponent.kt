@@ -11,6 +11,7 @@ interface PublicationsTabComponent {
     fun onAllTabClick()
     fun onLocalTabClick()
     fun onRemoteTabClick()
+    fun onTrendingPostsClick()
 
     sealed class Child(val component: StatusListComponent) {
         class AllTimeline(component: StatusListComponent) : Child(component)

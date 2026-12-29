@@ -375,6 +375,17 @@
     <string name="status_home_timeline_empty">Здесь появятся публикации тех, на кого вы подписаны.</string>
 
     <!-- Publications component -->
+    <string name="publications_restricted">Публичные ленты недоступны</string>
+    <string name="publications_restricted_local">Локальная лента недоступна</string>
+    <string name="publications_restricted_remote">Внешняя лента недоступна</string>
+    <string name="publications_permission_server">На %1$s для чтения этих лент нужно особое разрешение.</string>
+    <string name="publications_permission_feeds">Для чтения этих лент нужно особое разрешение.</string>
+    <string name="publications_permission_feed">Для чтения этой ленты нужно особое разрешение.</string>
+    <string name="publications_available_remote">Вы по-прежнему можете читать посты с других серверов.</string>
+    <string name="publications_available_local">Вы по-прежнему можете читать посты с этого сервера.</string>
+    <string name="publications_trending">Популярные посты</string>
+    <string name="publications_remote_posts">Внешние посты</string>
+    <string name="publications_local_posts">Локальные посты</string>
     <string name="publications_tab_all">Все</string>
     <string name="publications_tab_local">Локальные</string>
     <string name="publications_tab_remote">Внешние</string>
