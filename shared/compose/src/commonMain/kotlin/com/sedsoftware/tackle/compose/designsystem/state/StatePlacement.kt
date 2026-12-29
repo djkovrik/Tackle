@@ -31,6 +31,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.sedsoftware.tackle.compose.designsystem.SkeletonFill
+import com.sedsoftware.tackle.compose.designsystem.skeleton
+import com.sedsoftware.tackle.compose.designsystem.skeletonFill
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleShapes
 import com.sedsoftware.tackle.compose.designsystem.theme.TackleSpacing
 import com.sedsoftware.tackle.compose.designsystem.theme.tabIndicator
@@ -51,22 +54,22 @@ internal fun MulberryLoading(
     }
     when (placement) {
         StatePlacement.Screen -> Column(progress.fillMaxSize()) {
-            repeat(POST_COUNT) { PostSkeleton() }
+            val fill = skeletonFill(reduceMotion)
+            repeat(POST_COUNT) { PostSkeleton(fill) }
         }
         StatePlacement.Embedded -> SectionProgress(reduceMotion || LocalInspectionMode.current, progress)
     }
 }
 
 @Composable
-private fun PostSkeleton() {
-    val neutral = MaterialTheme.colorScheme.secondaryContainer
-    val line = Modifier.height(12.dp).background(neutral, TackleShapes.control)
+private fun PostSkeleton(fill: SkeletonFill) {
+    val line = Modifier.height(12.dp).skeleton(fill, TackleShapes.control)
     Column(
         Modifier.fillMaxWidth().padding(start = TackleSpacing.screenEdge, end = TackleSpacing.screenEdge, top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.size(40.dp).background(neutral, TackleShapes.avatar))
+            Spacer(Modifier.size(40.dp).skeleton(fill, TackleShapes.avatar))
             Column(Modifier.fillMaxWidth(HEADER_FRACTION), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Spacer(line.fillMaxWidth())
                 Spacer(line.fillMaxWidth(SHORT_LINE))
