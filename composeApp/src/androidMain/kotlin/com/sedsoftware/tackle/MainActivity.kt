@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import com.arkivanov.decompose.defaultComponentContext
 import com.arkivanov.essenty.instancekeeper.getOrCreateSimple
+import com.sedsoftware.tackle.ads.LaunchAds
 import com.sedsoftware.tackle.compose.theme.TackleTheme
 import com.sedsoftware.tackle.compose.ui.CompositionLocalProviders.LocalFileKitDialogSettings
 import com.sedsoftware.tackle.compose.ui.RootContent
@@ -48,6 +49,19 @@ import java.util.UUID
 class MainActivity : ComponentActivity() {
 
     private lateinit var root: RootComponent
+    private val ads = LaunchAds(this)
+    private var startAds: (() -> Unit)? = null
+
+    override fun onPostResume() {
+        super.onPostResume()
+        startAds?.invoke()
+        startAds = null
+    }
+
+    override fun onPause() {
+        ads.pause()
+        super.onPause()
+    }
     private val push get() = (application as TackleApp).push
     private val requestPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         controller.updatePermission(requestFinished = true)
@@ -98,6 +112,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        ads.interrupt()
         super.onNewIntent(intent)
         handleTap(intent)
     }
@@ -120,6 +135,9 @@ class MainActivity : ComponentActivity() {
         }
         val dialogSettings = createDialogSettings()
 
+        val app = application as TackleApp
+        val cold = app.firstMainActivity && savedInstanceState == null
+        app.firstMainActivity = false
         root = RootComponentFactory(
             componentContext = componentContext,
             context = applicationContext,
@@ -127,25 +145,33 @@ class MainActivity : ComponentActivity() {
             authFlowFactory = authFlowFactory,
             dispatchers = DefaultDispatchers,
             onSessionReady = {
+                ads.close()
                 push.sessionReady(it as? SessionRevisionSource)
                 push.rotate()
             },
-            onSessionEnded = { push.sessionEnded() },
+            onSessionEnded = {
+                ads.interrupt()
+                push.sessionEnded()
+            },
+            onInitialSession = { signedIn ->
+                startAds = { ads.start(root, cold, signedIn) { app.crashConsent.pending.value || push.deletionInProgress } }
+            },
             onPostConfirmed = ::confirmPost,
         )
 
         authFlowFactory.registerActivity(this)
         handleTap(intent)
 
-        val consent = (application as TackleApp).crashConsent
+        val consent = app.crashConsent
         setContent {
             TackleTheme {
                 CompositionLocalProvider(
                     LocalFileKitDialogSettings provides dialogSettings,
                     LocalPushController provides controller,
                 ) {
-                    RootContent(component = root, shimmerEnabled = true)
-                    if (consent.pending.collectAsState().value) {
+                    val pending = consent.pending.collectAsState().value
+                    ads.Content(pending) { RootContent(component = root, shimmerEnabled = true) }
+                    if (pending) {
                         CrashReportDialog(onDelete = consent::delete, onSend = consent::send)
                     }
                 }

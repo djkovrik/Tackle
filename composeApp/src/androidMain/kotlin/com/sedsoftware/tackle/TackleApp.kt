@@ -15,6 +15,7 @@ import com.sedsoftware.tackle.push.messagingAutoInit
 import io.ktor.client.HttpClient
 
 class TackleApp : Application(), SingletonSketch.Factory {
+    internal var firstMainActivity = true
     internal val firebaseDeletion by lazy { FirebaseDeletion(this) }
     private val autoInit by lazy { messagingAutoInit(this) }
     internal val push by lazy { createPushManager(this, autoInit) { firebaseDeletion.running } }

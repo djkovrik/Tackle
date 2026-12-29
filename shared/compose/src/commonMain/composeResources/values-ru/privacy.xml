@@ -1,4 +1,9 @@
 <resources>
+    <string name="ad_consent_settings">Реклама при запуске</string>
+    <string name="ad_consent_title">Разрешить рекламу при запуске?</string>
+    <string name="ad_consent_body">Tackle передаст рекламному партнёру ваш IP-адрес и данные об устройстве для подбора и оценки рекламы. Выбор можно изменить в настройках конфиденциальности.</string>
+    <string name="ad_consent_allow">Разрешить</string>
+    <string name="ad_consent_decline">Отказаться</string>
     <string name="privacy_title">Конфиденциальность и данные</string>
     <string name="privacy_device">Удалить данные с устройства</string>
     <string name="privacy_device_detail">Выйти из Tackle и стереть локальные данные. Аккаунт Mastodon останется на сервере.</string>

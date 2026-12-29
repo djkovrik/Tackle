@@ -3,6 +3,7 @@ package com.sedsoftware.tackle
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.sedsoftware.tackle.ads.OpeningAd
 import com.github.panpf.sketch.SingletonSketch
 import com.sedsoftware.tackle.domain.api.TacklePlatformTools
 import com.sedsoftware.tackle.domain.model.AppClientData
@@ -38,6 +39,12 @@ fun PlatformToolsFactory(context: Context): TacklePlatformTools =
         override suspend fun discardReports() = app.crashConsent.discardForDeletion()
 
         override suspend fun erasePrivateFiles() = withContext(Dispatchers.IO) {
+            withContext(Dispatchers.Main) { OpeningAd.sdkConsent.withdraw() }
+            val ads = app.getSharedPreferences("app_open", Context.MODE_PRIVATE)
+            // Keep only the installation-wide launch and display limits.
+            val editor = ads.edit()
+            ads.all.keys.filterNot { it == "shown" || it == "starts" }.forEach { editor.remove(it) }
+            check(editor.commit())
             app.push.eraseInstallation()
             val resolver = app.contentResolver
             resolver.persistedUriPermissions.forEach {

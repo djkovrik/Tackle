@@ -1,4 +1,9 @@
 <resources>
+    <string name="ad_consent_settings">Ads at startup</string>
+    <string name="ad_consent_title">Allow ads at startup?</string>
+    <string name="ad_consent_body">Tackle will share your IP address and device data with its advertising partner to select ads and measure their performance. You can change your choice in Privacy settings.</string>
+    <string name="ad_consent_allow">Allow</string>
+    <string name="ad_consent_decline">Decline</string>
     <string name="privacy_title">Privacy &amp; Data</string>
     <string name="privacy_device">Delete data from this device</string>
     <string name="privacy_device_detail">Sign out and erase local data. Your Mastodon account stays on the server.</string>

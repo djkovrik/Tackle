@@ -31,6 +31,7 @@ fun RootComponentFactory(
     onSessionReady: (TackleSettings) -> Unit = {},
     onSessionEnded: (TackleSettings) -> Unit = {},
     onPostConfirmed: () -> Unit = {},
+    onInitialSession: (Boolean) -> Unit = {},
 ): RootComponent {
     // Retained stores and the replacement Root must observe the same session generation.
     val settingsModule = componentContext.instanceKeeper.getOrCreateSimple {
@@ -39,6 +40,10 @@ fun RootComponentFactory(
                 override val settings: Settings = SharedSettingsFactory(context.applicationContext)
             }
         )
+    }
+
+    with(settingsModule.settings) {
+        onInitialSession(deletionStep == 0 && ownId.isNotBlank() && token.isNotBlank() && domainNormalized.isNotBlank())
     }
 
     val databaseModule = DatabaseModule(
