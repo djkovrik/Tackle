@@ -1,6 +1,6 @@
 # Tackle · Проверка движения M0–M7
 
-26.12.2026 · `feature/animations` · база `2bde04d6` · [план](motion-plan.md) · [12 примеров](../../.lazyweb/design-research/motion-2026-12-26/report.html) · [подборка Lazyweb](https://www.lazyweb.com/agentic-search/406a392a-9b05-42cf-adf8-e81a025cec17).
+26.12.2026 · `feature/animations` · база `2bde04d6` · [План и решения по 12 примерам](motion-plan.md) · [подборка Lazyweb](https://www.lazyweb.com/agentic-search/406a392a-9b05-42cf-adf8-e81a025cec17).
 
 [Локальный плеер с синхронным сравнением](../../captures/index.html) · [протокол M6](motion-haptics.md). В Git не входят ни видео, ни исходные кадры, ни архив для просмотра. Ссылки на них действуют в рабочей копии с каталогом `captures`.
 
