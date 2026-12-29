@@ -3,11 +3,31 @@
 ![Last Commit](https://img.shields.io/github/last-commit/djkovrik/Tackle/master.svg)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-## Tackle - Multiplatform Mastodon client app
+# Tackle
 
-Work In Progress
+Tackle is an unofficial Mastodon client built with Kotlin Multiplatform and Compose Multiplatform. Sign in through your Mastodon server with an existing account.
 
-### License
+## Features
+
+- Read your home timeline, public feeds, lists and hashtags. Pick up where you left off after opening a thread.
+- Search for people, posts and hashtags, or browse trending posts and links.
+- Write, edit and schedule posts with media, alt text, polls and content warnings.
+- Reply, boost, favourite and bookmark posts. Catch up on notifications and private mentions.
+- Manage follow requests, filter posts by keyword, mute or block accounts and report abuse.
+
+Some features depend on your server’s Mastodon version, settings and your account permissions.
+
+## Platforms
+
+Android is the first planned release. The [Google Play workflow](.github/workflows/CreateAndroidRelease.yml) targets the internal testing track. Desktop (JVM) and iOS are available as development builds.
+
+[Push notifications](docs/android-push.md) and [Crashlytics reporting](docs/android-crashlytics.md) are Android-only. Push is opt-in. In Android release builds with Crashlytics, you decide whether to send each batch of crash reports.
+
+## Project guides
+
+See the [documentation index](docs/README.md) for the roadmap, design and API notes, or the [developer guide](AGENTS.md) for the project structure and build checks. Most project documentation is in Russian.
+
+## License
 
 Copyright (c) 2024 Sergey V.
 
@@ -15,19 +35,20 @@ Tackle’s source code is licensed under the [GNU General Public License, versio
 
 Third-party dependencies and assets retain their own licenses. See the credits below.
 
-### Used libraries
+## Libraries
+
 * [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform)
-* [Compose Image Loader](https://github.com/qdsfdhvh/compose-imageloader)
+* [Sketch](https://github.com/panpf/sketch)
 * [MVIKotlin](https://github.com/arkivanov/MVIKotlin/)
 * [Decompose](https://github.com/arkivanov/Decompose/)
 * [Ktor](https://github.com/ktorio/ktor)
-* [SqlDelight](https://github.com/cashapp/sqldelight)
+* [SQLDelight](https://github.com/cashapp/sqldelight)
 * [Multiplatform Settings](https://github.com/russhwolf/multiplatform-settings)
 * [FileKit](https://github.com/vinceglb/FileKit)
 * [Kotlin Multiplatform OIDC](https://github.com/kalinjul/kotlin-multiplatform-oidc)
-* [blurhash](https://github.com/vanniktech/blurhash/)
+* [Compose BlurHash](https://github.com/brys0/compose-blurhash)
 
-### Used resources
+## Resources
 
 * [Icons by Grand Iconic](https://www.flaticon.com/authors/grand-iconic/black-outline?author_id=5014&type=standard)
 * [Icons by Freepik](https://www.flaticon.com/authors/super-basic-rounded/lineal?author_id=1&type=standard)
