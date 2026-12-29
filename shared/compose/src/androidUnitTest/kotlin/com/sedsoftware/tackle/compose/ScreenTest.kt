@@ -24,7 +24,7 @@ class ScreenTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_5.copy(
             locale = when (scene) {
-                "CrashReportConsentRu160", "PrivacyRu160", "PrivacyDeviceRu160",
+                "CrashReportConsentRu160", "AdConsentRu160", "PrivacyRu160", "PrivacyDeviceRu160",
                 "CandidateInstanceRu160",
                 "CandidateAnnouncementsRu160",
                 "CandidateAuthSplashRu160",

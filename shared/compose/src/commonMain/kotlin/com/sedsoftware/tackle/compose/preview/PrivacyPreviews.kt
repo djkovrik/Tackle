@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.value.MutableValue
 import com.sedsoftware.tackle.compose.designsystem.theme.MulberryTheme
+import com.sedsoftware.tackle.compose.ui.preferences.AdConsentPrompt
+import com.sedsoftware.tackle.compose.ui.preferences.LocalAdConsent
 import com.sedsoftware.tackle.compose.ui.preferences.PrivacyContent
 import com.sedsoftware.tackle.compose.ui.preferences.PrivacyPrompt
 import com.sedsoftware.tackle.profile.preferences.PreferencesComponent
@@ -76,3 +79,26 @@ private fun PreviewPrivacyDeviceRu160() = PreferencesNarrow { PrivacyScene(Stage
 @Preview
 @Composable
 private fun PreviewPrivacyRu160() = PreferencesNarrow { PrivacyScene() }
+
+@Composable
+private fun AdConsentScene() = MulberryTheme {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
+        contentAlignment = Alignment.Center,
+    ) { AdConsentPrompt({}, {}, {}) }
+}
+
+@Preview
+@Composable
+private fun PreviewAdConsent() = ScreenPreview { AdConsentScene() }
+
+@Preview
+@Composable
+private fun PreviewAdConsentRu160() = PreferencesNarrow { AdConsentScene() }
+
+@Preview
+@Composable
+private fun PreviewAdConsentSettings() = ScreenPreview {
+    CompositionLocalProvider(LocalAdConsent provides {}) { PrivacyScene() }
+}

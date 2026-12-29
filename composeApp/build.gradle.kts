@@ -78,9 +78,12 @@ kotlin {
         }
         getByName("androidUnitTest").dependencies {
             implementation(libs.test.kotlin)
-            implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
+            implementation(libs.ktor.client.mock)
+            implementation(libs.lib.settings.test)
         }
         androidMain.dependencies {
+            implementation(project(":shared:component:auth"))
+            implementation(libs.yandex.ads)
             implementation(project(":shared:network"))
             implementation(project(":shared:settings"))
             implementation(libs.lib.settings.core)
@@ -142,10 +145,14 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            buildConfigField("String", "APP_OPEN_ID", "\"demo-appopenad-yandex\"")
             val enabled = providers.gradleProperty("tackle.publishHaptics").orNull == "true"
             buildConfigField("boolean", "PUBLISH_HAPTICS", enabled.toString())
         }
         getByName("release") {
+            val placement = providers.gradleProperty("tackle.appOpenId").getOrElse("R-M-20765602-1")
+            require(placement.isEmpty() || placement.matches(Regex("R-M-[0-9]+-[0-9]+")))
+            buildConfigField("String", "APP_OPEN_ID", "\"$placement\"")
             buildConfigField("boolean", "PUBLISH_HAPTICS", "false")
             isMinifyEnabled = false
         }

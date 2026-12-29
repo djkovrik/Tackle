@@ -44,6 +44,7 @@ import com.sedsoftware.tackle.root.PrivacyLinks
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tackle.shared.compose.generated.resources.Res
+import tackle.shared.compose.generated.resources.ad_consent_settings
 import tackle.shared.compose.generated.resources.preferences_session
 import tackle.shared.compose.generated.resources.privacy_account
 import tackle.shared.compose.generated.resources.privacy_deletion
@@ -124,6 +125,12 @@ private fun PrivacyOptions(
             stringResource(Res.string.privacy_size, megabytes(it, stringResource(Res.string.privacy_decimal)))
         }
         ImageCache(account, focus, size, clear)
+        LocalAdConsent.current?.let { open ->
+            MulberryButton(
+                stringResource(Res.string.ad_consent_settings), open,
+                focus.other.padding(horizontal = 16.dp).testTag("privacy.ads"), priority = ButtonPriority.Text,
+            )
+        }
         Column(Modifier.padding(horizontal = 16.dp)) {
             Hint(Res.string.privacy_device_detail)
             MulberryButton(
@@ -195,7 +202,7 @@ private fun DocumentLinks(focus: CacheFocus? = null, dispatch: (Action) -> Unit)
 }
 
 @Composable
-private fun ExternalLink(label: StringResource, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun ExternalLink(label: StringResource, modifier: Modifier = Modifier, onClick: () -> Unit) {
     MulberryButton(
         stringResource(label), onClick, modifier, priority = ButtonPriority.Text, trailingIcon = AtlasIcon.MATERIAL_OPEN_IN_NEW,
     )
