@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       version_bump:
-        description: Version increment (major is reserved for production)
+        description: Version increment for Google Play production
         required: true
         type: choice
         default: patch
         options:
           - patch
           - minor
+          - major
       changelog_en:
         description: 'English release notes (max 500 characters, use \n for line breaks)'
         required: true
@@ -41,7 +42,7 @@ jobs:
           fi
 
   publish:
-    name: Publish to Google Play internal testing
+    name: Publish to Google Play production
     needs: authorize
     permissions:
       contents: write
@@ -81,14 +82,15 @@ jobs:
               if (match := re.fullmatch(r"android/v(\d+)\.(\d+)\.(\d+)", tag))
           ]
           major, minor, patch = max(versions, default=(0, 0, 0))
-          if major != 0:
-              raise SystemExit("Internal prerelease versioning ends at 1.0.0")
-          if os.environ["VERSION_BUMP"] == "patch":
+          bump = os.environ["VERSION_BUMP"]
+          if bump == "patch":
               patch += 1
-          elif os.environ["VERSION_BUMP"] == "minor":
+          elif bump == "minor":
               minor, patch = minor + 1, 0
+          elif bump == "major":
+              major, minor, patch = major + 1, 0, 0
           else:
-              raise SystemExit("Select patch or minor")
+              raise SystemExit("Select patch, minor or major")
 
           # The first manual Play upload already used versionCode 1.
           code = 1 + int(os.environ["GITHUB_RUN_NUMBER"])
@@ -96,7 +98,7 @@ jobs:
               raise SystemExit("Invalid Android version code")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"code={code}", file=output)
-              print(f"name=0.{minor}.{patch}", file=output)
+              print(f"name={major}.{minor}.{patch}", file=output)
 
       - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
         with:
@@ -145,13 +147,13 @@ jobs:
             -keypass:env ANDROID_KEY_PASSWORD "${bundles[0]}" "$ANDROID_KEY_ALIAS"
           echo "bundle=${bundles[0]}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload to internal testing
+      - name: Upload to production
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.sedsoftware.tackle
           releaseFiles: ${{ steps.sign.outputs.bundle }}
-          tracks: internal
+          tracks: production
           status: completed
           whatsNewDirectory: ${{ runner.temp }}/release-notes
 

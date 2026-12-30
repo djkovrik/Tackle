@@ -19,7 +19,7 @@ Some features depend on your server’s Mastodon version, settings and your acco
 
 ## Platforms
 
-Android is the first planned release. The [Google Play workflow](.github/workflows/CreateAndroidRelease.yml) targets the internal testing track. Desktop (JVM) and iOS are available as development builds.
+The [Android release workflow](.github/workflows/CreateAndroidRelease.yml) publishes to the Google Play production track. It increments the highest `android/vX.Y.Z` tag using `patch` (default), `minor` or `major`. Select `major` to go from `0.x.y` to `1.0.0`. Desktop (JVM) and iOS are available as development builds.
 
 [Push notifications](docs/android-push.md) and [Crashlytics reporting](docs/android-crashlytics.md) are Android-only. Push is opt-in. In Android release builds with Crashlytics, you decide whether to send each batch of crash reports.
 
